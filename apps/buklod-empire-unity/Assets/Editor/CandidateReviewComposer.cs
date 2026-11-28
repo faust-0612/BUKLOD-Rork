@@ -129,9 +129,13 @@ namespace Buklod.Empire.Editor {
                     if(!instance.GetComponentInChildren<SkinnedMeshRenderer>(true))
                         throw new InvalidOperationException("Skinned mesh missing: "+id);
                     var imported=AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().Where(c=>c.length>0).ToArray();
+                    // Resolve the complete authored action set before changing any
+                    // generated clip assets. No guessing, suffix matching or fallback.
+                    var authoredClips=authoredHero?AuthoredRosterBuildGate.ResolveMotion(id,required,imported):null;
+                    if(authoredHero)foreach(var clip in authoredClips.Values)AuthoredHeroIntegration.ValidateClip(instance,clip,id);
                     var clips=new Dictionary<string,AnimationClip>();
                     foreach(var name in required){
-                        var candidates=imported.Where(c=>c.name==name).ToArray();
+                        var candidates=authoredHero?new[]{authoredClips[name]}:imported.Where(c=>c.name==name).ToArray();
                         if(candidates.Length!=1)throw new InvalidOperationException("Expected one imported clip: "+id+"/"+name);
                         string clipPath=$"{Out}/Clips/{id}_{name}.anim";
                         var clone= !authoredHero&&name=="Attack"&&HeroKitCatalog.All.Any(h=>h.Id==id)

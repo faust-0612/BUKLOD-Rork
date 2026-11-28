@@ -16,6 +16,11 @@ namespace Buklod.Empire.Editor {
         [Serializable] internal sealed class Row {
             public string id,fullSha256,lodSha256,author,sourceUrl,license,licenseEvidence,identityEvidence;
             public GearRow[] gear;
+            public MotionRow[] motion;
+            public string motionEvidence;
+        }
+        [Serializable] internal sealed class MotionRow {
+            public string slot,sourceClip;
         }
         [Serializable] internal sealed class GearRow {
             public string slot,basePath,advancedPath;
@@ -47,6 +52,35 @@ namespace Buklod.Empire.Editor {
             if(paths.Any(p=>string.IsNullOrWhiteSpace(p)||p.StartsWith("/")||p.Contains("\\\\")||p.Split('/').Any(part=>string.IsNullOrWhiteSpace(part)||part=="."||part==".."))||paths.Distinct(StringComparer.Ordinal).Count()!=paths.Length)return false;
             return !paths.Any(p=>paths.Any(q=>q!=p&&q.StartsWith(p+"/",StringComparison.Ordinal)));
         }
+        // Optional explicit bindings allow original licensed clip names to remain
+        // unchanged on disk. A supplied map must cover every canonical slot and
+        // must not assign the same source clip to two actions.
+        internal static bool ValidMotionMap(MotionRow[] motion,string evidence){
+            if(motion==null)return string.IsNullOrWhiteSpace(evidence);
+            var slots=CandidateReviewComposer.HeroClips;
+            return motion.Length==slots.Length&&!string.IsNullOrWhiteSpace(evidence)&&
+                motion.All(x=>x!=null&&!string.IsNullOrWhiteSpace(x.slot)&&!string.IsNullOrWhiteSpace(x.sourceClip)&&
+                    x.sourceClip==x.sourceClip.Trim()&&slots.Contains(x.slot,StringComparer.Ordinal))&&
+                motion.Select(x=>x.slot).Distinct(StringComparer.Ordinal).Count()==slots.Length&&
+                motion.Select(x=>x.sourceClip).Distinct(StringComparer.Ordinal).Count()==slots.Length;
+        }
+        internal static Dictionary<string,AnimationClip> ResolveMotion(string id,string[] required,AnimationClip[] imported){
+            if(!Active||!rows.TryGetValue(id,out var row)||!ValidMotionMap(row.motion,row.motionEvidence))
+                throw new BuildFailedException("Invalid authored motion mapping: "+id);
+            return BindMotion(required,imported,row.motion,id);
+        }
+        internal static Dictionary<string,AnimationClip> BindMotion(string[] required,AnimationClip[] imported,MotionRow[] motion,string id){
+            var result=new Dictionary<string,AnimationClip>(StringComparer.Ordinal);
+            var used=new HashSet<AnimationClip>();
+            foreach(var slot in required){
+                string source=motion==null?slot:motion.Single(x=>x.slot==slot).sourceClip;
+                var matches=imported.Where(x=>x&&x.name==source&&x.length>0&&!float.IsNaN(x.length)&&!float.IsInfinity(x.length)).ToArray();
+                if(matches.Length!=1||!used.Add(matches[0]))
+                    throw new BuildFailedException("Expected one independent original motion: "+id+"/"+slot+" <- "+source);
+                result.Add(slot,matches[0]);
+            }
+            return result;
+        }
         internal static GearRow[] Gear(string id){
             if(!Active||!rows.TryGetValue(id,out var row)||!ValidGear(row.gear))throw new BuildFailedException("Missing authored equipment mapping: "+id);
             return row.gear;
@@ -63,7 +97,7 @@ namespace Buklod.Empire.Editor {
             var result=new Dictionary<string,Row>(StringComparer.Ordinal);
             var hashes=new HashSet<string>(StringComparer.Ordinal);
             foreach(var r in m.heroes){
-                if(!ValidRow(r)||!ValidGear(r.gear)||result.ContainsKey(r.id)||!hashes.Add(r.fullSha256)||!hashes.Add(r.lodSha256))
+                if(!ValidRow(r)||!ValidGear(r.gear)||!ValidMotionMap(r.motion,r.motionEvidence)||result.ContainsKey(r.id)||!hashes.Add(r.fullSha256)||!hashes.Add(r.lodSha256))
                     throw new BuildFailedException("Invalid, duplicated, or undocumented authored hero.");
                 if(Hash(Full(r.id))!=r.fullSha256||Hash(Lod(r.id))!=r.lodSha256)
                     throw new BuildFailedException("Authored hero hash mismatch: "+r.id);

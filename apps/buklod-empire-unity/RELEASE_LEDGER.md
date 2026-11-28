@@ -135,3 +135,7 @@ The cloud, local and import-only entrypoints now share actual scene/catalog/NavM
 ## Consolidated DEV reconciliation
 
 Merged c8b2462acbb77279a12eab22a93922cbb459a22b with af2266445d00708f2a12c376dd5aedd3c43c4dc3 preserving RTS, hero roles, vault, OTA guard and newer actual-rig placement, equipment, updater repair and consolidated validation. Import-only ValidateOnly remains host-independent; ValidateNativeOnly requires Android and trust. Source reconciliation only, no Unity compile or release. Local untracked asset and trust files are not included or overwritten.
+
+## Original action binding integration — DEV only
+
+Preserves 5809b8799dd3a9cc85a1028186cb5e7d98d62500. Adds optional explicitly evidenced canonical-to-original clip mappings, distinct exact source requirements, complete pre-resolution and source rig-curve validation before generated clip mutation. Existing exact-name mode and all gear/LOD/rights/release gates retained. Owner local output reported 11 converted pairs; two supplemental originals remain on Windows, not accessible in this session. No local binaries or new roster manifest committed; no Unity execution or release. NUnit mapping regressions authored, not executed.
