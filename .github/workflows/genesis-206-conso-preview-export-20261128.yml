@@ -1,0 +1,75 @@
+name: Genesis 206 consolidated staging export only
+on:
+  push:
+    branches:
+      - integration/genesis-206-safe-conso-preview-20261128
+    paths:
+      - .github/workflows/genesis-206-conso-preview-export-20261128.yml
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-conso-preview-export-only
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'faust-0612/BUKLOD-Rork'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      APP_VARIANT: staging
+      EXPO_PUBLIC_APP_ENV: staging
+      BUKLOD_APP_TARGET: main
+      BUKLOD_GENESIS_PREMIUM_3D: 'true'
+      BUKLOD_GENESIS_PRIVATE_ASSETS: 'false'
+      BUKLOD_GENESIS_PRIVATE_FX: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 33ef8c2ecd7b5769eedc2068e8a1ddd94ce9aedb
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pin clean candidate and install locked dependencies once
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 33ef8c2ecd7b5769eedc2068e8a1ddd94ce9aedb
+          bash -n scripts/prepare-genesis-206-safe-conso-preview-20261128.sh
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Recover exact existing public pack (no new APK or engine build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/genesis-import-verified-3d.mjs
+          node scripts/genesis-prepare-godot-ota-pack.mjs
+          git diff --exit-code -- src/features/season2/genesis/godotPackManifest.generated.ts
+          unzip -tq assets/season2/genesis/ota/empire-arena.zip
+      - name: Export staging Android with held features and mandatory source checks
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          # Export only. No EAS update or native build. Preview variables are injected by EAS.
+          npx --yes eas-cli@27.9.0 env:exec --environment preview 'bash scripts/prepare-genesis-206-safe-conso-preview-20261128.sh' | tee "$RUNNER_TEMP/genesis-preparation.log"
+          OUT="$(sed -n 's/^STAGING_EXPORT_PREPARED_NOT_PUBLISHED=//p' "$RUNNER_TEMP/genesis-preparation.log")"
+          test -n "$OUT"
+          test -f "$OUT/preparation.json"
+          test -f "$OUT/android/metadata.json"
+          printf 'PREPARED_DIR=%s\n' "$OUT" >> "$GITHUB_ENV"
+      - name: Preserve only prepared Android export and preparation receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: genesis-206-conso-android-prepared-not-published
+          path: |
+            ${{ env.PREPARED_DIR }}/android
+            ${{ env.PREPARED_DIR }}/preparation.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
