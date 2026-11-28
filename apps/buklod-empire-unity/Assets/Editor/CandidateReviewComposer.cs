@@ -123,6 +123,7 @@ namespace Buklod.Empire.Editor {
             try{
                 if(PrefabUtility.IsPartOfPrefabInstance(instance))
                     PrefabUtility.UnpackPrefabInstance(instance,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
+                bool authoredHero=AuthoredHeroIntegration.IsHero(id);
                 if(required.Length>0){
                     if(!instance.GetComponentInChildren<SkinnedMeshRenderer>(true))
                         throw new InvalidOperationException("Skinned mesh missing: "+id);
@@ -132,13 +133,14 @@ namespace Buklod.Empire.Editor {
                         var candidates=imported.Where(c=>c.name==name).ToArray();
                         if(candidates.Length!=1)throw new InvalidOperationException("Expected one imported clip: "+id+"/"+name);
                         string clipPath=$"{Out}/Clips/{id}_{name}.anim";
-                        var clone= name=="Attack"&&HeroKitCatalog.All.Any(h=>h.Id==id)
+                        var clone= !authoredHero&&name=="Attack"&&HeroKitCatalog.All.Any(h=>h.Id==id)
                             ?ReviewWeaponMotion.Bake(instance,id,candidates[0])
                             :UnityEngine.Object.Instantiate(candidates[0]);
                         clone.name=name;clone.legacy=false;
                         if(HeroKitCatalog.All.Any(h=>h.Id==id))CombatMotionBaker.Apply(clone,id,name);
-                        if(HeroKitCatalog.All.Any(h=>h.Id==id)&&(name=="Idle"||name=="Walk"||name=="Run"))ReviewSecondaryMotion.Bake(instance,clone,name,id);
-                        if(HeroKitCatalog.All.Any(h=>h.Id==id))ReviewFaceMotion.Bake(instance,clone,name,id);
+                        if(!authoredHero&&HeroKitCatalog.All.Any(h=>h.Id==id)&&(name=="Idle"||name=="Walk"||name=="Run"))ReviewSecondaryMotion.Bake(instance,clone,name,id);
+                        if(!authoredHero&&HeroKitCatalog.All.Any(h=>h.Id==id))ReviewFaceMotion.Bake(instance,clone,name,id);
+                        if(authoredHero)AuthoredHeroIntegration.ValidateClip(instance,clone,id);
                         var settings=AnimationUtility.GetAnimationClipSettings(clone);settings.loopTime=name=="Idle"||name=="Walk"||name=="Run";AnimationUtility.SetAnimationClipSettings(clone,settings);
                         var clip=AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
                         if(clip){EditorUtility.CopySerialized(clone,clip);UnityEngine.Object.DestroyImmediate(clone);}
@@ -181,7 +183,11 @@ namespace Buklod.Empire.Editor {
                     if(crop.Length!=1)throw new InvalidOperationException("Regenerate economy models: farm crop canopy missing or duplicated.");
                     instance.AddComponent<ReviewFarmGrowth>().Configure(crop[0]);
                 }
-                if(HeroKitCatalog.All.Any(h=>h.Id==id)){ReviewWeaponTrailComposer.Attach(instance,id);HeroLodReviewImporter.Attach(instance,id);ReviewEquipmentComposer.Attach(instance);}
+                if(HeroKitCatalog.All.Any(h=>h.Id==id)){
+                    ReviewWeaponTrailComposer.Attach(instance,id,authoredHero);
+                    HeroLodReviewImporter.Attach(instance,id);
+                    if(authoredHero)AuthoredHeroIntegration.AttachEquipment(instance,id);else ReviewEquipmentComposer.Attach(instance);
+                }
                 var saved=PrefabUtility.SaveAsPrefabAsset(instance,$"{Out}/Prefabs/{id}.prefab");
                 if(!saved)throw new InvalidOperationException("Could not save "+id);
                 return saved;

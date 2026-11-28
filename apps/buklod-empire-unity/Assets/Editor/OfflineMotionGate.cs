@@ -56,6 +56,8 @@ namespace Buklod.Empire.Editor {
                 try{
                     var animator=instance.GetComponentInChildren<Animator>(true);
                     if(!animator)throw new BuildFailedException("Missing hero animator "+h.id);
+                    if(AuthoredHeroIntegration.IsHero(h.id))AuthoredHeroIntegration.ValidateEquipment(instance,h.id);
+                    else{
                     var wearables=instance.GetComponent<ReviewEquipmentVisual>();
                     if(!wearables||wearables.mounts==null||wearables.mounts.Length!=7||wearables.mounts.Any(m=>m==null||!m.basePlate||!m.advancedTrim||m.basePlate.activeSelf||m.advancedTrim.activeSelf))throw new BuildFailedException("Missing or pre-unlocked wearable mount "+h.id);
                     var slots=wearables.mounts.GroupBy(m=>m.slot).ToDictionary(x=>x.Key,x=>x.Count());
@@ -63,6 +65,7 @@ namespace Buklod.Empire.Editor {
                     foreach(var mount in wearables.mounts)foreach(var obj in new[]{mount.basePlate,mount.advancedTrim}){
                         var filter=obj.GetComponent<MeshFilter>();var renderer=obj.GetComponent<MeshRenderer>();
                         if(!filter||!filter.sharedMesh||filter.sharedMesh.vertexCount!=136||filter.sharedMesh.subMeshCount!=2||!renderer||renderer.sharedMaterials.Length!=2||renderer.sharedMaterials.Any(m=>!m)||obj.GetComponent<Collider>())throw new BuildFailedException("Invalid wearable geometry "+h.id);
+                    }
                     }
                     var root=animator.gameObject;
                     var skins=root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(s=>s.sharedMesh&&s.transform.name!="Mobile LOD1").ToArray();

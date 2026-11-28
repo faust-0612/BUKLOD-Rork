@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-native-authored-rig-integration-20261128.json",
+  "baseRef": "f16920b631fee6259ff6cdf579241665490c4a48",
+  "productionBaselineEvidence": "Standalone Empire DEV only",
+  "objective": "Remove legacy procedural rig and gear dependencies from actual authored hero imports",
+  "chosenApproach": "Preserve imported rig/action curves and exact artist mesh nodes for equipment tiers; bind existing gameplay equipment state",
+  "selectionRationale": "External models cannot satisfy fabricated Eye/Mantle/armor names; avoid regenerating old geometry",
+  "alternativeApproaches": [
+    "Recolor legacy models or attach generated bands to artist rigs; rejected"
+  ],
+  "riskAreas": [
+    "Missing complete licensed roster",
+    "Unity import and renderer validation pending",
+    "Artist gear node mapping required"
+  ],
+  "preserveBehaviors": [
+    "Existing legacy isolated review path",
+    "13 identities, skills, stats and item logic",
+    "No MAIN or release mutations"
+  ],
+  "acceptanceChecks": [
+    "Authored imports skip legacy-only bone and material assumptions",
+    "Authored gear tiers bind imported mesh nodes",
+    "No legacy motion override for authored roster",
+    "Original scales preserved"
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Editor/AuthoredHeroIntegration.cs",
+    "apps/buklod-empire-unity/Assets/Editor/AuthoredRosterBuildGate.cs",
+    "apps/buklod-empire-unity/Assets/Editor/CandidateReviewComposer.cs",
+    "apps/buklod-empire-unity/Assets/Editor/OfflineMotionGate.cs",
+    "apps/buklod-empire-unity/Assets/Editor/StylizedArenaBenchmark.cs",
+    "apps/buklod-empire-unity/Assets/Editor/OfflineAuthoredMotionReview.cs",
+    "apps/buklod-empire-unity/Assets/Editor/HeroLodReviewImporter.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewEquipmentVisual.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredHeroGearMappingTests.cs",
+    "apps/buklod-empire-unity/Tools/AUTHORED_ROSTER_BUILD_CONTRACT.md",
+    ".buklod/scopes/empire-native-authored-rig-integration-20261128.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredHeroGearMappingTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}
