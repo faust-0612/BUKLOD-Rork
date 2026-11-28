@@ -44,7 +44,7 @@ namespace Buklod.Empire.Editor {
             if(!low||high.GetComponent<LODGroup>())throw new InvalidOperationException("LOD model missing or duplicate LOD group: "+id);
             var highSkins=high.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             var lowSkins=low.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            if(highSkins.Length==0||highSkins.Length!=lowSkins.Length||high.GetComponentsInChildren<Renderer>(true).Length!=highSkins.Length||low.GetComponentsInChildren<Renderer>(true).Length!=lowSkins.Length)
+            if(highSkins.Length==0||highSkins.Length!=lowSkins.Length||(!AuthoredRosterBuildGate.Active&&high.GetComponentsInChildren<Renderer>(true).Length!=highSkins.Length)||low.GetComponentsInChildren<Renderer>(true).Length!=lowSkins.Length)
                 throw new InvalidOperationException("Unexpected LOD renderer layout: "+id);
             var reduced=new List<Renderer>();
             foreach(var src in lowSkins){

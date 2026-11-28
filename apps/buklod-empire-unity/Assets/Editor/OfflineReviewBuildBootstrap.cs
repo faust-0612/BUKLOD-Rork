@@ -42,23 +42,22 @@ namespace Buklod.Empire.Editor {
         }
         // Import, scene and deformation validation only; does not call BuildPlayer.
         public static void ValidateOnly() {
-            using(AuthoredRosterBuildGate.Begin())ValidateAuthoredOnly();
+            using(AuthoredRosterBuildGate.Begin())ValidateAuthoredOnly(false);
         }
-        static void ValidateAuthoredOnly() {
-            if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android||!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android,BuildTarget.Android))throw new BuildFailedException("Pinned Unity Android Build Support required before native preflight.");
+        public static void ValidateNativeOnly() {
+            if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android||!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android,BuildTarget.Android))
+                throw new BuildFailedException("Pinned Unity Android Build Support required before native preflight.");
             EmpireContentPublisher.ValidateBuildConfiguration();
+            using(AuthoredRosterBuildGate.Begin())ValidateAuthoredOnly(true);
+        }
+        static void ValidateAuthoredOnly(bool requireTrust) {
             var previous=GraphicsSettings.defaultRenderPipeline;var quality=QualitySettings.renderPipeline;
             try {
                 EnsureReviewPipeline();ConsolidatedOfflineReview.Prepare();StylizedArenaBenchmark.Prepare();
                 var view=UnityEngine.Object.FindFirstObjectByType<BattleView>();
-                if(!view||!view.IsConfiguredReview||!view.visuals||!view.GetComponent<EmpireContentUpdater>())throw new BuildFailedException("Review scene or native content updater missing.");
-                view.visuals.ValidateOfflineReview();EmpireContentPublisher.ValidateBase(view.visuals);
-                var deps=AssetDatabase.GetDependencies(StylizedArenaBenchmark.ScenePath,true);
-                ReviewAuthoredAssetGate.Validate(deps);AuthoredExpansionReview.Validate(deps);
+                if(!view||!view.IsConfiguredReview||!view.visuals)throw new BuildFailedException("Review scene missing.");
+                ConsolidatedCandidateValidation.Validate(StylizedArenaBenchmark.ScenePath,requireTrust);
                 OfflineMotionGate.Validate(view.visuals);
-                OfflineAuthoredMotionReview.ValidateDependencies(deps);
-                PortraitCaptureReview.ValidateDependencies(deps);
-                HeroDialogueReview.ValidateDependencies(view.gameObject,deps);
                 OfflineBattlefieldCapture.Capture(view);
                 Debug.Log("BUKLOD_OFFLINE_PREFLIGHT_PASS — no APK or device approval.");
             } finally {GraphicsSettings.defaultRenderPipeline=previous;QualitySettings.renderPipeline=quality;AssetDatabase.SaveAssets();}

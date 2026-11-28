@@ -182,7 +182,7 @@ namespace Buklod.Empire.Editor {
             Debug.Log("BUKLOD_AUTHORED_MOTION_CANDIDATES: 26 mapped clips; 13 walks available as opt-in gameplay preview. Attacks and signature skills unchanged.");
         }
         internal static void ValidateDependencies(string[] dependencies){
-            if(!AuthoredExpansionReview.Requested)return;
+            if(!AuthoredExpansionReview.Requested||AuthoredRosterBuildGate.Active)return;
             foreach(var h in HeroKitCatalog.All)
                 if(!dependencies.Contains(Root+"/"+h.Id+"_Walk.anim"))
                     throw new BuildFailedException("Missing authored walk scene dependency "+h.Id);

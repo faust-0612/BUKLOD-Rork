@@ -15,6 +15,10 @@ namespace Buklod.Empire.Editor {
         const string Generated=CandidateReviewComposer.Out+"/Models";
         [Serializable] internal sealed class Row {
             public string id,fullSha256,lodSha256,author,sourceUrl,license,licenseEvidence,identityEvidence;
+            public GearRow[] gear;
+        }
+        [Serializable] internal sealed class GearRow {
+            public string slot,basePath,advancedPath;
         }
         [Serializable] internal sealed class Manifest {
             public string status;
@@ -35,6 +39,18 @@ namespace Buklod.Empire.Editor {
                (r.license!="CC0-1.0"&&r.license!="CC-BY-4.0"))return false;
             return Uri.TryCreate(r.sourceUrl,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&string.IsNullOrEmpty(uri.UserInfo);
         }
+        internal static bool ValidGear(GearRow[] gear){
+            if(gear==null||gear.Length!=7||gear.Any(x=>x==null||string.IsNullOrWhiteSpace(x.slot)))return false;
+            var counts=gear.GroupBy(x=>x.slot).ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.Ordinal);
+            if(counts.Count!=5||!counts.TryGetValue("armor",out var a)||a!=2||!counts.TryGetValue("boots",out var b)||b!=2||!new[]{"weapon","shield","jewel"}.All(x=>counts.TryGetValue(x,out var n)&&n==1))return false;
+            var paths=gear.SelectMany(x=>new[]{x.basePath,x.advancedPath}).ToArray();
+            if(paths.Any(p=>string.IsNullOrWhiteSpace(p)||p.StartsWith("/")||p.Contains("\\\\")||p.Split('/').Any(part=>string.IsNullOrWhiteSpace(part)||part=="."||part==".."))||paths.Distinct(StringComparer.Ordinal).Count()!=paths.Length)return false;
+            return !paths.Any(p=>paths.Any(q=>q!=p&&q.StartsWith(p+"/",StringComparison.Ordinal)));
+        }
+        internal static GearRow[] Gear(string id){
+            if(!Active||!rows.TryGetValue(id,out var row)||!ValidGear(row.gear))throw new BuildFailedException("Missing authored equipment mapping: "+id);
+            return row.gear;
+        }
         static string Full(string id)=>Source+"/full/"+id+".glb";
         static string Lod(string id)=>Source+"/lod/"+id+".glb";
         internal static IDisposable Begin(){
@@ -47,7 +63,7 @@ namespace Buklod.Empire.Editor {
             var result=new Dictionary<string,Row>(StringComparer.Ordinal);
             var hashes=new HashSet<string>(StringComparer.Ordinal);
             foreach(var r in m.heroes){
-                if(!ValidRow(r)||result.ContainsKey(r.id)||!hashes.Add(r.fullSha256)||!hashes.Add(r.lodSha256))
+                if(!ValidRow(r)||!ValidGear(r.gear)||result.ContainsKey(r.id)||!hashes.Add(r.fullSha256)||!hashes.Add(r.lodSha256))
                     throw new BuildFailedException("Invalid, duplicated, or undocumented authored hero.");
                 if(Hash(Full(r.id))!=r.fullSha256||Hash(Lod(r.id))!=r.lodSha256)
                     throw new BuildFailedException("Authored hero hash mismatch: "+r.id);
@@ -85,6 +101,7 @@ namespace Buklod.Empire.Editor {
                 if(!skins.Any(s=>s.sharedMesh&&AssetDatabase.GetAssetPath(s.sharedMesh)==full)||
                    !skins.Any(s=>s.sharedMesh&&AssetDatabase.GetAssetPath(s.sharedMesh)==lod))
                     throw new BuildFailedException("Hero prefab still references legacy or unrelated skin: "+id);
+                AuthoredHeroIntegration.ValidateEquipment(hero.prefab,id);
                 foreach(var suffix in new[]{".tga","-full.tga"})
                     if(!dependencies.Contains(CandidateReviewComposer.Out+"/Portraits/"+id+suffix))
                         throw new BuildFailedException("New roster portrait dependency missing: "+id);
