@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-private-model-compact-20261128.json",
+  "baseRef": "11822f9848dc3da27cd432e226c3a946b53220d3",
+  "productionBaselineEvidence": "Standalone Empire DEV private practice only",
+  "objective": "Reduce actual imported model duplication without changing authored geometry, textures or canonical animations",
+  "chosenApproach": "Accept exact verified compact model hashes alongside the original inputs; verify imported copy integrity",
+  "selectionRationale": "Reuse full-detail material and animator for LOD models and remove unused duplicate data",
+  "alternativeApproaches": [
+    "Lower texture quality or simplify visible hero geometry further; rejected"
+  ],
+  "riskAreas": [
+    "Unity import unexecuted",
+    "Ten remaining authored hero inputs unavailable",
+    "Private asset rights unverified"
+  ],
+  "preserveBehaviors": [
+    "Exact original meshes and motions",
+    "Private scene exclusion",
+    "Backward compatible input hashes",
+    "No MAIN edits"
+  ],
+  "acceptanceChecks": [
+    "927 accessor arrays and 930 buffer views match originals",
+    "324 sampled skin poses identical",
+    "Private import accepts exact old or compact hashes"
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Editor/OwnerMotionPracticeScene.cs",
+    "apps/buklod-empire-unity/Tools/OWNER_MOTION_PRACTICE.md",
+    ".buklod/scopes/empire-private-model-compact-20261128.json"
+  ],
+  "regressionTests": [],
+  "lockedFeatureChanges": []
+}

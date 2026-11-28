@@ -27,6 +27,14 @@ namespace Buklod.Empire.Editor {
             new Spec("van","t1-sentinel","7eec2e49d331a069095771b1ebce78cdead20643e81b79ee1c3d97df8b4a7eb7","a981d09f13b070e3e2b38efacf2e89f8a78c099098b56832628a861c85804a2c","e6b2f35ae214a3f51922eddbe0309af73095cc27976c5e334961301e1a7941b0"),
             new Spec("phan","hooded-blade","6c6d3528f6f827eb4eafe0a5df49ce6592a425ff0c0429a031e1ea63578e3978","22ea0fdab536164c8bed685c44c288b9c9e3de3ae794d6d1604a936158bb29af","9d94d7f0f9c5ddbea59e39b3c5496ed4dc4463c6d02a3860e7c10080fd9120d2")
         };
+        // Compact assets retain byte-identical skin data, full-resolution high-detail
+        // texture and all canonical actions. LODs share the high-detail materials.
+        static readonly Dictionary<string,string[]> CompactHashes=new Dictionary<string,string[]>(StringComparer.Ordinal){
+            {"azure-champion",new[]{"4ea35199ec7bd35dda1fddbbcf6c6ca246e4a0b85de2e0907dc1900965b65b65","057e030a4f06debf8ba08eb51b7b2b1f6afd38fb33120f7c0d39e0e3f0641e7e","76b4cf5ef624ba57ff468e7bec931920d63b2530432ca992bdefe75b62f6780f"}},
+            {"t1-sentinel",new[]{"142dd8e2906c046fe7529b81828d336324033208f27b4e5a0e98876b1f75804d","6a2634e175a3494f325981689fae7842d83f8e88ad2acac4ca2127f50f77ea5e","4fb0a4c9034848170f353d7caf578af9daa4ea44c729f0609e85e0f08d0a3efc"}},
+            {"hooded-blade",new[]{"70525494bfb0e2f54a2dcc7877ba67ed67afe3d55e9def64ba5ee784fc84aafd","e8a43312418262804feb341fe6a404fc5e93000ff93094191cc77c311e2140d7","16f4d0d558d09e0c9f7db4fd135c067b1fa81dca802132cff321345d9ed83a5c"}}
+        };
+        static bool Accepted(Spec spec,int i,string hash)=>hash==spec.Hashes[i]||hash==CompactHashes[spec.Model][i];
         public static bool IsPrivatePath(string path)=>!string.IsNullOrEmpty(path)&&
             (path.StartsWith(Root+"/",StringComparison.OrdinalIgnoreCase)||path.StartsWith("Assets/Generated/ReviewOnly/OwnerHeroStudio/",StringComparison.OrdinalIgnoreCase));
         static string FileName(Spec s,int i)=>s.Model+"-lod"+Budgets[i]+"-motion.glb";
@@ -37,7 +45,7 @@ namespace Buklod.Empire.Editor {
         static void VerifyInputs(){
             foreach(var s in Specs)for(int i=0;i<Budgets.Length;i++){
                 string p=Source+"/"+FileName(s,i);
-                if(!File.Exists(p)||Hash(p)!=s.Hashes[i])throw new InvalidOperationException("Missing or changed private motion asset: "+p);
+                if(!File.Exists(p)||!Accepted(s,i,Hash(p)))throw new InvalidOperationException("Missing or changed private motion asset: "+p);
             }
         }
         static SkinnedMeshRenderer Skin(GameObject go,int budget){
@@ -133,7 +141,12 @@ namespace Buklod.Empire.Editor {
             VerifyInputs();
             if(!AssetDatabase.LoadAssetAtPath<SceneAsset>(OfflineReviewComposer.ScenePath))throw new InvalidOperationException("Assemble existing offline review once before private practice.");
             foreach(var sub in new[]{"Models","Controllers","Clips","Prefabs"})Directory.CreateDirectory(Root+"/"+sub);
-            foreach(var s in Specs)for(int i=0;i<Budgets.Length;i++)if(!File.Exists(Model(s,i))||Hash(Model(s,i))!=s.Hashes[i])File.Copy(Source+"/"+FileName(s,i),Model(s,i),true);
+            foreach(var s in Specs)for(int i=0;i<Budgets.Length;i++){
+                string input=Source+"/"+FileName(s,i),hash=Hash(input);
+                if(!Accepted(s,i,hash))throw new InvalidOperationException("Private asset changed during import: "+input);
+                if(!File.Exists(Model(s,i))||Hash(Model(s,i))!=hash)File.Copy(input,Model(s,i),true);
+                if(Hash(Model(s,i))!=hash)throw new InvalidOperationException("Private asset copy integrity failure: "+input);
+            }
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             var prefabs=Specs.ToDictionary(s=>s.Hero,Prefab,StringComparer.Ordinal);
             var original=EditorSceneManager.OpenScene(OfflineReviewComposer.ScenePath,OpenSceneMode.Single);
