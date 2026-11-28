@@ -1,0 +1,216 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-206-safe-conso-20261128.json",
+  "objective": "Prepare consolidated Genesis 206 staging-only candidate with cumulative Faith reporting, Bible V4 UI parity and restored MAIN game retirement; preserve served Wall/rank and compatible native runtime. No export, publishing or database changes authorized by this source commit.",
+  "baseRef": "4fc59d467716bb78bdc6f95950bfebcd1cc01f58",
+  "productionBaselineEvidence": "Last recovered staging source 4fc59d4; runtime 2.0.6-genesis-godot-ota and channel season2-genesis-library-206-preview require independent EAS live readback before any publish. Production MAIN protected; no production parity claim.",
+  "chosenApproach": "Exact non-overlapping Faith QA blobs, exact previously approved retirement files and matching-ancestor Bible V4 UI plus absent SQL/test source records. Do not merge unrelated MAIN, native or publication markers.",
+  "selectionRationale": "Recovery and cumulative branches diverged; source reconciliation without reintroducing retired games or switching native runtime.",
+  "allowedPaths": [
+    "__tests__/buklodScopeFaithPeriodReport.test.ts",
+    "scripts/local-genesis-children-teaching-isolated-qa.sh",
+    "src/components/BuklodFaithPeriodReport.tsx",
+    "src/lib/buklodScopeFaithPeriodReport.ts",
+    "supabase/migrations/20261125141800_faith_accomplishment_report_v2.sql",
+    "supabase/migrations/20261126113100_faith_children_teaching_report_v3.sql",
+    "supabase/tests/children_teaching_behavior_isolated_20261126.sql",
+    "tests/children-teaching-faith-security-20261126.test.mjs",
+    "tests/faith-accomplishment-report-v2.test.mjs",
+    "tests/fixtures/faith-accomplishment-postgres17-20261125.sql",
+    "tests/fixtures/faith-accomplishment-postgres17-verification-20261125.sql",
+    "src/app/games/_layout.tsx",
+    "src/components/BuklodNavigationSideMenu.tsx",
+    "src/components/BuklodFeatureFinder.tsx",
+    "src/lib/buklodNavigationV2.ts",
+    "tests/genesis-main-home-no-empire-20261124.test.mjs",
+    "tests/genesis-navigation-auth-kingdom-retirement-20261124.test.mjs",
+    "src/app/admin/bible-v4-events.tsx",
+    "src/components/bible/BuklodBibleQuizV4.tsx",
+    "supabase/migrations/20261118002500_buklod_bible_v4_enumeration_equivalence_fairness.sql",
+    "supabase/migrations/20261118002600_buklod_bible_v4_verified_historical_regrade.sql",
+    "supabase/migrations/20261118002700_buklod_bible_v4_automatic_essay_rubrics.sql",
+    "supabase/migrations/20261118002800_buklod_bible_v4_finalize_pending_essays.sql",
+    "supabase/migrations/20261118002900_buklod_bible_v4_essay_antifarming_gate.sql",
+    "supabase/migrations/20261119032356_buklod_bible_v4_acts15_semantic_fairness_20261119.sql",
+    "supabase/migrations/20261126055353_buklod_bible_v4_reviewed_equivalent_answers_20261126.sql",
+    "supabase/tests/buklod_bible_v4_acts15_semantic_20261119.sql",
+    "supabase/tests/buklod_bible_v4_auto_essay_rubrics_20261118.sql",
+    "supabase/tests/buklod_bible_v4_enumeration_equivalence_20261118.sql",
+    "supabase/tests/buklod_bible_v4_essay_antifarm_20261118.sql",
+    "supabase/tests/buklod_bible_v4_reviewed_equivalent_answers_20261126.sql",
+    "tests/buklod-bible-quiz-v4-auto-grade-20261118.test.mjs",
+    "tests/buklod-bible-quiz-v4-antifarm-20261118.test.mjs",
+    "tests/buklod-bible-v4-auto-essay-rubrics-20261118.test.mjs",
+    "tests/buklod-bible-v4-acts15-fairness-20261119.test.mjs",
+    "tests/buklod-bible-v4-enumeration-equivalence-20261118.test.mjs",
+    "tests/buklod-bible-v4-historical-regrade-20261118.test.mjs",
+    ".buklod/scopes/genesis-206-safe-conso-20261128.json",
+    "tests/genesis-206-safe-conso-20261128.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-safe-conso-20261128.test.mjs",
+    "tests/children-teaching-faith-security-20261126.test.mjs",
+    "tests/faith-accomplishment-report-v2.test.mjs",
+    "tests/genesis-main-home-no-empire-20261124.test.mjs",
+    "tests/genesis-navigation-auth-kingdom-retirement-20261124.test.mjs",
+    "tests/buklod-bible-quiz-v4-auto-grade-20261118.test.mjs",
+    "tests/buklod-bible-quiz-v4-antifarm-20261118.test.mjs",
+    "tests/buklod-bible-v4-auto-essay-rubrics-20261118.test.mjs",
+    "tests/buklod-bible-v4-acts15-fairness-20261119.test.mjs",
+    "tests/buklod-bible-v4-enumeration-equivalence-20261118.test.mjs",
+    "tests/buklod-bible-v4-historical-regrade-20261118.test.mjs",
+    "tests/wall-audio-independent-contract-20261127.test.cjs",
+    "tests/genesis-206-cumulative-runtime-boundary-20261126.test.mjs",
+    "tests/genesis-wall-connect-ads-navigation-quiz-20261120.test.mjs",
+    "tests/buklod-native-ad-navigation-scroll.test.mjs",
+    "tests/dashboard-ad-navigation-prewarm-20261116.test.mjs",
+    "tests/dashboard-navigation-auth-20261117.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "UI source reconciliation only",
+      "preservedBehaviors": [
+        "Staging-only preview, direct Home, existing bottom navigation and legacy clients"
+      ],
+      "tests": [
+        "tests/genesis-206-safe-conso-20261128.test.mjs",
+        "tests/genesis-main-home-no-empire-20261124.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Restore owner-approved Genesis-only retirement",
+      "preservedBehaviors": [
+        "Session gates; legacy game routes; no Genesis game routes"
+      ],
+      "tests": [
+        "tests/genesis-navigation-auth-kingdom-retirement-20261124.test.mjs"
+      ]
+    },
+    {
+      "id": "kingdom-character",
+      "reason": "Retire Kingdom, Arena and virtual estate in MAIN Genesis only",
+      "preservedBehaviors": [
+        "Historical data and separate Empire untouched"
+      ],
+      "tests": [
+        "tests/genesis-main-home-no-empire-20261124.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Source and isolated fixtures only; no migration execution",
+      "preservedBehaviors": [
+        "No activation, shared DB mutation, BP awards or manual grading loophole"
+      ],
+      "tests": [
+        "tests/faith-accomplishment-report-v2.test.mjs",
+        "tests/buklod-bible-quiz-v4-auto-grade-20261118.test.mjs"
+      ]
+    }
+  ],
+  "acceptanceChecks": [
+    "Byte-exact intake and allowed path verification",
+    "Run focused source regressions and existing cumulative isolated PostgreSQL and TypeScript runner",
+    "Verify exact compatible Expo export, AdMob and dashboard navigation; no publish until approved staging gate"
+  ],
+  "preserveBehaviors": [
+    "Wall rank and audio recovery base",
+    "Home/Connect/Cluster/Wall/Profile navigation",
+    "Individual Points read-only",
+    "Season 2 activation embargo"
+  ],
+  "alternativeApproaches": [
+    "Blind merge rejected",
+    "New native build rejected",
+    "Reuse old publication marker rejected"
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "navigation-scroll",
+    "auth-privacy",
+    "backend-security",
+    "ads-monetization",
+    "release-identity"
+  ],
+  "publicationStatus": "SOURCE_CANDIDATE_ONLY_NO_EXPORT_OR_PUBLISH",
+  "staging": {
+    "runtime": "2.0.6-genesis-godot-ota",
+    "channel": "season2-genesis-library-206-preview",
+    "nativeBuild": false,
+    "production": false,
+    "backendDeploy": false
+  },
+  "standby": [
+    "Academy",
+    "SALIKSIK",
+    "Children Teaching backend and BP",
+    "KL worker/scheduler",
+    "Wall persistence/audio backend",
+    "Rank bonus redemption",
+    "QMP/revenue",
+    "SOS backend",
+    "Season 2 reward activation",
+    "Empire"
+  ],
+  "intake": {
+    "faith": {
+      "commit": "5b16bfedbb5a328facd2a894c3c8c7b88231e902",
+      "blobs": {
+        "__tests__/buklodScopeFaithPeriodReport.test.ts": "1ad779f2c13646283a318f1d92d13e21a581ab1c",
+        "scripts/local-genesis-children-teaching-isolated-qa.sh": "564118c9ba72a13fe0eb4fabe8cda5ea62eeb7d4",
+        "src/components/BuklodFaithPeriodReport.tsx": "b335608ae888767da657a3a6524885e5e87d18e3",
+        "src/lib/buklodScopeFaithPeriodReport.ts": "5fe97cdc060d44b89eaebbf1cae45f0e8de6f948",
+        "supabase/migrations/20261125141800_faith_accomplishment_report_v2.sql": "5c41b679d7ced3ee88fac7ce1852c43aeff95353",
+        "supabase/migrations/20261126113100_faith_children_teaching_report_v3.sql": "12caad4859a1a0f9488823ec936ba92fea11e677",
+        "supabase/tests/children_teaching_behavior_isolated_20261126.sql": "1f7fb825c44a91faea85221a07f9b960c23cb166",
+        "tests/children-teaching-faith-security-20261126.test.mjs": "66ab12c2bd984e0274a0aee6e2eb00b982952e0d",
+        "tests/faith-accomplishment-report-v2.test.mjs": "e34959c74b44830aa0d7039c6b265f011304deb5",
+        "tests/fixtures/faith-accomplishment-postgres17-20261125.sql": "b92240516d1760cb5a35e3f884d7d9f4d9a0f18f",
+        "tests/fixtures/faith-accomplishment-postgres17-verification-20261125.sql": "dc5180a309a3d43a83754f131ddcb5561ced670f"
+      }
+    },
+    "retirement": {
+      "commit": "27bad448a4b205edfe5bfe0b6a428b0d3059dab6",
+      "blobs": {
+        "src/app/games/_layout.tsx": "808770f4009aea95eb3a9a06777822ea28aa7fe1",
+        "src/components/BuklodNavigationSideMenu.tsx": "c8b6154348227c3150a5bbb47db1e38e5e531a7b",
+        "src/components/BuklodFeatureFinder.tsx": "e7df6176a0224792cc416ba9da170b569ec4553b",
+        "src/lib/buklodNavigationV2.ts": "4be1590c5c8603240055364902a6eaab20c4b2a6",
+        "tests/genesis-main-home-no-empire-20261124.test.mjs": "17496c4f1e1abc6b04e699776524984328226cf9",
+        "tests/genesis-navigation-auth-kingdom-retirement-20261124.test.mjs": "6025e6a96e3e12bc4f235e810af36271b3797162"
+      }
+    },
+    "bible": {
+      "commit": "24f86cfc9211b2a8047c5afe17d488c2f405aa23",
+      "blobs": {
+        "src/app/admin/bible-v4-events.tsx": "b7fd2a22f9e015f18e03db1c4aaba6848c8b8deb",
+        "src/components/bible/BuklodBibleQuizV4.tsx": "f933287fba1817c383c137773034cffc599fb49f",
+        "supabase/migrations/20261118002500_buklod_bible_v4_enumeration_equivalence_fairness.sql": "b5ae8264bc3f0a832ffc29ef10e1eda2050f345e",
+        "supabase/migrations/20261118002600_buklod_bible_v4_verified_historical_regrade.sql": "05704d59c97118ab9233bc90e81144a987c90a78",
+        "supabase/migrations/20261118002700_buklod_bible_v4_automatic_essay_rubrics.sql": "ac0be8d50417dd6c65bca14ff77e9ffe4ec24953",
+        "supabase/migrations/20261118002800_buklod_bible_v4_finalize_pending_essays.sql": "4177f2453fba9c73f51b25a7d6ee6efec22b6000",
+        "supabase/migrations/20261118002900_buklod_bible_v4_essay_antifarming_gate.sql": "bbaaed0fa3a97e9628222ae59eb984355c63b4e5",
+        "supabase/migrations/20261119032356_buklod_bible_v4_acts15_semantic_fairness_20261119.sql": "a09bbfd62b86c11df84743bb5f12f7495f118c17",
+        "supabase/migrations/20261126055353_buklod_bible_v4_reviewed_equivalent_answers_20261126.sql": "852f3ee547aca543123490ac5ec4ea454e5f72ba",
+        "supabase/tests/buklod_bible_v4_acts15_semantic_20261119.sql": "0a368d829843f68f5477a37fe5fa10c2e017dad4",
+        "supabase/tests/buklod_bible_v4_auto_essay_rubrics_20261118.sql": "6b5a91c9f88f4315fa73263c997ef2b80fac959a",
+        "supabase/tests/buklod_bible_v4_enumeration_equivalence_20261118.sql": "a5da1567d5ca20b85b07d77109149ad93a1c34b5",
+        "supabase/tests/buklod_bible_v4_essay_antifarm_20261118.sql": "77d1f34970cc335ff471d2065255b34486850bab",
+        "supabase/tests/buklod_bible_v4_reviewed_equivalent_answers_20261126.sql": "846c7ac89eba4599e6dbbf7c795373b1f4d0f19b",
+        "tests/buklod-bible-quiz-v4-auto-grade-20261118.test.mjs": "5ffb2d9f3e59dab3c32f693a7f8c1ee98d9fbf11",
+        "tests/buklod-bible-quiz-v4-antifarm-20261118.test.mjs": "bb22cb246656f4495f63a94d789c12f823ff916f",
+        "tests/buklod-bible-v4-auto-essay-rubrics-20261118.test.mjs": "b62e691b32be507c7f3d89d0a72454e2ad1d6bb0",
+        "tests/buklod-bible-v4-acts15-fairness-20261119.test.mjs": "671165c4b5ca0c326902432697cf641d15f62cce",
+        "tests/buklod-bible-v4-enumeration-equivalence-20261118.test.mjs": "4fbcbf0dc8efb6559c3d3a4646da47fea4db60ce",
+        "tests/buklod-bible-v4-historical-regrade-20261118.test.mjs": "8e17df9ea7ae63a072605b6f1de5384c31fbcb82"
+      }
+    }
+  },
+  "unverified": [
+    "Local-only changes not accessible to connector, including exact local Bible patch if different from remote",
+    "Faith RPC/schema live parity",
+    "CI, TypeScript, Android export and physical device acceptance"
+  ]
+}
