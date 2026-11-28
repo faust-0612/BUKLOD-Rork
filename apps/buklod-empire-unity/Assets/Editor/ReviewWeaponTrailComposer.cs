@@ -18,8 +18,11 @@ namespace Buklod.Empire.Editor {
                 for(int i=0;i<vertices.Length;i++){
                     var w=weights[i];float influence=(w.boneIndex0==bone?w.weight0:0)+(w.boneIndex1==bone?w.weight1:0)+(w.boneIndex2==bone?w.weight2:0)+(w.boneIndex3==bone?w.weight3:0);
                     if(influence<.85f)continue;var local=bind.MultiplyPoint3x4(vertices[i]);
-                    if(!ReviewWeaponTrail.Finite(local)||local.sqrMagnitude<=best||local.sqrMagnitude>4)continue;
-                    best=local.sqrMagnitude;far=local;derived=true;
+                    // Imported joints may use centimeters or meters; compare the
+                    // final normalized world-space length, not raw bone units.
+                    float length=hand.TransformVector(local).sqrMagnitude;
+                    if(!ReviewWeaponTrail.Finite(local)||float.IsNaN(length)||float.IsInfinity(length)||length<=best||length>4)continue;
+                    best=length;far=local;derived=true;
                 }
             }
             if(!derived&&requireDerived)throw new BuildFailedException("No actual weighted hand geometry for private candidate: "+hero);

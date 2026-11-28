@@ -14,7 +14,7 @@ namespace Buklod.Empire.Editor {
         }
         // Source gear meshes are artist-positioned under the real rig. Keep their authored
         // transforms/materials; only toggle their visibility based on existing match state.
-        internal static void AttachEquipment(GameObject root,string id){
+        internal static void AttachEquipment(GameObject root,string id,GameObject owner){
             var specs=AuthoredRosterBuildGate.Gear(id);
             var used=new HashSet<GameObject>();
             var mounts=new List<ReviewEquipmentVisual.Mount>();
@@ -25,8 +25,8 @@ namespace Buklod.Empire.Editor {
                 mounts.Add(new ReviewEquipmentVisual.Mount{slot=spec.slot,basePlate=plate,advancedTrim=trim});
             }
             foreach(var m in mounts){m.basePlate.SetActive(false);m.advancedTrim.SetActive(false);}
-            root.AddComponent<ReviewEquipmentVisual>().mounts=mounts.ToArray();
-            ValidateEquipment(root,id);
+            owner.AddComponent<ReviewEquipmentVisual>().mounts=mounts.ToArray();
+            ValidateEquipment(owner,id);
         }
         static GameObject Find(GameObject root,string path,HashSet<GameObject> used){
             var node=root.transform.Find(path);
@@ -46,12 +46,15 @@ namespace Buklod.Empire.Editor {
         }
         internal static void ValidateEquipment(GameObject root,string id){
             var component=root.GetComponent<ReviewEquipmentVisual>();var specs=AuthoredRosterBuildGate.Gear(id);
+            var animator=root.GetComponentInChildren<Animator>(true);
+            if(!animator)throw new BuildFailedException("Missing authored animation root: "+id);
+            var rig=animator.gameObject;
             if(!component||component.mounts==null||component.mounts.Length!=specs.Length)throw new BuildFailedException("Authored gear mounts missing: "+id);
             var used=new HashSet<GameObject>();
             string expected=CandidateReviewComposer.Out+"/Models/"+id+".glb";
             for(int i=0;i<specs.Length;i++){
                 var row=specs[i];var mount=component.mounts[i];
-                var plate=Find(root,row.basePath,used);var trim=Find(root,row.advancedPath,used);
+                var plate=Find(rig,row.basePath,used);var trim=Find(rig,row.advancedPath,used);
                 if(mount==null||mount.slot!=row.slot||mount.basePlate!=plate||mount.advancedTrim!=trim||plate.activeSelf||trim.activeSelf||
                     AssetDatabase.GetAssetPath(plate.GetComponent<MeshFilter>().sharedMesh)!=expected||
                     AssetDatabase.GetAssetPath(trim.GetComponent<MeshFilter>().sharedMesh)!=expected)

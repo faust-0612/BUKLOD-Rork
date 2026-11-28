@@ -24,7 +24,7 @@ namespace Buklod.Empire {
         internal static float Fade(float age)=>Mathf.Clamp01(age)*Mathf.Clamp01(age);
         public static bool Finite(Vector3 p)=>!float.IsNaN(p.x)&&!float.IsInfinity(p.x)&&!float.IsNaN(p.y)&&!float.IsInfinity(p.y)&&!float.IsNaN(p.z)&&!float.IsInfinity(p.z);
         public void Configure(Transform bone,Vector3 localAnchor,bool derived){
-            if(!bone||!IsRightHand(bone.name)||!bone.IsChildOf(transform)||!Finite(localAnchor)||localAnchor.sqrMagnitude<.0025f)throw new System.ArgumentException("Invalid weapon trail binding");
+            if(!bone||!IsRightHand(bone.name)||!bone.IsChildOf(transform)||!Finite(localAnchor)||!Finite(bone.TransformVector(localAnchor))||bone.TransformVector(localAnchor).sqrMagnitude<.0025f)throw new System.ArgumentException("Invalid weapon trail binding");
             hand=bone;anchor=localAnchor;geometryDerived=derived;
         }
         // These offsets follow the original equipment dimensions, only for an unreadable imported mesh.

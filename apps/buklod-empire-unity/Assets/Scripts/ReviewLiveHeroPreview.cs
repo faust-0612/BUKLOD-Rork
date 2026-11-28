@@ -131,13 +131,7 @@ namespace Buklod.Empire {
             return ReviewHeroPalette.Apply(actor,palette)>0;
         }
         void ApplyPreviewLook(int level){
-            if(!previewEquipment||previewEquipment.mounts==null)return;
-            foreach(var mount in previewEquipment.mounts){
-                if(mount==null)continue;
-                bool on=level>=2||level==1&&(mount.slot=="armor"||mount.slot=="weapon");
-                if(mount.basePlate){mount.basePlate.SetActive(on);mount.basePlate.transform.localScale=Vector3.one*(1+.04f*Mathf.Max(0,level-1));}
-                if(mount.advancedTrim)mount.advancedTrim.SetActive(on&&level>=3);
-            }
+            if(previewEquipment)previewEquipment.ApplyPreviewLook(level);
         }
         public bool PlaySkill(SkillSlot slot){
             if(!actor||!animator||!camera||!camera.enabled)return false;
@@ -150,8 +144,10 @@ namespace Buklod.Empire {
             }
             ClearCast();
             if(fallback!=null){if(!fallback.Trigger(name))return false;}else animator.SetTrigger(name);
-            pendingCue=ScaleCue(cue,bounds.size.y);pendingEffect=true;castAt=Time.unscaledTime+.12f;
             var clip=animator.runtimeAnimatorController.animationClips.FirstOrDefault(c=>c.name==name);
+            // Fire at the same authored release beat as the retimed motion.
+            pendingCue=ScaleCue(cue,bounds.size.y);pendingEffect=true;
+            castAt=Time.unscaledTime+(clip?clip.length*CombatMotionRhythm.Release(name,cue.Shape):.12f);
             castEnd=Time.unscaledTime+Mathf.Max(.65f,clip?clip.length:cue.Duration);
             return true;
         }

@@ -120,6 +120,7 @@ namespace Buklod.Empire.Editor {
             // Unpack a temporary instance so Animator replacement cannot mutate imported model assets.
             var instance=(GameObject)PrefabUtility.InstantiatePrefab(model);
             if(!instance)throw new InvalidOperationException("Could not instantiate "+id);
+            GameObject prefabRoot=instance;
             try{
                 if(PrefabUtility.IsPartOfPrefabInstance(instance))
                     PrefabUtility.UnpackPrefabInstance(instance,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
@@ -184,14 +185,23 @@ namespace Buklod.Empire.Editor {
                     instance.AddComponent<ReviewFarmGrowth>().Configure(crop[0]);
                 }
                 if(HeroKitCatalog.All.Any(h=>h.Id==id)){
-                    ReviewWeaponTrailComposer.Attach(instance,id,authoredHero);
                     HeroLodReviewImporter.Attach(instance,id);
-                    if(authoredHero)AuthoredHeroIntegration.AttachEquipment(instance,id);else ReviewEquipmentComposer.Attach(instance);
+                    if(authoredHero){
+                        // Preserve root-relative source clips on the child Animator.
+                        prefabRoot=new GameObject(id+" authored battle actor");
+                        instance.transform.SetParent(prefabRoot.transform,true);
+                        AuthoredHeroIntegration.AttachEquipment(instance,id,prefabRoot);
+                        AuthoredHeroPlacement.Normalize(instance,prefabRoot.transform);
+                        ReviewWeaponTrailComposer.Attach(prefabRoot,id,true);
+                    }else{
+                        ReviewWeaponTrailComposer.Attach(instance,id);
+                        ReviewEquipmentComposer.Attach(instance);
+                    }
                 }
-                var saved=PrefabUtility.SaveAsPrefabAsset(instance,$"{Out}/Prefabs/{id}.prefab");
+                var saved=PrefabUtility.SaveAsPrefabAsset(prefabRoot,$"{Out}/Prefabs/{id}.prefab");
                 if(!saved)throw new InvalidOperationException("Could not save "+id);
                 return saved;
-            }finally{UnityEngine.Object.DestroyImmediate(instance);}
+            }finally{UnityEngine.Object.DestroyImmediate(prefabRoot);}
         }
     }
 }

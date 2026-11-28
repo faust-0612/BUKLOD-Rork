@@ -1,0 +1,43 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-authored-placement-and-preview-20261128.json",
+  "baseRef": "880ff9ebfa84df50d29d3108c8ad81b85a949bf9",
+  "productionBaselineEvidence": "Empire isolated DEV; no released artifact",
+  "objective": "Make imported hero bodies, equipment and preview animation work with actual authored asset scale and pivots",
+  "chosenApproach": "Normalize baked skin geometry inside a simulation wrapper and preserve original rig and equipment transforms",
+  "selectionRationale": "Imported character art can have arbitrary origins and scales; gameplay root must remain independent",
+  "alternativeApproaches": [
+    "Bake new procedural models or reset imported transforms; rejected"
+  ],
+  "riskAreas": [
+    "Unity compilation and live rendering not executed",
+    "New source meshes and licenses still outstanding"
+  ],
+  "preserveBehaviors": [
+    "Existing gameplay root, item grants and canonical action definitions",
+    "Private scene excluded from build",
+    "No BUKLOD MAIN changes"
+  ],
+  "acceptanceChecks": [
+    "Normalized body height 1.85 and grounded center",
+    "Existing imported animation binding paths remain unchanged",
+    "Equipment preview and reset preserve artist scale",
+    "Preview release uses animation timing"
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Editor/AuthoredHeroPlacement.cs",
+    "apps/buklod-empire-unity/Assets/Editor/CandidateReviewComposer.cs",
+    "apps/buklod-empire-unity/Assets/Editor/AuthoredHeroIntegration.cs",
+    "apps/buklod-empire-unity/Assets/Editor/OwnerMotionPracticeScene.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewEquipmentVisual.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewLiveHeroPreview.cs",
+    "apps/buklod-empire-unity/Assets/Editor/ReviewWeaponTrailComposer.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewWeaponTrail.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredEquipmentPlacementTests.cs",
+    ".buklod/scopes/empire-authored-placement-and-preview-20261128.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredEquipmentPlacementTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}
