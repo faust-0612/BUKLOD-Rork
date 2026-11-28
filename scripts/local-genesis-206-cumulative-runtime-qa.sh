@@ -81,8 +81,20 @@ run_check source-regression node --test \
  tests/saliksik-manuscript-unlock-20261124.test.mjs \
  tests/saliksik-sql-pg-qa.test.mjs \
  tests/saliksik-written-master-20261113.test.mjs \
- tests/genesis-206-cumulative-runtime-boundary-20261126.test.mjs
+ tests/genesis-206-cumulative-runtime-boundary-20261126.test.mjs \
+ tests/genesis-206-safe-conso-20261128.test.mjs \
+ tests/wall-audio-independent-contract-20261127.test.cjs \
+ tests/buklod-bible-quiz-v4-auto-grade-20261118.test.mjs \
+ tests/buklod-bible-quiz-v4-antifarm-20261118.test.mjs \
+ tests/buklod-bible-v4-auto-essay-rubrics-20261118.test.mjs \
+ tests/buklod-bible-v4-acts15-fairness-20261119.test.mjs \
+ tests/buklod-bible-v4-enumeration-equivalence-20261118.test.mjs \
+ tests/buklod-bible-v4-historical-regrade-20261118.test.mjs
 run_check kl-postgres-fixture bash scripts/test-kl-series-dictionary-local.sh "$actual"
-run_check typescript env NODE_OPTIONS=--max-old-space-size=4096 node_modules/.bin/tsc --noEmit
+run_check faith-v2-v3-postgres-fixture bash scripts/local-genesis-children-teaching-isolated-qa.sh
+# One TypeScript run with a bounded, configurable heap; no dependency install.
+heap_mb="${BUKLOD_QA_TSC_HEAP_MB:-4096}"
+if [[ ! "$heap_mb" =~ ^[0-9]+$ ]] || [ "$heap_mb" -lt 2048 ] || [ "$heap_mb" -gt 8192 ]; then echo "Invalid BUKLOD_QA_TSC_HEAP_MB (2048–8192)" >&2; exit 2; fi
+run_check typescript env NODE_OPTIONS="--max-old-space-size=$heap_mb" node_modules/.bin/tsc --noEmit
 if [ "${#failures[@]}" -ne 0 ]; then printf 'GENESIS_CUMULATIVE_QA_FAILED %s\n' "${failures[@]}" >&2; exit 1; fi
 echo 'GENESIS_CUMULATIVE_SOURCE_QA_PASS (NOT production or staging release approval)'

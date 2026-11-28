@@ -6,7 +6,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url));
 const scope=JSON.parse(read('.buklod/scopes/genesis-206-safe-conso-20261128.json').toString());
 test('Consolidated candidate uses exact selected source blobs',()=>{
  for(const group of Object.values(scope.intake)) for(const [p,sha] of Object.entries(group.blobs)){
-  const b=read(p); assert.equal(createHash('sha1').update('blob '+b.length+'\\0'.replace('\\0','\u0000')).update(b).digest('hex'),sha,p);
+  const b=read(p); assert.equal(createHash('sha1').update('blob '+b.length+String.fromCharCode(0)).update(b).digest('hex'),sha,p);
  }
 });
 test('No release or shared backend activation authorized',()=>{

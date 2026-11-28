@@ -45,7 +45,8 @@
     "tests/buklod-bible-v4-enumeration-equivalence-20261118.test.mjs",
     "tests/buklod-bible-v4-historical-regrade-20261118.test.mjs",
     ".buklod/scopes/genesis-206-safe-conso-20261128.json",
-    "tests/genesis-206-safe-conso-20261128.test.mjs"
+    "tests/genesis-206-safe-conso-20261128.test.mjs",
+    "scripts/local-genesis-206-cumulative-runtime-qa.sh"
   ],
   "regressionTests": [
     "tests/genesis-206-safe-conso-20261128.test.mjs",
@@ -113,7 +114,8 @@
   "acceptanceChecks": [
     "Byte-exact intake and allowed path verification",
     "Run focused source regressions and existing cumulative isolated PostgreSQL and TypeScript runner",
-    "Verify exact compatible Expo export, AdMob and dashboard navigation; no publish until approved staging gate"
+    "Verify exact compatible Expo export, AdMob and dashboard navigation; no publish until approved staging gate",
+    "Reuse installed compatible dependencies; single cumulative source-regression run includes Wall audio and Bible V4 tests, private Faith V2/V3 and KL PostgreSQL fixtures, bounded TypeScript heap."
   ],
   "preserveBehaviors": [
     "Wall rank and audio recovery base",
@@ -211,6 +213,7 @@
   "unverified": [
     "Local-only changes not accessible to connector, including exact local Bible patch if different from remote",
     "Faith RPC/schema live parity",
-    "CI, TypeScript, Android export and physical device acceptance"
+    "CI, TypeScript, Android export and physical device acceptance",
+    "Remote final cumulative local branch unavailable: reconcile local-only work before export."
   ]
 }
