@@ -10,7 +10,7 @@ RECOVERY=4fc59d467716bb78bdc6f95950bfebcd1cc01f58
 APK=f1bca8319113402caffe99bd78c7ed0e963f963f
 EXPECTED="${1:?Pass the exact candidate SHA}"
 HEAD_SHA="$(git rev-parse HEAD)"
-git diff --quiet && git diff --cached --quiet
+git diff --quiet && git diff --cached --quiet || { echo 'Tracked changes; abort.' >&2; exit 2; }
 git merge-base --is-ancestor "$SOURCE" "$HEAD_SHA"
 test "$HEAD_SHA" = "$EXPECTED"
 git merge-base --is-ancestor "$APK" "$SOURCE"
@@ -24,18 +24,7 @@ if [ ! -x node_modules/.bin/tsc ]; then
   test ! -e node_modules && test ! -L node_modules
   ln -s "$(realpath "$deps/node_modules")" node_modules
 fi
-export CI=1 EXPO_NO_TELEMETRY=1 NODE_OPTIONS=--max-old-space-size=4096 EXPO_MAX_WORKERS=2
-export APP_VARIANT=staging EXPO_PUBLIC_APP_ENV=staging BUKLOD_APP_TARGET=main
-export EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW=true EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3=true
-export EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED=true EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS=true
-export EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE=true EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL=true
-export EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205=true EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206=true
-export EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW=true EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME=firebase-video-staging
-export EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED=false EXPO_PUBLIC_POINTS_REWARDED_BONUS_ENABLED=false
-export EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED=false EXPO_PUBLIC_SALIKSIK_ENABLED=false EXPO_PUBLIC_CHILDREN_TEACHING_ENABLED=false
-export EXPO_PUBLIC_BUKLOD_WALL_STYLES_ENABLED=false EXPO_PUBLIC_BUKLOD_WALL_AUDIO_MIX_ENABLED=false
-export BUKLOD_GENESIS_PRIVATE_ASSETS=false BUKLOD_GENESIS_PRIVATE_FX=false BUKLOD_GENESIS_PREMIUM_3D=true
-export CHANNEL=season2-genesis-library-206-preview RUNTIME=2.0.6-genesis-godot-ota
+source scripts/genesis-206-modern-staging-env.sh
 # Do not silently substitute other backend configuration or print credential values.
 node <<'NODE'
 const a=require('node:assert/strict'),e=require('./eas.json'),c=require('./app.config.js')({config:{}});
@@ -106,5 +95,5 @@ fs.writeFileSync(path.join(path.dirname(process.env.EXPORT),'preparation.json'),
  remaining:['remaining isolated backend worker/schema validation (held features)','current EAS staging head/channel mapping and production baseline readback','mandatory ad/navigation runtime release evidence','single guarded staging publish and server readback','PTT physical-device audio route and receive/transmit acceptance']
 },null,2));
 NODE
-git diff --quiet && git diff --cached --quiet
+git diff --quiet && git diff --cached --quiet || { echo 'Tracked changes; abort.' >&2; exit 2; }
 echo "STAGING_EXPORT_PREPARED_NOT_PUBLISHED=$OUT"
