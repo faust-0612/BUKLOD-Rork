@@ -239,6 +239,7 @@ namespace Buklod.Empire {
             if(u.Cargo>=CargoLimit-1e-6||n.Stock<=1e-6)u.WorkerOrder=VillageWorkerOrder.Return;
             return true;
         }
+        private readonly HashSet<int> rewardedResourceSites=new HashSet<int>();
         private void AdvanceResourceNodes(){
             if(Time>=OfflineMatchRules.MatchLimit)return;
             resourceNodes.RemoveAll(n=>n.StructureId!=0&&!NodeOperational(n));
@@ -250,7 +251,13 @@ namespace Buklod.Empire {
                 bool defender=units.Any(u=>u.Team==n.Team&&u.State.Alive&&!u.Temporary&&Vector2.Distance(u.Position,n.Position)<=8);
                 if(!attacker||defender){n.CaptureProgress=0;continue;}
                 n.CaptureProgress+=Step;
-                if(n.CaptureProgress+.001f>=8){n.Team=challenger;n.CaptureProgress=0;}
+                if(n.CaptureProgress+.001f>=8){
+                    n.Team=challenger;n.CaptureProgress=0;
+                    string resource=n.Kind==VillageResourceKind.Wood?"wood":n.Kind==VillageResourceKind.Gold?"gold":n.Kind==VillageResourceKind.Stone?"stone":null;
+                    if(!IsAuthoritative&&!AutonomousTraining&&resource!=null&&!rewardedResourceSites.Contains(n.Id)
+                        &&SpawnResourcePouch(challenger,n.Position,resource,8,"resource-site-cache","Captured Resource Cache"))
+                        rewardedResourceSites.Add(n.Id);
+                }
             }
         }
         private BattleUnit Builder(ArenaTeam team)=>units.FirstOrDefault(u=>u.Team==team&&u.Villager?.Job.Effect==VillageEffect.Build&&u.State.Alive);
@@ -659,7 +666,11 @@ namespace Buklod.Empire {
                 if(t.Kind==BattleTargetKind.Minion&&!t.RevivedMinion||t.Kind==BattleTargetKind.Structure&&!t.Temporary)
                     villages[(int)a.Team]?.EnemyDefeated(t.Kind==BattleTargetKind.Structure);
                 if(t.Core)waves.CoreDestroyed(t.Team);
-                else if(t.Kind==BattleTargetKind.Structure&&!t.Temporary&&!t.IsVillageBuilding)waves.TowerDestroyed(t.Team);
+                else if(t.Kind==BattleTargetKind.Structure&&!t.Temporary&&!t.IsVillageBuilding){
+                    waves.TowerDestroyed(t.Team);
+                    if(!IsAuthoritative&&!AutonomousTraining)
+                        SpawnResourcePouch(a.Team,t.Position,"gold",12,"siege-cache","Tower Siege Cache");
+                }
                 if(a.Kind==BattleTargetKind.Hero&&!t.Temporary&&!t.RevivedMinion&&t.Kind!=BattleTargetKind.Villager&&(IsAuthoritative||!t.PaidMinion&&!t.RecruitedCreature.HasValue))RollDrop(a,t);
                 CheckElimination();
             }
@@ -689,10 +700,11 @@ namespace Buklod.Empire {
             int amount=(int)Math.Floor(cargo*.3+1e-6);
             if(amount>0)SpawnResourcePouch(attacker.Team,worker.Position,resource,amount,"worker-cargo","Dropped Villager Cargo");
         }
-        private void SpawnResourcePouch(ArenaTeam team,Vector2 position,string resource,int amount,string id,string name){
-            if(drops.Count>=ArenaPickupCatalog.Limit||drops.Count+relicDrops.Count>=36)return;
+        private bool SpawnResourcePouch(ArenaTeam team,Vector2 position,string resource,int amount,string id,string name){
+            if(drops.Count>=ArenaPickupCatalog.Limit||drops.Count+relicDrops.Count>=36)return false;
             var item=new ArenaPickupDefinition(id,name,resource,null,1,1,amount,0);
             drops.Add(new ArenaFieldDrop(++nextDropId,item,position,team,Time));
+            return true;
         }
         private void RollDrop(BattleUnit killer,BattleUnit target){
             string source=target.Kind==BattleTargetKind.Hero?"hero":target.Kind==BattleTargetKind.Structure?"tower":"unit";
@@ -729,7 +741,15 @@ namespace Buklod.Empire {
                         foreach(var ally in units.Where(u=>u.Team==hero.Team&&u.Kind==BattleTargetKind.Hero&&u.State.Alive)){int allyGold=ally.Gold;ally.Gold=Mathf.Min(9999,ally.Gold+35);GainXp(ally,45);if(ally==hero)earnedXp+=45;else PlayerReceipt(ally,"TEAM BOSS BONUS",ally.Gold-allyGold,45);if(camp.Kind==WildernessKind.AncientSentinel)ally.State.AddTemporaryShield(20,Time+12,Time);}
                         if(camp.Kind==WildernessKind.ColossalGuardian)waves.EmpowerSiege(hero.Team,2);break;
                 }
-                if(!IsAuthoritative&&!camp.Boss&&creatureContracts[(int)hero.Team].Add(camp.Kind))PlayerReceipt(hero,"RECRUITMENT UNLOCK: "+camp.Kind);
+                if(!IsAuthoritative&&!camp.Boss){
+                    var contracts=creatureContracts[(int)hero.Team];
+                    if(AutonomousTraining){contracts.Add(camp.Kind);}
+                    else if(!contracts.Contains(camp.Kind)&&!drops.Any(d=>d.Team==hero.Team&&d.CreatureContract==camp.Kind)
+                        &&drops.Count<ArenaPickupCatalog.Limit&&drops.Count+relicDrops.Count<36){
+                        var contract=new ArenaPickupDefinition("creature-contract",camp.Kind+" Contract","contract",null,1,1,1,0);
+                        drops.Add(new ArenaFieldDrop(++nextDropId,contract,camp.Position,hero.Team,Time,camp.Kind));
+                    }
+                }
                 PlayerReceipt(hero,camp.Kind.ToString(),hero.Gold-beforeGold,earnedXp);
                 RollRelic(hero,camp.Position,camp.Boss?.65f:.4f,camp.Boss?"boss":"buff");
                 if(!IsAuthoritative&&!AutonomousTraining&&hero==Player&&camp.Boss)SpawnPracticeCache(hero,camp.Position);
@@ -866,6 +886,11 @@ namespace Buklod.Empire {
             if(!ArenaPickupCatalog.Eligible(d,s.Kit.Id,s.Level,u.Team,u.Position,Time))return false;
             var item=d.Item;float v=item.Value,amount=0;
             switch(item.Effect){
+                case "contract":
+                    if(d.CreatureContract.HasValue&&creatureContracts[(int)u.Team].Add(d.CreatureContract.Value)){
+                        amount=1;PlayerReceipt(u,"RECRUITMENT UNLOCK: "+d.CreatureContract.Value);
+                    }
+                    break;
                 case "health":float hp=s.Health;s.Heal(v);amount=s.Health-hp;break;
                 case "mana":amount=Mathf.Max(0,Mathf.Min(v,s.MaxMana-s.Mana));s.Mana+=amount;break;
                 case "shield":amount=s.PickupShield(v,Time);break;

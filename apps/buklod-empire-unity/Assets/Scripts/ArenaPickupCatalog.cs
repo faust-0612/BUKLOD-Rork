@@ -9,7 +9,8 @@ namespace Buklod.Empire {
     }
     public sealed class ArenaFieldDrop {
         public readonly int Id;public readonly ArenaPickupDefinition Item;public readonly Vector2 Position;public readonly ArenaTeam Team;public readonly float SpawnedAt;
-        internal ArenaFieldDrop(int id,ArenaPickupDefinition item,Vector2 pos,ArenaTeam team,float now){Id=id;Item=item;Position=pos;Team=team;SpawnedAt=now;}
+        public readonly WildernessKind? CreatureContract;
+        internal ArenaFieldDrop(int id,ArenaPickupDefinition item,Vector2 pos,ArenaTeam team,float now,WildernessKind? creatureContract=null){Id=id;Item=item;Position=pos;Team=team;SpawnedAt=now;CreatureContract=creatureContract;}
     }
     // Ported from experiments/empire-arena-v2/arena-v2-pickups.mjs at 063fb0a001a4416163d440e4025b062fdd24f694.
     // Match-only: no Sacred Stone, BP, QMP, or permanent inventory writes.
@@ -321,7 +322,7 @@ namespace Buklod.Empire {
         private static readonly Dictionary<string,ArenaPickupDefinition> byId=items.ToDictionary(x=>x.Id,StringComparer.Ordinal);
         public static bool TryGet(string id,out ArenaPickupDefinition item){item=null;return id!=null&&byId.TryGetValue(id,out item);}
         public static bool Eligible(ArenaFieldDrop d,string hero,int level,ArenaTeam team,Vector2 pos,float now){
-            return d!=null&&hero!=null&&level>=d.Item.MinLevel&&(d.Item.Hero==null||d.Item.Hero==hero)&&now>=d.SpawnedAt&&now-d.SpawnedAt<Lifetime&&(team==d.Team||now-d.SpawnedAt>=TeamLock)&&Vector2.Distance(pos,d.Position)<=Radius;
+            return d!=null&&hero!=null&&level>=d.Item.MinLevel&&(d.Item.Hero==null||d.Item.Hero==hero)&&now>=d.SpawnedAt&&now-d.SpawnedAt<Lifetime&&(team==d.Team||!d.CreatureContract.HasValue&&now-d.SpawnedAt>=TeamLock)&&Vector2.Distance(pos,d.Position)<=Radius;
         }
         internal static ArenaPickupDefinition Roll(string hero,int level,Func<double> random,bool boss=false){
             double r=random(),bonus=boss?.09:0;int tier=level>=9&&r<.15+bonus?3:level>=4&&r<.47+bonus?2:1;

@@ -119,3 +119,10 @@ The player controls the hero. Villagers automatically work, gather, carry and de
 | Summoned or recruited monster | Small match gold and XP | The owner loses the creature and needs another recruitment or summon opportunity |
 
 Initial offline tuning: regular minion 16 XP and 22 last-hit gold (10 gold for the nearest living allied hero within 12 map units on a non-hero kill). Soldier 20 XP and 6 village gold in a pouch. Creature 20 XP and 8 hero gold. An empty villager yields nothing. Loaded villagers drop 30% rounded down of their largest eligible stack (wood, gold or stone), e.g. 10 wood yields 3. Existing pickup distance, expiry, team lock and ground limits apply. Pouches credit the collecting hero's village wallet. Existing paid and recruited-unit lifecycle rules continue to govern replacement. Revived units grant no repeat reward. Rewards are match-only. Confirm amounts, visibility, replacement timing and pickup interaction in an offline Android match before release.
+
+### Implemented offline pickup sources
+
+- Regular jungle camps keep their creature-specific immediate buff and existing gear roll. In interactive offline matches, a non-boss camp also drops a team-exclusive contract carrying the creature's identity. Collect it with the existing loot interaction to unlock that creature for manual recruitment through the existing military controls. Repeat kills can offer an expired or capacity-blocked contract again. The unlock lasts for the match.
+- Capturing a natural wood, gold or stone site can leave a cache of 8 of that resource. One successful cache spawn per site per match. Harvesting and delivery continue through the village worker system.
+- Destroying a permanent lane tower leaves a 12 village gold siege cache at the tower. Fortress elimination continues through the existing win rules.
+- Caches use the existing ground caps, lifetime, pickup range and team-lock window. Online and autonomous training retain their existing objective rules.

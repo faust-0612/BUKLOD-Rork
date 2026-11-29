@@ -29,6 +29,24 @@ namespace Buklod.Empire.Tests {
             Assert.False(worker.State.Alive);
             Assert.IsEmpty(battle.Drops);
         }
+        [Test] public void DestroyedTowerCreatesOneSiegeCache(){
+            var battle=new OfflineBattle("phan");
+            var tower=MidTower(battle,ArenaTeam.Tenebra);
+            for(int i=0;i<64&&tower.State.Alive;i++)Assert.True(battle.Hit(battle.Player.State,tower.State,300));
+            Assert.False(tower.State.Alive);
+            Assert.False(battle.Hit(battle.Player.State,tower.State,300));
+            var cache=battle.Drops.Single(d=>d.Item.Id=="siege-cache");
+            Assert.AreEqual(tower.Position,cache.Position);
+            Assert.AreEqual(12,cache.Item.Value);
+            Assert.AreEqual(battle.Player.Team,cache.Team);
+        }
+        [Test] public void CreatureContractIsCollectibleOnlyByItsTeam(){
+            var item=new ArenaPickupDefinition("creature-contract","Contract","contract",null,1,1,1,0);
+            var drop=new ArenaFieldDrop(1,item,Vector2.zero,ArenaTeam.Lux,0,WildernessKind.AzureStag);
+            Assert.True(ArenaPickupCatalog.Eligible(drop,"phan",1,ArenaTeam.Lux,Vector2.zero,4));
+            Assert.False(ArenaPickupCatalog.Eligible(drop,"phan",1,ArenaTeam.Tenebra,Vector2.zero,4));
+            Assert.False(ArenaPickupCatalog.Eligible(drop,"phan",1,ArenaTeam.Lux,Vector2.zero,ArenaPickupCatalog.Lifetime));
+        }
         static BattleUnit MidTower(OfflineBattle b,ArenaTeam team)=>b.Units.Single(u=>u.Team==team&&u.Kind==BattleTargetKind.Structure&&!u.Core&&u.Lane==ArenaLane.Mid);
         [Test] public void AllCanonicalHeroesHaveDistinctSpecializationsAndExpectedRoles(){
             var expected=new[]{HeroRole.Fighter,HeroRole.Assassin,HeroRole.Tank,HeroRole.Commander,HeroRole.Mage,HeroRole.Support,HeroRole.Engineer,HeroRole.Marksman,HeroRole.Fighter,HeroRole.Assassin,HeroRole.Support,HeroRole.Summoner,HeroRole.Mage};
