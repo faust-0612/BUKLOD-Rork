@@ -1,8 +1,37 @@
+using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
 namespace Buklod.Empire.Tests {
     public sealed class AuthoredEquipmentVisibilityTests {
+        [Test] public void RigidLodSurfaceRequiresUniqueMatchingFullRigPath(){
+            var importer=System.AppDomain.CurrentDomain.GetAssemblies()
+                .Select(a=>a.GetType("Buklod.Empire.Editor.HeroLodReviewImporter"))
+                .Single(a=>a!=null);
+            var match=importer.GetMethod("HasMatchingRigidSurface",BindingFlags.Static|BindingFlags.NonPublic);
+            Assert.NotNull(match);
+            var high=new GameObject("Full");
+            var low=new GameObject("LOD");
+            var mesh=new Mesh{subMeshCount=1};
+            try{
+                var fullFace=Node(high,"Face");
+                fullFace.AddComponent<MeshFilter>().sharedMesh=mesh;
+                fullFace.AddComponent<MeshRenderer>();
+                low.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var renderer=low.AddComponent<MeshRenderer>();
+                Assert.True((bool)match.Invoke(null,new object[]{high.transform,"Face",renderer}));
+                Assert.False((bool)match.Invoke(null,new object[]{high.transform,"Missing",renderer}));
+                var duplicate=Node(high,"Face");
+                duplicate.AddComponent<MeshFilter>().sharedMesh=mesh;
+                duplicate.AddComponent<MeshRenderer>();
+                Assert.False((bool)match.Invoke(null,new object[]{high.transform,"Face",renderer}));
+            }finally{
+                UnityEngine.Object.DestroyImmediate(high);
+                UnityEngine.Object.DestroyImmediate(low);
+                UnityEngine.Object.DestroyImmediate(mesh);
+            }
+        }
         [Test] public void AuthoredTiersReplaceWhileLegacyTrimRemainsAdditive(){
             for(int tier=0;tier<=4;tier++){
                 Assert.AreEqual(tier>0&&tier<3,ReviewEquipmentVisual.ShowBase(tier,true));

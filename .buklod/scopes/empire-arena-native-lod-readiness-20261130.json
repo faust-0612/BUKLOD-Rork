@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-arena-native-lod-readiness-20261130.json",
+  "baseRef": "04d09f12b129725dbde7eade45fc5ac8b381003d",
+  "productionBaselineEvidence": "Standalone Empire DEV; no current production APK acceptance.",
+  "objective": "Unblock authored rigid LOD import in the cumulative Arena APK scene path.",
+  "chosenApproach": "Reuse exact full-rig renderer correspondence tested by the geometry diagnostic.",
+  "selectionRationale": "Preserves original attachments without cloning LOD props.",
+  "alternativeApproaches": [
+    "Treat every rigid attachment as equipment, which conflates appearance and gear visibility."
+  ],
+  "riskAreas": [
+    "Authored Unity scene import",
+    "Rigid surface correspondence"
+  ],
+  "preserveBehaviors": [
+    "Existing gear visibility and body LOD checks",
+    "Offline map, controls and economy"
+  ],
+  "acceptanceChecks": [
+    "Exact unique rigid path required",
+    "Focused Unity regression",
+    "Native candidate preflight"
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Editor/HeroLodReviewImporter.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredEquipmentVisibilityTests.cs",
+    "apps/buklod-empire-unity/RELEASE_LEDGER.md",
+    ".buklod/scopes/empire-arena-native-lod-readiness-20261130.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredEquipmentVisibilityTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}
