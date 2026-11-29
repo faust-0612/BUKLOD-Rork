@@ -560,6 +560,7 @@ def worker(project, out):
                                 need(b.name in weighted and evidence["shinBone"] in weighted,
                                      "Foot/shin missing actual weighted body influence")
                             nodes=[]
+                            used_foot=used_shin=False
                             for k,template in enumerate(mesh_list):
                                 mesh=template.copy()
                                 for v in mesh.vertices:
@@ -576,7 +577,6 @@ def worker(project, out):
                                     shin_group=ob.vertex_groups.new(name=evidence["shinBone"])
                                     ankle=evidence["ankleHeight"]
                                     transition=max((evidence["cuffHeight"]-ankle)*.5,1e-6)
-                                    used_foot=used_shin=False
                                     for v in mesh.vertices:
                                         y=coordinates(v.co,frame).y
                                         t=max(0.,min(1.,(y-ankle)/transition))
@@ -585,7 +585,6 @@ def worker(project, out):
                                         shin_group.add([v.index],t,"REPLACE")
                                         used_foot|=t<.99
                                         used_shin|=t>.01
-                                    need(used_foot and used_shin,"Boot has no valid ankle blend")
                                     mod=ob.modifiers.new("Actual hero foot/shin","ARMATURE")
                                     mod.object=arm
                                     mod.use_vertex_groups=True
@@ -598,6 +597,8 @@ def worker(project, out):
                                 ob["original_source"]=filename
                                 ob["candidate_only"]=True
                                 nodes.append(name)
+                            if skinned:
+                                need(used_foot and used_shin,"Complete boot side lacks valid foot/shin influences")
                             pending.append({"slot":slot,"side":side,"source":filename,"sourceSha256":sha(src/filename),
                                 "bone":b.name,"weightedMount":b.name in weighted,"axisScales":list(scale),
                                 "fitEvidence":evidence,"alternativeDiagnostics":diagnostics,"nodes":nodes,"visualApproved":False})
