@@ -154,7 +154,7 @@ def remap_textures(obj,offset):
     elif isinstance(obj,list):
         for v in obj: remap_textures(v,offset)
 
-def append_surface(dst,buf,src,raw):
+def append_surface(dst,buf,src,raw,view_cache):
     """Append static exported material/geometry; no donor nodes/skins/animations."""
     need(not src.get("skins") and not src.get("animations"),"Unexpected donor rig or animations")
     allowed={"KHR_materials_unlit","KHR_materials_specular","KHR_materials_ior","KHR_materials_clearcoat","KHR_materials_transmission","KHR_materials_emissive_strength","KHR_texture_transform","KHR_materials_sheen","KHR_materials_volume","KHR_materials_anisotropy"}
@@ -162,18 +162,32 @@ def append_surface(dst,buf,src,raw):
     need(ext<=allowed and not src.get("extensions"),"Unsupported donor extension: "+str(ext-allowed))
     offsets={k:len(dst.get(k,[])) for k in ("bufferViews","accessors","images","samplers","textures","materials")}
     b=buf
-    b.extend(b"\0"*(-len(b)%4));start=len(b);b.extend(raw)
-    for v in copy.deepcopy(src.get("bufferViews",[])):
+    # Copy referenced views only. Reuse exact byte-identical donor views
+    # within each hero so both shoulders/boots share the original textures.
+    view_map={}
+    for i,v in enumerate(copy.deepcopy(src.get("bufferViews",[]))):
         need(v.get("buffer")==0 and not v.get("extensions"),"Unsupported donor buffer view")
-        v["byteOffset"]=v.get("byteOffset",0)+start
-        dst.setdefault("bufferViews",[]).append(v)
+        off=v.get("byteOffset",0);length=v["byteLength"]
+        need(off>=0 and length>0 and off+length<=len(raw),"Invalid donor buffer view")
+        payload=raw[off:off+length]
+        meta={k:x for k,x in v.items() if k not in ("buffer","byteOffset","name")}
+        key=(hashlib.sha256(payload).digest(),json.dumps(meta,sort_keys=True))
+        hit=view_cache.get(key)
+        if hit is not None:
+            previous=dst["bufferViews"][hit];start=previous.get("byteOffset",0)
+            need(b[start:start+length]==payload,"View cache mismatch")
+            view_map[i]=hit
+            continue
+        b.extend(b"\0"*(-len(b)%4));v["byteOffset"]=len(b);b.extend(payload)
+        views=dst.setdefault("bufferViews",[])
+        view_map[i]=len(views);view_cache[key]=len(views);views.append(v)
     for a in copy.deepcopy(src.get("accessors",[])):
         need("bufferView" in a and "sparse" not in a and not a.get("extensions"),"Unsupported donor accessor")
-        a["bufferView"]+=offsets["bufferViews"]
+        a["bufferView"]=view_map[a["bufferView"]]
         dst.setdefault("accessors",[]).append(a)
     for im in copy.deepcopy(src.get("images",[])):
         need("bufferView" in im and "uri" not in im,"External donor texture")
-        im["bufferView"]+=offsets["bufferViews"]
+        im["bufferView"]=view_map[im["bufferView"]]
         dst.setdefault("images",[]).append(im)
     dst.setdefault("samplers",[]).extend(copy.deepcopy(src.get("samplers",[])))
     for t in copy.deepcopy(src.get("textures",[])):
@@ -215,6 +229,15 @@ def self_test():
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp)/"test.glb";save_glb(p,d,b);dd,bb=load_glb(p)
         assert positions(dd,bb,i)==[(1.,2.,3.),(4.,5.,6.)]
+    donor={"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1},"material":0}]}],
+           "buffers":[{"byteLength":36}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36}],
+           "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+                        {"bufferView":0,"componentType":5126,"count":3,"type":"VEC2"}],
+           "materials":[{}]}
+    cache={};payload=bytearray(36);first=append_surface(d,b,donor,payload,cache);size=len(b)
+    second=append_surface(d,b,donor,payload,cache)
+    assert len(b)==size and first[0]["attributes"]["POSITION"]!=second[0]["attributes"]["POSITION"]
+    assert d["accessors"][first[0]["attributes"]["POSITION"]]["bufferView"]==d["accessors"][second[0]["attributes"]["POSITION"]]["bufferView"]
     print("OUTFIT_INTEGRATION_SELF_TEST_PASS")
 def worker(project,out):
     import bpy
@@ -272,6 +295,7 @@ def worker(project,out):
         need(up.length>.99,"Invalid hero anatomical frame")
         origin_gl,up_gl=gl(hip),gl(up)
         mounts=[]
+        view_cache={}
         for f in fits[id]["fits"]:
             slot,side=f["slot"],f["side"]
             evidence=f["fitEvidence"];skinned=bool(evidence.get("requiresSkinnedGearIntegration"))
@@ -306,7 +330,7 @@ def worker(project,out):
                     bpy.ops.export_scene.gltf(filepath=str(p),export_format="GLB",use_selection=True,
                         export_animations=False,export_yup=True,export_apply=False)
                     src,raw=load_glb(p)
-                    primitives=append_surface(d,b,src,raw)
+                    primitives=append_surface(d,b,src,raw,view_cache)
             finally:
                 for clone in clones:
                     mesh=clone.data;bpy.data.objects.remove(clone,do_unlink=True)
