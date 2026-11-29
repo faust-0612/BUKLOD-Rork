@@ -139,3 +139,7 @@ Merged c8b2462acbb77279a12eab22a93922cbb459a22b with af2266445d00708f2a12c376dd5
 ## Original action binding integration — DEV only
 
 Preserves 5809b8799dd3a9cc85a1028186cb5e7d98d62500. Adds optional explicitly evidenced canonical-to-original clip mappings, distinct exact source requirements, complete pre-resolution and source rig-curve validation before generated clip mutation. Existing exact-name mode and all gear/LOD/rights/release gates retained. Owner local output reported 11 converted pairs; two supplemental originals remain on Windows, not accessible in this session. No local binaries or new roster manifest committed; no Unity execution or release. NUnit mapping regressions authored, not executed.
+
+## Standard Fantasy outfit source intake — DEV only
+
+Owner-inventoried CC0 archive SHA-256 c3468b18871cc8c8f05ab14df7712baf22cb9f389cbd870babf130e595187f70. Added dependency-safe, hash-pinned local intake of 12 exact Peasant/Ranger parts with shared original buffers/images/license and cache readback. Source archive unavailable to current Python runtime; no real mesh fitting, Unity verification, armor tier equivalence or build approval inferred. Existing motion, equipment, LOD and native gates unchanged. Local execution pending.
