@@ -13,6 +13,7 @@ import { markBuklodStartupChromeReady, subscribeBuklodStartupChromeReady } from 
 // This file is deliberately different from the full-square, opaque launcher
 // artwork. Only the original green B pixels remain; surrounding alpha is zero.
 const TRANSPARENT_GREEN_B = require('../../../../assets/season2/genesis/genesis-green-b-transparent.png');
+const FIRST_LIGHT_FLARE = require('../../../../assets/season2/genesis/particles/kenney-flare-01.webp');
 const LOCKED_SCREEN = Dimensions.get('screen');
 const MARK_SIZE = Math.min(236, Math.max(138, LOCKED_SCREEN.height * 0.285));
 const STARS = Array.from({ length: 78 }, (_, i) => ({
@@ -118,6 +119,8 @@ function FirstLightBurst({ phase }: { phase: Animated.Value }) {
         <Path d="M230 12 V448 M12 230 H448 M74 74 L386 386 M74 386 L386 74"
           fill="none" stroke="#FFF7D9" strokeOpacity=".3" strokeWidth="1.5"/>
       </Svg>
+      <Image source={FIRST_LIGHT_FLARE} resizeMode="contain" fadeDuration={0}
+        style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />
     </Animated.View>
   );
 }
