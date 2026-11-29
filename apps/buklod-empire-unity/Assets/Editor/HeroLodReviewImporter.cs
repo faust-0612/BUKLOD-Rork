@@ -42,14 +42,18 @@ namespace Buklod.Empire.Editor {
         public static void Attach(GameObject high,string id){
             var low=AssetDatabase.LoadAssetAtPath<GameObject>(Models+"/"+id+"_lod1.glb");
             if(!low||high.GetComponent<LODGroup>())throw new InvalidOperationException("LOD model missing or duplicate LOD group: "+id);
-            var highSkins=high.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            // Gear stays independently visible at both distances. Only the
+            // original body skins participate in high/low correspondence.
+            var highSkins=AuthoredRosterBuildGate.Active
+                ?AuthoredHeroIntegration.BodySkins(high,id)
+                :high.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             var lowSkins=low.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             if(highSkins.Length==0||highSkins.Length!=lowSkins.Length||(!AuthoredRosterBuildGate.Active&&high.GetComponentsInChildren<Renderer>(true).Length!=highSkins.Length)||low.GetComponentsInChildren<Renderer>(true).Length!=lowSkins.Length)
                 throw new InvalidOperationException("Unexpected LOD renderer layout: "+id);
             var reduced=new List<Renderer>();
             foreach(var src in lowSkins){
                 var target=Find(high.transform,PathFrom(src.transform,low.transform)).GetComponent<SkinnedMeshRenderer>();
-                if(!target||!target.sharedMesh||!src.sharedMesh||src.sharedMesh.subMeshCount!=target.sharedMesh.subMeshCount||src.sharedMaterials.Length!=target.sharedMaterials.Length||
+                if(!target||!highSkins.Contains(target)||!target.sharedMesh||!src.sharedMesh||src.sharedMesh.subMeshCount!=target.sharedMesh.subMeshCount||src.sharedMaterials.Length!=target.sharedMaterials.Length||
                     src.sharedMesh.bindposes.Length!=target.sharedMesh.bindposes.Length||src.bones.Length!=target.bones.Length)
                     throw new InvalidOperationException("Incompatible LOD skin: "+id);
                 var highBind=target.sharedMesh.bindposes;var lowBind=src.sharedMesh.bindposes;

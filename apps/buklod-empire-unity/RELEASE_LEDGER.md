@@ -155,3 +155,7 @@ Owner v1 local run: 34/78 candidates, no source errors; 13 shoulder pairs, 7 adv
 ## Outfit fitting v3 — DEV only
 
 Owner V2 result 64/78; only advanced Ranger boots fail: KayKit footprint incompatibility (5 heroes) and rigid shaft length (Ace/Trudice). Added targeted stylized-boot adaptation using actual foot footprint, ankle and knee landmarks, bounded piecewise vertical mapping and smooth foot/shin weights; original geometry/materials/UVs retained. Exact V2 receipt/preview hash pinned; prior fit evidence must reproduce or new scene fails. Per-pair transaction cleanup. New skinned boots are preview candidates only; existing native gate supports rigid gear and stays closed pending explicit skinned integration and deformation review. Base armor tier remains unresolved. No native build or MAIN changes. Local Blender verification pending.
+
+## Authored skinned footwear importer — DEV only
+
+Owner V3 Blender receipt reported 78/78 fitting candidates. Work confirmed private binaries are inaccessible and no native roster exists in its workspace. Added opt-in skinned boot gear kinds, imported asset/weight/bindpose checks, multipart equipment roots, and body-only LOD matching plus dependency validation. Legacy rigid default and seven-pair gate remain. No new native manifest, binary integration, compile/runtime proof or release. Distinct base armor and role-specific equipment/visibility remain outstanding.

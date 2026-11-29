@@ -19,7 +19,7 @@ namespace Buklod.Empire.Editor {
             var used=new HashSet<GameObject>();
             var mounts=new List<ReviewEquipmentVisual.Mount>();
             foreach(var spec in specs){
-                var plate=Find(root,spec.basePath,used);var trim=Find(root,spec.advancedPath,used);
+                var plate=Find(root,spec.basePath,spec.baseKind,id,used);var trim=Find(root,spec.advancedPath,spec.advancedKind,id,used);
                 if(plate.transform.IsChildOf(trim.transform)||trim.transform.IsChildOf(plate.transform))
                     throw new BuildFailedException("Nested gear tiers cannot be toggled independently: "+id);
                 mounts.Add(new ReviewEquipmentVisual.Mount{slot=spec.slot,basePlate=plate,advancedTrim=trim});
@@ -28,20 +28,116 @@ namespace Buklod.Empire.Editor {
             owner.AddComponent<ReviewEquipmentVisual>().mounts=mounts.ToArray();
             ValidateEquipment(owner,id);
         }
-        static GameObject Find(GameObject root,string path,HashSet<GameObject> used){
+        internal static Transform[] GearRoots(GameObject root,string id){
+            return AuthoredRosterBuildGate.Gear(id).SelectMany(g=>new[]{g.basePath,g.advancedPath}).Select(path=>{
+                var t=root.transform.Find(path);
+                if(!t||t==root.transform)throw new BuildFailedException("Missing authored gear root: "+id+"/"+path);
+                return t;
+            }).ToArray();
+        }
+        internal static bool Within(Transform node,Transform[] gear)=>
+            gear.Any(g=>node==g||node.IsChildOf(g));
+        internal static SkinnedMeshRenderer[] BodySkins(GameObject root,string id){
+            var gear=GearRoots(root,id);
+            return root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(s=>!Within(s.transform,gear)).ToArray();
+        }
+        static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
+        static bool ValidMaterials(Renderer r)=>r.sharedMaterials.Length>0&&r.sharedMaterials.All(m=>m);
+        static bool PositiveWeight(float weight)=>Finite(weight)&&weight>0f;
+        // Map only actual positive-weight influences, not every joint listed
+        // in a glTF skin. A boot cannot introduce an independent skeleton.
+        static HashSet<Transform> WeightedBones(SkinnedMeshRenderer skin,string label){
+            var mesh=skin.sharedMesh;
+            if(!mesh||!mesh.isReadable||mesh.vertexCount<3||skin.bones.Length==0||
+               skin.bones.Any(b=>!b)||skin.bones.Distinct().Count()!=skin.bones.Length||
+               mesh.bindposes.Length!=skin.bones.Length)
+                throw new BuildFailedException("Invalid readable imported skin: "+label);
+            foreach(var pose in mesh.bindposes)
+                for(int i=0;i<16;i++)if(!Finite(pose[i]))
+                    throw new BuildFailedException("Nonfinite bind pose: "+label);
+            var counts=mesh.GetBonesPerVertex();
+            var weights=mesh.GetAllBoneWeights();
+            if(counts.Length!=mesh.vertexCount)throw new BuildFailedException("Skin vertex weight count mismatch: "+label);
+            var result=new HashSet<Transform>();
+            int offset=0;
+            for(int v=0;v<counts.Length;v++){
+                int count=counts[v];
+                if(count==0||offset+count>weights.Length)throw new BuildFailedException("Unweighted skin vertex: "+label);
+                float sum=0f;
+                for(int j=0;j<count;j++){
+                    var w=weights[offset++];
+                    if(!Finite(w.weight)||w.weight<0f||w.boneIndex<0||w.boneIndex>=skin.bones.Length)
+                        throw new BuildFailedException("Invalid skin influence: "+label);
+                    sum+=w.weight;
+                    if(PositiveWeight(w.weight))result.Add(skin.bones[w.boneIndex]);
+                }
+                if(Mathf.Abs(sum-1f)>.01f)throw new BuildFailedException("Skin weights not normalized: "+label);
+            }
+            if(offset!=weights.Length||result.Count==0)throw new BuildFailedException("Skin influence buffer mismatch: "+label);
+            return result;
+        }
+        static bool ImportedFrom(Mesh mesh,string expected)=>
+            mesh&&AssetDatabase.GetAssetPath(mesh)==expected;
+        static void ValidateSkinnedBoot(GameObject root,Transform node,string id,string expected){
+            var body=BodySkins(root,id).Where(s=>ImportedFrom(s.sharedMesh,expected)).ToArray();
+            if(body.Length==0)throw new BuildFailedException("Missing original body skin: "+id);
+            var roots=GearRoots(root,id);
+            var bodyBones=new HashSet<Transform>(body.SelectMany(s=>WeightedBones(s,id+"/body")));
+            var bootSkins=node.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var allRenderers=node.GetComponentsInChildren<Renderer>(true);
+            if(bootSkins.Length==0||allRenderers.Length!=bootSkins.Length)
+                throw new BuildFailedException("Skinned boot must contain only imported skinned surfaces: "+node.name);
+            var usedBones=new HashSet<Transform>();
+            foreach(var skin in bootSkins){
+                if(!ImportedFrom(skin.sharedMesh,expected)||!ValidMaterials(skin)||
+                   skin.bones.Any(b=>!b||!b.IsChildOf(root.transform)||Within(b,roots))||
+                   (skin.rootBone&&(!skin.rootBone.IsChildOf(root.transform)||Within(skin.rootBone,roots))))
+                    throw new BuildFailedException("Skinned boot asset or rig mismatch: "+node.name);
+                var influences=WeightedBones(skin,id+"/"+node.name);
+                if(!influences.IsSubsetOf(bodyBones))
+                    throw new BuildFailedException("Boot uses unrelated or nondeforming body bone: "+node.name);
+                // Compare imported inverse bind poses in common model space.
+                // Different mesh-local origins are permitted; rest rig drift is not.
+                var poses=skin.sharedMesh.bindposes;
+                foreach(var b in influences){
+                    int index=Array.IndexOf(skin.bones,b);
+                    bool compatible=false;
+                    foreach(var reference in body){
+                        int j=Array.IndexOf(reference.bones,b);
+                        if(j<0)continue;
+                        var expectedPose=reference.sharedMesh.bindposes[j]*
+                            reference.transform.worldToLocalMatrix*skin.transform.localToWorldMatrix;
+                        bool same=true;
+                        for(int k=0;k<16;k++)
+                            if(!Finite(expectedPose[k])||Mathf.Abs(poses[index][k]-expectedPose[k])>.001f){same=false;break;}
+                        if(same){compatible=true;break;}
+                    }
+                    if(!compatible)throw new BuildFailedException("Boot inverse bind pose drift: "+node.name+"/"+b.name);
+                }
+                usedBones.UnionWith(influences);
+            }
+            if(usedBones.Count<2)throw new BuildFailedException("Skinned boot lacks independent foot/shin influences: "+node.name);
+        }
+        static GameObject Find(GameObject root,string path,string kind,string id,HashSet<GameObject> used){
             var node=root.transform.Find(path);
             if(!node||node==root.transform||!used.Add(node.gameObject))throw new BuildFailedException("Missing or reused authored gear node: "+path);
-            // Require a rigid mesh node under an actual weighted joint, not an arbitrary
-            // root or a separately generated primitive. A gear node cannot be a skin.
+            if(node.GetComponentsInChildren<Collider>(true).Length!=0||node.GetComponentsInChildren<Animator>(true).Length!=0)
+                throw new BuildFailedException("Gear contains independent gameplay or animation components: "+path);
+            string expected=CandidateReviewComposer.Out+"/Models/"+id+".glb";
+            if(kind=="skinned"){
+                ValidateSkinnedBoot(root,node,id,expected);
+                return node.gameObject;
+            }
+            // Preserve the original strict rigid gear path.
             var filter=node.GetComponent<MeshFilter>();var render=node.GetComponent<MeshRenderer>();
-            if(!filter||!filter.sharedMesh||filter.sharedMesh.vertexCount<3||!render||render.sharedMaterials.Length==0||
-               render.sharedMaterials.Any(x=>!x)||node.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length!=0||
-               node.GetComponentsInChildren<Collider>(true).Length!=0||node.GetComponentsInChildren<Animator>(true).Length!=0)
+            if(!filter||!filter.sharedMesh||filter.sharedMesh.vertexCount<3||!render||!ValidMaterials(render)||
+               node.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length!=0||
+               !ImportedFrom(filter.sharedMesh,expected))
                 throw new BuildFailedException("Invalid authored rigid gear: "+path);
-            var bones=new HashSet<Transform>(root.GetComponentsInChildren<SkinnedMeshRenderer>(true).SelectMany(x=>x.bones));
+            var bones=new HashSet<Transform>(BodySkins(root,id).SelectMany(x=>x.bones));
             bool bound=false;for(var parent=node.parent;parent&&parent!=root.transform;parent=parent.parent)if(bones.Contains(parent)){bound=true;break;}
             if(!bound)throw new BuildFailedException("Authored gear not attached to weighted joint: "+path);
-            if(string.IsNullOrEmpty(AssetDatabase.GetAssetPath(filter.sharedMesh)))throw new BuildFailedException("Gear must use imported mesh: "+path);
             return node.gameObject;
         }
         internal static void ValidateEquipment(GameObject root,string id){
@@ -51,13 +147,10 @@ namespace Buklod.Empire.Editor {
             var rig=animator.gameObject;
             if(!component||component.mounts==null||component.mounts.Length!=specs.Length)throw new BuildFailedException("Authored gear mounts missing: "+id);
             var used=new HashSet<GameObject>();
-            string expected=CandidateReviewComposer.Out+"/Models/"+id+".glb";
             for(int i=0;i<specs.Length;i++){
                 var row=specs[i];var mount=component.mounts[i];
-                var plate=Find(rig,row.basePath,used);var trim=Find(rig,row.advancedPath,used);
-                if(mount==null||mount.slot!=row.slot||mount.basePlate!=plate||mount.advancedTrim!=trim||plate.activeSelf||trim.activeSelf||
-                    AssetDatabase.GetAssetPath(plate.GetComponent<MeshFilter>().sharedMesh)!=expected||
-                    AssetDatabase.GetAssetPath(trim.GetComponent<MeshFilter>().sharedMesh)!=expected)
+                var plate=Find(rig,row.basePath,row.baseKind,id,used);var trim=Find(rig,row.advancedPath,row.advancedKind,id,used);
+                if(mount==null||mount.slot!=row.slot||mount.basePlate!=plate||mount.advancedTrim!=trim||plate.activeSelf||trim.activeSelf)
                     throw new BuildFailedException("Authored gear dependency or visibility mismatch: "+id+"/"+row.slot);
             }
         }

@@ -24,6 +24,8 @@ namespace Buklod.Empire.Editor {
         }
         [Serializable] internal sealed class GearRow {
             public string slot,basePath,advancedPath;
+            // Missing/empty kind preserves the original rigid-only contract.
+            public string baseKind,advancedKind;
         }
         [Serializable] internal sealed class Manifest {
             public string status;
@@ -48,10 +50,13 @@ namespace Buklod.Empire.Editor {
             if(gear==null||gear.Length!=7||gear.Any(x=>x==null||string.IsNullOrWhiteSpace(x.slot)))return false;
             var counts=gear.GroupBy(x=>x.slot).ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.Ordinal);
             if(counts.Count!=5||!counts.TryGetValue("armor",out var a)||a!=2||!counts.TryGetValue("boots",out var b)||b!=2||!new[]{"weapon","shield","jewel"}.All(x=>counts.TryGetValue(x,out var n)&&n==1))return false;
+            if(gear.Any(x=>!ValidGearKind(x.slot,x.baseKind)||!ValidGearKind(x.slot,x.advancedKind)))return false;
             var paths=gear.SelectMany(x=>new[]{x.basePath,x.advancedPath}).ToArray();
             if(paths.Any(p=>string.IsNullOrWhiteSpace(p)||p.StartsWith("/")||p.Contains("\\\\")||p.Split('/').Any(part=>string.IsNullOrWhiteSpace(part)||part=="."||part==".."))||paths.Distinct(StringComparer.Ordinal).Count()!=paths.Length)return false;
             return !paths.Any(p=>paths.Any(q=>q!=p&&q.StartsWith(p+"/",StringComparison.Ordinal)));
         }
+        internal static bool ValidGearKind(string slot,string kind)=>
+            string.IsNullOrEmpty(kind)||kind=="rigid"||(slot=="boots"&&kind=="skinned");
         // Optional explicit bindings allow original licensed clip names to remain
         // unchanged on disk. A supplied map must cover every canonical slot and
         // must not assign the same source clip to two actions.
@@ -131,7 +136,9 @@ namespace Buklod.Empire.Editor {
                     throw new BuildFailedException("New authored models not serialized in the actual APK scene: "+id);
                 var hero=catalog.heroes.SingleOrDefault(h=>h.id==id);
                 if(hero==null||!hero.prefab)throw new BuildFailedException("Missing actual hero prefab: "+id);
-                var skins=hero.prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                var animator=hero.prefab.GetComponentInChildren<Animator>(true);
+                if(!animator)throw new BuildFailedException("Missing actual hero animator: "+id);
+                var skins=AuthoredHeroIntegration.BodySkins(animator.gameObject,id);
                 if(!skins.Any(s=>s.sharedMesh&&AssetDatabase.GetAssetPath(s.sharedMesh)==full)||
                    !skins.Any(s=>s.sharedMesh&&AssetDatabase.GetAssetPath(s.sharedMesh)==lod))
                     throw new BuildFailedException("Hero prefab still references legacy or unrelated skin: "+id);
