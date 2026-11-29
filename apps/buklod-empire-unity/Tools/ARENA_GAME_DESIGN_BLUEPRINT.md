@@ -138,3 +138,9 @@ The creature contract unlock lasts for the match. Recruitment uses the existing 
 Confirmed Precision critical hits use gold, enlarged damage numbers. Other damage numbers are white. Visible strong hero impacts use a white contact pulse and a 65 ms visual pause. Nearby strong hits and collapsing towers use a short camera shake. Simulation and input timing continue independently. Swing and impact foley retain separate events with modest pitch variation. Validate skill indicators, touch responsiveness, existing onboarding, environment visibility and sustained frame time on Android.
 
 Dragging a skill displays a ground direction arrow. Its fixed length is a direction cue; actual hit geometry remains governed by the skill rules. The existing practice guide uses one short prompt per action.
+
+### Offline hero impact and targeting
+
+Visible hero hits flash supported material slots white for 80 ms using property blocks. Restore each prior slot block on expiry, pause, cull, death or pool return. The aim preview reuses one bounded line renderer for circles, cones and direction lines. Directional selection uses the same aim dot as combat. A dash line shows travel distance; unequal secondary radii and post-dash effects are not previewed. Self-only skills require no ground marker.
+
+Confirmed non-structure impact uses one 32 kHz mono Vorbis clip. Source: existing Kenney Review Combat metal-hit.ogg, retained in its original location with provenance. Adaptation: mixed with an original seeded filtered-noise swish and an 82 Hz damped thump and encoded to Vorbis. Swing and structure sounds retain their existing voices.

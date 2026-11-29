@@ -53,7 +53,7 @@ namespace Buklod.Empire {
                 if(value&&visual.weaponTrail)visual.weaponTrail.SetVisible(false);
             }
             foreach(var row in dying)if(row.visual.animator)row.visual.animator.speed=value?0f:1f;
-            if(value){shakeUntil=0;if(aimGuide)aimGuide.enabled=false;if(effects)effects.Clear();if(projectiles)projectiles.Clear();if(combatOverlay)combatOverlay.ResetOverlay();if(skillAudio)skillAudio.Clear();if(reviewFoley)reviewFoley.SuspendBattleAudio();if(reviewDialogue)reviewDialogue.Stop();}
+            if(value){foreach(var visual in active.Values)ClearFlash(visual);shakeUntil=0;if(aimGuide)aimGuide.enabled=false;if(effects)effects.Clear();if(projectiles)projectiles.Clear();if(combatOverlay)combatOverlay.ResetOverlay();if(skillAudio)skillAudio.Clear();if(reviewFoley)reviewFoley.SuspendBattleAudio();if(reviewDialogue)reviewDialogue.Stop();}
         }
         public const string OfflineTestApplicationId="org.mzbministry.buklod.empire.review";
         [SerializeField, HideInInspector] private bool editorReviewOnly;
@@ -84,6 +84,15 @@ namespace Buklod.Empire {
         private float coreCollapseUntil,shakeUntil;
         private Vector3 appliedShake;
         private LineRenderer aimGuide;
+        private const int AimSegments=24;
+        private static readonly int BaseColor=Shader.PropertyToID("_BaseColor");
+        private static readonly int LegacyColor=Shader.PropertyToID("_Color");
+        private MaterialPropertyBlock flashBlock;
+        private sealed class FlashSlot {
+            public Renderer Renderer;
+            public int Index;
+            public readonly MaterialPropertyBlock Before=new MaterialPropertyBlock();
+        }
         internal static bool IsHeavyImpact(bool critical,float healthFraction)=>critical||healthFraction>=.2f;
         internal bool ShowingCoreCollapse=>ReviewOnly&&!Paused&&Application.isFocused&&Time.unscaledTime<coreCollapseUntil;
         private ReviewContactShadows reviewShadows;
@@ -106,7 +115,7 @@ namespace Buklod.Empire {
             public ReviewWeaponTrail weaponTrail;
             public float poseProtectedUntil;
             public readonly System.Collections.Generic.Dictionary<string,float> actionDurations=new System.Collections.Generic.Dictionary<string,float>(System.StringComparer.Ordinal);
-            public BattleUnit unit;public ReviewFarmGrowth farmGrowth;public ReviewEquipmentVisual equipment;public GameObject instance,prefab;public Animator animator;public ReviewClipPlayback fallback;public float attack=float.NegativeInfinity,damageTaken;public int castSequence,villageActions,repairSequence,constructionWork,criticalHitSequence;public float hitstopUntil;public LODGroup[] lodGroups;public int forcedLod=int.MinValue;public Renderer[] renderers;public ShadowCastingMode[] originalShadows;public bool shadowsOn=true;public Vector2 sampledAt;public float groundY;public readonly HashSet<string> parameters=new HashSet<string>();}
+            public BattleUnit unit;public ReviewFarmGrowth farmGrowth;public ReviewEquipmentVisual equipment;public GameObject instance,prefab;public Animator animator;public ReviewClipPlayback fallback;public float attack=float.NegativeInfinity,damageTaken;public int castSequence,villageActions,repairSequence,constructionWork,criticalHitSequence;public float hitstopUntil,flashUntil;public List<FlashSlot> flashSlots;public LODGroup[] lodGroups;public int forcedLod=int.MinValue;public Renderer[] renderers;public ShadowCastingMode[] originalShadows;public bool shadowsOn=true;public Vector2 sampledAt;public float groundY;public readonly HashSet<string> parameters=new HashSet<string>();}
         private sealed class Navigation:IBattleNavigation {
             private readonly float scale;
             public Navigation(float scale){this.scale=scale;}
@@ -209,14 +218,28 @@ namespace Buklod.Empire {
             }
             var direction=ToWorld(input.Aim).normalized;
             var origin=Battle.Player.Position;
-            var tip=origin+direction*3;
-            var side=new Vector2(-direction.y,direction.x)*.3f;
+            var skill=Battle.Player.State.Kit.Skill((SkillSlot)(input.ActiveSkill-2));
+            var shape=HeroSkillRules.AimShape(skill.Id,out float range);
+            if(shape==SkillAimShape.None){aimGuide.enabled=false;return;}
             var lift=Vector3.up*(.18f*worldScale);
-            aimGuide.SetPosition(0,Ground(origin)+lift);
-            aimGuide.SetPosition(1,Ground(tip)+lift);
-            aimGuide.SetPosition(2,Ground(tip-direction*.55f+side)+lift);
-            aimGuide.SetPosition(3,Ground(tip)+lift);
-            aimGuide.SetPosition(4,Ground(tip-direction*.55f-side)+lift);
+            void Point(int i,Vector2 point)=>aimGuide.SetPosition(i,Ground(point)+lift);
+            if(shape==SkillAimShape.Line||shape==SkillAimShape.Placement){
+                aimGuide.positionCount=2;Point(0,origin);
+                float scale=shape==SkillAimShape.Line?ArenaStoneRules.Scale(Battle.Player.State,"mobility",Battle.Time):1;
+                Point(1,origin+direction*range*scale);
+            }else{
+                bool cone=shape==SkillAimShape.Cone;
+                int first=cone?1:0;
+                aimGuide.positionCount=AimSegments+1+(cone?2:0);
+                var span=cone?Mathf.Acos(OfflineMatchRules.AimDot):Mathf.PI;
+                if(cone)Point(0,origin);
+                for(int i=0;i<=AimSegments;i++){
+                    float angle=Mathf.Lerp(-span,span,i/(float)AimSegments);
+                    var side=new Vector2(-direction.y,direction.x);
+                    Point(first+i,origin+range*(direction*Mathf.Cos(angle)+side*Mathf.Sin(angle)));
+                }
+                if(cone)Point(AimSegments+2,origin);
+            }
             aimGuide.widthMultiplier=.09f*worldScale;
             aimGuide.startColor=aimGuide.endColor=new Color(.5f,.9f,1,.8f);
             aimGuide.enabled=true;
@@ -291,7 +314,41 @@ namespace Buklod.Empire {
             for(int i=0;i<v.renderers.Length;i++)if(v.renderers[i])
                 v.renderers[i].shadowCastingMode=enabled?v.originalShadows[i]:ShadowCastingMode.Off;
         }
+        private void Flash(Visual visual){
+            if(visual.flashUntil>0){visual.flashUntil=Time.unscaledTime+.08f;return;}
+            visual.flashUntil=Time.unscaledTime+.08f;
+            if(visual.flashSlots==null)visual.flashSlots=new List<FlashSlot>();
+            if(flashBlock==null)flashBlock=new MaterialPropertyBlock();
+            int used=0;
+            foreach(var renderer in visual.renderers){
+                if(!renderer||!(renderer is MeshRenderer||renderer is SkinnedMeshRenderer)||!renderer.enabled||!renderer.gameObject.activeInHierarchy)continue;
+                var materials=renderer.sharedMaterials;
+                for(int i=0;i<materials.Length;i++){
+                    var material=materials[i];if(!material)continue;
+                    int color=material.HasProperty(BaseColor)?BaseColor:LegacyColor;
+                    if(!material.HasProperty(color))continue;
+                    if(used==visual.flashSlots.Count)visual.flashSlots.Add(new FlashSlot());
+                    var slot=visual.flashSlots[used++];slot.Renderer=renderer;slot.Index=i;
+                    renderer.GetPropertyBlock(slot.Before,i);
+                    if(slot.Before.isEmpty)renderer.GetPropertyBlock(flashBlock);
+                    else renderer.GetPropertyBlock(flashBlock,i);
+                    var original=flashBlock.HasColor(color)?flashBlock.GetColor(color):material.GetColor(color);
+                    flashBlock.SetColor(color,new Color(1,1,1,original.a));
+                    renderer.SetPropertyBlock(flashBlock,i);
+                }
+            }
+        }
+        private static void ClearFlash(Visual visual){
+            if(visual.flashUntil<=0)return;
+            visual.flashUntil=0;
+            if(visual.flashSlots==null)return;
+            foreach(var slot in visual.flashSlots){
+                if(slot.Renderer)slot.Renderer.SetPropertyBlock(slot.Before.isEmpty?null:slot.Before,slot.Index);
+                slot.Renderer=null;
+            }
+        }
         private void Return(Visual v){
+            ClearFlash(v);
             v.fallback?.Dispose();v.fallback=null;
             if(v.collapseFragments){
                 v.collapseFragments.gameObject.SetActive(false);
@@ -452,6 +509,8 @@ namespace Buklod.Empire {
                 bool critical=u.CriticalHitSequence!=v.criticalHitSequence;
                 v.criticalHitSequence=u.CriticalHitSequence;
                 bool heavy=IsHeavyImpact(critical,damage/Mathf.Max(1,u.State.MaxHealth));
+                if(v.flashUntil>0&&(!inView||Time.unscaledTime>=v.flashUntil))ClearFlash(v);
+                if(ReviewOnly&&hero&&inView&&tookHit&&!immediate)Flash(v);
                 if(ReviewOnly&&hero&&inView&&!immediate&&tookHit&&heavy){
                     v.hitstopUntil=Time.unscaledTime+.065f;
                     if(player||Vector2.Distance(u.Position,playerPosition)<=10)shakeUntil=Time.unscaledTime+.14f;
@@ -492,6 +551,7 @@ namespace Buklod.Empire {
                 bool visibleDeath=!immediate&&u!=null&&!u.State.Alive&&!u.Temporary&&
                     (!ReviewOnly||Battle.IsPositionVisibleTo(Battle.Player.Team,u.Position))&&GeometryUtility.TestPlanesAABB(frustum,new Bounds(v.instance.transform.position,Vector3.one*Mathf.Max(2,worldScale*8)));
                 if(v.weaponTrail)v.weaponTrail.SetVisible(false);
+                ClearFlash(v);
                 if(v.animator&&v.hitstopUntil>0)v.animator.speed=1;
                 if(visibleDeath){
                     if(ReviewOnly&&u.Kind==BattleTargetKind.Structure&&Vector2.Distance(u.Position,playerPosition)<=16)shakeUntil=Time.unscaledTime+.14f;

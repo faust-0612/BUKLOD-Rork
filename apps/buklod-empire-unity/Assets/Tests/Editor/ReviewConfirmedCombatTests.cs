@@ -25,6 +25,15 @@ namespace Buklod.Empire.Tests {
             Assert.True(receipt.Skill);
             Assert.AreEqual(enemy.Position,receipt.To);
         }
+        [TestCase("pigment_bolt",SkillAimShape.Cone,13f)]
+        [TestCase("groundbreaker",SkillAimShape.Circle,6f)]
+        [TestCase("conviction_dash",SkillAimShape.Line,5.5f)]
+        [TestCase("foundation_wall",SkillAimShape.Placement,4f)]
+        [TestCase("turning_page",SkillAimShape.None,0f)]
+        public void AimGuideUsesSkillGeometry(string id,object expected,float distance){
+            Assert.AreEqual(expected,HeroSkillRules.AimShape(id,out float range));
+            Assert.AreEqual(distance,range);
+        }
         [Test] public void HeavyFeedbackRequiresCriticalOrSignificantHealthLoss(){
             Assert.False(BattleView.IsHeavyImpact(false,.19f));
             Assert.True(BattleView.IsHeavyImpact(false,.20f));
