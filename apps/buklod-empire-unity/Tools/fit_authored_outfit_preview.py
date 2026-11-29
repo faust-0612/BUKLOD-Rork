@@ -17,7 +17,7 @@ import tempfile
 
 IDS = set("phan quin van christian lhen ace ellusur jawo mitch niel angel vhen trudice".split())
 PIN = "c3468b18871cc8c8"
-STAGE = "authored-outfit-fit-preview-v1"
+STAGE = "authored-outfit-fit-preview-v2"
 MOTION = "authored-motion-candidates"
 SLOTS = ("armor_advanced", "boots_base", "boots_advanced")
 SIDES = ("L", "R")
@@ -182,6 +182,13 @@ def worker(project, out):
         result = {s: [] for s in SIDES}
         try:
             frame = basis(arm)
+            source_landmarks[filename] = {
+                side: {
+                    part: coordinates(pos(arm, bone(arm, part, side)), frame)
+                    for part in ("shoulder", "elbow", "foot")
+                } for side in SIDES
+            }
+            source_landmarks[filename]["hip"] = coordinates(pos(arm, bone(arm,"hip")), frame)
             dep = bpy.context.evaluated_depsgraph_get()
             for obj in [o for o in objs if o.type == "MESH"]:
                 evaluated = obj.evaluated_get(dep)
@@ -222,6 +229,8 @@ def worker(project, out):
         return result
     sources = {}
     source_errors = []
+    # Actual source rest landmarks, retained separately from imported garment meshes.
+    source_landmarks = {}
     for variant in ("Female","Male"):
         for slot, suffix, design in [
             ("boots_base","Peasant_Feet","Peasant"),
@@ -265,7 +274,7 @@ def worker(project, out):
         need(length>1e-6,"Degenerate upper arm length")
         region = [v for v,weights in points if shoulder.name in weights and sign*v.x > 0 and (v-p).length < length*.70]
         return shoulder,region
-    def fit_options(arm,frame,points,slot):
+    def original_fit_options(arm,frame,points,slot):
         targets = {}
         for side in SIDES:
             b,region=target_region(points,arm,frame,slot,side)
@@ -297,6 +306,142 @@ def worker(project, out):
                 options.append((score,name,fits))
         need(options,slot+": no bilateral original garment with plausible shape fit")
         return min(options,key=lambda x:(x[0],x[1]))
+    # v2: keep old successful bilateral fit strategy, but use a bounded
+    # anatomy-specific alternative for the 22 failed pair fits. The shoulder
+    # shell is not a solid body and a tall boot is not a short foot.
+    # All generated geometry is derived from the licensed original mesh.
+    def axis_frame(p,q):
+        along=(q-p).normalized()
+        up=Vector((0,1,0))
+        up=(up-along*up.dot(along)).normalized()
+        depth=along.cross(up).normalized()
+        need(min(along.length,up.length,depth.length)>.9,"Degenerate arm-local axes")
+        return p,(along,up,depth)
+    def local_bounds(points, axes):
+        return bounds([coordinates(v,axes) for v in points])
+    def adapted_meshes(side, sides, filename, slot):
+        if sides[side]:
+            return sides[side],False
+        other="R" if side=="L" else "L"
+        # An authored unilateral pauldron can be reflected for a symmetric
+        # preview attachment. Never mirror footwear or invent a missing tier.
+        need(slot=="armor_advanced" and sides[other], "Missing authored side: "+filename+"/"+side)
+        copies=[]
+        for m in sides[other]:
+            clone=m.copy()
+            clone.transform(Matrix.Diagonal((-1.,1.,1.,1.)))
+            clone.flip_normals()
+            clone.update()
+            copies.append(clone)
+        return copies,True
+    def bounded_axis_scales(raw, ref, max_stretch=1.85):
+        # No arbitrary unlimited deformation: measure relative to an
+        # anatomical length, not the aspect ratio of the entire body box.
+        need(ref>1e-8 and all(math.isfinite(v) and v>1e-8 for v in raw),"Invalid anatomical scale")
+        low,high=ref/max_stretch,ref*max_stretch
+        result=tuple(max(low,min(high,v)) for v in raw)
+        need(max(result)/min(result)<=max_stretch**2+1e-6,"Excessive anisotropy")
+        return result
+    def fit_arm_shell(meshes, source, arm, frame, points, side, reflected):
+        other="R" if side=="L" else "L"
+        lm=source[other] if reflected else source[side]
+        sp,sq=lm["shoulder"].copy(),lm["elbow"].copy()
+        if reflected:
+            sp.x*=-1;sq.x*=-1
+        sb=axis_frame(sp,sq)
+        shoulder,elbow=bone(arm,"shoulder",side),bone(arm,"elbow",side)
+        tp,tq=coordinates(pos(arm,shoulder),frame),coordinates(pos(arm,elbow),frame)
+        tb=axis_frame(tp,tq)
+        ref=(tq-tp).length/(sq-sp).length
+        need(.02<ref<50,"Implausible shoulder rig scale")
+        # Use body points near the proximal upper arm, measured along the
+        # actual limb axis rather than across a global bounding box.
+        _,region=target_region(points,arm,frame,"armor_advanced",side)
+        tlo,thi=local_bounds(region,tb)
+        slo,shi=local_bounds([v.co for m in meshes for v in m.vertices],sb)
+        ss,ts=shi-slo,thi-tlo
+        # Pauldron may be thin vertically and intentionally does not enclose
+        # the entire upper arm. Scale its width/length; preserve shell depth.
+        scale=bounded_axis_scales((ts.x*1.08/ss.x,ref,ts.z*1.12/ss.z),ref)
+        extent=Vector(tuple(ss[i]*scale[i] for i in range(3)))
+        need(extent.x>=ts.x*.62 and extent.x<=ts.x*1.8 and extent.z>=ts.z*.72 and extent.z<=ts.z*1.8,"Pauldron does not cover plausible shoulder span")
+        need(extent.y>0 and extent.y<=max(ts.y,(tq-tp).length)*1.15,"Implausible shell thickness")
+        source_center=(slo+shi)*.5
+        target_center=(tlo+thi)*.5
+        # Seat on the upper shoulder, not in the middle of the arm volume.
+        target_center.y=thi.y+extent.y*.12
+        def transform(v):
+            local=coordinates(v,sb)-source_center
+            return world(Vector(tuple(local[i]*scale[i] for i in range(3)))+target_center,tb)
+        return shoulder,transform,scale,{"sourceExtent":list(ss),"targetExtent":list(ts),"fittedExtent":list(extent),"referenceScale":ref,"reflected":reflected,"method":"LIMB_LOCAL_PAULDRON"}
+    def fit_foot_shell(meshes,source,arm,frame,points,side,slot):
+        foot=bone(arm,"foot",side)
+        p=coordinates(pos(arm,foot),frame)
+        hip=coordinates(pos(arm,bone(arm,"hip")),frame)
+        sign=1 if side=="L" else -1
+        leg=abs(hip.y-p.y)
+        source_leg=abs(source["hip"].y-source[side]["foot"].y)
+        need(leg>1e-7 and source_leg>1e-7,"Invalid foot/hip landmarks")
+        ref=leg/source_leg
+        need(.02<ref<50,"Implausible boot rig scale")
+        # Actual low foot footprint, excluding most of the shin and robe.
+        region=[v for v,_ in points if sign*v.x>0 and abs(v.x-p.x)<leg*.36 and v.y<p.y+leg*.24]
+        need(len(region)>=3,"Missing foot geometry")
+        floor=min(v.y for v in region)
+        foot_top=min(max(v.y for v in region),floor+leg*.20)
+        footprint=[v for v in region if v.y<=foot_top]
+        tlo,thi=bounds(footprint)
+        garment=[v.co for m in meshes for v in m.vertices]
+        slo,shi=bounds(garment)
+        ss=shi-slo
+        # Bottom section approximates shoe footprint; boot cuff height is
+        # evaluated separately, so a tall original boot need not be squashed
+        # to the target's bare-foot height.
+        lower=[v for v in garment if v.y<=slo.y+ss.y*.45]
+        blo,bhi=bounds(lower)
+        bs=bhi-blo
+        ts=thi-tlo
+        scale=bounded_axis_scales((ts.x*1.08/bs.x,ref,ts.z*1.08/bs.z),ref)
+        fitted=Vector(tuple(bs[i]*scale[i] for i in range(3)))
+        need(ts.x*.78<=fitted.x<=ts.x*1.65 and ts.z*.78<=fitted.z<=ts.z*1.65,"Boot footprint incompatible with actual hero foot")
+        boot_height=ss.y*scale[1]
+        # A foot-attached rigid candidate must not extend across the knee.
+        # Higher/skinned footwear requires a different deformation pipeline.
+        need(ts.y*.65<=boot_height<=leg*.65,"Boot shaft outside rigid footwear range")
+        sc=(blo+bhi)*.5
+        tc=(tlo+thi)*.5
+        def transform(v):
+            return Vector((tc.x+(v.x-sc.x)*scale[0],floor+(v.y-slo.y)*scale[1],tc.z+(v.z-sc.z)*scale[2]))
+        return foot,transform,scale,{"sourceExtent":list(ss),"targetFootExtent":list(ts),"fittedFootExtent":list(fitted),"bootHeight":boot_height,"referenceScale":ref,"reflected":False,"method":"FOOTPRINT_AND_SHAFT"}
+    def corrected_options(arm,frame,points,slot):
+        fits=[]
+        diagnostics=[]
+        for side in SIDES:
+            choices=[]
+            for variant in ("Female","Male"):
+                if (variant,slot) not in sources:
+                    diagnostics.append(variant+"/"+side+": source unavailable")
+                    continue
+                filename,sides=sources[(variant,slot)]
+                try:
+                    meshes,reflected=adapted_meshes(side,sides,filename,slot)
+                    landmarks=source_landmarks[filename]
+                    if slot=="armor_advanced":
+                        b,transform,scale,evidence=fit_arm_shell(meshes,landmarks,arm,frame,points,side,reflected)
+                    else:
+                        b,transform,scale,evidence=fit_foot_shell(meshes,landmarks,arm,frame,points,side,slot)
+                    # Prefer actual side and least distortion; both sides
+                    # remain required for a complete pair in this preview.
+                    score=sum(abs(math.log(x/evidence["referenceScale"])) for x in scale)+(1 if reflected else 0)
+                    choices.append((score,filename,b,meshes,transform,scale,evidence))
+                except Exception as e:
+                    diagnostics.append(filename+"/"+side+": "+str(e))
+            if not choices:
+                continue
+            choice=min(choices,key=lambda x:(x[0],x[1]))
+            fits.append((side,*choice[1:]))
+        need(len(fits)==2,slot+": "+("; ".join(diagnostics) or "No complete pair"))
+        return fits,diagnostics
     report=[]
     for index,id in enumerate(sorted(rows)):
         objs=[]
@@ -315,13 +460,25 @@ def worker(project, out):
             col.children.link(gear_col)
             for slot in SLOTS:
                 try:
-                    score,filename,fits=fit_options(arm,frame,points,slot)
-                    for side,b,mesh_list,sc,tc,scale,ratios in fits:
+                    try:
+                        score,filename,original=original_fit_options(arm,frame,points,slot)
+                        fits=[]
+                        for side,b,mesh_list,sc,tc,scale,ratios in original:
+                            def transform(v,sc=sc,tc=tc,scale=scale):
+                                return (v-sc)*scale+tc
+                            fits.append((side,filename,b,mesh_list,transform,(scale,)*3,
+                                         {"method":"V1_BILATERAL_UNIFORM","shapeRatios":ratios,"reflected":False}))
+                        diagnostics=[]
+                    except Exception as previous:
+                        fits,diagnostics=corrected_options(arm,frame,points,slot)
+                        diagnostics.insert(0,"v1: "+str(previous))
+                    for side,filename,b,mesh_list,transform,scale,evidence in fits:
                         nodes=[]
                         for k,template in enumerate(mesh_list):
                             mesh=template.copy()
                             for v in mesh.vertices:
-                                v.co=world((v.co-sc)*scale+tc,frame)
+                                v.co=world(transform(v.co),frame)
+                                need(all(math.isfinite(a) for a in v.co),"Nonfinite fitted garment")
                             name=id+"_"+slot+"_"+side+"_"+str(k)
                             ob=bpy.data.objects.new(name,mesh)
                             gear_col.objects.link(ob)
@@ -333,8 +490,8 @@ def worker(project, out):
                             ob["candidate_only"]=True
                             nodes.append(name)
                         row["fits"].append({"slot":slot,"side":side,"source":filename,"sourceSha256":sha(src/filename),
-                            "bone":b.name,"weightedMount":b.name in weighted,"uniformScale":scale,
-                            "shapeRatios":ratios,"nodes":nodes,"visualApproved":False})
+                            "bone":b.name,"weightedMount":b.name in weighted,"axisScales":list(scale),
+                            "fitEvidence":evidence,"alternativeDiagnostics":diagnostics,"nodes":nodes,"visualApproved":False})
                 except Exception as e:
                     row["blocked"].append({"slot":slot,"reason":str(e)})
             # Separate hero collections spatially without altering input GLBs.
