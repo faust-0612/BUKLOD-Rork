@@ -13,6 +13,15 @@ namespace Buklod.Empire {
         public Vector2 Joystick {get;private set;}
         public Vector2 Aim {get;private set;}
         public int ActiveSkill {get;private set;}=-1;
+        public bool AimCancelled {get;private set;}
+        internal static bool CanCancelSkill(int action)=>action>=2&&action<=4;
+        internal static float CancelRadius(Rect safe)=>Mathf.Min(safe.width,safe.height)*.057f;
+        internal static Vector2 CancelCenter(Rect safe){
+            float margin=CancelRadius(safe)*1.55f;
+            return new Vector2(safe.xMax-margin,safe.yMax-margin);
+        }
+        internal static bool InCancelZone(Rect safe,Vector2 point)=>safe.Contains(point)&&
+            (point-CancelCenter(safe)).sqrMagnitude<=CancelRadius(safe)*CancelRadius(safe);
         private Finger movement,skill,orderFinger;private Vector2 orderOrigin;private OfflineSessionMenu orderMenu;
         private Vector2 origin,contactOrigin,actionOrigin;
         private Rect lastArea;
@@ -36,7 +45,7 @@ namespace Buklod.Empire {
         private void OnDisable(){Touch.onFingerDown-=Down;Touch.onFingerMove-=Move;Touch.onFingerUp-=Up;EnhancedTouchSupport.Disable();Reset();}
         private void OnApplicationFocus(bool focused){if(!focused)Reset();}
         private void OnApplicationPause(bool paused){if(paused)Reset();}
-        private void Reset(){movement=null;skill=null;orderFinger=null;Joystick=Vector2.zero;Aim=Vector2.zero;ActiveSkill=-1;if(online)online.Move(Vector2.zero);}
+        private void Reset(){movement=null;skill=null;orderFinger=null;Joystick=Vector2.zero;Aim=Vector2.zero;ActiveSkill=-1;AimCancelled=false;if(online)online.Move(Vector2.zero);}
         private void Down(Finger finger){
             var at=finger.currentTouch.screenPosition;
             if(online&&online.State!=OnlineConnectionState.Playing)return;
@@ -52,7 +61,7 @@ namespace Buklod.Empire {
         private void Move(Finger finger){
             var at=finger.currentTouch.screenPosition;
             if(finger==movement)UpdateMove(at);
-            if(finger==skill)Aim=ResolveAim(at,actionOrigin,Radius(ActiveSkill));
+            if(finger==skill){Aim=ResolveAim(at,actionOrigin,Radius(ActiveSkill));AimCancelled=view&&view.IsEditorReview&&CanCancelSkill(ActiveSkill)&&InCancelZone(SafeArea,at);}
         }
         public static Vector2 ResolveAim(Vector2 at,Vector2 center,float radius){
             var d=at-center;return d.magnitude>radius*.25f?Vector2.ClampMagnitude(d/Mathf.Max(1,radius),1):Vector2.zero;
@@ -61,9 +70,12 @@ namespace Buklod.Empire {
             if(finger==orderFinger){orderFinger=null;var touch=finger.currentTouch;if(touch.phase!=UnityEngine.InputSystem.TouchPhase.Canceled&&Vector2.Distance(orderOrigin,touch.screenPosition)<=Mathf.Max(12,SafeArea.height*.035f)&&orderMenu)orderMenu.CompleteFieldOrderTouch(touch.screenPosition);return;}
             if(finger==movement){movement=null;Joystick=Vector2.zero;}
             if(finger!=skill)return;
-            bool cancel=finger.currentTouch.phase==UnityEngine.InputSystem.TouchPhase.Canceled||!SafeArea.Contains(finger.currentTouch.screenPosition)||Vector2.Distance(finger.currentTouch.screenPosition,PixelCenter(ActiveSkill))>Radius(ActiveSkill)*3.2f;
+            var point=finger.currentTouch.screenPosition;
+            bool explicitZone=view&&view.IsEditorReview&&CanCancelSkill(ActiveSkill);
+            bool cancel=finger.currentTouch.phase==UnityEngine.InputSystem.TouchPhase.Canceled||!SafeArea.Contains(point)||
+                (explicitZone?InCancelZone(SafeArea,point):Vector2.Distance(point,PixelCenter(ActiveSkill))>Radius(ActiveSkill)*3.2f);
             int button=ActiveSkill;Vector2 direction=cancel?Vector2.zero:ResolveAim(finger.currentTouch.screenPosition,actionOrigin,Radius(button));
-            skill=null;ActiveSkill=-1;Aim=Vector2.zero;
+            skill=null;ActiveSkill=-1;Aim=Vector2.zero;AimCancelled=false;
             if(!cancel)Dispatch(button,direction);
         }
         private void Update(){

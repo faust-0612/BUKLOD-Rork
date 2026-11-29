@@ -93,6 +93,10 @@ namespace Buklod.Empire {
             source.volume=ReviewAudioSettings.Get(ReviewAudioChannel.Effects);
             source.PlayOneShot(clip,player?.17f:.11f);
         }
+        internal void SkillReady(){
+            if(!Active||view.Paused||view.Battle.Finished||!progression||progression.isPlaying||!pickup)return;
+            progression.PlayOneShot(EmpireContentUpdater.Resolve(pickup),.16f*ReviewAudioSettings.Get(ReviewAudioChannel.Effects));
+        }
         public void Work(Vector3 point){
             if(!Active||view.Paused||view.Battle.Finished||!work||!wood||work.isPlaying)return;
             if(Vector3.Distance(view.FieldPosition(view.Battle.Player.Position),point)>20)return;

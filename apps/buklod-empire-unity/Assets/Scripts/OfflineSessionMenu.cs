@@ -26,8 +26,8 @@ namespace Buklod.Empire {
         private Text[] navigationLabels;
         private static readonly Color NavigationAccent=new Color(.63f,.94f,.42f,1);
         private static readonly string[] GearIds={"blade","armor","boots","sealbreaker","withering_thorn","precision","fervor","renewal","wisdom","aegis","vitality","giantbane"};
-        private static readonly Color Navy=new Color(.045f,.038f,.034f,.98f);
-        private static readonly Color AntiqueGold=new Color(.77f,.61f,.35f,1);
+        private static readonly Color Navy=ReviewButtonMotion.Obsidian;
+        private static readonly Color AntiqueGold=ReviewButtonMotion.Gold;
         private static readonly Color MenuButton=new Color(.17f,.135f,.095f,1f);
         private RectTransform Rect(string name,Transform parent,Vector2 min,Vector2 max){
             var go=new GameObject(name,typeof(RectTransform));var r=go.GetComponent<RectTransform>();r.SetParent(parent,false);r.anchorMin=min;r.anchorMax=max;r.offsetMin=r.offsetMax=Vector2.zero;return r;
@@ -40,9 +40,9 @@ namespace Buklod.Empire {
             // Preserve legibility; the old cream sprite washed out every white/green label.
             var border=r.gameObject.AddComponent<Outline>();border.effectColor=AntiqueGold;border.effectDistance=new Vector2(1,-1);
             var inset=Rect("Inset metallic edge",r,new Vector2(.025f,.065f),new Vector2(.975f,.935f));var edge=inset.gameObject.AddComponent<Image>();edge.color=new Color(.025f,.02f,.015f,.32f);edge.raycastTarget=false;
-            if(authored&&authored.menuButton){image.sprite=authored.menuButton;image.type=authored.menuButton.border.sqrMagnitude>0?Image.Type.Sliced:Image.Type.Simple;image.color=new Color(.69f,.61f,.48f,1);}
+            if(authored&&authored.menuButton){image.sprite=authored.menuButton;image.type=authored.menuButton.border.sqrMagnitude>0?Image.Type.Sliced:Image.Type.Simple;image.color=new Color(.73f,.65f,.51f,1);}
             var b=r.gameObject.AddComponent<Button>();b.targetGraphic=image;
-            if(view.IsEditorReview)r.gameObject.AddComponent<ReviewButtonMotion>();
+            r.gameObject.AddComponent<ReviewButtonMotion>();
             var colors=b.colors;colors.normalColor=Color.white;colors.highlightedColor=new Color(1.15f,1.15f,1.15f);colors.pressedColor=new Color(.74f,.82f,.84f);colors.selectedColor=Color.white;colors.disabledColor=new Color(.48f,.52f,.57f,.68f);b.colors=colors;
             b.onClick.AddListener(()=>{if(authored)authored.Click();action();});var label=Label("Label",r,Vector2.zero,Vector2.one,value,23);label.color=new Color(1,.92f,.76f);var shadow=label.gameObject.AddComponent<Shadow>();shadow.effectColor=new Color(0,0,0,.9f);shadow.effectDistance=new Vector2(1,-1);return b;
         }
@@ -615,13 +615,20 @@ namespace Buklod.Empire {
             pregame.CompleteLoading();
             page=-1;
             if(authored&&authored.entrance)authored.entrance.Open();
-            title.text="GENESIS RIFT";summary.text="Enter the battlefield";feedback.text="";
-            float doorElapsed=0,duration=authored&&authored.entrance?ArenaEntranceDoor.Duration:.55f;
+            title.text="GENESIS RIFT";summary.text="Capture a resource site to unlock a supply cache.";feedback.text="";
+            panelBackground.color=new Color(.015f,.02f,.028f,1);
+            var revealTrack=Rect("Arena transition progress",panel,new Vector2(.32f,.18f),new Vector2(.68f,.185f));
+            var revealLine=Rect("Transition progress fill",revealTrack,Vector2.zero,new Vector2(0,1));
+            var revealImage=revealLine.gameObject.AddComponent<Image>();revealImage.color=AntiqueGold;revealImage.raycastTarget=false;
+            const float fadeDuration=.25f;
+            float doorElapsed=0,duration=authored&&authored.entrance?Mathf.Max(fadeDuration,ArenaEntranceDoor.Duration):fadeDuration;
             while(doorElapsed<duration&&Application.isFocused){
                 doorElapsed+=Time.unscaledDeltaTime;
-                panelGroup.alpha=1-Mathf.SmoothStep(0,1,doorElapsed/duration);
+                revealLine.anchorMax=new Vector2(Mathf.Clamp01(doorElapsed/duration),1);
+                panelGroup.alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(duration-fadeDuration,duration,doorElapsed));
                 yield return null;
             }
+            Destroy(revealTrack.gameObject);
             if(authored&&authored.entrance&&authored.entrance.IsOpening)authored.entrance.Complete();
             if(Application.isFocused)Close();
             else {starting=false;shown=true;view.SetPaused(true);Rebuild();}

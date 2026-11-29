@@ -1,0 +1,42 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-mobile-ui-polish-20261129.json",
+  "baseRef": "a54e27c6eb7fb9486f4f4a238e6e409369bc815b",
+  "productionBaselineEvidence": "Standalone Empire DEV; no verified Android release.",
+  "objective": "Cohesive offline mobile menu and HUD feedback, aiming cancellation and arena transition.",
+  "chosenApproach": "Reuse common menu buttons, authored sprites, safe-area controls and existing audio sources; separate static bar tracks.",
+  "selectionRationale": "Preserve existing scene and touch routing.",
+  "alternativeApproaches": [
+    "Replacing UI prefabs or input routing would disrupt control customization."
+  ],
+  "riskAreas": [
+    "Touch cancellation",
+    "Pause and resume",
+    "Screen safe area and batching"
+  ],
+  "preserveBehaviors": [
+    "Online touch routing",
+    "Customized control positions",
+    "Authored entrance animation"
+  ],
+  "acceptanceChecks": [
+    "Menu and HUD buttons settle after release.",
+    "Skill cancellation does not dispatch an action.",
+    "A cooldown completion gives one feedback cue.",
+    "Transition preserves focus and pause handling."
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/MobileBattleInput.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/BattleHud.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/OfflineSessionMenu.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewButtonMotion.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/BattleView.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ArenaReviewFoley.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ArenaTouchLayoutTests.cs",
+    ".buklod/scopes/empire-mobile-ui-polish-20261129.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ArenaTouchLayoutTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

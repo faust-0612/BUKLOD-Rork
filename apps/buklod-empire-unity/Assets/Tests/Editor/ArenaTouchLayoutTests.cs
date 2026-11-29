@@ -2,6 +2,19 @@ using NUnit.Framework;
 using UnityEngine;
 namespace Buklod.Empire.Tests {
     public class ArenaTouchLayoutTests {
+        [Test] public void CancelZoneStaysInsideTheSafeArea(){
+            var safe=new UnityEngine.Rect(45,15,1100,620);
+            var center=MobileBattleInput.CancelCenter(safe);
+            Assert.True(MobileBattleInput.InCancelZone(safe,center));
+            Assert.False(MobileBattleInput.InCancelZone(safe,safe.center));
+            Assert.False(MobileBattleInput.CanCancelSkill(1));
+            Assert.True(MobileBattleInput.CanCancelSkill(4));
+        }
+        [Test] public void ButtonMotionCompressesAndSettlesAtRest(){
+            Assert.AreEqual(.92f,ReviewButtonMotion.Evaluate(true,.06f,1),.0001f);
+            Assert.AreEqual(1.03f,ReviewButtonMotion.Evaluate(false,.06f,.92f),.0001f);
+            Assert.AreEqual(1f,ReviewButtonMotion.Evaluate(false,.15f,.92f),.0001f);
+        }
         [Test] public void SafeAreaOffsetsAreHonored(){
             var area=ArenaTouchLayout.Safe(new Rect(100,20,1800,880),2000,900);
             Assert.That(ArenaTouchLayout.Center(area,new Vector2(.5f,.5f)),Is.EqualTo(new Vector2(1000,460)));

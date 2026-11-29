@@ -241,7 +241,7 @@ namespace Buklod.Empire {
                 if(cone)Point(AimSegments+2,origin);
             }
             aimGuide.widthMultiplier=.09f*worldScale;
-            aimGuide.startColor=aimGuide.endColor=new Color(.5f,.9f,1,.8f);
+            aimGuide.startColor=aimGuide.endColor=input.AimCancelled?ReviewButtonMotion.Alert:ReviewButtonMotion.Cyan;
             aimGuide.enabled=true;
         }
         public Vector3 FieldPosition(Vector2 p)=>Ground(p);
