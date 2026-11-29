@@ -9,18 +9,22 @@ namespace Buklod.Empire {
         private Texture2D startupAtlas;
         private bool cancelPreparation;
 
+        internal const string EmpireLogoResource = "EmpireBrand/StartupLogo";
+        internal const int EmpireLogoFrameCount = 12;
+        internal const float EmpireLogoFrameDuration = .18f;
+        internal const float EmpireLogoDuration = EmpireLogoFrameCount * EmpireLogoFrameDuration;
+
         internal static UnityEngine.Rect StartupFrame(int frame){
-            frame=Mathf.Clamp(frame,0,11);
+            frame=Mathf.Clamp(frame,0,EmpireLogoFrameCount-1);
             return new UnityEngine.Rect((frame%4)*.25f,(2-frame/4)/3f,.25f,1f/3f);
         }
 
         private IEnumerator RevealStartup(){
             float elapsed=0;
-            const float frameDuration=.18f;
-            float duration=startupAtlas?12*frameDuration:.65f;
+            float duration=startupAtlas?EmpireLogoDuration:.65f;
             while(elapsed<duration){
                 if(Application.isFocused)elapsed+=Mathf.Min(.05f,Time.unscaledDeltaTime);
-                if(startupLogo)startupLogo.uvRect=StartupFrame((int)(elapsed/frameDuration));
+                if(startupLogo)startupLogo.uvRect=StartupFrame((int)(elapsed/EmpireLogoFrameDuration));
                 float reveal=Mathf.SmoothStep(0,1,elapsed/duration);
                 title.rectTransform.localScale=Vector3.one*Mathf.Lerp(.88f,1,reveal);
                 yield return null;
@@ -70,7 +74,7 @@ namespace Buklod.Empire {
                     title.text="BUKLOD EMPIRE";
                     title.color=NavigationAccent;
                     summary.text="Genesis: Let There Be Light";
-                    if(!startupAtlas)startupAtlas=Resources.Load<Texture2D>("EmpireBrand/StartupLogo");
+                    if(!startupAtlas)startupAtlas=Resources.Load<Texture2D>(EmpireLogoResource);
                     if(startupAtlas){
                         var frame=Rect("BUKLOD Empire animated logo",body,new Vector2(.15f,0),new Vector2(.85f,1));
                         startupLogo=frame.gameObject.AddComponent<RawImage>();

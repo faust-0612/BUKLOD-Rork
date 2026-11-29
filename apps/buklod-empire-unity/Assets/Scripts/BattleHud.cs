@@ -6,6 +6,7 @@ namespace Buklod.Empire {
         private Canvas canvas,trackCanvas;private Sprite circle,reviewControl;
         private RectTransform trackRoot;
         private Image cancelZone;
+        private RawImage arenaLogo;
         private Text milestone;
         private readonly Button[] pings=new Button[3];
         private int milestoneSequence,alertSequence;
@@ -57,6 +58,15 @@ namespace Buklod.Empire {
             infoRoot=new GameObject("Safe HUD information",typeof(RectTransform)).GetComponent<RectTransform>();infoRoot.SetParent(canvas.transform,false);infoRoot.SetAsFirstSibling();
             foreach(var item in new Component[]{healthTrack,manaTrack,xpTrack,health,mana,xp,minimap,status,objective,dialogueCaption,guideCaption})if(item)item.transform.SetParent(infoRoot,false);
             if(review){
+                var atlas=Resources.Load<Texture2D>(OfflineSessionMenu.EmpireLogoResource);
+                if(atlas){
+                    var logo=new GameObject("Arena entrance logo",typeof(RectTransform),typeof(RawImage));
+                    logo.transform.SetParent(infoRoot,false);
+                    arenaLogo=logo.GetComponent<RawImage>();
+                    arenaLogo.texture=atlas;
+                    arenaLogo.raycastTarget=false;
+                    logo.SetActive(false);
+                }
                 foley=GetComponent<ArenaReviewFoley>();
                 var tracks=new GameObject("HUD static tracks",typeof(RectTransform),typeof(Canvas));
                 tracks.transform.SetParent(transform,false);
@@ -152,6 +162,12 @@ namespace Buklod.Empire {
                 var pingLabel=pings[i].GetComponentInChildren<Text>();
                 pingLabel.fontSize=Mathf.Max(8,(int)(height*.015f));pingLabel.resizeTextForBestFit=true;pingLabel.resizeTextMinSize=6;pingLabel.resizeTextMaxSize=pingLabel.fontSize;
                 pingLabel.horizontalOverflow=HorizontalWrapMode.Wrap;
+            }
+            if(arenaLogo){
+                var logo=arenaLogo.rectTransform;
+                logo.anchorMin=logo.anchorMax=new Vector2(.96f,.93f);
+                logo.pivot=Vector2.one;
+                logo.sizeDelta=Vector2.one*Mathf.Min(width*.11f,height*.18f);
             }
             var ribbon=milestone.rectTransform;ribbon.anchorMin=new Vector2(.24f,.76f);ribbon.anchorMax=new Vector2(.76f,.84f);
             ribbon.offsetMin=ribbon.offsetMax=Vector2.zero;milestone.fontSize=Mathf.Max(18,(int)(height*.045f));
@@ -250,6 +266,15 @@ namespace Buklod.Empire {
             if(trackCanvas)trackCanvas.enabled=canvas.enabled;
             if(!canvas.enabled||!input)return;
             if(width!=Screen.width||height!=Screen.height||safeArea!=MobileBattleInput.SafeArea||layoutRevision!=ArenaControlSettings.Revision)Layout();
+            if(arenaLogo){
+                float elapsed=view.Battle.Time;
+                bool visible=elapsed<OfflineSessionMenu.EmpireLogoDuration;
+                if(arenaLogo.gameObject.activeSelf!=visible)arenaLogo.gameObject.SetActive(visible);
+                if(visible){
+                    arenaLogo.uvRect=OfflineSessionMenu.StartupFrame((int)(elapsed/OfflineSessionMenu.EmpireLogoFrameDuration));
+                    arenaLogo.color=new Color(1,1,1,Mathf.Clamp01((OfflineSessionMenu.EmpireLogoDuration-elapsed)/.36f));
+                }
+            }
             if(dialogueCaption)dialogueCaption.text=dialogue?dialogue.Caption:"";
             if(objective)objective.gameObject.SetActive(ArenaControlSettings.DetailedInfo||view.Battle!=null&&(view.Battle.RewardFeed.Sequence>rewardCursor||view.Battle==hudMatch&&view.Battle.Time<rewardUntil||!string.IsNullOrEmpty(view.Battle.PlayerAttackFeedback)||!string.IsNullOrEmpty(view.Battle.JungleWarning)));
             if(minimap)minimap.gameObject.SetActive(ArenaControlSettings.DetailedInfo);

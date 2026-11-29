@@ -26,6 +26,9 @@ namespace Buklod.Empire.Editor {
             EmpireContentPublisher.ValidateBase(catalog);
             if(!(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset))
                 throw new BuildFailedException("Missing review URP pipeline.");
+            var logo=Resources.Load<Texture2D>("EmpireBrand/StartupLogo");
+            if(!logo||logo.width<4||logo.height<3)
+                throw new BuildFailedException("Missing Arena entrance and startup logo atlas.");
             var bank=Resources.Load<TextAsset>("SkillAudioBank");
             if(!bank)throw new BuildFailedException("Missing skill audio bank.");
             SkillAudio.ValidateBank(bank.bytes);
@@ -37,6 +40,9 @@ namespace Buklod.Empire.Editor {
                 if(views.Length!=1||!views[0].IsConfiguredReview||views[0].visuals!=catalog||
                     !views[0].GetComponent<EmpireContentUpdater>()||!views[0].battleCamera)
                     throw new BuildFailedException("Actual consolidated match or updater binding missing.");
+                var audio=views[0].GetComponent<ReviewPresentationAudio>();
+                if(!audio||!audio.menu||!audio.battle||!audio.ambience)
+                    throw new BuildFailedException("Missing consolidated Arena score or ambience binding.");
                 HeroDialogueReview.ValidateDependencies(views[0].gameObject,deps);
             }
         }
