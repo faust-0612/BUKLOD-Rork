@@ -235,6 +235,7 @@ export default function BuklodCommunityInlineAd({
   const bannerUnitId = getBuklodBannerUnitId(bannerPlacement);
   const sdkReady = ready && canRequestAds;
   const loadTimeoutMs = firstView ? FIRST_VIEW_AD_LOAD_TIMEOUT_MS : AD_LOAD_TIMEOUT_MS;
+  const bannerFallbackTimeoutMs = 14_000;
   // Once the SDK has loaded a creative, a scroll past the viewport must not
   // destroy it and impose the global remount cooldown on an already-filled slot.
   // The initial request still requires an eligible viewport and live network.
@@ -295,7 +296,7 @@ export default function BuklodCommunityInlineAd({
     if (!screenFocusRef.current || !keepNativeLifecycle || !canStartNativeRef.current ||
         nativeRequestStarted.current || nativeFailed) return;
 
-    if (!nativeUnitId || preferBannerAfterNativeFailures(placementId)) {
+    if (!nativeUnitId) {
       // Missing or recently unhealthy Native inventory: try the existing
       // banner without first waiting through another NativeAd timeout.
       setNativeFailed(true);
@@ -333,6 +334,13 @@ export default function BuklodCommunityInlineAd({
           };
         }
       }
+    }
+    // Consume an already reserved/loaded warm creative before applying the
+    // circuit to NEW requests. Otherwise a healthy cached creative can be
+    // stranded behind its own reservation when another placement fails.
+    if (preferBannerAfterNativeFailures(placementId)) {
+      setNativeFailed(true);
+      return;
     }
     if (!reserveBuklodPassiveAdRequest(placementId, requestKey)) {
       // Recycled feed rows may remount within the shared cooldown. Preserve
@@ -518,7 +526,7 @@ export default function BuklodCommunityInlineAd({
       );
       bannerFailedAt.current = Date.now();
       setBannerFailed(true);
-    }, loadTimeoutMs);
+    }, bannerFallbackTimeoutMs);
 
     return () => {
       if (bannerTimeoutRef.current) {

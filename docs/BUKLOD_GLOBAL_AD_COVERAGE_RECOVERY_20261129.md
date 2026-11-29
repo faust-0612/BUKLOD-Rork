@@ -1,0 +1,9 @@
+# Global Ad Coverage and Recovery — Genesis DEV
+
+Baseline: staging source 35ec264015e36b108027655663b9e335af56089d; MAIN comparison 9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04. No production changes.
+
+Read-only Android operational telemetry, 24h Nov 29: 1126 requests, 292 loads, 76 SDK impression callbacks, 385 failures (235 Native timeouts, 136 banner no-fill, 14 interstitial internal errors). These are not billable AdMob results. Runtime reported 1.3.2, not Genesis 2.0.6.
+
+Changes: earlier first-view Home/Profile positions; preserve existing scoped/feed inventory; serialized delayed speculative warmup; consume warm creative before new-request circuit; independent 14s banner fallback; Android reading banners governed by existing centralized cooldown/viewport rather than shared visit quota. No new unit IDs, native dependencies, forced interstitials, or bypasses. Existing web behavior retained. Regression checks cover the explicit source anchors in the new test and are wired into the canonical production OTA regression harness. Source checks do not prove device visibility or inventory fill.
+
+Monitoring: use aggregate counts from private.buklod_ad_operational_events by runtime, placement, format and event type; report no-fill/timeouts separately. Do not collect user/session identifiers, claim billable impressions, or infer missing placements without eligible screen visits. Eligible-visit and blocked-reason telemetry is a separate backend-contract change, not shipped here. Check the entire route inventory via scripts/buklod-ad-surface-audit.mjs; review absent anchors and sensitive routes manually, not blanket insert ads. Never publish without exact staged RC, device/runtime verification and official AdMob confirmation. Remaining: additional eligible routes (sub-org, Today's Best, mentoring, academy directory, events), visit denominator, CI, staging and production acceptance.

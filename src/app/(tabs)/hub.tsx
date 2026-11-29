@@ -146,6 +146,7 @@ export default function BuklodLightHome() {
       </View>
       )}
       {showInlineEncouragement ? <BuklodPublicDailyMessageBar forceVisible embedded /> : null}
+      <BuklodFirstViewAd placement="home" placementId="new_home_first_view" />
       <BuklodExecutiveQuickAccess active={focused && foreground} />
       {/* CANONICAL_HOME_CONTRIBUTION_R3: /hub is the active bottom-nav Home.
           Old /home redirects here; do not bury QMP in the retired screen. */}
@@ -161,7 +162,6 @@ export default function BuklodLightHome() {
           </Suspense>
         </ToolBoundary>
       ) : null}
-      <BuklodFirstViewAd placement="home" placementId="new_home_first_view" />
       {foreground ? (
         <ToolBoundary onClose={() => {}}>
           <Suspense fallback={<ActivityIndicator accessibilityLabel="Loading Home cards" color={theme.accent} />}>

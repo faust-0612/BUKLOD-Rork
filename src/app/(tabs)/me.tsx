@@ -1907,6 +1907,9 @@ export default function MeScreen() {
         <Text allowFontScaling style={{color:theme.textMuted,fontSize:11}}>Points standings, not payout amounts. Monthly ranks follow the calendar month.</Text>
       </View>
 
+      {/* First-view inventory follows identity and rank, not the entire settings list. */}
+      <BuklodFirstViewAd placement="profile" placementId="profile_first_view" />
+
       {/* Daily message follows Profile scroll, never overlays the cover or status bar. */}
       {!(Platform.OS === 'web' && shouldUseBuklodPublicDesktopShell('/me', profileWidth)) ? (
         <View style={styles.sectionPad}>
@@ -1938,8 +1941,6 @@ export default function MeScreen() {
       {/* Required sponsored inventory: follows genuine member data, never overlays identity. */}
       <BuklodNativeSponsoredCard surface="profile" slotId="profile_mid_native" />
       {orderedSections.map(row => <View key={row.id}>{sectionMap[row.id]}</View>)}
-      {/* Native ad stays below personal rank, posts, activity and settings. */}
-      <BuklodFirstViewAd placement="profile" placementId="profile_first_view" />
 
       <BuklodScreenBottomBanner placement="profile" variant="large" />
       <Text
