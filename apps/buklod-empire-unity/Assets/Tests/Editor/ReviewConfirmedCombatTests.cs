@@ -3,6 +3,23 @@ using NUnit.Framework;
 using UnityEngine;
 namespace Buklod.Empire.Tests {
     public sealed class ReviewConfirmedCombatTests {
+        [Test] public void EquipmentAccentPreservesSourceMaterial(){
+            var shader=UnityEngine.Shader.Find("Universal Render Pipeline/Lit");
+            Assert.NotNull(shader);
+            var source=new UnityEngine.Material(shader);
+            UnityEngine.Material accent=null;
+            try{
+                var before=source.GetColor("_EmissionColor");
+                accent=ReviewEquipmentVisual.AccentMaterial(source);
+                Assert.NotNull(accent);
+                Assert.AreEqual(before,source.GetColor("_EmissionColor"));
+                Assert.True(accent.IsKeywordEnabled("_EMISSION"));
+                Assert.Greater(accent.GetColor("_EmissionColor").maxColorComponent,0);
+            }finally{
+                if(accent)UnityEngine.Object.DestroyImmediate(accent);
+                UnityEngine.Object.DestroyImmediate(source);
+            }
+        }
         [Test] public void ProjectileReceiptsAreBoundedAndRejectInvalidInput(){
             var feed=new ReviewProjectileFeed();
             feed.Add("invalid",Vector2.zero,Vector2.one,0,false);Assert.AreEqual(0,feed.Sequence);

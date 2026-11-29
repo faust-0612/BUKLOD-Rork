@@ -43,6 +43,26 @@ namespace Buklod.Empire.Editor {
             if(!found)throw new InvalidOperationException("Missing original map material: "+name);
             return found;
         }
+        internal static Color GroundContrast(Color source){
+            float grey=.2126f*source.r+.7152f*source.g+.0722f*source.b;
+            var result=Color.Lerp(source,new Color(grey,grey,grey,source.a),.18f)*.82f;
+            result.a=source.a;
+            return result;
+        }
+        static Material ReviewGroundMaterial(Material original,string role){
+            var colorProperty=original.HasProperty("_BaseColor")?"_BaseColor":
+                original.HasProperty("_BaseColorFactor")?"_BaseColorFactor":
+                original.HasProperty("baseColorFactor")?"baseColorFactor":
+                original.HasProperty("_Color")?"_Color":null;
+            if(colorProperty==null)return original;
+            var path=Out+"/GroundContrast-"+role+".mat";
+            var material=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!material){material=new Material(original);AssetDatabase.CreateAsset(material,path);}
+            else{material.shader=original.shader;material.CopyPropertiesFromMaterial(original);}
+            material.SetColor(colorProperty,GroundContrast(original.GetColor(colorProperty)));
+            EditorUtility.SetDirty(material);
+            return material;
+        }
         static GameObject PlaceMesh(Transform parent,string name,Mesh mesh,Material mat,bool collision=false){
             var obj=new GameObject(name);obj.transform.SetParent(parent,false);
             obj.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -144,7 +164,10 @@ namespace Buklod.Empire.Editor {
         }
         internal static void Assemble(GameObject original,Transform world){
             if(!AssetDatabase.IsValidFolder(Out)){AssetDatabase.CreateFolder(CandidateReviewComposer.Out,"SculptedRift");}
-            var soil=FindMaterial(original,"terrain");var grass=FindMaterial(original,"grass_edge");var stone=FindMaterial(original,"stone");var paving=FindMaterial(original,"paving");
+            var soil=ReviewGroundMaterial(FindMaterial(original,"terrain"),"terrain");
+            var grass=ReviewGroundMaterial(FindMaterial(original,"grass_edge"),"grass");
+            var stone=ReviewGroundMaterial(FindMaterial(original,"stone"),"stone");
+            var paving=ReviewGroundMaterial(FindMaterial(original,"paving"),"paving");
             var water=AssetDatabase.LoadAssetAtPath<Material>(CandidateReviewComposer.Out+"/ReviewRiftWater.mat");
             if(!water)throw new InvalidOperationException("Existing animated river material missing.");
             water.SetFloat("_RiverMeander",1);EditorUtility.SetDirty(water);
