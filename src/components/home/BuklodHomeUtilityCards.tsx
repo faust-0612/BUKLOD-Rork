@@ -1,4 +1,5 @@
 import React from 'react';
+import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -10,7 +11,7 @@ export default function BuklodHomeUtilityCards() {
     <Pressable accessibilityRole="button" accessibilityLabel="Open Children's Story World"
       onPress={() => router.push('/children-stories' as any)}
       style={({ pressed }) => [styles.launcher, pressed && styles.pressed]}>
-      <LinearGradient colors={['#203C75', '#567DB5', '#B18AB9']}
+      <LinearGradient colors={isGenesisPreviewBuild() ? ['rgba(16,30,60,.88)','#283B68','#463D79'] : ['#203C75', '#567DB5', '#B18AB9']}
         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradient}>
         <View style={styles.copy}>
           <Text allowFontScaling style={styles.kicker}>FAMILY READING</Text>

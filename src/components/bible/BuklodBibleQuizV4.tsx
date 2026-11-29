@@ -159,7 +159,7 @@ export default function BuklodBibleQuizV4({onLegacy}:{onLegacy:()=>void}){
    disabled={busy||!(quiz.questions?.length===5&&quiz.questions.every(valid))} onPress={()=>void submit()}>
     <Text style={s.submitText}>{busy?'Checking...':'Submit 5 answers'}</Text></Pressable>:null}
   {quiz?.review?.map((r,i)=><View key={r.id} style={s.card}>
-   <Text style={s.heading}>Sagot ${i+1} · {r.earned_units==null?'Sinusuri pa':String(r.earned_units)+'/2'}</Text>
+   <Text style={s.heading}>Sagot {i+1} · {r.earned_units==null?'Sinusuri pa':String(r.earned_units)+'/2'}</Text>
    {r.question?<Text style={s.dark}>{r.question}</Text>:null}
    <Text style={s.muted}>{r.reference}</Text>
    {ownAnswer(r.submitted_answer)?<View style={s.reviewSection}>

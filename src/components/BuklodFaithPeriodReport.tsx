@@ -11,7 +11,9 @@ import {
 } from '@/lib/buklodScopeFaithPeriodReport';
 import { shareCsv } from '@/lib/reports/export';
 
-const GREEN = '#17653A';
+import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
+const GENESIS_REPORT=isGenesisPreviewBuild();
+const GREEN = GENESIS_REPORT ? '#65D8CC' : '#17653A';
 const PAGE_SIZE = 40;
 type Props = { scopeId: string; scopeName: string };
 
@@ -213,7 +215,7 @@ export default function BuklodFaithPeriodReport({ scopeId, scopeName }: Props) {
         Reading and Devotion rates use {activeReport.expected_days} elapsed days × {totals.active_members} members. {activeReport.devotion_date_basis === 'scheduled' ? 'Devotion uses scheduled publication dates, including late approved completions.' : 'Legacy devotion activity-day calculation; scheduled coverage is unavailable.'} Reading and devotion reflect canonical member activities across active scopes. ABAKA, KL and personal Bible count member accomplishments during membership; mentoring counts approved shared-scope sessions. Mentor and mentee totals are separate, not additive. Unavailable sources are not counted as zero.
       </Text>
       <Text style={styles.sectionTitle}>INDIVIDUAL MEMBER REPORT</Text>
-      <TextInput style={styles.search} placeholder="Search name or account reference" placeholderTextColor="#738679"
+      <TextInput style={styles.search} placeholder="Search name or account reference" placeholderTextColor={GENESIS_REPORT ? "#B6C6E1" : "#738679"}
         value={search} onChangeText={(value) => { setSearch(value); setVisibleCount(PAGE_SIZE); }}
         autoCapitalize="none" accessibilityLabel="Search report member by name" />
       <Text style={styles.count}>{filtered.length} of {activeReport.members.length} member(s)</Text>
@@ -230,51 +232,51 @@ export default function BuklodFaithPeriodReport({ scopeId, scopeName }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#DDE9E2', padding: 14, gap: 12, marginBottom: 14 },
+  card: { backgroundColor: GENESIS_REPORT ? 'rgba(16,30,60,.86)' : '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: (GENESIS_REPORT ? 'rgba(243,211,153,.34)' : '#DDE9E2'), padding: 14, gap: 12, marginBottom: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headCopy: { flex: 1 },
-  title: { color: '#184735', fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
-  subtitle: { color: '#577263', fontSize: 11, marginTop: 3 },
-  export: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F3FAF5', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, borderWidth: 1, borderColor: '#DCE8DF' },
+  title: { color: (GENESIS_REPORT ? '#F8FAFF' : '#184735'), fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
+  subtitle: { color: (GENESIS_REPORT ? '#C7D5EE' : '#577263'), fontSize: 11, marginTop: 3 },
+  export: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: (GENESIS_REPORT ? '#203851' : '#F3FAF5'), borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, borderWidth: 1, borderColor: (GENESIS_REPORT ? '#42577D' : '#DCE8DF') },
   exportText: { color: GREEN, fontWeight: '800', fontSize: 11 },
   disabled: { opacity: 0.3 },
-  switch: { flexDirection: 'row', padding: 3, borderRadius: 12, backgroundColor: '#EFF5F1', gap: 4 },
+  switch: { flexDirection: 'row', padding: 3, borderRadius: 12, backgroundColor: (GENESIS_REPORT ? '#172848' : '#EFF5F1'), gap: 4 },
   switchButton: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 10 },
   selected: { backgroundColor: GREEN },
-  switchLabel: { fontSize: 13, fontWeight: '800', color: '#486659' },
-  selectedLabel: { color: '#FFFFFF' },
+  switchLabel: { fontSize: 13, fontWeight: '800', color: (GENESIS_REPORT ? '#D3E1FA' : '#486659') },
+  selectedLabel: { color: GENESIS_REPORT ? '#061529' : '#FFFFFF' },
   range: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  arrow: { width: 36, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: '#DCE8DF' },
+  arrow: { width: 36, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: (GENESIS_REPORT ? '#42577D' : '#DCE8DF') },
   rangeText: { flex: 1, alignItems: 'center' },
-  rangeTitle: { fontSize: 12, fontWeight: '900', color: '#294A3B', textAlign: 'center' },
-  rangeSub: { fontSize: 10, color: '#687B70', marginTop: 3, textAlign: 'center' },
+  rangeTitle: { fontSize: 12, fontWeight: '900', color: (GENESIS_REPORT ? '#F8FAFF' : '#294A3B'), textAlign: 'center' },
+  rangeSub: { fontSize: 10, color: (GENESIS_REPORT ? '#B6C6E1' : '#687B70'), marginTop: 3, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  metric: { width: '48%', flexGrow: 1, backgroundColor: '#F4F8F5', borderRadius: 12, padding: 11, minHeight: 76 },
+  metric: { width: '48%', flexGrow: 1, backgroundColor: (GENESIS_REPORT ? 'rgba(24,42,75,.88)' : '#F4F8F5'), borderRadius: 12, padding: 11, minHeight: 76 },
   metricValue: { color: GREEN, fontSize: 19, fontWeight: '900' },
-  metricLabel: { color: '#556B60', fontSize: 10, marginTop: 4, fontWeight: '700' },
-  context: { fontSize: 11, color: '#657A6D', lineHeight: 16 },
-  sectionTitle: { fontSize: 12, color: '#174A34', fontWeight: '900', marginTop: 5 },
-  search: { backgroundColor: '#FAFCFA', borderColor: '#DDE7E0', borderWidth: 1, minHeight: 44, borderRadius: 11, paddingHorizontal: 12, fontSize: 13 },
-  count: { fontSize: 11, color: '#51665B', fontWeight: '700' },
-  member: { borderColor: '#E0E9E3', borderWidth: 1, borderRadius: 13, padding: 11, gap: 8 },
+  metricLabel: { color: (GENESIS_REPORT ? '#D3E1FA' : '#556B60'), fontSize: 10, marginTop: 4, fontWeight: '700' },
+  context: { fontSize: 11, color: (GENESIS_REPORT ? '#C7D5EE' : '#657A6D'), lineHeight: 16 },
+  sectionTitle: { fontSize: 12, color: (GENESIS_REPORT ? '#F3D399' : '#174A34'), fontWeight: '900', marginTop: 5 },
+  search: { backgroundColor: (GENESIS_REPORT ? '#182749' : '#FAFCFA'), borderColor: (GENESIS_REPORT ? '#42577D' : '#DDE7E0'), borderWidth: 1, minHeight: 44, borderRadius: 11, paddingHorizontal: 12, fontSize: 13, color: GENESIS_REPORT ? '#F8FAFF' : '#1C3D2F' },
+  count: { fontSize: 11, color: (GENESIS_REPORT ? '#D3E1FA' : '#51665B'), fontWeight: '700' },
+  member: { borderColor: (GENESIS_REPORT ? '#42577D' : '#E0E9E3'), borderWidth: 1, borderRadius: 13, padding: 11, gap: 8 },
   memberHead: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#E5F4EB', justifyContent: 'center', alignItems: 'center' },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: (GENESIS_REPORT ? '#203851' : '#E5F4EB'), justifyContent: 'center', alignItems: 'center' },
   initial: { color: GREEN, fontSize: 14, fontWeight: '900' },
   memberTitle: { flex: 1 },
-  memberName: { color: '#1C3D2F', fontSize: 13, fontWeight: '800' },
-  memberSubtitle: { color: '#60786B', fontSize: 10, marginTop: 3 },
+  memberName: { color: (GENESIS_REPORT ? '#F8FAFF' : '#1C3D2F'), fontSize: 13, fontWeight: '800' },
+  memberSubtitle: { color: (GENESIS_REPORT ? '#C7D5EE' : '#60786B'), fontSize: 10, marginTop: 3 },
   memberMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  memberRate: { fontSize: 10, fontWeight: '800', backgroundColor: '#F2F8F4', paddingVertical: 5, paddingHorizontal: 8, borderRadius: 7, color: GREEN },
-  details: { borderTopWidth: 1, borderColor: '#E3EBE6', paddingTop: 9, gap: 7 },
-  detail: { fontSize: 11, lineHeight: 17, color: '#394F43' },
+  memberRate: { fontSize: 10, fontWeight: '800', backgroundColor: (GENESIS_REPORT ? '#203851' : '#F2F8F4'), paddingVertical: 5, paddingHorizontal: 8, borderRadius: 7, color: GREEN },
+  details: { borderTopWidth: 1, borderColor: (GENESIS_REPORT ? '#42577D' : '#E3EBE6'), paddingTop: 9, gap: 7 },
+  detail: { fontSize: 11, lineHeight: 17, color: (GENESIS_REPORT ? '#E0EAFF' : '#394F43') },
   stage: { fontSize: 11, color: GREEN, paddingLeft: 10 },
-  explain: { fontSize: 10, color: '#697D71', marginTop: 4, fontStyle: 'italic' },
-  more: { alignItems: 'center', padding: 12, borderRadius: 10, backgroundColor: '#F3F8F5' },
+  explain: { fontSize: 10, color: (GENESIS_REPORT ? '#B6C6E1' : '#697D71'), marginTop: 4, fontStyle: 'italic' },
+  more: { alignItems: 'center', padding: 12, borderRadius: 10, backgroundColor: (GENESIS_REPORT ? '#203851' : '#F3F8F5') },
   moreLabel: { color: GREEN, fontSize: 12, fontWeight: '900' },
   center: { alignItems: 'center', gap: 8, paddingVertical: 22 },
-  helper: { textAlign: 'center', color: '#647769', fontSize: 12 },
-  errorBox: { borderRadius: 10, backgroundColor: '#FFF6F3', padding: 12, gap: 9 },
-  errorText: { color: '#9E3528', fontSize: 11 },
+  helper: { textAlign: 'center', color: (GENESIS_REPORT ? '#C7D5EE' : '#647769'), fontSize: 12 },
+  errorBox: { borderRadius: 10, backgroundColor: (GENESIS_REPORT ? '#492B37' : '#FFF6F3'), padding: 12, gap: 9 },
+  errorText: { color: (GENESIS_REPORT ? '#FFD0C6' : '#9E3528'), fontSize: 11 },
   retryText: { color: GREEN, fontWeight: '900', fontSize: 12 },
-  footer: { color: '#6A7E71', fontSize: 10, lineHeight: 16 },
+  footer: { color: (GENESIS_REPORT ? '#C7D5EE' : '#6A7E71'), fontSize: 10, lineHeight: 16 },
 });

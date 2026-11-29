@@ -127,6 +127,7 @@ import BuklodLivingGreetingsBanner from '@/components/BuklodLivingGreetingsBanne
 import BuklodLifeWallCard from '@/components/BuklodLifeWallCard';
 import KabihasnangLigawWallCard from '@/components/KabihasnangLigawWallCard';
 import BuklodCommunityWallProfileBubbles from '@/components/BuklodCommunityWallProfileBubbles';
+import GenesisSuggestedProfiles from '@/components/GenesisSuggestedProfiles';
 import {
   type BuklodCommunityComposerIntent,
 } from '@/components/BuklodCommunityWallEngagementLayer';
@@ -3518,7 +3519,7 @@ const load=useCallback(async(options?:{
      !targetId||
      viewerId===targetId
     ){
-     return;
+     return false;
     }
 
     const previousFollowing=
@@ -3558,7 +3559,7 @@ const load=useCallback(async(options?:{
     const {error}=
      await request;
 
-    if(error){
+    if(error && !(nextFollowing && error.code==='23505')){
      setPosts(current=>
       current.map((post:any)=>
        String(post.user_id)===targetId
@@ -3577,7 +3578,7 @@ const load=useCallback(async(options?:{
       "BUKLOD couldn't update this follow right now.",
       'community_follow_failed',
      );
-     return;
+     return false;
     }
 
     if(
@@ -3591,6 +3592,7 @@ const load=useCallback(async(options?:{
       )
      );
     }
+    return true;
    },
    [
     communityFeedMode,
@@ -5763,6 +5765,7 @@ const communityFeedRows =
 
    {/* Home-only BUKLOD Today; story remains a Community Wall post card. */}
    <KabihasnangLigawWallCard />
+   {isGenesisPreviewBuild() && user?.id ? <GenesisSuggestedProfiles key={user.id} viewerId={user.id} onFollow={toggleAuthorFollow}/> : null}
 
 
 
