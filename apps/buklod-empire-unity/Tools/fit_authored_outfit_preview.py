@@ -17,7 +17,7 @@ import tempfile
 
 IDS = set("phan quin van christian lhen ace ellusur jawo mitch niel angel vhen trudice".split())
 PIN = "c3468b18871cc8c8"
-STAGE = "authored-outfit-fit-preview-v2"
+STAGE = "authored-outfit-fit-preview-v3"
 MOTION = "authored-motion-candidates"
 SLOTS = ("armor_advanced", "boots_base", "boots_advanced")
 SIDES = ("L", "R")
@@ -50,7 +50,15 @@ def inputs(project):
         need(len(row["motion"]) == 12 and len({x["slot"] for x in row["motion"]}) == 12 and len({x["sourceClip"] for x in row["motion"]}) == 12, id + " motion bindings")
         for kind in ("full", "lod"):
             need(sha(motions / kind / (id + ".glb")) == row[kind + "Sha256"], id + " changed " + kind)
-    return root, src, motions, rows, {"outfitReceiptSha256": sha(src / "receipt.json"), "motionReceiptSha256": sha(motions / "receipt.json"), "scriptSha256": sha(Path(__file__))}
+    prior = root / "authored-outfit-fit-preview-v2"
+    previous = read_json(prior / "receipt.json")
+    need(previous["status"] == "OUTFIT_FIT_CANDIDATES_NOT_VISUALLY_APPROVED"
+         and previous["candidateCount"] == 64
+         and previous["inputs"]["outfitReceiptSha256"] == sha(src / "receipt.json")
+         and previous["inputs"]["motionReceiptSha256"] == sha(motions / "receipt.json")
+         and sha(prior / "outfit-fit-preview.blend") == previous["previewSha256"],
+         "V2 evidence changed; preserve the prior review")
+    return root, src, motions, rows, {"outfitReceiptSha256": sha(src / "receipt.json"), "motionReceiptSha256": sha(motions / "receipt.json"), "scriptSha256": sha(Path(__file__)), "priorPreviewReceiptSha256":sha(prior/"receipt.json")}
 
 def safe_result(dest, signature):
     r = read_json(dest / "receipt.json")
@@ -123,6 +131,8 @@ def worker(project, out):
             return find_bone(arm, ["LowerArm." + tag, "lowerarm_" + tag, word + "ForeArm", "Forearm." + tag])
         if part == "foot":
             return find_bone(arm, ["Foot." + tag, "foot_" + tag, word + "Foot"])
+        if part == "knee":
+            return find_bone(arm, ["LowerLeg." + tag, "lowerleg_" + tag, word + "Leg", word + "LowerLeg", "Shin." + tag, "calf_" + tag])
         if part == "hip":
             return find_bone(arm, ["Hips", "pelvis", "Body", "Hip"])
         return find_bone(arm, ["Head"])
@@ -413,7 +423,64 @@ def worker(project, out):
         def transform(v):
             return Vector((tc.x+(v.x-sc.x)*scale[0],floor+(v.y-slo.y)*scale[1],tc.z+(v.z-sc.z)*scale[2]))
         return foot,transform,scale,{"sourceExtent":list(ss),"targetFootExtent":list(ts),"fittedFootExtent":list(fitted),"bootHeight":boot_height,"referenceScale":ref,"reflected":False,"method":"FOOTPRINT_AND_SHAFT"}
-    def corrected_options(arm,frame,points,slot):
+    def fit_stylized_boot(meshes,source,arm,frame,points,side):
+        # Independent footprint and ankle/cuff adaptation for V2 failures.
+        # Preserve every authored vertex, face, UV, and material.
+        foot,knee=bone(arm,"foot",side),bone(arm,"knee",side)
+        ankle=coordinates(pos(arm,foot),frame)
+        knee_pos=coordinates(pos(arm,knee),frame)
+        hip=coordinates(pos(arm,bone(arm,"hip")),frame)
+        leg=hip.y-ankle.y
+        shin=knee_pos.y-ankle.y
+        need(leg>1e-7 and shin>leg*.12,"Missing usable ankle/knee landmarks")
+        sign=1 if side=="L" else -1
+        region=[v for v,w in points if sign*v.x>0 and abs(v.x-ankle.x)<leg*.36 and v.y<ankle.y+leg*.24]
+        need(len(region)>=3,"Missing actual hero foot surface")
+        floor=min(v.y for v in region)
+        sole_top=min(max(v.y for v in region),floor+leg*.20)
+        sole=[v for v in region if v.y<=sole_top]
+        tlo,thi=bounds(sole)
+        garment=[v.co for m in meshes for v in m.vertices]
+        slo,shi=bounds(garment)
+        ss=shi-slo
+        source_break=slo.y+ss.y*.45
+        lower=[v for v in garment if v.y<=source_break]
+        blo,bhi=bounds(lower)
+        bs=bhi-blo
+        ts=thi-tlo
+        sc=(blo+bhi)*.5
+        tc=(tlo+thi)*.5
+        sx=1.08*ts.x/bs.x
+        sz=1.08*ts.z/bs.z
+        low_height=max(ts.y*1.06,ankle.y-floor)
+        remaining=knee_pos.y-shin*.10-(floor+low_height)
+        high_height=min(shin*.55,remaining)
+        need(high_height>=shin*.15,"Insufficient clearance for actual boot cuff")
+        sy0=low_height/(source_break-slo.y)
+        sy1=high_height/(shi.y-source_break)
+        source_leg=abs(source["hip"].y-source[side]["foot"].y)
+        need(source_leg>1e-7,"Missing source leg scale")
+        ref=leg/source_leg
+        ratios=[v/ref for v in (sx,sz,sy0,sy1)]
+        need(all(math.isfinite(v) and .15<=v<=6.0 for v in ratios),
+             "Boot adaptation exceeds bounded stylized range: "+str(ratios))
+        cuff=floor+low_height+high_height
+        need(cuff<=knee_pos.y-shin*.08,"Boot cuff would overlap knee")
+        def transform(v):
+            y=(floor+(v.y-slo.y)*sy0 if v.y<=source_break
+                else floor+low_height+(v.y-source_break)*sy1)
+            return Vector((tc.x+(v.x-sc.x)*sx,y,tc.z+(v.z-sc.z)*sz))
+        flo,fhi=bounds([transform(v) for v in lower])
+        fs=fhi-flo
+        need(all(ts[i]*1.07<=fs[i]<=ts[i]*1.09 for i in (0,2)),"Footprint validation failed")
+        return foot,transform,(sx,sy0,sz),{
+            "method":"STYLIZED_BOOT_FOOT_AND_SHIN","referenceScale":ref,
+            "reflected":False,"axisRatios":ratios,"shaftScale":sy1,
+            "targetFootExtent":list(ts),"fittedFootExtent":list(fs),
+            "bootHeight":cuff-floor,"ankleHeight":ankle.y,
+            "kneeHeight":knee_pos.y,"cuffHeight":cuff,
+            "shinBone":knee.name,"requiresSkinnedGearIntegration":True}
+    def corrected_options(arm,frame,points,slot,allow_skinned=False):
         fits=[]
         diagnostics=[]
         for side in SIDES:
@@ -429,7 +496,12 @@ def worker(project, out):
                     if slot=="armor_advanced":
                         b,transform,scale,evidence=fit_arm_shell(meshes,landmarks,arm,frame,points,side,reflected)
                     else:
-                        b,transform,scale,evidence=fit_foot_shell(meshes,landmarks,arm,frame,points,side,slot)
+                        try:
+                            b,transform,scale,evidence=fit_foot_shell(meshes,landmarks,arm,frame,points,side,slot)
+                        except Exception:
+                            if not allow_skinned or slot!="boots_advanced":
+                                raise
+                            b,transform,scale,evidence=fit_stylized_boot(meshes,landmarks,arm,frame,points,side)
                     # Prefer actual side and least distortion; both sides
                     # remain required for a complete pair in this preview.
                     score=sum(abs(math.log(x/evidence["referenceScale"])) for x in scale)+(1 if reflected else 0)
@@ -442,6 +514,13 @@ def worker(project, out):
             fits.append((side,*choice[1:]))
         need(len(fits)==2,slot+": "+("; ".join(diagnostics) or "No complete pair"))
         return fits,diagnostics
+    previous=read_json(root/"authored-outfit-fit-preview-v2"/"receipt.json")
+    prior_rows={h["id"]:h for h in previous["heroes"]}
+    need(set(prior_rows)==IDS,"Incomplete prior hero receipt")
+    expected_missing={"ace","christian","lhen","mitch","niel","trudice","van"}
+    need({h["id"] for h in previous["heroes"] if h["blocked"]}==expected_missing
+         and all([b["slot"] for b in prior_rows[id]["blocked"]]==["boots_advanced"] for id in expected_missing),
+         "Unexpected V2 blocker scope")
     report=[]
     for index,id in enumerate(sorted(rows)):
         objs=[]
@@ -470,28 +549,62 @@ def worker(project, out):
                                          {"method":"V1_BILATERAL_UNIFORM","shapeRatios":ratios,"reflected":False}))
                         diagnostics=[]
                     except Exception as previous:
-                        fits,diagnostics=corrected_options(arm,frame,points,slot)
+                        fits,diagnostics=corrected_options(arm,frame,points,slot,allow_skinned=(id in expected_missing and slot=="boots_advanced"))
                         diagnostics.insert(0,"v1: "+str(previous))
-                    for side,filename,b,mesh_list,transform,scale,evidence in fits:
-                        nodes=[]
-                        for k,template in enumerate(mesh_list):
-                            mesh=template.copy()
-                            for v in mesh.vertices:
-                                v.co=world(transform(v.co),frame)
-                                need(all(math.isfinite(a) for a in v.co),"Nonfinite fitted garment")
-                            name=id+"_"+slot+"_"+side+"_"+str(k)
-                            ob=bpy.data.objects.new(name,mesh)
-                            gear_col.objects.link(ob)
-                            ob.parent=arm
-                            ob.parent_type="BONE"
-                            ob.parent_bone=b.name
-                            ob.matrix_world=Matrix.Identity(4)
-                            ob["original_source"]=filename
-                            ob["candidate_only"]=True
-                            nodes.append(name)
-                        row["fits"].append({"slot":slot,"side":side,"source":filename,"sourceSha256":sha(src/filename),
-                            "bone":b.name,"weightedMount":b.name in weighted,"axisScales":list(scale),
-                            "fitEvidence":evidence,"alternativeDiagnostics":diagnostics,"nodes":nodes,"visualApproved":False})
+                    new_objects=[]
+                    pending=[]
+                    try:
+                        for side,filename,b,mesh_list,transform,scale,evidence in fits:
+                            skinned=evidence.get("requiresSkinnedGearIntegration",False)
+                            if skinned:
+                                need(b.name in weighted and evidence["shinBone"] in weighted,
+                                     "Foot/shin missing actual weighted body influence")
+                            nodes=[]
+                            for k,template in enumerate(mesh_list):
+                                mesh=template.copy()
+                                for v in mesh.vertices:
+                                    v.co=world(transform(v.co),frame)
+                                    need(all(math.isfinite(a) for a in v.co),"Nonfinite fitted garment")
+                                name=id+"_"+slot+"_"+side+"_"+str(k)
+                                ob=bpy.data.objects.new(name,mesh)
+                                gear_col.objects.link(ob)
+                                new_objects.append(ob)
+                                if skinned:
+                                    ob.parent=arm
+                                    ob.matrix_world=Matrix.Identity(4)
+                                    foot_group=ob.vertex_groups.new(name=b.name)
+                                    shin_group=ob.vertex_groups.new(name=evidence["shinBone"])
+                                    ankle=evidence["ankleHeight"]
+                                    transition=max((evidence["cuffHeight"]-ankle)*.5,1e-6)
+                                    used_foot=used_shin=False
+                                    for v in mesh.vertices:
+                                        y=coordinates(v.co,frame).y
+                                        t=max(0.,min(1.,(y-ankle)/transition))
+                                        t=t*t*(3-2*t)
+                                        foot_group.add([v.index],1-t,"REPLACE")
+                                        shin_group.add([v.index],t,"REPLACE")
+                                        used_foot|=t<.99
+                                        used_shin|=t>.01
+                                    need(used_foot and used_shin,"Boot has no valid ankle blend")
+                                    mod=ob.modifiers.new("Actual hero foot/shin","ARMATURE")
+                                    mod.object=arm
+                                    mod.use_vertex_groups=True
+                                    ob["skinned_candidate"]=True
+                                else:
+                                    ob.parent=arm
+                                    ob.parent_type="BONE"
+                                    ob.parent_bone=b.name
+                                    ob.matrix_world=Matrix.Identity(4)
+                                ob["original_source"]=filename
+                                ob["candidate_only"]=True
+                                nodes.append(name)
+                            pending.append({"slot":slot,"side":side,"source":filename,"sourceSha256":sha(src/filename),
+                                "bone":b.name,"weightedMount":b.name in weighted,"axisScales":list(scale),
+                                "fitEvidence":evidence,"alternativeDiagnostics":diagnostics,"nodes":nodes,"visualApproved":False})
+                    except Exception:
+                        remove(new_objects)
+                        raise
+                    row["fits"].extend(pending)
                 except Exception as e:
                     row["blocked"].append({"slot":slot,"reason":str(e)})
             # Separate hero collections spatially without altering input GLBs.
@@ -515,6 +628,18 @@ def worker(project, out):
                 remove(objs)
         report.append(row)
         print("OUTFIT_FIT_HERO:",id,len(row["fits"]),flush=True)
+    # V2 successful measurements must reproduce exactly before publishing.
+    # V2 scene and original GLBs remain byte-for-byte untouched.
+    for row in report:
+        keys={(f["slot"],f["side"]):f for f in row["fits"]}
+        for old in prior_rows[row["id"]]["fits"]:
+            key=(old["slot"],old["side"])
+            need(key in keys,"Prior successful mount regressed: "+row["id"]+"/"+str(key))
+            new=keys[key]
+            need(new["sourceSha256"]==old["sourceSha256"] and
+                 new["fitEvidence"]==old["fitEvidence"] and
+                 new["axisScales"]==old["axisScales"],
+                 "Prior fit changed unexpectedly: "+row["id"]+"/"+str(key))
     # Save one preview scene, never overwrite source GLBs or native manifest.
     preview=out/"outfit-fit-preview.blend"
     # One self-contained scene; packing retains original texture files after atomic move.
@@ -525,7 +650,10 @@ def worker(project, out):
     result={"status":"OUTFIT_FIT_CANDIDATES_NOT_VISUALLY_APPROVED","inputs":signature,
             "candidateCount":count,"expectedPreviewMounts":78,"sourceErrors":source_errors,"heroes":report,
             "previewSha256":sha(preview),"baseArmorTierAvailable":False,
-            "nativeGateOpened":False,"originalMotionGLBsMutated":False,"visualApproved":False}
+            "nativeGateOpened":False,"originalMotionGLBsMutated":False,"visualApproved":False,
+            "preservedPriorCandidateCount":64,
+            "skinnedBootCandidateCount":sum(f["fitEvidence"].get("requiresSkinnedGearIntegration",False) for h in report for f in h["fits"]),
+            "nativeSkinnedGearSupported":False}
     (out/"receipt.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
     print("OUTFIT_FIT_WORKER_DONE:",count,flush=True)
 
