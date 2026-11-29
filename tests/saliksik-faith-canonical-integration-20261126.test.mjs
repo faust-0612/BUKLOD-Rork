@@ -19,3 +19,13 @@ test('real mastery fixture verifies named notifications, 18 historical plus new 
  assert.match(sql,/<>410/);
  assert.match(sql,/exception when insufficient_privilege/);
 });
+
+test('SALIKSIK bridge mirrors canonical Faith V2 devotion and KL schema contracts',()=>{
+ const bridge=read('tests/fixtures/saliksik_faith_bridge_postgres17_20261126.sql');
+ const canonical=read('tests/fixtures/faith-accomplishment-postgres17-20261125.sql');
+ const definition=(sql,name)=>sql.split('\n').find(line=>line.startsWith('create table public.'+name+'('));
+ for(const name of ['devotionals','devotional_completions','devotional_reward_submissions','kl_reading_sessions']){
+  assert.ok(definition(canonical,name),name);
+  assert.equal(definition(bridge,name),definition(canonical,name),name);
+ }
+});
