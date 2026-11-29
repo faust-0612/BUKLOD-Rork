@@ -185,8 +185,8 @@ export function GenesisLivingButton({label,onPress}:{label:string;onPress:()=>vo
     </Pressable>
   </Animated.View>;
 }
-export function GenesisHomeHero({active=true,quality,onExplore}:{
-  active?:boolean;quality?:GenesisQuality;onExplore?:()=>void;
+export function GenesisHomeHero({active=true,quality,onExplore,onKingdom}:{
+  active?:boolean;quality?:GenesisQuality;onExplore?:()=>void;onKingdom?:()=>void;
 }) {
   return <LinearGradient colors={['#060D24','#142044','#242449']} style={styles.hero}
     start={{x:0,y:0}} end={{x:1,y:1}}>
@@ -201,7 +201,7 @@ export function GenesisHomeHero({active=true,quality,onExplore}:{
       <Text style={styles.title}>{GENESIS_IDENTITY.title}</Text>
       <Text style={styles.verse}>“Let there be light.” · Genesis 1:3</Text>
       <Text style={styles.sub}>{GENESIS_IDENTITY.subtitle}</Text>
-      {onExplore ? <View style={{marginTop:12}}>
+      {onKingdom ? <View style={{marginTop:12}}><GenesisLivingButton label="Kingdom · Living World" onPress={onKingdom}/></View>:onExplore ? <View style={{marginTop:12}}>
         <GenesisLivingButton label="Explore the Kingdom" onPress={onExplore}/>
       </View>:null}
     </View>
@@ -216,7 +216,7 @@ const styles=StyleSheet.create({
   title:{fontSize:19,lineHeight:24,marginTop:7,fontWeight:'900',color:'#F8FAFF'},
   verse:{marginTop:6,color:'#FFE5B9',fontSize:12,fontWeight:'800'},
   sub:{marginTop:4,color:'#D9E5FD',fontSize:11,lineHeight:15},
-  button:{minHeight:40,flexDirection:'row',alignItems:'center',gap:7,
+  button:{minHeight:48,flexDirection:'row',alignItems:'center',gap:7,
     paddingHorizontal:12,borderRadius:11,backgroundColor:'#F1D4A0',borderWidth:1,borderColor:'#FFF0CA'},
-  buttonText:{fontSize:11,fontWeight:'900',color:'#0D1930'},
+  buttonText:{flexShrink:1,fontSize:12,fontWeight:'900',color:'#0D1930'},
 });

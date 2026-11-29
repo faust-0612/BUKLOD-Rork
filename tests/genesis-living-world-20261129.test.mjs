@@ -32,3 +32,26 @@ test('real acquired art only; preview, focus, motion, PTT and cleanup guards',()
  assert.match(read('src/features/season2/genesis/GenesisVisuals.tsx'),/<GenesisLivingWorldLayer active=\{active\}/);
  assert.match(read('src/components/BuklodScopeProfilePhoto.tsx'),/<GenesisLivingWorldLayer/);
 });
+
+test('new Kingdom door is presentation-only; both Home variants use an isolated preview route',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const home=read('src/app/(tabs)/hub.tsx');
+ assert.equal((home.match(/onKingdom=/g)||[]).length,2);
+ assert.ok(home.includes("router.push('/genesis-kingdom'"));
+ const route=read('src/app/genesis-kingdom.tsx');
+ assert.match(route,/if\(!isGenesisPreviewBuild\(\)\)return <Redirect/);
+ assert.match(route,/kingdom-nature-panorama-compact\.webp/);
+ assert.match(route,/buklod-community-village-stage1\.webp/);
+ assert.match(route,/kingdom_map_footer/);
+ assert.doesNotMatch(route,/features\/games|supabase|router\.push\('\/games|awardPoints/);
+ assert.match(read('src/app/games/_layout.tsx'),/if \(isGenesisPreviewBuild\(\)\) return <Redirect/);
+});
+test('approved atlas direction and action selection uses actual clip ID rather than mirrored substitute',()=>{
+ const actor={id:'hero',assetId:'idle-r',size:32,opacity:1,offsetMs:0,clip:{columns:1,rows:1,frames:1,fps:1},
+  animations:{walk:{left:{assetId:'walk-l',clip:{columns:4,rows:2,frames:8,fps:8}},right:{assetId:'walk-r',clip:{columns:4,rows:2,frames:8,fps:8}}},idle:{right:{assetId:'idle-r',clip:{columns:4,rows:2,frames:8,fps:8}}}},
+  path:[{x:.7,y:.5,ms:1000},{x:.3,y:.5,ms:1000}]};
+ assert.equal(sampleActor(actor,500).assetId,'walk-l');
+ assert.equal(sampleActor(actor,1500).assetId,'walk-r');
+ assert.equal(sampleActor(actor,500).frame,4);
+ assert.equal(sampleActor(actor,500).flip,false);
+});
