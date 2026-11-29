@@ -29,3 +29,9 @@ Do not run migrations against the shared production backend during preview.
 - Production BUKLOD Connect migration `20261129130620_buklod_p0_internal_reward_rpc_acl_lockdown` applied after a rollback-only ACL dry run; four targeted anonymous grants removed. Independent readback confirms owner/service and authenticated stage execution preserved, unchanged body hashes. No ledger mutations, OTA or new reward limits deployed.
 - This migration file is the exact recorded production statements. Earlier DEV candidate repeats revokes idempotently. The larger cap/timestamp/locking changes are NOT live. Keep the new source regression, isolated PG fixture, full cumulative QA and RC gates mandatory.
 - Daily Security Threat Watch extended with aggregate point-farming and permission-regression checks. Monitoring does not autonomously sanction or modify accounts.
+
+## QMP / admin monitor DEV follow-up
+- P0 production ACL lockdown verified, migration 20261129130620; no repeated live patch.
+- Added recipient-serialized QMP settlement, canonical source key replay handling, and ordered actor/creator locks for comment path; no policy amount changes. Requires concurrent same-user, same-source, reciprocal-comment, mission and cross-trigger deadlock tests against full production schema. Do not ship until successful.
+- Added independent aggregate-only System Admin seven-day monitor. The underlying SELECT was run read-only on production; RPC and UI are DEV only. Non-admin and anonymous access tests, unavailable backend UI behavior, navigation and AdMob regressions are mandatory.
+- No blanket faith cap; legacy ABAKA assessment / offline queue reconciliation, QMP collusion, BCU/RCU/referral, ad SSV and all remaining paths still open. Existing pending migration predates applied P0 migration: reconcile exact migration history before release, never use an unrestricted production db push.
