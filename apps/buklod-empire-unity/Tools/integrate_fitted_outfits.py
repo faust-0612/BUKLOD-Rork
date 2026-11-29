@@ -214,6 +214,32 @@ def append_surface(dst,buf,src,raw,view_cache):
     for key in ("extensionsUsed","extensionsRequired"):
         if src.get(key):dst[key]=sorted(set(dst.get(key,[]))|set(src[key]))
     return primitives
+def v3_target_groups(groups,foot,shin,label):
+    # V3 copies an evaluated source mesh (including custom deform layers)
+    # and appends exactly two target groups in foot/shin order. Blender can
+    # preserve donor group names and suffix newly added colliding names.
+    # Identify the appended pair, not all names on the copied mesh.
+    ordered=sorted(groups)
+    def matches(actual,wanted):
+        return actual==wanted or (actual.startswith(wanted+".") and
+                                  actual[len(wanted)+1:].isdigit())
+    need(len(ordered)>=2 and len({i for i,_ in ordered})==len(ordered),
+         "Missing V3 group pair: "+label+" "+str(ordered))
+    fi,fn=ordered[-2];si,sn=ordered[-1]
+    need(fi!=si and matches(fn,foot) and matches(sn,shin),
+         "Unexpected appended V3 group pair: "+label+" "+str(ordered))
+    return fi,si,len(ordered)-2
+
+def verify_v3_vertex(weights,foot,shin,t,label):
+    # Reject missing/incorrect target weights rather than simply accepting
+    # a different group count. Donor weights are not exported or rebound.
+    a=weights.get(foot,0.);b=weights.get(shin,0.)
+    need(all(math.isfinite(x) and 0<=x<=1 for x in (a,b,t)) and
+         abs(a-(1-t))<.0002 and abs(b-t)<.0002 and abs(a+b-1)<.0002,
+         "V3 target weight mismatch: "+label+" expected="+str((1-t,t))+
+         " actual="+str((a,b)))
+    return sum(1 for i,w in weights.items() if i not in (foot,shin) and w>1e-6)
+
 def self_test():
     # Tests exercise byte-preserving accessor append and index rebasing;
     # actual Blender and Unity tests are separate.
@@ -238,6 +264,17 @@ def self_test():
     second=append_surface(d,b,donor,payload,cache)
     assert len(b)==size and first[0]["attributes"]["POSITION"]!=second[0]["attributes"]["POSITION"]
     assert d["accessors"][first[0]["attributes"]["POSITION"]]["bufferView"]==d["accessors"][second[0]["attributes"]["POSITION"]]["bufferView"]
+    assert v3_target_groups([(0,"Foot.L"),(1,"LowerLeg.L")],"Foot.L","LowerLeg.L","plain")== (0,1,0)
+    assert v3_target_groups([(0,"Foot.L"),(1,"Donor"),(2,"Foot.L.001"),(3,"LowerLeg.L")],"Foot.L","LowerLeg.L","copied")== (2,3,2)
+    assert verify_v3_vertex({0:.8,2:.25,3:.75},2,3,.75,"copied")==1
+    assert verify_v3_vertex({2:1.0},2,3,0.,"endpoint")==0
+    for groups in ([(0,"Donor"),(1,"Foot.L")],[(0,"LowerLeg.L"),(1,"Foot.L")]):
+        try:v3_target_groups(groups,"Foot.L","LowerLeg.L","negative")
+        except RuntimeError:pass
+        else:raise AssertionError("Incorrect group pair accepted")
+    try:verify_v3_vertex({2:.2,3:.7},2,3,.75,"negative")
+    except RuntimeError:pass
+    else:raise AssertionError("Incorrect target weights accepted")
     print("OUTFIT_INTEGRATION_SELF_TEST_PASS")
 def worker(project,out):
     import bpy
@@ -313,17 +350,26 @@ def worker(project,out):
                     mesh=obj.data.copy()
                     mesh.transform(inv@obj.matrix_world)
                     if skinned:
-                        need(obj.get("skinned_candidate") and len(obj.vertex_groups)==2 and
-                             {g.name for g in obj.vertex_groups}=={f["bone"],evidence["shinBone"]},"Missing actual V3 weights")
-                        groups={g.index:g.name for g in obj.vertex_groups}
+                        label=id+"/"+slot+"/"+side+"/"+obj.name
+                        need(obj.get("skinned_candidate") and any(m.type=="ARMATURE" and m.object==arm and m.use_vertex_groups for m in obj.modifiers),
+                             "Missing actual V3 skinned candidate: "+label)
+                        groups=[(g.index,g.name) for g in obj.vertex_groups]
+                        fi,si,donors=v3_target_groups(groups,f["bone"],evidence["shinBone"],label)
                         ankle=evidence["ankleHeight"];width=max((evidence["cuffHeight"]-ankle)*.5,1e-6)
+                        inherited=0
                         for old,v in zip(obj.data.vertices,mesh.vertices):
                             t=max(0.,min(1.,((v.co-hip).dot(up)-ankle)/width));t=t*t*(3-2*t)
-                            actual=sum(g.weight for g in old.groups if groups[g.group]==evidence["shinBone"])
-                            need(abs(t-actual)<.0002,"V3 skin weight reconstruction mismatch")
+                            inherited+=verify_v3_vertex({g.group:g.weight for g in old.groups},fi,si,t,label)
+                        print("V3_BOOT_TARGET_WEIGHTS_VERIFIED:",label,"vertices",len(mesh.vertices),
+                              "inherited_groups",donors,"excluded_donor_influences",inherited,flush=True)
                     clone=bpy.data.objects.new("Export_"+obj.name,mesh)
                     bpy.context.scene.collection.objects.link(clone)
-                    clone.matrix_world=Matrix.Identity(4);clone.select_set(True);clones.append(clone)
+                    clones.append(clone)
+                    # A geometry-only donor must not carry source or preview
+                    # deform groups. Rebind only the verified two weights
+                    # to the original GLB joint indices below.
+                    clone.vertex_groups.clear()
+                    clone.matrix_world=Matrix.Identity(4);clone.select_set(True)
                 bpy.context.view_layer.objects.active=clones[0]
                 with tempfile.TemporaryDirectory(prefix="empire-surface-") as tmp:
                     p=Path(tmp)/"surface.glb"
