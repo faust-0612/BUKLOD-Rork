@@ -24,15 +24,16 @@ begin
     if (length(v_def)-length(replace(v_def,v_anchor,'')))/length(v_anchor)<>1 then raise exception 'QMP record source drift'; end if;
     v_def:=replace(v_def,v_anchor,$a$  perform private.buklod_qmp_lock_recipients_v1(p_user_id);
   select id into v_existing from private.buklod_community_qmp_events where source_event_key=left(p_source_event_key,220) and user_id=p_user_id;$a$);
+    -- Return an ID only for a newly inserted event. Callers use non-null
+    -- to advance missions; an old ID would let replay advance mission progress.
+    v_anchor:=$a$  if v_existing is not null then return v_existing; end if;$a$;
+    if (length(v_def)-length(replace(v_def,v_anchor,'')))/length(v_anchor)<>1 then raise exception 'QMP existing source drift'; end if;
+    v_def:=replace(v_def,v_anchor,$a$  if v_existing is not null then return null; end if;$a$);
     v_anchor:=$a$  ) returning id into v_id;
   insert into private.buklod_community_qmp_accounts$a$;
     if (length(v_def)-length(replace(v_def,v_anchor,'')))/length(v_anchor)<>1 then raise exception 'QMP insert source drift'; end if;
     v_def:=replace(v_def,v_anchor,$a$  ) on conflict(source_event_key) do nothing returning id into v_id;
-  if v_id is null then
-    select id into v_existing from private.buklod_community_qmp_events
-    where source_event_key=left(p_source_event_key,220) and user_id=p_user_id;
-    return v_existing;
-  end if;
+  if v_id is null then return null; end if;
   insert into private.buklod_community_qmp_accounts$a$);
     execute v_def;
   end if;
@@ -41,7 +42,18 @@ begin
     v_anchor:=$a$  select p.user_id into v_creator from public.community_posts p where p.id=new.post_id;$a$;
     if (length(v_def)-length(replace(v_def,v_anchor,'')))/length(v_anchor)<>1 then raise exception 'QMP comment source drift'; end if;
     execute replace(v_def,v_anchor,v_anchor||$a$
-  perform private.buklod_qmp_lock_recipients_v1(new.user_id,v_creator);$a$);
+  perform private.buklod_qmp_lock_recipients_v1(new.user_id,v_creator);
+  if exists(select 1 from private.buklod_community_qmp_events e
+    where e.source_event_key='comment:'||new.id::text) then return new; end if;$a$);
+  end if;
+  v_def:=pg_get_functiondef('private.buklod_community_qmp_after_post_v1()'::regprocedure);
+  if position('private.buklod_qmp_lock_recipients_v1(' in v_def)=0 then
+    v_anchor:=$a$  if new.user_id is null or new.is_reel=true or new.is_hidden or new.deleted_at is not null then return new; end if;$a$;
+    if (length(v_def)-length(replace(v_def,v_anchor,'')))/length(v_anchor)<>1 then raise exception 'QMP post source drift'; end if;
+    execute replace(v_def,v_anchor,v_anchor||$a$
+  perform private.buklod_qmp_lock_recipients_v1(new.user_id);
+  if exists(select 1 from private.buklod_community_qmp_events e
+    where e.source_event_key='post:'||new.id::text) then return new; end if;$a$);
   end if;
 end;
 $patch$;
