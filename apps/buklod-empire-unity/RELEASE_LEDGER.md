@@ -143,3 +143,7 @@ Preserves 5809b8799dd3a9cc85a1028186cb5e7d98d62500. Adds optional explicitly evi
 ## Standard Fantasy outfit source intake — DEV only
 
 Owner-inventoried CC0 archive SHA-256 c3468b18871cc8c8f05ab14df7712baf22cb9f389cbd870babf130e595187f70. Added dependency-safe, hash-pinned local intake of 12 exact Peasant/Ranger parts with shared original buffers/images/license and cache readback. Source archive unavailable to current Python runtime; no real mesh fitting, Unity verification, armor tier equivalence or build approval inferred. Existing motion, equipment, LOD and native gates unchanged. Local execution pending.
+
+## Original garment fitting preview — DEV only
+
+Owner local source intake passed 12/12. Added one bounded local Blender review pipeline for six bilateral original footwear/advanced pauldron mounts per hero (78 possible). Uses exact verified source/motion hashes, original material-bearing garment faces/UVs, real rig landmarks/weighted body geometry, uniform fit scaling, and separate review scene. Preserves original files and gate. Reports unavailable or ambiguous source side/material/rig/fit rather than inventing meshes; Peasant/Ranger free pack lacks a confirmed distinct base shoulder armor tier. Preview is static candidate fitting, not skinned garment retargeting, motion visual acceptance, native gear attachment or release. Python/Unity/Blender execution unavailable in chat; local runtime pending. No source-model overwrite or build.
