@@ -1,3 +1,4 @@
+import { originalAbakaEvidence, originalAbakaAnswerKey } from '@/lib/buklodAbakaEvidence';
 import React, {
   useCallback,
   useEffect,
@@ -70,16 +71,20 @@ export default function BuklodSyncCoordinator() {
       if (authError || verified?.id !== item.userId) {
         throw new OfflineQueueDeferredError();
       }
-      const { error } = await (supabase as any).rpc(
-        'complete_my_abc_growth_lesson_v1',
-        { p_lesson_id: lessonId }
+      let draft: unknown = {};
+      try {
+        const raw=await AsyncStorage.getItem(originalAbakaAnswerKey(lessonId,item.userId!));
+        if(raw)draft=JSON.parse(raw);
+      } catch { /* Preserve queue; a missing draft requires member input. */ }
+      const { data,error } = await (supabase as any).rpc(
+        'complete_my_abc_growth_lesson_v2',
+        { p_expected_user:item.userId,p_lesson_id:lessonId,p_answers:originalAbakaEvidence(lessonId,draft) }
       );
-      if (error) {
-        if (error.status === 400 || error.status === 403) {
-          throw new OfflineQueuePermanentError(String(error.message));
-        }
+      if(error){
+        if(['PGRST202','42883','42501','22023'].includes(error.code))throw new OfflineQueueDeferredError('Open ABAKA and complete the saved answers; waiting for server verification.');
         throw error;
       }
+      if(data?.completed!==true)throw new OfflineQueueDeferredError('Waiting for confirmed ABAKA completion.');
 
       // Only a server-confirmed completion advances local state.
       const key = `buklod.faith.abc.completed.v1.${item.userId}`;
