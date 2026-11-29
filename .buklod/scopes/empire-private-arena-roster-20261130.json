@@ -1,0 +1,33 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-private-arena-roster-20261130.json",
+  "baseRef": "54541864ff6fa34156d26393569ad6d2f68455a4",
+  "productionBaselineEvidence": "Standalone DEV, native geometry verified on earlier diagnostic; no APK.",
+  "objective": "Prepare the private authored roster required by native Arena APK preflight.",
+  "chosenApproach": "Reuse hash-checked role-motion preparation and stage a candidate with supplied provenance.",
+  "selectionRationale": "Preserves private model bytes and existing Unity preflight.",
+  "alternativeApproaches": [
+    "Hand-copy 26 binaries and maintain the manifest separately."
+  ],
+  "riskAreas": [
+    "Private asset integrity",
+    "Manifest provenance"
+  ],
+  "preserveBehaviors": [
+    "Current APK gate",
+    "No gameplay or production changes"
+  ],
+  "acceptanceChecks": [
+    "Reject missing provenance and incorrect hashes",
+    "Do not overwrite existing roster"
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Tools/stage_private_arena_roster.py",
+    "apps/buklod-empire-unity/Tools/test_stage_private_arena_roster.py",
+    ".buklod/scopes/empire-private-arena-roster-20261130.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Tools/test_stage_private_arena_roster.py"
+  ],
+  "lockedFeatureChanges": []
+}
