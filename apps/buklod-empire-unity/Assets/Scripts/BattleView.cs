@@ -53,7 +53,7 @@ namespace Buklod.Empire {
                 if(value&&visual.weaponTrail)visual.weaponTrail.SetVisible(false);
             }
             foreach(var row in dying)if(row.visual.animator)row.visual.animator.speed=value?0f:1f;
-            if(value){if(effects)effects.Clear();if(projectiles)projectiles.Clear();if(combatOverlay)combatOverlay.ResetOverlay();if(skillAudio)skillAudio.Clear();if(reviewFoley)reviewFoley.SuspendBattleAudio();if(reviewDialogue)reviewDialogue.Stop();}
+            if(value){shakeUntil=0;if(aimGuide)aimGuide.enabled=false;if(effects)effects.Clear();if(projectiles)projectiles.Clear();if(combatOverlay)combatOverlay.ResetOverlay();if(skillAudio)skillAudio.Clear();if(reviewFoley)reviewFoley.SuspendBattleAudio();if(reviewDialogue)reviewDialogue.Stop();}
         }
         public const string OfflineTestApplicationId="org.mzbministry.buklod.empire.review";
         [SerializeField, HideInInspector] private bool editorReviewOnly;
@@ -81,7 +81,10 @@ namespace Buklod.Empire {
         private BattleEffects effects;
         ReviewProjectileEffects projectiles;
         ReviewCombatOverlay combatOverlay;
-        private float coreCollapseUntil;
+        private float coreCollapseUntil,shakeUntil;
+        private Vector3 appliedShake;
+        private LineRenderer aimGuide;
+        internal static bool IsHeavyImpact(bool critical,float healthFraction)=>critical||healthFraction>=.2f;
         internal bool ShowingCoreCollapse=>ReviewOnly&&!Paused&&Application.isFocused&&Time.unscaledTime<coreCollapseUntil;
         private ReviewContactShadows reviewShadows;
         private SkillAudio skillAudio;
@@ -103,7 +106,7 @@ namespace Buklod.Empire {
             public ReviewWeaponTrail weaponTrail;
             public float poseProtectedUntil;
             public readonly System.Collections.Generic.Dictionary<string,float> actionDurations=new System.Collections.Generic.Dictionary<string,float>(System.StringComparer.Ordinal);
-            public BattleUnit unit;public ReviewFarmGrowth farmGrowth;public ReviewEquipmentVisual equipment;public GameObject instance,prefab;public Animator animator;public ReviewClipPlayback fallback;public float attack=float.NegativeInfinity,damageTaken;public int castSequence,villageActions,repairSequence,constructionWork;public LODGroup[] lodGroups;public int forcedLod=int.MinValue;public Renderer[] renderers;public ShadowCastingMode[] originalShadows;public bool shadowsOn=true;public Vector2 sampledAt;public float groundY;public readonly HashSet<string> parameters=new HashSet<string>();}
+            public BattleUnit unit;public ReviewFarmGrowth farmGrowth;public ReviewEquipmentVisual equipment;public GameObject instance,prefab;public Animator animator;public ReviewClipPlayback fallback;public float attack=float.NegativeInfinity,damageTaken;public int castSequence,villageActions,repairSequence,constructionWork,criticalHitSequence;public float hitstopUntil;public LODGroup[] lodGroups;public int forcedLod=int.MinValue;public Renderer[] renderers;public ShadowCastingMode[] originalShadows;public bool shadowsOn=true;public Vector2 sampledAt;public float groundY;public readonly HashSet<string> parameters=new HashSet<string>();}
         private sealed class Navigation:IBattleNavigation {
             private readonly float scale;
             public Navigation(float scale){this.scale=scale;}
@@ -189,7 +192,35 @@ namespace Buklod.Empire {
             try{OfflineBotLearningStore.Save(selectedHero,Battle.Difficulty,profile);}
             catch(System.Exception e){Debug.LogWarning("Offline AI learning save failed: "+e.GetType().Name);}
         }
-        private void LateUpdate(){if(Battle!=null)Follow(false);}
+        private void LateUpdate(){if(Battle!=null){Follow(false);UpdateAimGuide();}}
+        private void UpdateAimGuide(){
+            bool aiming=ReviewOnly&&!Paused&&!Battle.Finished&&Battle.Player.State.Alive&&input&&
+                input.ActiveSkill>=2&&input.ActiveSkill<=4&&input.Aim.sqrMagnitude>.0025f&&effects&&effects.pulseMaterial;
+            if(!aiming){if(aimGuide)aimGuide.enabled=false;return;}
+            if(!aimGuide){
+                var guide=new GameObject("Skill aim direction");
+                guide.transform.SetParent(transform,false);
+                aimGuide=guide.AddComponent<LineRenderer>();
+                aimGuide.sharedMaterial=effects.pulseMaterial;
+                aimGuide.useWorldSpace=true;
+                aimGuide.positionCount=5;
+                aimGuide.shadowCastingMode=ShadowCastingMode.Off;
+                aimGuide.receiveShadows=false;
+            }
+            var direction=ToWorld(input.Aim).normalized;
+            var origin=Battle.Player.Position;
+            var tip=origin+direction*3;
+            var side=new Vector2(-direction.y,direction.x)*.3f;
+            var lift=Vector3.up*(.18f*worldScale);
+            aimGuide.SetPosition(0,Ground(origin)+lift);
+            aimGuide.SetPosition(1,Ground(tip)+lift);
+            aimGuide.SetPosition(2,Ground(tip-direction*.55f+side)+lift);
+            aimGuide.SetPosition(3,Ground(tip)+lift);
+            aimGuide.SetPosition(4,Ground(tip-direction*.55f-side)+lift);
+            aimGuide.widthMultiplier=.09f*worldScale;
+            aimGuide.startColor=aimGuide.endColor=new Color(.5f,.9f,1,.8f);
+            aimGuide.enabled=true;
+        }
         public Vector3 FieldPosition(Vector2 p)=>Ground(p);
         internal BattleUnit FindFriendlySoldierAtScreen(Vector2 screen,float radiusPixels){
             if(Battle==null||Battle.IsAuthoritative||!battleCamera||Paused||radiusPixels<=0)return null;
@@ -328,7 +359,7 @@ namespace Buklod.Empire {
                     var ground=Ground(u.Position);v.instance.transform.position=ground;
                     // A reused visual must not inherit the previous unit's rotation.
                     if(u.Kind!=BattleTargetKind.Structure)v.instance.transform.rotation=Quaternion.LookRotation(u.Team==ArenaTeam.Lux?Vector3.right:Vector3.left);
-                    v.sampledAt=u.Position;v.groundY=ground.y;v.attack=u.LastAttack;v.castSequence=u.State.CastSequence;v.damageTaken=u.DamageTaken;v.villageActions=u.Villager?.Actions??0;v.repairSequence=u.RepairSequence;v.constructionWork=u.ConstructionWorkSequence;
+                    v.sampledAt=u.Position;v.groundY=ground.y;v.attack=u.LastAttack;v.castSequence=u.State.CastSequence;v.damageTaken=u.DamageTaken;v.criticalHitSequence=u.CriticalHitSequence;v.villageActions=u.Villager?.Actions??0;v.repairSequence=u.RepairSequence;v.constructionWork=u.ConstructionWorkSequence;
                 }
                 if(ReviewOnly&&u.IsFarm&&v.farmGrowth&&reviewFarmNodes.TryGetValue(u.Id,out var farmNode))
                     v.farmGrowth.Apply(farmNode.Stock,farmNode.Capacity,immediate||!existing,Time.deltaTime);
@@ -416,8 +447,16 @@ namespace Buklod.Empire {
                         if(effects)effects.EmitSkill(t.position,repairTint,new SkillCue("repair_review",SkillCueShape.Heal,1.8f,.55f,-1),t.forward);
                     }
                 }
-                bool tookHit=u.DamageTaken>v.damageTaken+.001f;
-                if(combatOverlay&&hero&&inView)combatOverlay.Observe(u.Id,t.position+Vector3.up*(2.1f*worldScale),u.State.Health,u.State.MaxHealth,u.State.Shield,u.State.Level,u.Team==Battle.Player.Team,player,immediate?0:Mathf.Max(0,u.DamageTaken-v.damageTaken));
+                float damage=u.DamageTaken-v.damageTaken;
+                bool tookHit=damage>.001f;
+                bool critical=u.CriticalHitSequence!=v.criticalHitSequence;
+                v.criticalHitSequence=u.CriticalHitSequence;
+                bool heavy=IsHeavyImpact(critical,damage/Mathf.Max(1,u.State.MaxHealth));
+                if(ReviewOnly&&hero&&inView&&!immediate&&tookHit&&heavy){
+                    v.hitstopUntil=Time.unscaledTime+.065f;
+                    if(player||Vector2.Distance(u.Position,playerPosition)<=10)shakeUntil=Time.unscaledTime+.14f;
+                }
+                if(combatOverlay&&hero&&inView)combatOverlay.Observe(u.Id,t.position+Vector3.up*(2.1f*worldScale),u.State.Health,u.State.MaxHealth,u.State.Shield,u.State.Level,u.Team==Battle.Player.Team,player,immediate?0:Mathf.Max(0,damage),critical);
                 bool built=u.ConstructionWorkSequence>v.constructionWork;v.constructionWork=u.ConstructionWorkSequence;
                 if(built&&!tookHit&&!attackedThisFrame){
                     Trigger(v,"Work");
@@ -435,10 +474,14 @@ namespace Buklod.Empire {
                 if(!castThisFrame&&!attackedThisFrame&&tookHit&&(!hero||CombatMotionRhythm.CanReact(Battle.Time,v.poseProtectedUntil)))Trigger(v,"Hit");
                 if(tookHit&&hero&&inView&&!immediate&&effects){
                     float fraction=(u.DamageTaken-v.damageTaken)/Mathf.Max(1,u.State.MaxHealth);
-                    effects.EmitContact(t.position,u.Team==ArenaTeam.Lux?new Color(.64f,.78f,1):new Color(1,.52f,.38f),fraction*5);
+                    effects.EmitContact(t.position,heavy?Color.white:u.Team==ArenaTeam.Lux?new Color(.64f,.78f,1):new Color(1,.52f,.38f),fraction*5);
                 }
                 if(tookHit&&!immediate&&inView&&reviewFoley)reviewFoley.Impact(u.Kind==BattleTargetKind.Structure,t.position);
-                v.damageTaken=u.DamageTaken;v.fallback?.Tick(immediate?0:Time.deltaTime);
+                v.damageTaken=u.DamageTaken;
+                bool frozen=!immediate&&Time.unscaledTime<v.hitstopUntil;
+                if(v.animator&&v.hitstopUntil>0)v.animator.speed=frozen?0:1;
+                if(!frozen)v.hitstopUntil=0;
+                v.fallback?.Tick(immediate||frozen?0:Time.deltaTime);
             }
             if(combatOverlay)combatOverlay.EndFrame();
             if(projectiles)projectiles.Consume(immediate);
@@ -449,7 +492,9 @@ namespace Buklod.Empire {
                 bool visibleDeath=!immediate&&u!=null&&!u.State.Alive&&!u.Temporary&&
                     (!ReviewOnly||Battle.IsPositionVisibleTo(Battle.Player.Team,u.Position))&&GeometryUtility.TestPlanesAABB(frustum,new Bounds(v.instance.transform.position,Vector3.one*Mathf.Max(2,worldScale*8)));
                 if(v.weaponTrail)v.weaponTrail.SetVisible(false);
+                if(v.animator&&v.hitstopUntil>0)v.animator.speed=1;
                 if(visibleDeath){
+                    if(ReviewOnly&&u.Kind==BattleTargetKind.Structure&&Vector2.Distance(u.Position,playerPosition)<=16)shakeUntil=Time.unscaledTime+.14f;
                     var kind=u.Core?WorldImpactKind.Core:u.Kind==BattleTargetKind.Structure?WorldImpactKind.Structure:WorldImpactKind.Unit;
                     var tint=u.Team==ArenaTeam.Lux?new Color(.55f,.69f,.82f):new Color(.48f,.25f,.28f);
                     if(worldEffects)worldEffects.Emit(v.instance.transform.position,kind,unchecked(u.Id*397+(int)(Battle.Time*10)),tint);
@@ -486,6 +531,8 @@ namespace Buklod.Empire {
             if(reviewShadows)reviewShadows.End();
         }
         private void Follow(bool immediate){
+            battleCamera.transform.position-=appliedShake;
+            appliedShake=Vector3.zero;
             var at=Ground(Battle.Player.Position);
             if(StylizedBenchmark){
                 var cameraTransform=battleCamera.transform;
@@ -493,6 +540,7 @@ namespace Buklod.Empire {
                 var desiredPosition=at+StylizedArenaPresentation.CameraOffset;
                 cameraTransform.position=immediate?desiredPosition:Vector3.Lerp(cameraTransform.position,desiredPosition,StylizedArenaPresentation.FollowWeight(Time.deltaTime));
                 cameraTransform.rotation=StylizedArenaPresentation.CameraRotation;
+                ApplyImpactShake(immediate);
                 return;
             }
             // Restrained spectator-only dolly. Keep the camera heading and human input projection unchanged.
@@ -501,6 +549,14 @@ namespace Buklod.Empire {
                 height+=Mathf.Min(1.1f,cameraHeight*.045f)*Mathf.Sin(Battle.Time*.24f);
             var desired=at+new Vector3(0,height,-height*.72f);
             var t=battleCamera.transform;t.position=immediate?desired:Vector3.Lerp(t.position,desired,1-Mathf.Exp(-10*Time.deltaTime));t.rotation=Quaternion.Euler(54,0,0);
+            ApplyImpactShake(immediate);
+        }
+        private void ApplyImpactShake(bool immediate){
+            float remaining=shakeUntil-Time.unscaledTime;
+            if(immediate||Paused||remaining<=0)return;
+            float strength=.12f*Mathf.Clamp01(remaining/.14f);
+            appliedShake=battleCamera.transform.right*(Mathf.Sin(remaining*116)*strength);
+            battleCamera.transform.position+=appliedShake;
         }
     }
 }

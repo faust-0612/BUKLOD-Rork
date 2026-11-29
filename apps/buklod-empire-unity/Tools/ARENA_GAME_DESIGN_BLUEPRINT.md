@@ -132,3 +132,9 @@ Initial offline tuning: regular minion 16 XP and 22 last-hit gold (10 gold for t
 When the ground is full, tower caches and creature contracts replace the oldest field drop at the lowest eligible priority. Site caches can replace ordinary field loot. Relics and equal-or-higher-priority drops keep their slots. Resource and siege caches remain contestable after the existing three-second team lock.
 
 The creature contract unlock lasts for the match. Recruitment uses the existing paid military batch: Lux pays 25 wood and 12 food for two units, Tenebra pays 25 wood and 10 food for one. Each living paid creature occupies a population slot. The job checks capacity, production site and valid exits before paying.
+
+## Offline combat presentation
+
+Confirmed Precision critical hits use gold, enlarged damage numbers. Other damage numbers are white. Visible strong hero impacts use a white contact pulse and a 65 ms visual pause. Nearby strong hits and collapsing towers use a short camera shake. Simulation and input timing continue independently. Swing and impact foley retain separate events with modest pitch variation. Validate skill indicators, touch responsiveness, existing onboarding, environment visibility and sustained frame time on Android.
+
+Dragging a skill displays a ground direction arrow. Its fixed length is a direction cue; actual hit geometry remains governed by the skill rules. The existing practice guide uses one short prompt per action.

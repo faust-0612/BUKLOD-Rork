@@ -25,6 +25,11 @@ namespace Buklod.Empire.Tests {
             Assert.True(receipt.Skill);
             Assert.AreEqual(enemy.Position,receipt.To);
         }
+        [Test] public void HeavyFeedbackRequiresCriticalOrSignificantHealthLoss(){
+            Assert.False(BattleView.IsHeavyImpact(false,.19f));
+            Assert.True(BattleView.IsHeavyImpact(false,.20f));
+            Assert.True(BattleView.IsHeavyImpact(true,.01f));
+        }
         [Test] public void PresentationMathIsFiniteAndBounded(){
             Assert.AreEqual(0,ReviewCombatOverlay.Fraction(float.NaN,100));
             Assert.AreEqual(1,ReviewCombatOverlay.Fraction(200,100));

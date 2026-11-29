@@ -62,6 +62,7 @@ namespace Buklod.Empire {
         public int RelicFeedbackSequence {get;internal set;}
         public int PurchaseFeedbackSequence {get;internal set;}
         internal int AggressorId, LastTowerTarget, ConsecutiveTowerHits,KillStreak,ConsecutiveDeaths;
+        internal int CriticalHitSequence;
         public float DamageDealt {get;internal set;} public float DamageTaken {get;internal set;}
         internal float AggroUntil;
         internal readonly Dictionary<int,float> RecentHeroDamage=new Dictionary<int,float>();
@@ -612,7 +613,8 @@ namespace Buklod.Empire {
             a.RecallEnds=0;t.RecallEnds=0;if(a.Kind==BattleTargetKind.Hero)actor.Set("revealed",1,Time+2,Time);
             float n=OfflineMatchRules.Damage(Mathf.Clamp(damage+a.RelicStats.Attack,0,300),a.Gear.Contains("blade"),t.Gear.Contains("armor")&&!a.Gear.Contains("sealbreaker"));
             if(t.Gear.Contains("armor")&&a.Gear.Contains("sealbreaker"))n*=.94f;
-            if(basic&&a.Gear.Contains("precision")&&combatRandom.NextDouble()<.2)n*=1.5f;
+            bool critical=basic&&a.Gear.Contains("precision")&&combatRandom.NextDouble()<.2;
+            if(critical)n*=1.5f;
             if(basic&&a.Gear.Contains("giantbane")&&t.Kind==BattleTargetKind.Hero)n+=Mathf.Min(20,t.State.MaxHealth*.035f);
             if(t.Gear.Contains("aegis")&&n>=50)n*=.8f;
             n*=1-Mathf.Clamp(t.RelicStats.Block+t.RelicStats.Mitigation+t.CovenantBonus.Mitigation,0,.42f);
@@ -633,7 +635,7 @@ namespace Buklod.Empire {
             else target.Health=Mathf.Max(0,target.Health-actual);
             if(!IsAuthoritative&&actor.Kit!=null&&n>0&&basic&&actor.Kit.BasicRange>=8f&&IsPositionVisibleTo(Player.Team,a.Position)&&IsPositionVisibleTo(Player.Team,t.Position))
                 ProjectileFeed.Add(actor.Kit.Id,a.Position,t.Position,Time,false);
-            float hpDamage=Mathf.Max(0,priorHp-target.Health);a.DamageDealt+=hpDamage;t.DamageTaken+=hpDamage;if(hpDamage>0)lastFactionDamage=Time;
+            float hpDamage=Mathf.Max(0,priorHp-target.Health);a.DamageDealt+=hpDamage;t.DamageTaken+=hpDamage;if(hpDamage>0){lastFactionDamage=Time;if(critical)t.CriticalHitSequence++;}
             // Offline villagers defend themselves only after actual hostile damage.
             // A distant attacker never causes a worker to abandon its assigned job.
             if(!IsAuthoritative&&hpDamage>0&&t.Villager!=null&&target.Alive&&

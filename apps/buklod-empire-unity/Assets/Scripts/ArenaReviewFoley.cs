@@ -87,7 +87,7 @@ namespace Buklod.Empire {
             AudioSource source;
             if(player)source=playerAttack;
             else{source=alliedAttacks[nextAttack++%alliedAttacks.Length];nextOtherAttack=Time.unscaledTime+.16f;}
-            source.Stop();source.transform.position=point;source.pitch=cue.Pitch;
+            source.Stop();source.transform.position=point;source.pitch=cue.Pitch*Mathf.Lerp(.9f,1.1f,Mathf.Repeat(Time.unscaledTime*13.71f,1f));
             source.volume=ReviewAudioSettings.Get(ReviewAudioChannel.Effects);
             source.PlayOneShot(clip,player?.17f:.11f);
         }
@@ -100,7 +100,7 @@ namespace Buklod.Empire {
             if(!Active||view.Paused||hits==null||Time.unscaledTime<nextImpact)return;
             if(Vector3.Distance(view.FieldPosition(view.Battle.Player.Position),point)>20)return;
             var clip=structure?wood:metal;if(!clip)return;
-            var s=hits[nextHit++%hits.Length];s.Stop();s.transform.position=point;s.PlayOneShot(clip,.22f);nextImpact=Time.unscaledTime+.12f;
+            var s=hits[nextHit++%hits.Length];s.Stop();s.transform.position=point;s.pitch=Mathf.Lerp(.9f,1.1f,Mathf.Repeat(Time.unscaledTime*17.31f,1f));s.PlayOneShot(clip,.22f);nextImpact=Time.unscaledTime+.12f;
         }
         void OnApplicationFocus(bool value){focused=value;if(!value)StopAll();}
         void OnApplicationPause(bool value){appPaused=value;if(value)StopAll();}
