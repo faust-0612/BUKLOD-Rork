@@ -12,7 +12,7 @@ const AMBIENT=new Set<BuklodPostMotionPreset>([
 ]);
 const PARTICLES=Array.from({length:36},(_,i)=>({
   x:(i*37+7)%97,y:(i*29+11)%87,scale:.62+((i*13)%9)/10,
-  phase:((i*17+3)%37)/37, depth:i%3,
+  phase:(((i*17+3)%37)+.5)/37, depth:i%3,
 }));
 const KEYS=[0,.125,.25,.375,.5,.625,.75,.875,1];
 const TAU=Math.PI*2;
