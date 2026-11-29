@@ -3,6 +3,13 @@ using NUnit.Framework;
 using UnityEngine;
 namespace Buklod.Empire.Tests {
     public sealed class OfflineBattleTests {
+        [Test] public void RematchMetadataKeepsSeedAndProvidesEveryPassiveSummary(){
+            var battle=new OfflineBattle("phan",seed:42,difficulty:ArenaDifficulty.Expert);
+            Assert.AreEqual(42,battle.MatchSeed);
+            Assert.AreEqual(ArenaDifficulty.Expert,battle.Difficulty);
+            Assert.IsNull(battle.LastEliminationPosition);
+            Assert.True(HeroKitCatalog.All.All(kit=>!string.IsNullOrWhiteSpace(kit.PassiveSummary)));
+        }
         [Test] public void TacticalPingTargetsPlayerAndRejectsSpam(){
             var battle=new OfflineBattle("phan");
             Assert.True(battle.SendPlayerPing(ArenaPing.Help));

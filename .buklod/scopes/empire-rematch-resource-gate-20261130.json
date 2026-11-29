@@ -1,0 +1,54 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-rematch-resource-gate-20261130.json",
+  "baseRef": "937e8ebdab860ba8bb8751697aa6bd61c171ff86",
+  "productionBaselineEvidence": "Standalone Empire DEV; no device release approved.",
+  "objective": "Add offline rematch, result totals, finisher, passive summaries and reproducible Resources metadata.",
+  "chosenApproach": "Reuse existing result screen and offline battle state, recording committed resource delivery and successful relic equip.",
+  "selectionRationale": "Avoid new simulation rules or release build dependencies.",
+  "alternativeApproaches": [
+    "Recording results from wallet balances would conflate deposits with spending and rewards."
+  ],
+  "riskAreas": [
+    "Rematch lifecycle",
+    "Finisher focus recovery",
+    "Audio importer metadata"
+  ],
+  "preserveBehaviors": [
+    "Simulation timing and reward accounting",
+    "Existing infrastructure and online protocol"
+  ],
+  "acceptanceChecks": [
+    "Same-hero rematch uses completed match seed and difficulty.",
+    "Fixed resource assets have valid tracked GUIDs and Android cue settings.",
+    "Finisher triggers only on confirmed final elimination."
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/OfflineBattle.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/BattleView.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/OfflineSessionMenu.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/HeroKitCatalog.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/OfflineBattleTests.cs",
+    "scripts/empire-resource-integrity.mjs",
+    ".github/workflows/empire-resource-integrity.yml",
+    ".buklod/scopes/empire-rematch-resource-gate-20261130.json",
+    "apps/buklod-empire-unity/Assets/Resources.meta",
+    "apps/buklod-empire-unity/Assets/Resources/ArenaStoneExtensions.json.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireBrand.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireBrand/LauncherIcon.png.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireBrand/StartupLogo.jpg.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireConfirmedImpact.ogg.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireDisplay.ttf.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireFonts-License.txt.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireHud.ttf.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireRelicDrop.wav.meta",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireVillageAlert.wav.meta",
+    "apps/buklod-empire-unity/Assets/Resources/SacredStones.json.meta",
+    "apps/buklod-empire-unity/Assets/Resources/SkillAudioBank.bytes.meta",
+    "apps/buklod-empire-unity/Assets/Resources/StoneEconomy.json.meta"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/OfflineBattleTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

@@ -150,7 +150,7 @@ namespace Buklod.Empire {
             target.RecallEnds=0;float before=state.Health;
             float damage=state.MaxHealth*fraction*(1-Mathf.Clamp(state.Buff("guard",Time),0,.4f));
             state.Health=Mathf.Max(0,state.Health-state.Absorb(damage,Time));target.DamageTaken+=before-state.Health;
-            if(!state.Alive){jungleVenom.Remove(target.Id);target.Deaths++;target.KillStreak=0;target.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);target.RecentHeroDamage.Clear();CheckElimination();}
+            if(!state.Alive){jungleVenom.Remove(target.Id);target.Deaths++;target.KillStreak=0;target.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);target.RecentHeroDamage.Clear();CheckElimination(target.Position);}
         }
         void AdvanceVenom(){
             if(jungleVenom.Count==0)return;
@@ -466,7 +466,14 @@ namespace Buklod.Empire {
         double DeliverCargo(BattleUnit worker,BattleUnit depot,VillageSystem bank,VillageResourceKind kind,double cargo){
             double delivered=bank.DepositResource(kind,cargo);
             cargo-=delivered;
-            if(worker.Team==Player.Team)PublishResource(depot.Position,kind.ToString(),delivered);
+            if(worker.Team==Player.Team){
+                switch(kind){
+                    case VillageResourceKind.Wood:GatheredWood+=delivered;break;
+                    case VillageResourceKind.Stone:GatheredStone+=delivered;break;
+                    case VillageResourceKind.Gold:GatheredGold+=delivered;break;
+                }
+                PublishResource(depot.Position,kind.ToString(),delivered);
+            }
             return cargo;
         }
         private void AdvanceWorkers(){
@@ -511,9 +518,9 @@ namespace Buklod.Empire {
         public string EndReason {get;private set;}="";
         private float lastFactionDamage;
         private void Finish(ArenaTeam? winner,string reason){if(Finished)return;Winner=winner;EndReason=reason;Finished=true;waves.EndMatch(winner);drops.Clear();relicDrops.Clear();System.Array.Clear(recruitmentEnd,0,recruitmentEnd.Length);System.Array.Clear(recruitmentSite,0,recruitmentSite.Length);foreach(var u in units){u.Construction=null;u.RecallEnds=0;}}
-        private void CheckElimination(){
+        private void CheckElimination(Vector2? finalHit=null){
             if(Finished)return;int lux=RemainingUnits(ArenaTeam.Lux),ten=RemainingUnits(ArenaTeam.Tenebra);
-            if(lux==0||ten==0)Finish(lux==ten?(ArenaTeam?)null:lux==0?ArenaTeam.Tenebra:ArenaTeam.Lux,"elimination");
+            if(lux==0||ten==0){LastEliminationPosition=finalHit;Finish(lux==ten?(ArenaTeam?)null:lux==0?ArenaTeam.Tenebra:ArenaTeam.Lux,"elimination");}
         }
         private readonly IBattleNavigation navigation;
         private readonly bool sculptedRift;
@@ -525,6 +532,12 @@ namespace Buklod.Empire {
         private bool HumanControlled(BattleUnit unit)=>IsAuthoritative?unit.Kind==BattleTargetKind.Hero:unit==Player&&!AutonomousTraining;
         internal BattleUnit Participant(int slot)=>IsAuthoritative&&slot>=0&&slot<participants.Length?participants[slot]:null;
         public ArenaDifficulty Difficulty {get;}
+        internal int MatchSeed {get;}
+        internal Vector2? LastEliminationPosition {get;private set;}
+        internal double GatheredWood {get;private set;}
+        internal double GatheredStone {get;private set;}
+        internal double GatheredGold {get;private set;}
+        internal int HighestRelicTier {get;private set;}
         public bool AutonomousTraining {get;}
         public float Time=>tick*Step;
         public bool Finished {get;private set;}
@@ -535,7 +548,7 @@ namespace Buklod.Empire {
             IsAuthoritative=draft!=null;this.sculptedRift=sculptedRift&&!IsAuthoritative;
             if(IsAuthoritative&&(autonomousTraining||!ArenaDraftRules.Valid(draft)))throw new ArgumentException("Invalid authoritative draft.");
             if(!Enum.IsDefined(typeof(ArenaDifficulty),difficulty))throw new ArgumentOutOfRangeException(nameof(difficulty));
-            Difficulty=difficulty;AutonomousTraining=autonomousTraining;this.navigation=navigation;dropRandom=new System.Random(seed);combatRandom=new System.Random(unchecked(seed*397+17));relicRandom=new System.Random(unchecked(seed*7919+71));Drops=drops.AsReadOnly();RelicDrops=relicDrops.AsReadOnly();
+            Difficulty=difficulty;MatchSeed=seed;AutonomousTraining=autonomousTraining;this.navigation=navigation;dropRandom=new System.Random(seed);combatRandom=new System.Random(unchecked(seed*397+17));relicRandom=new System.Random(unchecked(seed*7919+71));Drops=drops.AsReadOnly();RelicDrops=relicDrops.AsReadOnly();
             HeroKitCatalog.Get(hero);
             Units=units.AsReadOnly();
             foreach(var c in OriginalCover)cover.Add((new Vector2(c.x*Width,c.y*Height),c.z*Height,float.PositiveInfinity));
@@ -728,7 +741,7 @@ namespace Buklod.Empire {
                         SpawnResourcePouch(a.Team,t.Position,"gold",12,"siege-cache","Tower Siege Cache",priority:2);
                 }
                 if(a.Kind==BattleTargetKind.Hero&&!t.Temporary&&!t.RevivedMinion&&t.Kind!=BattleTargetKind.Villager&&(IsAuthoritative||!t.PaidMinion&&!t.RecruitedCreature.HasValue))RollDrop(a,t);
-                CheckElimination();
+                CheckElimination(t.Position);
             }
             return true;
         }
@@ -833,7 +846,7 @@ namespace Buklod.Empire {
                 var a=u.State;u.RecallEnds=0;float prior=a.Health;
                 float n=OfflineMatchRules.Damage(damage,false,u.Gear.Contains("armor"))*(1-Mathf.Clamp(a.Buff("guard",Time),0,.4f));
                 a.Health=Mathf.Max(0,a.Health-a.Absorb(n,Time));u.DamageTaken+=prior-a.Health;
-                if(!a.Alive){u.Deaths++;u.KillStreak=0;u.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);u.RecentHeroDamage.Clear();CheckElimination();}
+                if(!a.Alive){u.Deaths++;u.KillStreak=0;u.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);u.RecentHeroDamage.Clear();CheckElimination(u.Position);}
                 if(Finished)return;
             }
         }
@@ -934,6 +947,7 @@ namespace Buklod.Empire {
         }
         private void ApplyRelicEquipment(BattleUnit u,ArenaRelicDefinition item){
             u.RelicSlots[item.Slot]=item;RefreshRelicEquipment(u);
+            if(u==Player)HighestRelicTier=Math.Max(HighestRelicTier,item.Tier);
         }
         private void RefreshRelicEquipment(BattleUnit u){
             var a=u.State;var old=u.RelicStats;var current=new ArenaRelicStats();foreach(var entry in u.RelicSlots.Values)current.Add(entry.Stats);u.RelicStats=current;

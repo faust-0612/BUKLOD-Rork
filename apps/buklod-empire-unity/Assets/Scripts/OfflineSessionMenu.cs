@@ -203,7 +203,7 @@ namespace Buklod.Empire {
                 banner.color=accent;
             }
             var right=Rect("Hero profile",body,new Vector2(.46f,.04f),new Vector2(.99f,.98f));
-            Label("Hero stats",right,new Vector2(0,.78f),Vector2.one,$"ATK {kit.BasicDamage:0}   RANGE {kit.BasicRange:0.#}   SPEED {kit.Speed:0.##}\nPassive: "+kit.Passive.Replace('_',' '),18);
+            Label("Hero stats",right,new Vector2(0,.78f),Vector2.one,$"ATK {kit.BasicDamage:0}   RANGE {kit.BasicRange:0.#}   SPEED {kit.Speed:0.##}\nPassive: "+kit.Passive.Replace('_',' ')+"\n"+kit.PassiveSummary,17);
             for(int i=0;i<3;i++){
                 var spec=kit.Skill((SkillSlot)i);float y=.76f-i*.18f;
                 var row=Rect("Skill "+i,right,new Vector2(0,y-.16f),new Vector2(1,y));
@@ -416,8 +416,8 @@ namespace Buklod.Empire {
                 resultEmblem.GetComponent<Text>().color=accent;
                 var statsPanel=Rect("Actual match statistics",right,new Vector2(0,.33f),new Vector2(1,.77f));
                 resultStats=statsPanel.gameObject.AddComponent<CanvasGroup>();
-                string[] names={"KILLS","DEATHS","ASSISTS","DAMAGE DEALT","DAMAGE TAKEN","MATCH GOLD"};
-                string[] values={p.Kills.ToString(),p.Deaths.ToString(),p.Assists.ToString(),p.DamageDealt.ToString("0"),p.DamageTaken.ToString("0"),p.Gold.ToString()};
+                string[] names={"K / D / A","DAMAGE DEALT","HIGHEST RELIC","WOOD GATHERED","STONE GATHERED","GOLD GATHERED"};
+                string[] values={$"{p.Kills} / {p.Deaths} / {p.Assists}",p.DamageDealt.ToString("0"),b.HighestRelicTier>0?"T"+b.HighestRelicTier:"—",b.GatheredWood.ToString("0"),b.GatheredStone.ToString("0"),b.GatheredGold.ToString("0")};
                 for(int i=0;i<6;i++){
                     float x=(i%3)/3f,y=1-(i/3+1)*.5f;
                     var cell=Rect("Result "+names[i],statsPanel,new Vector2(x+.012f,y+.02f),new Vector2(x+1f/3-.012f,y+.48f));
@@ -429,8 +429,9 @@ namespace Buklod.Empire {
                 string local=stats==null?view.PracticeResultStatus:$"{view.PracticeResultStatus}  •  Mastery {stats.Mastery}  •  {stats.completed} matches";
                 Label("Offline scope",right,new Vector2(0,.16f),new Vector2(1,.32f),local+"\n"+ArenaProgression.TrainingResult(true),17);
                 var actions=Rect("Result navigation",right,Vector2.zero,new Vector2(1,.15f));resultActions=actions.gameObject.AddComponent<CanvasGroup>();
-                ButtonAt("Return to lobby",actions,Vector2.zero,new Vector2(.48f,1),"RETURN TO LOBBY",()=>{showResult=false;page=-1;Rebuild();});
-                ButtonAt("Choose next hero",actions,new Vector2(.52f,0),Vector2.one,"CHOOSE NEXT HERO",()=>{showResult=false;page=0;heroDetail=false;Rebuild();});
+                ButtonAt("Play again",actions,Vector2.zero,new Vector2(.32f,1),"PLAY AGAIN (SAME HERO)",()=>Rematch(b));
+                ButtonAt("Return to lobby",actions,new Vector2(.34f,0),new Vector2(.66f,1),"RETURN TO LOBBY",()=>{showResult=false;page=-1;Rebuild();});
+                ButtonAt("Choose next hero",actions,new Vector2(.68f,0),Vector2.one,"CHOOSE NEXT HERO",()=>{showResult=false;page=0;heroDetail=false;Rebuild();});
                 ApplyResultReveal();return;
             }
             title.color=Color.white;panelBackground.color=Navy;title.rectTransform.localScale=Vector3.one;
@@ -447,7 +448,7 @@ namespace Buklod.Empire {
             if(page==0){
                 if(view.IsEditorReview&&heroDetail){HeroDetails();return;}
                 for(int i=0;i<HeroKitCatalog.All.Count;i++){var kit=HeroKitCatalog.All[i];if(view.IsEditorReview)HeroCard(i,kit);else Cell(i,5,3,(selected==kit.Id?"✓ ":"")+kit.Name+"\n"+kit.RoleProfile.Role,()=>{selected=kit.Id;Rebuild();});}
-                if(view.IsEditorReview){var kit=HeroKitCatalog.Get(selected);summary.text=kit.Name+"  •  "+kit.RoleProfile.Label+"  •  "+kit.Passive.Replace('_',' ')+"  •  "+string.Join(" / ",new[]{kit.Primary.Id,kit.Secondary.Id,kit.Ultimate.Id}.Select(x=>x.Replace('_',' ')));}
+                if(view.IsEditorReview){var kit=HeroKitCatalog.Get(selected);summary.text=kit.Name+"  •  "+kit.RoleProfile.Label+"  •  "+kit.Passive.Replace('_',' ')+": "+kit.PassiveSummary+"  •  "+string.Join(" / ",new[]{kit.Primary.Id,kit.Secondary.Id,kit.Ultimate.Id}.Select(x=>x.Replace('_',' ')));}
                 if(pregame?.Stage==ReviewMatchStage.Hero)return;
                 Cell(13,5,3,"AI: "+difficulty,()=>{difficulty=(ArenaDifficulty)(((int)difficulty+1)%5);Rebuild();});
                 Cell(14,5,3,autoTraining?"AI vs AI":"Play hero",()=>{autoTraining=!autoTraining;Rebuild();});
@@ -637,6 +638,13 @@ namespace Buklod.Empire {
             if(Application.isFocused)Close();
             else {starting=false;shown=true;view.SetPaused(true);Rebuild();}
             panelGroup.alpha=1;starting=false;panelGroup.interactable=true;
+        }
+        private void Rematch(OfflineBattle finished){
+            if(starting||view.Battle!=finished||!finished.Finished)return;
+            selected=finished.Player.State.Kit.Id;seed=finished.MatchSeed;difficulty=finished.Difficulty;
+            autoTraining=finished.AutonomousTraining;
+            try{BeginMatch();}
+            catch(Exception error){Debug.LogException(error);feedback.text="Could not start the rematch.";view.SetPaused(true);}
         }
         private void BeginMatch(bool close=true){
             CovenantLoadout? loadout=enableCovenant?new CovenantLoadout(path,first,second,third):(CovenantLoadout?)null;

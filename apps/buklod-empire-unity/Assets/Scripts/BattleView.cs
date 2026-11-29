@@ -53,7 +53,7 @@ namespace Buklod.Empire {
                 if(value&&visual.weaponTrail)visual.weaponTrail.SetVisible(false);
             }
             foreach(var row in dying)if(row.visual.animator)row.visual.animator.speed=value?0f:1f;
-            if(value){foreach(var visual in active.Values)ClearFlash(visual);shakeUntil=0;if(aimGuide)aimGuide.enabled=false;if(effects)effects.Clear();if(projectiles)projectiles.Clear();if(combatOverlay)combatOverlay.ResetOverlay();if(skillAudio)skillAudio.Clear();if(reviewFoley)reviewFoley.SuspendBattleAudio();if(reviewDialogue)reviewDialogue.Stop();}
+            if(value){finisherUntil=0;foreach(var visual in active.Values)ClearFlash(visual);shakeUntil=0;if(aimGuide)aimGuide.enabled=false;if(effects)effects.Clear();if(projectiles)projectiles.Clear();if(combatOverlay)combatOverlay.ResetOverlay();if(skillAudio)skillAudio.Clear();if(reviewFoley)reviewFoley.SuspendBattleAudio();if(reviewDialogue)reviewDialogue.Stop();}
         }
         public const string OfflineTestApplicationId="org.mzbministry.buklod.empire.review";
         [SerializeField, HideInInspector] private bool editorReviewOnly;
@@ -81,7 +81,9 @@ namespace Buklod.Empire {
         private BattleEffects effects;
         ReviewProjectileEffects projectiles;
         ReviewCombatOverlay combatOverlay;
-        private float coreCollapseUntil,shakeUntil;
+        private float coreCollapseUntil,shakeUntil,finisherUntil;
+        private OfflineBattle finisherMatch;
+        private Vector3 finisherOrigin;
         private Vector3 appliedShake;
         private LineRenderer aimGuide;
         private const int AimSegments=24;
@@ -94,7 +96,7 @@ namespace Buklod.Empire {
             public readonly MaterialPropertyBlock Before=new MaterialPropertyBlock();
         }
         internal static bool IsHeavyImpact(bool critical,float healthFraction)=>critical||healthFraction>=.2f;
-        internal bool ShowingCoreCollapse=>ReviewOnly&&!Paused&&Application.isFocused&&Time.unscaledTime<coreCollapseUntil;
+        internal bool ShowingCoreCollapse=>ReviewOnly&&!Paused&&Application.isFocused&&Time.unscaledTime<Mathf.Max(coreCollapseUntil,finisherUntil);
         private ReviewContactShadows reviewShadows;
         private SkillAudio skillAudio;
         private readonly Dictionary<int,Visual> active=new Dictionary<int,Visual>();
@@ -179,8 +181,8 @@ namespace Buklod.Empire {
             if(Battle==null){if(ReviewOnly)SetPaused(true);else StartMatch(selectedHero);}
             if(!GetComponent<OfflineSessionMenu>())gameObject.AddComponent<OfflineSessionMenu>();
         }
-        private void OnApplicationPause(bool paused){if(paused&&Battle!=null&&!Battle.Finished)SetPaused(true);}
-        private void OnApplicationFocus(bool focused){if(!focused&&Battle!=null&&!Battle.Finished)SetPaused(true);}
+        private void OnApplicationPause(bool paused){if(paused&&Battle!=null&&(!Battle.Finished||ShowingCoreCollapse||finisherUntil>0))SetPaused(true);}
+        private void OnApplicationFocus(bool focused){if(!focused&&Battle!=null&&(!Battle.Finished||finisherUntil>0))SetPaused(true);}
         private Vector2 ToWorld(Vector2 screen){
             Vector3 right=battleCamera.transform.right,forward=battleCamera.transform.forward;
             var r=new Vector2(right.x,right.z).normalized;var f=new Vector2(forward.x,forward.z).normalized;
@@ -195,7 +197,20 @@ namespace Buklod.Empire {
             ControlFeedbackButton=button;ControlFeedbackAccepted=ok&&!Battle.HasPendingPlayerAttack;ControlFeedbackUntil=Battle.HasPendingPlayerAttack?0:Time.unscaledTime+.28f;
             return ok;
         }
-        private void Update(){if(Battle==null||Paused)return;Battle.Advance(Time.deltaTime,ToWorld(input.Joystick));SavePracticeResult();SaveBotLearning();Sync(false);if(fieldVisuals)fieldVisuals.Refresh();}
+        private void Update(){if(Battle==null||Paused)return;Battle.Advance(Time.deltaTime,ToWorld(input.Joystick));SavePracticeResult();SaveBotLearning();Sync(false);UpdateFinisher();if(fieldVisuals)fieldVisuals.Refresh();}
+        void UpdateFinisher(){
+            if(!ReviewOnly||!Battle.Finished)return;
+            if(finisherMatch!=Battle){
+                finisherMatch=Battle;
+                if(Battle.LastEliminationPosition.HasValue&&Application.isFocused){
+                    finisherOrigin=battleCamera.transform.position-appliedShake;
+                    finisherUntil=Time.unscaledTime+1.1f;
+                }
+            }
+            float speed=Time.unscaledTime<finisherUntil?.45f:1f;
+            foreach(var visual in active.Values)if(visual.animator)visual.animator.speed=speed;
+            foreach(var row in dying)if(row.visual.animator)row.visual.animator.speed=speed;
+        }
         void SaveBotLearning(){
             if(privateCandidatePractice||Battle==null||!Battle.TryCollectBotLearning(out var profile))return;
             try{OfflineBotLearningStore.Save(selectedHero,Battle.Difficulty,profile);}
@@ -600,6 +615,13 @@ namespace Buklod.Empire {
             battleCamera.transform.position-=appliedShake;
             appliedShake=Vector3.zero;
             var at=Ground(Battle.Player.Position);
+            if(!immediate&&!Paused&&Time.unscaledTime<finisherUntil&&Battle.LastEliminationPosition.HasValue){
+                float height=cameraHeight*ArenaControlSettings.Zoom;
+                var offset=StylizedBenchmark?StylizedArenaPresentation.CameraOffset:new Vector3(0,height,-height*.72f);
+                float blend=Mathf.SmoothStep(0,1,1-(finisherUntil-Time.unscaledTime)/1.1f);
+                battleCamera.transform.position=Vector3.Lerp(finisherOrigin,Ground(Battle.LastEliminationPosition.Value)+offset,blend);
+                return;
+            }
             if(StylizedBenchmark){
                 var cameraTransform=battleCamera.transform;
                 battleCamera.orthographicSize=StylizedArenaPresentation.OrthographicSize*ArenaControlSettings.Zoom;
