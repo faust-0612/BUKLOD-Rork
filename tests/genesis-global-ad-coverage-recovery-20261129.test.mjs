@@ -119,3 +119,15 @@ test('new passive inventory is explicit, Android-only, and outside active lesson
  assert.match(read('src/components/BuklodDirectoryAd.android.tsx'),/placement="content" placementId=\{placementId\} compact format="adaptive" requireViewport showLabel/);
  assert.match(read('src/components/BuklodDirectoryAd.tsx'),/return null/);
 });
+
+test('coverage telemetry has separate v2 contract, fixed inventory and bounded queue',()=>{
+ const c=read('src/lib/buklodAdCoverageTelemetry.ts'), sql=read('scripts/sql/buklod-ad-coverage-v2-candidate.sql');
+ assert.match(c,/record_buklod_ad_coverage_v2/);
+ assert.doesNotMatch(c,/record_buklod_ad_operational_events_v1/);
+ assert.match(c,/MAX_PENDING = 60/); assert.match(c,/BATCH_SIZE = 20/);
+ assert.match(c,/seen.current.has\(outcome\)/); assert.match(c,/buklodAdsTestMode/);
+ assert.match(sql,/auth.uid\(\)/); assert.match(sql,/on conflict\(event_key\) do nothing/);
+ assert.match(sql,/revoke all on function public.record_buklod_ad_coverage_v2\(jsonb\) from public, anon/);
+ assert.match(sql,/enable row level security/);
+ for(const path of ['src/components/BuklodAdMobBanner.tsx','src/components/BuklodCommunityInlineAd.android.tsx']) assert.match(read(path),/useBuklodAdCoverage\(\{/);
+});

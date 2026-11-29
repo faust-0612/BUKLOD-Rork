@@ -1,3 +1,4 @@
+import { useBuklodAdCoverage } from '@/lib/buklodAdCoverageTelemetry';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AppState,
@@ -269,6 +270,9 @@ export default function BuklodCommunityInlineAd({
   canStartNativeRef.current = canPrefetchNative;
 
   const requestKey = slotId || 'community-wall-inline';
+  useBuklodAdCoverage({ active, focused: screenFocused, placementId, routeSafe, ready,
+    consent: canRequestAds, online: adNetworkAvailable, hasUnit: !!(nativeUnitId || bannerUnitId),
+    visible: canShowNativeCreative, coolingDown: !nativeRequestStarted.current && !bannerRequestStarted.current && getBuklodPassiveAdRequestWaitMs(placementId, requestKey) > 0 });
   const adWidth = Math.max(280, Math.floor(width - 32));
   // A Banner unit can also supply a genuine 300x250 rich-media/video creative.
   // Keep Wall fallback small, but use a post-sized rectangle for new Home,
