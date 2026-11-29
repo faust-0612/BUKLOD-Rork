@@ -171,3 +171,7 @@ Owner run stopped at `Missing actual V3 weights`. The V3 preview builder copies 
 ## Authored equipment evolution visibility — DEV only
 
 Owner local output verified 78/78 fitted mounts appended to 13 GLBs at 7a48bb4. Existing ReviewEquipmentVisual overlaid base and advanced tiers and scaled fitted meshes, which risks duplicate geometry and clipping. Added authored-only exclusive tier replacement, no fit scaling, explicit two-handed shield suppression and exact original-prop visibility mapping/validation for runtime and selection previews. Legacy generated trim behavior and equipment statistics remain unchanged. Base armor source and remaining role-specific gear binaries still missing from native roster; local Unity compile/runtime verification pending. No production change.
+
+## Distinct base armor integration — DEV only
+
+Owner supplied shoulder_pads.glb and shoulder_pads.zip after verified 78/78 V3 outfit assembly. Aelcrit source page confirms CC BY 4.0 and 792 triangles. Chat binary access failed; new local assembly verifies actual downloaded GLB structure and published triangle count, records source/archive hashes and attribution, extracts an unambiguous bilateral pair or reflects a connected unilateral pad, fits against actual V3 advanced shoulder envelopes with bounded scaling, and appends 26 rigid mounts while preserving all prior GLB buffers, animation records and exact LOD files. No fitting rerun or native manifest. Local execution and visual approval pending; weapons, shields, jewels and final roster remain open.
