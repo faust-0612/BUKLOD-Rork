@@ -109,3 +109,13 @@ test('Android reading banner uses existing safety/viewport gate rather than pree
  assert.match(read('src/components/BuklodAdMobBanner.tsx'),/isBuklodPassiveAdAllowed/);
 });
 test('production release gate includes coverage regression',()=>assert.ok(read('tests/production-ota-ads-regression.test.mjs').includes('tests/genesis-global-ad-coverage-recovery-20261129.test.mjs')));
+
+test('new passive inventory is explicit, Android-only, and outside active lesson/assessment/admin flows',()=>{
+ const cases=[["src/app/learn/index.tsx","learning_directory_banner"],["src/app/faith/abc/index.tsx","abaka_directory_banner"],["src/components/kabihasnang-ligaw/KlDynamicLibrary.tsx","kl_chapter_directory_banner"],["src/app/season2/special-events.tsx","special_events_directory_banner"],["src/app/academy/index.tsx","academy_pathways_banner"]];
+ for(const [path,id] of cases) assert.equal(read(path).split('placementId="'+id+'"').length-1,1,path);
+ assert.match(read('src/app/faith/abc/index.tsx'),/!isAdmin&&!query \? <BuklodDirectoryAd/);
+ assert.match(read('src/components/kabihasnang-ligaw/KlDynamicLibrary.tsx'),/!isAdmin \? <BuklodDirectoryAd/);
+ assert.match(read('src/app/academy/index.tsx'),/!busy&&!error&&summary\?\.enabled&&!activeAward \? <BuklodDirectoryAd/);
+ assert.match(read('src/components/BuklodDirectoryAd.android.tsx'),/placement="content" placementId=\{placementId\} compact format="adaptive" requireViewport showLabel/);
+ assert.match(read('src/components/BuklodDirectoryAd.tsx'),/return null/);
+});

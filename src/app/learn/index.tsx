@@ -1,3 +1,4 @@
+import BuklodDirectoryAd from '@/components/BuklodDirectoryAd';
 /** Minimal safe landing for existing /learn links (which previously had no index).
  * Reuses established learning, education and stories routes without minting
  * rewards, copying student records or fabricating a public course catalog.
@@ -51,6 +52,7 @@ export default function LearningGrove() {
    <Text style={styles.eyebrow}>BUKLOD · LEARNING GROVE</Text>
    <Text style={styles.title}>Explore, learn and grow.</Text>
    <Text style={styles.intro}>Isang pintuan para sa pag-aaral, stories at iyong development. Ang access, lessons at completion ay pinangangasiwaan pa rin sa umiiral na learning services.</Text>
+   <BuklodDirectoryAd placementId="learning_directory_banner" />
    <View style={styles.section}>
     {DESTINATIONS.filter(item=>!('faithOnly' in item && item.faithOnly)||showFaith).map(item=>(
       <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Open '+item.label}

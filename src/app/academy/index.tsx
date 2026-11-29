@@ -1,3 +1,4 @@
+import BuklodDirectoryAd from '@/components/BuklodDirectoryAd';
 import {useAuth} from '@/providers/AuthProvider';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
@@ -113,6 +114,7 @@ function AccountScopedAcademyScreen(){
     <Text style={{fontSize:11,color:'#607565',marginTop:3}}>Use Scripture to write original papers. Verified research contributes UC without adding lessons.</Text>
    </Pressable>
    <Text style={s.section}>Academic completion pathways</Text>
+   {!busy&&!error&&summary?.enabled&&!activeAward ? <BuklodDirectoryAd placementId="academy_pathways_banner" /> : null}
    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
     {TIERS.map(t=><Pressable key={t} accessibilityRole="button" onPress={()=>setSelected(t)} style={[s.pill,t===selected&&s.selected]}>
      <Text style={[s.pillText,t===selected&&s.selectedText]}>{TIER_NAMES[t]}</Text>
