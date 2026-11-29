@@ -7,6 +7,8 @@ cd "$(git rev-parse --show-toplevel)"
 export RC="${1:?Exact committed candidate required}"
 test "$(git rev-parse HEAD)" = "$RC"
 git diff --quiet && git diff --cached --quiet || exit 2
+git merge-base --is-ancestor 35ec264015e36b108027655663b9e335af56089d "$RC"
+python3 scripts/genesis-living-world-promote.py --verify --require-complete
 source scripts/genesis-206-modern-staging-env.sh
 export ROOT="$HOME/buklod-release/genesis-206"
 mkdir -p "$ROOT"

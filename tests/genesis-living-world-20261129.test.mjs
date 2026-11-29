@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {livingBudget,validActor,sampleActor,sampleWorld} from '../src/features/season2/genesis/genesisLivingWorld.mjs';
 const actor={"id":"light-a","assetId":"kenney-flare-01","offsetMs":0,"size":34,"opacity":0.38,"path":[{"x":0.16,"y":0.34,"ms":3500},{"x":0.64,"y":0.22,"ms":4800},{"x":0.83,"y":0.66,"ms":4300}],"clip":{"columns":4,"rows":2,"frames":8,"fps":8},"mirrorX":true};
@@ -54,4 +55,19 @@ test('approved atlas direction and action selection uses actual clip ID rather t
  assert.equal(sampleActor(actor,1500).assetId,'walk-r');
  assert.equal(sampleActor(actor,500).frame,4);
  assert.equal(sampleActor(actor,500).flip,false);
+});
+
+test('offline Kingdom music preserves explicit activation and priority; pinned real recordings',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url));
+ const source=read('src/features/season2/genesis/GenesisKingdomSoundtrack.tsx').toString();
+ for(const token of ['useState(false)','subscribeBuklodAudioFocus','subscribeBuklodPttVoiceActivity','isBuklodGameSoundEnabled','mixWithOthers','current?.remove()','setEnabled(false)']) assert.ok(source.includes(token),token);
+ assert.doesNotMatch(source,/requestBuklodAudioFocus|setIsAudioActiveAsync|https?:|supabase/);
+ assert.ok(read('src/app/genesis-kingdom.tsx').toString().includes('<GenesisKingdomSoundtrack key={realm} realm={realm}/>'));
+ const manifest=JSON.parse(read('assets/sounds/kingdom-premium/manifest.json'));
+ for(const name of ['kingdom-theme.ogg','kingdom-village.ogg']){
+  const b=read('assets/sounds/kingdom-premium/'+name);
+  assert.equal(b.subarray(0,4).toString(),'OggS');
+  assert.equal(b.length,manifest[name].bytes);
+  assert.equal(createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),manifest[name].sha);
+ }
 });

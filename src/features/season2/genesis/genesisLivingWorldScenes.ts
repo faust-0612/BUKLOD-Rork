@@ -4,7 +4,7 @@ export type LivingScene='ambient'|'kingdom'|'village';
 export const WORLD_SOURCES=Object.fromEntries(APPROVED_WORLD_ATLASES.map(a=>[a.id,a.source]));
 const roles=['hero','villager','farmer','builder','guard','animal'];
 const paths:Record<string,LivingActor['path']>={
- villager:[{x:.31,y:.43,ms:2800},{x:.36,y:.47,ms:1600,action:'idle',direction:'right'},{x:.36,y:.47,ms:2800}],
+ villager:[{x:.31,y:.43,ms:2800},{x:.36,y:.47,ms:1600,action:'work',direction:'right'},{x:.36,y:.47,ms:2800}],
  farmer:[{x:.44,y:.39,ms:2100},{x:.47,y:.40,ms:2700,action:'harvest',direction:'right'},{x:.47,y:.40,ms:2100}],
  builder:[{x:.43,y:.64,ms:2500},{x:.49,y:.61,ms:3200,action:'build',direction:'right'},{x:.49,y:.61,ms:2500,action:'carry'}],
  guard:[{x:.64,y:.82,ms:3200},{x:.77,y:.73,ms:3200}],
@@ -29,10 +29,13 @@ export function buildVillageActors(variant:number):LivingActor[]{
   const group=byRole.get(a.role)??new Map<string,ApprovedWorldAtlas[]>();
   const list=group.get(a.actorId)??[];list.push(a);group.set(a.actorId,list);byRole.set(a.role,group);
  }
- return roles.map((role,index)=>{
+ const page=Number.isFinite(variant)?Math.max(0,Math.floor(variant)):0;
+ const others=roles.slice(1),shift=page%others.length;
+ const order=['hero',...others.slice(shift),...others.slice(0,shift)];
+ return order.map((role,index)=>{
   const group=byRole.get(role);if(!group?.size)return null;
   const choices=[...group.keys()].sort();
-  const i=((Math.floor(variant)%choices.length)+choices.length)%choices.length;
+  const i=((page%choices.length)+choices.length)%choices.length;
   return assemble(group.get(choices[i])??[],index);
  }).filter((a):a is LivingActor=>a!==null);
 }

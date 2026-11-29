@@ -13,6 +13,7 @@ HEAD_SHA="$(git rev-parse HEAD)"
 git diff --quiet && git diff --cached --quiet || { echo 'Tracked changes; abort.' >&2; exit 2; }
 git merge-base --is-ancestor "$SOURCE" "$HEAD_SHA"
 test "$HEAD_SHA" = "$EXPECTED"
+python3 scripts/genesis-living-world-promote.py --verify --require-complete
 git merge-base --is-ancestor "$APK" "$SOURCE"
 test -z "$(git diff --name-only "$APK" "$HEAD_SHA" -- modules plugins android ios native-genesis app.config.js eas.json package.json package-lock.json)"
 test -z "$(git diff --name-only "$RECOVERY" "$HEAD_SHA" -- godot assets/season2/genesis/ota src/features/season2/genesis/godotPackManifest.generated.ts scripts/build-empire-godot-pack.mjs scripts/genesis-prepare-godot-ota-pack.mjs)"
@@ -47,7 +48,6 @@ run_check() {
   local name="$1"; shift
   if "$@"; then echo "QA_PASS=$name"; else local rc=$?; echo "QA_FAIL=$name exit=$rc" >&2; failures+=("$name:$rc"); fi
 }
-run_check living-world-rendered-assets python3 scripts/genesis-living-world-promote.py --verify --require-complete
 run_check living-world-atlas-preflight python3 tests/test_genesis_living_world_atlas.py
 run_check cumulative bash scripts/local-genesis-206-cumulative-runtime-qa.sh "$HEAD_SHA"
 run_check modern node --experimental-strip-types --test \

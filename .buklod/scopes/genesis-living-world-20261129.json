@@ -1,6 +1,6 @@
 {
   "contractVersion": 2,
-  "objective": "Living-world presentation foundation only; retain retired MAIN game routes and existing release holds",
+  "objective": "Genesis preview-only Kingdom visual door and living-world runtime; exact licensed atlas promotion; preserve retired games and backend holds",
   "baseRef": "128f35ff0a6398fd2074fed21c7c0c239bd05539",
   "productionBaselineEvidence": "Staging server receipt 35ec264; signed native source f1bca831; native trees and config exact matches",
   "chosenApproach": "bounded local atlas and waypoint sampling; existing licensed environmental texture; no new native dependencies",
@@ -15,7 +15,9 @@
     "PTT and call ownership",
     "preview-only season authority",
     "no game route reactivation",
-    "no reward or backend mutation"
+    "no reward or backend mutation",
+    "Existing bottom navigation and gameplay retirement",
+    "User-initiated audio only; no microphone ownership change"
   ],
   "riskAreas": [
     "dashboard frame time",
@@ -34,7 +36,23 @@
     "src/features/season2/genesis/genesisLivingWorld.mjs",
     "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
     "scripts/local-genesis-206-cumulative-runtime-qa.sh",
-    "tests/genesis-living-world-20261129.test.mjs"
+    "tests/genesis-living-world-20261129.test.mjs",
+    "src/features/season2/genesis/genesisLivingWorldScenes.ts",
+    "src/app/genesis-kingdom.tsx",
+    "scripts/genesis-living-world-promote.py",
+    "scripts/prepare-genesis-206-living-world-staging-20261129.sh",
+    "scripts/publish-genesis-206-living-world-staging-20261129.sh",
+    "docs/genesis-living-world-promotion-and-ota.md",
+    "src/app/(tabs)/hub.tsx",
+    "src/app/_layout.tsx",
+    "src/features/season2/genesis/GenesisKingdomSoundtrack.tsx",
+    "src/features/season2/genesis/genesisLivingWorldAtlas.generated.ts",
+    "assets/season2/genesis/living-world/registry.json",
+    "scripts/genesis-living-world-atlas.py",
+    "tests/test_genesis_living_world_atlas.py",
+    "scripts/local-genesis-living-world-source-qa.sh",
+    "docs/genesis-living-world-atlas-pipeline.md",
+    "docs/genesis-living-world-kingdom-20261129.md"
   ],
   "regressionTests": [
     "tests/genesis-living-world-20261129.test.mjs",
@@ -45,15 +63,18 @@
     "source and native exact parity",
     "real asset hash and attribution checks",
     "TypeScript and actual Android frame-time/ad/navigation/audio regression",
-    "hero atlas acquisition and visual acceptance before full feature claim"
+    "hero atlas acquisition and visual acceptance before full feature claim",
+    "Full approved sprite registry and actual motion visual acceptance",
+    "Soundtrack opt-in, foreground and competing media checks"
   ],
   "lockedFeatureChanges": [
     {
       "id": "app-runtime",
       "reason": "new presentation-only scene clock",
       "preservedBehaviors": [
-        "No native configuration/dependencies change",
-        "No routes or database changes"
+        "No native configuration or dependency change",
+        "No database changes",
+        "Existing game and map routes still retired; isolated visual-only route"
       ],
       "tests": [
         "tests/genesis-living-world-20261129.test.mjs",
@@ -64,7 +85,8 @@
       "id": "navigation-auth",
       "reason": "decorative pointerEvents none on existing dashboards",
       "preservedBehaviors": [
-        "No route changes",
+        "Existing navigation routes unchanged",
+        "Dedicated Genesis visual-only door",
         "No account or scope authorization changes"
       ],
       "tests": [

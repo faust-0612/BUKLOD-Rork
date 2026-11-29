@@ -154,7 +154,7 @@ def promote(candidates, approval_path, root):
                 rgba.save(out,"WEBP",lossless=True,method=6,exact=True)
                 with Image.open(out) as encoded:
                     restored=encoded.convert("RGBA")
-                    require(restored.size==rgba.size and ImageChops.difference(rgba,restored).getbbox(alpha_only=False) is None,"Lossless RGBA mismatch")
+                    require(restored.size==rgba.size and all(channel==(0,0) for channel in ImageChops.difference(rgba,restored).getextrema()),"Lossless RGBA mismatch")
             b["sha256"]=digest(out);b["sizeBytes"]=out.stat().st_size
             require(b["sizeBytes"]<=256*1024 and b["sha256"] not in seen,"Atlas duplicate or exceeds budget")
             seen.add(b["sha256"]);result.append(b)

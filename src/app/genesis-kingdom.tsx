@@ -5,6 +5,7 @@ import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
 import {isGenesisPreviewBuild,GENESIS_PALETTE} from '@/features/season2/genesis/genesisContract';
 import {getGenesisDeviceQuality} from '@/features/season2/genesis/genesisDeviceQuality';
+import GenesisKingdomSoundtrack from '@/features/season2/genesis/GenesisKingdomSoundtrack';
 import GenesisLivingWorldLayer from '@/features/season2/genesis/GenesisLivingWorldLayer';
 import {getVillageHeroCount} from '@/features/season2/genesis/genesisLivingWorldScenes';
 import {APPROVED_WORLD_ATLASES} from '@/features/season2/genesis/genesisLivingWorldAtlas.generated';
@@ -60,6 +61,7 @@ function KingdomExperience(){
      <Text style={styles.choiceText}>Decorative motion</Text>
      <MaterialCommunityIcons name={motion?'toggle-switch':'toggle-switch-off-outline'} size={35} color={motion?GENESIS_PALETTE.teal:GENESIS_PALETTE.gold}/>
    </Pressable>
+   <GenesisKingdomSoundtrack key={realm} realm={realm}/>
    <Text style={styles.sub}>An offline visual experience. No combat, construction transactions or point rewards. Full gameplay remains separate.</Text>
    {credits.map(credit=><View key={credit.author+'|'+credit.sourceUrl}>
     <Text style={styles.credit}>{credit.author} · Rendered and optimized from original model.</Text>
