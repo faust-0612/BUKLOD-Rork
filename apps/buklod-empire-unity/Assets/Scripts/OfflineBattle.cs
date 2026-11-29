@@ -621,7 +621,7 @@ namespace Buklod.Empire {
                 foreach(var tower in ActiveTowers(t.Team))if(Dist(tower,t)<=10&&Dist(tower,a)<=10){tower.AggressorId=a.Id;tower.AggroUntil=Time+3;}
             }
             if(t.Villager!=null){t.Villager.Damage(actual);target.Health=t.Villager.Health;
-                if(!target.Alive){t.ClearCargo();t.WorkerOrder=VillageWorkerOrder.Gather;t.Construction=null;}
+                if(!target.Alive){if(!IsAuthoritative)DropWorkerCargo(a,t);t.ClearCargo();t.WorkerOrder=VillageWorkerOrder.Gather;t.Construction=null;}
             }
             else target.Health=Mathf.Max(0,target.Health-actual);
             if(!IsAuthoritative&&actor.Kit!=null&&n>0&&basic&&actor.Kit.BasicRange>=8f&&IsPositionVisibleTo(Player.Team,a.Position)&&IsPositionVisibleTo(Player.Team,t.Position))
@@ -640,7 +640,8 @@ namespace Buklod.Empire {
             if(actor.Kit?.Id=="jawo"&&n>0&&Time-a.RhythmAt>=.39f){a.RhythmStacks=Time-a.RhythmAt>4?1:Math.Min(5,a.RhythmStacks+1);a.RhythmAt=Time;}
             if(target.Kit?.Id=="trudice"&&hpDamage>0)actor.Health=Mathf.Max(1,actor.Health-hpDamage*Mathf.Clamp(target.Buff("reflect",Time),0,.3f));
             if(!target.Alive){
-                if(a.Kind==BattleTargetKind.Hero&&t.Kind!=BattleTargetKind.Villager&&!t.RevivedMinion){int beforeGold=a.Gold;float xp=t.Kind==BattleTargetKind.Hero?90:t.Kind==BattleTargetKind.Structure?65:16;a.Gold=Mathf.Min(9999,a.Gold+(t.Kind==BattleTargetKind.Hero?OfflineMatchRules.KillGold(t.ConsecutiveDeaths,t.KillStreak):t.Kind==BattleTargetKind.Structure?45:22));GainXp(a,xp);a.EarnedFeedbackSequence++;PlayerReceipt(a,t.Kind==BattleTargetKind.Hero?"HERO DEFEATED":t.Kind==BattleTargetKind.Structure?"STRUCTURE DEFEATED":"MINION DEFEATED",a.Gold-beforeGold,xp);}
+                if(!IsAuthoritative&&t.Kind==BattleTargetKind.Minion&&!t.RevivedMinion&&!t.Temporary)RewardUnitDefeat(a,t);
+                else if(a.Kind==BattleTargetKind.Hero&&t.Kind!=BattleTargetKind.Villager&&!t.RevivedMinion){int beforeGold=a.Gold;float xp=t.Kind==BattleTargetKind.Hero?90:t.Kind==BattleTargetKind.Structure?65:16;a.Gold=Mathf.Min(9999,a.Gold+(t.Kind==BattleTargetKind.Hero?OfflineMatchRules.KillGold(t.ConsecutiveDeaths,t.KillStreak):t.Kind==BattleTargetKind.Structure?45:22));GainXp(a,xp);a.EarnedFeedbackSequence++;PlayerReceipt(a,t.Kind==BattleTargetKind.Hero?"HERO DEFEATED":t.Kind==BattleTargetKind.Structure?"STRUCTURE DEFEATED":"MINION DEFEATED",a.Gold-beforeGold,xp);}
                 if(t.Kind==BattleTargetKind.Hero){
                     t.Deaths++;t.ConsecutiveDeaths++;t.KillStreak=0;t.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);
                     if(a.Kind==BattleTargetKind.Hero){a.Kills++;a.KillStreak++;a.ConsecutiveDeaths=0;}
@@ -659,10 +660,39 @@ namespace Buklod.Empire {
                     villages[(int)a.Team]?.EnemyDefeated(t.Kind==BattleTargetKind.Structure);
                 if(t.Core)waves.CoreDestroyed(t.Team);
                 else if(t.Kind==BattleTargetKind.Structure&&!t.Temporary&&!t.IsVillageBuilding)waves.TowerDestroyed(t.Team);
-                if(a.Kind==BattleTargetKind.Hero&&!t.Temporary&&!t.RevivedMinion&&t.Kind!=BattleTargetKind.Villager)RollDrop(a,t);
+                if(a.Kind==BattleTargetKind.Hero&&!t.Temporary&&!t.RevivedMinion&&t.Kind!=BattleTargetKind.Villager&&(IsAuthoritative||!t.PaidMinion&&!t.RecruitedCreature.HasValue))RollDrop(a,t);
                 CheckElimination();
             }
             return true;
+        }
+        private void RewardUnitDefeat(BattleUnit attacker,BattleUnit defeated){
+            bool creature=defeated.RecruitedCreature.HasValue;
+            bool soldier=defeated.PaidMinion&&!creature;
+            var recipient=attacker.Kind==BattleTargetKind.Hero?attacker:units
+                .Where(u=>u.Team==attacker.Team&&u.Kind==BattleTargetKind.Hero&&u.State.Alive&&Dist(u,defeated)<=12)
+                .OrderBy(u=>Dist(u,defeated)).ThenBy(u=>u.Id).FirstOrDefault();
+            if(soldier)SpawnResourcePouch(attacker.Team,defeated.Position,"gold",6,"soldier-pouch","Soldier Supply Pouch");
+            if(recipient==null)return;
+            int gold=soldier?0:creature?8:attacker==recipient?22:10;
+            int xp=soldier||creature?20:16;
+            int before=recipient.Gold;
+            recipient.Gold=Mathf.Min(9999,before+gold);
+            GainXp(recipient,xp);
+            recipient.EarnedFeedbackSequence++;
+            PlayerReceipt(recipient,soldier?"SOLDIER DEFEATED":creature?"SUMMON DEFEATED":"MINION DEFEATED",recipient.Gold-before,xp);
+        }
+        private void DropWorkerCargo(BattleUnit attacker,BattleUnit worker){
+            // Select the largest eligible cargo stack. Food and crystal stay out of raid rewards.
+            string resource="wood";double cargo=worker.CargoWood;
+            if(worker.CargoGold>cargo){resource="gold";cargo=worker.CargoGold;}
+            if(worker.CargoStone>cargo){resource="stone";cargo=worker.CargoStone;}
+            int amount=(int)Math.Floor(cargo*.3+1e-6);
+            if(amount>0)SpawnResourcePouch(attacker.Team,worker.Position,resource,amount,"worker-cargo","Dropped Villager Cargo");
+        }
+        private void SpawnResourcePouch(ArenaTeam team,Vector2 position,string resource,int amount,string id,string name){
+            if(drops.Count>=ArenaPickupCatalog.Limit||drops.Count+relicDrops.Count>=36)return;
+            var item=new ArenaPickupDefinition(id,name,resource,null,1,1,amount,0);
+            drops.Add(new ArenaFieldDrop(++nextDropId,item,position,team,Time));
         }
         private void RollDrop(BattleUnit killer,BattleUnit target){
             string source=target.Kind==BattleTargetKind.Hero?"hero":target.Kind==BattleTargetKind.Structure?"tower":"unit";

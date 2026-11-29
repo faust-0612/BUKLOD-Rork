@@ -106,3 +106,16 @@ Victory still requires zero living opposing faction units. Match terminal state 
 
 ### Subsequent cumulative graphics reconciliation
 Integrated the newer visual branch's cinematic skills, wildlife generation, world fragments and tests without reverting hybrid gameplay. The isolated offline editor review now imports the nine creature and five resource candidate prefabs via the original hash-verifying importer and maps them to exact simulation enums; no review assets are approved for production. Camp and loot presentation uses team positional vision rather than player proximity alone; removal effects use the last displayed position. Android guard additionally requires the exact Genesis Rift scene, production catalog dependency, baked NavMesh and URP, and rejects generated review dependencies directly on the catalog. Actual Unity import, full-match gameplay, production art acceptance and APK compilation remain unverified.
+
+## Offline Arena unit defeat and field pickups — 2026-11-29
+
+The player controls the hero. Villagers automatically work, gather, carry and deliver resources and gain job progression. Regular lane minions deploy in automatic waves and scale with match progression. Construction, upgrades, soldier production and monster summoning are player decisions. Buildings require resources and a valid site on the map. Trained troops deploy from their production site and summoned creatures at a valid summon location. Suggested builds may show availability and cost. Player confirmation is required to spend on construction. Neutral camps, resource sites and siege objectives remain potential pickup sources. Gear and summon drops retain their item identity.
+
+| Defeated unit | Enemy reward | Battlefield cost |
+| --- | --- | --- |
+| Regular minion | Match gold and XP, with bonus gold on a hero last hit | The owner's lane wave loses a unit |
+| Trained soldier | Match XP and a small gold supply pouch at the unit's position | Another unit costs resources and training time |
+| Villager | A portion of carried wood, gold or stone at the worker's position. Empty workers give no pickup. | Undelivered cargo is lost and production is interrupted |
+| Summoned or recruited monster | Small match gold and XP | The owner loses the creature and needs another recruitment or summon opportunity |
+
+Initial offline tuning: regular minion 16 XP and 22 last-hit gold (10 gold for the nearest living allied hero within 12 map units on a non-hero kill). Soldier 20 XP and 6 village gold in a pouch. Creature 20 XP and 8 hero gold. An empty villager yields nothing. Loaded villagers drop 30% rounded down of their largest eligible stack (wood, gold or stone), e.g. 10 wood yields 3. Existing pickup distance, expiry, team lock and ground limits apply. Pouches credit the collecting hero's village wallet. Existing paid and recruited-unit lifecycle rules continue to govern replacement. Revived units grant no repeat reward. Rewards are match-only. Confirm amounts, visibility, replacement timing and pickup interaction in an offline Android match before release.

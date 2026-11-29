@@ -3,6 +3,32 @@ using NUnit.Framework;
 using UnityEngine;
 namespace Buklod.Empire.Tests {
     public sealed class OfflineBattleTests {
+        [Test] public void VillagerCargoDeathSpawnsOneCollectiblePouch(){
+            var battle=new OfflineBattle("phan");
+            var worker=battle.Units.First(u=>u.Team!=battle.Player.Team&&u.Villager!=null);
+            battle.Player.Position=worker.Position;
+            worker.AddCargo(VillageResourceKind.Wood,10);
+            for(int i=0;i<10&&worker.State.Alive;i++)Assert.True(battle.Hit(battle.Player.State,worker.State,300));
+            Assert.False(worker.State.Alive);
+            Assert.AreEqual(0,worker.Cargo);
+            Assert.False(battle.Hit(battle.Player.State,worker.State,300));
+            var pouch=battle.Drops.Single();
+            Assert.AreEqual("wood",pouch.Item.Effect);
+            Assert.AreEqual(3,pouch.Item.Value);
+            Assert.AreEqual(battle.Player.Team,pouch.Team);
+            var village=battle.GetVillage(battle.Player.Team);
+            var before=village.Wood;
+            Assert.True(battle.CollectPlayerPickup(pouch.Id));
+            Assert.AreEqual(before+3,village.Wood);
+            Assert.False(battle.CollectPlayerPickup(pouch.Id));
+        }
+        [Test] public void EmptyVillagerHasNoDeathDrop(){
+            var battle=new OfflineBattle("phan");
+            var worker=battle.Units.First(u=>u.Team!=battle.Player.Team&&u.Villager!=null);
+            for(int i=0;i<10&&worker.State.Alive;i++)Assert.True(battle.Hit(battle.Player.State,worker.State,300));
+            Assert.False(worker.State.Alive);
+            Assert.IsEmpty(battle.Drops);
+        }
         static BattleUnit MidTower(OfflineBattle b,ArenaTeam team)=>b.Units.Single(u=>u.Team==team&&u.Kind==BattleTargetKind.Structure&&!u.Core&&u.Lane==ArenaLane.Mid);
         [Test] public void AllCanonicalHeroesHaveDistinctSpecializationsAndExpectedRoles(){
             var expected=new[]{HeroRole.Fighter,HeroRole.Assassin,HeroRole.Tank,HeroRole.Commander,HeroRole.Mage,HeroRole.Support,HeroRole.Engineer,HeroRole.Marksman,HeroRole.Fighter,HeroRole.Assassin,HeroRole.Support,HeroRole.Summoner,HeroRole.Mage};
