@@ -191,3 +191,7 @@ Owner V1 receipt shows 34/78 combat mount candidates (138/182 cumulative); all 4
 ## Native geometry diagnostic after 182/182 assembly — DEV only
 
 Owner terminal confirmed 78/78 combat geometry candidates and all 13 heroes, preserving 104 previous mounts. Added isolated local Unity batch diagnostic that verifies V2 hashes, assembles exact seven tier pairs per hero and explicit original-prop mappings, imports full/LOD, validates actual rig paths, 12 clips/hero, LOD binding, skinned boot and rigid multipart geometry, exclusive tier visibility and sampled deformation. Original default props are diagnostic selections matching existing clips; role/stance compatibility and visual acceptance are not asserted. No APK, main/catalog mutation or production manifest. Diagnostic scope cannot authorize build source or dependencies. Runtime execution pending.
+
+## Native diagnostic compilation unblock — DEV only
+
+Owner Unity 6000.3.29f1 confirmed input validation for all 13 heroes, 182 mounts and 156 bindings. Compiler stopped before diagnostic execution with CS0136 in SculptedRiftComposer.cs line 276: an inner cover-region variable shadowed the existing cover geometry local. Rename only the inner variable and its three member references; all terrain/foliage positions and gameplay rules unchanged. Review runner now prints deduplicated C# compiler errors when no diagnostic receipt exists. Local recompilation and actual diagnostic still pending; no player build or production approval.

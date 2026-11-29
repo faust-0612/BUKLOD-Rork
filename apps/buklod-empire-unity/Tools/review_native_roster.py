@@ -95,7 +95,14 @@ def main():
          "Buklod.Empire.Editor.AuthoredNativeGeometryReview.Run","-logFile",str(log)]
     result=subprocess.run(cmd,timeout=2400)
     if not report.exists():
-        if log.exists():print(log.read_text(encoding="utf-8",errors="replace")[-16000:])
+        if log.exists():
+            log_text=log.read_text(encoding="utf-8",errors="replace")
+            # Prefer actionable compiler errors instead of huge Roslyn reference lists.
+            errors=list(dict.fromkeys(line.strip() for line in log_text.splitlines() if ": error CS" in line))
+            if errors:
+                print("UNITY_COMPILER_ERRORS:",len(errors))
+                for error in errors:print(error)
+            else:print(log_text[-16000:])
         raise SystemExit("NATIVE_REVIEW_BLOCKED_BEFORE_REPORT: "+str(log))
     r=read(report)
     print("NATIVE_GEOMETRY_REVIEW_RESULT:",r["passed"],"of 13")

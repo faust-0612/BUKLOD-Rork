@@ -273,7 +273,7 @@ namespace Buklod.Empire.Editor {
             PlaceMesh(jungle.transform,"Concealment ground footprints",brushGround.Save("ConcealmentBrush"),grass);
             // Keep tall trees inside existing solid cover so routes and combat remain readable.
             for(int i=0;i<SculptedRiftLayout.CoverCount;i++){
-                var cover=SculptedRiftLayout.Cover(i);var pos=new Vector2(cover.x*320,cover.y*220);float radius=cover.z*220;
+                var coverRegion=SculptedRiftLayout.Cover(i);var pos=new Vector2(coverRegion.x*320,coverRegion.y*220);float radius=coverRegion.z*220;
                 for(int j=0;j<3;j++){
                     float a=j*2*Mathf.PI/3+i*.53f;var p=pos+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius*.68f;
                     Plant(pine,jungle.transform,p,3.8f+j*.45f,j*61+i*19);
