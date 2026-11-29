@@ -2,6 +2,19 @@ using NUnit.Framework;
 using UnityEngine;
 namespace Buklod.Empire.Tests {
     public class ArenaTouchLayoutTests {
+        [Test] public void EmpireFontsImportWithSymmetricHudDigits(){
+            var hud=UnityEngine.Resources.Load<UnityEngine.Font>("EmpireHud");
+            var display=UnityEngine.Resources.Load<UnityEngine.Font>("EmpireDisplay");
+            Assert.NotNull(hud);
+            Assert.NotNull(display);
+            const int size=24;
+            hud.RequestCharactersInTexture("0123456789",size,UnityEngine.FontStyle.Normal);
+            Assert.True(hud.GetCharacterInfo('0',out var zero,size,UnityEngine.FontStyle.Normal));
+            for(char digit='1';digit<='9';digit++){
+                Assert.True(hud.GetCharacterInfo(digit,out var info,size,UnityEngine.FontStyle.Normal));
+                Assert.AreEqual(zero.advance,info.advance);
+            }
+        }
         [Test] public void CancelZoneStaysInsideTheSafeArea(){
             var safe=new UnityEngine.Rect(45,15,1100,620);
             var center=MobileBattleInput.CancelCenter(safe);

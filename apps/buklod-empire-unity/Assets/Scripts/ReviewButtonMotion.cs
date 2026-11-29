@@ -4,6 +4,13 @@ using UnityEngine.UI;
 namespace Buklod.Empire {
     // Feedback only. Pointer routing and action dispatch stay with their existing owners.
     public sealed class ReviewButtonMotion:MonoBehaviour,IPointerDownHandler,IPointerUpHandler,IPointerExitHandler {
+        private static Font displayFont,hudFont;
+        internal static Font DisplayFont=>displayFont?displayFont:displayFont=LoadFont("EmpireDisplay");
+        internal static Font HudFont=>hudFont?hudFont:hudFont=LoadFont("EmpireHud");
+        private static Font LoadFont(string asset){
+            var font=Resources.Load<Font>(asset);
+            return font?font:Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        }
         internal static readonly Color Obsidian=new Color32(18,21,28,224);
         internal static readonly Color Gold=new Color32(212,175,55,255);
         internal static readonly Color Cyan=new Color32(77,238,234,255);

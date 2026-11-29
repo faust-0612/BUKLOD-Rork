@@ -20,7 +20,7 @@ namespace Buklod.Empire {
             var r=Rect(name,parent,size);var img=r.gameObject.AddComponent<Image>();img.color=tint;img.raycastTarget=false;return img;
         }
         static Text Text(string name,Transform parent,Vector2 size,int fontSize){
-            var r=Rect(name,parent,size);var t=r.gameObject.AddComponent<Text>();t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");t.fontSize=fontSize;t.fontStyle=FontStyle.Bold;t.alignment=TextAnchor.MiddleCenter;t.raycastTarget=false;
+            var r=Rect(name,parent,size);var t=r.gameObject.AddComponent<Text>();t.font=ReviewButtonMotion.HudFont;t.fontSize=fontSize;t.fontStyle=FontStyle.Normal;t.alignment=TextAnchor.MiddleCenter;t.raycastTarget=false;
             var outline=r.gameObject.AddComponent<Outline>();outline.effectColor=new Color(.02f,.025f,.035f,.95f);outline.effectDistance=new Vector2(1,-1);return t;
         }
         internal void Bind(BattleView owner){

@@ -51,7 +51,7 @@ namespace Buklod.Empire {
             var btn=ButtonAt(text,body,new Vector2(x+.008f,y+.015f),new Vector2(x+1f/cols-.008f,y+1f/rows-.015f),text,action);btn.interactable=enabled;
         }
         private void Awake(){
-            view=GetComponent<BattleView>();reviewPortraits=view.IsEditorReview?GetComponent<ReviewPortraits>():null;font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");selected=view.selectedHero;ArenaControlSettings.ApplyFullscreen();authored=view.IsEditorReview?GetComponent<ArenaAuthoredUi>():null;
+            view=GetComponent<BattleView>();reviewPortraits=view.IsEditorReview?GetComponent<ReviewPortraits>():null;font=ReviewButtonMotion.HudFont;selected=view.selectedHero;ArenaControlSettings.ApplyFullscreen();authored=view.IsEditorReview?GetComponent<ArenaAuthoredUi>():null;
             if(!EventSystem.current)ownedEventSystem=new GameObject("Offline UI EventSystem",typeof(EventSystem),typeof(InputSystemUIInputModule));
             canvas=Rect("Offline session UI",transform,Vector2.zero,Vector2.one);
             var c=canvas.gameObject.AddComponent<Canvas>();c.renderMode=RenderMode.ScreenSpaceOverlay;c.sortingOrder=100;
@@ -71,6 +71,7 @@ namespace Buklod.Empire {
             panel=Rect("Session panel",safeRoot,Vector2.zero,Vector2.one);panelBackground=panel.gameObject.AddComponent<Image>();panelBackground.color=Navy;panelGroup=panel.gameObject.AddComponent<CanvasGroup>();
             if(authored&&authored.menuPanel){panelBackground.sprite=authored.menuPanel;panelBackground.type=authored.menuPanel.border.sqrMagnitude>0?Image.Type.Sliced:Image.Type.Simple;}
             title=Label("Title",panel,new Vector2(.08f,.88f),new Vector2(.92f,.98f),"OFFLINE TRAINING",36);
+            title.font=ReviewButtonMotion.DisplayFont;
             summary=Label("Summary",panel,new Vector2(.04f,.80f),new Vector2(.96f,.88f),"",21);
             if(view.IsEditorReview){
                 var scope=Label("Mode status",panel,new Vector2(.035f,.985f),new Vector2(.965f,1f),"OFFLINE PRACTICE  •  ONLINE NOT ENABLED",12);

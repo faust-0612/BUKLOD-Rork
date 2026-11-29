@@ -30,7 +30,7 @@ namespace Buklod.Empire {
         }
         private Text TextAt(string name,Transform parent){
             var go=new GameObject(name,typeof(RectTransform),typeof(CanvasRenderer),typeof(Text));go.transform.SetParent(parent,false);
-            var t=go.GetComponent<Text>();t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");t.alignment=TextAnchor.MiddleCenter;t.color=Color.white;t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Overflow;return t;
+            var t=go.GetComponent<Text>();t.font=ReviewButtonMotion.HudFont;t.alignment=TextAnchor.MiddleCenter;t.color=Color.white;t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Overflow;return t;
         }
         private void Awake(){
             view=GetComponent<BattleView>();input=GetComponent<MobileBattleInput>();review=view.IsEditorReview;authored=review?GetComponent<ArenaAuthoredUi>():null;
