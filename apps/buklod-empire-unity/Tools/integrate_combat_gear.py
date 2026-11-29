@@ -22,7 +22,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import integrate_fitted_outfits as prev
 
 need,sha,read=prev.need,prev.sha,prev.read
-OUT="authored-combat-gear-integrated"
+OUT="authored-combat-gear-integrated-v2"
+PRIOR_OUT="authored-combat-gear-integrated"
+PRIOR_LOCK=Path(__file__).with_name("AUTHORED_COMBAT_GEAR_V1_LOCK.json")
 LOCK=Path(__file__).with_name("AUTHORED_GEAR_SOURCE_LOCK.json")
 # Existing gameplay roles/ranges take priority over donor character archetypes.
 # The original action bindings are retained; differing stance/grip semantics
@@ -151,6 +153,19 @@ def verify_inputs(project):
         for kind in ("full","lod"):need(sha(base/kind/(id+".glb"))==h[kind+"Sha256"],"Prior GLB changed: "+id+"/"+kind)
     signature={"scriptSha256":sha(Path(__file__)),"lockSha256":sha(LOCK),"gearReceiptSha256":sha(gear/"receipt.json"),
                "baseReceiptSha256":sha(base/"receipt.json")}
+    prior=read(PRIOR_LOCK)
+    previous=read(root/PRIOR_OUT/"receipt.json")
+    need(previous["inputs"]==prior["inputs"] and previous["combatMountCount"]==34 and
+         len(previous["heroes"])==13,"Prior V1 receipt changed")
+    for key in ("lockSha256","gearReceiptSha256","baseReceiptSha256"):
+        need(previous["inputs"][key]==signature[key],"Prior input changed: "+key)
+    expected={h["id"]:h for h in prior["heroes"]}
+    for h in previous["heroes"]:
+        x=expected[h["id"]]
+        need(all(h[k]==x[k] for k in ("fullSha256","lodSha256","blocked")) and
+             h["mounts"][8:]==x["mounts"],"Prior successful candidates changed: "+h["id"])
+    signature["priorLockSha256"]=sha(PRIOR_LOCK)
+    signature["priorReceiptSha256"]=sha(root/PRIOR_OUT/"receipt.json")
     return root,base,assets,glbs,rows,signature
 
 def launch():
@@ -210,6 +225,9 @@ def self_test():
         lic=relocated/"test-license.txt";lic.write_text("CC0 1.0 Universal")
         resolver=GearFileResolver([stage])
         assert resolver.license("licenses/test-license.txt")==lic.resolve()
+    old=read(PRIOR_LOCK)
+    assert len(old["heroes"])==13 and sum(len(h["mounts"]) for h in old["heroes"])==34
+    assert sum(len(h["blocked"]) for h in old["heroes"])==44
     print("COMBAT_GEAR_SELF_TEST_PASS")
 
 def worker(project,target):
@@ -323,7 +341,7 @@ def worker(project,target):
         return d,b,lo,hi
 
     donors={};donor_errors={}
-    for id in sorted({a for h in WEAPONS for _,a,_ in loadout(h)}):
+    for id in sorted({a for h in WEAPONS for _,a,_ in loadout(h) if not a.startswith("kaykit_")}):
         try:donors[id]=prepare_surface(id)
         except Exception as e:donor_errors[id]=str(e)
     # Use original KayKit source rig and mesh transforms rather than inventing
@@ -337,18 +355,59 @@ def worker(project,target):
             need(options,"Missing original KayKit donor rig: "+id)
             d,b=prev.load_glb(sorted(options)[0]);sources[id]=(d,b,Rig(d))
         return sources[id]
-    def fit_kay(id,rig,slot,asset,lo,hi):
+    def original_kay_surface(asset):
+        # Extract the actual named mesh directly from the hash-pinned original
+        # character GLB. Its coordinates are already in authored node-local
+        # space, so the original node transform is applied exactly once.
+        # The separate staged GLB is still independently hash-verified above.
         a=assets[asset];d,b,source=kay_source(a)
         matches=[i for i,n in enumerate(source.nodes) if "mesh" in n and
                  (n.get("name")==a["sourceMesh"] or d["meshes"][n["mesh"]].get("name")==a["sourceMesh"])]
         need(len(matches)==1,"Ambiguous original donor prop: "+asset)
-        node=matches[0]
-        # The staged donor must retain the actual mesh-local shape. Comparing
-        # all extrema prevents applying a source transform twice.
-        origlo,orighi=bounds(mesh_points(d,b,source.nodes[node]["mesh"]))
-        tolerance=max((orighi-origlo).length*1e-4,1e-6)
-        need((lo-origlo).length<=tolerance and (hi-orighi).length<=tolerance,
-             "Staged prop coordinate space differs from original mesh: "+asset)
+        node=matches[0];n=source.nodes[node]
+        need("skin" not in n and not n.get("children"),"Expected independent original rigid prop: "+asset)
+        ps=copy.deepcopy(d["meshes"][n["mesh"]]["primitives"])
+        need(triangles(d,ps)==a["triangles"],"Original donor triangle count differs from receipt: "+asset)
+        indices=set()
+        for p in ps:
+            attrs=p["attributes"]
+            need("POSITION" in attrs and "material" in p and not p.get("targets") and
+                 not any(k.startswith(("JOINTS","WEIGHTS")) for k in attrs),"Invalid original rigid prop surface")
+            if "TEXCOORD_0" not in attrs:
+                need(not material_textured(d["materials"][p["material"]]),"Textured original donor lacks UV")
+            indices.update(attrs.values())
+            if "indices" in p:indices.add(p["indices"])
+        # Copy only the chosen primitive accessors and referenced binary views.
+        # Keep the original material/texture table intact so indices and
+        # source-authored texture coordinates cannot be misinterpreted.
+        ids=sorted(indices);amap={i:j for j,i in enumerate(ids)}
+        src={"asset":copy.deepcopy(d["asset"]),"buffers":[{"byteLength":len(b)}],
+             "accessors":[copy.deepcopy(d["accessors"][i]) for i in ids]}
+        for k in ("images","samplers","textures","materials","extensionsUsed","extensionsRequired"):
+            if k in d:src[k]=copy.deepcopy(d[k])
+        views={a["bufferView"] for a in src["accessors"] if "bufferView" in a}
+        views.update(im["bufferView"] for im in src.get("images",[]) if "bufferView" in im)
+        ordered=sorted(views);vmap={i:j for j,i in enumerate(ordered)}
+        src["bufferViews"]=[copy.deepcopy(d["bufferViews"][i]) for i in ordered]
+        for a in src["accessors"]:
+            need("bufferView" in a and "sparse" not in a,"Unsupported original prop accessor")
+            a["bufferView"]=vmap[a["bufferView"]]
+        for im in src.get("images",[]):
+            need("bufferView" in im and "uri" not in im,"External original donor image")
+            im["bufferView"]=vmap[im["bufferView"]]
+        raw=bytearray(b)
+        for p in ps:
+            p["attributes"]={k:amap[i] for k,i in p["attributes"].items()}
+            if "indices" in p:p["indices"]=amap[p["indices"]]
+            if "TEXCOORD_0" not in p["attributes"]:
+                p["attributes"]["TEXCOORD_0"]=prev.append_accessor(src,raw,[(0.,0.)]*src["accessors"][p["attributes"]["POSITION"]]["count"],"VEC2")
+        src["meshes"]=[{"primitives":ps}];src["nodes"]=[{"mesh":0}]
+        return src,raw,node
+    for asset in sorted({a for h in WEAPONS for _,a,_ in loadout(h) if a.startswith("kaykit_")}):
+        try:donors[asset]=original_kay_surface(asset)
+        except Exception as e:donor_errors[asset]=str(e)
+    def fit_kay(id,rig,slot,asset,node):
+        a=assets[asset];d,b,source=kay_source(a)
         side="L" if slot.startswith("shield") else "R"
         source_anchor,sf,ss=source.hand_frame(side)
         target_anchor,tf,ts=rig.hand_frame(side)
@@ -411,13 +470,27 @@ def worker(project,target):
                 props.append({"path":rig.path(i),"name":name,"classification":"REVIEW_ORIGINAL_RIGID_PROP"})
         return props
 
-    def verify_hero(folder,id,h):
+    def verify_hero(folder,id,h,signature=sig):
         r=read(folder/"receipt.json")
-        need(r["inputs"]==sig and r["id"]==id and r["mounts"][:8]==h["mounts"] and r["motion"]==h["motion"],"Existing candidate receipt changed")
+        need(r["inputs"]==signature and r["id"]==id and r["mounts"][:8]==h["mounts"] and r["motion"]==h["motion"],"Existing candidate receipt changed")
         for kind in ("full","lod"):need(sha(folder/(kind+".glb"))==r[kind+"Sha256"],"Existing candidate binary changed")
         need(r["lodSha256"]==h["lodSha256"],"LOD drift")
         return r
 
+    def preserve(before,raw_before,after,raw_after):
+        for key in ("accessors","bufferViews","meshes","skins","materials","textures","images","samplers","animations"):
+            old=before.get(key,[])
+            need(after.get(key,[])[:len(old)]==old,"Prior "+key+" changed")
+        for i,n in enumerate(before["nodes"]):
+            node=copy.deepcopy(after["nodes"][i]);children=n.get("children",[])
+            need(node.get("children",[])[:len(children)]==children,"Prior node links changed")
+            if "children" in n:node["children"]=children
+            else:node.pop("children",None)
+            need(node==n,"Prior node changed")
+        need(bytes(raw_after[:len(raw_before)])==bytes(raw_before) and after["scenes"]==before["scenes"],"Prior binary/scene changed")
+
+    previous=read(root/PRIOR_OUT/"receipt.json")
+    prior_rows={h["id"]:h for h in previous["heroes"]}
     results=[];blocked=[]
     for id in sorted(prev.IDS):
         h=rows[id];folder=target/id
@@ -425,15 +498,34 @@ def worker(project,target):
             if folder.exists():
                 r=verify_hero(folder,id,h);results.append(r)
                 print("COMBAT_GEAR_REUSED:",id,len(r["mounts"])-8,flush=True);continue
-            d,b=prev.load_glb(base/"full"/(id+".glb"));old=copy.deepcopy(d);prefix=bytes(b)
-            rig=Rig(d);mounts=copy.deepcopy(h["mounts"]);prior_paths={m["path"] for m in mounts}
-            originals=prop_inventory(rig,prior_paths);view_cache={};failures=[]
+            # Reuse the exact 34 successful V1 mounts rather than rebuild them.
+            prior=prior_rows[id]
+            prior_folder=root/PRIOR_OUT/("partial-"+id if prior["blocked"] else id)
+            actual=verify_hero(prior_folder,id,h,previous["inputs"])
+            need(actual==prior,"Prior individual/aggregate receipt differs: "+id)
+            bd,bb=prev.load_glb(base/"full"/(id+".glb"))
+            d,b=prev.load_glb(prior_folder/"full.glb");preserve(bd,bb,d,b)
+            old=copy.deepcopy(d);prefix=bytes(b);rig=Rig(d)
+            mounts=copy.deepcopy(prior["mounts"]);originals=copy.deepcopy(prior["originalProps"])
+            completed={m["slot"]:m for m in mounts[8:]}
+            expected={slot:(asset,twohand) for slot,asset,twohand in loadout(id)}
+            need(len(completed)==len(mounts)-8 and all(slot in expected and
+                 (m["asset"],m["twoHanded"])==expected[slot] for slot,m in completed.items()),"Prior loadout changed")
+            paths={rig.path(i) for i,n in enumerate(rig.nodes) if "mesh" in n}
+            need(all(m["path"] in paths for m in mounts),"Prior mount path not found")
+            print("COMBAT_GEAR_PRIOR_MOUNTS_PRESERVED:",id,len(completed),flush=True)
+            view_cache={};failures=[]
             for slot,asset,twohand in loadout(id):
+                if slot in completed:continue
                 try:
                     need(asset in donors,donor_errors.get(asset,"Missing source surface"))
-                    src,raw,lo,hi=donors[asset]
-                    if asset.startswith("kaykit_"):parent,transform,method=fit_kay(id,rig,slot,asset,lo,hi)
-                    else:parent,transform,method=fit_quaternius(id,rig,slot,asset,lo,hi)
+                    if asset.startswith("kaykit_"):
+                        src,raw,node=donors[asset]
+                        parent,transform,method=fit_kay(id,rig,slot,asset,node)
+                        method+="_ORIGINAL_MESH_LOCAL"
+                    else:
+                        src,raw,lo,hi=donors[asset]
+                        parent,transform,method=fit_quaternius(id,rig,slot,asset,lo,hi)
                     local=rig.world(parent).inverted()@transform
                     need(all(math.isfinite(v) for v in flat(local)) and local.to_3x3().determinant()>1e-12,"Invalid mounted transform")
                     label="Empire_"+slot
@@ -450,7 +542,8 @@ def worker(project,target):
                     mounts.append({"slot":slot,"path":newrig.path(ni),"kind":"rigid","asset":asset,
                                    "sourceSha256":a["sha256"],"glbSha256":a["glbSha256"],"author":a["author"],
                                    "license":a["license"],"sourceUrl":a["sourceUrl"],"method":method,
-                                   "twoHanded":twohand,"visualApproved":False})
+                                   "twoHanded":twohand,"visualApproved":False,
+                                   **({"originalDonorSha256":a["sourceSha256"],"geometrySource":"PINNED_ORIGINAL_DONOR_MESH"} if asset.startswith("kaykit_") else {})})
                     d,b,rig,view_cache=candidate,bb,newrig,cache
                     print("COMBAT_GEAR_APPENDED:",id,slot,asset,method,flush=True)
                 except Exception as e:
@@ -488,7 +581,7 @@ def worker(project,target):
             print("COMBAT_GEAR_HERO_BLOCKED:",id,str(e),flush=True)
     count=sum(len(h["mounts"])-8 for h in results)
     final={"status":"COMBAT_GEAR_GEOMETRY_CANDIDATES_NOT_NATIVE_ROSTER","inputs":sig,"heroes":results,
-           "combatMountCount":count,"priorMountCount":104,"cumulativeCandidateMountCount":104+count,
+           "combatMountCount":count,"priorMountCount":104,"preservedV1MountCount":sum(len(prior_rows[h["id"]]["mounts"])-8 for h in results),"cumulativeCandidateMountCount":104+count,
            "blockedHeroes":blocked,"visualApproved":False,"unityVerified":False,"nativeGateOpened":False}
     temp=target/"receipt.tmp";temp.write_text(json.dumps(final,indent=2),encoding="utf-8");os.replace(temp,target/"receipt.json")
     print("COMBAT_GEAR_ASSEMBLY:",count,"of 78;","complete heroes",sum(not x["blocked"] for x in results),flush=True)

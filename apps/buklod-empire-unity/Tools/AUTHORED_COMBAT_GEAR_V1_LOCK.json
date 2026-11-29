@@ -1,0 +1,823 @@
+{
+  "inputs": {
+    "scriptSha256": "c0b28a838ec18a27d1e01ba8be9c74c964392271c7001764c16d5f58df37f329",
+    "lockSha256": "aa60647188bad7f416751f7061f1bdbc0537612ba6f2275c409c4f528d82a444",
+    "gearReceiptSha256": "c6a28bca56693b457710c9e81791e3ea238b20f19a3cbcee1f2ec7ba5eb223ce",
+    "baseReceiptSha256": "c7fc69ae5af5241ce61efcbcf31800c85b83e925f17b37fbebb3a94bfea177d2"
+  },
+  "heroes": [
+    {
+      "id": "ace",
+      "fullSha256": "db618eafabadfbb064c4add0c71284e19a0e00072355d3cd98030e127162f105",
+      "lodSha256": "605ce24c1bf660ed4ebd728ca9296f8b31ef6d818bec4ba90f96b210a5af3eff",
+      "mounts": [
+        {
+          "slot": "weapon_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Shoulder.R/UpperArm.R/LowerArm.R/Fist.R/Fist1.R/Weapon.R/Empire_weapon_base",
+          "kind": "rigid",
+          "asset": "kaykit_mage_1h_wand",
+          "sourceSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+          "glbSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+          "author": "Kay Lousberg",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+          "method": "CROSS_RIG_ANATOMICAL_GRIP_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_mage_2h_staff",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_mage_2h_staff"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        }
+      ]
+    },
+    {
+      "id": "angel",
+      "fullSha256": "3d8f60323f8289fe39bb34290f71b626f2739eb1d8599b01704f46732aa8ce90",
+      "lodSha256": "02fbd54d8232bb3d19f457d0316ad2f8b81ba6f2b10cd883626e6e9fa35e7ddc",
+      "mounts": [
+        {
+          "slot": "jewel_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_base",
+          "asset": "kaykit_knight_1h_sword",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_1h_sword"
+        },
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_barbarian_1h_axe",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_barbarian_1h_axe"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_round_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_round_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        }
+      ]
+    },
+    {
+      "id": "christian",
+      "fullSha256": "279c94cf4f03fe6f50d58b8330c1ecad1756c2952f19f1d134164a4d2b08212d",
+      "lodSha256": "1d3866bed390dc9dc05cb077f57932b1574e13dd2e58a6fb06e594f976a2aef8",
+      "mounts": [
+        {
+          "slot": "jewel_base",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_base",
+          "asset": "kaykit_barbarian_1h_axe",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_barbarian_1h_axe"
+        },
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_barbarian_2h_axe",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_barbarian_2h_axe"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_barbarian_barbarian_round_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_barbarian_barbarian_round_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_spike_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_spike_shield"
+        }
+      ]
+    },
+    {
+      "id": "ellusur",
+      "fullSha256": "f82f3c6416b4342e67e4a7cfdccb2110ac954b9f5d12a3bc61db275e08cf8517",
+      "lodSha256": "3aeffec1e8bb27f61358df7b0396eb2d7e1403bf22bd3035781191027a4ed86a",
+      "mounts": [
+        {
+          "slot": "weapon_base",
+          "path": "CharacterArmature/Bone/Body/Hips/Abdomen/Torso/Shoulder.R/UpperArm.R/LowerArm.R/Fist.R/Empire_weapon_base",
+          "kind": "rigid",
+          "asset": "quaternius_hammer_double",
+          "sourceSha256": "f0a70566a3230737507034319031786fbba9e63324c4fa121ef5a492a48a12d9",
+          "glbSha256": "569095e0cfa53f4cfb6fa6698d57695d8a1220efc3faaed085c76bca9dbbd6ec",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1HsxjW1yAXFENMFVkGoFziKBd6upKw1YM/view",
+          "method": "SOURCE_ENVELOPE_GRIP_CANDIDATE",
+          "twoHanded": true,
+          "visualApproved": false
+        },
+        {
+          "slot": "weapon_advanced",
+          "path": "CharacterArmature/Bone/Body/Hips/Abdomen/Torso/Shoulder.R/UpperArm.R/LowerArm.R/Fist.R/Empire_weapon_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_hammer_double_golden",
+          "sourceSha256": "52c74d0ed687f417872b38dd0ad1d8165a2953c79dcb3d93b68b42f9630b9e84",
+          "glbSha256": "a16e0db33a4e75f21579fe6812f0c3c2d5df06ee736e8ee067b9f20f03bab255",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1uZRUSNZuy14-hAMl2ftN9_M7PxT7Ei7z/view",
+          "method": "SOURCE_ENVELOPE_GRIP_CANDIDATE",
+          "twoHanded": true,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_base",
+          "path": "CharacterArmature/Bone/Body/Hips/Abdomen/Torso/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "CharacterArmature/Bone/Body/Hips/Abdomen/Torso/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        }
+      ]
+    },
+    {
+      "id": "jawo",
+      "fullSha256": "834bfb5c0b1b611dc7c1f329fd38fa9993d285cdcee67baa7a23d7faf169df6a",
+      "lodSha256": "eaac856dc8b19e8609a93818cf389e3b3a2c5f5b8bc1b7c5cc9f12f76e4a6212",
+      "mounts": [
+        {
+          "slot": "weapon_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Shoulder.L/UpperArm.L/LowerArm.L/Fist.L/Empire_weapon_base",
+          "kind": "rigid",
+          "asset": "quaternius_bow_wooden",
+          "sourceSha256": "4f80fd48ede5187d0a80e811e7857c12ecc869fe525a19dc1450cf40490d0976",
+          "glbSha256": "fb60e5609744acf1cb4e9409a0266fb2d472670bf0cfed1f634ea7f9372bf684",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1wNimuJ56yvzsMhw5u_o7DSvRu7jQB2HS/view",
+          "method": "SOURCE_ENVELOPE_GRIP_CANDIDATE",
+          "twoHanded": true,
+          "visualApproved": false
+        },
+        {
+          "slot": "weapon_advanced",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Shoulder.L/UpperArm.L/LowerArm.L/Fist.L/Empire_weapon_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_bow_golden",
+          "sourceSha256": "c526da4328909b1c0fa46880dc99a525e31fdd5ecbed9c6c485458d782ec7963",
+          "glbSha256": "62f1ff28c28dda1facd9eb23a646180ee7b8393b4b25c424548762e67ee18220",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1biwDc5pW9qZ0JWjV8tZ3fh1ExiDa7kWk/view",
+          "method": "SOURCE_ENVELOPE_GRIP_CANDIDATE",
+          "twoHanded": true,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        }
+      ]
+    },
+    {
+      "id": "lhen",
+      "fullSha256": "d5c1846678960e590b6de9e91eebfd287f5bee979cd108876ad700e5adfa794a",
+      "lodSha256": "efba81f6467b5a0f2fab747e991203997862724f2e7273516ec51abe3f3c29bd",
+      "mounts": [
+        {
+          "slot": "weapon_base",
+          "path": "Rig/root/hips/spine/chest/upperarm.r/lowerarm.r/wrist.r/hand.r/handslot.r/Empire_weapon_base",
+          "kind": "rigid",
+          "asset": "kaykit_mage_1h_wand",
+          "sourceSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+          "glbSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+          "author": "Kay Lousberg",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+          "method": "SAME_RIG_AUTHORED_GRIP",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_base",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_mage_2h_staff",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_mage_2h_staff"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        }
+      ]
+    },
+    {
+      "id": "mitch",
+      "fullSha256": "7d592e1e7e6947bfd1b7235b5219c806a8824c2a9638f251cd7f1ca116a6a06f",
+      "lodSha256": "2cad7ea3ee9d03989ea27aed7398ac0feeec1631bffc64f692eb2680583a4c77",
+      "mounts": [
+        {
+          "slot": "jewel_base",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_base",
+          "asset": "kaykit_rogue_1h_crossbow",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_rogue_1h_crossbow"
+        },
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_rogue_2h_crossbow",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_rogue_2h_crossbow"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        }
+      ]
+    },
+    {
+      "id": "niel",
+      "fullSha256": "24b3b811d54cb665f822863735252c9d496070724b2e316578678db19285cfb2",
+      "lodSha256": "bb909e3e8d9ed7387181d184e0f89417a8b2f90230fb985b7358ffdbdf7e71af",
+      "mounts": [
+        {
+          "slot": "jewel_base",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_base",
+          "asset": "kaykit_rogue_knife",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_rogue_knife"
+        },
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_knight_1h_sword",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_1h_sword"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_round_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_round_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        }
+      ]
+    },
+    {
+      "id": "phan",
+      "fullSha256": "5072897d3fa10819443f5e788096176699e37ed6b3c3f6662c87d09a04b914c9",
+      "lodSha256": "0297489d744f12b8e4ad69a0e5247887a09afa8590ee0bc7bc3c5fc28d13ca1a",
+      "mounts": [
+        {
+          "slot": "jewel_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_base",
+          "asset": "kaykit_knight_1h_sword",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_1h_sword"
+        },
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_knight_2h_sword",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_2h_sword"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_round_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_round_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_spike_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_spike_shield"
+        }
+      ]
+    },
+    {
+      "id": "quin",
+      "fullSha256": "74f113ca3f163dc452a14c646c84cd537f8ea170eccf4cf787e88ada2e02172c",
+      "lodSha256": "f3ab4dd5c2f6ef41e39dccfe48d20d5338e57c30d281a93d4030927ede1d9be9",
+      "mounts": [
+        {
+          "slot": "jewel_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_base",
+          "asset": "kaykit_rogue_1h_crossbow",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_rogue_1h_crossbow"
+        },
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_rogue_2h_crossbow",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_rogue_2h_crossbow"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        }
+      ]
+    },
+    {
+      "id": "trudice",
+      "fullSha256": "fdae7c156339e66fc0f078f2ceb65aab7f3c504f772b9aa0c70309a7bd53fbb7",
+      "lodSha256": "8fa1a349af3211596c333239d403b4849c5b2f0b68cf0624f6dfaabf01b37ec0",
+      "mounts": [
+        {
+          "slot": "weapon_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Shoulder.R/UpperArm.R/LowerArm.R/Fist.R/Fist1.R/Weapon.R/Empire_weapon_base",
+          "kind": "rigid",
+          "asset": "kaykit_mage_1h_wand",
+          "sourceSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+          "glbSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+          "author": "Kay Lousberg",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+          "method": "CROSS_RIG_ANATOMICAL_GRIP_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_base",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "CharacterArmature/Root/Body/Hips/Abdomen/Torso/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_mage_2h_staff",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_mage_2h_staff"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        }
+      ]
+    },
+    {
+      "id": "van",
+      "fullSha256": "9dec0130398533ecee676e213d9ef980c56c7a969aed6658cdbeb4cf5cd7323e",
+      "lodSha256": "630aff8e45ed6fc8c9737aaee347d606b784da12771b3285a874dfee06d01200",
+      "mounts": [
+        {
+          "slot": "jewel_base",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "Rig/root/hips/spine/chest/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_base",
+          "asset": "kaykit_knight_1h_sword",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_1h_sword"
+        },
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_barbarian_1h_axe",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_barbarian_1h_axe"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_spike_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_spike_shield"
+        }
+      ]
+    },
+    {
+      "id": "vhen",
+      "fullSha256": "e2b11a85c5cf1090c25e459b63412492b975560a6a8bfd784ca5806a5ce834b0",
+      "lodSha256": "71f5f21ca5dd5009d1cb156b8b94d40ed3bd2d120af066ea45db1a2e1d5118ce",
+      "mounts": [
+        {
+          "slot": "weapon_base",
+          "path": "CharacterArmature/Bone/Body/Hips/Abdomen/Torso/Shoulder.R/UpperArm.R/LowerArm.R/Fist.R/Empire_weapon_base",
+          "kind": "rigid",
+          "asset": "kaykit_mage_1h_wand",
+          "sourceSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+          "glbSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+          "author": "Kay Lousberg",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+          "method": "CROSS_RIG_ANATOMICAL_GRIP_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_base",
+          "path": "CharacterArmature/Bone/Body/Hips/Abdomen/Torso/Empire_jewel_base",
+          "kind": "rigid",
+          "asset": "quaternius_necklace1",
+          "sourceSha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+          "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        },
+        {
+          "slot": "jewel_advanced",
+          "path": "CharacterArmature/Bone/Body/Hips/Abdomen/Torso/Empire_jewel_advanced",
+          "kind": "rigid",
+          "asset": "quaternius_necklace3",
+          "sourceSha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+          "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+          "author": "Quaternius",
+          "license": "CC0-1.0",
+          "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+          "method": "CHEST_ENVELOPE_CANDIDATE",
+          "twoHanded": false,
+          "visualApproved": false
+        }
+      ],
+      "blocked": [
+        {
+          "slot": "weapon_advanced",
+          "asset": "kaykit_mage_2h_staff",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_mage_2h_staff"
+        },
+        {
+          "slot": "shield_base",
+          "asset": "kaykit_knight_badge_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_badge_shield"
+        },
+        {
+          "slot": "shield_advanced",
+          "asset": "kaykit_knight_rectangle_shield",
+          "reason": "Staged prop coordinate space differs from original mesh: kaykit_knight_rectangle_shield"
+        }
+      ]
+    }
+  ]
+}
