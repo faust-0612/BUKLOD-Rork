@@ -1,0 +1,22 @@
+// Deterministic, presentation-only sampler. No network, rewards, timers or native dependencies.
+export function livingBudget(quality){return quality==="full"?{fps:20,limit:8}:quality==="balanced"?{fps:12,limit:4}:{fps:0,limit:0}}
+
+export function sampleActor(actor,elapsedMs){
+ const {path,clip}=actor;
+ const time=Math.max(0,Number.isFinite(elapsedMs)?elapsedMs:0)+actor.offsetMs;
+ const total=path.reduce((s,p)=>s+p.ms,0);
+ let local=((time%total)+total)%total, index=0;
+ while(index<path.length-1&&local>=path[index].ms){local-=path[index].ms;index++}
+ const a=path[index],b=path[(index+1)%path.length],t=local/a.ms;
+ const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;
+ const frame=Math.floor(time*clip.fps/1000)%clip.frames;
+ return {id:actor.id,x,y,frame,column:frame%clip.columns,row:Math.floor(frame/clip.columns),depth:y,flip:actor.mirrorX&&b.x<a.x};
+}
+
+export function validActor(a){
+ return !!a&&typeof a.id==="string"&&typeof a.assetId==="string"&&Number.isFinite(a.offsetMs)&&a.offsetMs>=0&&Number.isFinite(a.size)&&a.size>=8&&a.size<=160&&Number.isFinite(a.opacity)&&a.opacity>=0&&a.opacity<=1&&Array.isArray(a.path)&&a.path.length>=2&&a.path.length<=32&&a.path.every(p=>[p.x,p.y,p.ms].every(Number.isFinite)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&p.ms>=100&&p.ms<=60000)&&!!a.clip&&["columns","rows","frames","fps"].every(k=>Number.isSafeInteger(a.clip[k])&&a.clip[k]>=1)&&a.clip.columns<=16&&a.clip.rows<=16&&a.clip.frames<=a.clip.columns*a.clip.rows&&a.clip.fps<=30;
+}
+
+export function sampleWorld(actors,elapsedMs,quality){
+ return actors.filter(validActor).slice(0,livingBudget(quality).limit).map(a=>sampleActor(a,elapsedMs)).sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
+}

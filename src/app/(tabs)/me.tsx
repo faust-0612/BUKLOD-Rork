@@ -1653,7 +1653,7 @@ export default function MeScreen() {
       showsVerticalScrollIndicator={false}
       directionalLockEnabled
     >
-      {isGenesisPreviewBuild() ? <GenesisCosmosBackground active={genesisFocused}/> : null}
+      {isGenesisPreviewBuild() ? <GenesisCosmosBackground active={genesisFocused} livingProfile/> : null}
       {canUserSelectTheme() && !!personalDashboardTheme.backgroundImage && (
         <View
           pointerEvents="none"

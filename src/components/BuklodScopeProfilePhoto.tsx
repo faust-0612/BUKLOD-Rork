@@ -1,3 +1,5 @@
+import GenesisLivingWorldLayer from '@/features/season2/genesis/GenesisLivingWorldLayer';
+import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
 import React,{useCallback,useState} from 'react';
 import {ActivityIndicator,Alert,Image,Pressable,StyleSheet,Text,View} from 'react-native';
@@ -59,6 +61,7 @@ export default function BuklodScopeProfilePhoto({
  };
  const initial=(scopeName||'B').trim().charAt(0).toUpperCase();
  return <View style={styles.wrap}>
+   {isGenesisPreviewBuild()?<GenesisLivingWorldLayer surface="home"/>:null}
    <View style={styles.photoFrame}>
      {url?<Image source={{uri:url}} style={styles.photo} resizeMode="cover"/>:
        <View style={styles.fallback}>

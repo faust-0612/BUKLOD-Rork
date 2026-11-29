@@ -7,6 +7,7 @@ import {MaterialCommunityIcons} from '@expo/vector-icons';
 import { GENESIS_GALAXY_IMAGES } from './genesisGalleryAssets';
 import {GENESIS_IDENTITY,GENESIS_MOTION_MS,GENESIS_PALETTE,resolveGenesisMotion,type GenesisQuality,type GenesisSurface} from './genesisContract';
 import {getGenesisDeviceQuality} from './genesisDeviceQuality';
+import GenesisLivingWorldLayer from './GenesisLivingWorldLayer';
 
 export function useGenesisMotionAllowed(active:boolean,quality:GenesisQuality='balanced',surface:GenesisSurface='home') {
   const [reduced,setReduced]=useState(false);
@@ -133,11 +134,12 @@ export function GenesisAtmosphere({active,quality,surface='home'}:{
 /** Bounded cosmic scene behind home content. Never intercepts taps or ad impressions. */
 /** Deep, living first-light canvas. Its transparent orbital field remains behind cards and ads.
  * The render is static if unfocused, on low-power devices or with reduced-motion enabled. */
-export function GenesisCosmosBackground({active}:{active:boolean}) {
+export function GenesisCosmosBackground({active,livingProfile=false}:{active:boolean;livingProfile?:boolean}) {
   return <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:'100%',overflow:'hidden'}}>
     <GenesisAtmosphere active={active}/>
     <Image source={GENESIS_GALAXY_IMAGES.nebula} resizeMode="cover"
       style={[StyleSheet.absoluteFill,{opacity:.45}]}/>
+    {livingProfile?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
     <LinearGradient colors={['rgba(5,10,25,.25)','rgba(5,10,25,.55)','rgba(5,10,25,.84)']}
       style={StyleSheet.absoluteFill}/>
   </View>;
@@ -191,6 +193,7 @@ export function GenesisHomeHero({active=true,quality,onExplore}:{
     <GenesisAtmosphere active={active} quality={quality}/>
     <Image source={GENESIS_GALAXY_IMAGES.creation} resizeMode="cover"
       style={[StyleSheet.absoluteFill,{opacity:.34}]}/>
+    <GenesisLivingWorldLayer active={active} surface="home"/>
     <LinearGradient colors={['rgba(4,11,29,.48)','rgba(4,11,29,.30)']}
       style={StyleSheet.absoluteFill}/>
     <View style={styles.copy}>
