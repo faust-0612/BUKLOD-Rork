@@ -1,0 +1,48 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-offline-tactical-feedback-20261130.json",
+  "baseRef": "96f5f1438a418474c63a6554ed461f33eda39c0a",
+  "productionBaselineEvidence": "Standalone offline Empire DEV; Unity and device verification deferred per owner.",
+  "objective": "Improve tactical feedback, economy readability and offline mobile controls.",
+  "chosenApproach": "Use bounded arena presentation pools, existing ally decision paths and existing offline control preferences.",
+  "selectionRationale": "Keeps HUD and map visibility rules coherent with the running match.",
+  "alternativeApproaches": [
+    "Separate ping and reward simulation systems would duplicate source state."
+  ],
+  "riskAreas": [
+    "Fog of war",
+    "Touch overlap",
+    "AI priorities",
+    "Mobile frame pacing"
+  ],
+  "preserveBehaviors": [
+    "Online combat and wire format",
+    "Reward accounting and level rules",
+    "Existing field order and construction rules"
+  ],
+  "acceptanceChecks": [
+    "Visible rare loot and tactical alerts produce bounded feedback.",
+    "Pings steer available allied bots and cannot be spammed.",
+    "Frame target and layout settings persist."
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/OfflineBattle.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/BattleFieldVisuals.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewMinimap.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ArenaReviewFoley.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/BattleView.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/BattleHud.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ArenaControlSettings.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/OfflineSessionMenu.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/MobileBattleInput.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/OfflineBattleTests.cs",
+    "apps/buklod-empire-unity/Tools/ARENA_GAME_DESIGN_BLUEPRINT.md",
+    ".buklod/scopes/empire-offline-tactical-feedback-20261130.json",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireRelicDrop.wav",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireVillageAlert.wav"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/OfflineBattleTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

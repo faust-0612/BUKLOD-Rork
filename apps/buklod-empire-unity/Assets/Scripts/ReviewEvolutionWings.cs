@@ -48,10 +48,13 @@ namespace Buklod.Empire {
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
             var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterials=materials;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;return go.transform;
         }
+        Material wingAccent;
         public void Initialize(Material armor,Material trim){
             if(!armor||!trim)throw new ArgumentException("Missing wing materials");
             leftMesh=CreateMesh(-1);rightMesh=CreateMesh(1);
-            left=Part("Left flight feathers",leftMesh,new[]{trim,armor});right=Part("Right flight feathers",rightMesh,new[]{trim,armor});
+            wingAccent=ReviewEquipmentVisual.AccentMaterial(trim);
+            var materials=new[]{wingAccent?wingAccent:trim,armor};
+            left=Part("Left flight feathers",leftMesh,materials);right=Part("Right flight feathers",rightMesh,materials);
             Animate(0);
         }
         public void Animate(float elapsed){
@@ -60,6 +63,6 @@ namespace Buklod.Empire {
             float flap=18f+Mathf.Sin(phase)*13f,fold=Mathf.Sin(phase+.8f)*5f;
             left.localRotation=Quaternion.Euler(0,flap,fold);right.localRotation=Quaternion.Euler(0,-flap,-fold);
         }
-        void OnDestroy(){if(leftMesh)Destroy(leftMesh);if(rightMesh)Destroy(rightMesh);}
+        void OnDestroy(){if(wingAccent)Destroy(wingAccent);if(leftMesh)Destroy(leftMesh);if(rightMesh)Destroy(rightMesh);}
     }
 }

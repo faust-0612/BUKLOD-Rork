@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 namespace Buklod.Empire {
+    public enum ArenaPing { AttackGather, DefendCore, Help }
     public enum ArenaDifficulty { Beginner, Normal, Advanced, Expert, Grandmaster }
     public enum VillageWorkerOrder { Gather, Return, Hold }
     public enum VillageArmyOrder { Advance, GuardBase, FollowHero, HoldPosition }
@@ -62,6 +63,7 @@ namespace Buklod.Empire {
         public int RelicFeedbackSequence {get;internal set;}
         public int PurchaseFeedbackSequence {get;internal set;}
         internal int AggressorId, LastTowerTarget, ConsecutiveTowerHits,KillStreak,ConsecutiveDeaths;
+        internal int CriticalHitSequence;
         public float DamageDealt {get;internal set;} public float DamageTaken {get;internal set;}
         internal float AggroUntil;
         internal readonly Dictionary<int,float> RecentHeroDamage=new Dictionary<int,float>();
@@ -148,7 +150,7 @@ namespace Buklod.Empire {
             target.RecallEnds=0;float before=state.Health;
             float damage=state.MaxHealth*fraction*(1-Mathf.Clamp(state.Buff("guard",Time),0,.4f));
             state.Health=Mathf.Max(0,state.Health-state.Absorb(damage,Time));target.DamageTaken+=before-state.Health;
-            if(!state.Alive){jungleVenom.Remove(target.Id);target.Deaths++;target.KillStreak=0;target.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);target.RecentHeroDamage.Clear();CheckElimination();}
+            if(!state.Alive){jungleVenom.Remove(target.Id);target.Deaths++;target.KillStreak=0;target.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);target.RecentHeroDamage.Clear();CheckElimination(target.Position);}
         }
         void AdvanceVenom(){
             if(jungleVenom.Count==0)return;
@@ -239,6 +241,7 @@ namespace Buklod.Empire {
             if(u.Cargo>=CargoLimit-1e-6||n.Stock<=1e-6)u.WorkerOrder=VillageWorkerOrder.Return;
             return true;
         }
+        private readonly HashSet<int> rewardedResourceSites=new HashSet<int>();
         private void AdvanceResourceNodes(){
             if(Time>=OfflineMatchRules.MatchLimit)return;
             resourceNodes.RemoveAll(n=>n.StructureId!=0&&!NodeOperational(n));
@@ -250,7 +253,13 @@ namespace Buklod.Empire {
                 bool defender=units.Any(u=>u.Team==n.Team&&u.State.Alive&&!u.Temporary&&Vector2.Distance(u.Position,n.Position)<=8);
                 if(!attacker||defender){n.CaptureProgress=0;continue;}
                 n.CaptureProgress+=Step;
-                if(n.CaptureProgress+.001f>=8){n.Team=challenger;n.CaptureProgress=0;}
+                if(n.CaptureProgress+.001f>=8){
+                    n.Team=challenger;n.CaptureProgress=0;
+                    string resource=n.Kind==VillageResourceKind.Wood?"wood":n.Kind==VillageResourceKind.Gold?"gold":n.Kind==VillageResourceKind.Stone?"stone":null;
+                    if(!IsAuthoritative&&!AutonomousTraining&&resource!=null&&!rewardedResourceSites.Contains(n.Id)
+                        &&SpawnResourcePouch(challenger,n.Position,resource,8,"resource-site-cache","Captured Resource Cache",priority:1))
+                        rewardedResourceSites.Add(n.Id);
+                }
             }
         }
         private BattleUnit Builder(ArenaTeam team)=>units.FirstOrDefault(u=>u.Team==team&&u.Villager?.Job.Effect==VillageEffect.Build&&u.State.Alive);
@@ -419,6 +428,54 @@ namespace Buklod.Empire {
                 builder.Construction=null;
             }
         }
+        internal Vector2 PingPosition {get;private set;}
+        internal float PingUntil {get;private set;}
+        internal Vector2 AlertPosition {get;private set;}
+        internal float AlertUntil {get;private set;}
+        internal int AlertSequence {get;private set;}
+        internal string Milestone {get;private set;}
+        internal int MilestoneSequence {get;private set;}
+        internal Vector2 ResourceReceiptPosition {get;private set;}
+        internal string ResourceReceipt {get;private set;}
+        internal int ResourceReceiptSequence {get;private set;}
+        float nextPing,nextAlert,lastPlayerKill=float.NegativeInfinity;
+        int playerChain;
+        bool HumanOffline=>!IsAuthoritative&&!AutonomousTraining;
+        public bool SendPlayerPing(ArenaPing ping){
+            if(!HumanOffline||Finished||Time<nextPing||!Enum.IsDefined(typeof(ArenaPing),ping))return false;
+            var at=Player.Position;
+            if(ping==ArenaPing.DefendCore)at=units.FirstOrDefault(u=>u.Team==Player.Team&&u.Core&&u.State.Alive)?.Position??Base(Player.Team);
+            else if(ping==ArenaPing.AttackGather){
+                var enemy=units.Where(u=>u.Team!=Player.Team&&Attackable(u)&&Dist(Player,u)<=18&&IsVisibleTo(Player.Team,u))
+                    .OrderBy(u=>Dist(Player,u)).ThenBy(u=>u.Id).FirstOrDefault();
+                if(enemy!=null)at=enemy.Position;
+                else {
+                    var node=resourceNodes.Where(n=>n.Team==Player.Team&&n.Stock>0&&IsPositionVisibleTo(Player.Team,n.Position))
+                        .OrderBy(n=>(at-n.Position).sqrMagnitude).ThenBy(n=>n.Id).FirstOrDefault();
+                    if(node!=null)at=node.Position;
+                }
+            }
+            PingPosition=at;PingUntil=Time+6;nextPing=Time+2;
+            return true;
+        }
+        void PublishMilestone(string label){if(HumanOffline){Milestone=label;MilestoneSequence++;}}
+        void PublishResource(Vector2 at,string resource,double amount){
+            if(!HumanOffline||amount<=1e-6)return;
+            ResourceReceiptPosition=at;ResourceReceipt="+"+amount.ToString("0.#")+" "+resource;ResourceReceiptSequence++;
+        }
+        double DeliverCargo(BattleUnit worker,BattleUnit depot,VillageSystem bank,VillageResourceKind kind,double cargo){
+            double delivered=bank.DepositResource(kind,cargo);
+            cargo-=delivered;
+            if(worker.Team==Player.Team){
+                switch(kind){
+                    case VillageResourceKind.Wood:GatheredWood+=delivered;break;
+                    case VillageResourceKind.Stone:GatheredStone+=delivered;break;
+                    case VillageResourceKind.Gold:GatheredGold+=delivered;break;
+                }
+                PublishResource(depot.Position,kind.ToString(),delivered);
+            }
+            return cargo;
+        }
         private void AdvanceWorkers(){
             foreach(var u in units){
                 if(u.Villager?.Job.Effect!=VillageEffect.Gather||!u.Villager.Alive||!u.State.CanMove(Time)||!u.State.CanCast(Time)||Time>=OfflineMatchRules.MatchLimit)continue;
@@ -428,11 +485,11 @@ namespace Buklod.Empire {
                     if(Dist(u,depot)>2.5f){Steer(u,depot.Position-u.Position,4);continue;}
                     // Alternative depots store resources but never restore core respawns or wave production.
                     var bank=villages[(int)u.Team];
-                    u.CargoWood-=bank.DepositResource(VillageResourceKind.Wood,u.CargoWood);
-                    u.CargoStone-=bank.DepositResource(VillageResourceKind.Stone,u.CargoStone);
-                    u.CargoCrystal-=bank.DepositResource(VillageResourceKind.Crystal,u.CargoCrystal);
-                    u.CargoFood-=bank.DepositResource(VillageResourceKind.Food,u.CargoFood);
-                    u.CargoGold-=bank.DepositResource(VillageResourceKind.Gold,u.CargoGold);
+                    u.CargoWood=DeliverCargo(u,depot,bank,VillageResourceKind.Wood,u.CargoWood);
+                    u.CargoStone=DeliverCargo(u,depot,bank,VillageResourceKind.Stone,u.CargoStone);
+                    u.CargoCrystal=DeliverCargo(u,depot,bank,VillageResourceKind.Crystal,u.CargoCrystal);
+                    u.CargoFood=DeliverCargo(u,depot,bank,VillageResourceKind.Food,u.CargoFood);
+                    u.CargoGold=DeliverCargo(u,depot,bank,VillageResourceKind.Gold,u.CargoGold);
                     if(u.Cargo<=1e-6){u.ClearCargo();u.WorkerOrder=VillageWorkerOrder.Gather;}
                     continue;
                 }
@@ -461,9 +518,9 @@ namespace Buklod.Empire {
         public string EndReason {get;private set;}="";
         private float lastFactionDamage;
         private void Finish(ArenaTeam? winner,string reason){if(Finished)return;Winner=winner;EndReason=reason;Finished=true;waves.EndMatch(winner);drops.Clear();relicDrops.Clear();System.Array.Clear(recruitmentEnd,0,recruitmentEnd.Length);System.Array.Clear(recruitmentSite,0,recruitmentSite.Length);foreach(var u in units){u.Construction=null;u.RecallEnds=0;}}
-        private void CheckElimination(){
+        private void CheckElimination(Vector2? finalHit=null){
             if(Finished)return;int lux=RemainingUnits(ArenaTeam.Lux),ten=RemainingUnits(ArenaTeam.Tenebra);
-            if(lux==0||ten==0)Finish(lux==ten?(ArenaTeam?)null:lux==0?ArenaTeam.Tenebra:ArenaTeam.Lux,"elimination");
+            if(lux==0||ten==0){LastEliminationPosition=finalHit;Finish(lux==ten?(ArenaTeam?)null:lux==0?ArenaTeam.Tenebra:ArenaTeam.Lux,"elimination");}
         }
         private readonly IBattleNavigation navigation;
         private readonly bool sculptedRift;
@@ -475,6 +532,12 @@ namespace Buklod.Empire {
         private bool HumanControlled(BattleUnit unit)=>IsAuthoritative?unit.Kind==BattleTargetKind.Hero:unit==Player&&!AutonomousTraining;
         internal BattleUnit Participant(int slot)=>IsAuthoritative&&slot>=0&&slot<participants.Length?participants[slot]:null;
         public ArenaDifficulty Difficulty {get;}
+        internal int MatchSeed {get;}
+        internal Vector2? LastEliminationPosition {get;private set;}
+        internal double GatheredWood {get;private set;}
+        internal double GatheredStone {get;private set;}
+        internal double GatheredGold {get;private set;}
+        internal int HighestRelicTier {get;private set;}
         public bool AutonomousTraining {get;}
         public float Time=>tick*Step;
         public bool Finished {get;private set;}
@@ -485,7 +548,7 @@ namespace Buklod.Empire {
             IsAuthoritative=draft!=null;this.sculptedRift=sculptedRift&&!IsAuthoritative;
             if(IsAuthoritative&&(autonomousTraining||!ArenaDraftRules.Valid(draft)))throw new ArgumentException("Invalid authoritative draft.");
             if(!Enum.IsDefined(typeof(ArenaDifficulty),difficulty))throw new ArgumentOutOfRangeException(nameof(difficulty));
-            Difficulty=difficulty;AutonomousTraining=autonomousTraining;this.navigation=navigation;dropRandom=new System.Random(seed);combatRandom=new System.Random(unchecked(seed*397+17));relicRandom=new System.Random(unchecked(seed*7919+71));Drops=drops.AsReadOnly();RelicDrops=relicDrops.AsReadOnly();
+            Difficulty=difficulty;MatchSeed=seed;AutonomousTraining=autonomousTraining;this.navigation=navigation;dropRandom=new System.Random(seed);combatRandom=new System.Random(unchecked(seed*397+17));relicRandom=new System.Random(unchecked(seed*7919+71));Drops=drops.AsReadOnly();RelicDrops=relicDrops.AsReadOnly();
             HeroKitCatalog.Get(hero);
             Units=units.AsReadOnly();
             foreach(var c in OriginalCover)cover.Add((new Vector2(c.x*Width,c.y*Height),c.z*Height,float.PositiveInfinity));
@@ -605,7 +668,8 @@ namespace Buklod.Empire {
             a.RecallEnds=0;t.RecallEnds=0;if(a.Kind==BattleTargetKind.Hero)actor.Set("revealed",1,Time+2,Time);
             float n=OfflineMatchRules.Damage(Mathf.Clamp(damage+a.RelicStats.Attack,0,300),a.Gear.Contains("blade"),t.Gear.Contains("armor")&&!a.Gear.Contains("sealbreaker"));
             if(t.Gear.Contains("armor")&&a.Gear.Contains("sealbreaker"))n*=.94f;
-            if(basic&&a.Gear.Contains("precision")&&combatRandom.NextDouble()<.2)n*=1.5f;
+            bool critical=basic&&a.Gear.Contains("precision")&&combatRandom.NextDouble()<.2;
+            if(critical)n*=1.5f;
             if(basic&&a.Gear.Contains("giantbane")&&t.Kind==BattleTargetKind.Hero)n+=Mathf.Min(20,t.State.MaxHealth*.035f);
             if(t.Gear.Contains("aegis")&&n>=50)n*=.8f;
             n*=1-Mathf.Clamp(t.RelicStats.Block+t.RelicStats.Mitigation+t.CovenantBonus.Mitigation,0,.42f);
@@ -621,12 +685,14 @@ namespace Buklod.Empire {
                 foreach(var tower in ActiveTowers(t.Team))if(Dist(tower,t)<=10&&Dist(tower,a)<=10){tower.AggressorId=a.Id;tower.AggroUntil=Time+3;}
             }
             if(t.Villager!=null){t.Villager.Damage(actual);target.Health=t.Villager.Health;
-                if(!target.Alive){t.ClearCargo();t.WorkerOrder=VillageWorkerOrder.Gather;t.Construction=null;}
+                if(!target.Alive){if(!IsAuthoritative)DropWorkerCargo(a,t);t.ClearCargo();t.WorkerOrder=VillageWorkerOrder.Gather;t.Construction=null;}
             }
             else target.Health=Mathf.Max(0,target.Health-actual);
             if(!IsAuthoritative&&actor.Kit!=null&&n>0&&basic&&actor.Kit.BasicRange>=8f&&IsPositionVisibleTo(Player.Team,a.Position)&&IsPositionVisibleTo(Player.Team,t.Position))
                 ProjectileFeed.Add(actor.Kit.Id,a.Position,t.Position,Time,false);
-            float hpDamage=Mathf.Max(0,priorHp-target.Health);a.DamageDealt+=hpDamage;t.DamageTaken+=hpDamage;if(hpDamage>0)lastFactionDamage=Time;
+            float hpDamage=Mathf.Max(0,priorHp-target.Health);a.DamageDealt+=hpDamage;t.DamageTaken+=hpDamage;if(hpDamage>0){lastFactionDamage=Time;if(critical)t.CriticalHitSequence++;
+                if(HumanOffline&&t.Team==Player.Team&&(t.Core||t.Villager!=null)&&Time>=nextAlert){AlertPosition=t.Position;AlertUntil=Time+2;AlertSequence++;nextAlert=Time+2;}
+            }
             // Offline villagers defend themselves only after actual hostile damage.
             // A distant attacker never causes a worker to abandon its assigned job.
             if(!IsAuthoritative&&hpDamage>0&&t.Villager!=null&&target.Alive&&
@@ -640,10 +706,21 @@ namespace Buklod.Empire {
             if(actor.Kit?.Id=="jawo"&&n>0&&Time-a.RhythmAt>=.39f){a.RhythmStacks=Time-a.RhythmAt>4?1:Math.Min(5,a.RhythmStacks+1);a.RhythmAt=Time;}
             if(target.Kit?.Id=="trudice"&&hpDamage>0)actor.Health=Mathf.Max(1,actor.Health-hpDamage*Mathf.Clamp(target.Buff("reflect",Time),0,.3f));
             if(!target.Alive){
-                if(a.Kind==BattleTargetKind.Hero&&t.Kind!=BattleTargetKind.Villager&&!t.RevivedMinion){int beforeGold=a.Gold;float xp=t.Kind==BattleTargetKind.Hero?90:t.Kind==BattleTargetKind.Structure?65:16;a.Gold=Mathf.Min(9999,a.Gold+(t.Kind==BattleTargetKind.Hero?OfflineMatchRules.KillGold(t.ConsecutiveDeaths,t.KillStreak):t.Kind==BattleTargetKind.Structure?45:22));GainXp(a,xp);a.EarnedFeedbackSequence++;PlayerReceipt(a,t.Kind==BattleTargetKind.Hero?"HERO DEFEATED":t.Kind==BattleTargetKind.Structure?"STRUCTURE DEFEATED":"MINION DEFEATED",a.Gold-beforeGold,xp);}
+                if(!IsAuthoritative&&t.Kind==BattleTargetKind.Minion&&!t.RevivedMinion&&!t.Temporary)RewardUnitDefeat(a,t);
+                else if(a.Kind==BattleTargetKind.Hero&&t.Kind!=BattleTargetKind.Villager&&!t.RevivedMinion){int beforeGold=a.Gold;float xp=t.Kind==BattleTargetKind.Hero?90:t.Kind==BattleTargetKind.Structure?65:16;a.Gold=Mathf.Min(9999,a.Gold+(t.Kind==BattleTargetKind.Hero?OfflineMatchRules.KillGold(t.ConsecutiveDeaths,t.KillStreak):t.Kind==BattleTargetKind.Structure?45:22));GainXp(a,xp);a.EarnedFeedbackSequence++;PlayerReceipt(a,t.Kind==BattleTargetKind.Hero?"HERO DEFEATED":t.Kind==BattleTargetKind.Structure?"STRUCTURE DEFEATED":"MINION DEFEATED",a.Gold-beforeGold,xp);}
                 if(t.Kind==BattleTargetKind.Hero){
+                    int defeatedStreak=t.KillStreak;
                     t.Deaths++;t.ConsecutiveDeaths++;t.KillStreak=0;t.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);
-                    if(a.Kind==BattleTargetKind.Hero){a.Kills++;a.KillStreak++;a.ConsecutiveDeaths=0;}
+                    if(a.Kind==BattleTargetKind.Hero){
+                        a.Kills++;a.KillStreak++;a.ConsecutiveDeaths=0;
+                        if(a==Player){
+                            playerChain=Time-lastPlayerKill<=8?playerChain+1:1;lastPlayerKill=Time;
+                            if(defeatedStreak>=3)PublishMilestone("SHUTDOWN");
+                            else if(a.KillStreak>=5)PublishMilestone("RAMPAGE");
+                            else if(playerChain==2)PublishMilestone("DOUBLE KILL");
+                        }
+                    }
+                    if(t==Player){lastPlayerKill=float.NegativeInfinity;playerChain=0;}
                     foreach(var contribution in t.RecentHeroDamage){
                         if(contribution.Key==a.Id||Time-contribution.Value>OfflineMatchRules.AssistWindow)continue;
                         var helper=units.FirstOrDefault(v=>v.Id==contribution.Key&&v.Team==a.Team&&v.Kind==BattleTargetKind.Hero);
@@ -657,11 +734,57 @@ namespace Buklod.Empire {
                 }
                 if(t.Kind==BattleTargetKind.Minion&&!t.RevivedMinion||t.Kind==BattleTargetKind.Structure&&!t.Temporary)
                     villages[(int)a.Team]?.EnemyDefeated(t.Kind==BattleTargetKind.Structure);
-                if(t.Core)waves.CoreDestroyed(t.Team);
-                else if(t.Kind==BattleTargetKind.Structure&&!t.Temporary&&!t.IsVillageBuilding)waves.TowerDestroyed(t.Team);
-                if(a.Kind==BattleTargetKind.Hero&&!t.Temporary&&!t.RevivedMinion&&t.Kind!=BattleTargetKind.Villager)RollDrop(a,t);
-                CheckElimination();
+                if(t.Core){waves.CoreDestroyed(t.Team);PublishMilestone(t.Team==Player.Team?"OUR CORE BREACHED":"CORE BREACHED");}
+                else if(t.Kind==BattleTargetKind.Structure&&!t.Temporary&&!t.IsVillageBuilding){
+                    waves.TowerDestroyed(t.Team);
+                    if(!IsAuthoritative&&!AutonomousTraining)
+                        SpawnResourcePouch(a.Team,t.Position,"gold",12,"siege-cache","Tower Siege Cache",priority:2);
+                }
+                if(a.Kind==BattleTargetKind.Hero&&!t.Temporary&&!t.RevivedMinion&&t.Kind!=BattleTargetKind.Villager&&(IsAuthoritative||!t.PaidMinion&&!t.RecruitedCreature.HasValue))RollDrop(a,t);
+                CheckElimination(t.Position);
             }
+            return true;
+        }
+        private void RewardUnitDefeat(BattleUnit attacker,BattleUnit defeated){
+            bool creature=defeated.RecruitedCreature.HasValue;
+            bool soldier=defeated.PaidMinion&&!creature;
+            var recipient=attacker.Kind==BattleTargetKind.Hero?attacker:units
+                .Where(u=>u.Team==attacker.Team&&u.Kind==BattleTargetKind.Hero&&u.State.Alive&&Dist(u,defeated)<=12)
+                .OrderBy(u=>Dist(u,defeated)).ThenBy(u=>u.Id).FirstOrDefault();
+            if(soldier)SpawnResourcePouch(attacker.Team,defeated.Position,"gold",6,"soldier-pouch","Soldier Supply Pouch");
+            if(recipient==null)return;
+            int gold=soldier?0:creature?8:attacker==recipient?22:10;
+            int xp=soldier||creature?20:16;
+            int before=recipient.Gold;
+            recipient.Gold=Mathf.Min(9999,before+gold);
+            GainXp(recipient,xp);
+            recipient.EarnedFeedbackSequence++;
+            PlayerReceipt(recipient,soldier?"SOLDIER DEFEATED":creature?"SUMMON DEFEATED":"MINION DEFEATED",recipient.Gold-before,xp);
+        }
+        private void DropWorkerCargo(BattleUnit attacker,BattleUnit worker){
+            // Select the largest eligible cargo stack. Food and crystal stay out of raid rewards.
+            string resource="wood";double cargo=worker.CargoWood;
+            if(worker.CargoGold>cargo){resource="gold";cargo=worker.CargoGold;}
+            if(worker.CargoStone>cargo){resource="stone";cargo=worker.CargoStone;}
+            int amount=(int)Math.Floor(cargo*.3+1e-6);
+            if(amount>0)SpawnResourcePouch(attacker.Team,worker.Position,resource,amount,"worker-cargo","Dropped Villager Cargo");
+        }
+        private bool SpawnResourcePouch(ArenaTeam team,Vector2 position,string resource,int amount,string id,string name,int priority=0){
+            if(!MakeFieldDropRoom(priority))return false;
+            var item=new ArenaPickupDefinition(id,name,resource,null,1,1,amount,0);
+            drops.Add(new ArenaFieldDrop(++nextDropId,item,position,team,Time,priority:priority));
+            return true;
+        }
+        private bool MakeFieldDropRoom(int priority){
+            if(drops.Count<ArenaPickupCatalog.Limit&&drops.Count+relicDrops.Count<36)return true;
+            if(priority==0)return false;
+            int replacement=-1;
+            for(int i=0;i<drops.Count;i++){
+                if(drops[i].Priority>=priority)continue;
+                if(replacement<0||drops[i].Priority<drops[replacement].Priority)replacement=i;
+            }
+            if(replacement<0)return false;
+            drops.RemoveAt(replacement);
             return true;
         }
         private void RollDrop(BattleUnit killer,BattleUnit target){
@@ -699,8 +822,17 @@ namespace Buklod.Empire {
                         foreach(var ally in units.Where(u=>u.Team==hero.Team&&u.Kind==BattleTargetKind.Hero&&u.State.Alive)){int allyGold=ally.Gold;ally.Gold=Mathf.Min(9999,ally.Gold+35);GainXp(ally,45);if(ally==hero)earnedXp+=45;else PlayerReceipt(ally,"TEAM BOSS BONUS",ally.Gold-allyGold,45);if(camp.Kind==WildernessKind.AncientSentinel)ally.State.AddTemporaryShield(20,Time+12,Time);}
                         if(camp.Kind==WildernessKind.ColossalGuardian)waves.EmpowerSiege(hero.Team,2);break;
                 }
-                if(!IsAuthoritative&&!camp.Boss&&creatureContracts[(int)hero.Team].Add(camp.Kind))PlayerReceipt(hero,"RECRUITMENT UNLOCK: "+camp.Kind);
+                if(!IsAuthoritative&&!camp.Boss){
+                    var contracts=creatureContracts[(int)hero.Team];
+                    if(AutonomousTraining){contracts.Add(camp.Kind);}
+                    else if(!contracts.Contains(camp.Kind)&&!drops.Any(d=>d.Team==hero.Team&&d.CreatureContract==camp.Kind)
+                        &&MakeFieldDropRoom(2)){
+                        var contract=new ArenaPickupDefinition("creature-contract",camp.Kind+" Contract","contract",null,1,1,1,0);
+                        drops.Add(new ArenaFieldDrop(++nextDropId,contract,camp.Position,hero.Team,Time,camp.Kind,priority:2));
+                    }
+                }
                 PlayerReceipt(hero,camp.Kind.ToString(),hero.Gold-beforeGold,earnedXp);
+                if(hero==Player)PublishResource(camp.Position,"Gold",hero.Gold-beforeGold);
                 RollRelic(hero,camp.Position,camp.Boss?.65f:.4f,camp.Boss?"boss":"buff");
                 if(!IsAuthoritative&&!AutonomousTraining&&hero==Player&&camp.Boss)SpawnPracticeCache(hero,camp.Position);
                 if(camp.Boss&&!IsAuthoritative||dropRandom.NextDouble()<(camp.Boss?.92:.48))SpawnDrop(hero,camp.Position,camp.Boss);
@@ -714,7 +846,7 @@ namespace Buklod.Empire {
                 var a=u.State;u.RecallEnds=0;float prior=a.Health;
                 float n=OfflineMatchRules.Damage(damage,false,u.Gear.Contains("armor"))*(1-Mathf.Clamp(a.Buff("guard",Time),0,.4f));
                 a.Health=Mathf.Max(0,a.Health-a.Absorb(n,Time));u.DamageTaken+=prior-a.Health;
-                if(!a.Alive){u.Deaths++;u.KillStreak=0;u.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);u.RecentHeroDamage.Clear();CheckElimination();}
+                if(!a.Alive){u.Deaths++;u.KillStreak=0;u.RespawnAt=Time+OfflineMatchRules.RespawnDelay(Time);u.RecentHeroDamage.Clear();CheckElimination(u.Position);}
                 if(Finished)return;
             }
         }
@@ -815,6 +947,7 @@ namespace Buklod.Empire {
         }
         private void ApplyRelicEquipment(BattleUnit u,ArenaRelicDefinition item){
             u.RelicSlots[item.Slot]=item;RefreshRelicEquipment(u);
+            if(u==Player)HighestRelicTier=Math.Max(HighestRelicTier,item.Tier);
         }
         private void RefreshRelicEquipment(BattleUnit u){
             var a=u.State;var old=u.RelicStats;var current=new ArenaRelicStats();foreach(var entry in u.RelicSlots.Values)current.Add(entry.Stats);u.RelicStats=current;
@@ -836,6 +969,11 @@ namespace Buklod.Empire {
             if(!ArenaPickupCatalog.Eligible(d,s.Kit.Id,s.Level,u.Team,u.Position,Time))return false;
             var item=d.Item;float v=item.Value,amount=0;
             switch(item.Effect){
+                case "contract":
+                    if(d.CreatureContract.HasValue&&creatureContracts[(int)u.Team].Add(d.CreatureContract.Value)){
+                        amount=1;PlayerReceipt(u,"RECRUITMENT UNLOCK: "+d.CreatureContract.Value);
+                    }
+                    break;
                 case "health":float hp=s.Health;s.Heal(v);amount=s.Health-hp;break;
                 case "mana":amount=Mathf.Max(0,Mathf.Min(v,s.MaxMana-s.Mana));s.Mana+=amount;break;
                 case "shield":amount=s.PickupShield(v,Time);break;
@@ -1396,6 +1534,9 @@ namespace Buklod.Empire {
             var defense=DefenseThreat(u);if(defense!=null)t=defense;
             if(thinking)memory.TargetId=t?.Id??0;
             // Local, visible numerical advantage: regroup rather than feed isolated deaths.
+            if(HumanOffline&&u.Team==Player.Team&&u!=Player&&!u.Jungler&&t==null&&Time<PingUntil&&(u.Position-PingPosition).sqrMagnitude>36){
+                Steer(u,PingPosition-u.Position,speed);return;
+            }
             if(t!=null&&t.Kind==BattleTargetKind.Hero&&defense==null&&CanRespawn(u.Team)){
                 var allies=units.Where(v=>v!=u&&v.Team==u.Team&&v.Kind==BattleTargetKind.Hero&&v.State.Alive&&Dist(u,v)<=18&&!v.Retreat).ToArray();
                 int foes=units.Count(v=>v.Team!=u.Team&&v.Kind==BattleTargetKind.Hero&&v.State.Alive&&Dist(u,v)<=18&&IsVisibleTo(u.Team,v));

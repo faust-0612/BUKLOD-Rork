@@ -3,6 +3,78 @@ using NUnit.Framework;
 using UnityEngine;
 namespace Buklod.Empire.Tests {
     public sealed class OfflineBattleTests {
+        [Test] public void RematchMetadataKeepsSeedAndProvidesEveryPassiveSummary(){
+            var battle=new OfflineBattle("phan",seed:42,difficulty:ArenaDifficulty.Expert);
+            Assert.AreEqual(42,battle.MatchSeed);
+            Assert.AreEqual(ArenaDifficulty.Expert,battle.Difficulty);
+            Assert.IsNull(battle.LastEliminationPosition);
+            Assert.True(HeroKitCatalog.All.All(kit=>!string.IsNullOrWhiteSpace(kit.PassiveSummary)));
+        }
+        [Test] public void TacticalPingTargetsPlayerAndRejectsSpam(){
+            var battle=new OfflineBattle("phan");
+            Assert.True(battle.SendPlayerPing(ArenaPing.Help));
+            Assert.AreEqual(battle.Player.Position,battle.PingPosition);
+            Assert.AreEqual(battle.Time+6,battle.PingUntil);
+            Assert.False(battle.SendPlayerPing(ArenaPing.DefendCore));
+            Assert.False(new OfflineBattle("phan",autonomousTraining:true).SendPlayerPing(ArenaPing.Help));
+        }
+        [Test] public void MirroringControlsPreservesHeightAndIsReversible(){
+            var original=new Vector2(.14f,.22f);
+            var mirrored=ArenaControlSettings.Mirrored(original);
+            Assert.AreEqual(.86f,mirrored.x,.0001f);
+            Assert.AreEqual(original.y,mirrored.y);
+            Assert.Less(Vector2.Distance(original,ArenaControlSettings.Mirrored(mirrored)),.0001f);
+        }
+        [Test] public void VillagerCargoDeathSpawnsOneCollectiblePouch(){
+            var battle=new OfflineBattle("phan");
+            var worker=battle.Units.First(u=>u.Team!=battle.Player.Team&&u.Villager!=null);
+            battle.Player.Position=worker.Position;
+            worker.AddCargo(VillageResourceKind.Wood,10);
+            for(int i=0;i<10&&worker.State.Alive;i++)Assert.True(battle.Hit(battle.Player.State,worker.State,300));
+            Assert.False(worker.State.Alive);
+            Assert.AreEqual(0,worker.Cargo);
+            Assert.False(battle.Hit(battle.Player.State,worker.State,300));
+            var pouch=battle.Drops.Single();
+            Assert.AreEqual("wood",pouch.Item.Effect);
+            Assert.AreEqual(3,pouch.Item.Value);
+            Assert.AreEqual(battle.Player.Team,pouch.Team);
+            var village=battle.GetVillage(battle.Player.Team);
+            var before=village.Wood;
+            Assert.True(battle.CollectPlayerPickup(pouch.Id));
+            Assert.AreEqual(before+3,village.Wood);
+            Assert.False(battle.CollectPlayerPickup(pouch.Id));
+        }
+        [Test] public void EmptyVillagerHasNoDeathDrop(){
+            var battle=new OfflineBattle("phan");
+            var worker=battle.Units.First(u=>u.Team!=battle.Player.Team&&u.Villager!=null);
+            for(int i=0;i<10&&worker.State.Alive;i++)Assert.True(battle.Hit(battle.Player.State,worker.State,300));
+            Assert.False(worker.State.Alive);
+            Assert.IsEmpty(battle.Drops);
+        }
+        [Test] public void DestroyedTowerCreatesOneSiegeCacheEvenWhenOrdinaryLootIsFull(){
+            var battle=new OfflineBattle("phan");
+            var tower=MidTower(battle,ArenaTeam.Tenebra);
+            var dropList=(System.Collections.Generic.List<ArenaFieldDrop>)typeof(OfflineBattle)
+                .GetField("drops",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(battle);
+            var ordinary=new ArenaPickupDefinition("test-wood","Test Wood","wood",null,1,1,1,0);
+            for(int i=0;i<ArenaPickupCatalog.Limit;i++)dropList.Add(new ArenaFieldDrop(-1-i,ordinary,tower.Position,ArenaTeam.Lux,0));
+            for(int i=0;i<64&&tower.State.Alive;i++)Assert.True(battle.Hit(battle.Player.State,tower.State,300));
+            Assert.False(tower.State.Alive);
+            Assert.False(battle.Hit(battle.Player.State,tower.State,300));
+            var cache=battle.Drops.Single(d=>d.Item.Id=="siege-cache");
+            Assert.AreEqual(ArenaPickupCatalog.Limit,battle.Drops.Count);
+            Assert.False(battle.Drops.Any(d=>d.Id==-1));
+            Assert.AreEqual(tower.Position,cache.Position);
+            Assert.AreEqual(12,cache.Item.Value);
+            Assert.AreEqual(battle.Player.Team,cache.Team);
+        }
+        [Test] public void CreatureContractIsCollectibleOnlyByItsTeam(){
+            var item=new ArenaPickupDefinition("creature-contract","Contract","contract",null,1,1,1,0);
+            var drop=new ArenaFieldDrop(1,item,Vector2.zero,ArenaTeam.Lux,0,WildernessKind.AzureStag);
+            Assert.True(ArenaPickupCatalog.Eligible(drop,"phan",1,ArenaTeam.Lux,Vector2.zero,4));
+            Assert.False(ArenaPickupCatalog.Eligible(drop,"phan",1,ArenaTeam.Tenebra,Vector2.zero,4));
+            Assert.False(ArenaPickupCatalog.Eligible(drop,"phan",1,ArenaTeam.Lux,Vector2.zero,ArenaPickupCatalog.Lifetime));
+        }
         static BattleUnit MidTower(OfflineBattle b,ArenaTeam team)=>b.Units.Single(u=>u.Team==team&&u.Kind==BattleTargetKind.Structure&&!u.Core&&u.Lane==ArenaLane.Mid);
         [Test] public void AllCanonicalHeroesHaveDistinctSpecializationsAndExpectedRoles(){
             var expected=new[]{HeroRole.Fighter,HeroRole.Assassin,HeroRole.Tank,HeroRole.Commander,HeroRole.Mage,HeroRole.Support,HeroRole.Engineer,HeroRole.Marksman,HeroRole.Fighter,HeroRole.Assassin,HeroRole.Support,HeroRole.Summoner,HeroRole.Mage};

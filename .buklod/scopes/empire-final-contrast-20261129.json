@@ -1,0 +1,39 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-final-contrast-20261129.json",
+  "baseRef": "aea9c459ecb78932e47874f42904858f177cca4d",
+  "productionBaselineEvidence": "Empire DEV offline review; device verification deferred at owner request.",
+  "objective": "Tune terrain separation and equipment emission and reconcile historical blueprint rules.",
+  "chosenApproach": "Copy existing review materials and use bounded shader emission with supported fallback.",
+  "selectionRationale": "Maintain texture provenance, lighting setup and gameplay.",
+  "alternativeApproaches": [
+    "Adding scene lights or global bloom would broaden the rendering cost."
+  ],
+  "riskAreas": [
+    "Authored shader compatibility",
+    "Material variant lifecycle",
+    "Mobile readability"
+  ],
+  "preserveBehaviors": [
+    "Hit flash property blocks",
+    "Equipment tier visibility",
+    "Map geometry and navigation",
+    "Online and loot rules"
+  ],
+  "acceptanceChecks": [
+    "Terrain source asset is untouched.",
+    "Supported advanced weapon and wing materials use subtle emission."
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewEquipmentVisual.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewEvolutionWings.cs",
+    "apps/buklod-empire-unity/Assets/Editor/SculptedRiftComposer.cs",
+    "apps/buklod-empire-unity/Tools/ARENA_GAME_DESIGN_BLUEPRINT.md",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ReviewConfirmedCombatTests.cs",
+    ".buklod/scopes/empire-final-contrast-20261129.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ReviewConfirmedCombatTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

@@ -1,0 +1,42 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-combat-feel-20261129.json",
+  "baseRef": "5faa21a4fe22f3135c16310f08317b1a104743cc",
+  "productionBaselineEvidence": "Standalone offline Empire DEV; no approved production APK verified.",
+  "objective": "Improve existing offline combat feedback and impact audio.",
+  "chosenApproach": "Reuse BattleView, overlay and foley; preserve simulation timing.",
+  "selectionRationale": "Existing presentation owns visible hit samples.",
+  "alternativeApproaches": [
+    "Global time scaling would alter game timing."
+  ],
+  "riskAreas": [
+    "Pooled animation state",
+    "Camera projection",
+    "Low-end Android frame pacing"
+  ],
+  "preserveBehaviors": [
+    "Match rules and attack RNG",
+    "Offline controls and loot",
+    "Online wire format"
+  ],
+  "acceptanceChecks": [
+    "Critical feedback differs from normal damage.",
+    "Hitstop does not change simulation timing.",
+    "Tower collapse adds bounded camera shake.",
+    "Skill drag shows a directional arrow and hides it on release or cancel."
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/BattleView.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/OfflineBattle.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewCombatOverlay.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ArenaReviewFoley.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ReviewConfirmedCombatTests.cs",
+    "apps/buklod-empire-unity/Tools/ARENA_GAME_DESIGN_BLUEPRINT.md",
+    ".buklod/scopes/empire-combat-feel-20261129.json",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewPracticeGuide.cs"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ReviewConfirmedCombatTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

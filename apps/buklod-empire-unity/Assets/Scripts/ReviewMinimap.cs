@@ -92,6 +92,17 @@ namespace Buklod.Empire {
                 else if(u.PaidMinion&&u.Team==battle.Player.Team)Diamond(vh,point,r*(u.Id==SelectedSoldierId?2.0f:1.0f),u.Id==SelectedSoldierId?new Color32(255,220,90,255):tint);
                 else Dot(vh,point,r*.6f,tint);
             }
+            DrawPulse(battle.PingPosition,battle.PingUntil,6,ReviewButtonMotion.Cyan);
+            DrawPulse(battle.AlertPosition,battle.AlertUntil,2,ReviewButtonMotion.Alert);
+            void DrawPulse(Vector2 at,float until,float duration,Color tint){
+                if(until<=battle.Time)return;
+                float u=Mathf.Clamp01(1-(until-battle.Time)/duration);
+                var center=Point(rect,at);float radius=r*(2+u*5);tint.a=1-u*.75f;
+                for(int i=0;i<12;i++){
+                    float a=i*Mathf.PI/6,b=(i+1)*Mathf.PI/6;
+                    Segment(vh,center+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius,center+new Vector2(Mathf.Cos(b),Mathf.Sin(b))*radius,r*.19f,tint);
+                }
+            }
             if(battle.Player.State.Alive)Diamond(vh,Point(rect,battle.Player.Position),r*2.1f,new Color32(244,244,190,255));
         }
     }

@@ -26,8 +26,8 @@ namespace Buklod.Empire {
         private Text[] navigationLabels;
         private static readonly Color NavigationAccent=new Color(.63f,.94f,.42f,1);
         private static readonly string[] GearIds={"blade","armor","boots","sealbreaker","withering_thorn","precision","fervor","renewal","wisdom","aegis","vitality","giantbane"};
-        private static readonly Color Navy=new Color(.045f,.038f,.034f,.98f);
-        private static readonly Color AntiqueGold=new Color(.77f,.61f,.35f,1);
+        private static readonly Color Navy=ReviewButtonMotion.Obsidian;
+        private static readonly Color AntiqueGold=ReviewButtonMotion.Gold;
         private static readonly Color MenuButton=new Color(.17f,.135f,.095f,1f);
         private RectTransform Rect(string name,Transform parent,Vector2 min,Vector2 max){
             var go=new GameObject(name,typeof(RectTransform));var r=go.GetComponent<RectTransform>();r.SetParent(parent,false);r.anchorMin=min;r.anchorMax=max;r.offsetMin=r.offsetMax=Vector2.zero;return r;
@@ -40,9 +40,9 @@ namespace Buklod.Empire {
             // Preserve legibility; the old cream sprite washed out every white/green label.
             var border=r.gameObject.AddComponent<Outline>();border.effectColor=AntiqueGold;border.effectDistance=new Vector2(1,-1);
             var inset=Rect("Inset metallic edge",r,new Vector2(.025f,.065f),new Vector2(.975f,.935f));var edge=inset.gameObject.AddComponent<Image>();edge.color=new Color(.025f,.02f,.015f,.32f);edge.raycastTarget=false;
-            if(authored&&authored.menuButton){image.sprite=authored.menuButton;image.type=authored.menuButton.border.sqrMagnitude>0?Image.Type.Sliced:Image.Type.Simple;image.color=new Color(.69f,.61f,.48f,1);}
+            if(authored&&authored.menuButton){image.sprite=authored.menuButton;image.type=authored.menuButton.border.sqrMagnitude>0?Image.Type.Sliced:Image.Type.Simple;image.color=new Color(.73f,.65f,.51f,1);}
             var b=r.gameObject.AddComponent<Button>();b.targetGraphic=image;
-            if(view.IsEditorReview)r.gameObject.AddComponent<ReviewButtonMotion>();
+            r.gameObject.AddComponent<ReviewButtonMotion>();
             var colors=b.colors;colors.normalColor=Color.white;colors.highlightedColor=new Color(1.15f,1.15f,1.15f);colors.pressedColor=new Color(.74f,.82f,.84f);colors.selectedColor=Color.white;colors.disabledColor=new Color(.48f,.52f,.57f,.68f);b.colors=colors;
             b.onClick.AddListener(()=>{if(authored)authored.Click();action();});var label=Label("Label",r,Vector2.zero,Vector2.one,value,23);label.color=new Color(1,.92f,.76f);var shadow=label.gameObject.AddComponent<Shadow>();shadow.effectColor=new Color(0,0,0,.9f);shadow.effectDistance=new Vector2(1,-1);return b;
         }
@@ -51,7 +51,7 @@ namespace Buklod.Empire {
             var btn=ButtonAt(text,body,new Vector2(x+.008f,y+.015f),new Vector2(x+1f/cols-.008f,y+1f/rows-.015f),text,action);btn.interactable=enabled;
         }
         private void Awake(){
-            view=GetComponent<BattleView>();reviewPortraits=view.IsEditorReview?GetComponent<ReviewPortraits>():null;font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");selected=view.selectedHero;ArenaControlSettings.ApplyFullscreen();authored=view.IsEditorReview?GetComponent<ArenaAuthoredUi>():null;
+            view=GetComponent<BattleView>();reviewPortraits=view.IsEditorReview?GetComponent<ReviewPortraits>():null;font=ReviewButtonMotion.HudFont;selected=view.selectedHero;ArenaControlSettings.ApplyFullscreen();ArenaControlSettings.ApplyGraphics();authored=view.IsEditorReview?GetComponent<ArenaAuthoredUi>():null;
             if(!EventSystem.current)ownedEventSystem=new GameObject("Offline UI EventSystem",typeof(EventSystem),typeof(InputSystemUIInputModule));
             canvas=Rect("Offline session UI",transform,Vector2.zero,Vector2.one);
             var c=canvas.gameObject.AddComponent<Canvas>();c.renderMode=RenderMode.ScreenSpaceOverlay;c.sortingOrder=100;
@@ -71,6 +71,7 @@ namespace Buklod.Empire {
             panel=Rect("Session panel",safeRoot,Vector2.zero,Vector2.one);panelBackground=panel.gameObject.AddComponent<Image>();panelBackground.color=Navy;panelGroup=panel.gameObject.AddComponent<CanvasGroup>();
             if(authored&&authored.menuPanel){panelBackground.sprite=authored.menuPanel;panelBackground.type=authored.menuPanel.border.sqrMagnitude>0?Image.Type.Sliced:Image.Type.Simple;}
             title=Label("Title",panel,new Vector2(.08f,.88f),new Vector2(.92f,.98f),"OFFLINE TRAINING",36);
+            title.font=ReviewButtonMotion.DisplayFont;
             summary=Label("Summary",panel,new Vector2(.04f,.80f),new Vector2(.96f,.88f),"",21);
             if(view.IsEditorReview){
                 var scope=Label("Mode status",panel,new Vector2(.035f,.985f),new Vector2(.965f,1f),"OFFLINE PRACTICE  •  ONLINE NOT ENABLED",12);
@@ -202,7 +203,7 @@ namespace Buklod.Empire {
                 banner.color=accent;
             }
             var right=Rect("Hero profile",body,new Vector2(.46f,.04f),new Vector2(.99f,.98f));
-            Label("Hero stats",right,new Vector2(0,.78f),Vector2.one,$"ATK {kit.BasicDamage:0}   RANGE {kit.BasicRange:0.#}   SPEED {kit.Speed:0.##}\nPassive: "+kit.Passive.Replace('_',' '),18);
+            Label("Hero stats",right,new Vector2(0,.78f),Vector2.one,$"ATK {kit.BasicDamage:0}   RANGE {kit.BasicRange:0.#}   SPEED {kit.Speed:0.##}\nPassive: "+kit.Passive.Replace('_',' ')+"\n"+kit.PassiveSummary,17);
             for(int i=0;i<3;i++){
                 var spec=kit.Skill((SkillSlot)i);float y=.76f-i*.18f;
                 var row=Rect("Skill "+i,right,new Vector2(0,y-.16f),new Vector2(1,y));
@@ -415,8 +416,8 @@ namespace Buklod.Empire {
                 resultEmblem.GetComponent<Text>().color=accent;
                 var statsPanel=Rect("Actual match statistics",right,new Vector2(0,.33f),new Vector2(1,.77f));
                 resultStats=statsPanel.gameObject.AddComponent<CanvasGroup>();
-                string[] names={"KILLS","DEATHS","ASSISTS","DAMAGE DEALT","DAMAGE TAKEN","MATCH GOLD"};
-                string[] values={p.Kills.ToString(),p.Deaths.ToString(),p.Assists.ToString(),p.DamageDealt.ToString("0"),p.DamageTaken.ToString("0"),p.Gold.ToString()};
+                string[] names={"K / D / A","DAMAGE DEALT","HIGHEST RELIC","WOOD GATHERED","STONE GATHERED","GOLD GATHERED"};
+                string[] values={$"{p.Kills} / {p.Deaths} / {p.Assists}",p.DamageDealt.ToString("0"),b.HighestRelicTier>0?"T"+b.HighestRelicTier:"—",b.GatheredWood.ToString("0"),b.GatheredStone.ToString("0"),b.GatheredGold.ToString("0")};
                 for(int i=0;i<6;i++){
                     float x=(i%3)/3f,y=1-(i/3+1)*.5f;
                     var cell=Rect("Result "+names[i],statsPanel,new Vector2(x+.012f,y+.02f),new Vector2(x+1f/3-.012f,y+.48f));
@@ -428,8 +429,9 @@ namespace Buklod.Empire {
                 string local=stats==null?view.PracticeResultStatus:$"{view.PracticeResultStatus}  •  Mastery {stats.Mastery}  •  {stats.completed} matches";
                 Label("Offline scope",right,new Vector2(0,.16f),new Vector2(1,.32f),local+"\n"+ArenaProgression.TrainingResult(true),17);
                 var actions=Rect("Result navigation",right,Vector2.zero,new Vector2(1,.15f));resultActions=actions.gameObject.AddComponent<CanvasGroup>();
-                ButtonAt("Return to lobby",actions,Vector2.zero,new Vector2(.48f,1),"RETURN TO LOBBY",()=>{showResult=false;page=-1;Rebuild();});
-                ButtonAt("Choose next hero",actions,new Vector2(.52f,0),Vector2.one,"CHOOSE NEXT HERO",()=>{showResult=false;page=0;heroDetail=false;Rebuild();});
+                ButtonAt("Play again",actions,Vector2.zero,new Vector2(.32f,1),"PLAY AGAIN (SAME HERO)",()=>Rematch(b));
+                ButtonAt("Return to lobby",actions,new Vector2(.34f,0),new Vector2(.66f,1),"RETURN TO LOBBY",()=>{showResult=false;page=-1;Rebuild();});
+                ButtonAt("Choose next hero",actions,new Vector2(.68f,0),Vector2.one,"CHOOSE NEXT HERO",()=>{showResult=false;page=0;heroDetail=false;Rebuild();});
                 ApplyResultReveal();return;
             }
             title.color=Color.white;panelBackground.color=Navy;title.rectTransform.localScale=Vector3.one;
@@ -446,7 +448,7 @@ namespace Buklod.Empire {
             if(page==0){
                 if(view.IsEditorReview&&heroDetail){HeroDetails();return;}
                 for(int i=0;i<HeroKitCatalog.All.Count;i++){var kit=HeroKitCatalog.All[i];if(view.IsEditorReview)HeroCard(i,kit);else Cell(i,5,3,(selected==kit.Id?"✓ ":"")+kit.Name+"\n"+kit.RoleProfile.Role,()=>{selected=kit.Id;Rebuild();});}
-                if(view.IsEditorReview){var kit=HeroKitCatalog.Get(selected);summary.text=kit.Name+"  •  "+kit.RoleProfile.Label+"  •  "+kit.Passive.Replace('_',' ')+"  •  "+string.Join(" / ",new[]{kit.Primary.Id,kit.Secondary.Id,kit.Ultimate.Id}.Select(x=>x.Replace('_',' ')));}
+                if(view.IsEditorReview){var kit=HeroKitCatalog.Get(selected);summary.text=kit.Name+"  •  "+kit.RoleProfile.Label+"  •  "+kit.Passive.Replace('_',' ')+": "+kit.PassiveSummary+"  •  "+string.Join(" / ",new[]{kit.Primary.Id,kit.Secondary.Id,kit.Ultimate.Id}.Select(x=>x.Replace('_',' ')));}
                 if(pregame?.Stage==ReviewMatchStage.Hero)return;
                 Cell(13,5,3,"AI: "+difficulty,()=>{difficulty=(ArenaDifficulty)(((int)difficulty+1)%5);Rebuild();});
                 Cell(14,5,3,autoTraining?"AI vs AI":"Play hero",()=>{autoTraining=!autoTraining;Rebuild();});
@@ -517,18 +519,21 @@ namespace Buklod.Empire {
         private void ControlSettingsPage(){
             var center=ArenaControlSettings.Centers[selectedControl];
             summary.text=$"{ControlNames[selectedControl]}  X {center.x:P0} / Y {center.y:P0}  Size {ArenaControlSettings.Scale(selectedControl):P0}  Zoom {1/ArenaControlSettings.Zoom:0.00}x";
-            for(int i=0;i<ControlNames.Length;i++){int index=i;Cell(i,5,4,(i==selectedControl?"✓ ":"")+ControlNames[i],()=>{selectedControl=index;Rebuild();});}
-            Cell(9,5,4,"LEFT",()=>AdjustControl(new Vector2(-.025f,0),0));
-            Cell(10,5,4,"RIGHT",()=>AdjustControl(new Vector2(.025f,0),0));
-            Cell(11,5,4,"DOWN",()=>AdjustControl(new Vector2(0,-.025f),0));
-            Cell(12,5,4,"UP",()=>AdjustControl(new Vector2(0,.025f),0));
-            Cell(13,5,4,"SMALLER",()=>AdjustControl(Vector2.zero,-.1f));
-            Cell(14,5,4,"LARGER",()=>AdjustControl(Vector2.zero,.1f));
-            Cell(15,5,4,"ZOOM +",()=>{ArenaControlSettings.ChangeZoom(-.1f);Rebuild();});
-            Cell(16,5,4,"ZOOM −",()=>{ArenaControlSettings.ChangeZoom(.1f);Rebuild();});
-            Cell(17,5,4,ArenaControlSettings.DetailedInfo?"INFO FULL":"INFO MINIMAL",()=>{ArenaControlSettings.ToggleInfo();Rebuild();});
-            Cell(18,5,4,ArenaControlSettings.Fullscreen?"FULLSCREEN ON":"FULLSCREEN OFF",()=>{ArenaControlSettings.ToggleFullscreen();Rebuild();});
-            Cell(19,5,4,"DRAG EDITOR",OpenLayoutEditor,view.GetComponent<BattleHud>()!=null||authored&&authored.action);
+            for(int i=0;i<ControlNames.Length;i++){int index=i;Cell(i,5,5,(i==selectedControl?"✓ ":"")+ControlNames[i],()=>{selectedControl=index;Rebuild();});}
+            Cell(9,5,5,"LEFT",()=>AdjustControl(new Vector2(-.025f,0),0));
+            Cell(10,5,5,"RIGHT",()=>AdjustControl(new Vector2(.025f,0),0));
+            Cell(11,5,5,"DOWN",()=>AdjustControl(new Vector2(0,-.025f),0));
+            Cell(12,5,5,"UP",()=>AdjustControl(new Vector2(0,.025f),0));
+            Cell(13,5,5,"SMALLER",()=>AdjustControl(Vector2.zero,-.1f));
+            Cell(14,5,5,"LARGER",()=>AdjustControl(Vector2.zero,.1f));
+            Cell(15,5,5,"ZOOM +",()=>{ArenaControlSettings.ChangeZoom(-.1f);Rebuild();});
+            Cell(16,5,5,"ZOOM −",()=>{ArenaControlSettings.ChangeZoom(.1f);Rebuild();});
+            Cell(17,5,5,ArenaControlSettings.DetailedInfo?"INFO FULL":"INFO MINIMAL",()=>{ArenaControlSettings.ToggleInfo();Rebuild();});
+            Cell(18,5,5,ArenaControlSettings.Fullscreen?"FULLSCREEN ON":"FULLSCREEN OFF",()=>{ArenaControlSettings.ToggleFullscreen();Rebuild();});
+            Cell(19,5,5,"DRAG EDITOR",OpenLayoutEditor,view.GetComponent<BattleHud>()!=null||authored&&authored.action);
+            Cell(20,5,5,ArenaControlSettings.BatterySaver?"30 FPS / BATTERY":"60 FPS / PERFORMANCE",()=>{ArenaControlSettings.ToggleBattery();Rebuild();});
+            Cell(21,5,5,"MIRROR CONTROLS",()=>{ArenaControlSettings.Mirror();Rebuild();});
+            Cell(22,5,5,"RESET CONTROL LAYOUT",()=>{ArenaControlSettings.ResetLayout();Rebuild();});
         }
         private void OpenLayoutEditor(){
             if(layoutEditor!=null)return;
@@ -615,17 +620,31 @@ namespace Buklod.Empire {
             pregame.CompleteLoading();
             page=-1;
             if(authored&&authored.entrance)authored.entrance.Open();
-            title.text="GENESIS RIFT";summary.text="Enter the battlefield";feedback.text="";
-            float doorElapsed=0,duration=authored&&authored.entrance?ArenaEntranceDoor.Duration:.55f;
+            title.text="GENESIS RIFT";summary.text="Capture a resource site to unlock a supply cache.";feedback.text="";
+            panelBackground.color=new Color(.015f,.02f,.028f,1);
+            var revealTrack=Rect("Arena transition progress",panel,new Vector2(.32f,.18f),new Vector2(.68f,.185f));
+            var revealLine=Rect("Transition progress fill",revealTrack,Vector2.zero,new Vector2(0,1));
+            var revealImage=revealLine.gameObject.AddComponent<Image>();revealImage.color=AntiqueGold;revealImage.raycastTarget=false;
+            const float fadeDuration=.25f;
+            float doorElapsed=0,duration=authored&&authored.entrance?Mathf.Max(fadeDuration,ArenaEntranceDoor.Duration):fadeDuration;
             while(doorElapsed<duration&&Application.isFocused){
                 doorElapsed+=Time.unscaledDeltaTime;
-                panelGroup.alpha=1-Mathf.SmoothStep(0,1,doorElapsed/duration);
+                revealLine.anchorMax=new Vector2(Mathf.Clamp01(doorElapsed/duration),1);
+                panelGroup.alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(duration-fadeDuration,duration,doorElapsed));
                 yield return null;
             }
+            Destroy(revealTrack.gameObject);
             if(authored&&authored.entrance&&authored.entrance.IsOpening)authored.entrance.Complete();
             if(Application.isFocused)Close();
             else {starting=false;shown=true;view.SetPaused(true);Rebuild();}
             panelGroup.alpha=1;starting=false;panelGroup.interactable=true;
+        }
+        private void Rematch(OfflineBattle finished){
+            if(starting||view.Battle!=finished||!finished.Finished)return;
+            selected=finished.Player.State.Kit.Id;seed=finished.MatchSeed;difficulty=finished.Difficulty;
+            autoTraining=finished.AutonomousTraining;
+            try{BeginMatch();}
+            catch(Exception error){Debug.LogException(error);feedback.text="Could not start the rematch.";view.SetPaused(true);}
         }
         private void BeginMatch(bool close=true){
             CovenantLoadout? loadout=enableCovenant?new CovenantLoadout(path,first,second,third):(CovenantLoadout?)null;

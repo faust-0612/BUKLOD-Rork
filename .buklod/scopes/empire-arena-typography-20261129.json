@@ -1,0 +1,39 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-arena-typography-20261129.json",
+  "baseRef": "35d1d0005fb953310ac4ba3ee84aa35fa802a5c8",
+  "productionBaselineEvidence": "Offline Empire DEV; Android acceptance pending.",
+  "objective": "Ship licensed display and HUD typography with tabular digits.",
+  "chosenApproach": "Bundle two renamed Latin subsets and reuse the existing Text controls.",
+  "selectionRationale": "Works offline, avoids layout changes and keeps the font payload small.",
+  "alternativeApproaches": [
+    "System font discovery produces different render results across Android devices."
+  ],
+  "riskAreas": [
+    "Unity import and dynamic atlas",
+    "Glyph coverage and title layout"
+  ],
+  "preserveBehaviors": [
+    "Cooldown values and input routing",
+    "HUD safe area and layout"
+  ],
+  "acceptanceChecks": [
+    "Both fonts load directly from Resources.",
+    "All decimal digits have equal advances for the HUD."
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewButtonMotion.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/OfflineSessionMenu.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/BattleHud.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewCombatOverlay.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ArenaTouchLayoutTests.cs",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireFonts-License.txt",
+    ".buklod/scopes/empire-arena-typography-20261129.json",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireHud.ttf",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireDisplay.ttf"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ArenaTouchLayoutTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

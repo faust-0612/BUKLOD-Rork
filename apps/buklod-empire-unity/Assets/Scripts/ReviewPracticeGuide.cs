@@ -21,9 +21,9 @@ namespace Buklod.Empire {
             else if(Step==2&&cast>lastCast)Step=3;
             previous=position;lastAttack=attack;lastCast=cast;
         }
-        public string Hint=>Step==0?"1/3  •  Move with the left joystick."
-            :Step==1?"2/3  •  Approach a visible enemy or creature, then land an attack."
-            :Step==2?"3/3  •  Tap or aim an available skill and release."
-            :"Controls learned. Support villagers, gather equipment, breach a tower and destroy the fortress. Eliminate remaining enemies.";
+        public string Hint=>Step==0?"Move with the left joystick."
+            :Step==1?"Tap Attack near an enemy."
+            :Step==2?"Drag a skill to aim. Release to cast."
+            :"Breach the fortress and defeat the remaining heroes.";
     }
 }

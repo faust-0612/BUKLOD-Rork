@@ -1,0 +1,41 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-unit-death-rewards-20261129.json",
+  "baseRef": "69a213c6892530d1445b579e6e8303653ac49404",
+  "productionBaselineEvidence": "Standalone Empire DEV; no approved live Android artifact verified.",
+  "objective": "Add offline unit defeat rewards and physical resource pickups to the Arena blueprint and battle loop. Connect contracts, resource site caches and siege pickups.",
+  "chosenApproach": "Use the existing hit resolution, village cargo and field pickup pipeline.",
+  "selectionRationale": "Existing battle and pickup ownership, lifetime and caps remain authoritative in offline matches.",
+  "alternativeApproaches": [
+    "A separate loot simulation would duplicate combat and inventory state."
+  ],
+  "riskAreas": [
+    "Duplicate rewards",
+    "Village economy",
+    "Drop ownership and expiration"
+  ],
+  "preserveBehaviors": [
+    "Online match reward behavior",
+    "Existing hero, structure and neutral rewards",
+    "Fortress and elimination rules"
+  ],
+  "acceptanceChecks": [
+    "Defeated loaded villager drops 30 percent of the largest eligible stack once; pickup credits village bank once.",
+    "Empty villager creates no drop.",
+    "Offline minion, soldier and summoned creature defeat rewards follow blueprint.",
+    "Contract preserves creature identity and team ownership.",
+    "First natural site capture and tower defeat expose physical caches.",
+    "A tower cache replaces the oldest ordinary field drop when ground loot is full."
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/OfflineBattle.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/OfflineBattleTests.cs",
+    "apps/buklod-empire-unity/Tools/ARENA_GAME_DESIGN_BLUEPRINT.md",
+    ".buklod/scopes/empire-unit-death-rewards-20261129.json",
+    "apps/buklod-empire-unity/Assets/Scripts/ArenaPickupCatalog.cs"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/OfflineBattleTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

@@ -3,6 +3,23 @@ using NUnit.Framework;
 using UnityEngine;
 namespace Buklod.Empire.Tests {
     public sealed class ReviewConfirmedCombatTests {
+        [Test] public void EquipmentAccentPreservesSourceMaterial(){
+            var shader=UnityEngine.Shader.Find("Universal Render Pipeline/Lit");
+            Assert.NotNull(shader);
+            var source=new UnityEngine.Material(shader);
+            UnityEngine.Material accent=null;
+            try{
+                var before=source.GetColor("_EmissionColor");
+                accent=ReviewEquipmentVisual.AccentMaterial(source);
+                Assert.NotNull(accent);
+                Assert.AreEqual(before,source.GetColor("_EmissionColor"));
+                Assert.True(accent.IsKeywordEnabled("_EMISSION"));
+                Assert.Greater(accent.GetColor("_EmissionColor").maxColorComponent,0);
+            }finally{
+                if(accent)UnityEngine.Object.DestroyImmediate(accent);
+                UnityEngine.Object.DestroyImmediate(source);
+            }
+        }
         [Test] public void ProjectileReceiptsAreBoundedAndRejectInvalidInput(){
             var feed=new ReviewProjectileFeed();
             feed.Add("invalid",Vector2.zero,Vector2.one,0,false);Assert.AreEqual(0,feed.Sequence);
@@ -24,6 +41,20 @@ namespace Buklod.Empire.Tests {
             Assert.True(b.ProjectileFeed.TryGet(1,out var receipt));
             Assert.True(receipt.Skill);
             Assert.AreEqual(enemy.Position,receipt.To);
+        }
+        [TestCase("pigment_bolt",SkillAimShape.Cone,13f)]
+        [TestCase("groundbreaker",SkillAimShape.Circle,6f)]
+        [TestCase("conviction_dash",SkillAimShape.Line,5.5f)]
+        [TestCase("foundation_wall",SkillAimShape.Placement,4f)]
+        [TestCase("turning_page",SkillAimShape.None,0f)]
+        public void AimGuideUsesSkillGeometry(string id,object expected,float distance){
+            Assert.AreEqual(expected,HeroSkillRules.AimShape(id,out float range));
+            Assert.AreEqual(distance,range);
+        }
+        [Test] public void HeavyFeedbackRequiresCriticalOrSignificantHealthLoss(){
+            Assert.False(BattleView.IsHeavyImpact(false,.19f));
+            Assert.True(BattleView.IsHeavyImpact(false,.20f));
+            Assert.True(BattleView.IsHeavyImpact(true,.01f));
         }
         [Test] public void PresentationMathIsFiniteAndBounded(){
             Assert.AreEqual(0,ReviewCombatOverlay.Fraction(float.NaN,100));

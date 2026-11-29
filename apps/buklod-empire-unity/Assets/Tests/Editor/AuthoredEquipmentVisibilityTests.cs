@@ -10,6 +10,29 @@ namespace Buklod.Empire.Tests {
                 Assert.AreEqual(tier>=3,ReviewEquipmentVisual.ShowAdvanced(tier));
             }
         }
+        [TestCase("hand.r",true)]
+        [TestCase("Fist.R",true)]
+        [TestCase("hand.l",false)]
+        [TestCase("Fist.L",false)]
+        [TestCase("handslot.r",false)]
+        public void AuthoredHandAliasesAreExact(string name,bool right){
+            Assert.AreEqual(right,ReviewWeaponTrail.IsRightHand(name));
+        }
+        [Test] public void OriginalTwoHandedWeaponSuppressesShieldUntilReplaced(){
+            var root=new GameObject("Original two handed test");
+            try{
+                var visual=root.AddComponent<ReviewEquipmentVisual>();visual.authoredReplacement=true;
+                var weapon=new ReviewEquipmentVisual.Mount{slot="weapon",basePlate=Node(root,"base"),advancedTrim=Node(root,"advanced"),advancedTwoHanded=true};
+                var shield=new ReviewEquipmentVisual.Mount{slot="shield",basePlate=Node(root,"shield base"),advancedTrim=Node(root,"shield advanced")};
+                var original=Node(root,"original two handed");var originalShield=Node(root,"original shield");
+                visual.mounts=new[]{weapon,shield};
+                visual.originalMounts=new[]{new ReviewEquipmentVisual.OriginalMount{slot="weapon",node=original,visibleWhenUnequipped=true,twoHanded=true},new ReviewEquipmentVisual.OriginalMount{slot="shield",node=originalShield,visibleWhenUnequipped=true}};
+                visual.ResetVisual();Assert.True(original.activeSelf);Assert.False(originalShield.activeSelf);
+                visual.ApplyPreviewLook(2);Assert.False(original.activeSelf);Assert.True(shield.basePlate.activeSelf);
+                visual.ApplyPreviewLook(3);Assert.False(shield.basePlate.activeSelf);Assert.False(shield.advancedTrim.activeSelf);
+                visual.ResetVisual();Assert.True(original.activeSelf);Assert.False(originalShield.activeSelf);
+            }finally{Object.DestroyImmediate(root);}
+        }
         static GameObject Node(GameObject root,string name){
             var node=new GameObject(name);
             node.transform.SetParent(root.transform,false);

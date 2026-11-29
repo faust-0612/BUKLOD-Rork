@@ -44,6 +44,26 @@ namespace Buklod.Empire {
     public sealed class HeroKit {
         public readonly string Id, Name, Passive;
         public HeroRoleProfile RoleProfile=>HeroRoles.Get(Id);
+        public string PassiveSummary{
+            get{
+                switch(Id){
+                    case "phan":return "Build Resolve near allied structures to reduce damage and recover health.";
+                    case "quin":return "Periodically reveal an enemy when you damage it.";
+                    case "van":return "Grant guard and gradual healing to nearby allied heroes and yourself.";
+                    case "christian":return "Gradually restore health to nearby allied heroes.";
+                    case "lhen":return "Build Harmony near allies or through healing skills to increase healing.";
+                    case "ace":return "Checkmate Rescue creates a triage area that heals allies and can revive one eligible hero.";
+                    case "ellusur":return "Nearby allies move faster, and nearby builders construct more quickly in offline Arena.";
+                    case "jawo":return "Consecutive hits build Rhythm for bonus damage and movement speed.";
+                    case "mitch":return "Damage leaves enemies briefly vulnerable to follow-up hits.";
+                    case "niel":return "Your presence near an ally shortens Trudice’s Question Sigil stun.";
+                    case "angel":return "Take reduced damage.";
+                    case "vhen":return "Nearby villagers harvest faster in offline Arena.";
+                    case "trudice":return "Insight stacks reduce incoming damage.";
+                    default:return "";
+                }
+            }
+        }
         public readonly float Speed, BasicDamage, BasicRange, BasicCooldown;
         public readonly SkillSpec Primary, Secondary, Ultimate;
         public HeroKit(string id,string name,string passive,float speed,float damage,float range,float cooldown,SkillSpec primary,SkillSpec secondary,SkillSpec ultimate){

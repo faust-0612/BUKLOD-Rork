@@ -1,0 +1,40 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-impact-telegraph-20261129.json",
+  "baseRef": "7986d0dad85ec5e149ccbb90349db8338e32ff4d",
+  "productionBaselineEvidence": "Standalone Empire DEV; no approved device build verified.",
+  "objective": "Complete visible hero flash, per-skill offline aim geometry, and single-voice layered combat audio.",
+  "chosenApproach": "Reuse renderer blocks, skill rules, bounded aim renderer and the impact audio pool.",
+  "selectionRationale": "Preserve existing offline simulation, touch routing and audio voice limits.",
+  "alternativeApproaches": [
+    "Additional material instances and multiple simultaneous impact voices would increase rendering and audio overhead."
+  ],
+  "riskAreas": [
+    "Material block restoration",
+    "Terrain visibility",
+    "Device frame pacing"
+  ],
+  "preserveBehaviors": [
+    "Confirmed hit gating",
+    "Offline simulation and server wire",
+    "Current HUD and controls"
+  ],
+  "acceptanceChecks": [
+    "Normal hit flashes supported surfaces and restores renderer state.",
+    "Cone, radius and travel line follow skill ranges.",
+    "One baked clip plays on confirmed non-structure impact."
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/BattleView.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/HeroSkillRules.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ArenaReviewFoley.cs",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ReviewConfirmedCombatTests.cs",
+    "apps/buklod-empire-unity/Tools/ARENA_GAME_DESIGN_BLUEPRINT.md",
+    "apps/buklod-empire-unity/Assets/Resources/EmpireConfirmedImpact.ogg",
+    ".buklod/scopes/empire-impact-telegraph-20261129.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/ReviewConfirmedCombatTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

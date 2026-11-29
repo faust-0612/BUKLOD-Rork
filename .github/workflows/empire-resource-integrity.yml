@@ -1,0 +1,16 @@
+name: Empire resource integrity
+on:
+  pull_request:
+    paths:
+      - 'apps/buklod-empire-unity/Assets/**'
+      - 'scripts/empire-resource-integrity.mjs'
+      - '.github/workflows/empire-resource-integrity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/empire-resource-integrity.mjs

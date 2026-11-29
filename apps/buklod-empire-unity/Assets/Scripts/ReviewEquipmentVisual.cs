@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 namespace Buklod.Empire {
     // Match-local presentation only. No permanent evolution, BP, item creation or stat changes.
@@ -19,6 +20,34 @@ namespace Buklod.Empire {
         public bool authoredReplacement;
         public OriginalMount[] originalMounts;
         int[] last;
+        readonly Dictionary<Material,Material> glowMaterials=new Dictionary<Material,Material>();
+        readonly HashSet<GameObject> preparedGlow=new HashSet<GameObject>();
+        internal static Material AccentMaterial(Material source){
+            if(!source||!source.HasProperty("_EmissionColor"))return null;
+            var tint=source.HasProperty("_BaseColor")?source.GetColor("_BaseColor"):Color.white;
+            var copy=new Material(source){name=source.name+" Review Accent"};
+            copy.EnableKeyword("_EMISSION");
+            copy.SetColor("_EmissionColor",Color.Lerp(tint,new Color(.78f,.58f,.26f),.35f)*.13f);
+            return copy;
+        }
+        void PrepareWeaponGlow(GameObject node){
+            if(!preparedGlow.Add(node))return;
+            foreach(var renderer in node.GetComponentsInChildren<Renderer>(true)){
+                if(!(renderer is MeshRenderer||renderer is SkinnedMeshRenderer))continue;
+                var slots=renderer.sharedMaterials;
+                bool changed=false;
+                for(int i=0;i<slots.Length;i++){
+                    var source=slots[i];if(!source)continue;
+                    if(!glowMaterials.TryGetValue(source,out var accent)){
+                        accent=AccentMaterial(source);
+                        glowMaterials.Add(source,accent);
+                    }
+                    if(accent){slots[i]=accent;changed=true;}
+                }
+                if(changed)renderer.sharedMaterials=slots;
+            }
+        }
+        void OnDestroy(){foreach(var material in glowMaterials.Values)if(material){if(Application.isPlaying)Destroy(material);else DestroyImmediate(material);}}
         Vector3[] authoredScales;
         public static int Tier(BattleUnit unit,string slot){
             if(unit==null||unit.Kind!=BattleTargetKind.Hero||unit.State.Kit==null||string.IsNullOrEmpty(slot))return 0;
@@ -72,6 +101,7 @@ namespace Buklod.Empire {
             }
             if(m.advancedTrim){
                 bool active=ShowAdvanced(tier);
+                if(active&&m.slot=="weapon")PrepareWeaponGlow(m.advancedTrim);
                 if(m.advancedTrim.activeSelf!=active)m.advancedTrim.SetActive(active);
             }
         }
