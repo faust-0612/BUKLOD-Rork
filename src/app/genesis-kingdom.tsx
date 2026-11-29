@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {Image,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {Image,Linking,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {Redirect,router} from 'expo-router';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
@@ -25,7 +25,7 @@ function KingdomExperience(){
  const {width}=useWindowDimensions();
  const quality=getGenesisDeviceQuality('kingdom');
  const artwork=ART[realm];
- const credits=[...new Set(APPROVED_WORLD_ATLASES.filter(a=>a.license==='CC-BY-4.0').map(a=>a.author+' — '+a.sourceUrl+' (CC BY 4.0; rendered and optimized)'))];
+ const credits=[...new Map(APPROVED_WORLD_ATLASES.filter(a=>a.license==='CC-BY-4.0').map(a=>[a.author+'|'+a.sourceUrl,a])).values()];
  return <ScrollView style={styles.screen} contentContainerStyle={styles.content}
     scrollEventThrottle={16} onScroll={()=>noteBuklodVideoScroll()}>
    <View style={styles.header}>
@@ -44,7 +44,7 @@ function KingdomExperience(){
       style={StyleSheet.absoluteFill} resizeMode="stretch" fadeDuration={0} accessibilityLabel={realm==='kingdom'?'Illustrated kingdom panorama':'Illustrated village with farms, bridges and community market'}/>
     <GenesisLivingWorldLayer key={realm} active={motion} surface="kingdom" scene={realm} variant={variant} scale={Math.min(1.8,Math.max(.7,(width-24)/390))}/>
     <LinearGradient pointerEvents="none" colors={['transparent','rgba(5,10,25,.52)']} style={styles.shade}/>
-    <Text style={styles.sceneLabel} pointerEvents="none">{realm==='kingdom'?'Kingdom of Light':'Community Village'}</Text>
+    <Text style={styles.sceneLabel}>{realm==='kingdom'?'Kingdom of Light':'Community Village'}</Text>
    </View>
    <View style={styles.rail}>
     {REALMS.map(item=><Pressable key={item.id} accessibilityRole="button" accessibilityState={{selected:realm===item.id}}
@@ -61,7 +61,11 @@ function KingdomExperience(){
      <MaterialCommunityIcons name={motion?'toggle-switch':'toggle-switch-off-outline'} size={35} color={motion?GENESIS_PALETTE.teal:GENESIS_PALETTE.gold}/>
    </Pressable>
    <Text style={styles.sub}>An offline visual experience. No combat, construction transactions or point rewards. Full gameplay remains separate.</Text>
-   {credits.map(credit=><Text key={credit} selectable style={styles.credit}>{credit}</Text>)}
+   {credits.map(credit=><View key={credit.author+'|'+credit.sourceUrl}>
+    <Text style={styles.credit}>{credit.author} · Rendered and optimized from original model.</Text>
+    <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(credit.sourceUrl).catch(()=>{})}><Text style={styles.credit}>Original artwork: {credit.sourceUrl}</Text></Pressable>
+    <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://creativecommons.org/licenses/by/4.0/').catch(()=>{})}><Text style={styles.credit}>CC BY 4.0 license</Text></Pressable>
+   </View>)}
    <BuklodKingdomAdSlot placementId="kingdom_map_footer" kind="banner"/>
  </ScrollView>;
 }

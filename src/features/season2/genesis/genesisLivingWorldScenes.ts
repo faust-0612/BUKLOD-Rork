@@ -2,7 +2,7 @@ import {APPROVED_WORLD_ATLASES,type ApprovedWorldAtlas} from './genesisLivingWor
 import type {LivingActor,LivingDirection} from './genesisLivingWorld.mjs';
 export type LivingScene='ambient'|'kingdom'|'village';
 export const WORLD_SOURCES=Object.fromEntries(APPROVED_WORLD_ATLASES.map(a=>[a.id,a.source]));
-const roles=['villager','farmer','builder','guard','animal','hero'];
+const roles=['hero','villager','farmer','builder','guard','animal'];
 const paths:Record<string,LivingActor['path']>={
  villager:[{x:.31,y:.43,ms:2800},{x:.36,y:.47,ms:1600,action:'idle',direction:'right'},{x:.36,y:.47,ms:2800}],
  farmer:[{x:.44,y:.39,ms:2100},{x:.47,y:.40,ms:2700,action:'harvest',direction:'right'},{x:.47,y:.40,ms:2100}],

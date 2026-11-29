@@ -11,7 +11,8 @@ export function sampleActor(actor,elapsedMs){
  const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;
  const direction=a.direction??(b.x<a.x?'left':'right');
  const action=a.action??((a.x===b.x&&a.y===b.y)?'idle':'walk');
- const selected=actor.animations?.[action]?.[direction]??actor.animations?.idle?.[direction];
+ const candidate=actor.animations?.[action]?.[direction]??actor.animations?.idle?.[direction];
+ const selected=candidate&&typeof candidate.assetId==='string'&&validClip(candidate.clip)?candidate:null;
  const clip=selected?.clip??actor.clip;
  const frame=Math.floor((selected?local:time)*clip.fps/1000)%clip.frames;
  return {id:actor.id,x,y,frame,column:frame%clip.columns,row:Math.floor(frame/clip.columns),depth:y,flip:!selected&&actor.mirrorX&&b.x<a.x,assetId:selected?.assetId??actor.assetId,clip};
