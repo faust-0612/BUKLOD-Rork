@@ -43,6 +43,7 @@ namespace Buklod.Empire.Editor {
         internal static bool Active=>rows!=null;
         internal const string GeometryReviewModels="Assets/__BuklodAuthoredGeometryReview";
         static bool geometryReview;
+        internal static bool IsGeometryReview=>geometryReview;
         sealed class Lease:IDisposable {public void Dispose(){rows=null;geometryReview=false;}}
         internal static string ImportedModelPath(string id)=>(geometryReview?GeometryReviewModels:Generated)+"/"+id+".glb";
         // Editor-only diagnostic scope. It cannot authorize a build or the

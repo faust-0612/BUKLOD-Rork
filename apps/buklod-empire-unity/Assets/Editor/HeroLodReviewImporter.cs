@@ -39,6 +39,18 @@ namespace Buklod.Empire.Editor {
             var t=path.Length==0?root:root.Find(path);
             if(!t)throw new InvalidOperationException("LOD rig path missing: "+path);return t;
         }
+        static bool HasMatchingRigidSurface(Transform highRoot,string path,Renderer low){
+            // The diagnostic preserves original rigid face, clothing and trim on
+            // the full rig. Require a unique renderer at the exact imported path.
+            var matches=highRoot.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r=>PathFrom(r.transform,highRoot)==path).ToArray();
+            if(matches.Length!=1)return false;
+            var highFilter=matches[0].GetComponent<MeshFilter>();
+            var lowFilter=low.GetComponent<MeshFilter>();
+            return highFilter&&lowFilter&&highFilter.sharedMesh&&lowFilter.sharedMesh&&
+                highFilter.sharedMesh.subMeshCount==lowFilter.sharedMesh.subMeshCount&&
+                matches[0].sharedMaterials.Length==low.sharedMaterials.Length;
+        }
         public static void Attach(GameObject high,string id,string modelDirectory=null){
             var low=AssetDatabase.LoadAssetAtPath<GameObject>((modelDirectory??Models)+"/"+id+"_lod1.glb");
             if(!low||high.GetComponent<LODGroup>())throw new InvalidOperationException("LOD model missing or duplicate LOD group: "+id);
@@ -57,7 +69,8 @@ namespace Buklod.Empire.Editor {
                 foreach(var r in lowRigid){
                     var path=PathFrom(r.transform,low.transform);
                     if(!(r is MeshRenderer)||!r.GetComponent<MeshFilter>()||
-                       !props.Any(p=>path==p||path.StartsWith(p+"/",StringComparison.Ordinal)))
+                       !(props.Any(p=>path==p||path.StartsWith(p+"/",StringComparison.Ordinal))||
+                         AuthoredRosterBuildGate.IsGeometryReview&&HasMatchingRigidSurface(high.transform,path,r)))
                         throw new InvalidOperationException("Unmapped original LOD rigid prop: "+id+"/"+path);
                 }
                 // These props already exist on the full rig. Do not clone
