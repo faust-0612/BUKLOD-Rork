@@ -2630,7 +2630,7 @@ const [
 
   const handleAttachPress =
     () => {
-      void chooseFile();
+      setOptionMenu('attach');
     };
 
   const openMessageActions =
@@ -5158,6 +5158,8 @@ const [
           file
             ? {
                 name: file.name,
+                uri: file.uri,
+                mimeType: file.mimeType,
                 sizeLabel: formatConnectBytes(file.size),
                 isImage: file.mimeType
                   .toLowerCase()
@@ -5452,7 +5454,7 @@ const [
                 styles.sheetTitle
               }
             >
-              Attach
+              Add attachment
             </Text>
 
             <Pressable
@@ -5464,7 +5466,7 @@ const [
               }
             >
               <MaterialCommunityIcons
-                name="image-edit-outline"
+                name="image-multiple-outline"
                 size={23}
                 color={
                   theme.accent
@@ -5481,7 +5483,7 @@ const [
                     styles.optionTitle
                   }
                 >
-                  Photo
+                  Gallery · Photos
                 </Text>
 
                 <Text
@@ -5489,7 +5491,7 @@ const [
                     styles.optionSub
                   }
                 >
-                  Choose from Gallery, then crop/edit before attaching.
+                  Select photos, preview and edit before sending.
                 </Text>
               </View>
             </Pressable>
@@ -5520,7 +5522,7 @@ const [
                     styles.optionTitle
                   }
                 >
-                  File
+                  Files · Documents
                 </Text>
 
                 <Text
@@ -5528,7 +5530,7 @@ const [
                     styles.optionSub
                   }
                 >
-                  Choose a document or other supported file.
+                  Browse PDFs, documents and other files (up to 25 MB).
                 </Text>
               </View>
             </Pressable>
