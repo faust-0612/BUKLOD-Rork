@@ -1674,7 +1674,7 @@ export default function MeScreen() {
         style={[
           styles.profileCard,
           {
-            backgroundColor: theme.cardSurface,
+            backgroundColor: isGenesisPreviewBuild() ? withAlpha(theme.cardSurface,0.82) : theme.cardSurface,
             paddingTop: coverUrl ? 195 : 56,
             borderColor: withAlpha(theme.border, 0.7),
           },
@@ -1893,7 +1893,7 @@ export default function MeScreen() {
       </View>
 
       {/* Signed-in member rank is visible for regular and BUKLOD Official profiles. */}
-      <View style={{marginHorizontal:buklodVisual.space.screen,padding:10,borderRadius:13,borderWidth:1,borderColor:theme.border,backgroundColor:theme.cardSurface,gap:6}}>
+      <View style={{marginHorizontal:buklodVisual.space.screen,padding:10,borderRadius:13,borderWidth:1,borderColor:theme.border,backgroundColor:isGenesisPreviewBuild()?withAlpha(theme.cardSurface,0.82):theme.cardSurface,gap:6}}>
         <Text allowFontScaling style={{color:theme.textPrimary,fontSize:15,fontWeight:'900'}}>MY OVERALL & MONTHLY RANK</Text>
         <View style={{flexDirection:'row',gap:8}}>
           {([['ALL-TIME',rankPositions?.overall],['MONTHLY',rankPositions?.monthly]] as const).map(([label,position])=>(

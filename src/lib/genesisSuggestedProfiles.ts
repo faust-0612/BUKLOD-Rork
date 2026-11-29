@@ -12,7 +12,7 @@ export function selectSuggestedProfiles(raw: unknown, viewer: string, followed: 
     seen.add(id);
     const avatar = typeof row.avatar_url === 'string' && row.avatar_url.trim() ? row.avatar_url.trim() : null;
     out.push({userId:id,name,avatar});
-    if (out.length >= Math.max(1, Math.min(12, limit))) break;
+    if (out.length >= Math.max(1, Math.min(24, limit))) break;
   }
   return out;
 }

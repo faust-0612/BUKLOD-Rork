@@ -9,6 +9,8 @@ test('suggestions are bounded, deduplicated, minimal and exclude self/following'
  assert.equal(result.length,12);assert.deepEqual(result[0],{userId:'a',name:'A',avatar:null});
  assert.equal(new Set(result.map(x=>x.userId)).size,12);assert.ok(result.every(x=>!['me','f'].includes(x.userId)));
  assert.deepEqual(selectSuggestedProfiles(rows,'',[]),[]);
+ assert.equal(selectSuggestedProfiles(rows,'me',[],24).length,24);
+ assert.equal(selectSuggestedProfiles(rows,'me',Array.from({length:15},(_,i)=>'x'+i),12).length,12);
 });
 test('staging rail only; explicit follow via existing action, no global profile query',()=>{
  const rail=read('src/components/GenesisSuggestedProfiles.tsx'),wall=read('src/app/(tabs)/buklod.tsx');
@@ -35,3 +37,5 @@ test('targeted dashboard surfaces keep readable Genesis colors and navigation an
  assert.match(read('src/app/\(tabs\)/hub.tsx'),/hub_mid_native/);
  assert.match(read('src/app/\(tabs\)/messages.tsx'),/connect_personal_inline_4/);
 });
+
+test('cluster cards swipe without removing the legacy widget grid or admin visibility',()=>{const c=read('src/components/BuklodClusterHomeCommandCenterImpl.tsx');assert.match(c,/horizontal nestedScrollEnabled/);assert.match(c,/k!=='insights'\|\|isAdmin/);assert.match(c,/s\.featureGrid/);});

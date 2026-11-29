@@ -1,4 +1,4 @@
-import React,{useCallback,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {useFocusEffect} from 'expo-router';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -19,42 +19,47 @@ export default function GenesisSuggestedProfiles({viewerId,onFollow}:{
  const busy=useRef(new Set<string>());
  const dismissed=useRef(new Set<string>());
  const generation=useRef(0);
+ const mounted=useRef(true);
+ const completed=useRef(new Set<string>());
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useFocusEffect(useCallback(()=>{
   const token=++generation.current;
   let current=true;
+  setPending([...busy.current]);
   void (async()=>{
    try{
     const {data:{session}}=await supabase.auth.getSession();
     if(!current||session?.user?.id!==viewerId) return;
-    const {data,error}=await supabase.rpc('buklod_connect_suggested_contacts_v1',{p_limit:24});
-    if(error||!current) return;
-    const ids=selectSuggestedProfiles(data,viewerId,[],12).map(x=>x.userId);
+    const {data,error}=await supabase.rpc('buklod_connect_suggested_contacts_v1',{p_limit:24}).select('user_id,full_name,avatar_url');
+    if(!current)return;
+    if(error){setRows([]);return;}
+    const ids=selectSuggestedProfiles(data,viewerId,[],24).map(x=>x.userId);
     if(!ids.length){setRows([]);return;}
     const existing=await supabase.from('buklod_user_follows').select('followed_user_id')
       .eq('follower_id',viewerId).in('followed_user_id',ids);
-    if(existing.error||!current||generation.current!==token)return;
+    if(!current||generation.current!==token)return;
+    if(existing.error){setRows([]);return;}
     const after=await supabase.auth.getSession();
     if(!current||after.data.session?.user?.id!==viewerId)return;
     const exclusions=(existing.data??[]).map((x:any)=>String(x.followed_user_id));
-    setRows(selectSuggestedProfiles(data,viewerId,[],12).filter(x=>!exclusions.includes(x.userId)&&!dismissed.current.has(x.userId)));
-   }catch{/* Fail closed; existing Wall remains available. */}
+    setRows(selectSuggestedProfiles(data,viewerId,[...exclusions,...dismissed.current,...completed.current],12));
+   }catch{if(current)setRows([]);}
   })();
   return()=>{current=false;generation.current++;};
  },[viewerId]));
  const follow=async(id:string)=>{
   if(busy.current.has(id)||followed.includes(id))return;
   busy.current.add(id);
-  const token=generation.current;
   setPending([...busy.current]);setFailed(null);
   try{
    const {data:{session}}=await supabase.auth.getSession();
-   if(session?.user?.id!==viewerId)return;
+   if(!mounted.current||session?.user?.id!==viewerId)return;
    const ok=await onFollow(id,true);
-   if(generation.current!==token)return;
-   if(ok)setFollowed(prev=>[...prev,id]);
+   if(!mounted.current)return;
+   if(ok){completed.current.add(id);setFollowed(prev=>[...prev,id]);}
    else setFailed(id);
-  }catch{if(generation.current===token)setFailed(id);}
-  finally{busy.current.delete(id);if(generation.current===token)setPending([...busy.current]);}
+  }catch{if(mounted.current)setFailed(id);}
+  finally{busy.current.delete(id);if(mounted.current)setPending([...busy.current]);}
  };
  if(!rows.length)return null;
  return <View style={s.section}>

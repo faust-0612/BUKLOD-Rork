@@ -1,3 +1,4 @@
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { buklodVisual } from '@/lib/buklodVisual';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import React, {
@@ -408,7 +409,7 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       paddingTop: 7,
       paddingBottom: 8,
       paddingHorizontal: 14,
-      backgroundColor: HIBLA.pine,
+      backgroundColor: isGenesisPreviewBuild() ? 'rgba(16,30,60,.85)' : HIBLA.pine,
       borderBottomLeftRadius: 25,
       borderBottomRightRadius: 25,
       overflow: 'hidden',
@@ -462,7 +463,7 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       paddingTop: 0,
       paddingBottom: 2,
       borderRadius: 12,
-      backgroundColor: theme.surface,
+      backgroundColor: isGenesisPreviewBuild() ? 'rgba(16,30,60,.72)' : theme.surface,
     },
     contactsTitle: {
       color: theme.textPrimary,
