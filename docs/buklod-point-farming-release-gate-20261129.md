@@ -19,3 +19,8 @@ Do not run migrations against the shared production backend during preview.
 - Reconcile actual Genesis reward rules against live production and pending migrations. Review all remaining sources including faith catch-up/duplicate evidence, creator collusion and QMP/BCU/RCU settlement, Today’s Best, Connect, mentoring, teaching, attendance, referral identity, KL, games, ad claim SSV and business transfers; test eligibility and abuse paths. Do not use blanket faith caps.
 - Inspect legacy Home garden-energy RPC and rank/point bonus SSV separately. The current staging source intentionally disables new rewarded BP RPCs.
 - Run schema/advisors and independent QA; require explicit evidence before applying to production. No production OTA or migration is approved by this commit.
+
+## Second DEV batch
+- Server-controlled timestamps for authenticated comments and immutable source identity on edits; no historical content change. Source-level locking before qualification reduces simultaneous-window races. Trusted service imports retain original timestamp behavior.
+- Cumulative QA now invokes an isolated PostgreSQL 17 fixture containing exact live award definitions and fictional tables. Tests include cap, replay, alias behavior, BCU, historical preservation, privileges, ministry and weekly consistency, and editable comment body with canonical timestamp. This is not a complete production replica; full concurrent-client, QMP, and end-to-end verification still mandatory.
+- ABC legacy RPC accepts only lesson ID; continuing doctrine has assessment gating in source. Existing offline queues and legitimate legacy progress must be reconciled before changing the legacy endpoint.

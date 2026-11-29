@@ -148,3 +148,37 @@ begin
   end if;
 end;
 $verify$;
+
+-- Prevent caller-supplied economic timestamps from bypassing rapid-window and
+-- duplicate checks. Keep trusted background imports and historical rows untouched.
+-- Comment body edits and moderation remain possible; source identity is immutable
+-- for user-authenticated writes. Server-received timestamps are also used by QMP.
+create or replace function private.buklod_comment_authoritative_source_v1()
+returns trigger
+language plpgsql volatile security invoker
+set search_path = ''
+as $source$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  if TG_OP='INSERT' then
+    -- Serialize the actor's source qualification before downstream AFTER triggers.
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('buklod:comment-source:'||new.user_id::text,0)
+    );
+    new.created_at := pg_catalog.clock_timestamp();
+  elsif TG_OP='UPDATE' then
+    if new.id is distinct from old.id or new.user_id is distinct from old.user_id
+       or new.post_id is distinct from old.post_id
+       or new.parent_id is distinct from old.parent_id then
+      raise exception 'Comment source identity is immutable' using errcode='42501';
+    end if;
+    new.created_at := old.created_at;
+  end if;
+  return new;
+end;
+$source$;
+revoke all on function private.buklod_comment_authoritative_source_v1() from public, anon, authenticated, service_role;
+drop trigger if exists buklod_comment_authoritative_source_v1 on public.comments;
+create trigger buklod_comment_authoritative_source_v1
+before insert or update on public.comments
+for each row execute function private.buklod_comment_authoritative_source_v1();
