@@ -41,7 +41,25 @@ namespace Buklod.Empire.Editor {
         }
         static Dictionary<string,Row> rows;
         internal static bool Active=>rows!=null;
-        sealed class Lease:IDisposable {public void Dispose(){rows=null;}}
+        internal const string GeometryReviewModels="Assets/__BuklodAuthoredGeometryReview";
+        static bool geometryReview;
+        sealed class Lease:IDisposable {public void Dispose(){rows=null;geometryReview=false;}}
+        internal static string ImportedModelPath(string id)=>(geometryReview?GeometryReviewModels:Generated)+"/"+id+".glb";
+        // Editor-only diagnostic scope. It cannot authorize a build or the
+        // actual production candidate source directory.
+        internal static IDisposable BeginGeometryReview(Row[] candidates){
+            if(Active||BuildPipeline.isBuildingPlayer||candidates==null||candidates.Length!=HeroKitCatalog.All.Count)
+                throw new BuildFailedException("Invalid isolated geometry review scope.");
+            var result=new Dictionary<string,Row>(StringComparer.Ordinal);
+            foreach(var r in candidates){
+                if(r==null||!HeroKitCatalog.All.Any(h=>h.Id==r.id)||!IsHash(r.fullSha256)||!IsHash(r.lodSha256)||
+                   !ValidGear(r.gear)||r.originalGear==null||!ValidOriginalGear(r.originalGear,r.gear)||
+                   !ValidMotionMap(r.motion,r.motionEvidence)||r.motion==null||result.ContainsKey(r.id))
+                    throw new BuildFailedException("Invalid isolated review row.");
+                result.Add(r.id,r);
+            }
+            rows=result;geometryReview=true;return new Lease();
+        }
         static string Hash(string path){
             if(!File.Exists(path))throw new BuildFailedException("Missing authored hero input: "+path);
             using(var f=File.OpenRead(path))using(var sha=SHA256.Create())
@@ -143,18 +161,19 @@ namespace Buklod.Empire.Editor {
         }
         internal static string FullPath(string id){
             if(!Active)return null;
+            if(geometryReview)throw new BuildFailedException("Diagnostic scope cannot source a build.");
             if(!rows.TryGetValue(id,out var row)||Hash(Full(id))!=row.fullSha256)
                 throw new BuildFailedException("Authored hero source changed: "+id);
             return Full(id);
         }
         internal static void CopyLods(string target){
-            if(!Active)throw new BuildFailedException("Missing authored roster scope.");
+            if(!Active||geometryReview)throw new BuildFailedException("Missing build-authorized authored roster scope.");
             foreach(var pair in rows)if(Hash(Lod(pair.Key))!=pair.Value.lodSha256)
                 throw new BuildFailedException("Authored LOD source changed: "+pair.Key);
             foreach(var pair in rows)File.Copy(Lod(pair.Key),target+"/"+pair.Key+"_lod1.glb",true);
         }
         internal static void ValidateDependencies(HashSet<string> dependencies){
-            if(!Active)throw new BuildFailedException("APK/preflight requires an active authored roster scope.");
+            if(!Active||geometryReview)throw new BuildFailedException("APK/preflight requires a non-diagnostic authored roster scope.");
             var catalog=AssetDatabase.LoadAssetAtPath<BattleVisualCatalog>(CandidateReviewComposer.Out+"/OfflineReviewCatalog.asset");
             if(!catalog)throw new BuildFailedException("Offline review catalog missing.");
             foreach(var pair in rows){

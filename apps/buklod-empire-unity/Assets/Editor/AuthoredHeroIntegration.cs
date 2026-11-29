@@ -131,18 +131,22 @@ namespace Buklod.Empire.Editor {
             if(!node||node==root.transform||!used.Add(node.gameObject))throw new BuildFailedException("Missing or reused authored gear node: "+path);
             if(node.GetComponentsInChildren<Collider>(true).Length!=0||node.GetComponentsInChildren<Animator>(true).Length!=0)
                 throw new BuildFailedException("Gear contains independent gameplay or animation components: "+path);
-            string expected=CandidateReviewComposer.Out+"/Models/"+id+".glb";
+            string expected=AuthoredRosterBuildGate.ImportedModelPath(id);
             if(kind=="skinned"){
                 ValidateSkinnedBoot(root,node,id,expected);
                 return node.gameObject;
             }
-            // Preserve the original strict rigid gear path.
-            var filter=node.GetComponent<MeshFilter>();var render=node.GetComponent<MeshRenderer>();
-            if(!filter||!filter.sharedMesh||filter.sharedMesh.vertexCount<3||!render||!ValidMaterials(render)||
-               node.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length!=0||
-               !ImportedFrom(filter.sharedMesh,expected))
+            // glTF importers may split a multipart mesh by primitive/material.
+            // Accept only original rigid imported surfaces under this exact
+            // independent mount root, never a body joint or another gear root.
+            var renderers=node.GetComponentsInChildren<Renderer>(true);
+            if(renderers.Length==0||renderers.Any(r=>!(r is MeshRenderer)||!ValidMaterials(r)||
+               !r.GetComponent<MeshFilter>()||!ImportedFrom(r.GetComponent<MeshFilter>().sharedMesh,expected)||
+               r.GetComponent<MeshFilter>().sharedMesh.vertexCount<3))
                 throw new BuildFailedException("Invalid authored rigid gear: "+path);
             var bones=new HashSet<Transform>(BodySkins(root,id).SelectMany(x=>x.bones));
+            if(bones.Any(b=>b&&(b==node||b.IsChildOf(node))))
+                throw new BuildFailedException("Gear root contains a body joint: "+path);
             bool bound=false;for(var parent=node.parent;parent&&parent!=root.transform;parent=parent.parent)if(bones.Contains(parent)){bound=true;break;}
             if(!bound)throw new BuildFailedException("Authored gear not attached to weighted joint: "+path);
             return node.gameObject;
@@ -159,7 +163,7 @@ namespace Buklod.Empire.Editor {
             if(bones.Any(b=>b==node||b.IsChildOf(node)))
                 throw new BuildFailedException("Original prop contains a body joint: "+spec.path);
             var renderers=node.GetComponentsInChildren<Renderer>(true);
-            string expected=CandidateReviewComposer.Out+"/Models/"+id+".glb";
+            string expected=AuthoredRosterBuildGate.ImportedModelPath(id);
             if(renderers.Length==0||renderers.Any(r=>!(r is MeshRenderer)||!ValidMaterials(r)||
                 !r.GetComponent<MeshFilter>()||!ImportedFrom(r.GetComponent<MeshFilter>().sharedMesh,expected)))
                 throw new BuildFailedException("Original prop must be an imported rigid mesh: "+spec.path);

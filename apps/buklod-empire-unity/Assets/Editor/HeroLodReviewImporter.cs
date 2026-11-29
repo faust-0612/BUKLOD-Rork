@@ -39,8 +39,8 @@ namespace Buklod.Empire.Editor {
             var t=path.Length==0?root:root.Find(path);
             if(!t)throw new InvalidOperationException("LOD rig path missing: "+path);return t;
         }
-        public static void Attach(GameObject high,string id){
-            var low=AssetDatabase.LoadAssetAtPath<GameObject>(Models+"/"+id+"_lod1.glb");
+        public static void Attach(GameObject high,string id,string modelDirectory=null){
+            var low=AssetDatabase.LoadAssetAtPath<GameObject>((modelDirectory??Models)+"/"+id+"_lod1.glb");
             if(!low||high.GetComponent<LODGroup>())throw new InvalidOperationException("LOD model missing or duplicate LOD group: "+id);
             // Gear stays independently visible at both distances. Only the
             // original body skins participate in high/low correspondence.
@@ -48,8 +48,21 @@ namespace Buklod.Empire.Editor {
                 ?AuthoredHeroIntegration.BodySkins(high,id)
                 :high.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             var lowSkins=low.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            if(highSkins.Length==0||highSkins.Length!=lowSkins.Length||(!AuthoredRosterBuildGate.Active&&high.GetComponentsInChildren<Renderer>(true).Length!=highSkins.Length)||low.GetComponentsInChildren<Renderer>(true).Length!=lowSkins.Length)
+            if(highSkins.Length==0||highSkins.Length!=lowSkins.Length||(!AuthoredRosterBuildGate.Active&&high.GetComponentsInChildren<Renderer>(true).Length!=highSkins.Length))
                 throw new InvalidOperationException("Unexpected LOD renderer layout: "+id);
+            var lowRigid=low.GetComponentsInChildren<Renderer>(true).Where(r=>!(r is SkinnedMeshRenderer)).ToArray();
+            if(lowRigid.Length>0){
+                if(!AuthoredRosterBuildGate.Active)throw new InvalidOperationException("Unexpected legacy LOD rigid surface: "+id);
+                var props=AuthoredRosterBuildGate.OriginalGear(id).Select(x=>x.path).ToArray();
+                foreach(var r in lowRigid){
+                    var path=PathFrom(r.transform,low.transform);
+                    if(!(r is MeshRenderer)||!r.GetComponent<MeshFilter>()||
+                       !props.Any(p=>path==p||path.StartsWith(p+"/",StringComparison.Ordinal)))
+                        throw new InvalidOperationException("Unmapped original LOD rigid prop: "+id+"/"+path);
+                }
+                // These props already exist on the full rig. Do not clone
+                // them into LOD1 or duplicate equipped weapons.
+            }
             var reduced=new List<Renderer>();
             foreach(var src in lowSkins){
                 var target=Find(high.transform,PathFrom(src.transform,low.transform)).GetComponent<SkinnedMeshRenderer>();
