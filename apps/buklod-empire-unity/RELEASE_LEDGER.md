@@ -195,3 +195,9 @@ Owner terminal confirmed 78/78 combat geometry candidates and all 13 heroes, pre
 ## Native diagnostic compilation unblock — DEV only
 
 Owner Unity 6000.3.29f1 confirmed input validation for all 13 heroes, 182 mounts and 156 bindings. Compiler stopped before diagnostic execution with CS0136 in SculptedRiftComposer.cs line 276: an inner cover-region variable shadowed the existing cover geometry local. Rename only the inner variable and its three member references; all terrain/foliage positions and gameplay rules unchanged. Review runner now prints deduplicated C# compiler errors when no diagnostic receipt exists. Local recompilation and actual diagnostic still pending; no player build or production approval.
+
+## 2026-11-30 — Native geometry diagnostic passed on Windows
+
+Owner-provided terminal output confirms Unity 6000.3.29f1 completed the isolated diagnostic for all 13 heroes after the rigid LOD correspondence fix (`2761e4e`). Input validation confirmed 182 mounts and 156 bindings. The local receipt and Unity log are under `Tools/ReviewOutput/authored-native-geometry-review/`. The run establishes geometry import and diagnostic pose sampling evidence. Exact local Git HEAD and receipt hash were not independently captured.
+
+Unity gameplay runtime verification is skipped at owner direction. Match start, combat, visual acceptance, Android performance and device acceptance remain unverified. This entry does not open the native build gate or establish a signed RC, production APK or OTA release.
