@@ -16,13 +16,13 @@ test('ambience uses distinct vector silhouettes and layered light, not uniform s
   assert.match(motion,/<Sprite preset=\{preset\}/);
 });
 test('particles have independent phases and bounded offscreen wrap',()=>{
-  assert.match(motion,/phase:\(\(i\*17\+3\)%37\)\/37/);
+  assert.match(motion,/phase:\(\(\(i\*17\+3\)%37\)\+\.5\)\/37/);
   assert.match(motion,/Math\.sin\(TAU\*\(k\+p\.phase\)\)/);
   assert.match(motion,/Math\.cos\(TAU\*\(k\+p\.phase\)\)/);
   assert.match(motion,/inputRange:\[0,split-\.0001,split,1\]/);
   assert.match(motion,/outputRange:\[at\(p\.phase\),end,edge,at\(p\.phase\)\]/);
   for(let i=0;i<24;i++){
-    const phase=((i*17+3)%37)/37, split=1-phase;
+    const phase=(((i*17+3)%37)+.5)/37, split=1-phase;
     assert.ok(split-.0001>0 && split<1);
     const edge=-80,end=340,at=q=>edge+(end-edge)*q;
     assert.ok(at(phase)>=edge&&at(phase)<=end);
