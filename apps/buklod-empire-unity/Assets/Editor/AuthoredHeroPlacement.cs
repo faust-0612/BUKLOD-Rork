@@ -15,8 +15,14 @@ namespace Buklod.Empire.Editor {
             return factor;
         }
         internal static Bounds BodyBounds(GameObject actor){
+            var owner=actor.transform.parent;
+            var wear=owner?owner.GetComponent<ReviewEquipmentVisual>():null;
+            var gear=wear&&wear.authoredReplacement&&wear.mounts!=null
+                ?wear.mounts.Where(m=>m!=null).SelectMany(m=>new[]{m.basePlate,m.advancedTrim}).Where(g=>g).Select(g=>g.transform).ToArray()
+                :Array.Empty<Transform>();
             var skins=actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(s=>s.sharedMesh&&
-                s.name!="Mobile LOD1"&&!s.name.StartsWith("Private LOD ",StringComparison.Ordinal)).ToArray();
+                s.name!="Mobile LOD1"&&!s.name.StartsWith("Private LOD ",StringComparison.Ordinal)&&
+                !gear.Any(g=>s.transform==g||s.transform.IsChildOf(g))).ToArray();
             if(skins.Length==0)throw new InvalidOperationException("No authored skin for placement.");
             var baked=new Mesh();var result=new Bounds();bool any=false;
             try{

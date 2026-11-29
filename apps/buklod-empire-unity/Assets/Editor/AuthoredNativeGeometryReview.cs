@@ -37,12 +37,17 @@ namespace Buklod.Empire.Editor {
             visual.ApplyPreviewLook(level);
             var weapon=visual.mounts.Single(m=>m.slot=="weapon");
             int tier=level>=3?3:level;
-            bool two=ReviewEquipmentVisual.UsesTwoHands(weapon,tier);
+            bool two=ReviewEquipmentVisual.UsesTwoHands(weapon,tier)||(tier==0&&visual.originalMounts.Any(m=>m.slot=="weapon"&&m.visibleWhenUnequipped&&m.twoHanded));
             foreach(var m in visual.mounts){
                 int expected=level>=2||level==1&&(m.slot=="armor"||m.slot=="weapon")?tier:0;
                 if(m.slot=="shield"&&two)expected=0;
                 Need(m.basePlate.activeSelf==ReviewEquipmentVisual.ShowBase(expected,true)&&m.advancedTrim.activeSelf==ReviewEquipmentVisual.ShowAdvanced(expected),"Equipment tier visibility mismatch "+m.slot);
                 Need(!(m.basePlate.activeSelf&&m.advancedTrim.activeSelf),"Duplicate equipment tier "+m.slot);
+            }
+            foreach(var m in visual.originalMounts){
+                int expected=m.slot=="weapon"?tier:level>=2?tier:0;
+                bool active=m.visibleWhenUnequipped&&expected==0&&!(m.slot=="shield"&&two);
+                Need(m.node.activeSelf==active,"Original prop visibility mismatch "+m.node.name);
             }
         }
         public static void Run(){
@@ -78,6 +83,8 @@ namespace Buklod.Empire.Editor {
                             result.bodyLods=instance.GetComponent<LODGroup>().GetLODs().Length;
                             wrapper=new GameObject(row.id+" diagnostic");instance.transform.SetParent(wrapper.transform,false);
                             AuthoredHeroIntegration.AttachEquipment(instance,row.id,wrapper);
+                            AuthoredHeroPlacement.Normalize(instance,wrapper.transform);
+                            ReviewWeaponTrailComposer.Attach(wrapper,row.id,true);
                             var visual=wrapper.GetComponent<ReviewEquipmentVisual>();
                             result.gearMounts=visual.mounts.Length*2;
                             for(int level=0;level<=3;level++)TestVisibility(visual,level);

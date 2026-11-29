@@ -33,7 +33,7 @@ namespace Buklod.Empire.Editor {
         }
         [Serializable] internal sealed class OriginalGearRow {
             public string slot,path;
-            public bool visibleWhenUnequipped;
+            public bool visibleWhenUnequipped,twoHanded;
         }
         [Serializable] internal sealed class Manifest {
             public string status;
@@ -87,7 +87,7 @@ namespace Buklod.Empire.Editor {
             // explicitly audit original equipment to avoid duplicate props.
             if(originals==null)return true;
             if(originals.Any(x=>x==null||!(x.slot=="weapon"||x.slot=="shield"||x.slot=="jewel")||
-                string.IsNullOrWhiteSpace(x.path)||x.path.StartsWith("/")||x.path.Contains("\\")||
+                (x.twoHanded&&x.slot!="weapon")||string.IsNullOrWhiteSpace(x.path)||x.path.StartsWith("/")||x.path.Contains("\\")||
                 x.path.Split('/').Any(p=>string.IsNullOrWhiteSpace(p)||p=="."||p=="..")))return false;
             var paths=originals.Select(x=>x.path).ToArray();
             if(paths.Distinct(StringComparer.Ordinal).Count()!=paths.Length)return false;

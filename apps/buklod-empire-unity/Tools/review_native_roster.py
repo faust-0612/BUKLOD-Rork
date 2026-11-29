@@ -56,7 +56,8 @@ def prepare(project):
         for p in h["originalProps"]:
             need(p["path"] in paths and "mesh" in nodes[paths[p["path"]]] and "skin" not in nodes[paths[p["path"]]],"Original prop identity changed")
             name=p["name"];slot="shield" if "shield" in name.lower() or "spellbook" in name.lower() else ("jewel" if "necklace" in name.lower() else "weapon")
-            originals.append(dict(slot=slot,path=p["path"],visibleWhenUnequipped=name in DEFAULTS[id]))
+            two=slot=="weapon" and (name.startswith("2H_") or name in {"Ranger_Bow","Cleric_Staff","Wizard_Staff"})
+            originals.append(dict(slot=slot,path=p["path"],visibleWhenUnequipped=name in DEFAULTS[id],twoHanded=two))
         need(DEFAULTS[id]<={p["name"] for p in h["originalProps"]},"Missing explicit original prop selection: "+id)
         # Include every path known to the assembly; do not silently approve
         # unknown embedded equipment or change the hero's action mapping.

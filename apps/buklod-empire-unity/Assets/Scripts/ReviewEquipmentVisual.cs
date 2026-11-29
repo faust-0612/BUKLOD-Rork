@@ -13,6 +13,7 @@ namespace Buklod.Empire {
             public string slot;
             public GameObject node;
             public bool visibleWhenUnequipped;
+            public bool twoHanded;
         }
         public Mount[] mounts;
         public bool authoredReplacement;
@@ -49,11 +50,17 @@ namespace Buklod.Empire {
             if(mounts!=null)foreach(var m in mounts)if(m!=null&&m.slot=="weapon")return m;
             return null;
         }
-        void ApplyOriginals(Func<string,int> tier,bool hideShield){
+        bool OriginalUsesTwoHands(int weaponTier){
+            if(!authoredReplacement||weaponTier>0||originalMounts==null)return false;
+            foreach(var m in originalMounts)if(m!=null&&m.slot=="weapon"&&m.visibleWhenUnequipped&&m.twoHanded)return true;
+            return false;
+        }
+        void ApplyOriginals(int weaponTier,int shieldTier,int jewelTier,bool hideShield){
             if(!authoredReplacement||originalMounts==null)return;
             foreach(var m in originalMounts){
                 if(m==null||!m.node)continue;
-                bool visible=m.visibleWhenUnequipped&&tier(m.slot)<=0&&!(hideShield&&m.slot=="shield");
+                int tier=m.slot=="weapon"?weaponTier:m.slot=="shield"?shieldTier:m.slot=="jewel"?jewelTier:0;
+                bool visible=m.visibleWhenUnequipped&&tier<=0&&!(hideShield&&m.slot=="shield");
                 if(m.node.activeSelf!=visible)m.node.SetActive(visible);
             }
         }
@@ -72,29 +79,28 @@ namespace Buklod.Empire {
             if(mounts==null)return;
             CaptureScales();last=null;
             var weapon=Weapon();
-            bool hideShield=authoredReplacement&&UsesTwoHands(weapon,PreviewTier(weapon,level));
+            int weaponTier=PreviewTier(weapon,level);
+            bool hideShield=authoredReplacement&&(UsesTwoHands(weapon,weaponTier)||OriginalUsesTwoHands(weaponTier));
             for(int i=0;i<mounts.Length;i++){
                 var m=mounts[i];if(m==null)continue;
                 int tier=hideShield&&m.slot=="shield"?0:PreviewTier(m,level);
                 ApplyMount(m,i,tier,1+.04f*Mathf.Max(0,level-1));
             }
-            ApplyOriginals(slot=>{
-                foreach(var m in mounts)if(m!=null&&m.slot==slot)return PreviewTier(m,level);
-                return 0;
-            },hideShield);
+            ApplyOriginals(weaponTier,level>=2?level:0,level>=2?level:0,hideShield);
         }
         public void Apply(BattleUnit unit){
             if(mounts==null)return;
             CaptureScales();
             if(last==null||last.Length!=mounts.Length){last=new int[mounts.Length];for(int i=0;i<last.Length;i++)last[i]=-1;}
-            bool hideShield=authoredReplacement&&UsesTwoHands(Weapon(),Tier(unit,"weapon"));
+            int weaponTier=Tier(unit,"weapon");
+            bool hideShield=authoredReplacement&&(UsesTwoHands(Weapon(),weaponTier)||OriginalUsesTwoHands(weaponTier));
             for(int i=0;i<mounts.Length;i++){
                 var m=mounts[i];if(m==null)continue;
                 int tier=hideShield&&m.slot=="shield"?0:Tier(unit,m.slot);
                 if(last[i]==tier)continue;last[i]=tier;
                 ApplyMount(m,i,tier,1+.045f*Mathf.Max(0,tier-1));
             }
-            ApplyOriginals(slot=>Tier(unit,slot),hideShield);
+            ApplyOriginals(weaponTier,Tier(unit,"shield"),Tier(unit,"jewel"),hideShield);
         }
         public void ResetVisual(){last=null;Apply(null);}
     }

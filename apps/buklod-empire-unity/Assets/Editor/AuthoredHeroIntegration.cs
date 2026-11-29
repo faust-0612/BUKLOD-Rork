@@ -31,7 +31,7 @@ namespace Buklod.Empire.Editor {
             component.originalMounts=AuthoredRosterBuildGate.OriginalGear(id).Select(spec=>{
                 var node=FindOriginal(root,spec,id,used);
                 node.SetActive(spec.visibleWhenUnequipped);
-                return new ReviewEquipmentVisual.OriginalMount{slot=spec.slot,node=node,visibleWhenUnequipped=spec.visibleWhenUnequipped};
+                return new ReviewEquipmentVisual.OriginalMount{slot=spec.slot,node=node,visibleWhenUnequipped=spec.visibleWhenUnequipped,twoHanded=spec.twoHanded};
             }).ToArray();
             ValidateEquipment(owner,id);
         }
@@ -188,7 +188,7 @@ namespace Buklod.Empire.Editor {
             for(int i=0;i<originals.Length;i++){
                 var row=originals[i];var m=component.originalMounts[i];
                 var node=FindOriginal(rig,row,id,used);
-                if(m==null||m.slot!=row.slot||m.node!=node||m.visibleWhenUnequipped!=row.visibleWhenUnequipped||
+                if(m==null||m.slot!=row.slot||m.node!=node||m.visibleWhenUnequipped!=row.visibleWhenUnequipped||m.twoHanded!=row.twoHanded||
                    node.activeSelf!=row.visibleWhenUnequipped)
                     throw new BuildFailedException("Original prop visibility binding mismatch: "+id+"/"+row.path);
             }

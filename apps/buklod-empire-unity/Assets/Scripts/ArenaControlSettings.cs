@@ -31,7 +31,9 @@ namespace Buklod.Empire {
             return hit;
         }
         public static bool Adjust(int i,Vector2 delta,float size,Rect safe){
-            if(i<0||i>=centers.Length)return false;
+            if(i<0||i>=centers.Length||safe.width<=0||safe.height<=0||
+               float.IsNaN(delta.x)||float.IsInfinity(delta.x)||float.IsNaN(delta.y)||float.IsInfinity(delta.y)||
+               float.IsNaN(size)||float.IsInfinity(size))return false;
             float scale=Clamp(scales[i]+size,.75f,1.5f,scales[i]),radius=ArenaTouchLayout.Radius(safe,i)*scale;
             var old=Center(safe,i);
             var at=ArenaTouchLayout.ClampCenter(safe,old+Vector2.Scale(safe.size,delta),radius);
@@ -44,7 +46,16 @@ namespace Buklod.Empire {
             }
             centers[i]=new Vector2((at.x-safe.xMin)/safe.width,(at.y-safe.yMin)/safe.height);scales[i]=scale;Persist();return true;
         }
-        public static void ChangeZoom(float delta){Zoom=Clamp(Zoom+delta,.8f,1.35f,1);Persist();}
+        public static void Mirror(){
+            for(int i=0;i<centers.Length;i++)centers[i]=new Vector2(1f-centers[i].x,centers[i].y);
+            Persist();
+        }
+        public static void ChangeZoom(float delta){
+            if(float.IsNaN(delta)||float.IsInfinity(delta))return;
+            float next=Clamp(Zoom+delta,.8f,1.35f,Zoom);
+            if(Mathf.Approximately(next,Zoom))return;
+            Zoom=next;Persist();
+        }
         public static void ToggleInfo(){DetailedInfo=!DetailedInfo;Persist();}
         public static void ApplyFullscreen(){Screen.fullScreen=Fullscreen;}
         public static void ToggleFullscreen(){Fullscreen=!Fullscreen;ApplyFullscreen();Persist();}
