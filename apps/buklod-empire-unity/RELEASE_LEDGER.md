@@ -159,3 +159,7 @@ Owner V2 result 64/78; only advanced Ranger boots fail: KayKit footprint incompa
 ## Authored skinned footwear importer — DEV only
 
 Owner V3 Blender receipt reported 78/78 fitting candidates. Work confirmed private binaries are inaccessible and no native roster exists in its workspace. Added opt-in skinned boot gear kinds, imported asset/weight/bindpose checks, multipart equipment roots, and body-only LOD matching plus dependency validation. Legacy rigid default and seven-pair gate remain. No new native manifest, binary integration, compile/runtime proof or release. Distinct base armor and role-specific equipment/visibility remain outstanding.
+
+## Fitted outfit GLB assembly — DEV only
+
+Owner local checkout confirmed 68922ce. Added isolated local binary assembly using the exact V3 packed scene and 78 fitted mounts. Exports only fitted surfaces in original model space, appends their original mesh/material buffers to existing motion GLBs, reuses existing joints, reconstructs and checks V3 boot weights, preserves original node indices, meshes, animation records and raw buffer bytes, and copies unchanged LODs. Native roster manifest remains absent until distinct base armor and weapon/shield/jewel tiers plus visibility/evolution requirements are complete. Blender execution and Unity import not verified in chat. No build or MAIN change.
