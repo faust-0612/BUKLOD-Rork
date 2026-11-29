@@ -25,6 +25,62 @@ namespace Buklod.Empire {
         private readonly Dictionary<int,float> campDeathUntil=new Dictionary<int,float>();
         private int pooled;
         private const int PoolLimit=48;
+        readonly LineRenderer[] markers=new LineRenderer[18];
+        int lootMarkers,buildMarkers,resourceSequence,rareSequence;
+        TextMesh resourceText;
+        float resourceUntil;
+        Vector3 resourcePosition;
+        LineRenderer Marker(int index){
+            if(markers[index])return markers[index];
+            var go=new GameObject("Field indicator");go.transform.SetParent(transform,false);
+            var line=go.AddComponent<LineRenderer>();line.sharedMaterial=battleEffects.pulseMaterial;
+            line.useWorldSpace=true;line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;line.receiveShadows=false;
+            return markers[index]=line;
+        }
+        void Beam(int type,int tier,Vector2 position){
+            if(!review||!battleEffects||!battleEffects.pulseMaterial||lootMarkers>=12)return;
+            var line=Marker(lootMarkers++);var origin=view.FieldPosition(position);
+            var tint=type==3||tier>=3?ReviewButtonMotion.Gold:tier==2?ReviewButtonMotion.Cyan:Color.white;
+            line.positionCount=2;line.SetPosition(0,origin+Vector3.up*.15f);line.SetPosition(1,origin+Vector3.up*(tier>=3||type==3?4:2.3f));
+            line.startWidth=.19f;line.endWidth=.035f;tint.a=.65f;line.startColor=tint;tint.a=0;line.endColor=tint;line.enabled=true;
+        }
+        void Progress(VillageConstructionOrder job){
+            if(!battleEffects||!battleEffects.pulseMaterial||buildMarkers>=6||job.Progress<=0)return;
+            var line=Marker(12+buildMarkers++);
+            var at=view.FieldPosition(job.Position)+Vector3.up*2.3f;
+            line.positionCount=21;line.startWidth=line.endWidth=.055f;line.startColor=line.endColor=ReviewButtonMotion.Gold;
+            for(int i=0;i<=20;i++){
+                float a=i*(2*Mathf.PI/20)*job.Completion;
+                line.SetPosition(i,at+new Vector3(Mathf.Sin(a)*.75f,0,Mathf.Cos(a)*.75f));
+            }
+            line.enabled=true;
+        }
+        void Receipts(){
+            int rare=rareSequence;
+            foreach(var d in bound.Drops)if(d.Id>rare&&d.Item.Tier>=3&&bound.Time-d.SpawnedAt<.45f&&bound.IsPositionVisibleTo(bound.Player.Team,d.Position))rare=d.Id;
+            foreach(var d in bound.RelicDrops)if(d.Id>rare&&(!d.OwnerTeam.HasValue||d.OwnerTeam.Value==bound.Player.Team)&&bound.Time-d.SpawnedAt<.45f&&bound.IsPositionVisibleTo(bound.Player.Team,d.Position))rare=d.Id;
+            if(rare>rareSequence){rareSequence=rare;var cue=view.GetComponent<ArenaReviewFoley>();if(cue)cue.TacticalCue(false);}
+            if(resourceSequence!=bound.ResourceReceiptSequence){
+                resourceSequence=bound.ResourceReceiptSequence;
+                if(Nearby(bound.ResourceReceiptPosition)){
+                    if(!resourceText){
+                        var go=new GameObject("Resource receipt");go.transform.SetParent(transform,false);
+                        resourceText=go.AddComponent<TextMesh>();resourceText.font=ReviewButtonMotion.HudFont;
+                        go.GetComponent<MeshRenderer>().sharedMaterial=resourceText.font.material;
+                        resourceText.anchor=TextAnchor.MiddleCenter;resourceText.fontSize=48;resourceText.characterSize=.046f;
+                    }
+                    resourceText.text=bound.ResourceReceipt;resourcePosition=view.FieldPosition(bound.ResourceReceiptPosition)+Vector3.up*2.25f;
+                    resourceUntil=bound.Time+1.1f;
+                }
+            }
+            if(!resourceText)return;
+            float remaining=resourceUntil-bound.Time;
+            resourceText.gameObject.SetActive(remaining>0&&!bound.Finished);
+            if(remaining<=0)return;
+            var tint=ReviewButtonMotion.Gold;tint.a=Mathf.Clamp01(remaining*2.5f);resourceText.color=tint;
+            resourceText.transform.position=resourcePosition+Vector3.up*(1.1f-remaining);
+            if(view.battleCamera)resourceText.transform.rotation=view.battleCamera.transform.rotation;
+        }
         public int ActiveCount=>active.Count;
         public void Bind(BattleView owner){Clear();view=owner;bound=owner.Battle;review=owner.IsEditorReview;battleEffects=owner.GetComponent<BattleEffects>();presentationAudio=review?owner.GetComponent<ReviewPresentationAudio>():null;worldEffects=owner.GetComponent<WorldInteractionEffects>();}
         private GameObject Present(int type,int id,Vector2 position,GameObject prefab,out bool fresh){
@@ -76,6 +132,7 @@ namespace Buklod.Empire {
             }
         }
         private void Loot(int type,int id,Vector2 position,GameObject prefab,int tier,float spawnedAt,string itemName){
+            Beam(type,tier,position);
             var go=Present(type,id,position,prefab,out var fresh);if(!go)return;
             if(fresh&&battleEffects&&bound.Time-spawnedAt<.6f)battleEffects.Emit(view.FieldPosition(position),TierColor(tier),tier>=3?2:1);
             Tint((type,id),go,TierColor(tier));
@@ -147,7 +204,7 @@ namespace Buklod.Empire {
         }
         public void Refresh(){
             if(!view||view.Battle==null)return;if(bound!=view.Battle){Clear();bound=view.Battle;}
-            seen.Clear();
+            seen.Clear();lootMarkers=buildMarkers=0;if(review)Receipts();
             if(!bound.Finished){
                 foreach(var n in bound.ResourceNodes)if(Nearby(n.Position)&&(review?n.StructureId==0&&(n.Stock>0||n.Renewable)&&(n.Team==bound.Player.Team||Visible(n.Position)):n.Stock>0)){
                     var prefab=view.visuals.ResolveResource(n.Kind);var go=Present(0,n.Id,n.Position,prefab,out _);
@@ -172,8 +229,8 @@ namespace Buklod.Empire {
                     }
                     if(attacked&&battleEffects)battleEffects.Emit(go.transform.position,hazard.Demon?new Color(1,.2f,.35f):new Color(.45f,1,.15f),1);
                 }
+                foreach(var d in bound.RelicDrops)if((!d.OwnerTeam.HasValue||d.OwnerTeam.Value==bound.Player.Team)&&Visible(d.Position)){var art=view.visuals.ResolveItem(d.Item.Slot,d.Item.Tier);Loot(3,d.Id,d.Position,art!=null&&art.prefab?art.prefab:view.visuals.relicPickup,d.Item.Tier,d.SpawnedAt,d.Item.Name);}
                 foreach(var d in bound.Drops)if(Visible(d.Position)){var art=view.visuals.ResolveItem(d.Item.Effect,d.Item.Tier);Loot(2,d.Id,d.Position,art!=null&&art.prefab?art.prefab:view.visuals.fieldPickup,d.Item.Tier,d.SpawnedAt,d.Item.Name);}
-                foreach(var d in bound.RelicDrops)if(Visible(d.Position)){var art=view.visuals.ResolveItem(d.Item.Slot,d.Item.Tier);Loot(3,d.Id,d.Position,art!=null&&art.prefab?art.prefab:view.visuals.relicPickup,d.Item.Tier,d.SpawnedAt,d.Item.Name);}
                 if(review)foreach(var u in bound.Units){
                     if(!u.State.Alive||!Nearby(u.Position)||(u.Team!=bound.Player.Team&&!bound.IsVisibleTo(bound.Player.Team,u)))continue;
                     if(u.Villager!=null&&u.Cargo>1e-6){
@@ -186,6 +243,7 @@ namespace Buklod.Empire {
                         }
                     }
                     var order=u.Construction;
+                    if(order!=null&&Nearby(order.Position)&&(u.Team==bound.Player.Team||Visible(order.Position)))Progress(order);
                     if(order!=null&&order.Kind!=VillageBuildOrder.Repair&&Nearby(order.Position)&&(u.Team==bound.Player.Team||Visible(order.Position))){
                         var prefab=ConstructionPrefab(u.Team,order.Kind);var go=Present(5,u.Id,order.Position,prefab,out _);
                         if(go){go.transform.localScale=prefab.transform.localScale;var keyForBounds=(5,u.Id);if(!constructionHeights.TryGetValue(keyForBounds,out float height)){height=.5f;foreach(var renderer in go.GetComponentsInChildren<Renderer>(true))if(renderer)height=Mathf.Max(height,renderer.bounds.max.y-go.transform.position.y);constructionHeights[keyForBounds]=height;}float reveal=Mathf.SmoothStep(.12f,1,order.Completion);go.transform.position=view.FieldPosition(order.Position)-Vector3.up*height*(1-reveal);
@@ -195,6 +253,8 @@ namespace Buklod.Empire {
                     }
                 }
             }
+            for(int i=lootMarkers;i<12;i++)if(markers[i])markers[i].enabled=false;
+            for(int i=12+buildMarkers;i<markers.Length;i++)if(markers[i])markers[i].enabled=false;
             removed.Clear();foreach(var e in active)if(!seen.Contains(e.Key)){Return(e.Key,e.Value);removed.Add(e.Key);}
             foreach(var key in removed){active.Remove(key);prefabs.Remove(key);appliedTints.Remove(key);if(key.Item1==1)campAnimators.Remove(key.Item2);}
         }
@@ -206,11 +266,13 @@ namespace Buklod.Empire {
             if(!pools.TryGetValue(prefab,out var pool)){pool=new Stack<GameObject>();pools.Add(prefab,pool);}pool.Push(go);pooled++;
         }
         private void Clear(){
+            resourceSequence=rareSequence=0;resourceUntil=0;if(resourceText)resourceText.gameObject.SetActive(false);
+            foreach(var marker in markers)if(marker)marker.enabled=false;
             foreach(var go in active.Values)if(go)Destroy(go);
             foreach(var pool in pools.Values)foreach(var go in pool)if(go)Destroy(go);
             foreach(var label in lootLabels.Values)if(label)Destroy(label.gameObject);lootLabels.Clear();
             constructionHeights.Clear();active.Clear();prefabs.Clear();pools.Clear();seen.Clear();removed.Clear();appliedTints.Clear();campHistory.Clear();hazardAttackHistory.Clear();campAnimators.Clear();campDeathUntil.Clear();pooled=0;
         }
-        private void OnDestroy(){Clear();}
+        private void OnDestroy(){Clear();if(resourceText)Destroy(resourceText.gameObject);foreach(var marker in markers)if(marker)Destroy(marker.gameObject);}
     }
 }

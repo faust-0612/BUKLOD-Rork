@@ -10,6 +10,8 @@ namespace Buklod.Empire {
         public static float Zoom{get;private set;}
         public static bool DetailedInfo{get;private set;}
         public static bool Fullscreen{get;private set;}
+        public static bool BatterySaver{get;private set;}
+        public static int TargetFrameRate=>BatterySaver?30:60;
         static ArenaControlSettings(){
             for(int i=0;i<centers.Length;i++){
                 centers[i]=new Vector2(Clamp(PlayerPrefs.GetFloat(Key+i+".x",DefaultCenters[i].x),.03f,.97f,DefaultCenters[i].x),Clamp(PlayerPrefs.GetFloat(Key+i+".y",DefaultCenters[i].y),.03f,.65f,DefaultCenters[i].y));
@@ -18,6 +20,7 @@ namespace Buklod.Empire {
             Zoom=Clamp(PlayerPrefs.GetFloat(Key+"zoom",1),.8f,1.35f,1);
             DetailedInfo=PlayerPrefs.GetInt(Key+"info",1)!=0;
             Fullscreen=PlayerPrefs.GetInt(Key+"fullscreen",1)!=0;
+            BatterySaver=PlayerPrefs.GetInt(Key+"battery",0)!=0;
         }
         static float Clamp(float value,float min,float max,float fallback)=>float.IsNaN(value)||float.IsInfinity(value)?fallback:Mathf.Clamp(value,min,max);
         public static Vector2[] Centers=> (Vector2[])centers.Clone();
@@ -47,11 +50,16 @@ namespace Buklod.Empire {
         public static void ChangeZoom(float delta){Zoom=Clamp(Zoom+delta,.8f,1.35f,1);Persist();}
         public static void ToggleInfo(){DetailedInfo=!DetailedInfo;Persist();}
         public static void ApplyFullscreen(){Screen.fullScreen=Fullscreen;}
+        public static void ApplyGraphics(){Application.targetFrameRate=TargetFrameRate;}
+        public static void ToggleBattery(){BatterySaver=!BatterySaver;ApplyGraphics();Persist();}
+        internal static Vector2 Mirrored(Vector2 center)=>new Vector2(1-center.x,center.y);
+        public static void Mirror(){for(int i=0;i<centers.Length;i++)centers[i]=Mirrored(centers[i]);Persist();}
+        public static void ResetLayout(){for(int i=0;i<centers.Length;i++){centers[i]=DefaultCenters[i];scales[i]=1;}Persist();}
         public static void ToggleFullscreen(){Fullscreen=!Fullscreen;ApplyFullscreen();Persist();}
         public static void Reset(){for(int i=0;i<centers.Length;i++){centers[i]=DefaultCenters[i];scales[i]=1;}Zoom=1;DetailedInfo=true;Fullscreen=true;ApplyFullscreen();Persist();}
         static void Persist(){
             for(int i=0;i<centers.Length;i++){PlayerPrefs.SetFloat(Key+i+".x",centers[i].x);PlayerPrefs.SetFloat(Key+i+".y",centers[i].y);PlayerPrefs.SetFloat(Key+i+".scale",scales[i]);}
-            PlayerPrefs.SetFloat(Key+"zoom",Zoom);PlayerPrefs.SetInt(Key+"info",DetailedInfo?1:0);PlayerPrefs.SetInt(Key+"fullscreen",Fullscreen?1:0);PlayerPrefs.Save();Revision++;
+            PlayerPrefs.SetFloat(Key+"zoom",Zoom);PlayerPrefs.SetInt(Key+"info",DetailedInfo?1:0);PlayerPrefs.SetInt(Key+"fullscreen",Fullscreen?1:0);PlayerPrefs.SetInt(Key+"battery",BatterySaver?1:0);PlayerPrefs.Save();Revision++;
         }
     }
 }

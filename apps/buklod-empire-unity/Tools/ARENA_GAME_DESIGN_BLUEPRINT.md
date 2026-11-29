@@ -151,3 +151,11 @@ Confirmed non-structure impact uses one 32 kHz mono Vorbis clip. Source: existin
 The sculpted review scene uses generated copies of terrain, grass, stone and paving materials. Their base tint is blended 18% toward luminance and scaled to 82%, preserving opacity and original textures. Tier III+ weapon mounts and evolution wing trim use restrained material emission on supported shaders. No additional real-time lights or bloom volume are required by this pass. All settings are source tuning and do not certify rendered contrast or frame pacing.
 
 The offline source includes manual mobile construction commands, cargo death drops and prioritized objective drops. Loot economy, bot performance and overtime values remain subject to match balance. Healing/vision assist expansion and hero-specific relic specialties remain separate gameplay scope where absent. Authoritative online acceptance remains a separate release gate. Unity and Android verification were skipped for this pass at owner direction.
+
+## Offline tactical feedback and controls — 2026-11-30
+
+- Visible field loot uses pooled white, cyan and gold pillars, with relic markers assigned first. Newly visible Tier III drops and eligible hero relics inside the spawn window use an original short crystalline cue and preserve team vision restrictions.
+- Three minimap pings pick a nearby visible target or resource site, the allied core, or the player's location. Pings are rate limited. Available allied lane bots rally when they have no combat target or higher-priority defense or retreat. Allied villager and core hits pulse at the defended position and use a brief original bell cue.
+- Level-six ultimate unlock and Tier III weapon activation emit a visible gold ring. Player double kills, rampages, shutdowns and either core breach use short display-font announcements.
+- A single recycled world receipt displays recent actual allied depot deliveries or player jungle gold. Construction and repair use bounded progress rings, existing site previews and existing work dust. These cues have no effects on resource accounting.
+- Offline control settings persist a 30 or 60 FPS target and support horizontal mirroring and layout reset. These targets are configuration values; sustained frame rate and battery use require physical testing.

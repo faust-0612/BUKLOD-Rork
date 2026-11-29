@@ -51,7 +51,7 @@ namespace Buklod.Empire {
             var btn=ButtonAt(text,body,new Vector2(x+.008f,y+.015f),new Vector2(x+1f/cols-.008f,y+1f/rows-.015f),text,action);btn.interactable=enabled;
         }
         private void Awake(){
-            view=GetComponent<BattleView>();reviewPortraits=view.IsEditorReview?GetComponent<ReviewPortraits>():null;font=ReviewButtonMotion.HudFont;selected=view.selectedHero;ArenaControlSettings.ApplyFullscreen();authored=view.IsEditorReview?GetComponent<ArenaAuthoredUi>():null;
+            view=GetComponent<BattleView>();reviewPortraits=view.IsEditorReview?GetComponent<ReviewPortraits>():null;font=ReviewButtonMotion.HudFont;selected=view.selectedHero;ArenaControlSettings.ApplyFullscreen();ArenaControlSettings.ApplyGraphics();authored=view.IsEditorReview?GetComponent<ArenaAuthoredUi>():null;
             if(!EventSystem.current)ownedEventSystem=new GameObject("Offline UI EventSystem",typeof(EventSystem),typeof(InputSystemUIInputModule));
             canvas=Rect("Offline session UI",transform,Vector2.zero,Vector2.one);
             var c=canvas.gameObject.AddComponent<Canvas>();c.renderMode=RenderMode.ScreenSpaceOverlay;c.sortingOrder=100;
@@ -518,18 +518,21 @@ namespace Buklod.Empire {
         private void ControlSettingsPage(){
             var center=ArenaControlSettings.Centers[selectedControl];
             summary.text=$"{ControlNames[selectedControl]}  X {center.x:P0} / Y {center.y:P0}  Size {ArenaControlSettings.Scale(selectedControl):P0}  Zoom {1/ArenaControlSettings.Zoom:0.00}x";
-            for(int i=0;i<ControlNames.Length;i++){int index=i;Cell(i,5,4,(i==selectedControl?"✓ ":"")+ControlNames[i],()=>{selectedControl=index;Rebuild();});}
-            Cell(9,5,4,"LEFT",()=>AdjustControl(new Vector2(-.025f,0),0));
-            Cell(10,5,4,"RIGHT",()=>AdjustControl(new Vector2(.025f,0),0));
-            Cell(11,5,4,"DOWN",()=>AdjustControl(new Vector2(0,-.025f),0));
-            Cell(12,5,4,"UP",()=>AdjustControl(new Vector2(0,.025f),0));
-            Cell(13,5,4,"SMALLER",()=>AdjustControl(Vector2.zero,-.1f));
-            Cell(14,5,4,"LARGER",()=>AdjustControl(Vector2.zero,.1f));
-            Cell(15,5,4,"ZOOM +",()=>{ArenaControlSettings.ChangeZoom(-.1f);Rebuild();});
-            Cell(16,5,4,"ZOOM −",()=>{ArenaControlSettings.ChangeZoom(.1f);Rebuild();});
-            Cell(17,5,4,ArenaControlSettings.DetailedInfo?"INFO FULL":"INFO MINIMAL",()=>{ArenaControlSettings.ToggleInfo();Rebuild();});
-            Cell(18,5,4,ArenaControlSettings.Fullscreen?"FULLSCREEN ON":"FULLSCREEN OFF",()=>{ArenaControlSettings.ToggleFullscreen();Rebuild();});
-            Cell(19,5,4,"DRAG EDITOR",OpenLayoutEditor,view.GetComponent<BattleHud>()!=null||authored&&authored.action);
+            for(int i=0;i<ControlNames.Length;i++){int index=i;Cell(i,5,5,(i==selectedControl?"✓ ":"")+ControlNames[i],()=>{selectedControl=index;Rebuild();});}
+            Cell(9,5,5,"LEFT",()=>AdjustControl(new Vector2(-.025f,0),0));
+            Cell(10,5,5,"RIGHT",()=>AdjustControl(new Vector2(.025f,0),0));
+            Cell(11,5,5,"DOWN",()=>AdjustControl(new Vector2(0,-.025f),0));
+            Cell(12,5,5,"UP",()=>AdjustControl(new Vector2(0,.025f),0));
+            Cell(13,5,5,"SMALLER",()=>AdjustControl(Vector2.zero,-.1f));
+            Cell(14,5,5,"LARGER",()=>AdjustControl(Vector2.zero,.1f));
+            Cell(15,5,5,"ZOOM +",()=>{ArenaControlSettings.ChangeZoom(-.1f);Rebuild();});
+            Cell(16,5,5,"ZOOM −",()=>{ArenaControlSettings.ChangeZoom(.1f);Rebuild();});
+            Cell(17,5,5,ArenaControlSettings.DetailedInfo?"INFO FULL":"INFO MINIMAL",()=>{ArenaControlSettings.ToggleInfo();Rebuild();});
+            Cell(18,5,5,ArenaControlSettings.Fullscreen?"FULLSCREEN ON":"FULLSCREEN OFF",()=>{ArenaControlSettings.ToggleFullscreen();Rebuild();});
+            Cell(19,5,5,"DRAG EDITOR",OpenLayoutEditor,view.GetComponent<BattleHud>()!=null||authored&&authored.action);
+            Cell(20,5,5,ArenaControlSettings.BatterySaver?"30 FPS / BATTERY":"60 FPS / PERFORMANCE",()=>{ArenaControlSettings.ToggleBattery();Rebuild();});
+            Cell(21,5,5,"MIRROR CONTROLS",()=>{ArenaControlSettings.Mirror();Rebuild();});
+            Cell(22,5,5,"RESET CONTROL LAYOUT",()=>{ArenaControlSettings.ResetLayout();Rebuild();});
         }
         private void OpenLayoutEditor(){
             if(layoutEditor!=null)return;

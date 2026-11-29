@@ -115,7 +115,7 @@ namespace Buklod.Empire {
             public ReviewWeaponTrail weaponTrail;
             public float poseProtectedUntil;
             public readonly System.Collections.Generic.Dictionary<string,float> actionDurations=new System.Collections.Generic.Dictionary<string,float>(System.StringComparer.Ordinal);
-            public BattleUnit unit;public ReviewFarmGrowth farmGrowth;public ReviewEquipmentVisual equipment;public GameObject instance,prefab;public Animator animator;public ReviewClipPlayback fallback;public float attack=float.NegativeInfinity,damageTaken;public int castSequence,villageActions,repairSequence,constructionWork,criticalHitSequence;public float hitstopUntil,flashUntil;public List<FlashSlot> flashSlots;public LODGroup[] lodGroups;public int forcedLod=int.MinValue;public Renderer[] renderers;public ShadowCastingMode[] originalShadows;public bool shadowsOn=true;public Vector2 sampledAt;public float groundY;public readonly HashSet<string> parameters=new HashSet<string>();}
+            public BattleUnit unit;public ReviewFarmGrowth farmGrowth;public ReviewEquipmentVisual equipment;public GameObject instance,prefab;public Animator animator;public ReviewClipPlayback fallback;public float attack=float.NegativeInfinity,damageTaken;public int castSequence,villageActions,repairSequence,constructionWork,criticalHitSequence,displayLevel,weaponTier;public float hitstopUntil,flashUntil;public List<FlashSlot> flashSlots;public LODGroup[] lodGroups;public int forcedLod=int.MinValue;public Renderer[] renderers;public ShadowCastingMode[] originalShadows;public bool shadowsOn=true;public Vector2 sampledAt;public float groundY;public readonly HashSet<string> parameters=new HashSet<string>();}
         private sealed class Navigation:IBattleNavigation {
             private readonly float scale;
             public Navigation(float scale){this.scale=scale;}
@@ -416,12 +416,18 @@ namespace Buklod.Empire {
                     var ground=Ground(u.Position);v.instance.transform.position=ground;
                     // A reused visual must not inherit the previous unit's rotation.
                     if(u.Kind!=BattleTargetKind.Structure)v.instance.transform.rotation=Quaternion.LookRotation(u.Team==ArenaTeam.Lux?Vector3.right:Vector3.left);
-                    v.sampledAt=u.Position;v.groundY=ground.y;v.attack=u.LastAttack;v.castSequence=u.State.CastSequence;v.damageTaken=u.DamageTaken;v.criticalHitSequence=u.CriticalHitSequence;v.villageActions=u.Villager?.Actions??0;v.repairSequence=u.RepairSequence;v.constructionWork=u.ConstructionWorkSequence;
+                    v.sampledAt=u.Position;v.groundY=ground.y;v.attack=u.LastAttack;v.castSequence=u.State.CastSequence;v.damageTaken=u.DamageTaken;v.criticalHitSequence=u.CriticalHitSequence;v.villageActions=u.Villager?.Actions??0;v.repairSequence=u.RepairSequence;v.constructionWork=u.ConstructionWorkSequence;v.displayLevel=u.State.Level;v.weaponTier=ReviewEquipmentVisual.Tier(u,"weapon");
                 }
                 if(ReviewOnly&&u.IsFarm&&v.farmGrowth&&reviewFarmNodes.TryGetValue(u.Id,out var farmNode))
                     v.farmGrowth.Apply(farmNode.Stock,farmNode.Capacity,immediate||!existing,Time.deltaTime);
                 bool hero=u.Kind==BattleTargetKind.Hero;
                 if(hero&&v.equipment)v.equipment.Apply(u);
+                if(ReviewOnly&&hero){
+                    int tier=ReviewEquipmentVisual.Tier(u,"weapon");
+                    if(!immediate&&inView&&effects&&(v.displayLevel<6&&u.State.Level>=6||v.weaponTier<3&&tier>=3))
+                        effects.Emit(v.instance.transform.position,ReviewButtonMotion.Gold,2);
+                    v.displayLevel=u.State.Level;v.weaponTier=tier;
+                }
                 int requestedLod=ReviewOnly?BattleRenderBudget.ReviewHeroLod(premiumVisuals,player,inView,v.forcedLod,distanceSquared):premiumVisuals?0:-1;
                 if(hero&&v.lodGroups!=null&&v.forcedLod!=requestedLod){
                     foreach(var lod in v.lodGroups)if(lod)lod.ForceLOD(requestedLod);
@@ -519,7 +525,7 @@ namespace Buklod.Empire {
                 bool built=u.ConstructionWorkSequence>v.constructionWork;v.constructionWork=u.ConstructionWorkSequence;
                 if(built&&!tookHit&&!attackedThisFrame){
                     Trigger(v,"Work");
-                    if(inView&&worldEffects)worldEffects.Emit(t.position,WorldImpactKind.Work,unchecked(u.Id*397+v.constructionWork),new Color(.68f,.54f,.28f));
+                    if(inView&&worldEffects){var site=u.Construction==null?t.position:FieldPosition(u.Construction.Position);worldEffects.Emit(site,WorldImpactKind.Work,unchecked(u.Id*397+v.constructionWork),new Color(.68f,.54f,.28f));}
                     if(inView&&reviewFoley)reviewFoley.Work(t.position);
                 }
                 if(u.Villager!=null&&u.Villager.Actions>v.villageActions){

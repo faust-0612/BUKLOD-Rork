@@ -4,7 +4,7 @@ namespace Buklod.Empire {
     // No client-side reward creation or hidden-opponent information.
     public sealed class ArenaReviewFoley:MonoBehaviour {
         public AudioClip[] steps;
-        private AudioClip confirmedImpact;
+        private AudioClip confirmedImpact,relicDropCue,villageAlertCue;
         public AudioClip metal,wood,coins,fight,win,lose,draw,levelUp,pickup,relic,purchase;
         BattleView view;OfflineBattle match;
         AudioSource feet,announcer,economy,work,playerAttack,progression;
@@ -21,6 +21,8 @@ namespace Buklod.Empire {
             view=GetComponent<BattleView>();
             if(!view||!view.IsEditorReview){enabled=false;return;}
             confirmedImpact=Resources.Load<AudioClip>("EmpireConfirmedImpact");
+            relicDropCue=Resources.Load<AudioClip>("EmpireRelicDrop");
+            villageAlertCue=Resources.Load<AudioClip>("EmpireVillageAlert");
             feet=Source("Authored footsteps",false);announcer=Source("Match announcer",false);economy=Source("Economy feedback",false);work=Source("Village work foley",true);progression=Source("Library level-up feedback",false);
             hits=new AudioSource[4];for(int i=0;i<hits.Length;i++)hits[i]=Source("Impact voice "+i,true);
             playerAttack=Source("Player weapon foley",false);alliedAttacks=new AudioSource[3];for(int i=0;i<alliedAttacks.Length;i++)alliedAttacks[i]=Source("Nearby weapon foley "+i,true);
@@ -92,6 +94,13 @@ namespace Buklod.Empire {
             source.Stop();source.transform.position=point;source.pitch=cue.Pitch*Mathf.Lerp(.9f,1.1f,Mathf.Repeat(Time.unscaledTime*13.71f,1f));
             source.volume=ReviewAudioSettings.Get(ReviewAudioChannel.Effects);
             source.PlayOneShot(clip,player?.17f:.11f);
+        }
+        float lastTacticalCue=float.NegativeInfinity;
+        internal void TacticalCue(bool alert){
+            if(!Active||view.Paused||view.Battle.Finished||!economy||Time.unscaledTime-lastTacticalCue<.55f)return;
+            var clip=alert?villageAlertCue:relicDropCue;if(!clip)return;
+            lastTacticalCue=Time.unscaledTime;
+            economy.PlayOneShot(EmpireContentUpdater.Resolve(clip),.23f*ReviewAudioSettings.Get(ReviewAudioChannel.Effects));
         }
         internal void SkillReady(){
             if(!Active||view.Paused||view.Battle.Finished||!progression||progression.isPlaying||!pickup)return;

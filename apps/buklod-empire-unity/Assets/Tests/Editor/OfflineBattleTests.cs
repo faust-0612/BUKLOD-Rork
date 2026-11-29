@@ -3,6 +3,21 @@ using NUnit.Framework;
 using UnityEngine;
 namespace Buklod.Empire.Tests {
     public sealed class OfflineBattleTests {
+        [Test] public void TacticalPingTargetsPlayerAndRejectsSpam(){
+            var battle=new OfflineBattle("phan");
+            Assert.True(battle.SendPlayerPing(ArenaPing.Help));
+            Assert.AreEqual(battle.Player.Position,battle.PingPosition);
+            Assert.AreEqual(battle.Time+6,battle.PingUntil);
+            Assert.False(battle.SendPlayerPing(ArenaPing.DefendCore));
+            Assert.False(new OfflineBattle("phan",autonomousTraining:true).SendPlayerPing(ArenaPing.Help));
+        }
+        [Test] public void MirroringControlsPreservesHeightAndIsReversible(){
+            var original=new Vector2(.14f,.22f);
+            var mirrored=ArenaControlSettings.Mirrored(original);
+            Assert.AreEqual(.86f,mirrored.x,.0001f);
+            Assert.AreEqual(original.y,mirrored.y);
+            Assert.Less(Vector2.Distance(original,ArenaControlSettings.Mirrored(mirrored)),.0001f);
+        }
         [Test] public void VillagerCargoDeathSpawnsOneCollectiblePouch(){
             var battle=new OfflineBattle("phan");
             var worker=battle.Units.First(u=>u.Team!=battle.Player.Team&&u.Villager!=null);

@@ -25,6 +25,7 @@ namespace Buklod.Empire {
         private Finger movement,skill,orderFinger;private Vector2 orderOrigin;private OfflineSessionMenu orderMenu;
         private Vector2 origin,contactOrigin,actionOrigin;
         private Rect lastArea;
+        private int lastLayout;
         private BattleView view;
         private OnlineSessionController online;
         private Camera onlineCamera;
@@ -79,7 +80,7 @@ namespace Buklod.Empire {
             if(!cancel)Dispatch(button,direction);
         }
         private void Update(){
-            if(lastArea!=SafeArea){lastArea=SafeArea;Reset();}
+            if(lastArea!=SafeArea||lastLayout!=ArenaControlSettings.Revision){lastArea=SafeArea;lastLayout=ArenaControlSettings.Revision;Reset();}
             if(online){
                 bool playing=online.State==OnlineConnectionState.Playing&&onlineCamera;
                 if(playing!=onlinePlaying){Reset();onlinePlaying=playing;}

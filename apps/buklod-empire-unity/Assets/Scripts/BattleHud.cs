@@ -6,6 +6,11 @@ namespace Buklod.Empire {
         private Canvas canvas,trackCanvas;private Sprite circle,reviewControl;
         private RectTransform trackRoot;
         private Image cancelZone;
+        private Text milestone;
+        private readonly Button[] pings=new Button[3];
+        private int milestoneSequence,alertSequence;
+        private float milestoneUntil;
+        private OfflineBattle tacticsMatch;
         private ArenaReviewFoley foley;
         private OfflineBattle controlsMatch;
         private readonly bool[] wasCooling=new bool[3];
@@ -67,6 +72,25 @@ namespace Buklod.Empire {
                 cancelText.rectTransform.offsetMin=cancelText.rectTransform.offsetMax=Vector2.zero;
                 cancelZone.gameObject.SetActive(false);
             }
+            if(review){
+                canvas.gameObject.AddComponent<GraphicRaycaster>();
+                var labels=new[]{"ATTACK / GATHER","DEFEND CORE","HELP"};
+                for(int i=0;i<pings.Length;i++){
+                    var ping=(ArenaPing)i;
+                    var graphic=ImageAt(labels[i],infoRoot,ReviewButtonMotion.Obsidian);
+                    graphic.sprite=null;graphic.raycastTarget=true;
+                    var label=TextAt("Ping label",graphic.transform);
+                    label.text=labels[i];label.color=ReviewButtonMotion.Cyan;
+                    label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;
+                    label.rectTransform.offsetMin=label.rectTransform.offsetMax=Vector2.zero;
+                    pings[i]=graphic.gameObject.AddComponent<Button>();pings[i].targetGraphic=graphic;
+                    pings[i].onClick.AddListener(()=>{if(view.Battle!=null&&!view.Paused)view.Battle.SendPlayerPing(ping);});
+                }
+                milestone=TextAt("Combat milestone",infoRoot);milestone.font=ReviewButtonMotion.DisplayFont;
+                milestone.color=ReviewButtonMotion.Gold;ImproveText(milestone);milestone.color=ReviewButtonMotion.Gold;
+                var border=milestone.gameObject.AddComponent<Shadow>();border.effectColor=ReviewButtonMotion.Obsidian;
+                milestone.gameObject.SetActive(false);
+            }
             Layout();
         }
         private static Sprite MakeReviewControl(){
@@ -120,6 +144,17 @@ namespace Buklod.Empire {
             map.anchoredPosition=Vector2.zero;
             float mapWidth=Mathf.Min(width*.18f,height*.31f);
             map.sizeDelta=new Vector2(mapWidth,mapWidth*OfflineBattle.Height/OfflineBattle.Width);
+            for(int i=0;i<pings.Length;i++){
+                var t=(RectTransform)pings[i].transform;
+                t.anchorMin=t.anchorMax=new Vector2(.025f,.60f);t.pivot=new Vector2(0,1);
+                t.anchoredPosition=new Vector2(i*(mapWidth/3f+2),-4);
+                t.sizeDelta=new Vector2(mapWidth/3f,height*.032f);
+                var pingLabel=pings[i].GetComponentInChildren<Text>();
+                pingLabel.fontSize=Mathf.Max(8,(int)(height*.015f));pingLabel.resizeTextForBestFit=true;pingLabel.resizeTextMinSize=6;pingLabel.resizeTextMaxSize=pingLabel.fontSize;
+                pingLabel.horizontalOverflow=HorizontalWrapMode.Wrap;
+            }
+            var ribbon=milestone.rectTransform;ribbon.anchorMin=new Vector2(.24f,.76f);ribbon.anchorMax=new Vector2(.76f,.84f);
+            ribbon.offsetMin=ribbon.offsetMax=Vector2.zero;milestone.fontSize=Mathf.Max(18,(int)(height*.045f));
             var o=objective.rectTransform;o.anchorMin=new Vector2(.22f,.84f);o.anchorMax=new Vector2(.78f,.91f);o.offsetMin=o.offsetMax=Vector2.zero;
             objective.fontSize=Mathf.Max(12,(int)(height*.027f));
             var tutorial=guideCaption.rectTransform;tutorial.anchorMin=new Vector2(.24f,.72f);tutorial.anchorMax=new Vector2(.76f,.83f);tutorial.offsetMin=tutorial.offsetMax=Vector2.zero;
@@ -266,7 +301,14 @@ namespace Buklod.Empire {
             int seconds=Mathf.FloorToInt(b.Time);status.text=b.Finished?(b.Winner.HasValue?(b.Winner.Value==ArenaTeam.Lux?"VICTORY":"DEFEAT"):"DRAW"):$"{seconds/60:00}:{seconds%60:00}  Lv {s.Level}  Gold {b.Player.Gold}  K/D/A {b.Player.Kills}/{b.Player.Deaths}/{b.Player.Assists}  Units {b.RemainingUnits(ArenaTeam.Lux)}:{b.RemainingUnits(ArenaTeam.Tenebra)}";
             health.rectTransform.sizeDelta=new Vector2(safeArea.width*.18f*Mathf.Clamp01(s.Health/s.MaxHealth),safeArea.height*.018f);
             mana.rectTransform.sizeDelta=new Vector2(safeArea.width*.18f*Mathf.Clamp01(s.Mana/Mathf.Max(1,s.MaxMana)),safeArea.height*.013f);
-            if(review){ReviewUpdate(b);UpdateGuide(b);}
+            if(review){
+                if(tacticsMatch!=b){tacticsMatch=b;milestoneSequence=alertSequence=0;milestoneUntil=0;}
+                if(milestoneSequence!=b.MilestoneSequence){milestoneSequence=b.MilestoneSequence;milestone.text=b.Milestone;milestoneUntil=b.Time+2;}
+                if(alertSequence!=b.AlertSequence){alertSequence=b.AlertSequence;if(foley)foley.TacticalCue(true);}
+                milestone.gameObject.SetActive(b.Time<milestoneUntil);
+                foreach(var ping in pings)ping.gameObject.SetActive(ArenaControlSettings.DetailedInfo&&!b.AutonomousTraining);
+                ReviewUpdate(b);UpdateGuide(b);
+            }
         }
         private void OnDestroy(){if(trackCanvas)Destroy(trackCanvas.gameObject);if(circle){Destroy(circle.texture);Destroy(circle);}if(reviewControl){Destroy(reviewControl.texture);Destroy(reviewControl);}}
     }
