@@ -1,3 +1,4 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { wallAudioMixEnabled } from '@/lib/buklodWallAudioReleaseFlags';
 import { WallPostStyleEditor } from '@/components/BuklodWallPostDesignPicker';
 import { useWallPostStyles, authorizeWallPostStyle, DEFAULT_WALL_POST_STYLE, persistWallPostStyle, isDefaultWallPostStyle, type WallPostStyle } from '@/lib/buklodWallPostStylePersistence';
@@ -6206,6 +6207,7 @@ const communityFeedRows =
   </View></BuklodFocusFadeUp>}
   ListEmptyComponent={
    <Card>
+    <GenesisEditorialArtwork variant="wall" />
     <Text style={shared.muted}>
      {communityFeedMode==='following'
        ? 'No posts from people you follow yet.'

@@ -1211,7 +1211,17 @@ export async function publishMaritesStory(input: {
     if (photoUris.length) {
       const { mapWithConcurrency, uploadCommunityPhotoFile } = await import('@/lib/uploadCommunityVideoFile');
       let completed = 0;
-      input.onProgress?.(`Uploading photos 0/${photoUris.length}`);
+      const ratios = photoUris.map(() => 0);
+      let lastStatus = '';
+      const reportPhotoProgress = () => {
+        const percent = Math.min(completed === photoUris.length ? 100 : 95,
+          Math.floor(ratios.reduce((sum, ratio) => sum + ratio, 0) / photoUris.length * 20) * 5);
+        const status = `Uploading photos ${completed}/${photoUris.length} · ${percent}%`;
+        if (status === lastStatus) return;
+        lastStatus = status;
+        input.onProgress?.(status);
+      };
+      input.onProgress?.('Preparing photos…');
 
       // Use the same adaptive, direct-file uploader as the Community Wall.
       // Catch per-item failures so in-flight uploads settle before cleanup.
@@ -1221,9 +1231,17 @@ export async function publishMaritesStory(input: {
         async (uri, index) => {
           const path = `${input.userId}/marites-${Date.now()}-${index}-${Math.random().toString(36).slice(2)}.jpg`;
           try {
-            const result = await uploadCommunityPhotoFile({ path, uri, profile: 'story' });
+            const result = await uploadCommunityPhotoFile({
+              path, uri, profile: 'story',
+              onProgress: ({ ratio }) => {
+                if (!Number.isFinite(ratio)) return;
+                ratios[index] = Math.max(ratios[index], Math.min(1, Math.max(0, ratio)));
+                reportPhotoProgress();
+              },
+            });
+            ratios[index] = 1;
             completed += 1;
-            input.onProgress?.(`Uploading photos ${completed}/${photoUris.length}`);
+            reportPhotoProgress();
             return {
               media: {
                 media_path: result.path,

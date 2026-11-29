@@ -1,3 +1,4 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { buklodVisual } from '@/lib/buklodVisual';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
@@ -1401,6 +1402,7 @@ function ConnectScreenInner({
           keyboardShouldPersistTaps="always"
           ListEmptyComponent={(
             <View style={styles.empty}>
+              {!isSearching ? <GenesisEditorialArtwork variant="community" /> : null}
               <Text style={styles.emptyTitle}>
                 {tab === 'community'
                   ? (isSearching ? 'Walang tumugmang usapan' : 'No community rooms yet')

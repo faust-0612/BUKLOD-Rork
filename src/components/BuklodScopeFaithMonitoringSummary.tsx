@@ -1,3 +1,4 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -284,6 +285,7 @@ export default function BuklodScopeFaithMonitoringSummary({
 
       {emptyNotice ? (
         <View style={styles.notice}>
+          <GenesisEditorialArtwork variant="reading" size={48} />
           <Text style={styles.noticeText}>{emptyNotice}</Text>
         </View>
       ) : null}

@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, type ImageSourcePropType, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GenesisAtmosphere, GenesisSeal } from './GenesisVisuals';
+import GenesisEditorialArtwork from './GenesisEditorialArtwork';
+import { useBuklodReduceMotion } from '@/components/HomeMotion';
 import { GENESIS_MOTION_MS, GENESIS_PALETTE } from './genesisContract';
 
 type Props = {
@@ -19,14 +21,16 @@ type Props = {
  * Audio/haptics remain managed by the existing caller, with no cheap fallback beep.
  */
 export default function GenesisRewardReveal({ visible, onClose, title, message, rewardText, characterSource }: Props) {
+  const reduceMotion = useBuklodReduceMotion();
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!visible) { progress.stopAnimation(); progress.setValue(0); return; }
+    if (reduceMotion) { progress.setValue(1); return; }
     const animation = Animated.timing(progress, { toValue: 1, duration: GENESIS_MOTION_MS.rewardEntrance,
       easing: Easing.out(Easing.cubic), useNativeDriver: true });
     animation.start();
     return () => animation.stop();
-  }, [visible, progress]);
+  }, [visible, progress, reduceMotion]);
 
   const fade = progress.interpolate({ inputRange: [0, .26, 1], outputRange: [0, .85, 1] });
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [.86, 1] });
@@ -36,13 +40,18 @@ export default function GenesisRewardReveal({ visible, onClose, title, message, 
       <View style={styles.backdrop}>
         <Animated.View style={[styles.frame, { opacity: fade, transform: [{ scale }, { translateY: lift }] }]}>
           <LinearGradient colors={['#060A1B', '#121F43', '#181B3F']} style={styles.surface}>
-            <GenesisAtmosphere active={visible} quality="full" surface="reward" />
+            <GenesisAtmosphere active={visible && !reduceMotion} quality="full" surface="reward" />
             <View style={styles.goldHairline} pointerEvents="none" />
             <Text style={styles.eyebrow}>BUKLOD  ·  GENESIS</Text>
             <View style={styles.art}>
               {characterSource
                 ? <Image source={characterSource} resizeMode="contain" style={styles.artImage} />
-                : <GenesisSeal size={148} active={visible} />}
+                : <View style={styles.milestone}>
+                    <GenesisSeal size={148} active={visible && !reduceMotion} />
+                    <View pointerEvents="none" style={styles.milestoneArtwork}>
+                      <GenesisEditorialArtwork variant="milestone" size={76} />
+                    </View>
+                  </View>}
             </View>
             <Text style={styles.label}>A MILESTONE WORTH CELEBRATING</Text>
             <Text style={styles.title} allowFontScaling>{title}</Text>
@@ -70,6 +79,8 @@ const styles = StyleSheet.create({
     borderColor: GENESIS_PALETTE.gold, opacity: .7 },
   eyebrow: { color: GENESIS_PALETTE.radiant, fontSize: 10, fontWeight: '900', letterSpacing: 2 },
   art: { height: 170, alignItems: 'center', justifyContent: 'center' },
+  milestone: { alignItems: 'center', justifyContent: 'center' },
+  milestoneArtwork: { position: 'absolute' },
   artImage: { width: 160, height: 160 },
   label: { color: '#CED8F2', fontSize: 9, fontWeight: '800', letterSpacing: 1.35, textAlign: 'center' },
   title: { color: '#FFF8E7', fontSize: 24, lineHeight: 29, marginTop: 8, fontWeight: '900', textAlign: 'center' },

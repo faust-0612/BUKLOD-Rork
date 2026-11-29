@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const readText = (path) => readFileSync(path, 'utf8');
-const { assets } = JSON.parse(readText('design-library/genesis/asset-registry.json'));
+const { assets: inventory } = JSON.parse(readText('design-library/genesis/asset-registry.json'));
+const assets = inventory.filter((asset) => ['kenney-flare-01', 'kenney-spark-03', 'kenney-star-04'].includes(asset.name));
 const startup = readText('src/features/season2/genesis/GenesisCinematicStartup.tsx');
 
 test('Genesis particle assets are licensed, intact, and budgeted for offline use', () => {

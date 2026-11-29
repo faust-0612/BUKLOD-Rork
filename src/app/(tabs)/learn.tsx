@@ -1,3 +1,4 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -1081,7 +1082,7 @@ export function BuklodLearningContent({
                   ) && (
                   <>
                     <View style={styles.divider} />
-
+                    <GenesisEditorialArtwork variant="reading" size={54} />
                     <Text
                       style={styles.notAvailable}
                     >

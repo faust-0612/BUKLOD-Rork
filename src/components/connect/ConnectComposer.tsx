@@ -49,6 +49,8 @@ import {
 
 type SelectedFile = {
   name: string;
+  uri: string;
+  mimeType: string;
   sizeLabel: string;
   isImage: boolean;
 } | null;
@@ -99,6 +101,13 @@ function createStyles(theme: ConnectThemeRoles) {
       borderWidth: 1,
       borderColor: theme.border,
       borderRadius: 12,
+      backgroundColor: theme.surface,
+    },
+    selectedImagePreview: {
+      width: 64,
+      height: 64,
+      marginVertical: 6,
+      borderRadius: 8,
       backgroundColor: theme.surface,
     },
     photoStrip: {
@@ -415,7 +424,7 @@ export function ConnectComposer({
                 <ExpoImage
                   source={{ uri: photo.uri }}
                   style={styles.photoThumbImage}
-                  contentFit="cover"
+                  contentFit="contain"
                 />
                 <Pressable
                   accessibilityLabel={`Remove photo ${index + 1}`}
@@ -473,24 +482,29 @@ export function ConnectComposer({
 
       {!!selectedFile && (
         <View style={styles.selectedFile}>
-          <MaterialCommunityIcons
-            name={
-              selectedFile.isImage
-                ? 'image-outline'
-                : 'file-outline'
-            }
-            size={18}
-            color={theme.accent}
-          />
+          {selectedFile.isImage ? (
+            <ExpoImage
+              source={{ uri: selectedFile.uri }}
+              style={styles.selectedImagePreview}
+              contentFit="contain"
+              accessibilityLabel="Selected image preview"
+            />
+          ) : (
+            <MaterialCommunityIcons
+              name="file-document-outline"
+              size={28}
+              color={theme.accent}
+            />
+          )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={styles.selectedName}>
+            <Text numberOfLines={2} ellipsizeMode="middle" style={styles.selectedName}>
               {selectedFile.name}
             </Text>
             <Text style={styles.selectedSize}>
-              {selectedFile.sizeLabel}
+              {selectedFile.isImage ? 'Image' : (selectedFile.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase() || selectedFile.mimeType || 'File')} · {selectedFile.sizeLabel}
             </Text>
           </View>
-          <Pressable onPress={onClearFile} hitSlop={BUKLOD_HIT_SLOP}>
+          <Pressable accessibilityLabel="Remove attachment" onPress={onClearFile} hitSlop={BUKLOD_HIT_SLOP}>
             <MaterialCommunityIcons
               name="close"
               size={20}

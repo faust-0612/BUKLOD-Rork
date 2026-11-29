@@ -505,6 +505,7 @@ export function ConnectMessageBubble({
   onOpenFile,
 }: Props) {
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [photoDimensions, setPhotoDimensions] = useState<{ uri: string; aspect: number } | null>(null);
   const { theme } = useConnectTheme();
   const styles = useMemo(
     () => createStyles(theme),
@@ -529,7 +530,9 @@ export function ConnectMessageBubble({
     180,
     Math.floor((Math.min(windowWidth, 840) - (showSenderAvatar ? 40 : 20)) * 0.90) - 20
   );
-  const frame = connectSinglePhotoFrame(chatWidth);
+  const singleUri = slots.length === 1 ? slots[0].uri : null;
+  const aspect = singleUri && photoDimensions?.uri === singleUri ? photoDimensions.aspect : undefined;
+  const frame = connectSinglePhotoFrame(chatWidth, aspect);
   const collageTiles = connectCollageTiles(
     Math.max(slots.length, 2),
     frame.width
@@ -831,7 +834,15 @@ export function ConnectMessageBubble({
               <ExpoImage
                 source={{ uri: slots[0].uri }}
                 style={styles.inlineMedia}
-                contentFit="cover"
+                contentFit="contain"
+                onLoad={({ source }) => {
+                  const uri = slots[0].uri;
+                  if (!uri || !source.width || !source.height) return;
+                  const nextAspect = source.width / source.height;
+                  if (!Number.isFinite(nextAspect) || nextAspect <= 0) return;
+                  setPhotoDimensions(previous => previous?.uri === uri && previous.aspect === nextAspect
+                    ? previous : { uri, aspect: nextAspect });
+                }}
                 transition={120}
                 onError={() => onRetryPhoto?.(0)}
               />
@@ -885,7 +896,8 @@ export function ConnectMessageBubble({
             />
             <View style={{ flex: 1 }}>
               <Text
-                numberOfLines={1}
+                numberOfLines={2}
+                ellipsizeMode="middle"
                 style={[
                   styles.fileName,
                   own && styles.fileNameOwn,

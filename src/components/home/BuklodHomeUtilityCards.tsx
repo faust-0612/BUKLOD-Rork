@@ -1,3 +1,4 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import React from 'react';
 import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -18,7 +19,9 @@ export default function BuklodHomeUtilityCards() {
           <Text allowFontScaling style={styles.title}>Children's Story World</Text>
           <Text allowFontScaling style={styles.subtitle}>Filipino & English · Pakinggan at matuto</Text>
         </View>
-        <MaterialCommunityIcons name="book-open-page-variant" size={32} color="#FFFFFF" />
+        {isGenesisPreviewBuild()
+          ? <GenesisEditorialArtwork variant="reading" />
+          : <MaterialCommunityIcons name="book-open-page-variant" size={32} color="#FFFFFF" />}
       </LinearGradient>
     </Pressable>
   );

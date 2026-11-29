@@ -1,3 +1,4 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import BuklodPressable from '@/components/BuklodPressable';
 import ClusterNotificationActions from '@/components/ClusterNotificationActions';
 import { buklodInstantPush } from '@/lib/buklodInstantNavigation';
@@ -177,6 +178,7 @@ export default function NotificationCenter(){
     }
     ListEmptyComponent={
      <Card style={s.card}>
+      <GenesisEditorialArtwork variant="notifications" />
       <Text style={[s.body,{color:theme.textSecondary}]}>No notifications yet.</Text>
      </Card>
     }
