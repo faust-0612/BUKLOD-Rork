@@ -32,6 +32,12 @@ class Preflight(unittest.TestCase):
         self.path.write_text(json.dumps({"schemaVersion":1,"assets":[self.row]}))
     def test_valid_metadata(self):
         self.assertEqual(len(atlas.validate_manifest(self.path)),1)
+    def test_inventory_never_approves(self):
+        report=atlas.inspect_inputs([self.root])
+        self.assertEqual(report["status"],"DISCOVERY_ONLY_NOT_APPROVED")
+        self.assertEqual(len(report["assets"]),1)
+        self.assertEqual(report["assets"][0]["animations"],["Idle","Walk"])
+        self.assertIs(report["assets"][0]["mainRedistributionApproved"],False)
     def test_no_redistribution(self):
         self.row["mainRedistributionApproved"]=False;self.write()
         with self.assertRaisesRegex(ValueError,"redistribution"):atlas.validate_manifest(self.path)

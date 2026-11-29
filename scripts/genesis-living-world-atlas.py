@@ -227,12 +227,41 @@ def render_asset(row, source, out):
             bpy.data.objects.remove(light,do_unlink=True)
     return products
 
+def inspect_inputs(roots):
+    """Read only explicitly selected asset folders. Never approve discovered files."""
+    files = set()
+    for root in roots:
+        root = root.resolve()
+        require(root.is_dir(), "Missing inventory root: "+str(root))
+        for item in root.rglob("*.glb"):
+            path = item.resolve()
+            if path.is_relative_to(root) and path.is_file():
+                files.add(path)
+            require(len(files)<=512, "Inventory exceeds 512 GLBs; narrow the roots")
+    rows=[]
+    for path in sorted(files):
+        try:
+            model=glb_json(path)
+            rows.append({"file":str(path),"sha256":digest(path),"bytes":path.stat().st_size,
+                "animations":[a.get("name") for a in model.get("animations",[])],
+                "meshNodes":[n.get("name") for n in model.get("nodes",[]) if "mesh" in n],
+                "mainRedistributionApproved":False,"status":"UNREVIEWED_INPUT"})
+        except (ValueError, OSError, struct.error, KeyError, TypeError) as e:
+            rows.append({"file":str(path),"status":"REJECTED_INPUT","reason":str(e)})
+    return {"schemaVersion":1,"status":"DISCOVERY_ONLY_NOT_APPROVED","assets":rows}
+
 def main(argv=None):
     p=argparse.ArgumentParser()
-    p.add_argument("--manifest",type=Path,required=True)
+    p.add_argument("--manifest",type=Path)
+    p.add_argument("--inventory",type=Path,nargs="+")
     p.add_argument("--output",type=Path)
     p.add_argument("--check",action="store_true")
     args=p.parse_args(argv)
+    if args.inventory:
+        require(args.manifest is None and args.output is None and not args.check,"Inventory is read-only and separate from rendering")
+        print(json.dumps(inspect_inputs(args.inventory),indent=2))
+        return
+    require(args.manifest is not None,"Manifest required for preflight/render")
     rows=validate_manifest(args.manifest.resolve())
     print("ATLAS_INPUT_PREFLIGHT_PASS",len(rows),flush=True)
     if args.check:

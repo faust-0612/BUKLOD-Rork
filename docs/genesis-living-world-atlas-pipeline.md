@@ -9,6 +9,14 @@ Keep a private input directory outside Git. Place the actual GLBs and license an
 Set redistribution approval only after evidence covers derivative sprites in monetized MAIN. Canonical 13 hero identities must not be substituted. For role NPCs, include actual idle and walk plus applicable original work/harvest/build/graze clips. Audit imported gear visibility explicitly; no assumed duplicate-free equipment. frontYaw is a reviewed model-specific coordinate, not a universal default.
 
 ## Commands (no Unity build)
+
+Discover actual local files, clip names, mesh nodes and hashes without granting redistribution rights:
+
+```bash
+python3 scripts/genesis-living-world-atlas.py --inventory /absolute/Empire/Tools/ReviewOutput > /absolute/private/atlas-inventory.json
+```
+
+Only scan the intended asset folder; report stays outside the repository. Use existing rights/identity receipts to prepare the approved input manifest; do not mark arbitrary discovered files approved.
 ```bash
 python3 tests/test_genesis_living_world_atlas.py
 python3 scripts/genesis-living-world-atlas.py --check --manifest /absolute/private/manifest.json
