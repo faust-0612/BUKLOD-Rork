@@ -34,6 +34,10 @@ def need(ok, reason):
         raise RuntimeError(reason)
 
 def inputs(project):
+    # Blender --python does not guarantee the script directory is on sys.path.
+    tools_dir = str(Path(__file__).resolve().parent)
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
     from stage_authored_outfit_sources import verify_staged
     root = project / "Tools" / "ReviewOutput"
     src = root / "authored-outfit-sources" / PIN
@@ -149,7 +153,10 @@ def worker(project, out):
         bpy.ops.import_scene.gltf(filepath=str(p))
         objs = [o for o in bpy.data.objects if o not in old]
         arms = [o for o in objs if o.type == "ARMATURE"]
-        need(len(arms) == 1, name + ": expected one armature")
+        if len(arms) != 1:
+            for obj in objs:
+                bpy.data.objects.remove(obj, do_unlink=True)
+            raise RuntimeError(name + ": expected one armature")
         arm = arms[0]
         arm.data.pose_position = "REST"
         bpy.context.view_layer.update()
@@ -353,6 +360,8 @@ def worker(project, out):
         print("OUTFIT_FIT_HERO:",id,len(row["fits"]),flush=True)
     # Save one preview scene, never overwrite source GLBs or native manifest.
     preview=out/"outfit-fit-preview.blend"
+    # One self-contained scene; packing retains original texture files after atomic move.
+    bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(preview))
     need(preview.is_file() and preview.stat().st_size>0,"Preview save failed")
     count=sum(len(x["fits"]) for x in report)
