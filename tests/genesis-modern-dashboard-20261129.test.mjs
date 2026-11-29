@@ -19,7 +19,11 @@ test('staging rail only; explicit follow via existing action, no global profile 
  assert.match(rail,/\.eq\('follower_id',viewerId\)/);
  assert.match(rail,/session\?\.user\?\.id!==viewerId/);
  assert.match(rail,/await onFollow\(id,true\)/);
- assert.doesNotMatch(rail,/\.from\('profiles'\)|\.insert\(|\.upsert\(|\.delete\(/);
+ // Set.delete releases the local in-flight lock; it is not a database mutation.
+ assert.match(rail,/finally\{busy\.current\.delete\(id\)/);
+ const databaseSurface=rail.replace('busy.current.delete(id)','');
+ assert.doesNotMatch(databaseSurface,/\.from\('profiles'\)|\.insert\(|\.upsert\(|\.update\(|\.delete\(/);
+ assert.deepEqual([...rail.matchAll(/supabase\.from\('([^']+)'\)/g)].map(m=>m[1]),['buklod_user_follows']);
  assert.match(wall,/return true;\s*\},\s*\[\s*communityFeedMode/);
 });
 test('PTT entry separates monitoring from activity; protected core and media mixing remain',()=>{
