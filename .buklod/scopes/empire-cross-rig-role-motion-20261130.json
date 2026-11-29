@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-cross-rig-role-motion-20261130.json",
+  "baseRef": "a86adc3e5fdb622d56f157deb235676076a20dd8",
+  "productionBaselineEvidence": "Standalone Empire DEV only; owner deferred actual execution and verification.",
+  "objective": "Append authentic role-specific attack candidates using existing licensed donors, preserving previous geometry.",
+  "chosenApproach": "Reuse exact original verified retarget helper and append-only motion stage.",
+  "selectionRationale": "No new download, repeat fitting, placeholder motion or canonical overwrite.",
+  "alternativeApproaches": [
+    "Replacing all original animations would lose working input evidence."
+  ],
+  "riskAreas": [
+    "Cross-rig choreography",
+    "Bone coordinates",
+    "Native diagnostic compatibility"
+  ],
+  "preserveBehaviors": [
+    "182 geometry mounts",
+    "156 canonical bindings",
+    "Exact LODs",
+    "Offline simulation and MAIN/BP/QMP unchanged",
+    "Native gate closed"
+  ],
+  "acceptanceChecks": [
+    "Prior binary and geometry preservation",
+    "Eight exact donor clips",
+    "Focused regression source",
+    "Actual runtime acceptance deferred"
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Editor/AuthoredHeroIntegration.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewEquipmentVisual.cs",
+    "apps/buklod-empire-unity/Assets/Editor/AuthoredNativeGeometryReview.cs",
+    "apps/buklod-empire-unity/Tools/review_native_roster.py",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredEquipmentVisibilityTests.cs",
+    "apps/buklod-empire-unity/RELEASE_LEDGER.md",
+    "apps/buklod-empire-unity/Tools/role_motion_retarget.py",
+    "apps/buklod-empire-unity/Tools/stage_role_motion_variants.py",
+    ".buklod/scopes/empire-cross-rig-role-motion-20261130.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredEquipmentVisibilityTests.cs",
+    "apps/buklod-empire-unity/Tools/stage_role_motion_variants.py"
+  ],
+  "lockedFeatureChanges": []
+}

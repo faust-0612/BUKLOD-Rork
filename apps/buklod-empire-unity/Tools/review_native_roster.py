@@ -12,7 +12,7 @@ import shutil
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import integrate_fitted_outfits as prior
 need,sha,read=prior.need,prior.sha,prior.read
-SOURCE="authored-combat-gear-integrated-v2"
+SOURCE="authored-combat-gear-role-motion-v3"
 REVIEW="authored-native-geometry-review"
 # Explicit default original props for diagnostic only. All alternate original
 # variants remain hidden. Role/animation semantics remain an open review.
@@ -25,9 +25,11 @@ DEFAULTS={
 }
 def prepare(project):
     root=project/"Tools/ReviewOutput"
-    stage=root/SOURCE
+    from stage_role_motion_variants import prepare as prepare_role_motion
+    stage=prepare_role_motion(project)
+    need(stage==root/SOURCE,"Unexpected role-motion stage")
     receipt=read(stage/"receipt.json")
-    need(receipt["status"]=="COMBAT_GEAR_GEOMETRY_CANDIDATES_NOT_NATIVE_ROSTER" and
+    need(receipt["status"]=="ROLE_MOTION_VARIANTS_NOT_BUILD_APPROVED" and receipt["variantCount"]==8 and
          receipt["combatMountCount"]==78 and receipt["priorMountCount"]==104 and
          receipt["preservedV1MountCount"]==34 and not receipt["blockedHeroes"] and
          len(receipt["heroes"])==13 and {h["id"] for h in receipt["heroes"]}==prior.IDS,

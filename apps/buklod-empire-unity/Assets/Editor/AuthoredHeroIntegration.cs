@@ -14,6 +14,10 @@ namespace Buklod.Empire.Editor {
             switch(id){
                 case "mitch":result.Add("AttackBase","1H_Ranged_Shoot");result.Add("AttackAdvanced","2H_Ranged_Shoot");break;
                 case "niel":case "christian":result.Add("AttackBase","1H_Melee_Attack_Chop");break;
+                case "phan":result.Add("AttackAdvanced","EmpireRetarget_RoleAttackAdvanced");break;
+                case "quin":result.Add("AttackBase","EmpireRetarget_RoleAttackBase");result.Add("AttackAdvanced","EmpireRetarget_RoleAttackAdvanced");break;
+                case "ace":case "angel":case "ellusur":case "vhen":case "trudice":
+                    result.Add("AttackBase","EmpireRetarget_RoleAttackBase");break;
             }
             return result;
         }

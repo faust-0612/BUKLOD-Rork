@@ -12,7 +12,7 @@ namespace Buklod.Empire.Editor {
     // Diagnostic only. No scene/catalog/prefab used by an APK is modified.
     internal static class AuthoredNativeGeometryReview {
         const string Input="Tools/ReviewOutput/authored-native-geometry-review/input.json";
-        const string Source="Tools/ReviewOutput/authored-combat-gear-integrated-v2";
+        const string Source="Tools/ReviewOutput/authored-combat-gear-role-motion-v3";
         const string Report="Tools/ReviewOutput/authored-native-geometry-review/receipt.json";
         const string Models=AuthoredRosterBuildGate.GeometryReviewModels;
         [Serializable] sealed class Inputs {public string status,sourceReceiptSha256;public AuthoredRosterBuildGate.Row[] heroes;}

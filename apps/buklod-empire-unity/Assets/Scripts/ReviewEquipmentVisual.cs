@@ -78,6 +78,10 @@ namespace Buklod.Empire {
                 case "mitch":return tier>=3?"AttackAdvanced":"AttackBase";
                 case "niel":return "AttackBase";
                 case "christian":return tier>0&&tier<3?"AttackBase":"Attack";
+                case "phan":return tier>=3?"AttackAdvanced":"Attack";
+                case "quin":return tier>=3?"AttackAdvanced":tier>0?"AttackBase":"Attack";
+                case "ace":case "angel":case "ellusur":case "vhen":return tier>0?"AttackBase":"Attack";
+                case "trudice":return tier>0&&tier<3?"AttackBase":"Attack";
                 default:return "Attack";
             }
         }
