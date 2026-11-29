@@ -22,10 +22,17 @@ namespace Buklod.Empire.Editor {
                 var plate=Find(root,spec.basePath,spec.baseKind,id,used);var trim=Find(root,spec.advancedPath,spec.advancedKind,id,used);
                 if(plate.transform.IsChildOf(trim.transform)||trim.transform.IsChildOf(plate.transform))
                     throw new BuildFailedException("Nested gear tiers cannot be toggled independently: "+id);
-                mounts.Add(new ReviewEquipmentVisual.Mount{slot=spec.slot,basePlate=plate,advancedTrim=trim});
+                mounts.Add(new ReviewEquipmentVisual.Mount{slot=spec.slot,basePlate=plate,advancedTrim=trim,baseTwoHanded=spec.baseTwoHanded,advancedTwoHanded=spec.advancedTwoHanded});
             }
             foreach(var m in mounts){m.basePlate.SetActive(false);m.advancedTrim.SetActive(false);}
-            owner.AddComponent<ReviewEquipmentVisual>().mounts=mounts.ToArray();
+            var component=owner.AddComponent<ReviewEquipmentVisual>();
+            component.mounts=mounts.ToArray();
+            component.authoredReplacement=true;
+            component.originalMounts=AuthoredRosterBuildGate.OriginalGear(id).Select(spec=>{
+                var node=FindOriginal(root,spec,id,used);
+                node.SetActive(spec.visibleWhenUnequipped);
+                return new ReviewEquipmentVisual.OriginalMount{slot=spec.slot,node=node,visibleWhenUnequipped=spec.visibleWhenUnequipped};
+            }).ToArray();
             ValidateEquipment(owner,id);
         }
         internal static Transform[] GearRoots(GameObject root,string id){
@@ -140,18 +147,46 @@ namespace Buklod.Empire.Editor {
             if(!bound)throw new BuildFailedException("Authored gear not attached to weighted joint: "+path);
             return node.gameObject;
         }
+        static GameObject FindOriginal(GameObject root,AuthoredRosterBuildGate.OriginalGearRow spec,string id,HashSet<GameObject> used){
+            var node=root.transform.Find(spec.path);
+            if(!node||node==root.transform||!used.Add(node.gameObject))
+                throw new BuildFailedException("Missing original equipment prop: "+id+"/"+spec.path);
+            if(node.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length!=0||
+               node.GetComponentsInChildren<Animator>(true).Length!=0||
+               node.GetComponentsInChildren<Collider>(true).Length!=0)
+                throw new BuildFailedException("Original prop visibility cannot disable body/rig/gameplay: "+spec.path);
+            var bones=new HashSet<Transform>(BodySkins(root,id).SelectMany(s=>s.bones).Where(b=>b));
+            if(bones.Any(b=>b==node||b.IsChildOf(node)))
+                throw new BuildFailedException("Original prop contains a body joint: "+spec.path);
+            var renderers=node.GetComponentsInChildren<Renderer>(true);
+            string expected=CandidateReviewComposer.Out+"/Models/"+id+".glb";
+            if(renderers.Length==0||renderers.Any(r=>!(r is MeshRenderer)||!ValidMaterials(r)||
+                !r.GetComponent<MeshFilter>()||!ImportedFrom(r.GetComponent<MeshFilter>().sharedMesh,expected)))
+                throw new BuildFailedException("Original prop must be an imported rigid mesh: "+spec.path);
+            return node.gameObject;
+        }
         internal static void ValidateEquipment(GameObject root,string id){
             var component=root.GetComponent<ReviewEquipmentVisual>();var specs=AuthoredRosterBuildGate.Gear(id);
             var animator=root.GetComponentInChildren<Animator>(true);
             if(!animator)throw new BuildFailedException("Missing authored animation root: "+id);
             var rig=animator.gameObject;
-            if(!component||component.mounts==null||component.mounts.Length!=specs.Length)throw new BuildFailedException("Authored gear mounts missing: "+id);
+            if(!component||!component.authoredReplacement||component.mounts==null||component.mounts.Length!=specs.Length)throw new BuildFailedException("Authored gear mounts missing: "+id);
             var used=new HashSet<GameObject>();
             for(int i=0;i<specs.Length;i++){
                 var row=specs[i];var mount=component.mounts[i];
                 var plate=Find(rig,row.basePath,row.baseKind,id,used);var trim=Find(rig,row.advancedPath,row.advancedKind,id,used);
-                if(mount==null||mount.slot!=row.slot||mount.basePlate!=plate||mount.advancedTrim!=trim||plate.activeSelf||trim.activeSelf)
+                if(mount==null||mount.slot!=row.slot||mount.basePlate!=plate||mount.advancedTrim!=trim||mount.baseTwoHanded!=row.baseTwoHanded||mount.advancedTwoHanded!=row.advancedTwoHanded||plate.activeSelf||trim.activeSelf)
                     throw new BuildFailedException("Authored gear dependency or visibility mismatch: "+id+"/"+row.slot);
+            }
+            var originals=AuthoredRosterBuildGate.OriginalGear(id);
+            if(component.originalMounts==null||component.originalMounts.Length!=originals.Length)
+                throw new BuildFailedException("Missing original equipment visibility bindings: "+id);
+            for(int i=0;i<originals.Length;i++){
+                var row=originals[i];var m=component.originalMounts[i];
+                var node=FindOriginal(rig,row,id,used);
+                if(m==null||m.slot!=row.slot||m.node!=node||m.visibleWhenUnequipped!=row.visibleWhenUnequipped||
+                   node.activeSelf!=row.visibleWhenUnequipped)
+                    throw new BuildFailedException("Original prop visibility binding mismatch: "+id+"/"+row.path);
             }
         }
     }

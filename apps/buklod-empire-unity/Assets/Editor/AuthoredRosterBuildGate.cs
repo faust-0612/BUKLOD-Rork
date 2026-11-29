@@ -16,6 +16,9 @@ namespace Buklod.Empire.Editor {
         [Serializable] internal sealed class Row {
             public string id,fullSha256,lodSha256,author,sourceUrl,license,licenseEvidence,identityEvidence;
             public GearRow[] gear;
+            // Explicit original rigid prop visibility mapping; no inference
+            // from node names or hiding body skins.
+            public OriginalGearRow[] originalGear;
             public MotionRow[] motion;
             public string motionEvidence;
         }
@@ -26,6 +29,11 @@ namespace Buklod.Empire.Editor {
             public string slot,basePath,advancedPath;
             // Missing/empty kind preserves the original rigid-only contract.
             public string baseKind,advancedKind;
+            public bool baseTwoHanded,advancedTwoHanded;
+        }
+        [Serializable] internal sealed class OriginalGearRow {
+            public string slot,path;
+            public bool visibleWhenUnequipped;
         }
         [Serializable] internal sealed class Manifest {
             public string status;
@@ -50,10 +58,29 @@ namespace Buklod.Empire.Editor {
             if(gear==null||gear.Length!=7||gear.Any(x=>x==null||string.IsNullOrWhiteSpace(x.slot)))return false;
             var counts=gear.GroupBy(x=>x.slot).ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.Ordinal);
             if(counts.Count!=5||!counts.TryGetValue("armor",out var a)||a!=2||!counts.TryGetValue("boots",out var b)||b!=2||!new[]{"weapon","shield","jewel"}.All(x=>counts.TryGetValue(x,out var n)&&n==1))return false;
-            if(gear.Any(x=>!ValidGearKind(x.slot,x.baseKind)||!ValidGearKind(x.slot,x.advancedKind)))return false;
+            if(gear.Any(x=>!ValidGearKind(x.slot,x.baseKind)||!ValidGearKind(x.slot,x.advancedKind)||
+                (x.slot!="weapon"&&(x.baseTwoHanded||x.advancedTwoHanded))))return false;
             var paths=gear.SelectMany(x=>new[]{x.basePath,x.advancedPath}).ToArray();
             if(paths.Any(p=>string.IsNullOrWhiteSpace(p)||p.StartsWith("/")||p.Contains("\\\\")||p.Split('/').Any(part=>string.IsNullOrWhiteSpace(part)||part=="."||part==".."))||paths.Distinct(StringComparer.Ordinal).Count()!=paths.Length)return false;
             return !paths.Any(p=>paths.Any(q=>q!=p&&q.StartsWith(p+"/",StringComparison.Ordinal)));
+        }
+        internal static bool ValidOriginalGear(OriginalGearRow[] originals,GearRow[] gear){
+            // Existing manifests omit this mapping; full integration must
+            // explicitly audit original equipment to avoid duplicate props.
+            if(originals==null)return true;
+            if(originals.Any(x=>x==null||!(x.slot=="weapon"||x.slot=="shield"||x.slot=="jewel")||
+                string.IsNullOrWhiteSpace(x.path)||x.path.StartsWith("/")||x.path.Contains("\\")||
+                x.path.Split('/').Any(p=>string.IsNullOrWhiteSpace(p)||p=="."||p=="..")))return false;
+            var paths=originals.Select(x=>x.path).ToArray();
+            if(paths.Distinct(StringComparer.Ordinal).Count()!=paths.Length)return false;
+            var all=paths.Concat(gear.SelectMany(x=>new[]{x.basePath,x.advancedPath})).ToArray();
+            return all.Distinct(StringComparer.Ordinal).Count()==all.Length&&
+                !all.Any(p=>all.Any(q=>q!=p&&q.StartsWith(p+"/",StringComparison.Ordinal)));
+        }
+        internal static OriginalGearRow[] OriginalGear(string id){
+            if(!Active||!rows.TryGetValue(id,out var row)||!ValidGear(row.gear)||!ValidOriginalGear(row.originalGear,row.gear))
+                throw new BuildFailedException("Invalid original gear visibility map: "+id);
+            return row.originalGear??Array.Empty<OriginalGearRow>();
         }
         internal static bool ValidGearKind(string slot,string kind)=>
             string.IsNullOrEmpty(kind)||kind=="rigid"||(slot=="boots"&&kind=="skinned");
@@ -102,7 +129,7 @@ namespace Buklod.Empire.Editor {
             var result=new Dictionary<string,Row>(StringComparer.Ordinal);
             var hashes=new HashSet<string>(StringComparer.Ordinal);
             foreach(var r in m.heroes){
-                if(!ValidRow(r)||!ValidGear(r.gear)||!ValidMotionMap(r.motion,r.motionEvidence)||result.ContainsKey(r.id)||!hashes.Add(r.fullSha256)||!hashes.Add(r.lodSha256))
+                if(!ValidRow(r)||!ValidGear(r.gear)||!ValidOriginalGear(r.originalGear,r.gear)||!ValidMotionMap(r.motion,r.motionEvidence)||result.ContainsKey(r.id)||!hashes.Add(r.fullSha256)||!hashes.Add(r.lodSha256))
                     throw new BuildFailedException("Invalid, duplicated, or undocumented authored hero.");
                 if(Hash(Full(r.id))!=r.fullSha256||Hash(Lod(r.id))!=r.lodSha256)
                     throw new BuildFailedException("Authored hero hash mismatch: "+r.id);

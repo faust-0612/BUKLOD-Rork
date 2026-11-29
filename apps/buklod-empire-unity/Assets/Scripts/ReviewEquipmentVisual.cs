@@ -6,8 +6,17 @@ namespace Buklod.Empire {
         [Serializable] public sealed class Mount {
             public string slot;
             public GameObject basePlate,advancedTrim;
+            // Actual authored geometry is a replacement tier, not trim.
+            public bool baseTwoHanded,advancedTwoHanded;
+        }
+        [Serializable] public sealed class OriginalMount {
+            public string slot;
+            public GameObject node;
+            public bool visibleWhenUnequipped;
         }
         public Mount[] mounts;
+        public bool authoredReplacement;
+        public OriginalMount[] originalMounts;
         int[] last;
         Vector3[] authoredScales;
         public static int Tier(BattleUnit unit,string slot){
@@ -29,26 +38,63 @@ namespace Buklod.Empire {
             authoredScales=new Vector3[mounts.Length];
             for(int i=0;i<mounts.Length;i++)authoredScales[i]=mounts[i]!=null&&mounts[i].basePlate?mounts[i].basePlate.transform.localScale:Vector3.one;
         }
+        // Pure policy functions used by both previews and actual battle presentation.
+        public static bool ShowBase(int tier,bool replacement)=>tier>0&&(!replacement||tier<3);
+        public static bool ShowAdvanced(int tier)=>tier>=3;
+        public static bool UsesTwoHands(Mount weapon,int tier)=>weapon!=null&&tier>0&&
+            (tier>=3?weapon.advancedTwoHanded:weapon.baseTwoHanded);
+        int PreviewTier(Mount m,int level)=>m!=null&&(level>=2||level==1&&(m.slot=="armor"||m.slot=="weapon"))?
+            (level>=3?3:Mathf.Max(1,level)):0;
+        Mount Weapon(){
+            if(mounts!=null)foreach(var m in mounts)if(m!=null&&m.slot=="weapon")return m;
+            return null;
+        }
+        void ApplyOriginals(Func<string,int> tier,bool hideShield){
+            if(!authoredReplacement||originalMounts==null)return;
+            foreach(var m in originalMounts){
+                if(m==null||!m.node)continue;
+                bool visible=m.visibleWhenUnequipped&&tier(m.slot)<=0&&!(hideShield&&m.slot=="shield");
+                if(m.node.activeSelf!=visible)m.node.SetActive(visible);
+            }
+        }
+        void ApplyMount(Mount m,int i,int tier,float legacyScale){
+            if(m.basePlate){
+                bool active=ShowBase(tier,authoredReplacement);
+                if(m.basePlate.activeSelf!=active)m.basePlate.SetActive(active);
+                m.basePlate.transform.localScale=authoredScales[i]*(authoredReplacement?1f:legacyScale);
+            }
+            if(m.advancedTrim){
+                bool active=ShowAdvanced(tier);
+                if(m.advancedTrim.activeSelf!=active)m.advancedTrim.SetActive(active);
+            }
+        }
         public void ApplyPreviewLook(int level){
             if(mounts==null)return;
             CaptureScales();last=null;
+            var weapon=Weapon();
+            bool hideShield=authoredReplacement&&UsesTwoHands(weapon,PreviewTier(weapon,level));
             for(int i=0;i<mounts.Length;i++){
-                var mount=mounts[i];if(mount==null)continue;
-                bool on=level>=2||level==1&&(mount.slot=="armor"||mount.slot=="weapon");
-                if(mount.basePlate){mount.basePlate.SetActive(on);mount.basePlate.transform.localScale=authoredScales[i]*(1+.04f*Mathf.Max(0,level-1));}
-                if(mount.advancedTrim)mount.advancedTrim.SetActive(on&&level>=3);
+                var m=mounts[i];if(m==null)continue;
+                int tier=hideShield&&m.slot=="shield"?0:PreviewTier(m,level);
+                ApplyMount(m,i,tier,1+.04f*Mathf.Max(0,level-1));
             }
+            ApplyOriginals(slot=>{
+                foreach(var m in mounts)if(m!=null&&m.slot==slot)return PreviewTier(m,level);
+                return 0;
+            },hideShield);
         }
         public void Apply(BattleUnit unit){
             if(mounts==null)return;
             CaptureScales();
             if(last==null||last.Length!=mounts.Length){last=new int[mounts.Length];for(int i=0;i<last.Length;i++)last[i]=-1;}
+            bool hideShield=authoredReplacement&&UsesTwoHands(Weapon(),Tier(unit,"weapon"));
             for(int i=0;i<mounts.Length;i++){
                 var m=mounts[i];if(m==null)continue;
-                int tier=Tier(unit,m.slot);if(last[i]==tier)continue;last[i]=tier;
-                if(m.basePlate){m.basePlate.SetActive(tier>0);m.basePlate.transform.localScale=authoredScales[i]*(1+.045f*Mathf.Max(0,tier-1));}
-                if(m.advancedTrim)m.advancedTrim.SetActive(tier>=3);
+                int tier=hideShield&&m.slot=="shield"?0:Tier(unit,m.slot);
+                if(last[i]==tier)continue;last[i]=tier;
+                ApplyMount(m,i,tier,1+.045f*Mathf.Max(0,tier-1));
             }
+            ApplyOriginals(slot=>Tier(unit,slot),hideShield);
         }
         public void ResetVisual(){last=null;Apply(null);}
     }
