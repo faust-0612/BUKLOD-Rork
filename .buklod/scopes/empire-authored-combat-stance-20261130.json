@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/empire-authored-combat-stance-20261130.json",
+  "baseRef": "030028c6fd1f19e863a7df0d23b140adca6eac64",
+  "productionBaselineEvidence": "Standalone Empire DEV only. Runtime and device checks deferred by owner.",
+  "objective": "Bind known original tier-compatible attack motions without replacing canonical clips.",
+  "chosenApproach": "Add four exact original clips and explicit attack-state dispatch.",
+  "selectionRationale": "Avoid gameplay stat changes or fabricated animations.",
+  "alternativeApproaches": [
+    "Replacing canonical clips would lose previous source evidence."
+  ],
+  "riskAreas": [
+    "Animator",
+    "Equipment visibility",
+    "Rig binding"
+  ],
+  "preserveBehaviors": [
+    "Original 156 clips and 182 mounts",
+    "Legacy controllers",
+    "Combat authority, damage and ownership",
+    "MAIN/BP/QMP untouched"
+  ],
+  "acceptanceChecks": [
+    "Exact licensed source clips resolve",
+    "Stance selection regression",
+    "Deferred Unity acceptance"
+  ],
+  "allowedPaths": [
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewEquipmentVisual.cs",
+    "apps/buklod-empire-unity/Assets/Editor/AuthoredHeroIntegration.cs",
+    "apps/buklod-empire-unity/Assets/Editor/CandidateReviewComposer.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/BattleView.cs",
+    "apps/buklod-empire-unity/Assets/Editor/AuthoredNativeGeometryReview.cs",
+    "apps/buklod-empire-unity/Assets/Editor/OfflineMotionGate.cs",
+    "apps/buklod-empire-unity/Assets/Scripts/ReviewLiveHeroPreview.cs",
+    "apps/buklod-empire-unity/Tools/review_native_roster.py",
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredEquipmentVisibilityTests.cs",
+    "apps/buklod-empire-unity/RELEASE_LEDGER.md",
+    ".buklod/scopes/empire-authored-combat-stance-20261130.json"
+  ],
+  "regressionTests": [
+    "apps/buklod-empire-unity/Assets/Tests/Editor/AuthoredEquipmentVisibilityTests.cs"
+  ],
+  "lockedFeatureChanges": []
+}

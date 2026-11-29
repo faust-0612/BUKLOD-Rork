@@ -7,6 +7,25 @@ using UnityEngine;
 namespace Buklod.Empire.Editor {
     internal static class AuthoredHeroIntegration {
         internal static bool IsHero(string id)=>AuthoredRosterBuildGate.Active&&HeroKitCatalog.All.Any(x=>x.Id==id);
+        // Exact original KayKit clips documented by the licensed roster audit.
+        // Preserve the original canonical mappings; add independent tier states.
+        internal static Dictionary<string,string> AttackVariants(string id){
+            var result=new Dictionary<string,string>(StringComparer.Ordinal);
+            switch(id){
+                case "mitch":result.Add("AttackBase","1H_Ranged_Shoot");result.Add("AttackAdvanced","2H_Ranged_Shoot");break;
+                case "niel":case "christian":result.Add("AttackBase","1H_Melee_Attack_Chop");break;
+            }
+            return result;
+        }
+        internal static Dictionary<string,AnimationClip> ResolveAttackVariants(string id,AnimationClip[] imported){
+            var result=new Dictionary<string,AnimationClip>(StringComparer.Ordinal);
+            foreach(var pair in AttackVariants(id)){
+                var clips=imported.Where(c=>c&&c.name==pair.Value&&Finite(c.length)&&c.length>0).ToArray();
+                if(clips.Length!=1)throw new BuildFailedException("Missing exact authored stance clip: "+id+"/"+pair.Key+" <- "+pair.Value);
+                result.Add(pair.Key,clips[0]);
+            }
+            return result;
+        }
         internal static void ValidateClip(GameObject root,AnimationClip clip,string hero){
             var curves=AnimationUtility.GetCurveBindings(clip).Where(x=>x.type==typeof(Transform)).ToArray();
             if(curves.Length==0||curves.Any(x=>!string.IsNullOrEmpty(x.path)&&!root.transform.Find(x.path)))

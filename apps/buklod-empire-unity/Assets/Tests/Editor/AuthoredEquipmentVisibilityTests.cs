@@ -10,6 +10,18 @@ namespace Buklod.Empire.Tests {
                 Assert.AreEqual(tier>=3,ReviewEquipmentVisual.ShowAdvanced(tier));
             }
         }
+        [TestCase("mitch",0,"AttackBase")]
+        [TestCase("mitch",2,"AttackBase")]
+        [TestCase("mitch",3,"AttackAdvanced")]
+        [TestCase("niel",0,"AttackBase")]
+        [TestCase("niel",4,"AttackBase")]
+        [TestCase("christian",0,"Attack")]
+        [TestCase("christian",1,"AttackBase")]
+        [TestCase("christian",3,"Attack")]
+        [TestCase("phan",3,"Attack")]
+        public void AuthoredAttackStateFollowsWeaponStance(string hero,int tier,string action){
+            Assert.AreEqual(action,ReviewEquipmentVisual.AuthoredAttackAction(hero,tier));
+        }
         [TestCase("hand.r",true)]
         [TestCase("Fist.R",true)]
         [TestCase("hand.l",false)]

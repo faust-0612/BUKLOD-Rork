@@ -16,7 +16,7 @@ namespace Buklod.Empire.Editor {
         const string Report="Tools/ReviewOutput/authored-native-geometry-review/receipt.json";
         const string Models=AuthoredRosterBuildGate.GeometryReviewModels;
         [Serializable] sealed class Inputs {public string status,sourceReceiptSha256;public AuthoredRosterBuildGate.Row[] heroes;}
-        [Serializable] sealed class Result {public string id,status,error;public int clips,poses,gearMounts,bodyLods;public string fullSha256,lodSha256;}
+        [Serializable] sealed class Result {public string id,status,error;public int clips,poses,gearMounts,bodyLods,attackVariants;public string fullSha256,lodSha256;}
         [Serializable] sealed class Receipt {public string status,inputSha256;public Result[] heroes;public int passed;public bool visualApproved,productionApproved,nativeBuildGateOpened;}
         static string Hash(string path){using(var f=File.OpenRead(path))using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(f)).Replace("-","").ToLowerInvariant();}
         static void Need(bool ok,string msg){if(!ok)throw new BuildFailedException(msg);}
@@ -72,10 +72,13 @@ namespace Buklod.Empire.Editor {
                             instance=(GameObject)PrefabUtility.InstantiatePrefab(model);
                             Need(instance!=null,"Instantiation failed");
                             if(PrefabUtility.IsPartOfPrefabInstance(instance))PrefabUtility.UnpackPrefabInstance(instance,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
-                            var clips=AuthoredRosterBuildGate.ResolveMotion(row.id,CandidateReviewComposer.HeroClips,
-                                AssetDatabase.LoadAllAssetsAtPath(full).OfType<AnimationClip>().Where(c=>c.length>0).ToArray());
-                            foreach(var clip in clips.Values)AuthoredHeroIntegration.ValidateClip(instance,clip,row.id);
+                            var imported=AssetDatabase.LoadAllAssetsAtPath(full).OfType<AnimationClip>().Where(c=>c.length>0).ToArray();
+                            var clips=AuthoredRosterBuildGate.ResolveMotion(row.id,CandidateReviewComposer.HeroClips,imported);
                             result.clips=clips.Count;
+                            var variants=AuthoredHeroIntegration.ResolveAttackVariants(row.id,imported);
+                            result.attackVariants=variants.Count;
+                            foreach(var pair in variants)clips.Add(pair.Key,pair.Value);
+                            foreach(var clip in clips.Values)AuthoredHeroIntegration.ValidateClip(instance,clip,row.id);
                             foreach(var animator in instance.GetComponentsInChildren<Animator>(true))
                                 if(animator.gameObject!=instance)Object.DestroyImmediate(animator);
                             if(!instance.GetComponent<Animator>())instance.AddComponent<Animator>();

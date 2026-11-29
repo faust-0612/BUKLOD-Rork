@@ -73,6 +73,21 @@ namespace Buklod.Empire {
         public static bool ShowAdvanced(int tier)=>tier>=3;
         public static bool UsesTwoHands(Mount weapon,int tier)=>weapon!=null&&tier>0&&
             (tier>=3?weapon.advancedTwoHanded:weapon.baseTwoHanded);
+        public static string AuthoredAttackAction(string hero,int tier){
+            switch(hero){
+                case "mitch":return tier>=3?"AttackAdvanced":"AttackBase";
+                case "niel":return "AttackBase";
+                case "christian":return tier>0&&tier<3?"AttackBase":"Attack";
+                default:return "Attack";
+            }
+        }
+        public string AttackActionForCurrentLook(string hero){
+            if(!authoredReplacement)return "Attack";
+            var w=Weapon();
+            int tier=w!=null&&w.advancedTrim&&w.advancedTrim.activeSelf?3:
+                w!=null&&w.basePlate&&w.basePlate.activeSelf?1:0;
+            return AuthoredAttackAction(hero,tier);
+        }
         int PreviewTier(Mount m,int level)=>m!=null&&(level>=2||level==1&&(m.slot=="armor"||m.slot=="weapon"))?
             (level>=3?3:Mathf.Max(1,level)):0;
         Mount Weapon(){

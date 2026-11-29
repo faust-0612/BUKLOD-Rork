@@ -19,7 +19,7 @@ REVIEW="authored-native-geometry-review"
 DEFAULTS={
     "ace":set(),"angel":{"Cleric_Staff"},"christian":{"2H_Axe"},
     "ellusur":set(),"jawo":{"Ranger_Bow"},"lhen":{"1H_Wand"},
-    "mitch":{"Knife"},"niel":{"1H_Crossbow"},"phan":{"Warrior_Sword"},
+    "mitch":{"1H_Crossbow"},"niel":{"Knife"},"phan":{"Warrior_Sword"},
     "quin":{"Rogue_Dagger"},"trudice":{"Wizard_Staff"},
     "van":{"1H_Sword","Rectangle_Shield"},"vhen":set(),
 }

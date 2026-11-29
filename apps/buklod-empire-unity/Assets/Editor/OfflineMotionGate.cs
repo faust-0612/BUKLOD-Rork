@@ -50,7 +50,7 @@ namespace Buklod.Empire.Editor {
             catalog.ValidateOfflineReview();
             ValidateHazard(catalog.jungleDemon,"Demon");
             ValidateHazard(catalog.jungleSnake,"Snake");
-            int count=0;
+            int count=0,expectedCount=0;
             foreach(var h in catalog.heroes){
                 var instance=UnityEngine.Object.Instantiate(h.prefab);
                 try{
@@ -76,7 +76,11 @@ namespace Buklod.Empire.Editor {
                     var scale=transforms.Select(t=>t.localScale).ToArray();
                     var mesh=new Mesh();
                     try{
-                        foreach(var name in CandidateReviewComposer.HeroClips){
+                        var names=AuthoredHeroIntegration.IsHero(h.id)
+                            ?CandidateReviewComposer.HeroClips.Concat(AuthoredHeroIntegration.AttackVariants(h.id).Keys).ToArray()
+                            :CandidateReviewComposer.HeroClips;
+                        expectedCount+=names.Length;
+                        foreach(var name in names){
                             var clips=animator.runtimeAnimatorController.animationClips.Where(c=>c&&c.name==name).Distinct().ToArray();
                             if(clips.Length!=1||!Finite(clips[0].length)||clips[0].length<=0)throw new BuildFailedException("Missing unique motion "+h.id+"/"+name);
                             var clip=clips[0];var bindings=AnimationUtility.GetCurveBindings(clip);
@@ -102,7 +106,7 @@ namespace Buklod.Empire.Editor {
                     }finally{UnityEngine.Object.DestroyImmediate(mesh);}
                 }finally{UnityEngine.Object.DestroyImmediate(instance);}
             }
-            if(count!=13*CandidateReviewComposer.HeroClips.Length)throw new BuildFailedException("Incomplete hero motion verification.");
+            if(count!=expectedCount||count<13*CandidateReviewComposer.HeroClips.Length)throw new BuildFailedException("Incomplete hero motion verification.");
             Debug.Log("BUKLOD_OFFLINE_MOTION_GATE_PASS: "+count+" original clips; 3 sampled poses each. Visual likeness and device acceptance still required.");
         }
     }

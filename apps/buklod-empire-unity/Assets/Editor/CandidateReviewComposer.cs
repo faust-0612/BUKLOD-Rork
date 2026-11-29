@@ -132,9 +132,13 @@ namespace Buklod.Empire.Editor {
                     // Resolve the complete authored action set before changing any
                     // generated clip assets. No guessing, suffix matching or fallback.
                     var authoredClips=authoredHero?AuthoredRosterBuildGate.ResolveMotion(id,required,imported):null;
-                    if(authoredHero)foreach(var clip in authoredClips.Values)AuthoredHeroIntegration.ValidateClip(instance,clip,id);
+                    if(authoredHero){
+                        foreach(var pair in AuthoredHeroIntegration.ResolveAttackVariants(id,imported))authoredClips.Add(pair.Key,pair.Value);
+                        foreach(var clip in authoredClips.Values)AuthoredHeroIntegration.ValidateClip(instance,clip,id);
+                    }
                     var clips=new Dictionary<string,AnimationClip>();
-                    foreach(var name in required){
+                    var actionNames=authoredHero?required.Concat(AuthoredHeroIntegration.AttackVariants(id).Keys).ToArray():required;
+                    foreach(var name in actionNames){
                         var candidates=authoredHero?new[]{authoredClips[name]}:imported.Where(c=>c.name==name).ToArray();
                         if(candidates.Length!=1)throw new InvalidOperationException("Expected one imported clip: "+id+"/"+name);
                         string clipPath=$"{Out}/Clips/{id}_{name}.anim";
@@ -142,7 +146,7 @@ namespace Buklod.Empire.Editor {
                             ?ReviewWeaponMotion.Bake(instance,id,candidates[0])
                             :UnityEngine.Object.Instantiate(candidates[0]);
                         clone.name=name;clone.legacy=false;
-                        if(HeroKitCatalog.All.Any(h=>h.Id==id))CombatMotionBaker.Apply(clone,id,name);
+                        if(HeroKitCatalog.All.Any(h=>h.Id==id))CombatMotionBaker.Apply(clone,id,name=="AttackBase"||name=="AttackAdvanced"?"Attack":name);
                         if(!authoredHero&&HeroKitCatalog.All.Any(h=>h.Id==id)&&(name=="Idle"||name=="Walk"||name=="Run"))ReviewSecondaryMotion.Bake(instance,clone,name,id);
                         if(!authoredHero&&HeroKitCatalog.All.Any(h=>h.Id==id))ReviewFaceMotion.Bake(instance,clone,name,id);
                         if(authoredHero)AuthoredHeroIntegration.ValidateClip(instance,clone,id);

@@ -472,10 +472,16 @@ namespace Buklod.Empire {
                 if(attackedThisFrame){
                     v.attack=u.LastAttack;
                     if(u.Kind!=BattleTargetKind.Structure&&u.AttackFacing.sqrMagnitude>.001f)t.rotation=Quaternion.LookRotation(new Vector3(u.AttackFacing.x,0,u.AttackFacing.y));
-                    Trigger(v,"Attack");
-                    if(v.weaponTrail)v.weaponTrail.Begin("Attack",v.actionDurations.TryGetValue("Attack",out var traceLength)?traceLength:.38f);
+                    string attackAction=hero&&v.equipment?v.equipment.AttackActionForCurrentLook(u.State.Kit.Id):"Attack";
+                    if(v.animator){
+                        if(attackAction!="Attack"&&v.parameters.Contains("Attack"))v.animator.ResetTrigger("Attack");
+                        if(attackAction!="AttackBase"&&v.parameters.Contains("AttackBase"))v.animator.ResetTrigger("AttackBase");
+                        if(attackAction!="AttackAdvanced"&&v.parameters.Contains("AttackAdvanced"))v.animator.ResetTrigger("AttackAdvanced");
+                    }
+                    Trigger(v,attackAction);
+                    if(v.weaponTrail)v.weaponTrail.Begin(attackAction,v.actionDurations.TryGetValue(attackAction,out var traceLength)?traceLength:.38f);
                     if(u.Kind==BattleTargetKind.Hero){
-                        if(v.actionDurations.TryGetValue("Attack",out var attackLength))v.poseProtectedUntil=Mathf.Max(v.poseProtectedUntil,Battle.Time+CombatMotionRhythm.ProtectedSeconds("Attack",attackLength));
+                        if(v.actionDurations.TryGetValue(attackAction,out var attackLength))v.poseProtectedUntil=Mathf.Max(v.poseProtectedUntil,Battle.Time+CombatMotionRhythm.ProtectedSeconds("Attack",attackLength));
                         if(effects&&inView&&!immediate)effects.EmitBasic(t.position,BattleEffects.Accent(u.State.Kit.Id),t.forward,u.State.Kit.BasicRange>=8f);
                         if(reviewFoley&&inView&&!immediate)reviewFoley.WeaponAttack(u.State.Kit.Id,t.position,player);
                     }else if(u.Kind==BattleTargetKind.Minion&&effects&&inView&&!immediate&&Battle.IsPositionVisibleTo(Battle.Player.Team,u.LastAttackTargetPosition)){
@@ -508,7 +514,7 @@ namespace Buklod.Empire {
                     // One skeleton cannot play multiple full-body skills concurrently. Present every
                     // retained cast cue, and prioritize the newest successful cast for the pose.
                     if(castThisFrame&&v.animator&&u.State.TryGetCast(latest,out var last)){
-                        foreach(var trigger in new[]{"Primary","Secondary","Ultimate","Attack","Hit"})if(v.parameters.Contains(trigger))v.animator.ResetTrigger(trigger);
+                        foreach(var trigger in new[]{"Primary","Secondary","Ultimate","Attack","AttackBase","AttackAdvanced","Hit"})if(v.parameters.Contains(trigger))v.animator.ResetTrigger(trigger);
                         var name=last.Slot.ToString();Trigger(v,name);
                         if(v.actionDurations.TryGetValue(name,out var actionLength)){
                             v.poseProtectedUntil=Battle.Time+CombatMotionRhythm.ProtectedSeconds(name,actionLength);
@@ -599,7 +605,7 @@ namespace Buklod.Empire {
                     if(u.Core)coreCollapseUntil=Time.unscaledTime+v.collapseDuration;
                     dying.Add((v,v.collapseDuration));
                 }else if(visibleDeath&&BattleRenderBudget.CanRetire(dying.Count)&&v.animator&&v.animator.runtimeAnimatorController&&CanTrigger(v,"Death")){
-                    foreach(var trigger in new[]{"Attack","Primary","Secondary","Ultimate","Hit","Work","Skill"})if(v.parameters.Contains(trigger))v.animator.ResetTrigger(trigger);
+                    foreach(var trigger in new[]{"Attack","AttackBase","AttackAdvanced","Primary","Secondary","Ultimate","Hit","Work","Skill"})if(v.parameters.Contains(trigger))v.animator.ResetTrigger(trigger);
                     if(v.parameters.Contains("Speed"))v.animator.SetFloat("Speed",0);
                     Trigger(v,"Death");
                     var duration=1.2f;

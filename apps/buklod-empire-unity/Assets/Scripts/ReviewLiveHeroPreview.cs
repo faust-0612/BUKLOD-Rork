@@ -123,6 +123,7 @@ namespace Buklod.Empire {
         public void PlayEntrance(){
             if(!actor||!animator||!camera||!camera.enabled)return;
             string action=ReviewEntranceProfiles.Motion(hero);
+            if(action=="Attack"&&previewEquipment)action=previewEquipment.AttackActionForCurrentLook(hero);
             ClearCast();
             if(fallback!=null){if(!fallback.Trigger(action))return;}
             else{
