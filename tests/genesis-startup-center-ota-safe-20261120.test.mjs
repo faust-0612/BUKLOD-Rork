@@ -36,12 +36,12 @@ test('keep timed single-shot cinematic, accessibility and chrome/biometric gate 
     'duration: motionReduced ? 100 : 260',
   ]) assert.ok(scene.includes(token), 'Broken launch safeguard: ' + token);
 });
-test('existing APK-native configuration is byte-for-byte unchanged; this OTA cannot remove the OS thorn splash', () => {
-  const expected = execFileSync('git', ['show', '5bd80dbcafd85b0e8dc3c78f8d555b4aff2193d0:app.config.js'], {encoding:'utf8'});
+test('existing signed 2.0.6 APK-native configuration is byte-for-byte unchanged', () => {
+  const expected = execFileSync('git', ['show', 'f1bca8319113402caffe99bd78c7ed0e963f963f:app.config.js'], {encoding:'utf8'});
   const actual = src('app.config.js');
   assert.equal(actual, expected, 'Native config differs from signed Genesis staging baseline: APK rebuild needed');
   assert.ok(actual.includes(": './assets/release/splash-icon.png'"), 'Existing native splash remains pinned');
-  assert.ok(!actual.includes("genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png'"), 'Native splash edit was accidentally included in OTA');
+  assert.ok(actual.includes("genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png'"), 'Signed 2.0.6 Genesis native green B splash remains pinned');
   const preview = src('src/components/BuklodMainBrandIntro.tsx');
   assert.ok(preview.includes('if (isGenesisPreviewBuild())'));
   assert.ok(preview.includes('<GenesisCinematicStartup>{children}</GenesisCinematicStartup>'));

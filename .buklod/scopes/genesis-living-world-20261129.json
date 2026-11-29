@@ -1,0 +1,76 @@
+{
+  "contractVersion": 2,
+  "objective": "Living-world presentation foundation only; retain retired MAIN game routes and existing release holds",
+  "baseRef": "128f35ff0a6398fd2074fed21c7c0c239bd05539",
+  "productionBaselineEvidence": "Staging server receipt 35ec264; signed native source f1bca831; native trees and config exact matches",
+  "chosenApproach": "bounded local atlas and waypoint sampling; existing licensed environmental texture; no new native dependencies",
+  "selectionRationale": "avoid Unity runtime, preserve offline core and no new remote fetch",
+  "alternativeApproaches": [
+    "full Unity runtime in MAIN",
+    "unbounded remote GIF loops"
+  ],
+  "preserveBehaviors": [
+    "AdMob placements",
+    "instant route navigation",
+    "PTT and call ownership",
+    "preview-only season authority",
+    "no game route reactivation",
+    "no reward or backend mutation"
+  ],
+  "riskAreas": [
+    "dashboard frame time",
+    "scroll and modal visibility",
+    "accessibility",
+    "actual atlas rendering"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-living-world-20261129.json",
+    "docs/genesis-living-world-foundation-20261129.md",
+    "src/app/(tabs)/me.tsx",
+    "src/components/BuklodScopeProfilePhoto.tsx",
+    "src/features/season2/genesis/GenesisLivingWorldLayer.tsx",
+    "src/features/season2/genesis/GenesisVisuals.tsx",
+    "src/features/season2/genesis/genesisLivingWorld.d.mts",
+    "src/features/season2/genesis/genesisLivingWorld.mjs",
+    "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
+    "scripts/local-genesis-206-cumulative-runtime-qa.sh",
+    "tests/genesis-living-world-20261129.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-living-world-20261129.test.mjs",
+    "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
+    "tests/genesis-main-home-no-empire-20261124.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "source and native exact parity",
+    "real asset hash and attribution checks",
+    "TypeScript and actual Android frame-time/ad/navigation/audio regression",
+    "hero atlas acquisition and visual acceptance before full feature claim"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "new presentation-only scene clock",
+      "preservedBehaviors": [
+        "No native configuration/dependencies change",
+        "No routes or database changes"
+      ],
+      "tests": [
+        "tests/genesis-living-world-20261129.test.mjs",
+        "tests/genesis-startup-center-ota-safe-20261120.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "decorative pointerEvents none on existing dashboards",
+      "preservedBehaviors": [
+        "No route changes",
+        "No account or scope authorization changes"
+      ],
+      "tests": [
+        "tests/genesis-main-home-no-empire-20261124.test.mjs",
+        "tests/genesis-living-world-20261129.test.mjs"
+      ]
+    }
+  ]
+}

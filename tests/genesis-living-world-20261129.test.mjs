@@ -11,12 +11,14 @@ test('closed paths and sprite atlas selection are deterministic and frame-bounde
  assert.equal(sampleActor(actor,12600).x,.16);
  assert.equal(sampleActor(actor,8300).flip,true);
  assert.equal(validActor({...actor,path:[]}),false);
+ assert.equal(validActor({...actor,path:[null,null]}),false);
  assert.equal(validActor({...actor,clip:{columns:1,rows:1,frames:2,fps:1}}),false);
 });
 test('adaptive actor budget and depth ordering',()=>{
  const items=Array.from({length:20},(_,i)=>({...actor,id:String(i),offsetMs:i*500}));
  assert.equal(livingBudget('minimal').fps,0);
  assert.deepEqual(sampleWorld(items,100,'minimal'),[]);
+ assert.equal(sampleWorld([actor,actor],100,'full').length,1);
  assert.equal(sampleWorld(items,100,'balanced').length,4);
  const frames=sampleWorld(items,100,'full');
  assert.equal(frames.length,8);

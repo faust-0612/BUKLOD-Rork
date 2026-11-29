@@ -85,6 +85,7 @@ run_check source-regression node --test \
 run_check points-antifarming-source node --test tests/buklod-universal-antifarming-20261129.test.mjs
 run_check points-antifarming-postgres-fixture bash scripts/local-genesis-point-antifarming-isolated-qa.sh "$actual"
 run_check kl-postgres-fixture bash scripts/test-kl-series-dictionary-local.sh "$actual"
+run_check living-world-assets node --test tests/genesis-living-world-20261129.test.mjs tests/genesis-premium-visual-assets-20261129.test.mjs tests/genesis-asset-wall-navigation-faith-reward-20261129.test.mjs tests/genesis-startup-center-ota-safe-20261120.test.mjs tests/connect-gallery-files-20261129.test.mjs tests/genesis-premium-post-ambience-20261129.test.mjs tests/genesis-todays-best-upload-reliability-20261129.test.mjs
 run_check typescript env NODE_OPTIONS=--max-old-space-size=4096 node_modules/.bin/tsc --noEmit
 if [ "${#failures[@]}" -ne 0 ]; then printf 'GENESIS_CUMULATIVE_QA_FAILED %s\n' "${failures[@]}" >&2; exit 1; fi
 echo 'GENESIS_CUMULATIVE_SOURCE_QA_PASS (NOT production or staging release approval)'

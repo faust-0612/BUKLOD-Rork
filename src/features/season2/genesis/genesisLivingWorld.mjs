@@ -14,9 +14,10 @@ export function sampleActor(actor,elapsedMs){
 }
 
 export function validActor(a){
- return !!a&&typeof a.id==="string"&&typeof a.assetId==="string"&&Number.isFinite(a.offsetMs)&&a.offsetMs>=0&&Number.isFinite(a.size)&&a.size>=8&&a.size<=160&&Number.isFinite(a.opacity)&&a.opacity>=0&&a.opacity<=1&&Array.isArray(a.path)&&a.path.length>=2&&a.path.length<=32&&a.path.every(p=>[p.x,p.y,p.ms].every(Number.isFinite)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&p.ms>=100&&p.ms<=60000)&&!!a.clip&&["columns","rows","frames","fps"].every(k=>Number.isSafeInteger(a.clip[k])&&a.clip[k]>=1)&&a.clip.columns<=16&&a.clip.rows<=16&&a.clip.frames<=a.clip.columns*a.clip.rows&&a.clip.fps<=30;
+ return !!a&&typeof a.id==="string"&&typeof a.assetId==="string"&&Number.isFinite(a.offsetMs)&&a.offsetMs>=0&&Number.isFinite(a.size)&&a.size>=8&&a.size<=160&&Number.isFinite(a.opacity)&&a.opacity>=0&&a.opacity<=1&&Array.isArray(a.path)&&a.path.length>=2&&a.path.length<=32&&a.path.every(p=>!!p&&[p.x,p.y,p.ms].every(Number.isFinite)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&p.ms>=100&&p.ms<=60000)&&!!a.clip&&["columns","rows","frames","fps"].every(k=>Number.isSafeInteger(a.clip[k])&&a.clip[k]>=1)&&a.clip.columns<=16&&a.clip.rows<=16&&a.clip.frames<=a.clip.columns*a.clip.rows&&a.clip.fps<=30;
 }
 
 export function sampleWorld(actors,elapsedMs,quality){
- return actors.filter(validActor).slice(0,livingBudget(quality).limit).map(a=>sampleActor(a,elapsedMs)).sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
+ const seen=new Set();
+ return actors.filter(a=>{if(!validActor(a)||seen.has(a.id))return false;seen.add(a.id);return true}).slice(0,livingBudget(quality).limit).map(a=>sampleActor(a,elapsedMs)).sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
 }
