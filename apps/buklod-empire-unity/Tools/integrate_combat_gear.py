@@ -71,10 +71,54 @@ def loadout(id):
             ("shield_base",s,False),("shield_advanced",t,False),
             ("jewel_base","quaternius_necklace1",False),("jewel_advanced","quaternius_necklace3",False)]
 
-def inside(root,relative):
+def safe_file(root,relative):
     p=(root/relative).resolve()
-    need(p.is_relative_to(root.resolve()) and p.is_file(),"Missing or unsafe input: "+str(relative))
-    return p
+    need(p.is_relative_to(root.resolve()),"Unsafe input path: "+str(relative))
+    return p if p.is_file() else None
+
+class GearFileResolver:
+    """Resolve relocated assets only by the exact owner-pinned hash."""
+    def __init__(self,roots):
+        self.roots=list(dict.fromkeys(p.resolve() for p in roots if p.is_dir()))
+        self.index=None
+        self.digests={}
+    def digest(self,p):
+        if p not in self.digests:self.digests[p]=sha(p)
+        return self.digests[p]
+    def files(self):
+        if self.index is None:
+            self.index={}
+            for root in self.roots:
+                for p in root.rglob("*"):
+                    if not p.is_file() or p.suffix.lower() not in (".glb",".fbx",".txt",".md"):continue
+                    resolved=p.resolve()
+                    if not resolved.is_relative_to(root):continue
+                    self.index.setdefault(p.suffix.lower(),set()).add(resolved)
+        return self.index
+    def binary(self,relative,digest,label):
+        relative=Path(relative)
+        for root in self.roots:
+            p=safe_file(root,relative)
+            if p is not None and self.digest(p)==digest:return p
+        options=self.files().get(relative.suffix.lower(),set())
+        # Prefer the exact name, then allow renamed copies only by hash.
+        for p in sorted(options,key=lambda x:(x.name.casefold()!=relative.name.casefold(),str(x))):
+            if self.digest(p)==digest:return p
+        raise RuntimeError("PINNED_BINARY_NOT_FOUND: "+label+" expected_sha256="+digest+
+                           " searched="+str([str(x) for x in self.roots]))
+    def license(self,relative):
+        relative=Path(relative)
+        options=[]
+        for root in self.roots:
+            p=safe_file(root,relative)
+            if p is not None:options.append(p)
+        options.extend(sorted(p for p in self.files().get(relative.suffix.lower(),set()) if p.name.casefold()==relative.name.casefold()))
+        for p in dict.fromkeys(options):
+            if p.stat().st_size<=0 or p.stat().st_size>1024*1024:continue
+            text=p.read_text(encoding="utf-8-sig",errors="replace").lower()
+            if any(x in text for x in ("cc0","creative commons zero","public domain","creativecommons.org/publicdomain/zero")):
+                return p
+        raise RuntimeError("PINNED_LICENSE_EVIDENCE_NOT_FOUND: "+str(relative))
 
 def verify_inputs(project):
     root=project/"Tools/ReviewOutput";gear=root/"authored-gear-library";base=root/"authored-base-armor-integrated"
@@ -82,26 +126,22 @@ def verify_inputs(project):
     need(all(r[k]==lock[k] for k in ("status","sourceManifestSha256","assets")),"Local gear receipt differs from pinned owner receipt")
     need(r["motionPairsPreserved"]==13 and r["motionBindingsPreserved"]==156,"Gear stage motion parity missing")
     assets={x["id"]:x for x in r["assets"]};need(len(assets)==23,"Incomplete 23-asset source set")
-    glbs={}
-    # Converted FBX file layout is discovered from exact basename AND hash;
-    # never scan outside the private gear stage or select arbitrary models.
-    index={}
-    for p in gear.rglob("*.glb"):
-        if p.is_file() and p.resolve().is_relative_to(gear.resolve()):index.setdefault(p.stem,[]).append(p)
+    resolver=GearFileResolver([gear,Path.home()/"EmpireGearStage"])
+    glbs={};missing=[];licenses={}
     for id,a in assets.items():
-        orig=inside(gear,a["path"])
-        need(sha(orig)==a["sha256"] and a["license"]=="CC0-1.0" and inside(gear,a["licenseEvidence"]).stat().st_size>0,"Source rights/hash mismatch: "+id)
-        if orig.suffix.lower()==".glb":
-            p=orig
-        else:
-            matches=[p for p in index.get(id,[]) if sha(p)==a["glbSha256"]]
-            if not matches:
-                # Different converted basename is allowed only with exact pinned hash.
-                matches=[p for items in index.values() for p in items if sha(p)==a["glbSha256"]]
-            need(matches,"Missing converted licensed asset: "+id)
-            p=sorted(matches)[0]
-        need(sha(p)==a["glbSha256"],"Converted asset hash changed: "+id)
-        glbs[id]=p
+        try:
+            need(a["license"]=="CC0-1.0","Unapproved license: "+id)
+            original=resolver.binary(a["path"],a["sha256"],id+"/original")
+            key=a["licenseEvidence"]
+            if key not in licenses:licenses[key]=resolver.license(key)
+            if original.suffix.lower()==".glb" and a["sha256"]==a["glbSha256"]:
+                p=original
+            else:
+                p=resolver.binary("originals/"+id+".glb",a["glbSha256"],id+"/converted")
+            glbs[id]=p
+            print("GEAR_BINARY_VERIFIED:",id,str(p),flush=True)
+        except RuntimeError as e:missing.append(str(e))
+    need(not missing,"GEAR_INPUTS_BLOCKED:\n"+"\n".join(missing))
     old=read(base/"receipt.json")
     need(old["status"]=="BASE_ARMOR_APPENDED_NOT_NATIVE_ROSTER" and old["mountCount"]==104 and old["baseArmorMountCount"]==26,"Missing verified base armor stage")
     rows={x["id"]:x for x in old["heroes"]}
@@ -154,6 +194,22 @@ def self_test():
         assert len(pairs)==6 and len({s for s,_,_ in pairs})==6
         assert all(a in assets for _,a,_ in pairs)
         assert all(pairs[i][1]!=pairs[i+1][1] for i in (0,2,4))
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp);stage=root/"stage";stage.mkdir()
+        relocated=stage/"converted";relocated.mkdir()
+        source=relocated/"renamed.glb";source.write_bytes(b"exact pinned test")
+        bad=stage/"originals";bad.mkdir();(bad/"weapon.glb").write_bytes(b"wrong bytes")
+        resolver=GearFileResolver([stage])
+        assert resolver.binary("originals/weapon.glb",sha(source),"test")==source.resolve()
+        try:resolver.binary("originals/weapon.glb","0"*64,"bad")
+        except RuntimeError as e:assert "PINNED_BINARY_NOT_FOUND" in str(e)
+        else:raise AssertionError("Wrong binary accepted")
+        try:resolver.binary("../outside.glb",sha(source),"unsafe")
+        except RuntimeError as e:assert "Unsafe input path" in str(e)
+        else:raise AssertionError("Unsafe path accepted")
+        lic=relocated/"test-license.txt";lic.write_text("CC0 1.0 Universal")
+        resolver=GearFileResolver([stage])
+        assert resolver.license("licenses/test-license.txt")==lic.resolve()
     print("COMBAT_GEAR_SELF_TEST_PASS")
 
 def worker(project,target):
