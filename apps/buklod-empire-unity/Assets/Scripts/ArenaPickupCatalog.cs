@@ -10,7 +10,8 @@ namespace Buklod.Empire {
     public sealed class ArenaFieldDrop {
         public readonly int Id;public readonly ArenaPickupDefinition Item;public readonly Vector2 Position;public readonly ArenaTeam Team;public readonly float SpawnedAt;
         public readonly WildernessKind? CreatureContract;
-        internal ArenaFieldDrop(int id,ArenaPickupDefinition item,Vector2 pos,ArenaTeam team,float now,WildernessKind? creatureContract=null){Id=id;Item=item;Position=pos;Team=team;SpawnedAt=now;CreatureContract=creatureContract;}
+        internal readonly int Priority;
+        internal ArenaFieldDrop(int id,ArenaPickupDefinition item,Vector2 pos,ArenaTeam team,float now,WildernessKind? creatureContract=null,int priority=0){Id=id;Item=item;Position=pos;Team=team;SpawnedAt=now;CreatureContract=creatureContract;Priority=priority;
     }
     // Ported from experiments/empire-arena-v2/arena-v2-pickups.mjs at 063fb0a001a4416163d440e4025b062fdd24f694.
     // Match-only: no Sacred Stone, BP, QMP, or permanent inventory writes.

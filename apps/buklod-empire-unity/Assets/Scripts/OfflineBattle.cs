@@ -255,7 +255,7 @@ namespace Buklod.Empire {
                     n.Team=challenger;n.CaptureProgress=0;
                     string resource=n.Kind==VillageResourceKind.Wood?"wood":n.Kind==VillageResourceKind.Gold?"gold":n.Kind==VillageResourceKind.Stone?"stone":null;
                     if(!IsAuthoritative&&!AutonomousTraining&&resource!=null&&!rewardedResourceSites.Contains(n.Id)
-                        &&SpawnResourcePouch(challenger,n.Position,resource,8,"resource-site-cache","Captured Resource Cache"))
+                        &&SpawnResourcePouch(challenger,n.Position,resource,8,"resource-site-cache","Captured Resource Cache",priority:1))
                         rewardedResourceSites.Add(n.Id);
                 }
             }
@@ -669,7 +669,7 @@ namespace Buklod.Empire {
                 else if(t.Kind==BattleTargetKind.Structure&&!t.Temporary&&!t.IsVillageBuilding){
                     waves.TowerDestroyed(t.Team);
                     if(!IsAuthoritative&&!AutonomousTraining)
-                        SpawnResourcePouch(a.Team,t.Position,"gold",12,"siege-cache","Tower Siege Cache");
+                        SpawnResourcePouch(a.Team,t.Position,"gold",12,"siege-cache","Tower Siege Cache",priority:2);
                 }
                 if(a.Kind==BattleTargetKind.Hero&&!t.Temporary&&!t.RevivedMinion&&t.Kind!=BattleTargetKind.Villager&&(IsAuthoritative||!t.PaidMinion&&!t.RecruitedCreature.HasValue))RollDrop(a,t);
                 CheckElimination();
@@ -700,10 +700,22 @@ namespace Buklod.Empire {
             int amount=(int)Math.Floor(cargo*.3+1e-6);
             if(amount>0)SpawnResourcePouch(attacker.Team,worker.Position,resource,amount,"worker-cargo","Dropped Villager Cargo");
         }
-        private bool SpawnResourcePouch(ArenaTeam team,Vector2 position,string resource,int amount,string id,string name){
-            if(drops.Count>=ArenaPickupCatalog.Limit||drops.Count+relicDrops.Count>=36)return false;
+        private bool SpawnResourcePouch(ArenaTeam team,Vector2 position,string resource,int amount,string id,string name,int priority=0){
+            if(!MakeFieldDropRoom(priority))return false;
             var item=new ArenaPickupDefinition(id,name,resource,null,1,1,amount,0);
-            drops.Add(new ArenaFieldDrop(++nextDropId,item,position,team,Time));
+            drops.Add(new ArenaFieldDrop(++nextDropId,item,position,team,Time,priority:priority));
+            return true;
+        }
+        private bool MakeFieldDropRoom(int priority){
+            if(drops.Count<ArenaPickupCatalog.Limit&&drops.Count+relicDrops.Count<36)return true;
+            if(priority==0)return false;
+            int replacement=-1;
+            for(int i=0;i<drops.Count;i++){
+                if(drops[i].Priority>=priority)continue;
+                if(replacement<0||drops[i].Priority<drops[replacement].Priority)replacement=i;
+            }
+            if(replacement<0)return false;
+            drops.RemoveAt(replacement);
             return true;
         }
         private void RollDrop(BattleUnit killer,BattleUnit target){
@@ -745,9 +757,9 @@ namespace Buklod.Empire {
                     var contracts=creatureContracts[(int)hero.Team];
                     if(AutonomousTraining){contracts.Add(camp.Kind);}
                     else if(!contracts.Contains(camp.Kind)&&!drops.Any(d=>d.Team==hero.Team&&d.CreatureContract==camp.Kind)
-                        &&drops.Count<ArenaPickupCatalog.Limit&&drops.Count+relicDrops.Count<36){
+                        &&MakeFieldDropRoom(2)){
                         var contract=new ArenaPickupDefinition("creature-contract",camp.Kind+" Contract","contract",null,1,1,1,0);
-                        drops.Add(new ArenaFieldDrop(++nextDropId,contract,camp.Position,hero.Team,Time,camp.Kind));
+                        drops.Add(new ArenaFieldDrop(++nextDropId,contract,camp.Position,hero.Team,Time,camp.Kind,priority:2));
                     }
                 }
                 PlayerReceipt(hero,camp.Kind.ToString(),hero.Gold-beforeGold,earnedXp);

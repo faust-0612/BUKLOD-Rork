@@ -24,7 +24,8 @@
     "Empty villager creates no drop.",
     "Offline minion, soldier and summoned creature defeat rewards follow blueprint.",
     "Contract preserves creature identity and team ownership.",
-    "First natural site capture and tower defeat expose physical caches."
+    "First natural site capture and tower defeat expose physical caches.",
+    "A tower cache replaces the oldest ordinary field drop when ground loot is full."
   ],
   "allowedPaths": [
     "apps/buklod-empire-unity/Assets/Scripts/OfflineBattle.cs",

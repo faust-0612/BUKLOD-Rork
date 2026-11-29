@@ -29,13 +29,19 @@ namespace Buklod.Empire.Tests {
             Assert.False(worker.State.Alive);
             Assert.IsEmpty(battle.Drops);
         }
-        [Test] public void DestroyedTowerCreatesOneSiegeCache(){
+        [Test] public void DestroyedTowerCreatesOneSiegeCacheEvenWhenOrdinaryLootIsFull(){
             var battle=new OfflineBattle("phan");
             var tower=MidTower(battle,ArenaTeam.Tenebra);
+            var dropList=(System.Collections.Generic.List<ArenaFieldDrop>)typeof(OfflineBattle)
+                .GetField("drops",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(battle);
+            var ordinary=new ArenaPickupDefinition("test-wood","Test Wood","wood",null,1,1,1,0);
+            for(int i=0;i<ArenaPickupCatalog.Limit;i++)dropList.Add(new ArenaFieldDrop(-1-i,ordinary,tower.Position,ArenaTeam.Lux,0));
             for(int i=0;i<64&&tower.State.Alive;i++)Assert.True(battle.Hit(battle.Player.State,tower.State,300));
             Assert.False(tower.State.Alive);
             Assert.False(battle.Hit(battle.Player.State,tower.State,300));
             var cache=battle.Drops.Single(d=>d.Item.Id=="siege-cache");
+            Assert.AreEqual(ArenaPickupCatalog.Limit,battle.Drops.Count);
+            Assert.False(battle.Drops.Any(d=>d.Id==-1));
             Assert.AreEqual(tower.Position,cache.Position);
             Assert.AreEqual(12,cache.Item.Value);
             Assert.AreEqual(battle.Player.Team,cache.Team);

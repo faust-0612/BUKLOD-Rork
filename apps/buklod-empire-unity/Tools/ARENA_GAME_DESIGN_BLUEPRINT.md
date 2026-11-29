@@ -126,3 +126,9 @@ Initial offline tuning: regular minion 16 XP and 22 last-hit gold (10 gold for t
 - Capturing a natural wood, gold or stone site can leave a cache of 8 of that resource. One successful cache spawn per site per match. Harvesting and delivery continue through the village worker system.
 - Destroying a permanent lane tower leaves a 12 village gold siege cache at the tower. Fortress elimination continues through the existing win rules.
 - Caches use the existing ground caps, lifetime, pickup range and team-lock window. Online and autonomous training retain their existing objective rules.
+
+### Objective drop priority and recruitment cost
+
+When the ground is full, tower caches and creature contracts replace the oldest field drop at the lowest eligible priority. Site caches can replace ordinary field loot. Relics and equal-or-higher-priority drops keep their slots. Resource and siege caches remain contestable after the existing three-second team lock.
+
+The creature contract unlock lasts for the match. Recruitment uses the existing paid military batch: Lux pays 25 wood and 12 food for two units, Tenebra pays 25 wood and 10 food for one. Each living paid creature occupies a population slot. The job checks capacity, production site and valid exits before paying.
