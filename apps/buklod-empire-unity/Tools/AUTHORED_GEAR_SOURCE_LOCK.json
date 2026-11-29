@@ -1,0 +1,537 @@
+{
+  "status": "GEAR_ASSETS_ONLY_NOT_MOUNTED_NOT_RELEASE_APPROVED",
+  "sourceManifestSha256": "8e20c62dc837073c69157bb58aecd7483673ab2a0090e8a1abe26b958a1bf70b",
+  "assets": [
+    {
+      "id": "kaykit_knight_1h_sword",
+      "path": "originals/kaykit_knight_1h_sword.glb",
+      "sha256": "46520f3707add228a07986e20fe1f773c9f3986a736a0687509bedf156da7ba6",
+      "sourceSha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "1H_Sword",
+      "sourceModel": "Knight",
+      "license": "CC0-1.0",
+      "triangles": 300,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.03330930517626057,
+          -1.2071546962033608e-7
+        ],
+        "rotation": [
+          -1.3270667409415182e-7,
+          -1,
+          1.0331601174584648e-7,
+          2.276513422216908e-9
+        ]
+      },
+      "glbSha256": "46520f3707add228a07986e20fe1f773c9f3986a736a0687509bedf156da7ba6"
+    },
+    {
+      "id": "kaykit_knight_2h_sword",
+      "path": "originals/kaykit_knight_2h_sword.glb",
+      "sha256": "f3796be8be77e69e12b6220a569596475d6fc3819a0a15e7fe666fb8dd5e2417",
+      "sourceSha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "2H_Sword",
+      "sourceModel": "Knight",
+      "license": "CC0-1.0",
+      "triangles": 412,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.03330930517626057,
+          -1.2071546962033608e-7
+        ],
+        "rotation": [
+          -1.4007341064825596e-7,
+          -1,
+          1.0331601174584648e-7,
+          9.11950781556925e-9
+        ]
+      },
+      "glbSha256": "f3796be8be77e69e12b6220a569596475d6fc3819a0a15e7fe666fb8dd5e2417"
+    },
+    {
+      "id": "kaykit_knight_badge_shield",
+      "path": "originals/kaykit_knight_badge_shield.glb",
+      "sha256": "5d787d3d77a5e17af4c51bce6118d433f53b6f5a30844d38a7d18052beb5a1c5",
+      "sourceSha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Badge_Shield",
+      "sourceModel": "Knight",
+      "license": "CC0-1.0",
+      "triangles": 262,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.01701178596925984,
+          0.15588533878326416
+        ],
+        "rotation": [
+          -1.0331633149007757e-7,
+          1.6853415729656263e-7,
+          0.0000014002976058691274,
+          1
+        ]
+      },
+      "glbSha256": "5d787d3d77a5e17af4c51bce6118d433f53b6f5a30844d38a7d18052beb5a1c5"
+    },
+    {
+      "id": "kaykit_knight_rectangle_shield",
+      "path": "originals/kaykit_knight_rectangle_shield.glb",
+      "sha256": "369e4a93e7c015c36c13c7f26c875ff158438f9ab567069008ba86d69233f284",
+      "sourceSha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Rectangle_Shield",
+      "sourceModel": "Knight",
+      "license": "CC0-1.0",
+      "triangles": 262,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.01701178596925984,
+          0.15588533878326416
+        ],
+        "rotation": [
+          -1.0331633149007757e-7,
+          1.6853415729656263e-7,
+          0.0000014002976058691274,
+          1
+        ]
+      },
+      "glbSha256": "369e4a93e7c015c36c13c7f26c875ff158438f9ab567069008ba86d69233f284"
+    },
+    {
+      "id": "kaykit_knight_round_shield",
+      "path": "originals/kaykit_knight_round_shield.glb",
+      "sha256": "14d30d8d70058bbd7fb8c2af8937f574dc7538b5aae4ec7f35f2aca8cfe28b51",
+      "sourceSha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Round_Shield",
+      "sourceModel": "Knight",
+      "license": "CC0-1.0",
+      "triangles": 284,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.01701178596925984,
+          0.15588533878326416
+        ],
+        "rotation": [
+          -1.0331633149007757e-7,
+          1.6853415729656263e-7,
+          0.0000014002976058691274,
+          1
+        ]
+      },
+      "glbSha256": "14d30d8d70058bbd7fb8c2af8937f574dc7538b5aae4ec7f35f2aca8cfe28b51"
+    },
+    {
+      "id": "kaykit_knight_spike_shield",
+      "path": "originals/kaykit_knight_spike_shield.glb",
+      "sha256": "33ef46db05116c5db3843f55f35a51d57e28f4d765dcca2deb50982b39060950",
+      "sourceSha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Spike_Shield",
+      "sourceModel": "Knight",
+      "license": "CC0-1.0",
+      "triangles": 420,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.01701178596925984,
+          0.15588533878326416
+        ],
+        "rotation": [
+          -1.0331633149007757e-7,
+          1.6853415729656263e-7,
+          0.0000014002976058691274,
+          1
+        ]
+      },
+      "glbSha256": "33ef46db05116c5db3843f55f35a51d57e28f4d765dcca2deb50982b39060950"
+    },
+    {
+      "id": "kaykit_barbarian_1h_axe",
+      "path": "originals/kaykit_barbarian_1h_axe.glb",
+      "sha256": "fb1ebc3d93dc8ac2c0109eb4e3a6fbc1b9c1af09280f6c6b63949aecfbc3959f",
+      "sourceSha256": "cefc311a0e10c7858b6141f5ada7e33268727564fb8ac1347aab97d000669cc6",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "1H_Axe",
+      "sourceModel": "Barbarian",
+      "license": "CC0-1.0",
+      "triangles": 274,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.03330930517626057,
+          -1.2071546962033608e-7
+        ],
+        "rotation": [
+          -1.4007341064825596e-7,
+          -1,
+          1.0331601174584648e-7,
+          9.11950781556925e-9
+        ]
+      },
+      "glbSha256": "fb1ebc3d93dc8ac2c0109eb4e3a6fbc1b9c1af09280f6c6b63949aecfbc3959f"
+    },
+    {
+      "id": "kaykit_barbarian_2h_axe",
+      "path": "originals/kaykit_barbarian_2h_axe.glb",
+      "sha256": "b45256e0c88ca72c43929f5d9a46c4313c5ad3d93a223c31c0873ff1fee88461",
+      "sourceSha256": "cefc311a0e10c7858b6141f5ada7e33268727564fb8ac1347aab97d000669cc6",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "2H_Axe",
+      "sourceModel": "Barbarian",
+      "license": "CC0-1.0",
+      "triangles": 508,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.03330930517626057,
+          -1.2071546962033608e-7
+        ],
+        "rotation": [
+          -1.4007341064825596e-7,
+          -1,
+          1.0331601174584648e-7,
+          9.11950781556925e-9
+        ]
+      },
+      "glbSha256": "b45256e0c88ca72c43929f5d9a46c4313c5ad3d93a223c31c0873ff1fee88461"
+    },
+    {
+      "id": "kaykit_barbarian_barbarian_round_shield",
+      "path": "originals/kaykit_barbarian_barbarian_round_shield.glb",
+      "sha256": "23c771c65c6eca281fd8af0d0f0d0854d0a9203cfccb8af1fb817540d0731ccd",
+      "sourceSha256": "cefc311a0e10c7858b6141f5ada7e33268727564fb8ac1347aab97d000669cc6",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Barbarian_Round_Shield",
+      "sourceModel": "Barbarian",
+      "license": "CC0-1.0",
+      "triangles": 284,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          0.01701178596925984,
+          0.15588533878326416
+        ],
+        "rotation": [
+          -1.0331633149007757e-7,
+          1.6853415729656263e-7,
+          0.0000014002976058691274,
+          1
+        ]
+      },
+      "glbSha256": "23c771c65c6eca281fd8af0d0f0d0854d0a9203cfccb8af1fb817540d0731ccd"
+    },
+    {
+      "id": "kaykit_mage_1h_wand",
+      "path": "originals/kaykit_mage_1h_wand.glb",
+      "sha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09",
+      "sourceSha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "1H_Wand",
+      "sourceModel": "Mage",
+      "license": "CC0-1.0",
+      "triangles": 150,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          5.960464477539063e-8,
+          3.819317842546077e-7,
+          -1.2323022247073823e-7
+        ],
+        "rotation": [
+          -1.3270667409415182e-7,
+          -1,
+          4.3711366970455856e-8,
+          2.2765060947449456e-9
+        ]
+      },
+      "glbSha256": "364e0de8bdc1832d7b70aaf85985017f5467aafdcfb234ca612b8319d4d4cd09"
+    },
+    {
+      "id": "kaykit_mage_2h_staff",
+      "path": "originals/kaykit_mage_2h_staff.glb",
+      "sha256": "b2b5fc76247d7e4ab9a6246794beb9734d15b3961cac7aa161d89815bccea899",
+      "sourceSha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "2H_Staff",
+      "sourceModel": "Mage",
+      "license": "CC0-1.0",
+      "triangles": 440,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          5.960464477539063e-8,
+          3.819317842546077e-7,
+          -1.2323022247073823e-7
+        ],
+        "rotation": [
+          -1.3270667409415182e-7,
+          -1,
+          4.3711366970455856e-8,
+          2.2765060947449456e-9
+        ]
+      },
+      "glbSha256": "b2b5fc76247d7e4ab9a6246794beb9734d15b3961cac7aa161d89815bccea899"
+    },
+    {
+      "id": "kaykit_mage_spellbook",
+      "path": "originals/kaykit_mage_spellbook.glb",
+      "sha256": "550cb868ec9a9970db7f87077d90b311fc3e770d93dd1a0dc48d7c72359d9e3b",
+      "sourceSha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Spellbook",
+      "sourceModel": "Mage",
+      "license": "CC0-1.0",
+      "triangles": 292,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          -5.960464477539063e-8,
+          0.2657395248265291,
+          1.6041727946003448e-8
+        ],
+        "rotation": [
+          8.953732333338849e-8,
+          -0.7071068286895752,
+          -0.7071068286895752,
+          9.813827972493527e-8
+        ]
+      },
+      "glbSha256": "550cb868ec9a9970db7f87077d90b311fc3e770d93dd1a0dc48d7c72359d9e3b"
+    },
+    {
+      "id": "kaykit_mage_spellbook_open",
+      "path": "originals/kaykit_mage_spellbook_open.glb",
+      "sha256": "bb00ca618bdaeb02bb12ec41d19fd943e81394da5ed3fa0602b3dbf6e0de2875",
+      "sourceSha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Spellbook_open",
+      "sourceModel": "Mage",
+      "license": "CC0-1.0",
+      "triangles": 292,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          -5.960464477539063e-8,
+          0.14538810597372304,
+          6.955465980951203e-9
+        ],
+        "rotation": [
+          8.953732333338849e-8,
+          -0.7071068286895752,
+          -0.7071068286895752,
+          9.813827972493527e-8
+        ]
+      },
+      "glbSha256": "bb00ca618bdaeb02bb12ec41d19fd943e81394da5ed3fa0602b3dbf6e0de2875"
+    },
+    {
+      "id": "kaykit_rogue_knife",
+      "path": "originals/kaykit_rogue_knife.glb",
+      "sha256": "ad4567723a155af312692e0ac5c3683d5dc516ed9fd3ee634c252c13c32edc2a",
+      "sourceSha256": "e825437cd4d2ee9c1960b517a74a69101e33eb409ae7fa8cedc7134a998fbb7d",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Knife",
+      "sourceModel": "Rogue",
+      "license": "CC0-1.0",
+      "triangles": 172,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          -0.000015323892114060822,
+          -1.232314019716796e-7
+        ],
+        "rotation": [
+          -1.4007341064825596e-7,
+          -1,
+          1.0331601174584648e-7,
+          9.11950781556925e-9
+        ]
+      },
+      "glbSha256": "ad4567723a155af312692e0ac5c3683d5dc516ed9fd3ee634c252c13c32edc2a"
+    },
+    {
+      "id": "kaykit_rogue_knife_offhand",
+      "path": "originals/kaykit_rogue_knife_offhand.glb",
+      "sha256": "b68de571dceed4239a84c43513aa2f34124ae2e848325f62f6b6b87b97a538db",
+      "sourceSha256": "e825437cd4d2ee9c1960b517a74a69101e33eb409ae7fa8cedc7134a998fbb7d",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "Knife_Offhand",
+      "sourceModel": "Rogue",
+      "license": "CC0-1.0",
+      "triangles": 172,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          0,
+          -0.00001565171766032547,
+          -4.022192356956111e-9
+        ],
+        "rotation": [
+          -2.761743301226121e-14,
+          -1.9698372000220843e-7,
+          1.400734390699654e-7,
+          1
+        ]
+      },
+      "glbSha256": "b68de571dceed4239a84c43513aa2f34124ae2e848325f62f6b6b87b97a538db"
+    },
+    {
+      "id": "kaykit_rogue_1h_crossbow",
+      "path": "originals/kaykit_rogue_1h_crossbow.glb",
+      "sha256": "e24036489c0acc465e94da215f497ed8a0d60da56d767415693dca518ff0655f",
+      "sourceSha256": "e825437cd4d2ee9c1960b517a74a69101e33eb409ae7fa8cedc7134a998fbb7d",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "1H_Crossbow",
+      "sourceModel": "Rogue",
+      "license": "CC0-1.0",
+      "triangles": 584,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          -0.10462832450866699,
+          -0.010373746886727708,
+          -1.2353707745660358e-7
+        ],
+        "rotation": [
+          1.840417382936721e-7,
+          0.7071068286895752,
+          -1.1883614803309683e-7,
+          0.7071068286895752
+        ]
+      },
+      "glbSha256": "e24036489c0acc465e94da215f497ed8a0d60da56d767415693dca518ff0655f"
+    },
+    {
+      "id": "kaykit_rogue_2h_crossbow",
+      "path": "originals/kaykit_rogue_2h_crossbow.glb",
+      "sha256": "dd7c9611d60d0c2e1c5ee41c9420930dab6311898b80eb8d869671dcd33dfed0",
+      "sourceSha256": "e825437cd4d2ee9c1960b517a74a69101e33eb409ae7fa8cedc7134a998fbb7d",
+      "author": "Kay Lousberg",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "sourceMesh": "2H_Crossbow",
+      "sourceModel": "Rogue",
+      "license": "CC0-1.0",
+      "triangles": 792,
+      "licenseEvidence": "licenses/KayKit-Adventurers.txt",
+      "mountTransform": {
+        "translation": [
+          -0.10462832450866699,
+          -0.010373746886727708,
+          -1.2353707745660358e-7
+        ],
+        "rotation": [
+          1.840417382936721e-7,
+          0.7071068286895752,
+          -1.1883614803309683e-7,
+          0.7071068286895752
+        ]
+      },
+      "glbSha256": "dd7c9611d60d0c2e1c5ee41c9420930dab6311898b80eb8d869671dcd33dfed0"
+    },
+    {
+      "id": "quaternius_hammer_double",
+      "path": "originals/quaternius_hammer_double.fbx",
+      "sha256": "f0a70566a3230737507034319031786fbba9e63324c4fa121ef5a492a48a12d9",
+      "author": "Quaternius",
+      "sourceUrl": "https://drive.google.com/file/d/1HsxjW1yAXFENMFVkGoFziKBd6upKw1YM/view",
+      "sourcePack": "https://www.patreon.com/quaternius/posts/ultimate-rpg-29434139",
+      "license": "CC0-1.0",
+      "licenseEvidence": "licenses/Quaternius-RPG-Items.txt",
+      "glbSha256": "569095e0cfa53f4cfb6fa6698d57695d8a1220efc3faaed085c76bca9dbbd6ec",
+      "triangles": 1918
+    },
+    {
+      "id": "quaternius_hammer_double_golden",
+      "path": "originals/quaternius_hammer_double_golden.fbx",
+      "sha256": "52c74d0ed687f417872b38dd0ad1d8165a2953c79dcb3d93b68b42f9630b9e84",
+      "author": "Quaternius",
+      "sourceUrl": "https://drive.google.com/file/d/1uZRUSNZuy14-hAMl2ftN9_M7PxT7Ei7z/view",
+      "sourcePack": "https://www.patreon.com/quaternius/posts/ultimate-rpg-29434139",
+      "license": "CC0-1.0",
+      "licenseEvidence": "licenses/Quaternius-RPG-Items.txt",
+      "glbSha256": "a16e0db33a4e75f21579fe6812f0c3c2d5df06ee736e8ee067b9f20f03bab255",
+      "triangles": 1918
+    },
+    {
+      "id": "quaternius_necklace1",
+      "path": "originals/quaternius_necklace1.fbx",
+      "sha256": "5afab3356b6e70cff441c976ae99b4aa2e8d70ba5e398097c0a2b69b4315f25c",
+      "author": "Quaternius",
+      "sourceUrl": "https://drive.google.com/file/d/18TY7O5N9I_vtvJS_vSh6NP51ju8bVxJq/view",
+      "sourcePack": "https://www.patreon.com/quaternius/posts/ultimate-rpg-29434139",
+      "license": "CC0-1.0",
+      "licenseEvidence": "licenses/Quaternius-RPG-Items.txt",
+      "glbSha256": "e2e30e42828c01ddb6917d9c17ba34c08996d40e5da880e1addfa7b0880377a3",
+      "triangles": 792
+    },
+    {
+      "id": "quaternius_necklace3",
+      "path": "originals/quaternius_necklace3.fbx",
+      "sha256": "cb5be2af96ad1a9db00b065d259ba26a703e52d0aa71ba8831543b239cd7c2ea",
+      "author": "Quaternius",
+      "sourceUrl": "https://drive.google.com/file/d/1_G7Z2havUbJ2bl5zwJYQXgfsohcXNiBV/view",
+      "sourcePack": "https://www.patreon.com/quaternius/posts/ultimate-rpg-29434139",
+      "license": "CC0-1.0",
+      "licenseEvidence": "licenses/Quaternius-RPG-Items.txt",
+      "glbSha256": "053f2ebbcdcbb2b8adb03064023e869990b30ca2fef8390e25b84ef59fc0f74b",
+      "triangles": 824
+    },
+    {
+      "id": "quaternius_bow_wooden",
+      "path": "originals/quaternius_bow_wooden.fbx",
+      "sha256": "4f80fd48ede5187d0a80e811e7857c12ecc869fe525a19dc1450cf40490d0976",
+      "author": "Quaternius",
+      "sourceUrl": "https://drive.google.com/file/d/1wNimuJ56yvzsMhw5u_o7DSvRu7jQB2HS/view",
+      "sourcePack": "https://www.patreon.com/quaternius/posts/ultimate-rpg-29434139",
+      "license": "CC0-1.0",
+      "licenseEvidence": "licenses/Quaternius-RPG-Items.txt",
+      "glbSha256": "fb60e5609744acf1cb4e9409a0266fb2d472670bf0cfed1f634ea7f9372bf684",
+      "triangles": 660
+    },
+    {
+      "id": "quaternius_bow_golden",
+      "path": "originals/quaternius_bow_golden.fbx",
+      "sha256": "c526da4328909b1c0fa46880dc99a525e31fdd5ecbed9c6c485458d782ec7963",
+      "author": "Quaternius",
+      "sourceUrl": "https://drive.google.com/file/d/1biwDc5pW9qZ0JWjV8tZ3fh1ExiDa7kWk/view",
+      "sourcePack": "https://www.patreon.com/quaternius/posts/ultimate-rpg-29434139",
+      "license": "CC0-1.0",
+      "licenseEvidence": "licenses/Quaternius-RPG-Items.txt",
+      "glbSha256": "62f1ff28c28dda1facd9eb23a646180ee7b8393b4b25c424548762e67ee18220",
+      "triangles": 776
+    }
+  ]
+}
