@@ -30,6 +30,7 @@ import BuklodChildrenTeachingDoor from '@/components/BuklodChildrenTeachingDoor'
 import BuklodScopeCallLauncher from'@/components/BuklodScopeCallLauncher';
 import BuklodScopeProfilePhoto from '@/components/BuklodScopeProfilePhoto';
 import BuklodScopeFundCard from '@/components/BuklodScopeFundCard';
+import BuklodClusterJoinRequestAction from '@/components/BuklodClusterJoinRequestAction';
 import BuklodScopeBPTop10 from '@/components/BuklodScopeBPTop10';
 import {
  type BuklodScopeHomeFile,pickBuklodScopeHomeMedia,pickBuklodScopeHomeResource,
@@ -352,6 +353,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
   </View>
   <BuklodScopeProfilePhoto scopeId={scope.scope_id} scopeName={scope.name} isAdmin={isAdmin}/>
   <BuklodScopeFundCard scopeId={scope.scope_id} scopeName={scope.name} />
+  {GENESIS_CLUSTER && isAdmin && user?.id ? <BuklodClusterJoinRequestAction key={`${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id}/> : null}
   {show('notice')&&<Card icon={notice?.priority==='EMERGENCY'?'alert-octagon-outline':'alert-circle-outline'} title={notice?.priority==='EMERGENCY'?'EMERGENCY NOTICE':'IMPORTANT NOTICE'} action={isAdmin?'EDIT':undefined} onAction={isAdmin?()=>edit('notice'):undefined} cardColor={cardColor}>{notice?<><Text style={[s.big,notice.priority==='EMERGENCY'&&{color:'#A82020'}]}>{notice.title}</Text>{notice.body?<Text style={s.body}>{notice.body}</Text>:null}
  {notice.media_url&&notice.media_mime_type?.startsWith('image/')?
    <Image source={{uri:notice.media_url}} style={s.homeMedia} resizeMode="cover"/>:null}

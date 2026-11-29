@@ -61,6 +61,7 @@ run_check() {
 run_check cumulative bash scripts/local-genesis-206-cumulative-runtime-qa.sh "$HEAD_SHA"
 run_check modern node --experimental-strip-types --test \
  tests/genesis-modern-dashboard-20261129.test.mjs \
+ tests/genesis-home-action-cards-20261129.test.mjs \
  tests/ptt-media-audio-mixing-20261111.test.mjs \
  tests/rank-bonus-reminder-policy.test.mjs \
  tests/rank-bonus-ssv.test.mjs \

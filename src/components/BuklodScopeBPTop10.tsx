@@ -1,3 +1,4 @@
+import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -66,18 +67,18 @@ export default function BuklodScopeBPTop10({ scopeId, scopeType }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <MaterialCommunityIcons name="trophy-outline" size={20} color="#156B9F" />
+        <MaterialCommunityIcons name="trophy-outline" size={20} color={gc('#156B9F', 'accent')} />
         <Text style={styles.title}>MEMBER BP TOP 10</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Refresh member BP ranking"
           onPress={retry} style={styles.refresh}>
-          <MaterialCommunityIcons name="refresh" size={18} color="#156B9F" />
+          <MaterialCommunityIcons name="refresh" size={18} color={gc('#156B9F', 'accent')} />
         </Pressable>
       </View>
       <Text style={styles.subtitle}>
         Lifetime BUKLOD Points · Active {scopeType === 'CLUSTER' ? 'Cluster' : 'Organization'} members only
       </Text>
       {displayStatus === 'loading' ? (
-        <View style={styles.loading}><ActivityIndicator size="small" color="#156B9F" />
+        <View style={styles.loading}><ActivityIndicator size="small" color={gc('#156B9F', 'accent')} />
           <Text style={styles.message}>Loading member rankings…</Text></View>
       ) : displayStatus === 'restricted' ? (
         <Text style={styles.message}>Available to active members only.</Text>
@@ -104,20 +105,20 @@ export default function BuklodScopeBPTop10({ scopeId, scopeType }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#FFF', borderColor: '#D8E7F2', borderWidth: StyleSheet.hairlineWidth,
+  card: { backgroundColor: gc('#FFF', 'card'), borderColor: gc('#D8E7F2', 'border'), borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 16, padding: 12, gap: 7 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, fontSize: 14, fontWeight: '800', color: '#173A55' },
+  title: { flex: 1, fontSize: 14, fontWeight: '800', color: gc('#173A55', 'ink') },
   refresh: { minWidth: 38, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
-  subtitle: { fontSize: 12, color: '#607588', lineHeight: 18 },
+  subtitle: { fontSize: 12, color: gc('#607588', 'muted'), lineHeight: 18 },
   loading: { flexDirection: 'row', gap: 9, alignItems: 'center', paddingVertical: 8 },
-  message: { fontSize: 12, lineHeight: 18, color: '#617488', paddingVertical: 8 },
+  message: { fontSize: 12, lineHeight: 18, color: gc('#617488', 'muted'), paddingVertical: 8 },
   list: { gap: 2, marginTop: 2 },
   row: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 9,
     paddingHorizontal: 6, borderRadius: 9 },
-  mine: { backgroundColor: '#E9F3FF' },
-  rank: { width: 30, fontSize: 13, fontWeight: '800', color: '#536579' },
-  top: { color: '#AC6A12' },
-  name: { flex: 1, fontSize: 13, fontWeight: '600', color: '#203F56' },
-  points: { fontSize: 13, fontWeight: '800', color: '#0B669C', fontVariant: ['tabular-nums'] },
+  mine: { backgroundColor: gc('#E9F3FF', 'inset') },
+  rank: { width: 30, fontSize: 13, fontWeight: '800', color: gc('#536579', 'muted') },
+  top: { color: gc('#AC6A12', 'gold') },
+  name: { flex: 1, fontSize: 13, fontWeight: '600', color: gc('#203F56', 'ink') },
+  points: { fontSize: 13, fontWeight: '800', color: gc('#0B669C', 'accent'), fontVariant: ['tabular-nums'] },
 });

@@ -1,3 +1,4 @@
+import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
 import React from 'react';
 import {
   Pressable,
@@ -76,8 +77,8 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#6754D9',
-    backgroundColor: '#5845C5',
+    borderColor: gc('#6754D9', 'border'),
+    backgroundColor: gc('#5845C5', 'card'),
     padding: 14,
     gap: 10,
   },
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
   },
   cardSubtitle: {
     marginTop: 2,
-    color: '#F0ECFF',
+    color: gc('#F0ECFF', 'muted'),
     fontSize: 10,
     lineHeight: 14,
   },
@@ -114,7 +115,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     borderRadius: 999,
-    backgroundColor: '#246B53',
+    backgroundColor: gc('#246B53', 'button'),
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   metaText: {
-    color: '#F0ECFF',
+    color: gc('#F0ECFF', 'muted'),
     fontSize: 11,
     lineHeight: 16,
   },

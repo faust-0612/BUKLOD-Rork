@@ -1,3 +1,4 @@
+import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
 import React, {
   useCallback,
   useEffect,
@@ -601,7 +602,7 @@ export default function BuklodHomeScopeBulletins() {
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator
-            color={colors.green}
+            color={gc(colors.green, 'accent')}
           />
         </View>
       ) : (
@@ -665,9 +666,7 @@ export default function BuklodHomeScopeBulletins() {
                     <MaterialCommunityIcons
                       name="pencil-outline"
                       size={18}
-                      color={
-                        colors.greenDark
-                      }
+                      color={gc(colors.greenDark, 'accent')}
                     />
                   </Pressable>
                 )}
@@ -751,7 +750,7 @@ function createStyles(
   },
 
   sectionTitle: {
-    color: colors.greenDark,
+    color: gc(colors.greenDark, 'accent'),
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.75,
@@ -768,9 +767,9 @@ function createStyles(
     paddingHorizontal: 0,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: gc(colors.line, 'border'),
     borderRadius: 0,
-    backgroundColor: colors.white,
+    backgroundColor: gc(colors.white, 'card'),
     width: '100%',
     alignSelf: 'stretch',
     marginHorizontal: 0,
@@ -795,7 +794,7 @@ function createStyles(
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor:
-      colors.greenDark,
+      gc(colors.greenDark, 'accent'),
   },
 
   scopeCopy: {
@@ -803,7 +802,7 @@ function createStyles(
   },
 
   scopeType: {
-    color: colors.green,
+    color: gc(colors.green, 'gold'),
     fontSize: 8,
     fontWeight: '900',
     letterSpacing: 0.65,
@@ -811,7 +810,7 @@ function createStyles(
 
   scopeName: {
     marginTop: 2,
-    color: colors.text,
+    color: gc(colors.text, 'ink'),
     fontSize: 13,
     fontWeight: '900',
   },
@@ -821,7 +820,7 @@ function createStyles(
     height: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: gc(colors.line, 'border'),
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor:
@@ -837,7 +836,7 @@ function createStyles(
   },
 
   bulletinTitle: {
-    color: colors.text,
+    color: gc(colors.text, 'ink'),
     fontSize: 16,
     fontWeight: '900',
     lineHeight: 21,
@@ -846,14 +845,14 @@ function createStyles(
 
   body: {
     marginTop: 6,
-    color: colors.text,
+    color: gc(colors.text, 'ink'),
     fontSize: 13,
     lineHeight: 20,
     paddingHorizontal: 12,
   },
 
   empty: {
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
     fontSize: 12,
     lineHeight: 18,
     paddingVertical: 8,

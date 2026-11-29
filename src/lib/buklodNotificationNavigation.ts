@@ -1,3 +1,4 @@
+import {scopeJoinRequestTarget} from '@/lib/buklodScopeActionRoute';
 import type { BuklodScope } from '@/lib/buklodScope';
 import {bsoNotificationCasePath} from '@/lib/bsocCaseTriage';
 import { buklodFormationNotificationTarget } from '@/lib/buklodFormationNotificationTarget';
@@ -213,6 +214,14 @@ export function resolveBuklodNotificationTarget(
         scopeId: clusterScopeId,
       };
     }
+  }
+
+  if (['organization_join_request','org_join_request','suborganization_join_request','scope_join_request'].includes(normalizedKind)) {
+    const id = clean(payload.scope_id);
+    const knownScope = options?.scopes?.find(item => item.scope_id === id);
+    const type = knownScope?.scope_type ?? (normalizedKind === 'scope_join_request' ? clean(payload.scope_type) : 'ORGANIZATION');
+    const target = scopeJoinRequestTarget(id, type);
+    if (target) return target;
   }
 
   const helpRequestId = clean(payload.help_request_id);

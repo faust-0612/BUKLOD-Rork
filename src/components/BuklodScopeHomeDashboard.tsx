@@ -1,3 +1,5 @@
+import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {scopeJoinRequestTarget} from '@/lib/buklodScopeActionRoute';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import React, { useCallback, useMemo } from 'react';
 import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
@@ -141,25 +143,32 @@ export default function BuklodScopeHomeDashboard({
     await refresh();
   }, [refresh]);
 
+  const joinTarget = useMemo(() => scopeJoinRequestTarget(scope.scope_id, scope.scope_type), [scope.scope_id, scope.scope_type]);
+  const openJoinRequests = useCallback(() => {
+    if (showAdminSummary && joinTarget) router.push(joinTarget.path as any);
+  }, [showAdminSummary, joinTarget]);
+
   const actionItems = useMemo(() => {
     const items: Array<{
       id: string;
       title: string;
       subtitle?: string;
       tone?: 'default' | 'warning' | 'critical';
+      onPress?: () => void;
     }> = [];
 
     if (showAdminSummary && summary && summary.pending_join_requests > 0) {
       items.push({
         id: 'join-requests',
         title: `${summary.pending_join_requests} pending join request(s)`,
-        subtitle: 'Review membership requests in Manage.',
+        subtitle: joinTarget ? 'Tap to review membership requests.' : 'Review membership requests in Manage.',
+        onPress: joinTarget ? openJoinRequests : undefined,
         tone: 'warning',
       });
     }
 
     return items;
-  }, [showAdminSummary, summary]);
+  }, [showAdminSummary, summary, joinTarget, openJoinRequests]);
 
   const scrollBottomInset =
     useBuklodScrollBottomInset({
@@ -293,9 +302,13 @@ export default function BuklodScopeHomeDashboard({
             <StatCard label="ROLES" value={summary.functional_role_count} />
           </View>
           {summary.pending_join_requests > 0 ? (
-            <Text style={styles.pending}>
-              Pending join requests: {summary.pending_join_requests}
-            </Text>
+            joinTarget ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Review ${summary.pending_join_requests} pending join requests`}
+                onPress={openJoinRequests} style={({pressed})=>[styles.pendingLink,pressed&&styles.pressed]}>
+                <Text style={styles.pending}>Pending join requests: {summary.pending_join_requests}</Text>
+                <MaterialCommunityIcons name="chevron-right" size={21} color={gc('#B45309','warning')} />
+              </Pressable>
+            ) : <Text style={styles.pending}>Pending join requests: {summary.pending_join_requests}</Text>
           ) : null}
         </View>
       ) : null}
@@ -381,7 +394,7 @@ function QuickLink({
       disabled={!onPress}
       style={({ pressed }) => [
         styles.quick,
-        { backgroundColor: tone.background },
+        { backgroundColor: gc(tone.background,'inset') },
         !onPress && styles.quickDisabled,
         pressed && onPress && styles.pressed,
       ]}
@@ -389,7 +402,7 @@ function QuickLink({
       <MaterialCommunityIcons
         name={icon}
         size={20}
-        color={tone.foreground}
+        color={gc(tone.foreground,'accent')}
       />
       <Text style={styles.quickText}>{label}</Text>
     </Pressable>
@@ -414,7 +427,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   loadingText: {
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
     fontSize: 12,
   },
   hero: {
@@ -440,7 +453,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: GENESIS_ORG ? 'rgba(240,212,155,.62)' : '#E1EBF7',
-    backgroundColor: GENESIS_ORG ? 'rgba(249,251,255,.96)' : '#FFFFFF',
+    backgroundColor: gc('#FFFFFF','card'),
     padding: 11,
     gap: 9,
   },
@@ -451,7 +464,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardTitle: {
-    color: '#113C72',
+    color: gc('#113C72', 'ink'),
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.2,
@@ -464,24 +477,25 @@ const styles = StyleSheet.create({
   statCard: {
     minWidth: 72,
     borderRadius: 12,
-    backgroundColor: '#EAF4FF',
+    backgroundColor: gc('#EAF4FF', 'inset'),
     paddingHorizontal: 10,
     paddingVertical: 8,
     gap: 2,
   },
   statValue: {
-    color: '#173B2F',
+    color: gc('#173B2F', 'ink'),
     fontSize: 18,
     fontWeight: '900',
   },
   statLabel: {
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
+  pendingLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   pending: {
-    color: '#B45309',
+    color: gc('#B45309', 'warning'),
     fontSize: 11,
     fontWeight: '700',
   },
@@ -492,22 +506,22 @@ const styles = StyleSheet.create({
   },
   roleChip: {
     borderRadius: 999,
-    backgroundColor: '#E6F2FF',
+    backgroundColor: gc('#E6F2FF', 'inset'),
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   roleChipText: {
-    color: '#1262AC',
+    color: gc('#1262AC', 'accent'),
     fontSize: 11,
     fontWeight: '800',
   },
   accessLine: {
-    color: '#4B5D54',
+    color: gc('#4B5D54', 'muted'),
     fontSize: 11,
     fontWeight: '700',
   },
   muted: {
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
     fontSize: 12,
     lineHeight: 18,
   },
@@ -516,7 +530,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   linkText: {
-    color: colors.greenDark,
+    color: gc(colors.greenDark, 'accent'),
     fontSize: 11,
     fontWeight: '900',
   },
@@ -532,8 +546,8 @@ const styles = StyleSheet.create({
     minHeight: 64,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#DCEAF9',
-    backgroundColor: '#EAF4FF',
+    borderColor: gc('#DCEAF9', 'border'),
+    backgroundColor: gc('#EAF4FF', 'inset'),
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
@@ -543,7 +557,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   quickText: {
-    color: '#164675',
+    color: gc('#164675', 'ink'),
     fontSize: 10,
     fontWeight: '800',
     textAlign: 'center',
@@ -554,25 +568,25 @@ const styles = StyleSheet.create({
   errorCard: {
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#FECACA',
-    backgroundColor: '#FEF2F2',
+    borderColor: gc('#FECACA', 'border'),
+    backgroundColor: gc('#FEF2F2', 'errorSurface'),
     padding: 12,
     gap: 8,
   },
   errorText: {
-    color: '#991B1B',
+    color: gc('#991B1B', 'critical'),
     fontSize: 12,
     lineHeight: 18,
   },
   retry: {
     alignSelf: 'flex-start',
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: gc('#FFFFFF', 'inset'),
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
   retryText: {
-    color: '#991B1B',
+    color: gc('#991B1B', 'critical'),
     fontSize: 10,
     fontWeight: '900',
   },

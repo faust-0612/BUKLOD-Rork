@@ -1,3 +1,4 @@
+import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -12,24 +13,24 @@ export default function BuklodNonFaithEncouragementDoor() {
       onPress={() => router.push('/inspire' as any)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <MaterialCommunityIcons name="lightbulb-on-outline" size={26} color="#27694D" />
+      <MaterialCommunityIcons name="lightbulb-on-outline" size={26} color={gc('#27694D', 'accent')} />
       <View style={styles.copy}>
         <Text style={styles.title}>TODAY'S ENCOURAGEMENT</Text>
         <Text style={styles.subtitle}>Motivational thoughts and practical life lessons</Text>
       </View>
-      <MaterialCommunityIcons name="chevron-right" size={22} color="#27694D" />
+      <MaterialCommunityIcons name="chevron-right" size={22} color={gc('#27694D', 'accent')} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16, borderWidth: 1, borderColor: '#D5E5DC',
-    backgroundColor: '#EFF7F2', flexDirection: 'row', alignItems: 'center',
+    borderRadius: 16, borderWidth: 1, borderColor: gc('#D5E5DC', 'border'),
+    backgroundColor: gc('#EFF7F2', 'card'), flexDirection: 'row', alignItems: 'center',
     padding: 16, gap: 12, marginVertical: 8,
   },
   copy: { flex: 1, gap: 4 },
-  title: { color: '#174B32', fontSize: 13, fontWeight: '900' },
-  subtitle: { color: '#506A5B', fontSize: 11, lineHeight: 17 },
+  title: { color: gc('#174B32', 'ink'), fontSize: 13, fontWeight: '900' },
+  subtitle: { color: gc('#506A5B', 'muted'), fontSize: 11, lineHeight: 17 },
   pressed: { opacity: 0.75 },
 });

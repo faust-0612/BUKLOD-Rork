@@ -1,3 +1,4 @@
+import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -178,7 +179,7 @@ export default function BuklodScopeAttendanceCard({
           <MaterialCommunityIcons
             name="clipboard-check-outline"
             size={24}
-            color={colors.greenDark}
+            color={gc(colors.greenDark, 'accent')}
           />
         </View>
 
@@ -199,7 +200,7 @@ export default function BuklodScopeAttendanceCard({
         <MaterialCommunityIcons
           name="chevron-right"
           size={24}
-          color={colors.muted}
+          color={gc(colors.muted, 'muted')}
         />
       </Pressable>
 
@@ -265,9 +266,9 @@ const styles = StyleSheet.create({
   card: {
     padding: 14,
     borderRadius: 16,
-    backgroundColor: colors.white,
+    backgroundColor: gc(colors.white, 'card'),
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: gc(colors.line, 'border'),
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -281,7 +282,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.greenSoft,
+    backgroundColor: gc(colors.greenSoft, 'inset'),
   },
   body: {
     flex: 1,
@@ -289,26 +290,26 @@ const styles = StyleSheet.create({
   kicker: {
     fontSize: 10,
     fontWeight: '900',
-    color: colors.greenDark,
+    color: gc(colors.greenDark, 'accent'),
     letterSpacing: 0.6,
   },
   title: {
     marginTop: 2,
     fontSize: 17,
     fontWeight: '900',
-    color: colors.text,
+    color: gc(colors.text, 'ink'),
   },
   subtitle: {
     marginTop: 3,
     fontSize: 12,
     lineHeight: 17,
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
   },
   eventRow: {
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.white,
+    borderColor: gc(colors.line, 'border'),
+    backgroundColor: gc(colors.white, 'card'),
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 8,
@@ -316,7 +317,7 @@ const styles = StyleSheet.create({
   eventTitle: {
     fontSize: 13,
     fontWeight: '900',
-    color: colors.text,
+    color: gc(colors.text, 'ink'),
   },
   eventLinks: {
     flexDirection: 'row',
@@ -326,18 +327,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: colors.greenSoft,
+    backgroundColor: gc(colors.greenSoft, 'inset'),
   },
   linkText: {
     fontSize: 10,
     fontWeight: '900',
-    color: colors.greenDark,
+    color: gc(colors.greenDark, 'accent'),
   },
   helpRow: {
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.white,
+    borderColor: gc(colors.line, 'border'),
+    backgroundColor: gc(colors.white, 'card'),
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 8,
@@ -345,6 +346,6 @@ const styles = StyleSheet.create({
   helpText: {
     fontSize: 11,
     lineHeight: 16,
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
   },
 });
