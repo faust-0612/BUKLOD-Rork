@@ -157,7 +157,7 @@ export default function DzasSignalDeck({
               <View style={styles.onAirBadge}>
                 <View style={[styles.liveDot, !playing && styles.inactiveDot]} />
                 <Text style={styles.onAirText}>
-                  {playing ? 'ON AIR' : busy || buffering ? 'CONNECTING' : '702 DZAS'}
+                  {playing && !buffering ? 'ON AIR' : busy || (playing && buffering) ? 'CONNECTING' : '702 DZAS'}
                 </Text>
               </View>
               <Text style={styles.heroFrequency}>702 <Text style={styles.am}>AM</Text></Text>
@@ -182,18 +182,17 @@ export default function DzasSignalDeck({
           <View style={styles.heroBottom}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={playing ? 'I-pause ang DZAS live stream' : 'Pakinggan ang DZAS live stream'}
-              accessibilityState={{ disabled: busy }}
-              disabled={busy}
-              onPress={playing ? onPause : onPlay}
-              style={({ pressed }) => [styles.listenButton, busy && styles.disabled, pressed && styles.pressed]}
+              accessibilityLabel={busy ? 'I-cancel ang pagkonekta sa DZAS' : playing ? 'I-pause ang DZAS live stream' : 'Pakinggan ang DZAS live stream'}
+              accessibilityState={{ busy }}
+              onPress={busy || playing ? onPause : onPlay}
+              style={({ pressed }) => [styles.listenButton, pressed && styles.pressed]}
             >
               <View style={styles.listenIcon}>
-                <MaterialCommunityIcons name={busy ? 'loading' : playing ? 'pause' : 'play'}
+                <MaterialCommunityIcons name={busy || playing ? 'pause' : 'play'}
                   size={28} color="#103D2E" />
               </View>
               <Text style={styles.listenLabel}>
-                {busy ? 'Connecting' : playing ? 'Pause Live' : 'Listen Live'}
+                {busy ? 'Cancel' : playing ? 'Pause Live' : 'Listen Live'}
               </Text>
               <MaterialCommunityIcons name="access-point" size={28} color="#145039" />
             </Pressable>

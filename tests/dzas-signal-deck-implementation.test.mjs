@@ -13,7 +13,7 @@ test('Hero and control layout are real, responsive, and accessible', () => {
   assert.match(deck, /source=\{DZAS_PORTRAIT_IMAGE\}/);
   assert.match(deck, /playing \? 'Pause Live' : 'Listen Live'/);
   assert.match(deck, /disabled=\{busy\}/);
-  assert.match(deck, /onPress=\{playing \? onPause : onPlay\}/);
+  assert.match(deck, /onPress=\{busy \|\| playing \? onPause : onPlay\}/);
   assert.match(deck, /accessibilityLabel="Retry live stream"/);
   assert.match(deck, /onPress=\{onFavorite\}/);
   assert.match(deck, /getPhilippineProgramDay/);
@@ -32,12 +32,12 @@ test('Program guide matches verified official station and does not fake current 
   assert.match(deck, /'Karunungang Buhay'/);
   assert.match(deck, /'Hardin ng Panalangin'/);
   assert.match(deck, /Published DZAS guide, subject to station changes/);
-  assert.match(deck, /playing \? 'ON AIR' : busy \|\| buffering/);
+  assert.match(deck, /playing && !buffering \? 'ON AIR'/);
   assert.doesNotMatch(deck, /sponsored by 702 DZAS/i);
   assert.match(deck, /Updates open at the source/);
 });
 
-test('Native waits for loaded source and confirmed playback before resolving first tap', () => {
+test('Native queues play without a source-loaded wait and confirms playback', () => {
   assert.match(native, /useAudioPlayerStatus\(player\)/);
   assert.match(native, /playDzasRadio\(forceReload\)/);
   assert.match(native, /onPlay=\{\(\) => void play\(false\)\}/);
@@ -49,12 +49,14 @@ test('Native waits for loaded source and confirmed playback before resolving fir
   assert.match(native, /requireViewport/);
   assert.match(player, /shouldPlayInBackground: true/);
   assert.match(player, /setActiveForLockScreen/);
-  assert.match(player, /waitUntilLoaded/);
+  assert.doesNotMatch(player, /waitUntilLoaded/);
   assert.match(player, /waitUntilPlaying/);
-  assert.match(player, /audio\.play\(\);\s*await waitUntilPlaying\(audio\)/);
-  assert.match(player, /LOAD_TIMEOUT_MS = 12000/);
-  assert.match(player, /PLAY_TIMEOUT_MS = 12000/);
-  assert.match(player, /await startAttempt\(audio, true\)/);
+  assert.match(player, /audio\.play\(\);\s*activateMediaControls\(audio\);\s*await waitUntilPlaying\(audio, generation\)/);
+  assert.match(player, /PLAY_TIMEOUT_MS = 8000/);
+  assert.match(player, /await startAttempt\(audio, true, generation\)/);
+  assert.match(player, /if \(!isCurrent\(generation\)\) return/);
+  assert.match(player, /requestGeneration \+= 1/);
+  assert.match(native, /requestRef\.current !== requestId/);
   assert.match(player, /if \(playRequest\) return playRequest/);
   assert.doesNotMatch(player, /while \(!audio\.isLoaded && Date\.now\(\) - startedAt < 7000\)[\s\S]*?\n}\n\nfunction activateMediaControls/);
   assert.doesNotMatch(deck, /BannerAd.*unitId/);
