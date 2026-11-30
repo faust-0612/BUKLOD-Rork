@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAudioPlayerStatus } from 'expo-audio';
 
 import {
@@ -19,6 +19,7 @@ export default function BuklodRadioScreen() {
   const [favorite, setFavorite] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const requestRef = useRef(0);
 
   const playing = Boolean(status?.playing);
 
@@ -35,12 +36,14 @@ export default function BuklodRadioScreen() {
   }, []);
 
   const play = async (forceReload = false) => {
+    const requestId = ++requestRef.current;
     setBusy(true);
     setError('');
 
     try {
       await playDzasRadio(forceReload);
     } catch (playError: any) {
+      if (requestRef.current !== requestId) return;
       const message =
         String(
           playError?.message ??
@@ -52,12 +55,15 @@ export default function BuklodRadioScreen() {
           'Hindi mabuksan ang DZAS stream ngayon.'
       );
     } finally {
-      setBusy(false);
+      if (requestRef.current === requestId) setBusy(false);
     }
   };
 
   const pause = () => {
+    requestRef.current += 1;
     pauseDzasRadio();
+    setBusy(false);
+    setError('');
   };
 
   const toggleFavorite = () => {
