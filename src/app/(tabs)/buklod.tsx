@@ -5843,7 +5843,8 @@ const communityFeedRows =
      ? 'Ano ang maitutulong o maibabahagi mo?'
      : 'Share with your Community...'
  }
- style={[s.area, largeComposerText && { fontSize:25, lineHeight:33, fontWeight:'800', minHeight:96 }]}
+ placeholderTextColor={colors.muted}
+ style={[s.area, { color: colors.text }, largeComposerText && { fontSize:25, lineHeight:33, fontWeight:'800', minHeight:96 }]}
  />
  {!!body.trim() && (
   <Text style={[shared.muted,{fontSize:12,marginTop:3}]}>
