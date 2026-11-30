@@ -1,3 +1,4 @@
+import BuklodDirectoryAd from '@/components/BuklodDirectoryAd';
 import { splitKlItalics } from '@/lib/kabihasnang-ligaw/italicFormatting';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import { useFocusEffect } from 'expo-router';
@@ -156,6 +157,7 @@ export default function KlDynamicLibrary({series,isAdmin=false,onBack}:{series?:
  </View>)}
  {text?<><KlReadingQuiz key={chapter.id} episodeId={chapter.id}/><KlLiveDiscussion episodeId={chapter.id} live={true}/></>:null}
  </View>:<View style={{gap:12}}>
+ {!isAdmin ? <BuklodDirectoryAd placementId="kl_chapter_directory_banner" /> : null}
  {chapterRows.map(c=><Pressable key={c.id} onPress={()=>void open(c)} style={{padding:12,backgroundColor:'#243849',borderRadius:8}}>
  <Text style={{color:'#fff'}}>Kabanata {c.episode_number}: {c.title}</Text></Pressable>)}
  {!chapterRows.length?<Text style={{color:'#d6c8ad'}}>Wala pang inilalabas na kabanata sa seryeng ito.</Text>:null}

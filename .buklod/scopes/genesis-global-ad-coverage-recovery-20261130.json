@@ -1,0 +1,93 @@
+{
+  "contractVersion": 2,
+  "objective": "Restore eligible Genesis AdMob coverage and add independent source regression proofs for navigation and KL directory safety, without a production release.",
+  "baseRef": "35ec264015e36b108027655663b9e335af56089d",
+  "productionBaselineEvidence": "Exact staging comparison base 35ec264015e36b108027655663b9e335af56089d from draft PR #1185. Android operational telemetry on MAIN runtime 1.3.2 independently shows missing render and impression callbacks. Actual served OTA identity and runtime behavior are not verified by this scope.",
+  "chosenApproach": "Keep the existing isolated cumulative DEV ad recovery and add its missing V2 scope contract plus focused navigation and KL directory source checks.",
+  "selectionRationale": "Earlier visible placement, single-flight deferred warmup, existing fallback and independent privacy-safe coverage telemetry target delivery gaps without bypassing safety gates or changing unrelated production code.",
+  "alternativeApproaches": [
+    "Blanket additional advertising or forced impressions: rejected for policy, UX and invalid traffic risk.",
+    "Bypass Engineering Accountability or deploy standby SQL directly: rejected for regression and database safety."
+  ],
+  "acceptanceChecks": [
+    "All changed files are enumerated; protected-feature and engineering regression gates must pass on exact head.",
+    "Focused coverage, navigation and KL directory source tests pass; independently verify TypeScript, full applicable CI, staged device behavior and AdMob data.",
+    "Coverage V2 stays a standby SQL candidate until isolated permission, idempotency, retention and migration QA pass.",
+    "No production publication without frozen RC, verified runtime identity and mandatory ad and navigation gates."
+  ],
+  "preserveBehaviors": [
+    "Existing canonical Home/Profile navigation and foreground activation; no ad loading blocks navigation.",
+    "Connect active thread and search exclusions; existing consent, remote kill switches, cooldown and SDK impression callbacks.",
+    "KL administrator and active lesson protections; no points, QMP or finance mutations.",
+    "MAIN production and v1 backend remain unchanged."
+  ],
+  "riskAreas": [
+    "ads-monetization",
+    "story",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/buklod-profile-connect-home-ads.test.mjs",
+    "tests/genesis-global-ad-coverage-recovery-20261129.test.mjs",
+    "tests/production-ota-ads-regression.test.mjs",
+    "tests/genesis-ad-navigation-kl-directory-20261130.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-global-ad-coverage-recovery-20261130.json",
+    "docs/BUKLOD_GLOBAL_AD_COVERAGE_RECOVERY_20261129.md",
+    "scripts/sql/buklod-ad-coverage-v2-candidate.sql",
+    "src/app/(tabs)/hub.tsx",
+    "src/app/(tabs)/me.tsx",
+    "src/app/academy/index.tsx",
+    "src/app/faith/abc/index.tsx",
+    "src/app/learn/index.tsx",
+    "src/app/season2/special-events.tsx",
+    "src/components/BuklodAdMobBanner.tsx",
+    "src/components/BuklodCommunityInlineAd.android.tsx",
+    "src/components/BuklodDashboardAdWarmup.android.tsx",
+    "src/components/BuklodDirectoryAd.android.tsx",
+    "src/components/BuklodDirectoryAd.tsx",
+    "src/components/BuklodOccasionalAd.tsx",
+    "src/components/kabihasnang-ligaw/KlDynamicLibrary.tsx",
+    "src/lib/buklodAdCoverageTelemetry.ts",
+    "tests/buklod-profile-connect-home-ads.test.mjs",
+    "tests/genesis-ad-navigation-kl-directory-20261130.test.mjs",
+    "tests/genesis-global-ad-coverage-recovery-20261129.test.mjs",
+    "tests/production-ota-ads-regression.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Improve existing eligible directory and first-view ad delivery with isolated source evidence.",
+      "preservedBehaviors": [
+        "Existing protected member features, route isolation and data behavior remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-ad-navigation-kl-directory-20261130.test.mjs",
+        "tests/genesis-global-ad-coverage-recovery-20261129.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Move existing Home and Profile ad slots earlier while keeping foreground and focus gating.",
+      "preservedBehaviors": [
+        "Canonical Home, Profile settings and tab focus boundaries remain protected; no changes to authentication."
+      ],
+      "tests": [
+        "tests/genesis-ad-navigation-kl-directory-20261130.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Improve native preload and sequential fallback; add separate nonfinancial coverage telemetry.",
+      "preservedBehaviors": [
+        "Consent, no-fill collapse, real SDK callbacks, finance authority and points ledger remain protected."
+      ],
+      "tests": [
+        "tests/genesis-global-ad-coverage-recovery-20261129.test.mjs",
+        "tests/buklod-profile-connect-home-ads.test.mjs",
+        "tests/production-ota-ads-regression.test.mjs"
+      ]
+    }
+  ]
+}

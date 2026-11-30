@@ -1,3 +1,4 @@
+import BuklodDirectoryAd from '@/components/BuklodDirectoryAd';
 /**
  * BUKLOD Special Events — premium animated foyer over EXISTING RLS-scoped
  * events, RSVP and verified attendance. No client reward or forged signup.
@@ -160,6 +161,7 @@ export default function BuklodSpecialEvents(){
      <Text style={s.heroProof}>{liveCount>0?liveCount+' live event'+(liveCount>1?'s':''):'Makilahok sa mga tunay na naka-schedule na event'}</Text>
     </View>
    </View>
+   <BuklodDirectoryAd placementId="special_events_directory_banner" />
    <View style={s.filters}>{FILTERS.map(f=><Pressable key={f.id} accessibilityRole="button"
       accessibilityState={{selected:filter===f.id}} onPress={()=>setFilter(f.id)}
       style={[s.filter,filter===f.id&&s.filterOn]}>
