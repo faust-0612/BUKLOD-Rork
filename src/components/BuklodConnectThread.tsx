@@ -378,6 +378,8 @@ type Message = {
     | 'sent'
     | 'not_sent';
   pending_album?: ComposerPhoto[] | null;
+  pending_file?: ConnectPickedFile | null;
+  pending_file_upload?: ComposerPhoto['storageMeta'];
 };
 
 type ReactionKey = ConnectMessageReactionKey;
@@ -1069,6 +1071,7 @@ const [
 
   const sendInFlightRef =
     useRef(false);
+  const retriedMessageIdsRef = useRef(new Set<string>());
 
   const draftRef =
     useRef(draft);
@@ -1453,6 +1456,8 @@ const [
     attachmentSignedAtRef.current = {};
     attachmentSigningRef.current = new Map();
     attachmentRetryRef.current = {};
+    retriedMessageIdsRef.current.clear();
+    sendInFlightRef.current = false;
   }
 
   messagesLengthRef.current = messages.length;
@@ -3318,8 +3323,7 @@ const [
       }
 
       const reply =
-        replyMessage ??
-        replyToRef.current;
+        replyMessage === undefined ? replyToRef.current : replyMessage;
       const outbound =
         reply?.id &&
         !/^\[\[BUKLOD_REPLY:v1:/i.test(
@@ -3427,8 +3431,7 @@ const [
       const first =
         snapshot[0];
       const reply =
-        replyMessage ??
-        replyToRef.current;
+        replyMessage === undefined ? replyToRef.current : replyMessage;
       const outboundCaption =
         reply?.id
           ? buildConnectReplyBody(
@@ -3656,45 +3659,219 @@ const [
       })();
     };
 
-  const retryFailedMessage =
-    (
-      item: Message
-    ) => {
-      if (
-        item.delivery_state !==
-        'not_sent'
-      ) {
-        return;
-      }
+  // Retrying a file reuses the uploaded storage object when only the DB insert failed.
+  // Never consume an unrelated composer draft or attach it to the failed message.
+  const sendFile = (savedFile: ConnectPickedFile, savedText: string, previouslyUploaded?: ComposerPhoto['storageMeta']) => {
+    const sendSession = threadSessionKeyValue;
+        const localId =
+          makeLocalMessageId();
+        const isImage =
+          savedFile.mimeType
+            .toLowerCase()
+            .startsWith(
+              'image/'
+            );
 
-      const caption =
-        parseConnectAlbumBody(
-          item.body
-        ).caption.trim();
+        if (isImage) {
+          setAttachmentUrls(
+            current => ({
+              ...current,
+              [savedFile.uri]:
+                savedFile.uri,
+            })
+          );
+        }
 
-      setMessages(
-        current =>
-          current.filter(
-            row =>
-              row.id !==
-              item.id
-          )
-      );
-
-      if (item.pending_album?.length) {
-        sendAlbum(
-          item.pending_album,
-          caption
+        setMessages(
+          current => [
+            ...current,
+            {
+              id: localId,
+              sender_id:
+                profileId,
+              body: savedText,
+              attachment_path:
+                savedFile.uri,
+              attachment_name:
+                savedFile.name,
+              attachment_mime:
+                savedFile.mimeType,
+              attachment_size:
+                savedFile.size,
+              created_at:
+                new Date()
+                  .toISOString(),
+              delivery_state:
+                'pending',
+              pending_file: savedFile,
+              pending_file_upload: previouslyUploaded ?? null,
+              pending_album:
+                isImage
+                  ? [
+                      {
+                        ...savedFile,
+                        id: localId,
+                      },
+                    ]
+                  : null,
+            },
+          ]
         );
-        return;
-      }
 
-      if (!caption) {
-        return;
-      }
+        followOwnSendRef.current = true;
+        requestAnimationFrame(() => {
+          listRef.current?.scrollToEnd({
+            animated: false,
+          });
+        });
 
-      sendCapturedText(caption);
-    };
+        void (async () => {
+          try {
+            const uploaded = previouslyUploaded ??
+              await uploadConnectFile(
+                {
+                  mode,
+                  containerId:
+                    effectiveContainerId,
+                  file:
+                    savedFile,
+                }
+              );
+
+            if (currentLoadSessionRef.current === sendSession) {
+              setMessages(current => current.map(item => item.id === localId ? { ...item, pending_file_upload: uploaded } : item));
+            }
+            if (isImage && currentLoadSessionRef.current === sendSession) {
+              setAttachmentUrls(
+                current => ({
+                  ...current,
+                  [uploaded.path]:
+                    savedFile.uri,
+                })
+              );
+            }
+
+            const table =
+              mode === 'direct'
+                ? 'buklod_connect_direct_messages'
+                : 'buklod_connect_scope_messages';
+
+            const payload: any = {
+              sender_id:
+                profileId,
+              body:
+                savedText,
+              attachment_path:
+                uploaded.path,
+              attachment_name:
+                uploaded.name,
+              attachment_mime:
+                uploaded.mimeType,
+              attachment_size:
+                uploaded.size,
+            };
+
+            if (
+              mode === 'direct'
+            ) {
+              payload.thread_id =
+                effectiveContainerId;
+            }
+            else {
+              payload.scope_id =
+                effectiveContainerId;
+            }
+
+            const result =
+              await (
+                supabase as any
+              )
+                .from(table)
+                .insert(payload);
+
+            if (result.error) {
+              throw result.error;
+            }
+
+            if (currentLoadSessionRef.current !== sendSession) return;
+            setMessages(
+              current =>
+                current.map(
+                  item =>
+                    item.id ===
+                    localId
+                      ? {
+                          ...item,
+                          attachment_path:
+                            uploaded.path,
+                          attachment_name:
+                            uploaded.name,
+                          attachment_mime:
+                            uploaded.mimeType,
+                          attachment_size:
+                            uploaded.size,
+                          delivery_state:
+                            'sent',
+                          pending_file: null,
+                          pending_file_upload: null,
+                          pending_album: null,
+                        }
+                      : item
+                )
+            );
+            if (profileId) notifyConnectInboxChanged(profileId);
+            void playBuklodCue('message_sent');
+          }
+          catch (e: any) {
+            if (currentLoadSessionRef.current !== sendSession) return;
+            markLocalMessageFailed(
+              localId
+            );
+
+            Alert.alert(
+              'Send Message',
+              e?.message ||
+                String(e)
+            );
+          }
+          finally {
+            if (currentLoadSessionRef.current === sendSession) sendInFlightRef.current = false;
+          }
+        })();
+
+  };
+
+  const retryFailedMessage = (item: Message) => {
+    if (item.delivery_state !== 'not_sent' || !profileId || !effectiveContainerId || retriedMessageIdsRef.current.has(item.id)) return;
+    if (!online) {
+      Alert.alert('Offline', 'Reconnect to retry this message.');
+      return;
+    }
+    const caption = parseConnectAlbumBody(item.body).caption.trim();
+    if (item.pending_file && sendInFlightRef.current) return;
+    if (!item.pending_file && !item.pending_album?.length && item.attachment_name) {
+      Alert.alert('Attachment unavailable', 'Select the original file again to resend it. The failed message has been kept.');
+      return;
+    }
+    if (!item.pending_file && !item.pending_album?.length && !caption) return;
+    // Synchronous claim prevents a double tap from enqueuing the same failed row twice.
+    retriedMessageIdsRef.current.add(item.id);
+    if (retriedMessageIdsRef.current.size > 500) {
+      const oldest = retriedMessageIdsRef.current.values().next().value;
+      if (oldest) retriedMessageIdsRef.current.delete(oldest);
+    }
+    setMessages(current => current.filter(row => row.id !== item.id));
+    if (item.pending_file) {
+      sendInFlightRef.current = true;
+      sendFile(item.pending_file, item.body, item.pending_file_upload);
+      return;
+    }
+    if (item.pending_album?.length) {
+      sendAlbum(item.pending_album, caption, null);
+      return;
+    }
+    sendCapturedText(caption, null);
+  };
 
   const send =
     () => {
@@ -3773,187 +3950,12 @@ const [
       }
 
       if (currentFile) {
-        const savedFile =
-          currentFile;
-        const savedText =
-          activeReply?.id
-            ? buildConnectReplyBody(
-                activeReply.id,
-                text
-              )
-            : text;
-        const localId =
-          makeLocalMessageId();
-        const isImage =
-          savedFile.mimeType
-            .toLowerCase()
-            .startsWith(
-              'image/'
-            );
-
+        const savedText = activeReply?.id ? buildConnectReplyBody(activeReply.id, text) : text;
         draftRef.current = '';
         fileRef.current = null;
         setDraft('');
         setFile(null);
-
-        if (isImage) {
-          setAttachmentUrls(
-            current => ({
-              ...current,
-              [savedFile.uri]:
-                savedFile.uri,
-            })
-          );
-        }
-
-        setMessages(
-          current => [
-            ...current,
-            {
-              id: localId,
-              sender_id:
-                profileId,
-              body: savedText,
-              attachment_path:
-                savedFile.uri,
-              attachment_name:
-                savedFile.name,
-              attachment_mime:
-                savedFile.mimeType,
-              attachment_size:
-                savedFile.size,
-              created_at:
-                new Date()
-                  .toISOString(),
-              delivery_state:
-                'pending',
-              pending_album:
-                isImage
-                  ? [
-                      {
-                        ...savedFile,
-                        id: localId,
-                      },
-                    ]
-                  : null,
-            },
-          ]
-        );
-
-        followOwnSendRef.current = true;
-        requestAnimationFrame(() => {
-          listRef.current?.scrollToEnd({
-            animated: false,
-          });
-        });
-
-        void (async () => {
-          try {
-            const uploaded =
-              await uploadConnectFile(
-                {
-                  mode,
-                  containerId:
-                    effectiveContainerId,
-                  file:
-                    savedFile,
-                }
-              );
-
-            if (isImage) {
-              setAttachmentUrls(
-                current => ({
-                  ...current,
-                  [uploaded.path]:
-                    savedFile.uri,
-                })
-              );
-            }
-
-            const table =
-              mode === 'direct'
-                ? 'buklod_connect_direct_messages'
-                : 'buklod_connect_scope_messages';
-
-            const payload: any = {
-              sender_id:
-                profileId,
-              body:
-                savedText,
-              attachment_path:
-                uploaded.path,
-              attachment_name:
-                uploaded.name,
-              attachment_mime:
-                uploaded.mimeType,
-              attachment_size:
-                uploaded.size,
-            };
-
-            if (
-              mode === 'direct'
-            ) {
-              payload.thread_id =
-                effectiveContainerId;
-            }
-            else {
-              payload.scope_id =
-                effectiveContainerId;
-            }
-
-            const result =
-              await (
-                supabase as any
-              )
-                .from(table)
-                .insert(payload);
-
-            if (result.error) {
-              throw result.error;
-            }
-
-            setMessages(
-              current =>
-                current.map(
-                  item =>
-                    item.id ===
-                    localId
-                      ? {
-                          ...item,
-                          attachment_path:
-                            uploaded.path,
-                          attachment_name:
-                            uploaded.name,
-                          attachment_mime:
-                            uploaded.mimeType,
-                          attachment_size:
-                            uploaded.size,
-                          delivery_state:
-                            'sent',
-                        }
-                      : item
-                )
-            );
-            if (profileId) notifyConnectInboxChanged(profileId);
-            void playBuklodCue('message_sent');
-          }
-          catch (e: any) {
-            markLocalMessageFailed(
-              localId
-            );
-
-            Alert.alert(
-              'Send Message',
-              e?.message ||
-                String(e)
-            );
-          }
-          finally {
-            sendInFlightRef.current =
-              false;
-          }
-        })();
-
+        sendFile(currentFile, savedText);
         return;
       }
 

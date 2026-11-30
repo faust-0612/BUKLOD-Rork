@@ -13,13 +13,13 @@ test('Profile and new lightweight Home use one first-view NativeAd opportunity i
   assert.match(home,/focused && foreground/);
 });
 
-test('Connect advertising remains in inbox header, outside active message threads and search',()=>{
+test('Connect advertising remains in inbox rows, outside active message threads and search',()=>{
   const inbox=read('src/app/(tabs)/messages.tsx');
   assert.match(inbox,/placement="messages"/);
-  assert.match(inbox,/connect_personal_first_view/);
-  assert.match(inbox,/connect_community_first_view/);
+  assert.match(inbox,/buildConnectInboxAdRows/);
+  assert.match(inbox,/maxHeight=\{50\}/);
   assert.doesNotMatch(inbox,/BuklodNativeSponsoredCard/);
-  assert.match(inbox,/!isSearching \? \(\s*<BuklodFirstViewAd/);
+  assert.match(inbox,/enabled: !isSearching && !query.trim\(\) && tab !== 'requests'/);
   assert.doesNotMatch(read('src/app/connect/personal/[threadId].tsx'),/BuklodCommunityInlineAd/);
 });
 

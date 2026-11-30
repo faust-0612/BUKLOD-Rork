@@ -7,7 +7,7 @@ test('Personal, Cluster, Org and Requests share one mounted Connect FlatList', (
   const inbox = read('src/app/(tabs)/messages.tsx');
   assert.equal((inbox.match(/<FlatList\b/g) || []).length, 1);
   assert.match(inbox, /ListHeaderComponent=\{renderHiblaHeader\(tab === 'community'\)\}/);
-  assert.match(inbox, /data=\{tab === 'community' \? filteredRooms : personalListData\}/);
+  assert.match(inbox, /data=\{inboxRows\}/);
   assert.match(inbox, /removeClippedSubviews=\{false\}/);
   assert.match(inbox, /<ConnectInboxTabs/);
   assert.match(inbox, /onCommunityFilterChange=\{setCommunityFilter\}/);
@@ -18,11 +18,9 @@ test('Personal, Cluster, Org and Requests share one mounted Connect FlatList', (
 test('Connect keeps both types of authentic ad opportunity without adding request loops', () => {
   const inbox = read('src/app/(tabs)/messages.tsx');
   assert.match(inbox, /placement="messages"/);
-  assert.match(inbox, /connect_personal_first_view/);
-  assert.match(inbox, /connect_community_first_view/);
-  assert.match(inbox, /connect-personal-native-media/);
-  assert.match(inbox, /connect-community-native-media/);
-  assert.match(inbox, /connect-scope-native-media:/);
+  assert.match(inbox, /buildConnectInboxAdRows/);
+  assert.match(inbox, /isConnectInboxAdRow/);
+  assert.match(inbox, /maxHeight=\{50\}/);
   const banners = read('src/components/BuklodAdMobBanner.tsx');
   assert.match(banners, /reserveBuklodPassiveAdRequest/);
   assert.match(banners, /if \(noFill && online\)/);

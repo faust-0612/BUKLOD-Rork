@@ -87,8 +87,8 @@ import {
   ConnectThemeSelectorButton,
 } from '@/components/connect/ConnectThemeSelector';
 import { ConnectPressable } from '@/components/connect/ConnectPressable';
-import BuklodFirstViewAd from '@/components/BuklodFirstViewAd';
-import BuklodNativeSponsoredCard from '@/components/BuklodNativeSponsoredCard';
+import BuklodAdMobBanner from '@/components/BuklodAdMobBanner';
+import { buildConnectInboxAdRows, isConnectInboxAdRow } from '@/lib/connectInboxAdCadence';
 import {
   ConnectThreadBackground,
 } from '@/components/connect/ConnectThreadBackground';
@@ -1193,10 +1193,22 @@ function ConnectScreenInner({
     }
   };
 
+  // One navigation activation per rapid tap sequence; desktop docking remains supported.
+  const lastInboxOpenRef = useRef<{ key: string; at: number } | null>(null);
+  useFocusEffect(useCallback(() => { lastInboxOpenRef.current = null; }, []));
+  const claimInboxOpen = (key: string) => {
+    const last = lastInboxOpenRef.current;
+    const now = Date.now();
+    if (last && now - last.at < 650 && (Platform.OS !== 'web' || last.key === key)) return false;
+    lastInboxOpenRef.current = { key, at: now };
+    return true;
+  };
+
   const openPerson = (
     userId: string,
     fullName?: string
   ) => {
+    if (!userId || !claimInboxOpen(`person:${userId}`)) return;
     setQuery('');
     setPeople([]);
 
@@ -1237,6 +1249,7 @@ function ConnectScreenInner({
     threadId: string,
     item?: PersonalThread
   ) => {
+    if (!threadId || !claimInboxOpen(`direct:${threadId}`)) return;
     if (tryOpenBuklodDesktopDock({
       kind: 'direct', threadId,
       otherUserName: item?.other_user_name ?? '',
@@ -1257,6 +1270,7 @@ function ConnectScreenInner({
     scopeId: string,
     item?: CommunityRoom
   ) => {
+    if (!scopeId || !claimInboxOpen(`community:${scopeId}`)) return;
     if (tryOpenBuklodDesktopDock({
       kind: 'community', scopeId,
       scopeName: item?.scope_name ?? '',
@@ -1300,6 +1314,11 @@ function ConnectScreenInner({
           : people.filter(person => !personal.some(thread => thread.other_user_id === person.user_id))),
       ]
     : currentThreads;
+
+  const inboxRows = useMemo(() => buildConnectInboxAdRows<CommunityRoom | PersonalThread | Person>(
+    tab === 'community' ? filteredRooms : personalListData,
+    { enabled: !isSearching && !query.trim() && tab !== 'requests', namespace: tab === 'community' ? `community_${communityFilter}` : 'personal' },
+  ), [tab, filteredRooms, personalListData, isSearching, query, communityFilter]);
 
   const { cluster: clusterUnread, org: orgUnread } =
     communityUnreadTabCounts(rooms);
@@ -1346,13 +1365,6 @@ function ConnectScreenInner({
           />
         </>
       )}
-      {!isSearching ? (
-        <BuklodFirstViewAd
-          placement="messages"
-          placementId={community ? 'connect_community_first_view' : 'connect_personal_first_view'}
-        />
-      ) : null}
-
       {community && !forcedScopeId && (
         <ConnectCommunityFilters active={communityFilter} onChange={setCommunityFilter} />
       )}
@@ -1382,9 +1394,10 @@ function ConnectScreenInner({
           onScroll={event => reportBuklodDashboardScroll('connect', event.nativeEvent.contentOffset.y)}
           scrollEventThrottle={64}
           ListHeaderComponent={renderHiblaHeader(tab === 'community')}
-          data={tab === 'community' ? filteredRooms : personalListData}
-          keyExtractor={(item: any) =>
-            String(tab === 'community' ? item.scope_id : (item.thread_id ?? item.user_id))
+          data={inboxRows}
+          keyExtractor={(item: any) => isConnectInboxAdRow(item)
+            ? item.id
+            : String(tab === 'community' ? item.scope_id : (item.thread_id ?? item.user_id))
           }
           initialNumToRender={FLATLIST_TUNING.inbox.initialNumToRender}
           maxToRenderPerBatch={FLATLIST_TUNING.inbox.maxToRenderPerBatch}
@@ -1420,6 +1433,12 @@ function ConnectScreenInner({
             </View>
           )}
           renderItem={({ item, index }: any) => {
+            if (isConnectInboxAdRow(item)) {
+              // Separate, non-navigable row; the SDK owns the creative and click target.
+              return <View style={{ paddingVertical: 2 }}>
+                <BuklodAdMobBanner placement="messages" placementId={item.id} format="inline" maxHeight={50} requireViewport showLabel />
+              </View>;
+            }
             if (tab === 'community') {
               return (
                 <>
@@ -1435,9 +1454,6 @@ function ConnectScreenInner({
                     onPressRow={() => openCommunityRoom(item.scope_id, item)}
                   />
                 </BuklodFocusVisibleRow>
-                {index === 3 && !isSearching ? (
-                  <BuklodNativeSponsoredCard surface="connect" slotId="connect_community_inline_4" prefetch />
-                ) : null}
                 </>
               );
             }
@@ -1459,9 +1475,6 @@ function ConnectScreenInner({
                     : openPersonalThread(item.thread_id, item)}
                 />
               </BuklodFocusVisibleRow>
-              {index === 3 && !isSearching ? (
-                <BuklodNativeSponsoredCard surface="connect" slotId="connect_personal_inline_4" prefetch />
-              ) : null}
               </>
             );
           }}
