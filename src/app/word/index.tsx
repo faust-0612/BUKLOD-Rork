@@ -60,6 +60,12 @@ function startOfCurrentWeek() {
   return new Date(phDate.getTime() - 8 * 60 * 60 * 1000);
 }
 
+function visibleWordIds(items: WordItem[]) {
+  const today = toLocalDateKey(new Date());
+  const featured = selectCurrentWeekWord(items, toLocalDateKey(startOfCurrentWeek()), today);
+  return [...(featured ? [featured] : []), ...selectPreviousWords(items, featured, today, 12)].map(item => item.id);
+}
+
 function humanDate(
   value:
     | string
@@ -138,7 +144,7 @@ export default function WordScreen() {
       Date.now() - cached.storedAt < (saved.some(item => item.publish_date === toLocalDateKey(new Date())) ? 6 * 60 * 60 * 1000 : 60 * 1000) &&
       toLocalDateKey(new Date(cached.storedAt)) === toLocalDateKey(new Date())
     ) {
-      void warmPublishedWordsOffline(accountId, saved.map(item => item.id))
+      void warmPublishedWordsOffline(accountId, visibleWordIds(saved))
         .catch(() => undefined);
       setLoading(false);
       return;
@@ -162,7 +168,7 @@ export default function WordScreen() {
       }).catch(() => undefined);
       // Save complete published Word content (current week and recent archive)
       // for later offline use, with at most two requests in flight.
-      void warmPublishedWordsOffline(accountId, next.map(item => item.id))
+      void warmPublishedWordsOffline(accountId, visibleWordIds(next))
         .catch(() => undefined);
     } catch {
       if (current()) setLoadError(saved.length
