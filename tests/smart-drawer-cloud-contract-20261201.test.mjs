@@ -39,3 +39,11 @@ test('encrypted cloud backup reads owner-scoped attachments, not stale local URI
  assert.match(settings,/window\.confirm/);
  assert.doesNotMatch(backup,/requireMobile\(/);
 });
+
+test('database enforces immutable identities, monotonic revisions and permanent tombstones',()=>{
+ assert.match(sql,/NEW.revision<>OLD.revision\+1/);
+ assert.match(sql,/OLD.item is null/);
+ assert.match(sql,/NEW.id is distinct from OLD.id/);
+ assert.match(sql,/NEW.item is null and OLD.item->>'status'<>'RECENTLY_REMOVED'/);
+ assert.match(sql,/security invoker set search_path = ''/);
+});

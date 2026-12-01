@@ -104,6 +104,7 @@ run_check dec01-organization-drawer node --experimental-strip-types --test \
  tests/scope-attendance-follow-up.test.mjs \
  tests/action-tracker-source-20261201.test.cjs \
  tests/smart-drawer-cloud-contract-20261201.test.mjs
+run_check drawer-postgres-fixture bash scripts/local-genesis-drawer-isolated-qa.sh "$actual"
 run_check typescript env NODE_OPTIONS=--max-old-space-size=4096 node_modules/.bin/tsc --noEmit
 if [ "${#failures[@]}" -ne 0 ]; then printf 'GENESIS_CUMULATIVE_QA_FAILED %s\n' "${failures[@]}" >&2; exit 1; fi
 echo 'GENESIS_CUMULATIVE_SOURCE_QA_PASS (NOT production or staging release approval)'
