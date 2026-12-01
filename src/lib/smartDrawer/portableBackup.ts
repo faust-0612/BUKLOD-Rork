@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
 import { persistSmartDrawerAsset, deleteSmartDrawerAsset } from './assets';
-import { getSmartDrawerBackupSnapshot, hasSmartDrawerRecord, readSmartDrawerBackupAsset } from './localStore';
+import { assertSmartDrawerBackupAccount, getSmartDrawerBackupSnapshot, hasSmartDrawerRecord, readSmartDrawerBackupAsset } from './localStore';
 import { commitSmartDrawerItem } from './service';
 import type { SmartDrawerItem, SmartDrawerAsset } from './types';
 
@@ -161,12 +161,14 @@ export async function buildEncryptedSmartDrawerBackup(userId: string, recoveryKe
   const envelope: Envelope = { format: FORMAT, sha256, payload };
   const encrypted = await encryptBackup(envelope, recoveryKey);
   if (encrypted.length > MAX_ENCRYPTED_BYTES) throw new Error('Encrypted backup exceeds 28 MB. Nothing was shared.');
+  await assertSmartDrawerBackupAccount(userId);
   return { count: items.length, encrypted };
 }
 
 /** Existing manual export remains available on all mobile clients. */
 export async function shareSmartDrawerBackup(userId: string, recoveryKey: string) {
   const { count, encrypted } = await buildEncryptedSmartDrawerBackup(userId, recoveryKey);
+  await assertSmartDrawerBackupAccount(userId);
   if (Platform.OS === 'web') {
     const url = URL.createObjectURL(new Blob([encrypted],{type:'application/octet-stream'}));
     const link = document.createElement('a');
@@ -232,10 +234,11 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
     Crypto.CryptoDigestAlgorithm.SHA256, JSON.stringify(envelope.payload),
   );
   if (checksum !== envelope.sha256) throw new Error('Backup integrity check failed. No notes were restored.');
+  await assertSmartDrawerBackupAccount(userId);
   let restored = 0, skipped = 0;
   for (const row of envelope.payload.items) {
-    // Namespace restored IDs by the authenticated BUKLOD account to prevent
-    // an archive ID from replacing a separate account's SQLite primary key.
+    // Recognize historical hashed restore IDs. Cloud primary keys are now account-scoped;
+    // insert using the original ID so concurrent restore and tombstones share one identity.
     const localId = await Crypto.digestStringAsync(
       Crypto.CryptoDigestAlgorithm.SHA256,
       'buklod-drawer-restore-v1|' + userId + '|' + row.note.id,
@@ -267,7 +270,7 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
         }
       }
       await commitSmartDrawerItem(userId, {
-        ...row.note, id: localId, revision: 0, assets, reminderIds: [], syncState: 'LOCAL_ONLY',
+        ...row.note, id: row.note.id, revision: 0, assets, reminderIds: [], syncState: 'LOCAL_ONLY',
       });
       restored++;
     } catch (error) {

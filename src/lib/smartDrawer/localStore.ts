@@ -147,6 +147,7 @@ export async function getSmartDrawerBackupSnapshot(uid:string):Promise<SmartDraw
  await assertAccount(uid);
  return rows.map(fromRow).filter((x):x is SmartDrawerItem=>x!==null);
 }
+export const assertSmartDrawerBackupAccount = assertAccount;
 /** Includes deletion tombstones, so an old archive cannot resurrect removed records. */
 export async function hasSmartDrawerRecord(uid:string,id:string):Promise<boolean>{
  await migrate(uid);

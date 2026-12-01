@@ -32,7 +32,8 @@ test('encrypted cloud backup reads owner-scoped attachments, not stale local URI
  assert.match(cloud,/FileSystem\.deleteAsync\(temp/);
  assert.match(backup,/readSmartDrawerBackupAsset\(userId,item.id,asset\)/);
  assert.match(backup,/hasSmartDrawerRecord\(userId, row.note.id\)/);
- assert.match(backup,/revision: 0/);
+ assert.match(backup,/id: row.note.id, revision: 0/);
+ assert.match(backup,/await assertSmartDrawerBackupAccount\(userId\)/);
  assert.match(backup,/URL\.createObjectURL/);
  assert.match(backup,/await file\.text\(\)/);
  assert.match(settings,/window\.confirm/);
