@@ -131,6 +131,9 @@ export function resolveBuklodNotificationTarget(
     }
   }
 
+  // Fixed route; no externally supplied URL or workspace trust.
+  if(normalizedKind==='follow_up_action_tracker')return {path:'/scope/action-tracker?scopeId=mine'};
+
   // A verified Connect message must never inherit a stale BSOC/support route.
   if (['direct_message','connect_message','scope_message','community_message','cluster_message','ptt_message'].includes(normalizedKind)) {
     const target = buklodNotificationTarget(normalizedKind, {

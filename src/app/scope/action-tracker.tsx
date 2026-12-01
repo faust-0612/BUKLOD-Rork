@@ -6,10 +6,11 @@ import { Card, SectionTitle, shared } from '@/components/UI';
 import { shareCsv } from '@/lib/reports/export';
 import { useAuth } from '@/providers/AuthProvider';
 
-type Task = { id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string };
+type Task = { id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string; reminder_enabled:boolean };
 type Scope = { id:string; name:string; type:string; parent_scope_id:string|null; open:number; overdue:number; review:number; completed:number };
 type Dashboard = { admin:boolean; total:number; tasks:Task[]; scopes:Scope[] };
 type Member = { user_id:string; full_name:string };
+type Overview = {scope_id:string;scope_name:string;scope_type:string;faith:Record<string,unknown>;report:Record<string,unknown>;attendance:Record<string,unknown>};
 type Event = { action:string; note:string; created_at:string; actor_id:string; version:number };
 const filters = ['all','open','overdue','review','completed','closed'] as const;
 type Filter = typeof filters[number];
@@ -32,7 +33,14 @@ export default function ActionTracker(){
  const {user}=useAuth();
  const [filter,setFilter]=useState<Filter>('open');
  const [offset,setOffset]=useState(0);
- const [dashboard,setDashboard]=useState<Dashboard|null>(null);
+ const [dashboardResult,setDashboardResult]=useState<{key:string;data:Dashboard}|null>(null);
+ const sessionKey=(user?.id||'')+':'+scopeId;
+ const dashboard=dashboardResult?.key===sessionKey?dashboardResult.data:null;
+ const [overviewResult,setOverviewResult]=useState<{key:string;rows:Overview[]}|null>(null);
+ const [overviewError,setOverviewError]=useState('');
+ const [overviewBusy,setOverviewBusy]=useState(false);
+ const historyTicket=useRef(0);
+ const scopeKeyRef=useRef(sessionKey);scopeKeyRef.current=sessionKey;
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
@@ -54,12 +62,12 @@ export default function ActionTracker(){
  const [historyError,setHistoryError]=useState('');
  const load=useCallback(async()=>{
   const ticket=++generation.current;
-  setLoading(true);setError('');setDashboard(null);setTask(null);setHistory([]);setNote('');
+  setLoading(true);setError('');setDashboardResult(null);setTask(null);setHistory([]);setNote('');historyTicket.current++;
   if(!scopeId||!user?.id){setError('Open an authorized workspace first.');setLoading(false);return;}
-  try{const data=await rpc<Dashboard>('buklod_action_dashboard_v1',{p_scope:scopeId,p_offset:offset,p_status:filter});if(ticket===generation.current)setDashboard(data);}
+  try{const data=await (scopeId==='mine'?rpc<Dashboard>('buklod_action_my_tasks_v1',{p_offset:offset,p_status:filter}):rpc<Dashboard>('buklod_action_dashboard_v1',{p_scope:scopeId,p_offset:offset,p_status:filter}));if(ticket===generation.current)setDashboardResult({key:sessionKey,data});}
   catch(e){if(ticket===generation.current)setError(message(e));}
   finally{if(ticket===generation.current)setLoading(false);}
- },[scopeId,user?.id,offset,filter]);
+ },[scopeId,user?.id,offset,filter,sessionKey]);
  useFocusEffect(useCallback(()=>{void load();return()=>{generation.current++;};},[load]));
  useEffect(()=>{setTarget(scopeId);setSelected([]);setMembers([]);setPreview(false);setTitle('');setDeliverable('');setSource('');setDue('');setQuery('');},[scopeId,user?.id]);
  useEffect(()=>{
@@ -74,9 +82,10 @@ export default function ActionTracker(){
   finally{lock.current=false;setBusy(false);}
  };
  const openTask=async(t:Task)=>{
+  const ticket=++historyTicket.current;const key=sessionKey;
   setTask(t);setNote('');setHistory([]);setHistoryError('');
-  try{const h=await rpc<Event[]>('buklod_action_history_v1',{p_task:t.id});setTask(old=>{if(old?.id===t.id)setHistory(h);return old;});}
-  catch(e){setHistoryError(message(e));}
+  try{const h=await rpc<Event[]>('buklod_action_history_v1',{p_task:t.id});if(ticket===historyTicket.current&&scopeKeyRef.current===key)setHistory(h);}
+  catch(e){if(ticket===historyTicket.current&&scopeKeyRef.current===key)setHistoryError(message(e));}
  };
  const transition=(action:string)=>{if(!task)return;const current=task;void mutate(()=>rpc<void>('buklod_action_transition_v1',{p_task:current.id,p_version:current.version,p_action:action,p_note:note}));};
  const assign=()=>void mutate(async()=>{
@@ -85,9 +94,14 @@ export default function ActionTracker(){
   setPreview(false);setSelected([]);setTitle('');setDeliverable('');setSource('');setDue('');
  });
  const exportPage=()=>void mutate(async()=>{
-  const fresh=await rpc<Dashboard>('buklod_action_dashboard_v1',{p_scope:scopeId,p_offset:offset,p_status:filter});
+  const fresh=await (scopeId==='mine'?rpc<Dashboard>('buklod_action_my_tasks_v1',{p_offset:offset,p_status:filter}):rpc<Dashboard>('buklod_action_dashboard_v1',{p_scope:scopeId,p_offset:offset,p_status:filter}));
+  if(scopeKeyRef.current!==sessionKey)throw new Error('Workspace changed; reopen export.');
   await shareCsv('buklod-action-page-'+(offset/100+1)+'.csv',fresh.tasks.map(t=>({scope:csvSafe(t.scope_name),assignee:csvSafe(t.assignee_name),title:csvSafe(t.title),deliverable:csvSafe(t.deliverable),source:csvSafe(t.source_ref),deadline:t.due_date,status:t.status,updated_at:t.updated_at})));
  });
+ const loadOverview=async()=>{const key=sessionKey;setOverviewBusy(true);setOverviewError('');setOverviewResult(null);try{const fmt=(d:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).filter(p=>['year','month','day'].includes(p.type)).sort((a,b)=>['year','month','day'].indexOf(a.type)-['year','month','day'].indexOf(b.type)).map(p=>p.value).join('-');const today=new Date();const from=new Date(today.getTime()-29*86400000);const rows=await rpc<Overview[]>('buklod_action_report_overview_v1',{p_scope:scopeId,p_from:fmt(from),p_to:fmt(today)});if(scopeKeyRef.current===key)setOverviewResult({key,rows});}catch(e){if(scopeKeyRef.current===key)setOverviewError(message(e));}finally{setOverviewBusy(false);}};
+ const sendOverdue=()=>Alert.alert('Private overdue follow-up','Send a single reminder today to each eligible recipient with overdue manual tasks in this workspace tree? Faith/attendance/report-dependent tasks are not auto-classified.',[{text:'Cancel',style:'cancel'},{text:'Send now',onPress:()=>void mutate(async()=>{const r=await rpc<{queued:number}>('buklod_action_send_overdue_v1',{p_scope:scopeId});Alert.alert('Queued',String(r.queued)+' private notifications queued.');})}]);
+ const setReminder=(t:Task)=>void mutate(()=>rpc<void>('buklod_action_reminder_setting_v1',{p_task:t.id,p_version:t.version,p_enabled:!t.reminder_enabled}));
+ const summary=(r:Record<string,unknown>,keys:string[])=>r.status==='available'?keys.map(k=>k.replace(/_/g,' ')+': '+String(r[k]??'unknown')).join(' · '):String(r.status??'unavailable');
  return <ScrollView style={shared.screen} contentContainerStyle={shared.content} keyboardShouldPersistTaps="handled">
   <Action label="Back" onPress={()=>router.back()}/>
   <Text style={shared.h1}>Utos sa BUKLOD · Action Tracker</Text>
@@ -96,7 +110,8 @@ export default function ActionTracker(){
   {!!error?<Card><Text style={shared.body}>{error}</Text><Action label="Retry" onPress={()=>void load()}/></Card>:null}
   {dashboard?<><SectionTitle>{dashboard.admin?'WORKSPACE REPORTS':'MGA DAPAT KONG TAPUSIN'}</SectionTitle>
    {dashboard.scopes.map(s=><Card key={s.id}><Text style={shared.h2}>{s.name}</Text><Text style={shared.muted}>{s.type==='ORGANIZATION'&&s.parent_scope_id?'Sub-organization':s.type} · Open {s.open} · Overdue {s.overdue} · Review {s.review} · Completed {s.completed}</Text>
-   {dashboard.admin?<View><Action label="Faith Monitoring report" onPress={()=>router.push({pathname:'/scope/faith-monitoring/report' as any,params:{scopeId:s.id}})}/><Action label="Attendance report" onPress={()=>router.push({pathname:'/scope/attendance/report' as any,params:{scopeId:s.id}})}/><Action label="Assign in this workspace" onPress={()=>{setTarget(s.id);setSelected([]);setPreview(false);}}/></View>:null}</Card>)}
+   {dashboard.admin?<View><Action label="Faith Monitoring report" onPress={()=>router.push({pathname:'/scope/faith-monitoring/report' as any,params:{scopeId:s.id}})}/><Action label="Attendance report" onPress={()=>router.push({pathname:'/scope/attendance/report' as any,params:{scopeId:s.id}})}/><Action label="BUKLOD Report" onPress={()=>router.push({pathname:'/reports' as any,params:{scopeId:s.id}})}/><Action label="Assign in this workspace" onPress={()=>{setTarget(s.id);setSelected([]);setPreview(false);}}/></View>:null}</Card>)}
+   {dashboard.admin?<Card><Text style={shared.h2}>Consolidated monitoring</Text><Action label="Upload MOM / AI instruction preview" onPress={()=>router.push({pathname:'/scope/action-intake' as any,params:{scopeId}})}/><Action label="Meeting memory and pending actions" onPress={()=>router.push({pathname:'/scope/action-memory' as any,params:{scopeId}})}/><Text style={shared.muted}>All authorized descendant workspaces. Attendance and report deadlines: last 30 days. Faith: current day. Unavailable data is never treated as zero.</Text><Action label={overviewBusy?'Loading reports…':'Load consolidated reports'} disabled={overviewBusy||busy} onPress={()=>void loadOverview()}/><Action label="Bulk remind overdue manual tasks" disabled={busy} onPress={sendOverdue}/>{!!overviewError?<Text style={shared.muted}>{overviewError}</Text>:null}{overviewResult?.key===sessionKey?overviewResult.rows.map(r=><View key={r.scope_id} style={{marginVertical:8}}><Text style={shared.h2}>{r.scope_name}</Text><Text style={shared.body}>Faith: {summary(r.faith,['active_members','reading_approved','devotion_approved'])}</Text><Text style={shared.body}>Attendance: {summary(r.attendance,['events','present','late','absent_recorded','excused','conflicts','verified','cluster_self_checkins'])}</Text><Text style={shared.body}>Reports: {summary(r.report,['assigned','submitted','overdue','open_report_actions'])}</Text></View>):null}</Card>:null}
    {dashboard.admin?<Card><Text style={shared.h2}>Direct instruction · Manual assignment</Text><Text style={shared.muted}>Workspace: {dashboard.scopes.find(s=>s.id===target)?.name||'Select workspace'} · {selected.length} selected</Text>
     {!preview?<><TextInput style={inputStyle} value={query} onChangeText={setQuery} placeholder="Search active members"/>{members.map(m=><Action key={m.user_id} label={(selected.some(x=>x.user_id===m.user_id)?'✓ ':'')+m.full_name} onPress={()=>setSelected(old=>old.some(x=>x.user_id===m.user_id)?old.filter(x=>x.user_id!==m.user_id):old.length<50?[...old,m]:old)}/>)}
     <TextInput style={inputStyle} value={title} onChangeText={setTitle} maxLength={160} placeholder="Task title"/>
@@ -118,6 +133,7 @@ export default function ActionTracker(){
     <Action label="May hadlang" disabled={busy||!note.trim()} onPress={()=>transition('block')}/><Action label="Submit accomplishment" disabled={busy||!note.trim()} onPress={()=>transition('submit')}/>
    </>:null}
    {dashboard.admin&&t.assignee_id!==user?.id&&t.status==='review'?<><Action label="Verify accomplishment" disabled={busy} onPress={()=>transition('verify')}/><Action label="Request revision" disabled={busy||!note.trim()} onPress={()=>transition('revise')}/></>:null}
+   {dashboard.admin&&['instruction','meeting'].includes(t.source_kind)&&!['completed','closed'].includes(t.status)?<Action label={t.reminder_enabled?'Disable daily reminders':'Enable daily reminder preference'} disabled={busy} onPress={()=>setReminder(t)}/>:null}
    {dashboard.admin&&!['completed','closed'].includes(t.status)?<Action label="Close with recorded reason" disabled={busy||!note.trim()} onPress={()=>transition('close')}/>:null}
    {!!historyError?<Text style={shared.muted}>{historyError}</Text>:null}
    {history.map(e=><Text key={e.version} style={shared.muted}>{e.action} · {new Date(e.created_at).toLocaleString()} {e.note}</Text>)}</>:null}</Card>)}

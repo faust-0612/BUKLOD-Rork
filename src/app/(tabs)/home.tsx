@@ -627,6 +627,7 @@ export default function HomeScreen() {
         fromOpacity={0.68}
         fromScale={0.95}
       >
+        <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:'mine'}})} style={{padding:10}}><Text style={{fontWeight:'700',color:'#0F766E'}}>Mga Dapat Kong Tapusin</Text></Pressable>
         <BuklodHomeScopeBulletins />
       </BuklodFocusScaleIn>
 
