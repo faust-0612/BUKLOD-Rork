@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { playBuklodGameFeedback } from '../runtime/BuklodGameFeedback';
+import { KingdomHoldButton } from '../kingdom/platform/KingdomHoldButton';
 import type { BuklodGameResult } from '../types';
 
 type FundKey = 'relief' | 'infrastructure' | 'learning' | 'mission' | 'reserve';
@@ -266,9 +267,9 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
                   <Text style={styles.fundPurpose}>{meta.purpose}</Text>
                 </View>
                 <View style={styles.controls}>
-                  <Pressable onPress={() => adjustFund(key, -STEP)} style={styles.stepButton}><Text style={styles.stepText}>−</Text></Pressable>
+                  <KingdomHoldButton onPress={() => adjustFund(key, -STEP)} style={styles.stepButton}><Text style={styles.stepText}>−</Text></KingdomHoldButton>
                   <Text style={styles.amount}>{allocation[key]}</Text>
-                  <Pressable onPress={() => adjustFund(key, STEP)} style={styles.stepButton}><Text style={styles.stepText}>+</Text></Pressable>
+                  <KingdomHoldButton onPress={() => adjustFund(key, STEP)} style={styles.stepButton}><Text style={styles.stepText}>+</Text></KingdomHoldButton>
                 </View>
               </View>
             );
@@ -301,8 +302,8 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
             <Text style={styles.responseAmount}>{responseSpend}</Text>
             <Text style={styles.responseRemaining}>{reserveAvailable} reserve remains</Text>
             <View style={styles.responseButtons}>
-              <Pressable onPress={() => adjustResponse(-STEP)} style={styles.responseStep}><Text style={styles.responseStepText}>−50</Text></Pressable>
-              <Pressable onPress={() => adjustResponse(STEP)} style={styles.responseStep}><Text style={styles.responseStepText}>+50</Text></Pressable>
+              <KingdomHoldButton onPress={() => adjustResponse(-STEP)} style={styles.responseStep}><Text style={styles.responseStepText}>−50</Text></KingdomHoldButton>
+              <KingdomHoldButton onPress={() => adjustResponse(STEP)} style={styles.responseStep}><Text style={styles.responseStepText}>+50</Text></KingdomHoldButton>
             </View>
           </View>
 

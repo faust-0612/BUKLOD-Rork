@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { playBuklodGameFeedback } from '../runtime/BuklodGameFeedback';
+import { KingdomHoldButton } from '../kingdom/platform/KingdomHoldButton';
 import type { BuklodGameResult } from '../types';
 
 type CropKey = 'rice' | 'vegetables' | 'fruit';
@@ -183,9 +184,9 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
         {(Object.keys(CROPS) as CropKey[]).map((key) => <View key={key} style={styles.cropRow}>
           <View style={[styles.cropMark, { backgroundColor: CROPS[key].accent }]} />
           <View style={styles.cropCopy}><Text style={styles.cropLabel}>{CROPS[key].label}</Text><Text style={styles.cropSub}>{CROPS[key].baseYield} base crates / field</Text></View>
-          <Pressable style={styles.step} onPress={() => adjustLand(key, -1)}><Text style={styles.stepText}>−</Text></Pressable>
+          <KingdomHoldButton style={styles.step} onPress={() => adjustLand(key, -1)}><Text style={styles.stepText}>−</Text></KingdomHoldButton>
           <Text style={styles.amount}>{land[key]}</Text>
-          <Pressable style={styles.step} onPress={() => adjustLand(key, 1)}><Text style={styles.stepText}>+</Text></Pressable>
+          <KingdomHoldButton style={styles.step} onPress={() => adjustLand(key, 1)}><Text style={styles.stepText}>+</Text></KingdomHoldButton>
         </View>)}
         <Text style={styles.summary}>{freeLand} field units remaining</Text>
         <Pressable style={styles.primary} onPress={lockPlan}><Text style={styles.primaryText}>PLANT THE SEASON</Text></Pressable>

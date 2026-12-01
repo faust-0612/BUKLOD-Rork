@@ -1,6 +1,7 @@
 import React,{useCallback,useRef,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
+import { KingdomHoldButton } from '../kingdom/platform/KingdomHoldButton';
 import type {BuklodGameResult} from '@/features/games/types';
 import {useBuklodGameLanguage} from '@/features/games/runtime/BuklodGameLanguage';
 import {playBuklodGameFeedback} from '@/features/games/runtime/BuklodGameFeedback';
@@ -102,8 +103,8 @@ export function TradeMasterGameV1({onFinish}:Props){
     <Text style={s.price}>{t('BUY','BILI')}: {tradePrice(level,run.day,good,'buy')}</Text>
     <Text style={s.price}>{t('SELL','BENTA')}: {tradePrice(level,run.day,good,'sell')}</Text>
     <View style={s.buttons}>
-     <Pressable accessibilityRole="button" accessibilityLabel={'Buy '+name+' 1'} onPress={()=>changeStock('buy',good,1)} style={s.buy}><Text style={s.buyText}>+1</Text></Pressable>
-     <Pressable accessibilityRole="button" accessibilityLabel={'Sell '+name+' 1'} onPress={()=>changeStock('sell',good,1)} style={s.sell}><Text style={s.sellText}>−1</Text></Pressable>
+     <KingdomHoldButton accessibilityRole="button" accessibilityLabel={'Buy '+name+' 1'} onPress={()=>changeStock('buy',good,1)} style={s.buy}><Text style={s.buyText}>+1</Text></KingdomHoldButton>
+     <KingdomHoldButton accessibilityRole="button" accessibilityLabel={'Sell '+name+' 1'} onPress={()=>changeStock('sell',good,1)} style={s.sell}><Text style={s.sellText}>−1</Text></KingdomHoldButton>
     </View>
    </View>;
   })}</View>

@@ -19,3 +19,18 @@ export function kingdomDropCell(x,y,rect,size,padding=7,gap=3){
   if(row>=size||col>=size||dx-col*(w+gap)>=w||dy-row*(h+gap)>=h)return null;
   return {row,col};
 }
+
+/** Sample a fast finger segment, preserving intermediate grid cells. */
+export function kingdomTraceCells(from,to,rect,size,padding=0,gap=0){
+ if(!from||!to||!rect||![from.x,from.y,to.x,to.y,rect.width,rect.height].every(Number.isFinite))return [];
+ const width=(rect.width-2*padding-(size-1)*gap)/size,height=(rect.height-2*padding-(size-1)*gap)/size;
+ if(width<=0||height<=0)return [];
+ const steps=Math.min(128,Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/Math.max(1,Math.min(width,height)/3))));
+ const result=[];
+ for(let i=0;i<=steps;i++){
+  const cell=kingdomDropCell(from.x+(to.x-from.x)*i/steps,from.y+(to.y-from.y)*i/steps,rect,size,padding,gap);
+  const last=result[result.length-1];
+  if(cell&&(!last||cell.row!==last.row||cell.col!==last.col))result.push(cell);
+ }
+ return result;
+}
