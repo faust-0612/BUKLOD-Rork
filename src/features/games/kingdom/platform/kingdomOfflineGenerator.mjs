@@ -50,7 +50,7 @@ function encounterQuestion(kind, level, seed, domain) {
     let heading=seed%4;
     const turns=[];
     for(let i=0;i<steps;i++){
-      const clockwise=(hash(seed+':turn:'+i)&1)===0;
+      const clockwise=((hash(seed+':turn:'+i)>>>13)&1)===0;
       turns.push(clockwise?'↪️ RIGHT':'↩️ LEFT');
       heading=(heading+(clockwise?1:3))%4;
     }
@@ -64,7 +64,7 @@ function encounterQuestion(kind, level, seed, domain) {
   }
   const icons=['🌲','💧','☀️','⛰️'];
   const period=2+Math.min(5,Math.floor(Math.log2(level)/2));
-  const symbols=Array.from({length:period},(_,i)=>icons[hash(seed+':symbol:'+i)%4]);
+  const symbols=Array.from({length:period},(_,i)=>icons[(hash(seed+':symbol:'+i)>>>13)%4]);
   if(symbols.every(s=>s===symbols[0]))symbols[period-1]=icons[(icons.indexOf(symbols[0])+1)%4];
   // Present two full cycles plus a variable prefix; infer a missing next symbol.
   const visible=period*2+(seed%period);
@@ -119,7 +119,7 @@ export function buildKingdomOfflineLevel(gameId,level,userId) {
     [`The ${domain} reserve needs ${a*4+b} units, with ${a} held back. Remaining requirement?`,3*a+b],
     [`For ${domain}, a sequence begins at ${b} and doubles twice. Final value?`,4*b],
     [`A ${domain} camp prepares ${a*2} portions and adds ${c*2} portions. Total portions?`,2*(a+c)],
-    [`A ${domain} bridge has ${a+c+b} planks. After replacing ${c} and removing ${b}, how many remain?`,a],
+    [`A ${domain} bridge has ${a+c+b} planks. After removing ${c} damaged planks and ${b} surplus planks, how many remain?`,a],
     [`The ${domain} leader assigns ${b+c} tasks to each of ${a} workers. Total tasks?`,a*(b+c)],
     [`A ${domain} journey has three sections: ${a} km, ${b} km and ${c} km. Total km?`,a+b+c],
     [`A ${domain} camp has ${a*b} supplies. Each of ${b} teams uses one supply. Supplies left?`,b*(a-1)],
@@ -139,6 +139,6 @@ export function buildKingdomOfflineLevel(gameId,level,userId) {
     encounterQuestion('compass',level,seed,domain),
     encounterQuestion('pattern',level,seed,domain),
     makeQuestion('Level '+level+', '+selectedPrompt,
-      selectedAnswer,level,(seed>>>14)&7,signature),
+      selectedAnswer,level,(seed>>>14)&7,advanced?{...signature,encounterTitle:'RESOURCE STRATEGY'}:signature),
   ];
 }

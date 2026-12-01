@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BuklodGameResult } from '@/features/games/types';
@@ -100,16 +100,34 @@ export function TrailMazeGameV1({ onFinish }: Props) {
       else { changePhase('levelClear'); void playBuklodGameFeedback('success'); }
     } else if (next.status === 'lost') finish('lost', totalRef.current);
   }, [finish, level, t]);
+  const travelRef = useRef(travel);
+  travelRef.current = travel;
+  const holdTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const held = useRef(false);
+  const stopHold = useCallback(() => {
+    if(holdTimer.current !== null) clearInterval(holdTimer.current);
+    holdTimer.current = null;
+  },[]);
+  useEffect(() => { if(phase !== 'playing') stopHold(); return stopHold; },[phase,stopHold]);
+  const swipeOffset = useRef({x:0,y:0,moved:false,multi:false});
   const swipePan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (_event, g) => phaseRef.current === 'playing' && kingdomSwipeDirection(g.dx, g.dy) !== null,
+    onPanResponderGrant: () => { swipeOffset.current={x:0,y:0,moved:false,multi:false}; },
+    onPanResponderMove: (_event,g) => {
+      const last=swipeOffset.current;
+      if(g.numberActiveTouches>1){last.multi=true;return;}
+      if(last.multi||phaseRef.current!=='playing')return;
+      const direction=kingdomSwipeDirection(g.dx-last.x,g.dy-last.y,32);
+      if(direction){last.x=g.dx;last.y=g.dy;last.moved=true;travelRef.current(direction);}
+    },
     onPanResponderRelease: (_event, g) => {
-      if (g.numberActiveTouches > 1) return;
+      if (swipeOffset.current.multi || swipeOffset.current.moved || g.numberActiveTouches > 1) return;
       const direction = kingdomSwipeDirection(g.dx, g.dy);
-      if (direction) travel(direction);
+      if (direction) travelRef.current(direction);
     },
     onPanResponderTerminationRequest: () => true,
-  }), [travel]);
+  }), []);
   const finished = phase === 'won' || phase === 'lost';
   return (
     <View style={s.shell}>
@@ -148,7 +166,7 @@ export function TrailMazeGameV1({ onFinish }: Props) {
             <Text style={s.stat}>{t('STEPS', 'HAKBANG')}: {run.moves}</Text>
             <Pressable accessibilityRole="button" onPress={() => changePhase('paused')} style={s.buttonSecondary}><Text style={s.buttonText}>{t('PAUSE', 'IHINTO')}</Text></Pressable>
           </View>
-          <Text style={s.body}>{t('Swipe the maze to move one step. Arrows remain available.', 'I-swipe ang maze para humakbang. Maaari ring gamitin ang arrows.')}</Text>
+          <Text style={s.body}>{t('Swipe or drag across the maze to walk. Hold an arrow for continuous movement.', 'I-swipe o i-drag ang maze para maglakad. I-hold ang arrow para tuloy-tuloy.')}</Text>
           <View {...swipePan.panHandlers} style={s.maze}>
             {run.board.grid.map((line, row) => (
               <View key={row} style={s.mazeRow}>{line.map((wall, col) => {
@@ -172,7 +190,16 @@ export function TrailMazeGameV1({ onFinish }: Props) {
             {dirs.map(({ direction, icon }) => <Pressable
               key={direction} accessibilityRole="button"
               accessibilityLabel={t('Move', 'Umandar') + ' ' + direction}
-              onPress={() => travel(direction)} style={s.arrow}>
+              onPressIn={() => { held.current=false; stopHold(); }}
+              onLongPress={() => {
+                held.current=true; travelRef.current(direction);
+                stopHold(); holdTimer.current=setInterval(() => {
+                  if(phaseRef.current !== 'playing'){stopHold();return;}
+                  travelRef.current(direction);
+                },180);
+              }}
+              onPressOut={stopHold}
+              onPress={() => { if(!held.current) travel(direction); held.current=false; }} style={s.arrow}>
               <MaterialCommunityIcons name={icon} size={24} color="#fff9e4" />
             </Pressable>)}
             <Pressable accessibilityRole="button" onPress={() => setMemo(value => !value)}

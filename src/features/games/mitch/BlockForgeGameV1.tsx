@@ -74,26 +74,30 @@ export function BlockForgeGameV1({ onFinish }: Props) {
     }
   }, [onFinish, paused, selected, t]);
 
+  const putRef = useRef(put);
+  putRef.current = put;
   const dragHandlers = useMemo(() => [0,1,2].map(slot => {
     let originGame: BlockState | null = null;
+    let multiTouch = false;
     return PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponderCapture: (_event,g) => !pausedRef.current && gameRef.current?.status === 'playing' && gameRef.current.hand[slot] != null && Math.hypot(g.dx,g.dy)>12,
-      onPanResponderGrant: () => { originGame=gameRef.current; setSelected(slot); },
+      onPanResponderGrant: () => { originGame=gameRef.current; multiTouch=false; setSelected(slot); },
+      onPanResponderMove: (_event,g) => { if(g.numberActiveTouches>1)multiTouch=true; },
       onPanResponderRelease: (_event,g) => {
         const original=originGame; originGame=null;
-        if(!original||g.numberActiveTouches>1)return;
+        if(!original||multiTouch||g.numberActiveTouches>1)return;
         const x=g.moveX,y=g.moveY;
         boardRef.current?.measure((_x,_y,width,height,pageX,pageY) => {
           if(!mounted.current||pausedRef.current||gameRef.current!==original)return;
           const cell=kingdomDropCell(x,y,{x:pageX,y:pageY,width,height},BLOCK_SIZE);
-          if(cell)put(cell.row,cell.col,slot);
+          if(cell)putRef.current(cell.row,cell.col,slot);
         });
       },
       onPanResponderTerminate: () => { originGame=null; },
       onPanResponderTerminationRequest: () => true,
     });
-  }),[put]);
+  }),[]);
   const activeId = game?.hand[selected];
   const selectedShape = activeId == null ? null : BLOCK_SHAPES[activeId];
   const isFinished = game?.status === 'won' || game?.status === 'lost';

@@ -30,8 +30,8 @@ test('offline difficulty and variety increase without breaking deterministic ret
 });
 test('gesture inputs use canonical game engines and seeded replay layouts',()=>{
  const read=p=>readFileSync(new URL('../src/features/games/'+p,import.meta.url),'utf8');
- assert.match(read('jawo/TrailMazeGameV1.tsx'),/if \(direction\) travel\(direction\)/);
- assert.match(read('mitch/BlockForgeGameV1.tsx'),/if\(cell\)put\(cell.row,cell.col,slot\)/);
+ assert.match(read('jawo/TrailMazeGameV1.tsx'),/travelRef\.current\(direction\)/);
+ assert.match(read('mitch/BlockForgeGameV1.tsx'),/if\(cell\)putRef\.current\(cell.row,cell.col,slot\)/);
  assert.match(read('jawo/trailMazeRules.ts'),/Math.imul\(variation/);
  assert.match(read('kingdom/platform/mergeRules.ts'),/Math.imul\(variation/);
 });
