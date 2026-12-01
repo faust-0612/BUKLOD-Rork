@@ -107,8 +107,11 @@ export default function ActionTracker(){
   if(confirmReminderKey!==sessionKey||!dashboard?.admin)return;
   setConfirmReminderKey(null);
   void mutate(async()=>{
-   const result=await rpc<{queued:number}>('buklod_action_send_overdue_v1',{p_scope:scopeId});
-   if(scopeKeyRef.current===sessionKey)setFeedback({key:sessionKey,text:result.queued+' private notifications queued.'});
+   const result=await rpc<{queued:number;failed?:number;more_pending?:boolean}>('buklod_action_send_overdue_v1',{p_scope:scopeId});
+   const feedback=result.queued+' private notifications queued.'
+    +(result.failed?' '+result.failed+' could not be queued; retry the eligible reminders.':'')
+    +(result.more_pending?' More members remain; run another batch after checking the result.':'');
+   if(scopeKeyRef.current===sessionKey)setFeedback({key:sessionKey,text:feedback});
   });
  };
  const setReminder=(t:Task)=>void mutate(()=>rpc<void>('buklod_action_reminder_setting_v1',{p_task:t.id,p_version:t.version,p_enabled:!t.reminder_enabled}));

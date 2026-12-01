@@ -91,4 +91,69 @@ begin
 
 end
 $test$;
+-- Reminder queue failure must not abort another recipient or reserve a false receipt.
+reset role;
+set local role authenticated;
+do $reminders$
+declare
+ org constant uuid:='00000000-0000-0000-0000-000000000001';
+ cluster constant uuid:='00000000-0000-0000-0000-000000000003';
+ admin constant uuid:='00000000-0000-0000-0000-000000000011';
+ member constant uuid:='00000000-0000-0000-0000-000000000012';
+ other_member constant uuid:='00000000-0000-0000-0000-000000000013';
+ result jsonb;
+ task_id uuid;
+ due date:=(now() at time zone 'Asia/Manila')::date-1;
+begin
+ perform set_config('request.jwt.claim.sub',admin::text,true);
+ perform public.buklod_action_assign_v1(cluster,array[member,other_member],'Reminder fixture','Submit action','instruction','Fixture 1',due);
+ perform public.buklod_action_assign_v1(cluster,array[member],'Faith evidence required','Review canonical evidence','faith','Fixture 2',due);
+ perform set_config('buklod.fixture_queue_mode','null',true);
+ result:=public.buklod_action_send_overdue_v1(org);
+ if result->>'queued' is distinct from '1' or result->>'failed' is distinct from '1' then
+  raise exception 'Null receipt must fail independently and not block next recipient';
+ end if;
+ perform set_config('buklod.fixture_queue_mode','error',true);
+ result:=public.buklod_action_send_overdue_v1(org);
+ if result->>'queued' is distinct from '0' or result->>'failed' is distinct from '1' then
+  raise exception 'Queue exception should remain retryable and must not duplicate successful recipient';
+ end if;
+ perform set_config('buklod.fixture_queue_mode','ok',true);
+ result:=public.buklod_action_send_overdue_v1(org);
+ if result->>'queued' is distinct from '1' or result->>'failed' is distinct from '0' then
+  raise exception 'Previously failed reminder must retry successfully';
+ end if;
+ result:=public.buklod_action_send_overdue_v1(org);
+ if result->>'queued' is distinct from '0' or result->>'failed' is distinct from '0' then
+  raise exception 'Repeated send should be idempotent for the Manila day';
+ end if;
+ select (q->>'id')::uuid into task_id
+ from jsonb_array_elements(public.buklod_action_dashboard_v1(org,0,'all')->'tasks') q
+ where q->>'title'='Faith evidence required';
+ begin
+  perform public.buklod_action_reminder_setting_v1(task_id,1,true);
+  raise exception 'External-evidence task auto reminder enabled';
+ exception when raise_exception then
+  if SQLERRM='External-evidence task auto reminder enabled' then raise; end if;
+ end;
+ perform set_config('request.jwt.claim.sub',member::text,true);
+ begin
+  perform public.buklod_action_send_overdue_v1(org);
+  raise exception 'Member invoked organization bulk reminder';
+ exception when insufficient_privilege then null;
+ end;
+end
+$reminders$;
+reset role;
+do $receipts$
+begin
+ if (select count(*) from private.buklod_action_reminder_dispatch_v1)<>2
+ or (select count(*) from public.action_tracker_fixture_notifications)<>2
+ or exists(select 1 from private.buklod_action_reminder_dispatch_v1 where notification_id is null)
+ then raise exception 'Expected exactly two valid receipts without duplicate notifications'; end if;
+ if has_function_privilege('authenticated','private.buklod_action_dispatch_daily_v1()','EXECUTE')
+ or has_function_privilege('anon','private.buklod_action_dispatch_daily_v1()','EXECUTE')
+ then raise exception 'Scheduled worker is callable by an app role'; end if;
+end
+$receipts$;
 rollback;

@@ -296,20 +296,35 @@ begin
  get diagnostics v_inserted=row_count;
  if v_inserted=0 then return false; end if;
  v_receipt:=public.buklod_queue_notification_once_v1(p_user,'BUKLOD · Pending action','May nakabinbing action. Buksan ang Mga Dapat Kong Tapusin. Maaari kang mag-submit o humingi ng tulong.','follow_up_action_tracker',jsonb_build_object('scope_id',null),'action-tracker:'||p_day::text);
+ -- A null receipt is not a delivered notification. Roll back the reservation
+ -- in the caller's per-recipient subtransaction and allow a later retry.
+ if v_receipt is null then raise exception 'Notification queue returned no receipt' using errcode='P0001'; end if;
  update private.buklod_action_reminder_dispatch_v1 set notification_id=v_receipt where recipient_id=p_user and local_day=p_day;
- return v_receipt is not null;
+ return true;
 end $$;
 create function public.buklod_action_send_overdue_v1(p_scope uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare v_day date:=(now() at time zone 'Asia/Manila')::date; r record; v_sent integer:=0;
+declare v_day date:=(now() at time zone 'Asia/Manila')::date; r record; v_sent integer:=0; v_failed integer:=0; v_examined integer:=0;
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
  for r in select distinct t.assignee_id from private.buklod_action_tasks_v1 t join private.buklod_action_descendants_v1(p_scope) d on d.id=t.scope_id
   where t.source_kind in ('instruction','meeting') and t.status in ('open','acknowledged','revision') and t.due_date<v_day
+   and private.buklod_action_member_v1(t.scope_id,t.assignee_id)
    and not exists(select 1 from private.buklod_action_reminder_dispatch_v1 x where x.recipient_id=t.assignee_id and x.local_day=v_day)
-  order by t.assignee_id limit 200
- loop if private.buklod_action_send_recipient_v1(r.assignee_id,v_day,p_scope) then v_sent:=v_sent+1; end if; end loop;
- return jsonb_build_object('queued',v_sent,'batch_limit',200);
+  order by t.assignee_id limit 201
+ loop
+  if v_examined=200 then
+   return jsonb_build_object('queued',v_sent,'failed',v_failed,'batch_limit',200,'more_pending',true);
+  end if;
+  v_examined:=v_examined+1;
+  begin
+   if private.buklod_action_send_recipient_v1(r.assignee_id,v_day,p_scope) then v_sent:=v_sent+1; end if;
+  exception when others then
+   v_failed:=v_failed+1;
+   raise warning 'Action Tracker recipient dispatch failed (SQLSTATE %)',SQLSTATE;
+  end;
+ end loop;
+ return jsonb_build_object('queued',v_sent,'failed',v_failed,'batch_limit',200,'more_pending',false);
 end $$;
 -- Private bounded scheduled worker. Register cron only after isolated DB QA,
 -- verified notification navigation and authorized release; never auto-activate
@@ -323,7 +338,14 @@ begin
    and private.buklod_action_member_v1(t.scope_id,t.assignee_id)
    and not exists(select 1 from private.buklod_action_reminder_dispatch_v1 x where x.recipient_id=t.assignee_id and x.local_day=v_day)
   order by t.assignee_id limit 200
- loop if private.buklod_action_send_recipient_v1(r.assignee_id,v_day,null) then v_sent:=v_sent+1; end if; end loop;
+ loop
+  begin
+   if private.buklod_action_send_recipient_v1(r.assignee_id,v_day,null) then v_sent:=v_sent+1; end if;
+  exception when others then
+   -- Isolate a failed recipient without committing a false daily receipt.
+   raise warning 'Action Tracker daily dispatch failed (SQLSTATE %)',SQLSTATE;
+  end;
+ end loop;
  return v_sent;
 end $$;
 revoke all on function private.buklod_action_send_recipient_v1(uuid,date,uuid),private.buklod_action_dispatch_daily_v1() from public,anon,authenticated;

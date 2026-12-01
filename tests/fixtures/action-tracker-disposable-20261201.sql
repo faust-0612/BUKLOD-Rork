@@ -32,3 +32,28 @@ insert into public.buklod_scope_memberships values
   ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000012', 'ACTIVE'),
   ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000013', 'ACTIVE'),
   ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000013', 'ACTIVE');
+
+-- Disposable notification adapter; mirrors the deployed UUID receipt signature.
+-- Do not grant it to app roles. Simulates queue failure and null receipts.
+create table public.action_tracker_fixture_notifications (
+ id uuid primary key default gen_random_uuid(),
+ user_id uuid not null,
+ dedupe_key text not null,
+ unique(user_id,dedupe_key)
+);
+create function public.buklod_queue_notification_once_v1(p_user_id uuid,p_title text,p_body text,p_kind text,p_data jsonb,p_dedupe_key text)
+returns uuid language plpgsql security invoker set search_path='' as $$
+declare receipt uuid; mode text:=current_setting('buklod.fixture_queue_mode',true);
+begin
+ if p_user_id='00000000-0000-0000-0000-000000000012'::uuid then
+  if mode='null' then return null; end if;
+  if mode='error' then raise exception 'Synthetic queue failure'; end if;
+ end if;
+ insert into public.action_tracker_fixture_notifications(user_id,dedupe_key)
+ values(p_user_id,p_dedupe_key) on conflict(user_id,dedupe_key) do nothing returning id into receipt;
+ if receipt is null then
+  select id into receipt from public.action_tracker_fixture_notifications where user_id=p_user_id and dedupe_key=p_dedupe_key;
+ end if;
+ return receipt;
+end $$;
+revoke all on function public.buklod_queue_notification_once_v1(uuid,text,text,text,jsonb,text) from public,anon,authenticated;

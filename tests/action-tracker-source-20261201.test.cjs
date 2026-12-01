@@ -21,3 +21,12 @@ test('browser document files and meeting export retain scoped feedback', () => {
   assert.match(memory, /keyRef\.current===key\)await shareWorkbook/);
   assert.doesNotMatch(intake+memory, /Alert\.alert/);
 });
+
+test('reminder dispatch isolates queue failures and exposes partial results without false receipts',()=>{
+ assert.match(sql,/if v_receipt is null then raise exception/);
+ assert.match(sql,/v_failed:=v_failed\+1/);
+ assert.match(sql,/'more_pending',true/);
+ assert.match(sql,/Action Tracker daily dispatch failed/);
+ assert.match(ui,/result\.failed/);
+ assert.match(ui,/result\.more_pending/);
+});
