@@ -1,0 +1,54 @@
+name: Genesis 206 guarded staging OTA on Expo cloud
+# One explicitly enabled preview job, no GitHub-hosted runner.
+on:
+  push:
+    branches:
+      - integration/genesis-206-staging-ota-final-20261201
+    paths:
+      - '.eas/workflows/genesis-206-staging-cloud.yml'
+concurrency:
+  group: genesis-206-staging-cloud-publish
+  cancel_in_progress: false
+jobs:
+  staging_ota:
+    name: Guarded cumulative staging OTA
+    environment: preview
+    runs_on: linux-medium
+    image: sdk-57
+    if: ${{ github.repository == 'faust-0612/BUKLOD-Rork' && github.ref_name == 'integration/genesis-206-staging-ota-final-20261201' && env.BUKLOD_GENESIS_EXPO_FREE_RUN == 'true' }}
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: eas/checkout
+      - name: Verify source and prepare bounded cloud execution
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(id -u)" != 0
+          node --version
+          command -v eas
+          command -v flock
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            timeout 4m git fetch --unshallow --filter=blob:none origin refs/heads/integration/genesis-206-staging-ota-final-20261201
+          fi
+          git merge-base --is-ancestor 81ec60f725313970db203632f6fed619f1370824 HEAD
+          git diff --quiet
+          git diff --cached --quiet
+          if [ ! -x /usr/lib/postgresql/17/bin/initdb ]; then
+            command -v sudo
+            timeout 2m sudo -n apt-get update -qq
+            apt-cache show postgresql-17 >/dev/null
+            timeout 4m sudo -n apt-get install -y --no-install-recommends postgresql-17
+          fi
+          /usr/lib/postgresql/17/bin/psql --version | grep -E 'PostgreSQL\) 17\.'
+      - name: Install exact locked JavaScript dependencies
+        run: |
+          set -euo pipefail
+          timeout 8m npm ci --no-audit --no-fund
+      - name: Existing source gates, Android export, isolated staging publish and server readback
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          # Do not override the existing runtime, backend or release guards.
+          # No APK build, device test, production update, or database deployment.
+          timeout 35m bash scripts/publish-genesis-206-living-world-staging-20261129.sh "$EXPECTED_SHA"
