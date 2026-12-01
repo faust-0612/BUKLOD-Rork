@@ -154,7 +154,20 @@ namespace Buklod.Empire.Editor {
                         var clip=AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
                         if(clip){EditorUtility.CopySerialized(clone,clip);UnityEngine.Object.DestroyImmediate(clone);}
                         else{AssetDatabase.CreateAsset(clone,clipPath);clip=clone;}
+                        // Existing .anim assets retain their GUID; explicitly restore the
+                        // canonical name after serialization/creation and persist it.
+                        clip.name=name;
+                        EditorUtility.SetDirty(clip);
+                        if(!clip||clip.length<=0||float.IsNaN(clip.length)||float.IsInfinity(clip.length))
+                            throw new InvalidOperationException("Invalid generated action: "+id+"/"+name);
                         clips.Add(name,clip);
+                    }
+                    AssetDatabase.SaveAssets();
+                    foreach(var pair in clips){
+                        string path=$"{Out}/Clips/{id}_{pair.Key}.anim";
+                        var persisted=AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+                        if(!persisted||persisted!=pair.Value||persisted.name!=pair.Key)
+                            throw new InvalidOperationException("Canonical animation asset identity mismatch: "+id+"/"+pair.Key+"; actual="+(persisted?persisted.name:"missing"));
                     }
                     string controllerPath=$"{Out}/Controllers/{id}.controller";
                     if(File.Exists(controllerPath))AssetDatabase.DeleteAsset(controllerPath);
@@ -183,6 +196,13 @@ namespace Buklod.Empire.Editor {
                     EditorUtility.SetDirty(controller);EditorUtility.SetDirty(sm);EditorUtility.SetDirty(blend);
                     if(HeroKitCatalog.All.Any(h=>h.Id==id)&&(!controller.parameters.Any(p=>p.name=="Speed"&&p.type==AnimatorControllerParameterType.Float)||new[]{"Attack","Primary","Secondary","Ultimate"}.Any(name=>!controller.parameters.Any(p=>p.name==name&&p.type==AnimatorControllerParameterType.Trigger))))throw new InvalidOperationException("Incomplete authored hero controller: "+id);
                     AssetDatabase.SaveAssets();
+                    var actual=controller.animationClips.Where(c=>c).Distinct().ToArray();
+                    foreach(var pair in clips){
+                        var matches=actual.Where(c=>c.name==pair.Key).ToArray();
+                        if(matches.Length!=1||matches[0]!=pair.Value||matches[0].length<=0)
+                            throw new InvalidOperationException("Controller clip identity mismatch: "+id+"/"+pair.Key+"; count="+matches.Length+"; actual="+string.Join(", ",actual.Select(c=>c.name+"@"+AssetDatabase.GetAssetPath(c))));
+                    }
+                    if(authoredHero)Debug.Log("AUTHORED_HERO_CLIPS_PASS: "+id+"; clips="+clips.Count);
                 }
                 if(factionHd)FactionMaterialReview.Apply(instance,id);
                 if(wildlifeHd)WildlifeMaterialReview.Apply(instance,id);
