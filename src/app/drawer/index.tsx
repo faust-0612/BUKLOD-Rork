@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   initializeSmartDrawerStore,
+  getSmartDrawerMigrationWarning,
   querySmartDrawerItems,
 } from '@/lib/smartDrawer/localStore';
 import {
@@ -193,6 +194,7 @@ export default function SmartDrawerScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
+  const [migrationNotice, setMigrationNotice] = useState('');
 
   const load = useCallback(
     async (append = false, offset = 0) => {
@@ -226,6 +228,7 @@ export default function SmartDrawerScreen() {
             : next,
         );
         setHasMore(next.length === PAGE);
+        setMigrationNotice(getSmartDrawerMigrationWarning(user.id));
       } catch (cause) {
         setError(
           cause instanceof Error
@@ -303,7 +306,7 @@ export default function SmartDrawerScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>My Drawer</Text>
           <Text style={styles.headerSubtitle}>
-            Your things, automatically organized.
+            Private cloud files • available on your devices
           </Text>
         </View>
 
@@ -426,6 +429,7 @@ export default function SmartDrawerScreen() {
               })}
             </ScrollView>
 
+            {!!migrationNotice && <Text style={styles.errorText}>{migrationNotice}</Text>}
             {!!error && (
               <View style={styles.errorCard}>
                 <MaterialCommunityIcons
@@ -449,7 +453,7 @@ export default function SmartDrawerScreen() {
               <View style={styles.loading}>
                 <ActivityIndicator color="#0A6EBD" />
                 <Text style={styles.loadingText}>
-                  Opening your local Drawer…
+                  Opening your online Drawer…
                 </Text>
               </View>
             )}
