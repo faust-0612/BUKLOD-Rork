@@ -156,4 +156,57 @@ begin
  then raise exception 'Scheduled worker is callable by an app role'; end if;
 end
 $receipts$;
+
+-- Canonical evidence approval must be based on exact current records. Use
+-- owner role only to seed synthetic proof, authenticated role for RPCs.
+set local role authenticated;
+do $canonical$
+declare
+ org constant uuid:='00000000-0000-0000-0000-000000000001';
+ cluster constant uuid:='00000000-0000-0000-0000-000000000003';
+ admin constant uuid:='00000000-0000-0000-0000-000000000011';
+ member constant uuid:='00000000-0000-0000-0000-000000000012';
+ other_member constant uuid:='00000000-0000-0000-0000-000000000013';
+ v_result jsonb; v_item jsonb; v_due date:=(now() at time zone 'Asia/Manila')::date;
+begin
+ perform set_config('request.jwt.claim.sub',admin::text,true);
+ v_result:=public.buklod_action_faith_suggestions_v1(org);
+ if v_result->>'total' is distinct from '2' then raise exception 'Expected two eligible published-reading suggestions'; end if;
+ select value into v_item from jsonb_array_elements(v_result->'items') where value->>'user_id'=member::text;
+ if v_item->>'scope_id' is distinct from cluster::text then raise exception 'Expected explicit Faith-enabled workspace'; end if;
+ v_result:=public.buklod_action_approve_faith_v1(org,jsonb_build_array(v_item));
+ if v_result->>'created' is distinct from '1' then raise exception 'Expected reviewed Faith task'; end if;
+ v_result:=public.buklod_action_approve_faith_v1(org,jsonb_build_array(v_item));
+ if v_result->>'created' is distinct from '0' then raise exception 'Duplicate Faith task'; end if;
+ perform public.buklod_action_assign_v1(cluster,array[member],'Attendance fixture','Attend','attendance','attendance-event:00000000-0000-0000-0000-000000000022',v_due);
+ perform public.buklod_action_assign_v1(cluster,array[member],'Report fixture','Submit report','cluster_report','report-assignment:00000000-0000-0000-0000-000000000023',v_due);
+ perform set_config('request.jwt.claim.sub',other_member::text,true);
+ begin
+  perform public.buklod_action_faith_suggestions_v1(org);
+  raise exception 'Unprivileged Faith suggestion access';
+ exception when insufficient_privilege then null; end;
+ v_result:=public.buklod_action_reconcile_v1(null);
+ if v_result->>'verified_completed' is distinct from '0' then raise exception 'Other member reconciled private work'; end if;
+end
+$canonical$;
+reset role;
+insert into public.daily_bible_submissions(user_id,assignment_id,cluster_id,status)
+ values('00000000-0000-0000-0000-000000000012','00000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000003','approved');
+insert into public.attendance_records(event_id,user_id,status,method) values
+ ('00000000-0000-0000-0000-000000000022','00000000-0000-0000-0000-000000000012','present','qr'),
+ ('00000000-0000-0000-0000-000000000022','00000000-0000-0000-0000-000000000012','excused','manual');
+insert into public.buklod_report_submissions(assignment_id,scope_id,submitter_user_id,submission_status,current_version_no) values
+ ('00000000-0000-0000-0000-000000000023','00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000012','NEEDS_REVIEW',1);
+set local role authenticated;
+do $proof$
+declare result jsonb;
+begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000012',true);
+ result:=public.buklod_action_reconcile_v1(null);
+ if result->>'verified_completed' is distinct from '1' or result->>'for_review' is distinct from '1' or coalesce((result->>'unknown_or_conflict')::integer,0)<1 then raise exception 'Exact canonical proof, checking and conflict must remain distinct: %',result; end if;
+ result:=public.buklod_action_reconcile_v1(null);
+ if result->>'verified_completed' is distinct from '0' then raise exception 'Repeat reconciliation must be idempotent'; end if;
+end
+$proof$;
+reset role;
 rollback;

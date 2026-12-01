@@ -464,6 +464,7 @@ declare v_ref uuid; v_status text; v_count integer; v_conflict boolean; v_verifi
 begin
  if not private.buklod_action_member_v1(t.scope_id,t.assignee_id) then return 'unknown'; end if;
  if t.source_kind not in ('faith','attendance','cluster_report') then return 'manual'; end if;
+ if t.source_kind='faith' and not coalesce(public.buklod_should_show_faith_content(t.scope_id),false) then return 'unknown'; end if;
  if t.source_ref !~ '^(faith-reading|faith-devotion|attendance-event|report-assignment):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then return 'unknown'; end if;
  v_ref:=split_part(t.source_ref,':',2)::uuid;
  if t.source_kind='faith' and t.source_ref like 'faith-reading:%' then
@@ -544,6 +545,8 @@ begin
  with roster as (
  select distinct m.scope_id,m.user_id,s.name scope_name,coalesce(p.full_name,'Member') member_name
  from private.buklod_action_descendants_v1(p_scope)d join public.buklod_scopes s on s.id=d.id join public.buklod_scope_memberships m on m.scope_id=s.id and m.membership_status='ACTIVE' join public.profiles p on p.id=m.user_id and p.is_active=true
+ where coalesce(public.buklod_should_show_faith_content(s.id),false)
+ and public.buklod_scope_can_access_v1(s.id)
  ), candidates as (
  select r.*,v_reading assignment_id,'reading' metric,'faith-reading:'||v_reading::text source_ref from roster r where v_reading is not null and not exists(select 1 from public.daily_bible_submissions x where x.user_id=r.user_id and x.assignment_id=v_reading)
  union all
@@ -563,6 +566,7 @@ begin
  for r in select value from jsonb_array_elements(p_items) loop
   v_scope:=(r->>'scope_id')::uuid;v_user:=(r->>'user_id')::uuid;v_source:=r->>'source_ref';
   if not exists(select 1 from private.buklod_action_descendants_v1(p_scope)d where d.id=v_scope) or not private.buklod_action_member_v1(v_scope,v_user) or not exists(select 1 from public.profiles p where p.id=v_user and p.is_active=true) then raise exception 'Assignment outside active workspace' using errcode='42501'; end if;
+  if not coalesce(public.buklod_should_show_faith_content(v_scope),false) or not public.buklod_scope_can_access_v1(v_scope) then raise exception 'Faith monitoring is unavailable in this workspace' using errcode='42501'; end if;
   -- Ensure the supplied ID is today's canonical published assignment, not an
   -- arbitrary historical ID or another activity invented by a client.
   if v_source like 'faith-reading:%' then
