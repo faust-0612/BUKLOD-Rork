@@ -30,10 +30,11 @@ export function MergeGameV1({gameId,onFinish}:Props){
  const [total,setTotal]=useState(0);const totalRef=useRef(0);
  const [attempts,setAttempts]=useState(0);const attemptsRef=useRef(0);
  const [hint,setHint]=useState(false);
+ const variationRef=useRef(0);
  const receipt=useRef('');const finished=useRef(false);
  const phaseSet=(v:typeof phase)=>{phaseRef.current=v;setPhase(v);};
  const levelStart=useCallback((nextLevel:number,keepAttempts=false)=>{
-  const next=createMergeRound(gameId,nextLevel);
+  const next=createMergeRound(gameId,nextLevel,variationRef.current);
   runRef.current=next;setRun(next);setLevel(nextLevel);setHint(false);
   if(!keepAttempts){attemptsRef.current=0;setAttempts(0);}
   phaseSet('playing');void playBuklodGameFeedback('move');
@@ -41,6 +42,7 @@ export function MergeGameV1({gameId,onFinish}:Props){
  const start=useCallback(()=>{
   finished.current=false;totalRef.current=0;setTotal(0);
   receipt.current='mg-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+  variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;
   levelStart(0);
  },[levelStart]);
  const finish=useCallback((status:'won'|'lost',points:number)=>{
@@ -85,7 +87,7 @@ export function MergeGameV1({gameId,onFinish}:Props){
     <Text style={s.title}>{theme.name}</Text><Text style={s.subtitle}>{t(theme.descEn,theme.descTl)}</Text>
    </View><View style={s.scoreBox}><Text style={s.score}>{total+(phase==='playing'||phase==='paused'?run.score:0)}</Text><Text style={s.scoreLabel}>MASTERY</Text></View></View>
    {phase==='ready'?<View style={s.panel}><Text style={s.panelTitle}>{t('Make something wonderful','Lumikha ng kakaiba')}</Text>
-    <Text style={s.body}>{t('Play three increasingly challenging 4×4 merge boards. Tap the arrows to slide ALL tiles. Equal tiles merge once per move and double in value. Create the target tile before the move budget ends. Invalid moves cost nothing. A failed board may be retried twice; game score is local only.','Tatlong 4×4 merge board ang lalaruin. I-tap ang arrows upang igalaw lahat ng tiles. Magkaparehong tiles ay nagsasama at dumodoble. Abutin ang target bago maubos ang moves. Walang bawas sa invalid moves; puwedeng subukan muli ng dalawang beses.')}</Text>
+    <Text style={s.body}>{t('Play three increasingly challenging 4×4 merge boards. Swipe the board to slide ALL tiles; arrows are optional. Equal tiles merge once per move and double in value. Create the target tile before the move budget ends. Invalid moves cost nothing. A failed board may be retried twice; game score is local only.','Tatlong 4×4 merge board ang lalaruin. I-swipe ang board upang igalaw lahat ng tiles; opsyonal ang arrows. Magkaparehong tiles ay nagsasama at dumodoble. Abutin ang target bago maubos ang moves. Walang bawas sa invalid moves; puwedeng subukan muli ng dalawang beses.')}</Text>
     <Pressable style={s.primary} onPress={start}><Text style={s.primaryText}>{t('START MERGE GAME','SIMULAN ANG LARO')}</Text></Pressable>
    </View>:phase==='paused'?<View style={s.panel}><Text style={s.panelTitle}>{t('Paused','Naka-pause')}</Text>
     <Pressable style={s.primary} onPress={()=>phaseSet('playing')}><Text style={s.primaryText}>{t('RESUME','ITULOY')}</Text></Pressable></View>

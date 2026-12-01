@@ -46,11 +46,11 @@ function makeQuestion(prompt, correct, level, choiceSeed, signature = null) {
 function encounterQuestion(kind, level, seed, domain) {
   if (kind === 'compass') {
     const directions=['⬆️ North','➡️ East','⬇️ South','⬅️ West'];
-    const steps=level<10?2:level<100?3:4;
+    const steps=2+Math.min(8,Math.floor(Math.log2(level)));
     let heading=seed%4;
     const turns=[];
     for(let i=0;i<steps;i++){
-      const clockwise=((seed >>> ((i*5)%24)) & 1)===0;
+      const clockwise=(hash(seed+':turn:'+i)&1)===0;
       turns.push(clockwise?'↪️ RIGHT':'↩️ LEFT');
       heading=(heading+(clockwise?1:3))%4;
     }
@@ -63,11 +63,13 @@ function encounterQuestion(kind, level, seed, domain) {
     };
   }
   const icons=['🌲','💧','☀️','⛰️'];
-  const rotation=(seed>>>3)%4;
-  const symbols=icons.map((_,i)=>icons[(i+rotation)%4]);
-  const period=level<20?2:level<200?3:4;
-  const shown=Array.from({length:period*2-1},(_,i)=>symbols[i%period]);
-  const right=symbols[(period*2-1)%period];
+  const period=2+Math.min(5,Math.floor(Math.log2(level)/2));
+  const symbols=Array.from({length:period},(_,i)=>icons[hash(seed+':symbol:'+i)%4]);
+  if(symbols.every(s=>s===symbols[0]))symbols[period-1]=icons[(icons.indexOf(symbols[0])+1)%4];
+  // Present two full cycles plus a variable prefix; infer a missing next symbol.
+  const visible=period*2+(seed%period);
+  const shown=Array.from({length:visible},(_,i)=>symbols[i%period]);
+  const right=symbols[visible%period];
   const choices=icons.slice((seed>>>9)%4).concat(icons.slice(0,(seed>>>9)%4));
   return {
     prompt:'Level '+level+' pattern mission: Study the repeating nature signals along '+domain+'. Which symbol comes next?',
@@ -130,10 +132,13 @@ export function buildKingdomOfflineLevel(gameId,level,userId) {
   // inference and supply calculation. No question pool grows with level.
   const [prompt,answer]=types[rotation];
   const signature = buildKingdomSignatureMission(gameId,Math.max(a,18),b,c);
+  const advanced=level>=5&&level%3!==1;
+  const selectedPrompt=advanced?prompt:signature?.prompt ?? ('supply mission: '+prompt);
+  const selectedAnswer=advanced?answer:signature?.answer ?? answer;
   return [
     encounterQuestion('compass',level,seed,domain),
     encounterQuestion('pattern',level,seed,domain),
-    makeQuestion('Level '+level+', '+(signature?.prompt ?? ('supply mission: '+prompt)),
-      signature?.answer ?? answer,level,(seed>>>14)&7,signature),
+    makeQuestion('Level '+level+', '+selectedPrompt,
+      selectedAnswer,level,(seed>>>14)&7,signature),
   ];
 }

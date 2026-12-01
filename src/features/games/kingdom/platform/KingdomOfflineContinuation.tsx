@@ -203,7 +203,7 @@ export function KingdomOfflineContinuation({ gameId }: { gameId: string }) {
         <MaterialCommunityIcons name="compass-rose" size={20} color="#d1eebf"/>
         <Text style={styles.powerToggleText}>{compassActive?'HIDE COMPASS GUIDE':'USE EXPLORER COMPASS'}</Text>
       </Pressable>:null}
-      <Text style={styles.levelTitle}>LEVEL {level} {phase === 'complete' ? `• ${score}/3` : ''}</Text>
+      <Text style={styles.levelTitle}>LEVEL {level} • {level<5?'FOUNDATION':level<16?'EXPLORER':level<64?'ADVANCED':'MASTERY'} {phase === 'complete' ? `• ${score}/3` : ''}</Text>
       {phase === 'playing' && allowOptInHint && rewardedHintIndex === null ? (
         <Pressable accessibilityRole="button" disabled={watchingHint}
           onPress={() => { void watchForOneHint(); }} style={[styles.powerToggle, watchingHint && styles.disabled]}>
