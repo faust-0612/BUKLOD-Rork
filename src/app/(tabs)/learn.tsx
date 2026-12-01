@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -139,6 +139,8 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
     useState(false);
 
   const formationJourney = useFormationJourney(user?.id);
+  const catalogRequest = useRef(0);
+  const advancedRequest = useRef(0);
 
   /*
    * PATCH 153D-1C2
@@ -345,10 +347,12 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
 
 
   const load = useCallback(async () => {
+    const request = ++catalogRequest.current;
     if (!user) return;
 
     setLoading(true);
     const saved = await getOfflineCache<{ stages: StageProgress[]; tracks: any[]; enrollments: any[] }>('formation-learning-catalog-v1', { userId: user.id, allowStale: true });
+    if (request !== catalogRequest.current) return;
     if (saved && Date.now() - saved.storedAt <= 14 * 86400000) {
       setStages(saved.data.stages); setTracks(saved.data.tracks); setEnrollments(saved.data.enrollments);
       setLoading(false);
@@ -379,6 +383,7 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
         .eq('user_id', user.id),
     ]);
 
+    if (request !== catalogRequest.current) return;
     setLoading(false);
 
     if (stageError) {
@@ -402,7 +407,7 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
       );
     }
 
-    if (stageError || trackError || enrollmentError || !await isSameSignedInAccount(user.id)) return;
+    if (stageError || trackError || enrollmentError || !await isSameSignedInAccount(user.id) || request !== catalogRequest.current) return;
     const snapshot = { stages: (stageData ?? []) as StageProgress[], tracks: trackData ?? [], enrollments: enrollmentData ?? [] };
     setStages(snapshot.stages);
     setTracks(snapshot.tracks);
@@ -411,6 +416,7 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
   }, [user?.id, online]);
 
   const loadAdvancedCatalogs = useCallback(async () => {
+    const request = ++advancedRequest.current;
     if (!user?.id) {
       setAdvancedCatalogs({});
       return;
@@ -418,6 +424,7 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
 
     setAdvancedCatalogLoading(true);
     const saved = await getOfflineCache<Partial<Record<106 | 107, FormationStageCatalog | null>>>('formation-advanced-catalog-v1', { userId: user.id, allowStale: true });
+    if (request !== advancedRequest.current) return;
     if (saved && Date.now() - saved.storedAt <= 14 * 86400000) {
       setAdvancedCatalogs(saved.data);
       setAdvancedCatalogLoading(false);
@@ -430,7 +437,7 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
         loadFormationStageCatalog(107),
       ]);
 
-      if (!await isSameSignedInAccount(user.id)) return;
+      if (!await isSameSignedInAccount(user.id) || request !== advancedRequest.current) return;
       const snapshot = { 106: catalog106, 107: catalog107 };
       setAdvancedCatalogs(snapshot);
       void setOfflineCache('formation-advanced-catalog-v1', snapshot, { userId: user.id, ttlMs: 14 * 86400000 }).catch(() => undefined);
@@ -443,16 +450,18 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
       console.warn('Formation advanced catalog:', error?.message ?? error);
       // Preserve the last successful account-bound snapshot on transport failure.
     } finally {
-      setAdvancedCatalogLoading(false);
+      if (request === advancedRequest.current) setAdvancedCatalogLoading(false);
     }
   }, [user?.id, online]);
 
   useEffect(() => {
     load();
+    return () => { catalogRequest.current += 1; };
   }, [load]);
 
   useEffect(() => {
     void loadAdvancedCatalogs();
+    return () => { advancedRequest.current += 1; };
   }, [loadAdvancedCatalogs]);
 
 
