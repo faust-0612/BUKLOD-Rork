@@ -4,6 +4,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Alert,
   TextInput,
   Pressable,
@@ -83,19 +84,17 @@ export default function SmartDrawerSettingsScreen() {
       setBackupNotice('Provide your exact 64-character recovery key.'); return;
     }
     const ownerId = user.id, key = recoveryKey.replace(/\s/g,'');
+    const start=()=>{
+        setBackupBusy(true);setBackupNotice('');
+        const operation=mode==='export'?shareSmartDrawerBackup(ownerId,key).then(r=>Platform.OS==='web'?'Downloaded '+r.count+' encrypted notes. Keep the key separately.':'Opened share sheet for '+r.count+' encrypted notes. Confirm cloud upload in the destination app.'):restoreSmartDrawerBackup(ownerId,key).then(r=>r.canceled?'Restore canceled.':'Restored/recovered '+r.restored+' notes; skipped '+r.skipped+' existing notes.');
+        void operation.then(setBackupNotice).catch(e=>setBackupNotice(e instanceof Error?e.message:'Backup operation failed.')).finally(()=>setBackupBusy(false));
+    };
+    if(Platform.OS==='web'){if(window.confirm(mode==='export'?'Export an encrypted copy of your online Drawer?':'Restore or recover missing files from an encrypted backup?'))start();return;}
     Alert.alert(mode==='export'?'Export encrypted Drawer backup?':'Restore from encrypted backup?',
       mode==='export'
         ? 'Encrypted AES-GCM archive. Select your own cloud app manually. Keep the recovery key separately.'
         : 'Only this BUKLOD account can restore the archive. Existing notes will not be overwritten.',
-      [{text:'Cancel',style:'cancel'},{text:'Continue',onPress:()=>{
-        setBackupBusy(true); setBackupNotice('');
-        const operation= mode==='export' ? shareSmartDrawerBackup(ownerId,key)
-          .then(r=>'Opened share sheet for '+r.count+' encrypted notes. Confirm cloud upload in the destination app.')
-          : restoreSmartDrawerBackup(ownerId,key)
-          .then(r=>r.canceled?'Restore canceled.':'Restored '+r.restored+' notes; skipped '+r.skipped+' existing notes.');
-        void operation.then(setBackupNotice).catch(e=>setBackupNotice(e instanceof Error?e.message:'Backup operation failed.'))
-          .finally(()=>setBackupBusy(false));
-      }}]);
+      [{text:'Cancel',style:'cancel'},{text:'Continue',onPress:start}]);
   };
 
 
@@ -137,7 +136,7 @@ export default function SmartDrawerSettingsScreen() {
           settings,
         );
       setSettings(next);
-      setNotice('Drawer settings saved on this account.');
+      setNotice('Drawer reminder preferences saved on this device.');
     } catch (error) {
       setNotice(
         error instanceof Error
@@ -177,7 +176,7 @@ export default function SmartDrawerSettingsScreen() {
             Drawer Settings
           </Text>
           <Text style={styles.headerSub}>
-            Private, local-first preferences
+            Private online Drawer
           </Text>
         </View>
       </View>
@@ -197,7 +196,7 @@ export default function SmartDrawerSettingsScreen() {
           ]}
         >
           <Text style={styles.sectionTitle}>Private Drawer Backup</Text>
-          <Text style={styles.sectionHint}>Manual AES-GCM encrypted backup, up to 20 MB. Choose your personal Files, Drive, or cloud provider via Android share/picker. No automatic sync and no stored credentials.</Text>
+          <Text style={styles.sectionHint}>Your notes and files are stored in your private BUKLOD cloud. Optional AES-GCM encrypted export/restore (up to 20 MB) works with your own storage; keep the key separately.</Text>
           <Pressable style={styles.option} disabled={backupBusy} onPress={() => void createRecoveryKey()}>
             <MaterialCommunityIcons name="key-variant" size={22} color="#0A6EBD" />
             <View style={{flex:1}}><Text style={styles.optionTitle}>Generate Recovery Key</Text><Text style={styles.optionText}>Keep the key outside the backup file.</Text></View>

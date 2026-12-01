@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
+import { decode, encode } from 'base64-arraybuffer';
 
 import { persistSmartDrawerAsset, deleteSmartDrawerAsset } from './assets';
 import { getSmartDrawerItem, querySmartDrawerItems } from './localStore';
@@ -76,10 +77,10 @@ type Payload = {
 };
 type Envelope = { format: typeof FORMAT; sha256: string; payload: Payload };
 
-function requireMobile() {
-  if (Platform.OS === 'web' || !FileSystem.cacheDirectory) {
-    throw new Error('Portable backup and restore is currently supported on the BUKLOD mobile app.');
-  }
+function requirePlatform() {
+  if(Platform.OS==='web'){
+    if(!globalThis.crypto?.subtle)throw new Error('A secure HTTPS browser is required for encrypted backups.');
+  } else if(!FileSystem.cacheDirectory)throw new Error('Backup storage is unavailable.');
 }
 
 function safeName(name: string) {
@@ -128,7 +129,7 @@ function assertPayload(value: unknown): asserts value is Payload {
  * An oversized backup fails closed rather than silently dropping attachments.
  */
 export async function buildEncryptedSmartDrawerBackup(userId: string, recoveryKey: string) {
-  requireMobile();
+  requirePlatform();
   validateRecoveryKey(recoveryKey);
   if (!userId) throw new Error('Sign in to back up your Drawer.');
   const items: PortableItem[] = [];
@@ -138,24 +139,35 @@ export async function buildEncryptedSmartDrawerBackup(userId: string, recoveryKe
   for (const view of views) {
     for (let offset = 0; offset < MAX_ITEMS; offset += BATCH_SIZE) {
       const batch = await querySmartDrawerItems(userId, { view, limit: BATCH_SIZE, offset });
-      for (const item of batch) {
-        if (seen.has(item.id)) continue;
-        seen.add(item.id);
+      for (const summary of batch) {
+        if (seen.has(summary.id)) continue;
+        seen.add(summary.id);
+        const item=await getSmartDrawerItem(userId,summary.id);
+        if(!item) throw new Error('A Drawer record changed during export. Retry to make a complete backup.');
         const assets: PortableAsset[] = [];
         for (const asset of item.assets) {
-          if (!asset.uri.startsWith('file://')) {
-            throw new Error('Some attachments are not stored persistently on this device. Import them locally before backup.');
+          if(!asset.uri || asset.recoveryPending) throw new Error('An original attachment needs recovery. A partial backup was not exported.');
+          let contentBase64:string;
+          if(Platform.OS==='web'){
+            const response=await fetch(asset.uri);
+            if(!response.ok)throw new Error('Could not download a Drawer attachment.');
+            const bytes=await response.arrayBuffer();
+            if(bytes.byteLength>15*1024*1024)throw new Error('Attachment exceeds the Drawer limit.');
+            contentBase64=encode(bytes);
+          }else{
+            const remote=asset.uri.startsWith('https://');
+            const temp=remote?FileSystem.cacheDirectory+'drawer-backup-'+Crypto.randomUUID():asset.uri;
+            try{
+              if(remote){const result=await FileSystem.downloadAsync(asset.uri,temp);if(result.status!==200)throw new Error('Could not download attachment.');}
+              const info=await FileSystem.getInfoAsync(temp);
+              if(!info.exists)throw new Error('Missing original attachment.');
+              const size=('size' in info?info.size:0)??0;
+              if(size>15*1024*1024)throw new Error('Attachment exceeds the Drawer limit.');
+              contentBase64=await FileSystem.readAsStringAsync(temp,{encoding:FileSystem.EncodingType.Base64});
+            }finally{if(remote)await FileSystem.deleteAsync(temp,{idempotent:true}).catch(()=>undefined);}
           }
-          const info = await FileSystem.getInfoAsync(asset.uri);
-          if (!info.exists) throw new Error('Missing original attachment: ' + (asset.originalName ?? item.title));
-          const size = ('size' in info ? info.size : 0) ?? 0;
-          estimatedBytes += Math.ceil(size * 4 / 3);
-          if (estimatedBytes > MAX_ARCHIVE_BYTES) {
-            throw new Error('Backup exceeds the 20 MB portable archive limit. No incomplete backup was shared.');
-          }
-          const contentBase64 = await FileSystem.readAsStringAsync(asset.uri, {
-            encoding: FileSystem.EncodingType.Base64,
-          });
+          estimatedBytes+=contentBase64.length;
+          if(estimatedBytes>MAX_ARCHIVE_BYTES)throw new Error('Backup exceeds the 20 MB archive limit. No partial backup was exported.');
           assets.push({
             kind: asset.kind,
             name: asset.originalName ?? null,
@@ -188,6 +200,14 @@ export async function buildEncryptedSmartDrawerBackup(userId: string, recoveryKe
 /** Existing manual export remains available on all mobile clients. */
 export async function shareSmartDrawerBackup(userId: string, recoveryKey: string) {
   const { count, encrypted } = await buildEncryptedSmartDrawerBackup(userId, recoveryKey);
+  if(Platform.OS==='web'){
+    const url=URL.createObjectURL(new Blob([encrypted],{type:'application/octet-stream'}));
+    const link=document.createElement('a');
+    link.href=url;link.download='buklod-drawer-'+Date.now()+'.buklodbackup';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    return {count,uri:''};
+  }
   const uri = FileSystem.cacheDirectory + 'buklod-drawer-' + Date.now() + '.buklodbackup';
   await FileSystem.writeAsStringAsync(uri, encrypted, { encoding: FileSystem.EncodingType.UTF8 });
   if (!await Sharing.isAvailableAsync()) throw new Error('No compatible app is available to save your backup.');
@@ -201,9 +221,25 @@ export async function shareSmartDrawerBackup(userId: string, recoveryKey: string
  * cross-account disclosure. Restore is additive and idempotent by item ID.
  */
 export async function restoreSmartDrawerBackup(userId: string, recoveryKey: string) {
-  requireMobile();
+  requirePlatform();
   validateRecoveryKey(recoveryKey);
   if (!userId) throw new Error('Sign in to restore your Drawer.');
+  if(Platform.OS==='web'){
+    const file=await new Promise<File|null>(resolve=>{
+      const input=document.createElement('input');input.type='file';
+      input.accept='.buklodbackup,.json,application/octet-stream,application/json';
+      input.style.display='none';document.body.appendChild(input);
+      let done=false;let timer:ReturnType<typeof setTimeout>|undefined;
+      const finish=(value:File|null)=>{if(done)return;done=true;if(timer)clearTimeout(timer);window.removeEventListener('focus',focus);input.remove();resolve(value);};
+      const focus=()=>{timer=setTimeout(()=>finish(input.files?.[0]??null),750);};
+      input.addEventListener('change',()=>finish(input.files?.[0]??null),{once:true});
+      input.addEventListener('cancel',()=>finish(null),{once:true});
+      window.addEventListener('focus',focus,{once:true});input.click();
+    });
+    if(!file)return {restored:0,skipped:0,canceled:true};
+    if(file.size>MAX_ENCRYPTED_BYTES)throw new Error('Encrypted backup exceeds the 28 MB limit.');
+    return restoreSmartDrawerBackupFromEncryptedText(userId,recoveryKey,await file.text());
+  }
   const picked = await DocumentPicker.getDocumentAsync({
     type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true,
   });
@@ -218,7 +254,7 @@ export async function restoreSmartDrawerBackup(userId: string, recoveryKey: stri
 
 /** Same validation, checksum and idempotent restore for user-selected Drive files. */
 export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, recoveryKey: string, raw: string) {
-  requireMobile();
+  requirePlatform();
   validateRecoveryKey(recoveryKey);
   if (!userId) throw new Error('Sign in to restore your Drawer.');
   if (raw.length > MAX_ENCRYPTED_BYTES) throw new Error('Backup is too large.');
@@ -242,32 +278,50 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
       Crypto.CryptoDigestAlgorithm.SHA256,
       'buklod-drawer-restore-v1|' + userId + '|' + row.note.id,
     );
-    if (await getSmartDrawerItem(userId, row.note.id) ||
-        await getSmartDrawerItem(userId, localId)) { skipped++; continue; }
-    const assets: SmartDrawerAsset[] = [];
-    try {
-      for (const asset of row.assets) {
-        const temp = FileSystem.cacheDirectory + Crypto.randomUUID() + '-' + safeName(asset.name ?? 'attachment.bin');
-        await FileSystem.writeAsStringAsync(temp, asset.contentBase64, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        try {
-          assets.push(await persistSmartDrawerAsset({
-            userId, uri: temp, kind: asset.kind, mimeType: asset.mimeType,
-            originalName: asset.name,
-          }));
-        } finally {
-          await FileSystem.deleteAsync(temp, { idempotent: true }).catch(() => undefined);
-        }
+    const existing=await getSmartDrawerItem(userId,row.note.id)??await getSmartDrawerItem(userId,localId);
+    const staged:SmartDrawerAsset[]=[];
+    const webUrls:string[]=[];
+    const stage=async(asset:PortableAsset,id:string)=>{
+      if(asset.contentBase64.length>Math.ceil(15*1024*1024/3)*4)throw new Error('Backup attachment exceeds 15 MB.');
+      if(Platform.OS==='web'){
+        const uri=URL.createObjectURL(new Blob([decode(asset.contentBase64)],{type:asset.mimeType??'application/octet-stream'}));
+        webUrls.push(uri);
+        const saved=await persistSmartDrawerAsset({userId,id,uri,kind:asset.kind,mimeType:asset.mimeType,originalName:asset.name});
+        staged.push(saved);return saved;
       }
-      await commitSmartDrawerItem(userId, {
-        ...row.note, id: localId, assets, reminderIds: [], syncState: 'LOCAL_ONLY',
-      });
+      const temp=FileSystem.cacheDirectory+Crypto.randomUUID()+'-'+safeName(asset.name??'attachment.bin');
+      await FileSystem.writeAsStringAsync(temp,asset.contentBase64,{encoding:FileSystem.EncodingType.Base64});
+      try{
+        const saved=await persistSmartDrawerAsset({userId,id,uri:temp,kind:asset.kind,mimeType:asset.mimeType,originalName:asset.name});
+        staged.push(saved);return saved;
+      }finally{await FileSystem.deleteAsync(temp,{idempotent:true}).catch(()=>undefined);}
+    };
+    try{
+      if(existing){
+        const assets=[...existing.assets];let changed=false;
+        for(let i=0;i<assets.length;i++){
+          const missing=assets[i];if(!missing.recoveryPending||missing.cloudPath)continue;
+          const matches=row.assets.filter(a=>a.name===(missing.originalName??null)&&a.kind===missing.kind&&a.mimeType===(missing.mimeType??null));
+          const siblings=assets.filter(a=>a.recoveryPending&&a.originalName===missing.originalName&&a.kind===missing.kind&&a.mimeType===missing.mimeType);
+          if(matches.length!==1||siblings.length!==1)continue;
+          assets[i]=await stage(matches[0],missing.id);changed=true;
+        }
+        if(!changed){skipped++;continue;}
+        await commitSmartDrawerItem(userId,{...existing,assets});
+      }else{
+        const assets:SmartDrawerAsset[]=[];
+        for(let i=0;i<row.assets.length;i++){
+          const id=await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,localId+'|asset|'+i);
+          assets.push(await stage(row.assets[i],id));
+        }
+        await commitSmartDrawerItem(userId,{...row.note,id:localId,assets,reminderIds:[]});
+      }
       restored++;
-    } catch (error) {
-      for (const savedAsset of assets) await deleteSmartDrawerAsset(savedAsset);
-      throw new Error('Restore stopped after ' + restored + ' notes. Existing notes were preserved. ' +
-        (error instanceof Error ? error.message : 'Unknown file error'));
+    }catch(error){
+      throw new Error('Restore stopped after '+restored+' notes. Existing notes were preserved. '+(error instanceof Error?error.message:'Unknown file error'));
+    }finally{
+      for(const saved of staged)await deleteSmartDrawerAsset(saved);
+      for(const uri of webUrls)URL.revokeObjectURL(uri);
     }
   }
   return { restored, skipped, canceled: false };

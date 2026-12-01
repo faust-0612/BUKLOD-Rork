@@ -3,6 +3,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Image,
   Pressable,
   ScrollView,
@@ -11,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as Crypto from 'expo-crypto';
 import { getGenesisNativeFoundation } from '@/features/season2/genesis/genesisNativeFoundation';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -30,6 +32,7 @@ import {
 import { useAuth } from '@/providers/AuthProvider';
 
 type Picked = {
+  id: string;
   uri: string;
   fileName?: string | null;
   mimeType?: string | null;
@@ -43,12 +46,12 @@ export default function SmartDrawerImport() {
   const [items, setItems] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const fileProviderAvailable = getGenesisNativeFoundation().documentPicker;
+  const fileProviderAvailable = Platform.OS === 'web' || getGenesisNativeFoundation().documentPicker;
 
   const choose = async () => {
     setNotice('');
 
-    const allowed = await ensureImagePickerLibraryAccess(
+    const allowed = Platform.OS==='web' || await ensureImagePickerLibraryAccess(
       ImagePicker.requestMediaLibraryPermissionsAsync,
     );
 
@@ -71,6 +74,7 @@ export default function SmartDrawerImport() {
 
     setItems(
       result.assets.map(asset => ({
+        id: Crypto.randomUUID(),
         uri: asset.uri,
         fileName: asset.fileName,
         mimeType: asset.mimeType,
@@ -80,7 +84,7 @@ export default function SmartDrawerImport() {
     );
   };
 
-  /** Explicit Android SAF/file-provider pick: no OAuth or automatic cloud synchronization. */
+  /** Browser/native file-provider pick. The authenticated cloud stores confirmed imports. */
   const chooseFiles = async () => {
     if (busy || !fileProviderAvailable) return;
     setNotice('');
@@ -97,10 +101,11 @@ export default function SmartDrawerImport() {
         .filter(file => isSupportedSmartDrawerImport(file.mimeType, file.name))
         .filter(file => !file.size || file.size <= 15 * 1024 * 1024);
       setItems(accepted.map(file => ({
+        id: Crypto.randomUUID(),
         uri: file.uri, fileName: file.name, mimeType: file.mimeType,
       })));
       setNotice(accepted.length
-        ? 'Selected files will be saved privately on this device. No cloud sync.'
+        ? 'Selected files will be saved to your private online Drawer.'
         : 'Select a PDF/image under 15 MB.');
     } catch {
       setNotice('File provider is unavailable. Saved Drawer items are unchanged.');
@@ -118,6 +123,7 @@ export default function SmartDrawerImport() {
       for (const picked of items) {
         const asset = await persistSmartDrawerAsset({
           userId: user.id,
+          id: picked.id,
           uri: picked.uri,
           kind: 'IMPORT',
           mimeType: picked.mimeType,
@@ -130,6 +136,7 @@ export default function SmartDrawerImport() {
           await commitSmartDrawerItem(
             user.id,
             {
+              id: picked.id,
               title: picked.fileName?.replace(/\.[^.]+$/, '') || 'Imported File',
               body: '',
               extractedText: '',
@@ -140,6 +147,7 @@ export default function SmartDrawerImport() {
             },
           );
           saved += 1;
+          setItems(current=>current.filter(file=>file.id!==picked.id));
         } catch (error) {
           // The original provider file is untouched. Delete only our orphaned copy.
           await deleteSmartDrawerAsset(asset);
@@ -148,7 +156,7 @@ export default function SmartDrawerImport() {
       }
 
       setNotice(
-        `${saved} item${saved === 1 ? '' : 's'} saved. OCR or cloud sync is not required; files remain local.`,
+        `${saved} item${saved === 1 ? '' : 's'} saved to your private online Drawer.`,
       );
 
       setTimeout(() => {

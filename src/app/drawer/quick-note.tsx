@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as Crypto from 'expo-crypto';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +29,7 @@ export default function SmartDrawerQuickNote() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
+  const [draftId]=useState(()=>Crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [asChecklist, setAsChecklist] = useState(false);
   const [notice, setNotice] = useState('');
@@ -47,6 +49,7 @@ export default function SmartDrawerQuickNote() {
       const result = await commitSmartDrawerItem(
         user.id,
         {
+          id:draftId,
           type: classification.type,
           title: classification.title,
           body: text.trim(),
@@ -61,13 +64,13 @@ export default function SmartDrawerQuickNote() {
       void pulseGenesisTouch('success');
       if (result.reminderWarning) {
         setNotice(
-          `Saved to Drawer. ${result.reminderWarning}`,
+          `Saved to online Drawer. ${result.reminderWarning}`,
         );
       } else {
         setNotice(
           result.reminderScheduled
-            ? 'Saved to Drawer. Reminder scheduled.'
-            : 'Saved to Drawer.',
+            ? 'Saved to online Drawer. Reminder scheduled.'
+            : 'Saved to online Drawer.',
         );
       }
 
