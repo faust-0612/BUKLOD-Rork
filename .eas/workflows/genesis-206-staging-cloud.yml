@@ -1,5 +1,5 @@
 name: Genesis 206 guarded staging OTA on Expo cloud
-# One explicitly enabled preview job, no GitHub-hosted runner.
+# One explicitly authorized preview push; later edits cannot trigger deployment by default.
 on:
   push:
     branches:
@@ -15,7 +15,7 @@ jobs:
     environment: preview
     runs_on: linux-medium
     image: sdk-57
-    if: ${{ github.repository == 'faust-0612/BUKLOD-Rork' && github.ref_name == 'integration/genesis-206-staging-ota-final-20261201' && env.BUKLOD_GENESIS_EXPO_FREE_RUN == 'true' }}
+    if: ${{ github.repository == 'faust-0612/BUKLOD-Rork' && github.ref_name == 'integration/genesis-206-staging-ota-final-20261201' && github.commit_message == 'ci(genesis): owner-authorized Expo staging attempt DEC02-01' }}
     env:
       EXPECTED_SHA: ${{ github.sha }}
     steps:
@@ -28,6 +28,7 @@ jobs:
           node --version
           command -v eas
           command -v flock
+          timeout 30s eas whoami
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
             timeout 4m git fetch --unshallow --filter=blob:none origin refs/heads/integration/genesis-206-staging-ota-final-20261201
           fi
