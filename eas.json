@@ -256,11 +256,19 @@
       }
     },
     "season2-genesis-206-staging-aab": {
-      "extends": "season2-genesis-godot-ota-native-staging",
+      "extends": "season2-genesis-launch-recovery-staging",
+      "channel": "season2-genesis-library-206-preview",
       "distribution": "store",
+      "environment": "preview",
+      "autoIncrement": false,
       "android": {
         "buildType": "app-bundle",
         "credentialsSource": "remote"
+      },
+      "env": {
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true"
       }
     }
   },
