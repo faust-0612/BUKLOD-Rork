@@ -6,6 +6,7 @@ on:
       - integration/genesis-206-staging-ota-final-20261201
     paths:
       - '.eas/workflows/genesis-206-staging-cloud.yml'
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_EXPO_DEC02_02') }}
 concurrency:
   group: genesis-206-staging-cloud-publish
   cancel_in_progress: false
@@ -15,7 +16,7 @@ jobs:
     environment: preview
     runs_on: linux-medium
     image: sdk-57
-    if: ${{ github.repository == 'faust-0612/BUKLOD-Rork' && github.ref_name == 'integration/genesis-206-staging-ota-final-20261201' && github.commit_message == 'ci(genesis): owner-authorized Expo staging attempt DEC02-01' }}
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.ref_name == 'integration/genesis-206-staging-ota-final-20261201' }}
     env:
       EXPECTED_SHA: ${{ github.sha }}
     steps:
@@ -24,6 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$EAS_BUILD_PROJECT_ID" = '23dad7d0-389a-406e-8dec-08965dab85d8'
           test "$(id -u)" != 0
           node --version
           command -v eas
