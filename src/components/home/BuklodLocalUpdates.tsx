@@ -1,15 +1,15 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Pressable,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Image,Pressable,Text,TextInput,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import {supabase} from '@/lib/supabase';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 
-type Item={id:string;sourceId:string;source:string;category:string;title:string;body:string|null;mode:'full'|'headline';url:string;publishedAt:string};
+type Item={id:string;sourceId:string;source:string;category:string;title:string;body:string|null;photo?:string|null;mode:'full'|'headline';url:string;publishedAt:string};
 type Source={id:string;name:string;category:string;url:string};
 type Feed={ok:boolean;generatedAt:string;items:Item[];sources:Source[];partial?:boolean;stale?:boolean};
-const KEY='buklod:local-government-updates:v1', TTL=15*60_000;
+const KEY='buklod:local-government-updates:v1', TTL=15*60_000, MAX_OFFLINE=24*60*60_000;
 let current:Feed|null=null;
 let pending:Promise<Feed>|null=null;
 function valid(value:any):value is Feed {
@@ -21,7 +21,8 @@ async function load(force=false):Promise<Feed>{
  const {data,error}=await supabase.functions.invoke('buklod-government-updates',{body:{}});
  if(error||!valid(data))throw Error('Updates unavailable');
  current=data;
- await AsyncStorage.setItem(KEY,JSON.stringify(data)).catch(()=>{});
+ // Full upstream text and image URLs are not retained on disk. Withdrawn content can disappear on refresh.
+ await AsyncStorage.setItem(KEY,JSON.stringify({...data,items:data.items.filter((item:Item)=>item.mode==='headline')})).catch(()=>{});
  return data;
  })().finally(()=>{pending=null;});
  return pending;
@@ -38,11 +39,12 @@ export default function BuklodLocalUpdates(){
  const refresh=async(force=false)=>{
  const id=++serial.current;setBusy(true);setError(false);
  try{
- if(!current){const raw=await AsyncStorage.getItem(KEY).catch(()=>null);if(raw){try{const saved=JSON.parse(raw);if(valid(saved)){current=saved;if(alive.current&&id===serial.current)setFeed(saved);}}catch{}}}
+ if(!current){const raw=await AsyncStorage.getItem(KEY).catch(()=>null);if(raw){try{const saved=JSON.parse(raw);if(valid(saved)&&Date.now()-Date.parse(saved.generatedAt)<MAX_OFFLINE){current={...saved,stale:true};if(alive.current&&id===serial.current)setFeed(current);}}catch{}}}
  const result=await load(force);if(alive.current&&id===serial.current)setFeed(result);
- }catch{if(alive.current&&id===serial.current)setError(true);}
+ }catch{if(alive.current&&id===serial.current){setError(true);setFeed(previous=>previous&&Date.now()-Date.parse(previous.generatedAt)<MAX_OFFLINE?{...previous,items:previous.items.filter(item=>item.mode==='headline'),stale:true}:null);}}
  finally{if(alive.current&&id===serial.current)setBusy(false);}
  };
+ useEffect(()=>{if(!open)return;const timer=setInterval(()=>void refresh(),TTL);return()=>clearInterval(timer);},[open]);
  const filtered=(feed?.items??[]).filter(x=>(category==='All'||category===x.category)&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
  const muted={color:theme.textMuted,fontSize:12};
  const body={color:theme.textPrimary,fontSize:15,lineHeight:23};
@@ -65,8 +67,9 @@ export default function BuklodLocalUpdates(){
  {filtered.slice(0,limit).map(x=><View key={x.id} style={[button,{gap:7}]}>
  <Text style={muted}>{x.source} · {x.category} · {new Date(x.publishedAt).toLocaleString()}</Text>
  <Text style={{...body,fontWeight:'800'}}>{x.title}</Text>
- <Text style={muted}>{x.mode==='full'?'Original post text':'Indexed headline only — full text not available'}</Text>
+ <Text style={muted}>{x.mode==='full'?(x.body?'Original post text':'Image announcement — no accompanying text'):'Indexed headline only — full text not available'}</Text>
  {x.mode==='full'&&x.body&&<><Text selectable style={body} numberOfLines={expanded===x.id?undefined:4}>{x.body}</Text><Pressable accessibilityRole="button" accessibilityState={{expanded:expanded===x.id}} onPress={()=>setExpanded(expanded===x.id?null:x.id)}><Text style={{color:theme.accent,fontWeight:'700'}}>{expanded===x.id?'Show less':'Read full post here'}</Text></Pressable></>}
+ {x.photo&&<>{expanded===x.id?<Image accessibilityLabel="Source announcement image" source={{uri:x.photo}} resizeMode="contain" style={{width:'100%',height:300,borderRadius:8}}/>:<Pressable accessibilityRole="button" onPress={()=>setExpanded(x.id)}><Text style={{color:theme.accent}}>Show source image</Text></Pressable>}</>}
  <Pressable accessibilityRole="link" onPress={()=>void openSource(x.url)}><Text style={{color:theme.accent}}>{x.mode==='full'?'Original source (optional)':'Read at publisher'}</Text></Pressable>
  </View>)}
  {filtered.length>limit&&<Pressable accessibilityRole="button" onPress={()=>setLimit(n=>n+8)} style={button}><Text style={{color:theme.accent}}>More updates</Text></Pressable>}

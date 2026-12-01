@@ -1,6 +1,6 @@
 import {SOURCES,discovery,officialPosts,facebookPosts,mergeItems} from './core.mjs';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type, x-buklod-client','Access-Control-Allow-Methods':'POST, OPTIONS'};
-const TTL=15*60_000;
+const TTL=15*60_000, MAX_STALE=60*60_000;
 let cached:any=null;
 let pending:Promise<any>|null=null;
 async function requestText(url:URL,headers:Record<string,string>={}) {
@@ -13,11 +13,11 @@ async function requestText(url:URL,headers:Record<string,string>={}) {
 function configuredPages():Record<string,string> {
  try{const raw=JSON.parse(Deno.env.get('BUKLOD_APPROVED_FACEBOOK_PAGES_JSON')??'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}
 }
-async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pages:Record<string,string>,token:string) {
+async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pages:Record<string,string>,token:string,photoSources:Set<string>) {
  const tasks:Promise<any[]>[]=[];
  // Discovery is clearly marked as a headline, not official full content.
  const rss=new URL('https://news.google.com/rss/search');
- rss.search=new URLSearchParams({q:'site:'+source.host+' when:14d',hl:'en-PH',gl:'PH',ceid:'PH:en'}).toString();
+ rss.search=new URLSearchParams({q:'site:'+source.host+(source.id==='pia'?' (Rizal OR Tanay OR CALABARZON)':'')+' when:14d',hl:'en-PH',gl:'PH',ceid:'PH:en'}).toString();
  tasks.push(requestText(rss).then(xml=>discovery(xml,source)));
  // Enable only after confirming the official endpoint and republication rights.
  if(approved.has(source.id)){
@@ -28,8 +28,9 @@ async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pag
  const page=pages[source.id];
  if(token&&typeof page==='string'&&/^\d{5,30}$/.test(page)){
  const url=new URL('https://graph.facebook.com/v27.0/'+page+'/published_posts');
- url.search=new URLSearchParams({fields:'id,message,created_time,permalink_url',limit:'5'}).toString();
- tasks.push(requestText(url,{Authorization:'Bearer '+token}).then(raw=>facebookPosts(JSON.parse(raw).data,source,page)));
+ const allowPhoto=photoSources.has(source.id);
+ url.search=new URLSearchParams({fields:'id,message,created_time,permalink_url'+(allowPhoto?',full_picture':''),limit:'5'}).toString();
+ tasks.push(requestText(url,{Authorization:'Bearer '+token}).then(raw=>facebookPosts(JSON.parse(raw).data,source,page,allowPhoto)));
  }
  const result=await Promise.allSettled(tasks);
  return {id:source.id,items:result.flatMap(x=>x.status==='fulfilled'?x.value:[]),failed:result.some(x=>x.status==='rejected'),available:result.some(x=>x.status==='fulfilled')};
@@ -37,8 +38,9 @@ async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pag
 async function refresh(){
  const approved=new Set((Deno.env.get('BUKLOD_APPROVED_GOVERNMENT_WP_SOURCES')??'').split(',').map(x=>x.trim()));
  const pages=configuredPages(),token=Deno.env.get('BUKLOD_META_PAGE_READ_TOKEN')??'';
+ const photoSources=new Set((Deno.env.get('BUKLOD_APPROVED_FACEBOOK_PHOTO_SOURCES')??'').split(',').map(x=>x.trim()));
  // Bounded fan-out; no caller-controlled upstream URLs, credentials or queries.
- const rows=[];for(let i=0;i<SOURCES.length;i+=5)rows.push(...await Promise.all(SOURCES.slice(i,i+5).map(source=>sourceRead(source,approved,pages,token))));
+ const rows=[];for(let i=0;i<SOURCES.length;i+=5)rows.push(...await Promise.all(SOURCES.slice(i,i+5).map(source=>sourceRead(source,approved,pages,token,photoSources))));
  const items=mergeItems(rows.flatMap(r=>r.items));
  if(rows.every(r=>!r.available))throw Error('All sources unavailable');
  return {ok:true,generatedAt:new Date().toISOString(),items,sources:SOURCES,partial:rows.some(r=>r.failed),unavailable:rows.filter(r=>r.failed).map(r=>r.id)};
@@ -53,7 +55,7 @@ Deno.serve(async req=>{
  }
  return Response.json(cached,{headers:{...cors,'Cache-Control':'private, max-age=300'}});
  }catch{
- if(cached)return Response.json({...cached,partial:true,stale:true},{headers:cors});
+ if(cached&&Date.now()-Date.parse(cached.generatedAt)<MAX_STALE)return Response.json({...cached,items:cached.items.filter((item:any)=>item.mode==='headline'),partial:true,stale:true},{headers:cors});
  return Response.json({ok:false,error:'News sources temporarily unavailable'},{status:503,headers:cors});
  }
 });
