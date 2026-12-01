@@ -7,7 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { canAccessFormationLesson, canAccessFormationTrackLesson, loadFormationTrackLesson } from '@/lib/buklodFormationProgress';
 import { mergeLessonAccessWithLegacySequentialLock } from '@/lib/formationPacing';
 import { getOfflineCache, removeOfflineCache, setOfflineCache } from '@/lib/offlineCache';
-import { nextBibleChapterTargets, type BibleBookForPrefetch } from '@/lib/buklodBiblePrefetchTargets';
+import { wordPublicationDateKey } from '@/lib/buklodWordSchedule';
+import { bibleAssignmentChapterTargets, nextBibleChapterTargets, type BibleBookForPrefetch } from '@/lib/buklodBiblePrefetchTargets';
 
 const DAY = 24 * 60 * 60 * 1000;
 const FRESH = 6 * 60 * 60 * 1000;
@@ -69,7 +70,7 @@ export async function warmPublishedWordsOffline(
       if (cached?.data?.id === id && Date.now() - cached.storedAt < FRESH) return;
       const { data, error } = await supabase.from('devotionals')
         .select('*').eq('id', id).eq('is_published', true)
-        .lte('publish_date', new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)).single();
+        .lte('publish_date', wordPublicationDateKey(new Date())).single();
       if (error || !data || !await isSameSignedInAccount(userId)) return;
       await setOfflineCache(cacheKey, data, { userId, ttlMs: 30 * DAY });
     });
@@ -118,12 +119,14 @@ export async function warmBibleWeekOffline(
     const cachedBooks = await getOfflineCache<any[]>(booksKey, {
       userId, allowStale: true,
     });
+    let availableBooks: BibleBookForPrefetch[] = cachedBooks?.data ?? [];
     if (!cachedBooks?.data?.length || Date.now() - cachedBooks.storedAt > 7 * DAY) {
       try {
         const { data, error } = await (supabase as any).rpc(
           'get_bible_books', { p_translation_code: translation });
         if (!error && Array.isArray(data) && data.length &&
             await isSameSignedInAccount(userId)) {
+          availableBooks = data as BibleBookForPrefetch[];
           await setOfflineCache(booksKey, data, { userId, ttlMs: 60 * DAY });
         }
       } catch {
@@ -174,10 +177,7 @@ export async function warmBibleWeekOffline(
         endBookNo: end.bookNo, endChapterNo: end.chapterNo,
       }, { userId, ttlMs: 35 * DAY });
 
-      const targets = [start];
-      if (end.bookNo !== start.bookNo || end.chapterNo !== start.chapterNo) {
-        targets.push(end);
-      }
+      const targets = bibleAssignmentChapterTargets(availableBooks, start, end);
       for (const target of targets) {
         const chapterKey = 'bible-chapter-v1:' + translation + ':' +
           target.bookNo + ':' + target.chapterNo;
