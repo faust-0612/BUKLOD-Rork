@@ -1,3 +1,4 @@
+import BuklodDirectoryAd from '@/components/BuklodDirectoryAd';
 /** Genesis ABaKa directory: original A–Z and open-ended, approved doctrinal series. */
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,FlatList,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
@@ -190,6 +191,7 @@ export default function BuklodAbakaDirectory(){
          <Text style={styles.learnLink}>Buksan ang Learnings →</Text>
        </Pressable>
      </View>:<>
+       {!isAdmin&&!query ? <BuklodDirectoryAd placementId="abaka_directory_banner" /> : null}
        <View style={styles.progress}>
          <MaterialCommunityIcons name="book-check-outline" color="#F5D497" size={24}/>
          <View style={{flex:1}}>

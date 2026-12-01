@@ -75,6 +75,8 @@ function preload(target: Target, source: string) {
   if (!target.unitId || preferBannerAfterNativeFailures(target.placementId) || pool.has(target.placementId) || owners.has(target.placementId)) return;
   if (getBuklodPassiveAdRequestWaitMs(target.placementId, target.placementId) > 0) return;
   if ([...pool.values()].filter(e => e.state !== 'failed').length >= MAX_WARM_CREATIVES) return;
+  // One speculative SDK load at a time; visible inventory takes priority.
+  if ([...pool.values()].some(e => e.state === 'loading')) return;
   if (isBuklodAdRouteSensitive(source) ||
     !isBuklodPassiveAdAllowed({ placementId: target.placementId, placement: target.placement, pathname: source }) ||
     !isBuklodPassiveAdAllowed({ placementId: target.placementId, placement: target.placement, pathname: target.route }) ||
@@ -145,10 +147,15 @@ export default function BuklodDashboardAdWarmup() {
       clearBuklodDashboardAdPreloads(); return;
     }
     if (isBuklodAdRouteSensitive(pathname)) return;
-    for (const spec of targets[pathname] ?? []) {
-      preload({ ...spec, unitId: nativeUnit(spec.placement),
-        diagnostic: diagnosticPlacementFor(spec.placement) }, pathname);
-    }
+    // Keep speculative SDK work off the initial tab-render path. Cancel on
+    // route, network, consent or safety changes; recheck at request time.
+    const timer = setTimeout(() => {
+      for (const spec of targets[pathname] ?? []) {
+        preload({ ...spec, unitId: nativeUnit(spec.placement),
+          diagnostic: diagnosticPlacementFor(spec.placement) }, pathname);
+      }
+    }, 1_500);
+    return () => clearTimeout(timer);
   }, [pathname, ready, canRequestAds, isConnected, isInternetReachable, safetyRevision]);
   useEffect(() => () => clearBuklodDashboardAdPreloads(), []);
   return null;
