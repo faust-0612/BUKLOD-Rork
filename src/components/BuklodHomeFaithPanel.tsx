@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 /*
  * PATCH_178H_R2_PREMIUM_SHOW_FAITH_HUB
  *
@@ -128,6 +128,7 @@ function FaithAction({
   locked = false,
   compact = false,
 }: FaithActionProps) {
+  const gc=useGenesisHomeColor();
   const { colors } = useBuklodPresentation();
   const reduceMotion = useBuklodReduceMotion();
   const scale =
@@ -288,6 +289,7 @@ export default function BuklodHomeFaithPanel({
   scopeId?: string;
   compact?: boolean;
 } = {}) {
+  const gc=useGenesisHomeColor();
   const { colors } = useBuklodPresentation();
   const reduceMotion = useBuklodReduceMotion();
   const { user } = useAuth();

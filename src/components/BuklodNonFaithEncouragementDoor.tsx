@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,6 +6,8 @@ import { router } from 'expo-router';
 
 /** Non-religious alternative when a member opts out of Show Faith. */
 export default function BuklodNonFaithEncouragementDoor() {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   return (
     <Pressable
       accessibilityRole="button"
@@ -23,7 +25,7 @@ export default function BuklodNonFaithEncouragementDoor() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: {
     borderRadius: 16, borderWidth: 1, borderColor: gc('#D5E5DC', 'border'),
     backgroundColor: gc('#EFF7F2', 'card'), flexDirection: 'row', alignItems: 'center',

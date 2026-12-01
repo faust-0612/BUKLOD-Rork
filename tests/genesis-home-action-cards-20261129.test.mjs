@@ -31,3 +31,15 @@ test('shared home surfaces preserve legacy palette and translucent Genesis cards
   assert.match(read('src/components/'+name+'.tsx'),/backgroundColor:\s*gc\([^,]+,\s*'card'\)/,name);
  }
 });
+
+test('all shared scope home cards use live provider-scoped appearance, preserving dark and legacy roles',()=>{
+ const p=read('src/features/season2/genesis/genesisHomeSurface.ts');
+ assert.match(p,/GENESIS_LIGHT_HOME_SURFACE/);
+ assert.match(p,/card:'rgba\(255,254,250,0.86\)'/);
+ assert.match(p,/resolveGenesisHomeColor\(legacy,role,genesis,light\)/);
+ for(const name of ["BuklodScopeHomeDashboard","BuklodScopeActionCenterSlot","BuklodOrgHomeBayanihanCard","BuklodOrgHomeClusterCard","BuklodScopeFaithMonitoringDoor","BuklodScopeBuklodLessonPanel","BuklodScopeFundCard","BuklodScopeAttendanceCard","BuklodReportDoorCard","BuklodScopeBPTop10","BuklodScopeProfilePhoto","BuklodNonFaithEncouragementDoor","BuklodHomeCheckinToday","BuklodHomeScopeBulletins","BuklodHomeFaithPanel"]){
+  const c=read('src/components/'+name+'.tsx');
+  assert.match(c,/const gc=useGenesisHomeColor\(\)/,name);
+  assert.doesNotMatch(c,/genesisHomeColor as gc/,name);
+ }
+});

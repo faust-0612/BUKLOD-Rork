@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -38,6 +38,8 @@ export default function BuklodReportDoorCard({
   compact = false,
   iconOnly = false,
 }: Props) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   const [loading, setLoading] = useState(false);
   const [opening, setOpening] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -165,7 +167,7 @@ export default function BuklodReportDoorCard({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: {
     minHeight: 112,
     marginHorizontal: 0,

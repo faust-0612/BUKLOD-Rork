@@ -1,6 +1,6 @@
 import GenesisLivingWorldLayer from '@/features/season2/genesis/GenesisLivingWorldLayer';
 import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React,{useCallback,useState} from 'react';
 import {ActivityIndicator,Alert,Image,Pressable,StyleSheet,Text,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -16,6 +16,8 @@ import {
 export default function BuklodScopeProfilePhoto({
  scopeId,scopeName,isAdmin,
 }:{scopeId:string;scopeName:string;isAdmin:boolean}){
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
  const [url,setUrl]=useState<string|null>(null);
  const [path,setPath]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
@@ -83,7 +85,7 @@ export default function BuklodScopeProfilePhoto({
    </View>
  </View>;
 }
-const styles=StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
  wrap:{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:13,paddingVertical:11,
    backgroundColor:gc('#F3FBF7', 'card'),borderRadius:16,borderWidth:1,borderColor:gc('#B9E6D2', 'border')},
  photoFrame:{width:72,height:72,borderRadius:18,overflow:'hidden',borderWidth:1,borderColor:gc('#70C6A6', 'border')},

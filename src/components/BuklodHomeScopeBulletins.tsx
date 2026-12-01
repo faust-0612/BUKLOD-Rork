@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, {
   useCallback,
   useEffect,
@@ -220,12 +220,13 @@ function sortScopes(
 }
 
 export default function BuklodHomeScopeBulletins() {
+  const gc=useGenesisHomeColor();
   const {
     colors,
   } = useBuklodPresentation();
   const styles = useMemo(
-    () => createStyles(colors),
-    [colors]
+    () => createStyles(colors,gc),
+    [colors,gc]
   );
 
   const {
@@ -733,7 +734,8 @@ export default function BuklodHomeScopeBulletins() {
 function createStyles(
   colors: ReturnType<
     typeof useBuklodPresentation
-  >['colors']
+  >['colors'],
+  gc:GenesisHomeColor
 ) {
   return StyleSheet.create({
   section: {

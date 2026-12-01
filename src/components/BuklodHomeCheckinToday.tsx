@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {useFocusEffect} from 'expo-router';
 import {ActivityIndicator,Pressable,StyleSheet,Text,View} from 'react-native';
@@ -9,6 +9,8 @@ import {showBuklodAdOpportunity,warmBuklodAdOpportunity} from '@/lib/buklodAdOpp
 type LiveEvent={event_id:string;title:string;location:string;scope_name:string;starts_at:string;ends_at:string;
  checkin_id?:string;checkin_status?:'pending'|'approved'|'rejected';checked_in_at?:string};
 export default function BuklodHomeCheckinToday({scopeId}:{scopeId?:string}={}){
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
  const[events,setEvents]=useState<LiveEvent[]>([]);
  const[loading,setLoading]=useState(true);
  const[busy,setBusy]=useState<string|null>(null);
@@ -98,7 +100,7 @@ export default function BuklodHomeCheckinToday({scopeId}:{scopeId?:string}={}){
   </View>)}
  </View>;
 }
-const styles=StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
  container:{marginHorizontal:12,marginVertical:8,padding:14,borderRadius:17,
   backgroundColor:gc('#FFFFFF', 'card'),borderColor:gc('#CFE5D1', 'border'),borderWidth:1,gap:12},
  heading:{flexDirection:'row',gap:10,alignItems:'center'},

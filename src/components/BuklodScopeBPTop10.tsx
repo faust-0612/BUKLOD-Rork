@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -11,6 +11,8 @@ type Props = { scopeId: string; scopeType: 'CLUSTER' | 'ORGANIZATION' };
 
 /** Private, exact-scope BP list. The server enforces ACTIVE membership. No persisted private data. */
 export default function BuklodScopeBPTop10({ scopeId, scopeType }: Props) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   const { user } = useAuth();
   const [rows, setRows] = useState<RankRow[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'restricted'>('loading');
@@ -104,7 +106,7 @@ export default function BuklodScopeBPTop10({ scopeId, scopeType }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: { backgroundColor: gc('#FFF', 'card'), borderColor: gc('#D8E7F2', 'border'), borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 16, padding: 12, gap: 7 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
