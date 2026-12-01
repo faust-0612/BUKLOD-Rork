@@ -51,7 +51,7 @@ begin
  select me,'attendance','Attendance record',concat('Status at capture: ',status),coalesce(checked_in_at,created_at,now()),'attendance:'||id::text
  from public.attendance_records where user_id=me
  on conflict(user_id,source_key) do nothing;
-end $;
+end $$;
 revoke all on function public.buklod_my_journey_capture() from public,anon,authenticated;
 grant execute on function public.buklod_my_journey_capture() to authenticated;
 commit;
