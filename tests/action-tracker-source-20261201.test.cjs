@@ -30,3 +30,6 @@ test('reminder dispatch isolates queue failures and exposes partial results with
  assert.match(ui,/result\.failed/);
  assert.match(ui,/result\.more_pending/);
 });
+
+test('canonical proof recheck requires exact source and never guesses missing attendance',()=>{assert.match(sql,/buklod_action_evidence_state_v1/);assert.match(sql,/when v_conflict then 'conflict'/);assert.match(sql,/v_proof='verified' then v_next:='completed'/);assert.match(sql,/buklod_action_faith_suggestions_v1/);assert.match(sql,/a\.reading_date=v_day/);assert.match(sql,/skipped_due_to_latest_status/);assert.match(sql,/private\.buklod_action_evidence_state_v1\(t\)<>'missing'/);});
+test('SQL delimiters intact and multi-scope faith matches require explicit selection',()=>{assert.doesNotMatch(sql,/ as \$(?:\n|$)|^end \$;/m);assert.match(sql,/source_hash ~ '\^\[0-9a-f\]\{64\}\$'/);assert.match(sql,/count\(\*\) over\(partition by user_id,metric\) as scope_matches/);assert.match(ui,/i\.scope_matches===1/);assert.match(ui,/faithPrefix\(i\)/);});

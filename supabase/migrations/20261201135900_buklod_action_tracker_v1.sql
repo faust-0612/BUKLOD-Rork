@@ -456,4 +456,130 @@ begin
 end $$;
 revoke all on function public.buklod_action_intake_reserve_v1(uuid),public.buklod_action_save_draft_v1(uuid,text,text,text,text,jsonb),public.buklod_action_find_matches_v1(uuid,text,text),public.buklod_action_approve_source_v1(uuid,text,jsonb),public.buklod_action_recall_v1(uuid,integer) from public,anon;
 grant execute on function public.buklod_action_intake_reserve_v1(uuid),public.buklod_action_save_draft_v1(uuid,text,text,text,text,jsonb),public.buklod_action_find_matches_v1(uuid,text,text),public.buklod_action_approve_source_v1(uuid,text,jsonb),public.buklod_action_recall_v1(uuid,integer) to authenticated;
+-- Exact source proof adapters. Never infer spiritual compliance or absence
+-- from free text, a missing record, or an AI conclusion.
+create function private.buklod_action_evidence_state_v1(t private.buklod_action_tasks_v1)
+returns text language plpgsql stable security definer set search_path='' as $$
+declare v_ref uuid; v_status text; v_count integer; v_conflict boolean; v_verified boolean;
+begin
+ if not private.buklod_action_member_v1(t.scope_id,t.assignee_id) then return 'unknown'; end if;
+ if t.source_kind not in ('faith','attendance','cluster_report') then return 'manual'; end if;
+ if t.source_ref !~ '^(faith-reading|faith-devotion|attendance-event|report-assignment):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then return 'unknown'; end if;
+ v_ref:=split_part(t.source_ref,':',2)::uuid;
+ if t.source_kind='faith' and t.source_ref like 'faith-reading:%' then
+  if not exists(select 1 from public.daily_bible_assignments a where a.id=v_ref and a.is_published=true) then return 'unknown'; end if;
+  select coalesce(a.status,case s.status when 'approved' then 'APPROVED' when 'rejected' then 'REJECTED' else 'PENDING' end)
+   into v_status from public.daily_bible_submissions s
+   left join lateral(select x.status from public.buklod_scope_formation_approvals_v2 x where x.learner_id=s.user_id and x.item_id=s.id and x.item_kind='DAILY_READING' and x.scope_id=s.cluster_id order by x.created_at desc limit 1)a on true
+   where s.user_id=t.assignee_id and s.assignment_id=v_ref order by s.submitted_at desc limit 1;
+  return case when v_status='APPROVED' then 'verified' when v_status in ('PENDING','EVALUATING') then 'checking' when v_status='REJECTED' then 'revision' else 'missing' end;
+ elsif t.source_kind='faith' and t.source_ref like 'faith-devotion:%' then
+  if not exists(select 1 from public.devotionals d where d.id=v_ref and d.is_published=true) then return 'unknown'; end if;
+  select coalesce(a.status,case s.status when 'approved' then 'APPROVED' when 'rejected' then 'REJECTED' else 'PENDING' end)
+   into v_status from public.devotional_reward_submissions s
+   left join lateral(select x.status from public.buklod_scope_formation_approvals_v2 x where x.learner_id=s.user_id and x.item_id=s.id and x.item_kind='DAILY_DEVOTION' and x.scope_id=t.scope_id order by x.created_at desc limit 1)a on true
+   where s.user_id=t.assignee_id and s.devotional_id=v_ref order by s.submitted_at desc limit 1;
+  return case when v_status='APPROVED' then 'verified' when v_status in ('PENDING','EVALUATING') then 'checking' when v_status='REJECTED' then 'revision'
+   when exists(select 1 from public.devotional_completions c where c.user_id=t.assignee_id and c.devotional_id=v_ref) then 'checking' else 'missing' end;
+ elsif t.source_kind='attendance' and t.source_ref like 'attendance-event:%' then
+  if not exists(select 1 from public.attendance_events e where e.id=v_ref and e.scope_id=t.scope_id) then return 'unknown'; end if;
+  select count(*),count(distinct lower(r.status))>1,bool_or(lower(r.status) in ('present','late') and lower(r.method) in ('qr','face','device_biometric','location'))
+  into v_count,v_conflict,v_verified from public.attendance_records r where r.event_id=v_ref and r.user_id=t.assignee_id;
+  return case when v_conflict then 'conflict' when v_verified then 'verified' when v_count>0 then 'checking' else 'unknown' end;
+ elsif t.source_kind='cluster_report' and t.source_ref like 'report-assignment:%' then
+  if not public.buklod_report_scope_entitled_v1(t.scope_id) then return 'unknown'; end if;
+  if not exists(select 1 from public.buklod_report_assignments a where a.id=v_ref and a.scope_id=t.scope_id and a.assignee_user_id=t.assignee_id) then return 'unknown'; end if;
+  select s.submission_status into v_status from public.buklod_report_submissions s where s.assignment_id=v_ref and s.scope_id=t.scope_id and s.submitter_user_id=t.assignee_id order by s.current_version_no desc,s.updated_at desc limit 1;
+  return case when v_status in ('APPROVED','AUTO_APPROVED') then 'verified' when v_status in ('SUBMITTED','PROCESSING','NEEDS_REVIEW') then 'checking' when v_status in ('NEEDS_REVISION','REJECTED') then 'revision' when v_status is null or v_status='DRAFT' then 'missing' else 'unknown' end;
+ end if;
+ return 'unknown';
+end $$;
+revoke all on function private.buklod_action_evidence_state_v1(private.buklod_action_tasks_v1) from public,anon,authenticated;
+
+-- Actor-bound reconciliation: exact proof only; do not award points or modify
+-- canonical Faith/Attendance/Report records. Keep unresolved conflicts visible.
+create function public.buklod_action_reconcile_v1(p_scope uuid default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare t private.buklod_action_tasks_v1%rowtype; v_actor uuid:=auth.uid(); v_admin boolean:=false; v_proof text; v_next text; v_completed integer:=0; v_review integer:=0; v_unknown integer:=0;
+begin
+ if v_actor is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if p_scope is not null then
+  v_admin:=private.buklod_action_admin_v1(p_scope);
+  if not(v_admin or private.buklod_action_member_v1(p_scope,v_actor)) then raise exception 'Action Tracker access required' using errcode='42501'; end if;
+ end if;
+ for t in select x.* from private.buklod_action_tasks_v1 x where x.source_kind in ('faith','attendance','cluster_report') and x.status not in ('completed','closed')
+  and ((v_admin and exists(select 1 from private.buklod_action_descendants_v1(p_scope)d where d.id=x.scope_id))
+   or (x.assignee_id=v_actor and (p_scope is null or x.scope_id=p_scope) and private.buklod_action_member_v1(x.scope_id,v_actor)))
+  order by x.updated_at,x.id limit 200 for update skip locked
+ loop
+  begin
+   v_proof:=private.buklod_action_evidence_state_v1(t);
+  exception when others then
+   v_proof:='unknown';
+  end;
+  v_next:=null;
+  if v_proof='verified' then v_next:='completed';v_completed:=v_completed+1;
+  elsif v_proof='checking' and t.status in ('open','acknowledged','revision') then v_next:='review';v_review:=v_review+1;
+  elsif v_proof='revision' and t.status='review' then v_next:='revision';
+  elsif v_proof in ('unknown','conflict') then v_unknown:=v_unknown+1; end if;
+  if v_next is not null and v_next<>t.status then
+   update private.buklod_action_tasks_v1 set status=v_next,version=version+1,updated_at=now() where id=t.id;
+   insert into private.buklod_action_events_v1(task_id,actor_id,action,note,task_version) values(t.id,v_actor,'canonical_evidence_recheck',v_proof||' · '||t.source_ref,t.version+1);
+  end if;
+ end loop;
+ return jsonb_build_object('verified_completed',v_completed,'for_review',v_review,'unknown_or_conflict',v_unknown,'batch_limit',200);
+end $$;
+revoke all on function public.buklod_action_reconcile_v1(uuid) from public,anon;
+grant execute on function public.buklod_action_reconcile_v1(uuid) to authenticated;
+
+-- Daily published assignment suggestions for explicit active membership;
+-- each current canonical record is rechecked when an admin approves the batch.
+create function public.buklod_action_faith_suggestions_v1(p_scope uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare v_day date:=(now() at time zone 'Asia/Manila')::date; v_reading uuid; v_devotion uuid; v_result jsonb;
+begin
+ if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
+ select a.id into v_reading from public.daily_bible_assignments a where a.is_published=true and a.reading_date=v_day order by a.created_at desc limit 1;
+ select d.id into v_devotion from public.devotionals d join public.devotional_series ds on ds.id=d.series_id and ds.is_published=true and ds.title like 'BUKLOD Daily Devotion%' where d.is_published=true and d.publish_date=v_day order by d.created_at desc limit 1;
+ with roster as (
+ select distinct m.scope_id,m.user_id,s.name scope_name,coalesce(p.full_name,'Member') member_name
+ from private.buklod_action_descendants_v1(p_scope)d join public.buklod_scopes s on s.id=d.id join public.buklod_scope_memberships m on m.scope_id=s.id and m.membership_status='ACTIVE' join public.profiles p on p.id=m.user_id and p.is_active=true
+ ), candidates as (
+ select r.*,v_reading assignment_id,'reading' metric,'faith-reading:'||v_reading::text source_ref from roster r where v_reading is not null and not exists(select 1 from public.daily_bible_submissions x where x.user_id=r.user_id and x.assignment_id=v_reading)
+ union all
+ select r.*,v_devotion,'devotion','faith-devotion:'||v_devotion::text from roster r where v_devotion is not null and not exists(select 1 from public.devotional_reward_submissions x where x.user_id=r.user_id and x.devotional_id=v_devotion) and not exists(select 1 from public.devotional_completions c where c.user_id=r.user_id and c.devotional_id=v_devotion)
+ ), deduped as (select c.*,count(*) over(partition by user_id,metric) as scope_matches from candidates c),
+ eligible as (select d.* from deduped d where not exists(select 1 from private.buklod_action_tasks_v1 t where t.assignee_id=d.user_id and t.source_kind='faith' and t.source_ref=d.source_ref))
+ select jsonb_build_object('date',v_day,'reading_published',v_reading is not null,'devotion_published',v_devotion is not null,'total',(select count(*) from eligible),
+ 'items',coalesce((select jsonb_agg(to_jsonb(x)) from (select * from eligible order by scope_name,member_name,metric limit 100)x),'[]'::jsonb)) into v_result;
+ return v_result;
+end $$;
+create function public.buklod_action_approve_faith_v1(p_scope uuid,p_items jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare v_day date:=(now() at time zone 'Asia/Manila')::date; r jsonb; v_scope uuid; v_user uuid; v_source text; v_title text; v_result jsonb; t private.buklod_action_tasks_v1%rowtype; v_created integer:=0; v_skipped integer:=0;
+begin
+ if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
+ if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100 then raise exception 'Select 1–100 reviewed suggestions'; end if;
+ for r in select value from jsonb_array_elements(p_items) loop
+  v_scope:=(r->>'scope_id')::uuid;v_user:=(r->>'user_id')::uuid;v_source:=r->>'source_ref';
+  if not exists(select 1 from private.buklod_action_descendants_v1(p_scope)d where d.id=v_scope) or not private.buklod_action_member_v1(v_scope,v_user) or not exists(select 1 from public.profiles p where p.id=v_user and p.is_active=true) then raise exception 'Assignment outside active workspace' using errcode='42501'; end if;
+  -- Ensure the supplied ID is today's canonical published assignment, not an
+  -- arbitrary historical ID or another activity invented by a client.
+  if v_source like 'faith-reading:%' then
+   if v_source is distinct from (select 'faith-reading:'||a.id::text from public.daily_bible_assignments a where a.is_published=true and a.reading_date=v_day order by a.created_at desc limit 1) then v_skipped:=v_skipped+1;continue;end if;
+   v_title:='Daily Reading · '||v_day::text;
+  elsif v_source like 'faith-devotion:%' then
+   if v_source is distinct from (select 'faith-devotion:'||d.id::text from public.devotionals d join public.devotional_series ds on ds.id=d.series_id and ds.is_published=true and ds.title like 'BUKLOD Daily Devotion%' where d.is_published=true and d.publish_date=v_day order by d.created_at desc limit 1) then v_skipped:=v_skipped+1;continue;end if;
+   v_title:='Daily Devotion · '||v_day::text;
+  else v_skipped:=v_skipped+1;continue;end if;
+  t.scope_id:=v_scope;t.assignee_id:=v_user;t.source_kind:='faith';t.source_ref:=v_source;
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text||':'||v_source,0));
+  if private.buklod_action_evidence_state_v1(t)<>'missing' or exists(select 1 from private.buklod_action_tasks_v1 x where x.assignee_id=v_user and x.source_kind='faith' and x.source_ref=v_source) then v_skipped:=v_skipped+1;continue;end if;
+  v_result:=public.buklod_action_assign_v1(v_scope,array[v_user],v_title,'Open the published BUKLOD activity and submit the required response. Contact your leader if help is needed.','faith',v_source,v_day);
+  v_created:=v_created+coalesce((v_result->>'created')::int,0);
+ end loop;
+ return jsonb_build_object('created',v_created,'skipped_due_to_latest_status',v_skipped);
+end $$;
+revoke all on function public.buklod_action_faith_suggestions_v1(uuid),public.buklod_action_approve_faith_v1(uuid,jsonb) from public,anon;
+grant execute on function public.buklod_action_faith_suggestions_v1(uuid),public.buklod_action_approve_faith_v1(uuid,jsonb) to authenticated;
 commit;
