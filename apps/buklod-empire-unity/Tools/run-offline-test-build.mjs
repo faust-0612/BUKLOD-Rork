@@ -41,7 +41,17 @@ const run=(cmd,argv)=>{const r=spawnSync(cmd,argv,{cwd:project,stdio:'inherit',s
 try{
  if(!sourcePreflight){
   run(process.execPath,['Tools/verify-authored-review-assets.mjs']);
-  if(build||validate)run(process.env.PYTHON||'python3',['Tools/install-library-assets.py','--check-installed']);
+  if(build||validate){
+   run(process.env.PYTHON||'python3',['Tools/install-library-assets.py','--check-installed']);
+   // The private 4x3 brand atlas is not stored in Git. Fail before any
+   // expensive Unity assembly; never substitute a generated placeholder.
+   const brand=join(project,'Assets','Resources','EmpireBrand','StartupLogo.png');
+   if(!existsSync(brand))throw Error('Missing original Empire startup atlas: '+brand+'; restore from the original local project.');
+   const png=readFileSync(brand);
+   if(png.length<33||png.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||png.toString('ascii',12,16)!=='IHDR'||png.readUInt32BE(16)<4||png.readUInt32BE(20)<3)
+    throw Error('Invalid original Empire startup atlas PNG: '+brand);
+   console.log('EMPIRE_STARTUP_ATLAS_FILE_PASS: '+png.readUInt32BE(16)+'x'+png.readUInt32BE(20));
+  }
  }
  // Refresh only outdated hero groups. Existing 11-group asset receipt is still
  // independently verified; never regenerate unrelated environment/audio assets.
