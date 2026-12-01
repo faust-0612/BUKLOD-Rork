@@ -128,7 +128,7 @@ run_check modern node --experimental-strip-types --test \
  tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs \
  tests/ad-dashboard-focus-performance-20261116.test.mjs \
  tests/wall-audio-independent-contract-20261127.test.cjs
-run_check children-fixture bash scripts/local-genesis-children-teaching-isolated-qa.sh "$HEAD_SHA"
+run_check children-fixture bash scripts/local-genesis-children-teaching-isolated-qa.sh "$actual"
 run_check living-world-atlas-tests python3 tests/test_genesis_living_world_atlas.py
 run_check living-world-complete-assets python3 scripts/genesis-living-world-promote.py --verify --require-complete
 run_check typescript env NODE_OPTIONS=--max-old-space-size=4096 node_modules/.bin/tsc --noEmit
