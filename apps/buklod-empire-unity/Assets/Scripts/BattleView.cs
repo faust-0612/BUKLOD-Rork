@@ -622,8 +622,8 @@ namespace Buklod.Empire {
             appliedShake=Vector3.zero;
             var at=Ground(Battle.Player.Position);
             if(!immediate&&!Paused&&Time.unscaledTime<finisherUntil&&Battle.LastEliminationPosition.HasValue){
-                float height=cameraHeight*ArenaControlSettings.Zoom;
-                var offset=StylizedBenchmark?StylizedArenaPresentation.CameraOffset:new Vector3(0,height,-height*.72f);
+                float finisherHeight=cameraHeight*ArenaControlSettings.Zoom;
+                var offset=StylizedBenchmark?StylizedArenaPresentation.CameraOffset:new Vector3(0,finisherHeight,-finisherHeight*.72f);
                 float blend=Mathf.SmoothStep(0,1,1-(finisherUntil-Time.unscaledTime)/1.1f);
                 battleCamera.transform.position=Vector3.Lerp(finisherOrigin,Ground(Battle.LastEliminationPosition.Value)+offset,blend);
                 return;

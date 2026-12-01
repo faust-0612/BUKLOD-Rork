@@ -6,7 +6,7 @@ namespace Buklod.Empire {
     // A single isolated preview actor, not a simulation unit. Review package only.
     public sealed class ReviewLiveHeroPreview:MonoBehaviour {
         const int Layer=31, Width=512, Height=640;
-        BattleView view;GameObject stage,actor;Camera camera;RenderTexture target;
+        BattleView view;GameObject stage,actor;Camera previewCamera;RenderTexture target;
         Animator animator;ReviewClipPlayback fallback;ReviewEvolutionWings wings;ReviewEquipmentVisual previewEquipment;Vector3 fullWingScale;string hero;Bounds bounds;int oldMask;bool maskOwned,focused=true,appPaused;
         bool fullBody=true;
         float portraitElapsed,portraitSize;
@@ -30,17 +30,17 @@ namespace Buklod.Empire {
             oldMask=view.battleCamera.cullingMask;view.battleCamera.cullingMask=oldMask&~(1<<Layer);maskOwned=true;
             target=new RenderTexture(Width,Height,24,RenderTextureFormat.ARGB32){name="Hero showcase target"};
             if(!target.Create())throw new InvalidOperationException("Preview texture unavailable.");
-            var go=new GameObject("Showcase camera");go.transform.SetParent(stage.transform,false);camera=go.AddComponent<Camera>();
-            camera.enabled=false;camera.targetTexture=target;camera.cullingMask=1<<Layer;camera.clearFlags=CameraClearFlags.SolidColor;
-            camera.backgroundColor=new Color(.025f,.041f,.065f);camera.orthographic=true;camera.aspect=(float)Width/Height;
-            camera.nearClipPlane=.02f;camera.farClipPlane=40;camera.allowHDR=false;
-            var data=camera.GetUniversalAdditionalCameraData();data.renderPostProcessing=false;data.renderShadows=false;
+            var go=new GameObject("Showcase camera");go.transform.SetParent(stage.transform,false);previewCamera=go.AddComponent<Camera>();
+            previewCamera.enabled=false;previewCamera.targetTexture=target;previewCamera.cullingMask=1<<Layer;previewCamera.clearFlags=CameraClearFlags.SolidColor;
+            previewCamera.backgroundColor=new Color(.025f,.041f,.065f);previewCamera.orthographic=true;previewCamera.aspect=(float)Width/Height;
+            previewCamera.nearClipPlane=.02f;previewCamera.farClipPlane=40;previewCamera.allowHDR=false;
+            var data=previewCamera.GetUniversalAdditionalCameraData();data.renderPostProcessing=false;data.renderShadows=false;
             MakeLight("Showcase key",new Vector3(1.4f,2.8f,2.7f),new Color(1,.92f,.83f),1.8f);
             MakeLight("Showcase fill",new Vector3(-1.8f,1.9f,2.1f),new Color(.63f,.79f,1),.85f);
             MakeLight("Showcase rim",new Vector3(.3f,2.5f,-2f),new Color(.48f,.74f,1),1.4f);
             var source=view.GetComponent<BattleEffects>();
             if(source&&source.pulseMaterial){var fx=new GameObject("Showcase skill effects");fx.transform.SetParent(stage.transform,false);fx.layer=Layer;
-                previewEffects=fx.AddComponent<BattleEffects>();previewEffects.pulseMaterial=source.pulseMaterial;previewEffects.skillParticleMaterial=source.skillParticleMaterial;previewEffects.premiumSurfaceMaterial=source.premiumSurfaceMaterial;previewEffects.ConfigurePreview(camera);}
+                previewEffects=fx.AddComponent<BattleEffects>();previewEffects.pulseMaterial=source.pulseMaterial;previewEffects.skillParticleMaterial=source.skillParticleMaterial;previewEffects.premiumSurfaceMaterial=source.premiumSurfaceMaterial;previewEffects.ConfigurePreview(previewCamera);}
             previewAudio=view.GetComponent<SkillAudio>();if(!previewAudio)previewAudio=view.gameObject.AddComponent<SkillAudio>();
         }
         void MakeLight(string label,Vector3 at,Color color,float intensity){
@@ -92,13 +92,13 @@ namespace Buklod.Empire {
                     }
                 }
                 if(wings){wings.transform.localScale=fullWingScale*(previewStage==3?.70f:1f);wings.gameObject.SetActive(showWings);}
-                float aspect=(float)Width/Height;camera.orthographicSize=FrameSize(bounds.size,aspect,full);
-                if(showWings)camera.orthographicSize=Mathf.Max(camera.orthographicSize,bounds.size.y*(previewStage==3?.85f:1.12f)/aspect);
+                float aspect=(float)Width/Height;previewCamera.orthographicSize=FrameSize(bounds.size,aspect,full);
+                if(showWings)previewCamera.orthographicSize=Mathf.Max(previewCamera.orthographicSize,bounds.size.y*(previewStage==3?.85f:1.12f)/aspect);
                 if(fullBody!=full)portraitElapsed=0;
                 fullBody=full;
-                portraitSize=camera.orthographicSize;
+                portraitSize=previewCamera.orthographicSize;
                 FrameCamera();
-                camera.enabled=focused&&!appPaused;animator.speed=camera.enabled?1:0;
+                previewCamera.enabled=focused&&!appPaused;animator.speed=previewCamera.enabled?1:0;
                 return target;
             }catch(Exception error){Debug.LogWarning("Live hero preview unavailable; using captured model portrait: "+error.Message);Hide();return null;}
         }
@@ -110,9 +110,9 @@ namespace Buklod.Empire {
             float lift=fullBody?Mathf.Lerp(-.06f,0,intro):.26f+motion.Height*(1-phase);
             var focus=bounds.center+Vector3.up*(bounds.size.y*lift);
             var direction=Quaternion.Euler(0,orbit,0)*new Vector3(.12f,.035f,1f).normalized;
-            camera.orthographicSize=portraitSize*Mathf.Lerp(1+motion.Zoom*(fullBody?.75f:1f),1,intro);
-            camera.transform.position=focus+direction*Mathf.Max(3,bounds.size.magnitude*2);
-            camera.transform.LookAt(focus);
+            previewCamera.orthographicSize=portraitSize*Mathf.Lerp(1+motion.Zoom*(fullBody?.75f:1f),1,intro);
+            previewCamera.transform.position=focus+direction*Mathf.Max(3,bounds.size.magnitude*2);
+            previewCamera.transform.LookAt(focus);
         }
         public Texture ShowEquipped(BattleView owner,BattleUnit unit){
             if(unit==null||unit.State.Kit==null)return null;
@@ -121,7 +121,7 @@ namespace Buklod.Empire {
             return image;
         }
         public void PlayEntrance(){
-            if(!actor||!animator||!camera||!camera.enabled)return;
+            if(!actor||!animator||!previewCamera||!previewCamera.enabled)return;
             string action=ReviewEntranceProfiles.Motion(hero);
             if(action=="Attack"&&previewEquipment)action=previewEquipment.AttackActionForCurrentLook(hero);
             ClearCast();
@@ -141,7 +141,7 @@ namespace Buklod.Empire {
             if(previewEquipment)previewEquipment.ApplyPreviewLook(level);
         }
         public bool PlaySkill(SkillSlot slot){
-            if(!actor||!animator||!camera||!camera.enabled)return false;
+            if(!actor||!animator||!previewCamera||!previewCamera.enabled)return false;
             string name=slot.ToString();
             if(!SkillCueCatalog.TryGet(HeroKitCatalog.Get(hero).Skill(slot).Id,out var cue))return false;
             if(fallback==null){
@@ -160,7 +160,7 @@ namespace Buklod.Empire {
         }
         void ClearCast(){pendingEffect=false;castAt=-1;castEnd=0;if(previewEffects)previewEffects.Clear();if(previewAudio)previewAudio.ClearPreview();}
         void Update(){
-            if(!actor||!camera||!camera.enabled)return;
+            if(!actor||!previewCamera||!previewCamera.enabled)return;
             fallback?.Tick(Time.unscaledDeltaTime);
             if(portraitElapsed<1){
                 portraitElapsed+=Mathf.Min(.05f,Time.unscaledDeltaTime);
@@ -175,16 +175,16 @@ namespace Buklod.Empire {
             if(Time.unscaledTime<castEnd)return;
             angle+=Time.unscaledDeltaTime*.38f;actor.transform.localRotation=Quaternion.Euler(0,Mathf.Sin(angle)*18f,0);
         }
-        void RefreshFocus(){if(!focused||appPaused)ClearCast();if(camera)camera.enabled=focused&&!appPaused;if(animator)animator.speed=focused&&!appPaused?1:0;}
+        void RefreshFocus(){if(!focused||appPaused)ClearCast();if(previewCamera)previewCamera.enabled=focused&&!appPaused;if(animator)animator.speed=focused&&!appPaused?1:0;}
         void OnApplicationFocus(bool value){focused=value;RefreshFocus();}
         void OnApplicationPause(bool value){appPaused=value;RefreshFocus();}
         public void Hide(){
             ClearCast();fallback?.Dispose();fallback=null;previewEffects=null;previewAudio=null;
-            if(camera){camera.enabled=false;camera.targetTexture=null;}
+            if(previewCamera){previewCamera.enabled=false;previewCamera.targetTexture=null;}
             if(stage){stage.SetActive(false);SetLayerForDisposal(stage.transform);Destroy(stage);}
             if(target){target.Release();Destroy(target);}
             if(maskOwned&&view&&view.battleCamera)view.battleCamera.cullingMask=oldMask;
-            maskOwned=false;stage=null;actor=null;camera=null;target=null;animator=null;wings=null;previewEquipment=null;hero=null;
+            maskOwned=false;stage=null;actor=null;previewCamera=null;target=null;animator=null;wings=null;previewEquipment=null;hero=null;
         }
         void OnDisable(){Hide();}
     }
