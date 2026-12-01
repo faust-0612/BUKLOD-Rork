@@ -19,16 +19,17 @@ function Button({label,onPress,disabled=false}:{label:string;onPress:()=>void;di
 export default function ActionIntake(){
  const p=useLocalSearchParams<{scopeId?:string}>();const scopeId=typeof p.scopeId==='string'?p.scopeId:'';
  const {user}=useAuth();const key=(user?.id||'')+':'+scopeId;const keyRef=useRef(key);keyRef.current=key;
- const [draft,setDraft]=useState<Draft|null>(null),[rows,setRows]=useState<Row[]>([]),[text,setText]=useState(''),[reviewed,setReviewed]=useState(''),[kind,setKind]=useState<'meeting'|'instruction'>('meeting'),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false);
+ const [draftResult,setDraftResult]=useState<{key:string;data:Draft}|null>(null);const draft=draftResult?.key===key?draftResult.data:null;
+ const [rows,setRows]=useState<Row[]>([]),[text,setText]=useState(''),[reviewed,setReviewed]=useState(''),[kind,setKind]=useState<'meeting'|'instruction'>('meeting'),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false);
  const lock=useRef(false);
- useEffect(()=>{setDraft(null);setRows([]);setReviewed('');setText('');setConsent(false);},[key]);
+ useEffect(()=>{setDraftResult(null);setRows([]);setReviewed('');setText('');setConsent(false);},[key]);
  const update=(i:number,patch:Partial<Row>)=>setRows(old=>old.map(r=>r.index===i?{...r,...patch}:r));
  const run=async(fn:()=>Promise<void>)=>{if(lock.current||!user?.id||!scopeId)return;lock.current=true;setBusy(true);try{await fn();}catch(e){if(keyRef.current===key)Alert.alert('Action Tracker',msg(e));}finally{lock.current=false;setBusy(false);}};
  const extract=async(body:Record<string,unknown>)=>{
   if(!consent)throw new Error('Confirm authorized AI processing first.');
   const {data,error}=await supabase.functions.invoke('buklod-action-intake-v1',{body:{scope_id:scopeId,kind,consent:true,...body}});if(error||!data?.ok)throw new Error(data?.error||error?.message||'Draft extraction failed');
   const d=data.draft as Draft;if(keyRef.current!==key)return;
-  setDraft(d);setReviewed(d.source_text);setRows(d.proposals.map((r,index)=>({...r,index,matches:[],chosen:null,selected:false,useExisting:false})));
+  setDraftResult({key,data:d});setReviewed(d.source_text);setRows(d.proposals.map((r,index)=>({...r,index,matches:[],chosen:null,selected:false,useExisting:false})));
  };
  const chooseFile=()=>void run(async()=>{
   const picked=await DocumentPicker.getDocumentAsync({type:['application/pdf','image/png','image/jpeg','image/webp','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','text/csv','text/plain'],copyToCacheDirectory:true,multiple:false});
@@ -50,7 +51,7 @@ export default function ActionIntake(){
  const approve=()=>void run(async()=>{
   if(!draft)return;const selected=unresolved.filter(r=>r.selected);if(!selected.length||selected.some(r=>!valid(r)))throw new Error('Complete and select the valid action items first.');
   const result=await rpc<{approved:number;resolved_keys:number[];remaining:number}>('buklod_action_approve_source_v1',{p_source:draft.id,p_reviewed_text:reviewed,p_items:selected.map(r=>({index:r.index,scope_id:r.chosen!.scope_id,assignee_id:r.chosen!.user_id,title:r.title,deliverable:r.deliverable,due_date:r.due_date,locator:r.locator,existing_id:r.useExisting?r.chosen!.existing?.id:null,existing_version:r.useExisting?r.chosen!.existing?.version:null}))});
-  if(keyRef.current===key){setDraft({...draft,resolved_keys:result.resolved_keys,approved_at:draft.approved_at||new Date().toISOString()});Alert.alert('Approved',result.approved+' actions saved; '+result.remaining+' still need review.');}
+  if(keyRef.current===key){setDraftResult({key,data:{...draft,resolved_keys:result.resolved_keys,approved_at:draft.approved_at||new Date().toISOString()}});Alert.alert('Approved',result.approved+' actions saved; '+result.remaining+' still need review.');}
  });
  return <ScrollView style={shared.screen} contentContainerStyle={shared.content} keyboardShouldPersistTaps="handled">
  <Button label="Back" onPress={()=>router.back()}/><Text style={shared.h1}>Document / instruction intake</Text>

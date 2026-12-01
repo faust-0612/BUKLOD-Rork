@@ -33,6 +33,7 @@ Deno.serve(async(req)=>{
   if(!/^[0-9a-f-]{36}$/i.test(scope)||!filename||b.consent!==true)return json({error:'Scope, source and explicit AI-processing consent required'},400);
   const {data:quota,error:denied}=await db.rpc('buklod_action_intake_reserve_v1',{p_scope:scope});
   if(denied)return json({error:'Document intake access required'},403);if(quota!==true)return json({error:'Daily document AI limit reached'},429);
+  if(typeof b.text==='string'&&b.text.length>30000)return json({error:'Split the source into smaller sections'},413);
   let source=clean(b.text,30000);let bytes=new TextEncoder().encode(source);let media:{inlineData:{mimeType:string,data:string}}|null=null;
   if(b.base64){
    bytes=decode64(b.base64);const mime=clean(b.mime,120);

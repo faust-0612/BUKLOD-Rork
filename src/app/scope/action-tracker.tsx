@@ -10,6 +10,7 @@ type Task = { id:string; scope_id:string; scope_name:string; assignee_id:string;
 type Scope = { id:string; name:string; type:string; parent_scope_id:string|null; open:number; overdue:number; review:number; completed:number };
 type Dashboard = { admin:boolean; total:number; tasks:Task[]; scopes:Scope[] };
 type Member = { user_id:string; full_name:string };
+type FaithSuggestion={scope_id:string;user_id:string;scope_name:string;member_name:string;source_ref:string;metric:string};
 type Overview = {scope_id:string;scope_name:string;scope_type:string;faith:Record<string,unknown>;report:Record<string,unknown>;attendance:Record<string,unknown>};
 type Event = { action:string; note:string; created_at:string; actor_id:string; version:number };
 const filters = ['all','open','overdue','review','completed','closed'] as const;
@@ -39,6 +40,8 @@ export default function ActionTracker(){
  const [overviewResult,setOverviewResult]=useState<{key:string;rows:Overview[]}|null>(null);
  const [overviewError,setOverviewError]=useState('');
  const [overviewBusy,setOverviewBusy]=useState(false);
+ const [faithResult,setFaithResult]=useState<{key:string;items:FaithSuggestion[];total:number;date:string}|null>(null);
+ const [faithSelected,setFaithSelected]=useState<string[]>([]);
  const historyTicket=useRef(0);
  const scopeKeyRef=useRef(sessionKey);scopeKeyRef.current=sessionKey;
  const [loading,setLoading]=useState(true);
@@ -98,6 +101,10 @@ export default function ActionTracker(){
   if(scopeKeyRef.current!==sessionKey)throw new Error('Workspace changed; reopen export.');
   await shareCsv('buklod-action-page-'+(offset/100+1)+'.csv',fresh.tasks.map(t=>({scope:csvSafe(t.scope_name),assignee:csvSafe(t.assignee_name),title:csvSafe(t.title),deliverable:csvSafe(t.deliverable),source:csvSafe(t.source_ref),deadline:t.due_date,status:t.status,updated_at:t.updated_at})));
  });
+ const reconcile=()=>void mutate(async()=>{const r=await rpc<{verified_completed:number;for_review:number;unknown_or_conflict:number}>('buklod_action_reconcile_v1',{p_scope:scopeId==='mine'?null:scopeId});Alert.alert('Evidence recheck',r.verified_completed+' verified, '+r.for_review+' awaiting review, '+r.unknown_or_conflict+' unknown/conflict.');});
+ const loadFaith=()=>void runFaith();
+ const runFaith=async()=>{const key=sessionKey;setFaithResult(null);setFaithSelected([]);try{const r=await rpc<{items:FaithSuggestion[];total:number;date:string}>('buklod_action_faith_suggestions_v1',{p_scope:scopeId});if(scopeKeyRef.current===key)setFaithResult({key,...r});}catch(e){Alert.alert('Faith Monitoring',message(e));}};
+ const approveFaith=()=>void mutate(async()=>{if(faithResult?.key!==sessionKey)return;const items=faithResult.items.filter(i=>faithSelected.includes(i.user_id+':'+i.metric));if(!items.length)return;const r=await rpc<{created:number;skipped_due_to_latest_status:number}>('buklod_action_approve_faith_v1',{p_scope:scopeId,p_items:items});setFaithResult(null);setFaithSelected([]);Alert.alert('Faith follow-up',r.created+' assigned; '+r.skipped_due_to_latest_status+' skipped after recheck.');});
  const loadOverview=async()=>{const key=sessionKey;setOverviewBusy(true);setOverviewError('');setOverviewResult(null);try{const fmt=(d:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).filter(p=>['year','month','day'].includes(p.type)).sort((a,b)=>['year','month','day'].indexOf(a.type)-['year','month','day'].indexOf(b.type)).map(p=>p.value).join('-');const today=new Date();const from=new Date(today.getTime()-29*86400000);const rows=await rpc<Overview[]>('buklod_action_report_overview_v1',{p_scope:scopeId,p_from:fmt(from),p_to:fmt(today)});if(scopeKeyRef.current===key)setOverviewResult({key,rows});}catch(e){if(scopeKeyRef.current===key)setOverviewError(message(e));}finally{setOverviewBusy(false);}};
  const sendOverdue=()=>Alert.alert('Private overdue follow-up','Send a single reminder today to each eligible recipient with overdue manual tasks in this workspace tree? Faith/attendance/report-dependent tasks are not auto-classified.',[{text:'Cancel',style:'cancel'},{text:'Send now',onPress:()=>void mutate(async()=>{const r=await rpc<{queued:number}>('buklod_action_send_overdue_v1',{p_scope:scopeId});Alert.alert('Queued',String(r.queued)+' private notifications queued.');})}]);
  const setReminder=(t:Task)=>void mutate(()=>rpc<void>('buklod_action_reminder_setting_v1',{p_task:t.id,p_version:t.version,p_enabled:!t.reminder_enabled}));
@@ -117,13 +124,15 @@ export default function ActionTracker(){
     <TextInput style={inputStyle} value={title} onChangeText={setTitle} maxLength={160} placeholder="Task title"/>
     <TextInput style={inputStyle} multiline value={deliverable} onChangeText={setDeliverable} maxLength={4000} placeholder="Exact deliverable or instruction"/>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{kinds.map(k=><Action key={k} label={(k===kind?'✓ ':'')+k} onPress={()=>setKind(k)}/>)}</View>
-    <TextInput style={inputStyle} value={source} onChangeText={setSource} maxLength={240} placeholder="Source / meeting date / page or section"/>
+    <TextInput style={inputStyle} value={source} onChangeText={setSource} maxLength={240} placeholder="Source / page / section; exact proof refs: faith-reading:UUID, faith-devotion:UUID, attendance-event:UUID, report-assignment:UUID"/>
     <TextInput style={inputStyle} value={due} onChangeText={setDue} placeholder="Deadline YYYY-MM-DD (Manila)"/>
     <Action label="Review assignment" disabled={!selected.length||!title.trim()||!deliverable.trim()||!source.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(due)} onPress={()=>setPreview(true)}/></>:<>
     <Text style={shared.h2}>{title}</Text><Text style={shared.body}>{deliverable}</Text><Text style={shared.muted}>{kind} · {source} · {due}</Text>
     <Text style={shared.body}>{selected.map(x=>x.full_name).join(', ')}</Text>
     <Action label="Edit preview" disabled={busy} onPress={()=>setPreview(false)}/><Action label="Approve and assign" disabled={busy} onPress={assign}/></>}
    </Card>:null}
+   <Action label="Recheck exact verified Faith / Attendance / Report evidence" disabled={busy} onPress={reconcile}/>
+   {dashboard.admin?<Card><Text style={shared.h2}>Faith Monitoring · reviewed follow-up</Text><Text style={shared.muted}>Only today's published activities with no recorded submission. Existing checking/revision records are not classified as missing. Review the suggested member and workspace before approving.</Text><Action label="Load today's missing submission suggestions" disabled={busy} onPress={loadFaith}/>{faithResult?.key===sessionKey?<><Text style={shared.muted}>{faithResult.date} · {faithResult.total} eligible; first 100 shown</Text><Action label="Select all shown" onPress={()=>setFaithSelected(faithResult.items.map(i=>i.user_id+':'+i.metric))}/>{faithResult.items.map(i=><Action key={i.user_id+':'+i.metric} label={(faithSelected.includes(i.user_id+':'+i.metric)?'✓ ':'')+i.member_name+' · '+i.scope_name+' · '+i.metric} onPress={()=>setFaithSelected(old=>old.includes(i.user_id+':'+i.metric)?old.filter(x=>x!==i.user_id+':'+i.metric):[...old,i.user_id+':'+i.metric])}/>)}<Action label="Approve selected follow-up tasks" disabled={busy||!faithSelected.length} onPress={approveFaith}/></>:null}</Card>:null}
    <SectionTitle>TASKS · {dashboard.total}</SectionTitle>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{filters.map(f=><Action key={f} label={(f===filter?'✓ ':'')+f} disabled={busy} onPress={()=>{setOffset(0);setFilter(f);}}/>)}</View>
    {dashboard.tasks.map(t=><Card key={t.id}><Text style={shared.h2}>{t.title}</Text><Text style={shared.muted}>{t.scope_name} · {t.assignee_name} · {t.status} · {t.due_date}</Text><Text style={shared.body}>{t.deliverable}</Text><Text style={shared.muted}>{t.source_kind}: {t.source_ref}</Text><Action label="Open task and history" onPress={()=>void openTask(t)}/>
