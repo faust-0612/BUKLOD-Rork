@@ -40,7 +40,7 @@ namespace Buklod.Empire.Editor {
         }
         static Material FindMaterial(GameObject map,string name){
             var found=map.GetComponentsInChildren<Renderer>(true).SelectMany(r=>r.sharedMaterials).FirstOrDefault(m=>m&&(m.name==name||m.name.EndsWith("_"+name,StringComparison.Ordinal)));
-            if(!found)throw new InvalidOperationException("Missing original map material: "+name);
+            if(!found)throw new InvalidOperationException("Missing original map material: "+name+"; available="+string.Join(", ",map.GetComponentsInChildren<Renderer>(true).SelectMany(r=>r.sharedMaterials).Where(m=>m).Select(m=>m.name).Distinct().OrderBy(n=>n)));
             return found;
         }
         internal static Color GroundContrast(Color source){
@@ -165,9 +165,10 @@ namespace Buklod.Empire.Editor {
         internal static void Assemble(GameObject original,Transform world){
             if(!AssetDatabase.IsValidFolder(Out)){AssetDatabase.CreateFolder(CandidateReviewComposer.Out,"SculptedRift");}
             var soil=ReviewGroundMaterial(FindMaterial(original,"terrain"),"terrain");
-            var grass=ReviewGroundMaterial(FindMaterial(original,"grass_edge"),"grass");
+            var grass=ReviewGroundMaterial(EnvironmentMaterialReview.SculptedGrassMaterial(),"grass");
             var stone=ReviewGroundMaterial(FindMaterial(original,"stone"),"stone");
             var paving=ReviewGroundMaterial(FindMaterial(original,"paving"),"paving");
+            Debug.Log("SCULPTED_RIFT_MATERIALS_PASS: terrain, grass_edge, stone, paving");
             var water=AssetDatabase.LoadAssetAtPath<Material>(CandidateReviewComposer.Out+"/ReviewRiftWater.mat");
             if(!water)throw new InvalidOperationException("Existing animated river material missing.");
             water.SetFloat("_RiverMeander",1);EditorUtility.SetDirty(water);

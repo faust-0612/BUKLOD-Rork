@@ -53,6 +53,28 @@ namespace Buklod.Empire.Editor {
             PremiumSurfaceReview.Prepare();
             return true;
         }
+        // grass_edge is declared in the original v3/v4 GLB material table,
+        // but no primitive references it. The sculpted shoulder is its first
+        // actual consumer. Use its original tint and the verified grass family.
+        internal static Material SculptedGrassMaterial(){
+            var shader=Shader.Find("BUKLOD/Review/WorldSurface");
+            if(!shader||!shader.isSupported)throw new InvalidOperationException("WorldSurface review shader unavailable.");
+            return Surface(shader,"genesis_rift_candidate_grass_edge","grass",new Color(.21f,.35f,.22f,1f),0f);
+        }
+        static Material Surface(Shader shader,string assetName,string kind,Color tint,float metal){
+            var path=Out+"/"+assetName+".mat";
+            var m=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!m){m=new Material(shader);AssetDatabase.CreateAsset(m,path);}else m.shader=shader;
+            m.name=assetName;
+            var texture=AssetDatabase.LoadAssetAtPath<Texture2D>(Out+"/"+kind+".tga");
+            if(!texture)throw new InvalidOperationException("Missing environmental texture: "+kind);
+            var authored=PremiumSurfaceReview.Get(kind);
+            m.SetColor("_BaseColor",authored?Color.Lerp(tint,Color.white,.55f):tint);m.SetTexture("_Detail",authored?authored:texture);
+            var normal=PremiumSurfaceReview.Get(kind,true);m.SetTexture("_NormalDetail",normal);m.SetFloat("_NormalStrength",normal?.75f:0f);
+            m.SetFloat("_Tile",kind=="paving"?.18f:kind=="metal"?.65f:.42f);
+            m.SetFloat("_Metallic",Mathf.Clamp01(metal));EditorUtility.SetDirty(m);
+            return m;
+        }
         internal static void Apply(GameObject obj,string id){
             var shader=Shader.Find("BUKLOD/Review/WorldSurface");
             if(!shader||!shader.isSupported)throw new InvalidOperationException("WorldSurface review shader unavailable.");
@@ -63,17 +85,8 @@ namespace Buklod.Empire.Editor {
                     var original=materials[i];if(!original||!Families.TryGetValue(original.name,out var kind))continue;
                     var colorProperty=original.HasProperty("_BaseColor")?"_BaseColor":original.HasProperty("_BaseColorFactor")?"_BaseColorFactor":original.HasProperty("baseColorFactor")?"baseColorFactor":original.HasProperty("_Color")?"_Color":null;
                     if(colorProperty==null)throw new InvalidOperationException("Missing original environmental tint: "+original.name);
-                    var path=Out+"/"+id+"_"+original.name+".mat";
-                    var m=AssetDatabase.LoadAssetAtPath<Material>(path);
-                    if(!m){m=new Material(shader);AssetDatabase.CreateAsset(m,path);}else m.shader=shader;
-                    var texture=AssetDatabase.LoadAssetAtPath<Texture2D>(Out+"/"+kind+".tga");
-                    if(!texture)throw new InvalidOperationException("Missing environmental texture: "+kind);
-                    var authored=PremiumSurfaceReview.Get(kind);
-                    m.SetColor("_BaseColor",authored?Color.Lerp(original.GetColor(colorProperty),Color.white,.55f):original.GetColor(colorProperty));m.SetTexture("_Detail",authored?authored:texture);
-                    var normal=PremiumSurfaceReview.Get(kind,true);m.SetTexture("_NormalDetail",normal);m.SetFloat("_NormalStrength",normal?.75f:0f);
-                    m.SetFloat("_Tile",kind=="paving"?.18f:kind=="metal"?.65f:.42f);
                     float metal=original.HasProperty("_Metallic")?original.GetFloat("_Metallic"):original.HasProperty("_MetallicFactor")?original.GetFloat("_MetallicFactor"):kind=="metal"?.5f:0;
-                    m.SetFloat("_Metallic",Mathf.Clamp01(metal));EditorUtility.SetDirty(m);
+                    var m=Surface(shader,id+"_"+original.name,kind,original.GetColor(colorProperty),metal);
                     materials[i]=m;changed=true;count++;
                 }
                 if(changed)renderer.sharedMaterials=materials;
