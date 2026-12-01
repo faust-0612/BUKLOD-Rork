@@ -1787,8 +1787,9 @@ function LegacyPublicBuklodScreen(){
 // Prevent revoked posts from returning via stale cached or in-flight feed rows.
 const privacyRevokedPostIdsRef=useRef(new Set<string>());
 useEffect(()=>{ privacyRevokedPostIdsRef.current.clear(); },[user?.id]);
- const postReactBusyRef=useRef(false);
- const commentReactBusyRef=useRef(false);
+ const postReactBusyRef=useRef(new Set<string>());
+ const commentReactBusyRef=useRef(new Set<string>());
+ const photoReactBusyRef=useRef(new Set<string>());
 /* PATCH_173H_R4_PUBLIC_LOCATION_STATE */
 const [
   publicLocationScopeId,
@@ -3568,11 +3569,11 @@ const load=useCallback(async(options?:{
   postId:string,
   reaction:Reaction
 )=>{
-  if(postReactBusyRef.current){
-    return;
-  }
-
-  postReactBusyRef.current=true;
+  const accountId=String(user?.id??'');
+  const lockKey=JSON.stringify([accountId,postId]);
+  if(!accountId || postReactBusyRef.current.has(lockKey))return;
+  postReactBusyRef.current.add(lockKey);
+  try{
 
   /* PATCH_154N_OPTIMISTIC_COMMUNITY_REACTION */
 
@@ -3688,13 +3689,13 @@ const load=useCallback(async(options?:{
       }
     );
 
-  if(error){
+  if(error && commentAccountIdRef.current===accountId){
     /* DB rejected: restore count */
     setPosts(
       currentPosts=>
         currentPosts.map(
           p=>
-            p.id===postId
+            p.id===postId && (p.my_reaction??null)===nextReaction
               ? changeReaction(
                   p,
                   nextReaction,
@@ -3704,7 +3705,7 @@ const load=useCallback(async(options?:{
         )
     );
     setFocusedPost((currentPost:any)=>
-      currentPost?.id===postId
+      currentPost?.id===postId && (currentPost.my_reaction??null)===nextReaction
         ? changeReaction(currentPost,nextReaction,previous)
         : currentPost
     );
@@ -3717,7 +3718,9 @@ const load=useCallback(async(options?:{
     );
   }
 
-  postReactBusyRef.current=false;
+  }finally{
+   postReactBusyRef.current.delete(lockKey);
+  }
 };
 
 
@@ -4024,14 +4027,14 @@ const load=useCallback(async(options?:{
    target:any,
    reaction:Reaction
   )=>{
-   if(!target?.id || commentReactBusyRef.current){
-    return;
-   }
-
-   commentReactBusyRef.current=true;
-
-   const targetId=
-    String(target.id);
+   if(!target?.id)return;
+   const targetId=String(target.id);
+   const accountId=String(user?.id??'');
+   const targetPostId=activeCommentPostIdRef.current;
+   const lockKey=JSON.stringify([accountId,targetId]);
+   if(!accountId || !targetPostId || commentReactBusyRef.current.has(lockKey))return;
+   commentReactBusyRef.current.add(lockKey);
+   try{
 
    const previous=
     (
@@ -4103,7 +4106,7 @@ const load=useCallback(async(options?:{
      }
     );
 
-   if(error){
+   if(error && commentAccountIdRef.current===accountId && activeCommentPostIdRef.current===targetPostId){
     reportCommunityFailure(
      error,
      'Reaction not saved',
@@ -4111,14 +4114,19 @@ const load=useCallback(async(options?:{
      'comment_reaction_failed',
     );
 
-    if(commentPost?.id){
-     await loadComments(
-      commentPost.id
-     );
-    }
+    // Roll back only the affected comment; never overwrite another pending reaction.
+    setComments(current=>current.map(item=>{
+     if(String(item.id)!==targetId || (item.my_reaction??null)!==nextReaction)return item;
+     const counts={...(item.reaction_counts??{})};
+     if(nextReaction)counts[nextReaction]=Math.max(0,Number(counts[nextReaction]??0)-1);
+     if(previous)counts[previous]=Number(counts[previous]??0)+1;
+     return {...item,my_reaction:previous,reaction_counts:counts};
+    }));
    }
 
-   commentReactBusyRef.current=false;
+   }finally{
+    commentReactBusyRef.current.delete(lockKey);
+   }
   };
 
  const updateCommentBody=
@@ -4211,144 +4219,45 @@ const load=useCallback(async(options?:{
    }
 
 
-   const previous=
-    (
-     photo?.my_reaction??
-     null
-    ) as Reaction|null;
-
-
-   const {
-    data,
-    error
-   }=
-    await communityRpc('set_buklod_photo_reaction_v1',
-     {
-      p_post_id:
-       postId,
-
-      p_media_position:
-       mediaPosition,
-
-      p_reaction:
-       reaction
-     }
-    );
-
-
-   if(error){
-    reportCommunityFailure(
-     error,
-     'Photo reaction not saved',
-     "BUKLOD couldn't save your photo reaction right now.",
-     'photo_reaction_failed',
-    );
-    return;
-   }
-
-
-   const nextReaction=
-    (
-     data??
-     null
-    ) as Reaction|null;
-
-
-   const updatePhoto=
-    (item:any)=>{
-
-     if(
-      String(
-       item?.post_id??
-       ''
-      )!==postId
-      ||
-      Number(
-       item?.media_position??
-       0
-      )!==mediaPosition
-     ){
-      return item;
-     }
-
-
-     const counts={
-      ...(
-       item?.reaction_counts??
-       {}
-      )
+   const accountId=String(user?.id??'');
+   const lockKey=JSON.stringify([accountId,postId,mediaPosition]);
+   if(!accountId || photoReactBusyRef.current.has(lockKey))return;
+   photoReactBusyRef.current.add(lockKey);
+   try{
+    const previous=(photo?.my_reaction??null) as Reaction|null;
+    const nextReaction=previous===reaction?null:reaction;
+    const applyPhotoReaction=(desired:Reaction|null,expected:Reaction|null)=>{
+     if(commentAccountIdRef.current!==accountId)return;
+     const updatePhoto=(item:any)=>{
+      if(String(item?.post_id??'')!==postId || Number(item?.media_position??0)!==mediaPosition)return item;
+      const from=(item.my_reaction??null) as Reaction|null;
+      if(from!==expected || from===desired)return item;
+      const counts={...(item.reaction_counts??{})};
+      if(from)counts[from]=Math.max(0,Number(counts[from]??0)-1);
+      if(desired)counts[desired]=Number(counts[desired]??0)+1;
+      return {...item,reaction_counts:counts,my_reaction:desired};
      };
-
-
-     if(previous){
-      counts[previous]=
-       Math.max(
-        0,
-        Number(
-         counts[previous]??
-         0
-        )-1
-       );
-     }
-
-
-     if(nextReaction){
-      counts[nextReaction]=
-       Number(
-        counts[nextReaction]??
-        0
-       )+1;
-     }
-
-
-     return {
-      ...item,
-
-      reaction_counts:
-       counts,
-
-      my_reaction:
-       nextReaction
-     };
+     setViewerItems(current=>current.map(updatePhoto));
+     setPosts(current=>current.map(post=>{
+      if(String(post.id)!==postId || !Array.isArray(post.media_items))return post;
+      const media_items=post.media_items.map(updatePhoto);
+      return media_items.every((item:any,index:number)=>item===post.media_items[index])?post:{...post,media_items};
+     }));
     };
-
-
-   setViewerItems(
-    current=>
-     current.map(
-      updatePhoto
-     )
-   );
-
-
-   setPosts(
-    current=>
-     current.map(
-      post=>{
-
-       if(
-        String(post.id)!==
-        postId
-       ){
-        return post;
-       }
-
-       return {
-        ...post,
-
-        media_items:
-         Array.isArray(
-          post.media_items
-         )
-          ? post.media_items
-             .map(
-              updatePhoto
-             )
-          : []
-       };
-      }
-     )
-   );
+    applyPhotoReaction(nextReaction,previous);
+    const {data,error}=await communityRpc('set_buklod_photo_reaction_v1',{
+     p_post_id:postId,p_media_position:mediaPosition,p_reaction:reaction
+    });
+    if(commentAccountIdRef.current!==accountId)return;
+    if(error){
+     applyPhotoReaction(previous,nextReaction);
+     reportCommunityFailure(error,'Photo reaction not saved',"BUKLOD couldn't save your photo reaction right now.",'photo_reaction_failed');
+     return;
+    }
+    applyPhotoReaction((data??null) as Reaction|null,nextReaction);
+   }finally{
+    photoReactBusyRef.current.delete(lockKey);
+   }
   };
 
 
@@ -4509,7 +4418,7 @@ const load=useCallback(async(options?:{
         showSummary={false}
         counts={counts}
         mine={photo.my_reaction}
-        onSelect={key=>{void reactToCommunityPhoto(photo,key as Reaction);}}
+        onSelect={key=>reactToCommunityPhoto(photo,key as Reaction)}
        />
        {total>0&&(
         <Pressable
@@ -6322,9 +6231,7 @@ const communityFeedRows =
        key
       )
      }
-     onReact={key=>{
-      void react(item.id, key as Reaction);
-     }}
+     onReact={key=>react(item.id, key as Reaction)}
      onOpenComments={() =>
       openComments(item)
      }
@@ -6733,10 +6640,7 @@ const communityFeedRows =
         }
         onReact={key=>{
          if(activePost.my_reaction!==key)showVideoViewerFlyingReaction(String(activePost.id),key);
-         void react(
-          activePost.id,
-          key as Reaction
-         );
+         return react(activePost.id,key as Reaction);
         }}
         onOpenComments={()=>
          openComments(
@@ -7097,10 +7001,7 @@ const communityFeedRows =
         ]);
        }}
        onReact={(c,key)=>
-        void reactToComment(
-         c,
-         key as Reaction
-        )
+        reactToComment(c,key as Reaction)
        }
        onReactionSummaryPress={(c,key)=>
         openCommentReactionDetails(

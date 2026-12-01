@@ -555,10 +555,11 @@ export default function BuklodExclusiveScopeCommunity({
     reportSheet,
   } = useBuklodContentReport();
 
-  const postReactBusyRef =
-    useRef(false);
-  const commentReactBusyRef =
-    useRef(false);
+  const postReactBusyRef = useRef(new Set<string>());
+  const commentReactBusyRef = useRef(new Set<string>());
+  const reactionContext=JSON.stringify([user?.id??'',scope.scope_id]);
+  const reactionContextRef=useRef(reactionContext);
+  reactionContextRef.current=reactionContext;
 
   const [
     mode,
@@ -2251,11 +2252,9 @@ export default function BuklodExclusiveScopeCommunity({
       reaction:
         Reaction
     ) => {
-      if (postReactBusyRef.current) {
-        return;
-      }
-
-      postReactBusyRef.current = true;
+      const lockKey=JSON.stringify([reactionContext,post.id]);
+      if(!user?.id || postReactBusyRef.current.has(lockKey))return;
+      postReactBusyRef.current.add(lockKey);
 
       /*
        * PATCH_173E_SCOPE_OPTIMISTIC_REACTION
@@ -2347,21 +2346,21 @@ export default function BuklodExclusiveScopeCommunity({
           throw error;
         }
       }
-      catch (
-        error: any
-      ) {
+      catch (error: any) {
+        if(reactionContextRef.current!==reactionContext)return;
+        const rollback=(item:SocialPost):SocialPost=>{
+          if(item.id!==before.id || (item.my_reaction??null)!==(next??null))return item;
+          const counts={...(item.reaction_counts??{})};
+          if(next)counts[next]=Math.max(0,Number(counts[next]??0)-1);
+          if(previous)counts[previous]=Number(counts[previous]??0)+1;
+          return {...item,my_reaction:previous,reaction_counts:counts};
+        };
         setPosts(
           current =>
-            current.map(
-              item =>
-                item.id ===
-                before.id
-                  ? before
-                  : item
-            )
+            current.map(rollback)
         );
         setFocusedPost(current =>
-          current?.id === before.id ? before : current
+          current ? rollback(current) : current
         );
 
         Alert.alert(
@@ -2369,9 +2368,9 @@ export default function BuklodExclusiveScopeCommunity({
           error?.message ??
             'Could not save reaction.'
         );
+      }finally{
+        postReactBusyRef.current.delete(lockKey);
       }
-
-      postReactBusyRef.current = false;
     };
   const loadComments = useCallback(async (postId: string) => {
     if (commentActivePostRef.current !== postId) return;
@@ -3116,19 +3115,11 @@ export default function BuklodExclusiveScopeCommunity({
       reaction:
         Reaction
     ) => {
-      if (
-        commentReactBusyRef.current
-      ) {
-        return;
-      }
-
-      commentReactBusyRef.current =
-        true;
-
-      const targetId =
-        String(
-          target.id
-        );
+      const targetId=String(target.id);
+      const targetPostId=commentActivePostRef.current;
+      const lockKey=JSON.stringify([reactionContext,targetId]);
+      if(!user?.id || !targetPostId || commentReactBusyRef.current.has(lockKey))return;
+      commentReactBusyRef.current.add(lockKey);
 
       const previous =
         (
@@ -3202,10 +3193,8 @@ export default function BuklodExclusiveScopeCommunity({
           )
       );
 
-      const {
-        error,
-      } =
-        await (
+      try{
+      const {error}=await (
           supabase as any
         ).rpc(
           'set_buklod_comment_reaction_v1',
@@ -3217,25 +3206,20 @@ export default function BuklodExclusiveScopeCommunity({
           }
         );
 
-      if (
-        error
-      ) {
-        Alert.alert(
-          'Reaction',
-          error.message
-        );
-
-        if (
-          commentPost?.id
-        ) {
-          await loadComments(
-            commentPost.id
-          );
-        }
+      if(error)throw error;
+      }catch(error:any){
+        if(reactionContextRef.current!==reactionContext || commentActivePostRef.current!==targetPostId)return;
+        setComments(current=>current.map(item=>{
+          if(String(item.id)!==targetId || (item.my_reaction??null)!==nextReaction)return item;
+          const counts={...(item.reaction_counts??{})};
+          if(nextReaction)counts[nextReaction]=Math.max(0,Number(counts[nextReaction]??0)-1);
+          if(previous)counts[previous]=Number(counts[previous]??0)+1;
+          return {...item,my_reaction:previous,reaction_counts:counts};
+        }));
+        Alert.alert('Reaction',String(error?.message??'Could not save reaction.'));
+      }finally{
+        commentReactBusyRef.current.delete(lockKey);
       }
-
-      commentReactBusyRef.current =
-        false;
     };
 
   const updateScopedComment =
@@ -3551,7 +3535,7 @@ export default function BuklodExclusiveScopeCommunity({
                 )
               }
               onReact={key =>
-                void react(
+                react(
                   item,
                   key as Reaction
                 )
@@ -3916,7 +3900,7 @@ return (
               )
             }
             onReact={key =>
-              void react(
+              react(
                 item,
                 key as Reaction
               )
@@ -4959,7 +4943,7 @@ return (
                     }
                   }}
                   onReact={(comment, key) =>
-                    void reactToComment(comment as ScopeComment, key as Reaction)
+                    reactToComment(comment as ScopeComment, key as Reaction)
                   }
                   onReactionSummaryPress={(comment, key) =>
                     openCommentReactionDetails(comment as ScopeComment, key)

@@ -145,10 +145,14 @@ export default function BuklodDashboardAdWarmup() {
       clearBuklodDashboardAdPreloads(); return;
     }
     if (isBuklodAdRouteSensitive(pathname)) return;
-    for (const spec of targets[pathname] ?? []) {
-      preload({ ...spec, unitId: nativeUnit(spec.placement),
-        diagnostic: diagnosticPlacementFor(spec.placement) }, pathname);
-    }
+    // Delay speculative offscreen work; visible placements remain unchanged.
+    const timer = setTimeout(() => {
+      for (const spec of targets[pathname] ?? []) {
+        preload({ ...spec, unitId: nativeUnit(spec.placement),
+          diagnostic: diagnosticPlacementFor(spec.placement) }, pathname);
+      }
+    }, 1_500);
+    return () => clearTimeout(timer);
   }, [pathname, ready, canRequestAds, isConnected, isInternetReachable, safetyRevision]);
   useEffect(() => () => clearBuklodDashboardAdPreloads(), []);
   return null;
