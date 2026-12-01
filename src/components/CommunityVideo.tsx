@@ -224,7 +224,7 @@ export function CommunityVideo(props: Props) {
     preload: !imaEligible && !degraded && props.preload === true &&
       (active || Platform.OS !== 'android' || passiveAllowed),
     keepWarm: !imaEligible && recentlyActive &&
-      (active || Platform.OS !== 'android' || passiveAllowed),
+      (active || Platform.OS !== 'android' || passiveAllowed) || retainPaused,
   });
 
   const requestPlay = () => {
@@ -232,7 +232,7 @@ export function CommunityVideo(props: Props) {
     props.onRequestPlay?.();
   };
 
-  if ((!mountPlayer && !retainPaused) || props.suspendedForFullscreen) {
+  if (!mountPlayer || props.suspendedForFullscreen) {
     return (
       <InactiveCommunityVideo
         {...props}

@@ -1,3 +1,4 @@
+import { originalAbakaEvidence } from '@/lib/buklodAbakaEvidence';
 /* PATCH_192A_R2_SHOW_FAITH_ABC_HYMNS_POINTS_ALL_ACCESS */
 import React, {
   useEffect,
@@ -531,6 +532,8 @@ BuklodAbcLessonDetailScreen() {
     if (!accountId || !lesson) {
       throw new Error('Sign in before saving a completion.');
     }
+    if (!accountAnswerKey) throw new Error('Original account required.');
+    await AsyncStorage.setItem(accountAnswerKey, JSON.stringify(answers));
     await enqueueOfflineAction({
       kind: 'faith_abc_completion_v1',
       userId: accountId,
@@ -552,7 +555,6 @@ BuklodAbcLessonDetailScreen() {
         lesson.id ===
           'intro' ||
         completed ||
-        pendingSync ||
         rewardBusy
       ) {
         return;
@@ -611,8 +613,10 @@ BuklodAbcLessonDetailScreen() {
                 p_answer: String(answers['__quiz_option'] ?? ''),
                 p_reflection: String(answers['__reflection'] ?? ''),
               })
-            : (supabase as any).rpc('complete_my_abc_growth_lesson_v1', {
+            : (supabase as any).rpc('complete_my_abc_growth_lesson_v2', {
+                p_expected_user: accountId,
                 p_lesson_id: lesson.id,
+                p_answers: originalAbakaEvidence(lesson.id, answers),
               }),
           8500,
           'ABC lesson completion'
@@ -621,6 +625,7 @@ BuklodAbcLessonDetailScreen() {
         if (error) {
           throw error;
         }
+        if (!lesson.assessment && data?.completed !== true) throw new Error('Server has not confirmed completion.');
         if (lesson.assessment && data?.completed !== true) {
           const seconds = Math.max(0, Number(data?.retry_after_seconds ?? 0));
           Alert.alert(
@@ -697,7 +702,7 @@ BuklodAbcLessonDetailScreen() {
         error: any
       ) {
         const message = String(error?.message ?? error ?? '');
-        if (!lesson.assessment && !pendingSync && /network|fetch|offline|timed?\s*out|timeout|connection/i.test(message)) {
+        if (!lesson.assessment && /network|fetch|offline|timed?\s*out|timeout|connection/i.test(message)) {
           try {
             await queueLessonCompletion();
             return;
@@ -1416,7 +1421,6 @@ BuklodAbcLessonDetailScreen() {
             }
             disabled={
               rewardBusy ||
-              pendingSync ||
               (lesson.id !==
                 'intro' &&
                 completed)

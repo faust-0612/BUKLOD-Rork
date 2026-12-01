@@ -39,7 +39,7 @@ test('targeted dashboard surfaces keep readable Genesis colors and navigation an
  assert.match(read('src/components/BuklodProfileGlassCard.tsx'),/withAlpha\(theme.cardSurface, 0.82\)/);
  assert.match(read('src/components/BuklodClusterHomeCommandCenterImpl.tsx'),/rgba\(12,27,55,.80\)/);
  assert.match(read('src/app/\(tabs\)/hub.tsx'),/hub_mid_native/);
- assert.match(read('src/app/\(tabs\)/messages.tsx'),/connect_personal_inline_4/);
+ assert.match(read('src/app/\(tabs\)/messages.tsx'),/<BuklodAdMobBanner placement="messages" placementId=\{item\.id\} format="inline" maxHeight=\{50\} requireViewport\b/);
 });
 
 test('cluster cards swipe without removing the legacy widget grid or admin visibility',()=>{const c=read('src/components/BuklodClusterHomeCommandCenterImpl.tsx');assert.match(c,/horizontal nestedScrollEnabled/);assert.match(c,/k!=='insights'\|\|isAdmin/);assert.match(c,/s\.featureGrid/);});

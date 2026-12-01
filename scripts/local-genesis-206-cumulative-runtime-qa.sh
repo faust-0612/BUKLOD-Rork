@@ -82,7 +82,7 @@ run_check source-regression node --test \
  tests/saliksik-sql-pg-qa.test.mjs \
  tests/saliksik-written-master-20261113.test.mjs \
  tests/genesis-206-cumulative-runtime-boundary-20261126.test.mjs
-run_check points-antifarming-source node --test tests/buklod-universal-antifarming-20261129.test.mjs
+run_check points-antifarming-source node --test tests/buklod-universal-antifarming-20261129.test.mjs tests/buklod-qmp-farming-monitor-20261129.test.mjs tests/buklod-referral-bcu-antifarming-20261129.test.mjs tests/buklod-abaka-original-evidence-20261129.test.mjs
 run_check points-antifarming-postgres-fixture bash scripts/local-genesis-point-antifarming-isolated-qa.sh "$actual"
 run_check kl-postgres-fixture bash scripts/test-kl-series-dictionary-local.sh "$actual"
 run_check living-world-assets node --test tests/genesis-living-world-20261129.test.mjs tests/genesis-premium-visual-assets-20261129.test.mjs tests/genesis-asset-wall-navigation-faith-reward-20261129.test.mjs tests/genesis-startup-center-ota-safe-20261120.test.mjs tests/connect-gallery-files-20261129.test.mjs tests/genesis-premium-post-ambience-20261129.test.mjs tests/genesis-todays-best-upload-reliability-20261129.test.mjs

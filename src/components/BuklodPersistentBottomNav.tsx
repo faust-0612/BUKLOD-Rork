@@ -173,7 +173,10 @@ BuklodPersistentBottomNav() {
     }
     const needsScopeReset = activeScope?.scope_type === 'ORGANIZATION' || activeScope?.scope_type === 'CLUSTER';
     // A global destination cannot be skipped when a scope reset is still needed.
-    if (isOnGlobalNavDestination(normalizedPath, route) && !needsScopeReset) return;
+    if (isOnGlobalNavDestination(normalizedPath, route) && !needsScopeReset) {
+      setPendingRoute(null);
+      return;
+    }
     navigationInFlight.current = true;
     setPendingRoute(route);
     try {
@@ -249,15 +252,6 @@ BuklodPersistentBottomNav() {
             accessibilityLabel={displayLabel}
             accessibilityHint={`Open ${displayLabel}`}
             instant
-            onPressIn={() => {
-              // Visual response begins on touch-down; navigation remains release-only.
-              setPendingRoute(item.route);
-            }}
-            onPressOut={() => {
-              if (!navigationInFlight.current && normalizedPath === item.route) {
-                setPendingRoute(null);
-              }
-            }}
             onPress={() => {
               // Capture the attempted route before React can render the destination.
               rememberBuklodRoute(item.route);

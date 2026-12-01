@@ -49,7 +49,7 @@ type Props = {
   showAction?: boolean;
   summaryProminent?: boolean;
   disabled?: boolean;
-  onSelect: (key: string) => void;
+  onSelect: (key: string) => void | Promise<void>;
   onSummaryPress?: (
     reactionKey: string
   ) => void;
@@ -385,7 +385,14 @@ export function BuklodReactionAction({
     bounce();
     clearHoverClose();
     setPickerOpen(false);
-    onSelect(key);
+    // Guarded mutation handlers return their real promise; no arbitrary cooldown.
+    let selection: void | Promise<void>;
+    try {
+      selection = onSelect(key);
+    } catch (error) {
+      reactingRef.current = false;
+      throw error;
+    }
     if (event) {
       const point = buklodTouchPagePoint(event);
       const option = options.find(item => item.key === key);
@@ -397,9 +404,13 @@ export function BuklodReactionAction({
       });
     }
 
-    setTimeout(() => {
-      reactingRef.current = false;
-    }, 450);
+    const release = () => { reactingRef.current = false; };
+    if (selection && typeof selection.then === 'function') {
+      void selection.then(release, release);
+    } else {
+      // Compatibility only: legacy callbacks do not expose write settlement.
+      setTimeout(release, 450);
+    }
   };
 
   const onTap = (event: GestureResponderEvent) => {
@@ -515,7 +526,7 @@ export function BuklodReactionAction({
               accessibilityRole="button"
               accessibilityLabel={option.label}
               disabled={disabled}
-              onPressIn={event => apply(option.key, event)}
+              onPress={event => apply(option.key, event)}
               style={({ pressed }) => [
                 styles.option,
                 option.key === mine && styles.optionSelected,
