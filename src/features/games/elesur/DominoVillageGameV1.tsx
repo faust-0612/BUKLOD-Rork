@@ -209,7 +209,7 @@ export function DominoVillageGameV1({ onFinish }: Props) {
             <Pressable accessibilityRole="button" accessibilityLabel="Place at right end" disabled={!selectedMoves.some(m=>m.side==='right')} onPress={()=>play('right')} style={{flex:1,minHeight:48,justifyContent:'center',alignItems:'center',backgroundColor:'#29474e'}}><Text style={styles.actionText}>{t('DROP RIGHT','KANAN')} • {round.chain[round.chain.length-1].right} →</Text></Pressable>
           </View>
           <Text style={styles.boardTitle}>{t('YOUR TILES', 'IYONG MGA DOMINO')} ({round.hands[0].length})</Text>
-          <View {...drag.panHandlers} style={styles.hand}>
+          <View {...drag.panHandlers} onTouchEnd={drag.disarm} onTouchCancel={drag.disarm} style={styles.hand}>
             {round.hands[0].map(id => {
               const tile = DOMINO_TILES[id];
               const legal = humanMoves.some(move => move.id === id);

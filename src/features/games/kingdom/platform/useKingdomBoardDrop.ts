@@ -16,6 +16,7 @@ export function useKingdomBoardDrop<T>(config:Config<T>){
  const serial=useRef(0);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;serial.current++;};},[]);
  const arm=(source:T)=>{serial.current++;armed.current=latest.current.enabled?{source,revision:latest.current.revision}:null;};
+ const disarm=()=>{armed.current=null;};
  const responder=useMemo(()=>PanResponder.create({
   onStartShouldSetPanResponder:()=>false,
   onMoveShouldSetPanResponderCapture:(_e,g)=>latest.current.enabled&&armed.current!==null&&g.numberActiveTouches===1&&Math.hypot(g.dx,g.dy)>10,
@@ -41,5 +42,5 @@ export function useKingdomBoardDrop<T>(config:Config<T>){
   onPanResponderTerminate:()=>{serial.current++;active.current=null;armed.current=null;latest.current.onCancel?.();},
   onPanResponderTerminationRequest:()=>true,
  }),[]);
- return {boardRef,arm,panHandlers:responder.panHandlers};
+ return {boardRef,arm,disarm,panHandlers:responder.panHandlers};
 }

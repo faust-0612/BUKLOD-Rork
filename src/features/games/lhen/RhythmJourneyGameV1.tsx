@@ -15,6 +15,7 @@ export function RhythmJourneyGameV1({onFinish}:Props){
  const {user}=useAuth();
  const key=user?.id?'@buklod/kingdom/rhythm-difficulty-v1/'+user.id:'';
  const keyRef=useRef(key);keyRef.current=key;
+ const unlockedRef=useRef(0),sessionOwner=useRef('');
  const [unlocked,setUnlocked]=useState(0),[loaded,setLoaded]=useState(false),[tier,setTier]=useState(0);
  const [phase,setPhase]=useState<Phase>('ready'),phaseRef=useRef<Phase>('ready');
  const [chart,setChart]=useState(()=>makeRhythmChart(0,1)),chartRef=useRef(chart);
@@ -23,17 +24,17 @@ export function RhythmJourneyGameV1({onFinish}:Props){
  const startRef=useRef(0),pauseRef=useRef(0),indexRef=useRef(0),scoreRef=useRef(0),comboRef=useRef(0),bestRef=useRef(0),hitsRef=useRef<Hit[]>([]),finished=useRef(false),tierRef=useRef(0),holding=useRef<{index:number;pressedAt:number}|null>(null);
  const change=(p:Phase)=>{phaseRef.current=p;setPhase(p);};
  useEffect(()=>{
-  let live=true;change('ready');holding.current=null;setLoaded(false);setUnlocked(0);setTier(0);setWon(false);
+  let live=true;change('ready');holding.current=null;setLoaded(false);unlockedRef.current=0;setUnlocked(0);setTier(0);setWon(false);
   if(!key){setLoaded(true);return;}
   void AsyncStorage.getItem(key).then(value=>{
    if(!live||keyRef.current!==key)return;
    const parsed=Number(value??0),saved=Number.isInteger(parsed)?Math.max(0,Math.min(2,parsed)):0;
-   setUnlocked(saved);setTier(saved);setLoaded(true);
+   unlockedRef.current=saved;setUnlocked(saved);setTier(saved);setLoaded(true);
   }).catch(()=>{if(live&&keyRef.current===key){setLoaded(true);setMessage('Local progression unavailable; free practice remains playable.');}});
   return()=>{live=false;};
  },[key]);
  const finish=useCallback(()=>{
-  if(finished.current||phaseRef.current!=='playing')return;
+  if(finished.current||phaseRef.current!=='playing'||sessionOwner.current!==keyRef.current)return;
   finished.current=true;holding.current=null;
   const finalHits=hitsRef.current,accuracy=Math.round(finalHits.reduce((n,h)=>n+(h==='perfect'?100:h==='good'?72:0),0)/16);
   const adjusted=scoreRef.current+accuracy*6+bestRef.current*24;
@@ -42,11 +43,11 @@ export function RhythmJourneyGameV1({onFinish}:Props){
   setMessage(success?'Performance complete at '+accuracy+'% accuracy.':'Keep practicing your timing. Replay this track to try again.');
   if(success){
    const next=Math.min(2,tierRef.current+1),owner=keyRef.current;
-   setUnlocked(current=>{
-    const value=Math.max(current,next);
-    if(owner)void AsyncStorage.setItem(owner,String(value)).catch(()=>undefined);
-    return value;
-   });
+   const value=Math.max(unlockedRef.current,next);
+   if(value>unlockedRef.current){
+    unlockedRef.current=value;setUnlocked(value);
+    if(owner)void AsyncStorage.setItem(owner,String(value)).catch(()=>{if(keyRef.current===owner)setMessage('Level unlocked for this session; local save failed.');});
+   }
   }
   void playBuklodGameFeedback(success?'success':'failure');
   onFinish?.({gameId:GAME_ID,status:success?'won':'lost',score:adjusted,stars:success?stars:0,reward:{xp:success?130+stars*45:25,kingdomXp:success?58+stars*20:5,collectibleKey:success&&stars===3?'lhen-perfect-rhythm-note':undefined}});
@@ -81,7 +82,8 @@ export function RhythmJourneyGameV1({onFinish}:Props){
  },[]);
  useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state!=='active')pause();});return()=>sub.remove();},[pause]);
  const start=(level=tier)=>{
-  if(!loaded||level>unlocked)return;
+  if(!loaded||level>unlockedRef.current)return;
+  sessionOwner.current=keyRef.current;
   const next=makeRhythmChart(level,Math.floor(Math.random()*0x7fffffff)+1);
   chartRef.current=next;setChart(next);tierRef.current=level;setTier(level);holding.current=null;indexRef.current=0;scoreRef.current=0;comboRef.current=0;bestRef.current=0;hitsRef.current=[];finished.current=false;setWon(false);setElapsed(0);setBeatIndex(0);setScore(0);setCombo(0);setHits([]);startRef.current=clock();change('playing');setMessage('Tap on the pulse. For HOLD notes, release at the end of the hold.');
  };
@@ -103,7 +105,7 @@ export function RhythmJourneyGameV1({onFinish}:Props){
  const offset=elapsed-current.time,remainingHold=current.hold-offset;
  const proximity=Math.max(0,1-Math.abs(offset)/RHYTHM_TIERS[tier].gap);
  const accuracy=hits.length?Math.round(hits.reduce((n,h)=>n+(h==='perfect'?100:h==='good'?72:0),0)/hits.length):0;
- const progress=Math.min(100,Math.round(elapsed/(chart.at(-1)!.time+chart.at(-1)!.hold+200)*100));
+ const progress=Math.min(100,Math.round(elapsed/(chart[chart.length-1].time+chart[chart.length-1].hold+200)*100));
  return <View style={s.shell}>
   <View style={s.header}><View><Text style={s.eyebrow}>LHEN • MUSIC & MISSION CITY</Text><Text style={s.title}>Rhythm Journey</Text></View><View style={s.scoreBox}><Text style={s.score}>{score}</Text><Text style={s.scoreLabel}>RHYTHM SCORE</Text></View></View>
   <Text style={s.message}>{message}</Text><View style={s.hud}><Text style={s.hudText}>{RHYTHM_TIERS[tier].name} • {tier+1}/3</Text><Text style={s.hudText}>Combo ×{combo}</Text><Text style={s.hudText}>Accuracy {accuracy}%</Text></View>
