@@ -86,6 +86,24 @@ run_check points-antifarming-source node --test tests/buklod-universal-antifarmi
 run_check points-antifarming-postgres-fixture bash scripts/local-genesis-point-antifarming-isolated-qa.sh "$actual"
 run_check kl-postgres-fixture bash scripts/test-kl-series-dictionary-local.sh "$actual"
 run_check living-world-assets node --test tests/genesis-living-world-20261129.test.mjs tests/genesis-premium-visual-assets-20261129.test.mjs tests/genesis-asset-wall-navigation-faith-reward-20261129.test.mjs tests/genesis-startup-center-ota-safe-20261120.test.mjs tests/connect-gallery-files-20261129.test.mjs tests/genesis-premium-post-ambience-20261129.test.mjs tests/genesis-todays-best-upload-reliability-20261129.test.mjs
+# December 1 cumulative intakes: keep each family independently observable.
+run_check dec01-navigation-media node --test \
+ tests/home-navigation-bulletin-card-20261114.test.mjs \
+ tests/cluster-most-opened-navigation.test.mjs \
+ tests/responsive-interactions-20261201.test.mjs \
+ tests/genesis-video-scroll-startup-20261201.test.mjs \
+ tests/nov14-video-scroll-stop-native-prefetch.test.mjs \
+ tests/buklod-incoming-call-push-20261201.test.cjs
+run_check dec01-kingdom-progression node --experimental-strip-types --test \
+ tests/kingdom-gesture-progression-20261201.test.mjs \
+ tests/kingdom-rhythm-and-domino-20261201.test.mjs \
+ tests/kingdom-simulation-progression-20261201.test.mjs \
+ tests/kingdom-varied-replays-20261201.test.mjs
+# These are source/unit checks only; isolated DB/RLS and backend acceptance remain separate.
+run_check dec01-organization-drawer node --experimental-strip-types --test \
+ tests/scope-attendance-follow-up.test.mjs \
+ tests/action-tracker-source-20261201.test.cjs \
+ tests/smart-drawer-cloud-contract-20261201.test.mjs
 run_check typescript env NODE_OPTIONS=--max-old-space-size=4096 node_modules/.bin/tsc --noEmit
 if [ "${#failures[@]}" -ne 0 ]; then printf 'GENESIS_CUMULATIVE_QA_FAILED %s\n' "${failures[@]}" >&2; exit 1; fi
 echo 'GENESIS_CUMULATIVE_SOURCE_QA_PASS (NOT production or staging release approval)'
