@@ -209,4 +209,56 @@ begin
 end
 $proof$;
 reset role;
+
+-- Member-owned mute/pause, exact published missing status and retryable eligibility.
+set local role authenticated;
+do $personal_reminders$
+declare
+ org constant uuid:='00000000-0000-0000-0000-000000000001';
+ admin constant uuid:='00000000-0000-0000-0000-000000000011';
+ member constant uuid:='00000000-0000-0000-0000-000000000012';
+ result jsonb; task_id uuid; task_version int;
+begin
+ perform set_config('request.jwt.claim.sub',admin::text,true);
+ select (q->>'id')::uuid,(q->>'version')::int into task_id,task_version
+ from jsonb_array_elements(public.buklod_action_dashboard_v1(org,0,'all')->'tasks') q
+ where q->>'title'='Reminder fixture' and q->>'assignee_id'=member::text;
+ begin
+  perform public.buklod_action_personal_reminder_v1(task_id,task_version,'mute');
+  raise exception 'Admin changed member reminder preference';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub',member::text,true);
+ perform public.buklod_action_personal_reminder_v1(task_id,task_version,'pause_7_days');
+ result:=public.buklod_action_my_tasks_v1(0,'all');
+ if not exists(select 1 from jsonb_array_elements(result->'tasks') q where q->>'id'=task_id::text and q->>'reminder_pause_until' is not null) then raise exception 'Pause not recorded'; end if;
+ begin
+  perform public.buklod_action_personal_reminder_v1(task_id,task_version,'resume');
+  raise exception 'Stale personal reminder mutation allowed';
+ exception when serialization_failure then null; end;
+ perform public.buklod_action_personal_reminder_v1(task_id,task_version+1,'mute');
+end
+$personal_reminders$;
+reset role;
+do $eligibility$
+declare
+ v_day date:=(now() at time zone 'Asia/Manila')::date;
+ t private.buklod_action_tasks_v1%rowtype;
+begin
+ select * into t from private.buklod_action_tasks_v1 where title='Reminder fixture' and assignee_id='00000000-0000-0000-0000-000000000012';
+ if private.buklod_action_reminder_candidate_v1(t,v_day) then raise exception 'Muted task eligible'; end if;
+ t.reminder_muted:=false;t.reminder_pause_until:=v_day;
+ if private.buklod_action_reminder_candidate_v1(t,v_day) then raise exception 'Paused task eligible'; end if;
+ t.reminder_pause_until:=null;
+ if not private.buklod_action_reminder_candidate_v1(t,v_day) then raise exception 'Eligible manual task suppressed'; end if;
+ select * into t from private.buklod_action_tasks_v1 where source_ref='faith-reading:00000000-0000-0000-0000-000000000021';
+ if not t.reminder_enabled then raise exception 'Reviewed Faith reminder not enabled'; end if;
+ t.status:='open';t.due_date:=v_day-1;
+ perform set_config('request.jwt.claim.sub','',true);
+ if private.buklod_action_reminder_candidate_v1(t,v_day) then raise exception 'Already verified Faith activity eligible'; end if;
+ delete from public.daily_bible_submissions where user_id=t.assignee_id and assignment_id='00000000-0000-0000-0000-000000000021';
+ if not private.buklod_action_reminder_candidate_v1(t,v_day) then raise exception 'Exact missing published Faith activity not eligible without scheduler identity'; end if;
+ update public.buklod_user_preferences set show_faith_content=false where user_id=t.assignee_id;
+ if private.buklod_action_reminder_candidate_v1(t,v_day) then raise exception 'Faith disabled recipient eligible'; end if;
+end
+$eligibility$;
 rollback;
