@@ -590,7 +590,7 @@ function ConnectScreenInner({
     useState<CommunityFilterKey>('all');
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
   const [prefState, setPrefState] = useState<{owner?: string; prefs: InboxPreferences; ready: boolean}>({prefs:{},ready:false});
-  const preferences = prefState.owner === profileId ? prefState.prefs : {};
+  const preferences = useMemo<InboxPreferences>(()=>prefState.owner === profileId ? prefState.prefs : {},[prefState,profileId]);
   const prefsReady = prefState.owner === profileId && prefState.ready;
   const [manageTarget,setManageTarget] = useState<{key:string; name:string; row:PersonalThread|CommunityRoom; owner:string}|null>(null);
   const [manageBusy,setManageBusy] = useState(false);
@@ -602,10 +602,12 @@ function ConnectScreenInner({
     `connect-hub:${forcedScopeId ?? 'public'}`;
   const connectContext = `${profileId ?? ''}:${forcedScopeId ?? 'public'}`;
   const connectContextRef = useRef(connectContext);
+  const previousConnectContextRef = useRef(connectContext);
   connectContextRef.current = connectContext;
 
   useEffect(() => {
     // Do not show the previous account or previous scoped room after a switch.
+    if(previousConnectContextRef.current!==connectContext){setQuery('');previousConnectContextRef.current=connectContext;}
     setPersonal([]);
     setRequestThreadIds([]);
     setRooms([]);
@@ -1336,23 +1338,23 @@ function ConnectScreenInner({
     [personal],
   );
   const isSearching = query.trim().length >= 2;
-  const { requests: requestThreads, personal: regularThreads } =
-    partitionConnectInboxThreads(sortedPersonal, requestThreadIds);
+  const { requests: requestThreads, personal: regularThreads } = useMemo(()=>
+    partitionConnectInboxThreads(sortedPersonal, requestThreadIds),[sortedPersonal,requestThreadIds]);
   // Search stays within the active inbox tab. Other users remain discoverable
   // in Personal, without duplicating existing threads or exposing Requests.
   const currentThreads = tab === 'requests' ? requestThreads : regularThreads;
-  const personalListData = isSearching
+  const personalListData = useMemo(()=>isSearching
     ? [
         ...currentThreads.filter(thread => matchesConnectInboxSearch(thread, query)),
         ...(tab === 'requests'
           ? []
           : people.filter(person => !personal.some(thread => thread.other_user_id === person.user_id))),
       ]
-    : currentThreads;
+    : currentThreads,[isSearching,currentThreads,query,tab,people,personal]);
 
   const organizedRooms = useMemo(()=>organizeConnectInbox(filteredRooms, row=>`scope:${row.scope_id}`, preferences, inboxFilter, isSearching),[filteredRooms,preferences,inboxFilter,isSearching]);
-  const organizedThreads = organizeConnectInbox(currentThreads.filter(row=>!isSearching||matchesConnectInboxSearch(row,query)), row=>`direct:${row.thread_id}`, preferences, inboxFilter, isSearching);
-  const organizedPersonal = tab === 'requests' ? personalListData : [...organizedThreads, ...(isSearching && inboxFilter==='all' ? personalListData.filter((row): row is Person => 'user_id' in row && !('thread_id' in row)) : [])];
+  const organizedThreads = useMemo(()=>organizeConnectInbox(currentThreads.filter(row=>!isSearching||matchesConnectInboxSearch(row,query)), row=>`direct:${row.thread_id}`, preferences, inboxFilter, isSearching),[currentThreads,isSearching,query,preferences,inboxFilter]);
+  const organizedPersonal = useMemo(()=>tab === 'requests' ? personalListData : [...organizedThreads, ...(isSearching && inboxFilter==='all' ? personalListData.filter((row): row is Person => 'user_id' in row && !('thread_id' in row)) : [])],[tab,personalListData,organizedThreads,isSearching,inboxFilter]);
   const inboxRows = useMemo(() => buildConnectInboxAdRows<CommunityRoom | PersonalThread | Person>(
     tab === 'community' ? organizedRooms : organizedPersonal,
     { enabled: !isSearching && !query.trim() && tab !== 'requests' && inboxFilter === 'all', namespace: tab === 'community' ? `community_${communityFilter}` : 'personal' },

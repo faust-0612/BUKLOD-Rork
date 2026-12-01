@@ -10,7 +10,7 @@ test('Personal, Cluster, Org and Requests share one mounted Connect FlatList', (
   assert.match(inbox, /data=\{inboxRows\}/);
   assert.match(inbox, /removeClippedSubviews=\{false\}/);
   assert.match(inbox, /<ConnectInboxTabs/);
-  assert.match(inbox, /onCommunityFilterChange=\{setCommunityFilter\}/);
+  assert.match(inbox, /onCommunityFilterChange=\{next=>\{setCommunityFilter\(next\);setInboxFilter\('all'\);\}\}/);
   assert.match(inbox, /tab === 'requests'/);
   assert.match(inbox, /matchesCommunityFilter\(room, communityFilter\)/);
 });
@@ -23,7 +23,7 @@ test('Connect keeps both types of authentic ad opportunity without adding reques
   assert.match(inbox, /maxHeight=\{50\}/);
   const banners = read('src/components/BuklodAdMobBanner.tsx');
   assert.match(banners, /reserveBuklodPassiveAdRequest/);
-  assert.match(banners, /if \(noFill && online\)/);
+  assert.match(banners, /if \(noFill && adNetworkAvailable\)/);
   assert.doesNotMatch(inbox, /setInterval\(.*Ad|requestAd\(/);
 });
 
