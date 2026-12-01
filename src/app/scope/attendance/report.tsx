@@ -507,6 +507,7 @@ export default function ScopeAttendanceReportScreen() {
         </Card>
       )}
 
+      <Pressable accessibilityRole="button" style={{padding:12}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id,sourceKind:'attendance'}})}><Text style={shared.body}>Utos sa BUKLOD · Action Tracker</Text></Pressable>
       <SectionTitle>FILTERS</SectionTitle>
       <Card>
         <Text style={styles.label}>From</Text>
