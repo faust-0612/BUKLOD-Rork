@@ -4,7 +4,8 @@
  * bypass the server's authoritative publication/access checks.
  */
 import { supabase } from '@/lib/supabase';
-import { canAccessFormationTrackLesson, loadFormationTrackLesson } from '@/lib/buklodFormationProgress';
+import { canAccessFormationLesson, canAccessFormationTrackLesson, loadFormationTrackLesson } from '@/lib/buklodFormationProgress';
+import { mergeLessonAccessWithLegacySequentialLock } from '@/lib/formationPacing';
 import { getOfflineCache, removeOfflineCache, setOfflineCache } from '@/lib/offlineCache';
 import { nextBibleChapterTargets, type BibleBookForPrefetch } from '@/lib/buklodBiblePrefetchTargets';
 
@@ -12,7 +13,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const FRESH = 6 * 60 * 60 * 1000;
 const activeWarmups = new Set<string>();
 
-async function isSameSignedInAccount(userId: string): Promise<boolean> {
+export async function isSameSignedInAccount(userId: string): Promise<boolean> {
   if (!userId) return false;
   try {
     // getSession reads locally persisted authentication; never retain content
@@ -326,6 +327,67 @@ export async function warmFormationTrackLessonsOffline(
         lesson: { id, title: payload.title ?? 'Formation Lesson', content: reading },
         track: { stage_code: payload.stage_code, title: payload.role_track_title_en ?? 'Formation' },
         formationLesson: payload, formationStatus: null, questions: [],
+      }, { userId, ttlMs: 30 * DAY });
+    } finally {
+      activeWarmups.delete(key);
+    }
+  });
+}
+
+/** Legacy-linked advanced lessons use the legacy route and its exact access
+ * guard; a role-track grant alone is not sufficient for that route. */
+export async function warmFormationLinkedLessonsOffline(
+  userId: string, candidates: Array<{ track_lesson_id: string; learning_lesson_id: string | null }>,
+): Promise<void> {
+  if (!userId || !await isSameSignedInAccount(userId)) return;
+  const unique = [...new Map(candidates.filter(row => row.track_lesson_id && row.learning_lesson_id)
+    .map(row => [row.learning_lesson_id, row])).values()];
+  await runBounded(unique, async row => {
+    const id = row.learning_lesson_id!;
+    const key = 'linked-lesson:' + userId + ':' + id;
+    if (activeWarmups.has(key)) return;
+    activeWarmups.add(key);
+    try {
+      if (!await isSameSignedInAccount(userId)) return;
+      const grant = await canAccessFormationTrackLesson(row.track_lesson_id);
+      if (grant?.allowed !== true || !await isSameSignedInAccount(userId)) return;
+      const access = await canAccessFormationLesson(id);
+      if (!await isSameSignedInAccount(userId)) return;
+      const cacheKey = 'lesson-reading-v1:' + id;
+      if (access?.allowed !== true) {
+        if (access?.allowed === false) await removeOfflineCache(cacheKey, userId);
+        return;
+      }
+      const saved = await getOfflineCache<any>(cacheKey, { userId, allowStale: true });
+      // Explicitly re-check authorization even if a fresh cache exists.
+      const { data: lesson, error } = await supabase.from('learning_lessons').select('*').eq('id', id).single();
+      if (error || !lesson?.track_id || !await isSameSignedInAccount(userId)) return;
+      const { data: track, error: trackError } = await supabase.from('learning_tracks')
+        .select('id,title,formation_program,stage_code,status').eq('id', lesson.track_id).single();
+      if (trackError || !track || !await isSameSignedInAccount(userId)) return;
+      let formationStatus: any = null;
+      if (track.formation_program === 'ccp' || track.formation_program === 'discipleship') {
+        const [status, order] = await Promise.all([
+          supabase.rpc('get_my_formation_track_lesson_status', { p_track_id: lesson.track_id }),
+          supabase.from('learning_lessons').select('id,lesson_number').eq('track_id', lesson.track_id).order('lesson_number'),
+        ]);
+        if (status.error || order.error || !Array.isArray(status.data) || !Array.isArray(order.data) ||
+            !order.data.some(item => item.id === id) || !await isSameSignedInAccount(userId)) return;
+        const statuses = status.data as any[];
+        const resolved = mergeLessonAccessWithLegacySequentialLock(access, {
+          engineEnabled: true, isFormation: true, lessonId: id, stageCode: track.stage_code,
+          lessons: order.data.map(item => ({ id: item.id, lesson_number: Number(item.lesson_number) })),
+          statusByLessonId: new Map(statuses.map(item => [item.lesson_id, item])),
+        });
+        if (resolved?.allowed !== true) {
+          await removeOfflineCache(cacheKey, userId);
+          return;
+        }
+        formationStatus = statuses.find(item => item.lesson_id === id) ?? null;
+      }
+      if (!await isSameSignedInAccount(userId)) return;
+      await setOfflineCache(cacheKey, { lesson, track, formationStatus,
+        questions: saved?.data?.questions ?? [], formationLesson: null,
       }, { userId, ttlMs: 30 * DAY });
     } finally {
       activeWarmups.delete(key);
