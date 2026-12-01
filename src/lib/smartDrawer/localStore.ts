@@ -153,6 +153,33 @@ export async function hasSmartDrawerRecord(uid:string,id:string):Promise<boolean
  await migrate(uid);
  return !!(await readRow(uid,segment(id)));
 }
+/** Repair only the exact missing object named in existing cloud metadata.
+ * Never update the note, guess from a filename, overwrite a live file or resurrect a tombstone. */
+export async function recoverSmartDrawerBackupAsset(uid:string,id:string,assetId:string,kind:SmartDrawerAsset['kind'],name:string|null,mimeType:string|null,contentBase64:string):Promise<boolean>{
+ await assertAccount(uid);
+ await migrate(uid);
+ const row=await readRow(uid,segment(id));
+ if(!row?.item)return false;
+ const a=row.item.assets.find(x=>x.id===assetId);
+ const path=segment(uid)+'/'+segment(id)+'/'+segment(assetId);
+ if(!a||a.cloudPath!==path||a.kind!==kind||(a.originalName??null)!==name||(a.mimeType??null)!==mimeType)return false;
+ if(contentBase64.length>Math.ceil(MAX_FILE/3)*4)throw new Error('Backup attachment exceeds the Drawer limit.');
+ const bytes=decode(contentBase64);
+ if(!bytes.byteLength||bytes.byteLength>MAX_FILE)throw new Error('Invalid backup attachment size.');
+ await assertAccount(uid);
+ // Insert-only upload is the atomic existence check. Existing originals always win.
+ const {error}=await storage().upload(path,bytes,{contentType:a.mimeType||'application/octet-stream',upsert:false});
+ if(error){
+  const status=String((error as any).statusCode??(error as any).status??'');
+  if(status==='409'||/already exists|duplicate/i.test(error.message))return false;
+  fail(error);
+ }
+ await assertAccount(uid);
+ const latest=await readRow(uid,id);
+ // A concurrent note edit or tombstone wins; an unreferenced object is left
+ // for the existing guarded garbage-collection process, not attached to another note.
+ return !!latest?.item?.assets.some(x=>x.id===assetId&&x.cloudPath===path);
+}
 /** Download from the authenticated private bucket; never trust a persisted arbitrary URL. */
 export async function readSmartDrawerBackupAsset(uid:string,id:string,a:SmartDrawerAsset):Promise<string>{
  await assertAccount(uid);

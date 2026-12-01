@@ -69,3 +69,14 @@ test('browser capture uses account-bound ephemeral handoff and stable note IDs',
  assert.match(quick,/id:draftId/);
  assert.match(review,/id:draftId/);
 });
+
+test('encrypted recovery repairs exact missing attachment IDs without overwriting existing cloud notes',()=>{
+ const backup=read('src/lib/smartDrawer/portableBackup.ts');
+ assert.match(cloud,/recoverSmartDrawerBackupAsset/);
+ assert.match(cloud,/if\(!row\?\.item\)return false/);
+ assert.match(cloud,/a\.cloudPath!==path\|\|a\.kind!==kind/);
+ assert.match(backup,/id:asset.id,kind:asset.kind/);
+ assert.match(backup,/asset.id&&await recoverSmartDrawerBackupAsset/);
+ assert.match(backup,/recoveredAttachments/);
+ assert.match(backup,/historicalExists/);
+});

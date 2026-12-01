@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
 import { persistSmartDrawerAsset, deleteSmartDrawerAsset } from './assets';
-import { assertSmartDrawerBackupAccount, getSmartDrawerBackupSnapshot, hasSmartDrawerRecord, readSmartDrawerBackupAsset } from './localStore';
+import { assertSmartDrawerBackupAccount, getSmartDrawerBackupSnapshot, hasSmartDrawerRecord, readSmartDrawerBackupAsset, recoverSmartDrawerBackupAsset } from './localStore';
 import { commitSmartDrawerItem } from './service';
 import type { SmartDrawerItem, SmartDrawerAsset } from './types';
 
@@ -55,6 +55,7 @@ const MAX_ENCRYPTED_BYTES = 28 * 1024 * 1024;
 const MAX_ITEMS = 10000;
 
 type PortableAsset = {
+  id?: string;
   kind: SmartDrawerAsset['kind'];
   name: string | null;
   mimeType: string | null;
@@ -113,8 +114,13 @@ function assertPayload(value: unknown): asserts value is Payload {
       throw new Error('Backup contains an invalid or duplicate note.');
     }
     ids.add(row.note.id);
+    const assetIds=new Set<string>();
     for (const asset of row.assets) {
-      if (!['SCAN', 'PHOTO', 'IMPORT', 'FILE'].includes(asset.kind) ||
+      if(asset?.id!==undefined){
+        if(typeof asset.id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(asset.id)||assetIds.has(asset.id))throw new Error('Invalid or duplicate backup attachment identity.');
+        assetIds.add(asset.id);
+      }
+      if (!asset||!['SCAN', 'PHOTO', 'IMPORT', 'FILE'].includes(asset.kind) ||
           (asset.name !== null && (typeof asset.name !== 'string' || asset.name.length > 255)) ||
           typeof asset.contentBase64 !== 'string' ||
           !/^[A-Za-z0-9+/]*={0,2}$/.test(asset.contentBase64) ||
@@ -144,7 +150,7 @@ export async function buildEncryptedSmartDrawerBackup(userId: string, recoveryKe
       const contentBase64 = await readSmartDrawerBackupAsset(userId,item.id,asset);
       estimatedBytes += contentBase64.length;
       if(estimatedBytes>MAX_ARCHIVE_BYTES)throw new Error('Backup exceeds the 20 MB portable archive limit. No incomplete backup was shared.');
-      assets.push({kind:asset.kind,name:asset.originalName??null,mimeType:asset.mimeType??null,contentBase64});
+      assets.push({id:asset.id,kind:asset.kind,name:asset.originalName??null,mimeType:asset.mimeType??null,contentBase64});
     }
     const { id, type, title, body, extractedText, location, dueAt, eventAt, status,
       keepOnTop, reminderMuted, listItems, createdAt, updatedAt } = item;
@@ -199,7 +205,7 @@ export async function restoreSmartDrawerBackup(userId: string, recoveryKey: stri
   const picked = await DocumentPicker.getDocumentAsync({
     type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true,
   });
-  if (picked.canceled || !picked.assets[0]) return { restored: 0, skipped: 0, canceled: true };
+  if (picked.canceled || !picked.assets[0]) return { restored: 0, skipped: 0, recoveredAttachments:0, canceled: true };
   const uri = picked.assets[0].uri;
   if ((picked.assets[0].size ?? 0) > MAX_ENCRYPTED_BYTES) {
     throw new Error('Encrypted backup file exceeds the 28 MB import limit.');
@@ -235,7 +241,7 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
   );
   if (checksum !== envelope.sha256) throw new Error('Backup integrity check failed. No notes were restored.');
   await assertSmartDrawerBackupAccount(userId);
-  let restored = 0, skipped = 0;
+  let restored = 0, skipped = 0, recoveredAttachments=0;
   for (const row of envelope.payload.items) {
     // Recognize historical hashed restore IDs. Cloud primary keys are now account-scoped;
     // insert using the original ID so concurrent restore and tombstones share one identity.
@@ -243,8 +249,17 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
       Crypto.CryptoDigestAlgorithm.SHA256,
       'buklod-drawer-restore-v1|' + userId + '|' + row.note.id,
     );
-    if (await hasSmartDrawerRecord(userId, row.note.id) ||
-        await hasSmartDrawerRecord(userId, localId)) { skipped++; continue; }
+    const originalExists=await hasSmartDrawerRecord(userId, row.note.id);
+    const historicalExists=!originalExists&&await hasSmartDrawerRecord(userId, localId);
+    if(originalExists||historicalExists){
+      const existingId=originalExists?row.note.id:localId;
+      // Older archives lacked attachment IDs; never guess which existing file
+      // a same-named attachment belongs to. Original absent notes can still restore.
+      for(const asset of row.assets){
+        if(asset.id&&await recoverSmartDrawerBackupAsset(userId,existingId,asset.id,asset.kind,asset.name,asset.mimeType,asset.contentBase64))recoveredAttachments++;
+      }
+      skipped++;continue;
+    }
     const assets: SmartDrawerAsset[] = [];
     try {
       for (const asset of row.assets) {
@@ -279,5 +294,5 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
         (error instanceof Error ? error.message : 'Unknown file error'));
     }
   }
-  return { restored, skipped, canceled: false };
+  return { restored, skipped, recoveredAttachments, canceled: false };
 }

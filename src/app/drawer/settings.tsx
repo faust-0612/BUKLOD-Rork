@@ -96,7 +96,7 @@ export default function SmartDrawerSettingsScreen() {
           ? shareSmartDrawerBackup(ownerId,key).then(r=>r.download
             ?'Requested browser download for '+r.count+' encrypted notes. Check your Downloads folder.'
             :'Opened share sheet for '+r.count+' encrypted notes. Confirm cloud upload in the destination app.')
-          :restoreSmartDrawerBackup(ownerId,key).then(r=>r.canceled?'Restore canceled.':'Restored '+r.restored+' notes; skipped '+r.skipped+' existing or removed notes.');
+          :restoreSmartDrawerBackup(ownerId,key).then(r=>r.canceled?'Restore canceled.':'Restored '+r.restored+' notes; recovered '+r.recoveredAttachments+' missing exact attachments; preserved '+r.skipped+' existing or removed notes.');
         void operation.then(setBackupNotice).catch(e=>setBackupNotice(e instanceof Error?e.message:'Backup operation failed.'))
           .finally(()=>setBackupBusy(false));
     };
