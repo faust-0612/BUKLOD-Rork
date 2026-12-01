@@ -6,6 +6,7 @@ import {LinearGradient} from 'expo-linear-gradient';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import { GENESIS_GALAXY_IMAGES } from './genesisGalleryAssets';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
+import {GenesisFirstLightScene} from './GenesisFirstLightScene';
 import {GENESIS_IDENTITY,GENESIS_MOTION_MS,GENESIS_PALETTE,resolveGenesisMotion,type GenesisQuality,type GenesisSurface} from './genesisContract';
 import {getGenesisDeviceQuality} from './genesisDeviceQuality';
 import GenesisLivingWorldLayer from './GenesisLivingWorldLayer';
@@ -85,7 +86,7 @@ function CreationSpaceScene(){
     </G>)}
   </Svg>;
 }
-function Streak({phase,x,y,rotation}:{phase:Animated.Value;x:string;y:string;rotation:string}) {
+function Streak({phase,x,y,rotation,light=false}:{phase:Animated.Value;x:string;y:string;rotation:string;light?:boolean}) {
   return <Animated.View pointerEvents="none" style={{
     position:'absolute',left:x as any,top:y as any,width:46,height:13,
     opacity:phase.interpolate({inputRange:[0,.2,.64,1],outputRange:[.1,.9,.65,.1]}),
@@ -95,7 +96,11 @@ function Streak({phase,x,y,rotation}:{phase:Animated.Value;x:string;y:string;rot
       {rotate:rotation},
     ],
   }}>
-    <Svg viewBox="0 0 46 13" width="46" height="13"><Defs>
+    {light?<Svg viewBox="0 0 46 13" width="46" height="13">
+      <Path d="M0 6 L36 3 L46 6 L36 10 Z" fill="#A1BED5" opacity=".64"/>
+      <Path d="M9 6 L43 6" stroke="#B88B47" strokeWidth=".8"/>
+      <Circle cx="43" cy="6" r="1.5" fill="#FFFDF2"/>
+    </Svg>:<Svg viewBox="0 0 46 13" width="46" height="13"><Defs>
       <SvgLinearGradient id="trail" x1="0" y1="0" x2="1" y2="0">
         <Stop offset="0" stopColor="#A7E4FA" stopOpacity="0"/>
         <Stop offset=".7" stopColor="#B5DFFF" stopOpacity=".68"/>
@@ -104,11 +109,11 @@ function Streak({phase,x,y,rotation}:{phase:Animated.Value;x:string;y:string;rot
       </SvgLinearGradient></Defs>
       <Path d="M0 6 L36 3 L46 6 L36 10 Z" fill="url(#trail)"/>
       <Path d="M9 6 L43 6" stroke="#FFF5CD" strokeWidth=".7"/>
-    </Svg>
+    </Svg>}
   </Animated.View>;
 }
-export function GenesisAtmosphere({active,quality,surface='home'}:{
-  active:boolean;quality?:GenesisQuality;surface?:GenesisSurface;
+export function GenesisAtmosphere({active,quality,surface='home',light=false,hero=false}:{
+  active:boolean;quality?:GenesisQuality;surface?:GenesisSurface;light?:boolean;hero?:boolean;
 }) {
   const effectiveQuality = quality ?? getGenesisDeviceQuality(surface);
   const run=useGenesisMotionAllowed(active,effectiveQuality,surface);
@@ -122,13 +127,13 @@ export function GenesisAtmosphere({active,quality,surface='home'}:{
     loop.start();return()=>{loop.stop();phase.setValue(0);};
   },[phase,run]);
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    <CreationSpaceScene/>
+    {light?<GenesisFirstLightScene hero={hero}/>:<CreationSpaceScene/>}
     {run ? <>
-      <Streak phase={phase} x="15%" y="28%" rotation="-17deg"/>
-      <Streak phase={phase} x="60%" y="69%" rotation="24deg"/>
-      <Streak phase={phase} x="86%" y="20%" rotation="-38deg"/>
-      {effectiveQuality==='full'? <><Streak phase={phase} x="35%" y="48%" rotation="11deg"/>
-        <Streak phase={phase} x="77%" y="51%" rotation="-13deg"/></> : null}
+      <Streak light={light} phase={phase} x="15%" y="28%" rotation="-17deg"/>
+      <Streak light={light} phase={phase} x="60%" y="69%" rotation="24deg"/>
+      <Streak light={light} phase={phase} x="86%" y="20%" rotation="-38deg"/>
+      {effectiveQuality==='full'? <><Streak light={light} phase={phase} x="35%" y="48%" rotation="11deg"/>
+        <Streak light={light} phase={phase} x="77%" y="51%" rotation="-13deg"/></> : null}
     </> : null}
   </View>;
 }
@@ -139,13 +144,17 @@ export function GenesisCosmosBackground({active,livingProfile=false}:{active:boo
   const {theme,paletteId}=useBuklodTheme();
   const light=paletteId==='cloudWhite';
   return <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:'100%',overflow:'hidden',backgroundColor:theme.canvas}}>
-    <GenesisAtmosphere active={active}/>
-    <Image source={GENESIS_GALAXY_IMAGES.nebula} resizeMode="cover"
-      style={[StyleSheet.absoluteFill,{opacity:.45}]}/>
-    {livingProfile&&!light?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
-    <LinearGradient colors={light?['rgba(246,245,239,.90)','rgba(246,245,239,.95)','rgba(246,245,239,.98)']:['rgba(5,10,25,.25)','rgba(5,10,25,.55)','rgba(5,10,25,.84)']}
-      style={StyleSheet.absoluteFill}/>
-    {livingProfile&&light?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
+    {light?<>
+      <GenesisAtmosphere active={active} light surface={livingProfile?'profile':'home'}/>
+      {livingProfile?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
+    </>:<>
+      <GenesisAtmosphere active={active}/>
+      <Image source={GENESIS_GALAXY_IMAGES.nebula} resizeMode="cover"
+        style={[StyleSheet.absoluteFill,{opacity:.45}]}/>
+      {livingProfile?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
+      <LinearGradient colors={['rgba(5,10,25,.25)','rgba(5,10,25,.55)','rgba(5,10,25,.84)']}
+        style={StyleSheet.absoluteFill}/>
+    </>}
   </View>;
 }
 export function GenesisSeal({size=74,active=false}:{size?:number;active?:boolean}) {
@@ -192,19 +201,21 @@ export function GenesisLivingButton({label,onPress}:{label:string;onPress:()=>vo
 export function GenesisHomeHero({active=true,quality,onExplore,onKingdom}:{
   active?:boolean;quality?:GenesisQuality;onExplore?:()=>void;onKingdom?:()=>void;
 }) {
-  return <LinearGradient colors={['#060D24','#142044','#242449']} style={styles.hero}
+  const {paletteId,theme}=useBuklodTheme();
+  const light=paletteId==='cloudWhite';
+  return <LinearGradient colors={light?['#E0EAF3','#F5F0E5','#EEF1F6']:['#060D24','#142044','#242449']} style={[styles.hero,light&&{borderColor:theme.border}]}
     start={{x:0,y:0}} end={{x:1,y:1}}>
-    <GenesisAtmosphere active={active} quality={quality}/>
-    <Image source={GENESIS_GALAXY_IMAGES.creation} resizeMode="cover"
-      style={[StyleSheet.absoluteFill,{opacity:.34}]}/>
+    <GenesisAtmosphere active={active} quality={quality} light={light} hero/>
+    {!light?<Image source={GENESIS_GALAXY_IMAGES.creation} resizeMode="cover"
+      style={[StyleSheet.absoluteFill,{opacity:.34}]}/>:null}
     <GenesisLivingWorldLayer active={active} surface="home"/>
-    <LinearGradient colors={['rgba(4,11,29,.48)','rgba(4,11,29,.30)']}
-      style={StyleSheet.absoluteFill}/>
-    <View style={styles.copy}>
-      <Text style={styles.kicker}>BUKLOD · SEASON 2 · CREATION</Text>
-      <Text style={styles.title}>{GENESIS_IDENTITY.title}</Text>
-      <Text style={styles.verse}>“Let there be light.” · Genesis 1:3</Text>
-      <Text style={styles.sub}>{GENESIS_IDENTITY.subtitle}</Text>
+    {!light?<LinearGradient colors={['rgba(4,11,29,.48)','rgba(4,11,29,.30)']}
+      style={StyleSheet.absoluteFill}/>:null}
+    <View style={[styles.copy,light&&styles.firstLightCopy]}>
+      <Text style={[styles.kicker,light&&{color:theme.navLabelActive}]}>BUKLOD · SEASON 2 · CREATION</Text>
+      <Text style={[styles.title,light&&{color:theme.textPrimary}]}>{GENESIS_IDENTITY.title}</Text>
+      <Text style={[styles.verse,light&&{color:theme.accent}]}>“Let there be light.” · Genesis 1:3</Text>
+      <Text style={[styles.sub,light&&{color:theme.textSecondary}]}>{GENESIS_IDENTITY.subtitle}</Text>
       {onKingdom ? <View style={{marginTop:12}}><GenesisLivingButton label="Kingdom · Living World" onPress={onKingdom}/></View>:onExplore ? <View style={{marginTop:12}}>
         <GenesisLivingButton label="Explore the Kingdom" onPress={onExplore}/>
       </View>:null}
@@ -216,6 +227,7 @@ const styles=StyleSheet.create({
   hero:{minHeight:170,overflow:'hidden',borderRadius:18,paddingHorizontal:13,paddingVertical:14,
     flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:'#59699F'},
   copy:{flex:1,minWidth:0,zIndex:1},
+  firstLightCopy:{backgroundColor:'rgba(255,254,250,.86)',borderRadius:13,padding:9},
   kicker:{color:'#F5D39C',fontSize:9,fontWeight:'900',letterSpacing:1.3},
   title:{fontSize:19,lineHeight:24,marginTop:7,fontWeight:'900',color:'#F8FAFF'},
   verse:{marginTop:6,color:'#FFE5B9',fontSize:12,fontWeight:'800'},

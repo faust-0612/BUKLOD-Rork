@@ -4,7 +4,7 @@ import type {MessagesSpecificRoles} from '@/lib/messagesTheme';
 export const GENESIS_APPEARANCE_KEY='buklod_genesis_appearance_v1';
 export const GENESIS_APPEARANCE_OPTIONS=[
  {id:'nightPine',label:'Genesis Dark',description:'Original deep cosmos and radiant first light.',swatch:'#101E3C'},
- {id:'cloudWhite',label:'Genesis Light',description:'Soft daylight surfaces, the same celestial art and identity.',swatch:'#F6F5EF'},
+ {id:'cloudWhite',label:'Genesis Light',description:'Pearl daylight cosmos, luminous planets and the same Genesis identity.',swatch:'#F6F5EF'},
 ] as const;
 export function normalizeGenesisAppearance(value:unknown):'nightPine'|'cloudWhite' {
  return value==='cloudWhite'?'cloudWhite':'nightPine';

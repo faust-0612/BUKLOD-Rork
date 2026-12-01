@@ -36,7 +36,7 @@ test('profile and web use the shared provider without enabling competing themes'
  assert.match(read('src/components/BuklodDashboardCustomizer.tsx'),/!canUserSelectTheme\(\)/);
  assert.match(read('src/components/connect/ConnectThemeSelector.tsx'),/!canUserSelectTheme\(\)/);
  assert.match(read('src/components/BuklodDesktopWebShell.tsx'),/useBuklodTheme\(/);
- assert.match(read('src/features/season2/genesis/GenesisVisuals.tsx'),/colors=\{light\?/);
+ assert.match(read('src/features/season2/genesis/GenesisVisuals.tsx'),/<GenesisFirstLightScene hero=\{hero\}/);
  assert.match(read('src/app/(tabs)/hub.tsx'),/genesisPreview \? theme.canvas : theme.surface/);
 });
 
@@ -52,4 +52,20 @@ test('light palette retains every shared and conversation semantic role',()=>{
  const messageRoles=read('src/lib/messagesTheme.ts').match(/export type MessagesSpecificRoles = \{([\s\S]*?)\};/)[1];
  for(const [,key] of roles.matchAll(/(\w+): string/g))assert.equal(typeof p[key],'string',key);
  for(const [,key] of messageRoles.matchAll(/(\w+): string/g))assert.equal(typeof m[key],'string',key);
+});
+
+test('dedicated First Light artwork replaces the dark photo instead of whitening it',()=>{
+ const v=read('src/features/season2/genesis/GenesisVisuals.tsx');
+ const art=read('src/features/season2/genesis/GenesisFirstLightScene.tsx');
+ assert.match(v,/<GenesisAtmosphere active=\{active\} light surface=/);
+ assert.match(v,/light\?<GenesisFirstLightScene hero=\{hero\}\/>:<CreationSpaceScene\/>/);
+ assert.doesNotMatch(v,/rgba\(246,245,239,\.(90|95|98)\)/);
+ assert.match(v,/!light\?<Image source=\{GENESIS_GALAXY_IMAGES.creation\}/);
+ assert.match(v,/firstLightCopy:\{backgroundColor:'rgba\(255,254,250,.86\)'/);
+ assert.match(v,/<Streak light=\{light\}/);
+ for(const key of ['sky','nebula','sun','bluePlanet','goldPlanet','orbit'])assert.ok(art.includes("id('"+key+"')"),key);
+ assert.match(art,/useId\(\)/);
+ assert.match(art,/hero\?230:620/);
+ assert.doesNotMatch(art,/https?:\/\//);
+ assert.match(read('src/components/home/BuklodHomeDestinations.tsx'),/genesisLight \? 'rgba\(255,254,250,.82\)'/);
 });
