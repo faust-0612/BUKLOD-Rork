@@ -1382,6 +1382,7 @@ export default function MeScreen() {
 
   const quickActionItems = useMemo<QuickActionItem[]>(
     () => [
+      { key: 'my-journey', icon: 'book-open-page-variant', label: 'My Journey', onPress: () => router.push('/profile/my-journey' as any) },
       ...(isBuklodOfficial ? [{
         key: 'official-console',
         icon: 'check-decagram' as const,
