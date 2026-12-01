@@ -27,7 +27,9 @@ namespace Buklod.Empire.Editor {
             var baked=new Mesh();var result=new Bounds();bool any=false;
             try{
                 foreach(var skin in skins){
-                    baked.Clear();skin.BakeMesh(baked,false);
+                    // Unity 6000.3: compensate renderer scale in the baked vertices;
+                    // TransformPoint then applies the full hierarchy scale exactly once.
+                    baked.Clear();skin.BakeMesh(baked,true);
                     foreach(var v in baked.vertices){
                         var p=skin.transform.TransformPoint(v);
                         if(!ReviewWeaponTrail.Finite(p))throw new InvalidOperationException("Nonfinite authored skin vertex.");
@@ -46,11 +48,16 @@ namespace Buklod.Empire.Editor {
             var anchor=new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
             actor.transform.localScale*=factor;
             actor.transform.localPosition=(actor.transform.localPosition-anchor)*factor;
+            // Measure actual deformed geometry after scaling before translating.
+            // Correct residual pivot offsets without changing the simulation root.
+            var scaled=BodyBounds(actor);
+            actor.transform.localPosition-=new Vector3(scaled.center.x,scaled.min.y,scaled.center.z);
             foreach(var group in wrapper.GetComponentsInChildren<LODGroup>(true))group.RecalculateBounds();
             var result=BodyBounds(actor);
             if(Mathf.Abs(result.size.y-TargetHeight)>.005f||Mathf.Abs(result.min.y)>.005f||
                Mathf.Abs(result.center.x)>.005f||Mathf.Abs(result.center.z)>.005f)
-                throw new InvalidOperationException("Authored hero ground alignment failed.");
+                throw new InvalidOperationException($"Authored hero ground alignment failed: {actor.name}; initial={bounds.size.y:R}; factor={factor:R}; final={result.size.y:R}; minY={result.min.y:R}; centerX={result.center.x:R}; centerZ={result.center.z:R}");
+            Debug.Log($"AUTHORED_HERO_PLACEMENT_PASS: {actor.name}; height={result.size.y:F5}; ground={result.min.y:F5}");
         }
     }
 }
