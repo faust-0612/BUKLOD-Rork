@@ -158,6 +158,7 @@ export default function NotificationCenter(){
     ItemSeparatorComponent={()=><View style={s.separator}/>}
     ListHeaderComponent={
      <View style={s.header}>
+      <Pressable accessibilityRole="button" onPress={()=>router.push('/scope/action-tracker?scopeId=mine' as any)}><Text style={{fontWeight:'700',color:'#0F766E'}}>Mga Dapat Kong Tapusin</Text></Pressable>
       <View style={s.heading}>
        <Text style={[s.headingTitle,{color:theme.textPrimary}]}>Notifications</Text>
        <Text style={[s.headingSub,{color:theme.textMuted}]}>{unreadCount} unread</Text>

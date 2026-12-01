@@ -1,6 +1,7 @@
 # BUKLOD Action Tracker — cumulative Genesis intake
 Base: d021131120b099134fcab4ba41590c6abb13669f. DEV foundation only, not a release receipt.
 Implemented source: authenticated scope hierarchy, direct/manual bulk assignments, duplicate-safe exact source/title per member, row-locked state transitions, audit history, per-workspace counts, report links, current-page CSV. Parent authority limited to verified existing organization-admin functions. Separate pastoral follow-ups are unchanged.
+Second source batch: personal task list across workspaces, Home/notification Inbox entries, fixed notification route, authorized descendant 30-day attendance/report metadata rollups, canonical current-day Faith summary (unavailable is explicit), bulk send-now and once-per-Manila-day private reminder worker for manual instruction/MOM tasks. Automatic worker registration is intentionally gated. No faith/attendance/report automatic reminder is allowed without source evidence recheck. Billing-only managers are not granted action administration.
 Remaining release blockers / acceptance contract:
 - Secure private MOM/PDF/DOCX/XLSX/CSV/image upload with malware/type/size checks; OCR/extraction provenance and preview, ambiguity resolution, dedup/link proposed changes, approval history. Never execute document instructions as privileged commands.
 - Natural-language admin commands / recall across approved records and last N meetings; citations, source ACL and latest authoritative status, preview for mutations.
