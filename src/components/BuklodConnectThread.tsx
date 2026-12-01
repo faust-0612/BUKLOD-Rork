@@ -2911,10 +2911,6 @@ const [
       const requestSession=threadSessionKeyValue;
       const lockKey=JSON.stringify([requestSession,messageId]);
       if(messageReactionBusyRef.current.has(lockKey))return;
-      messageReactionBusyRef.current.add(lockKey);
-      ++reactionReadSeqRef.current;
-      try {
-
       const previous =
         reactions[
           messageId
@@ -2973,6 +2969,9 @@ const [
           ) + 1;
       }
 
+      messageReactionBusyRef.current.add(lockKey);
+      ++reactionReadSeqRef.current;
+      try {
       setReactions(
         current => ({
           ...current,
@@ -2989,7 +2988,7 @@ const [
         null
       );
 
-      const result =
+        const result =
           await setConnectMessageReaction(
             {
               mode,
@@ -3009,11 +3008,10 @@ const [
       catch (e: any) {
         if(currentLoadSessionRef.current!==requestSession)return;
         setReactions(
-          current => ({
+          current => current[messageId]?.mine === nextMine ? ({
             ...current,
-            [messageId]:
-              previousSnapshot,
-          })
+            [messageId]: previousSnapshot,
+          }) : current
         );
 
         const message =
