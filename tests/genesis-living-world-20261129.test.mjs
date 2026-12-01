@@ -72,7 +72,7 @@ test('offline Kingdom music preserves explicit activation and priority; pinned r
  }
 });
 
-test('available Arena front-facing sheets preserve aspect and do not impersonate absent NPC roles',()=>{
+test('available Arena front-facing animated WebP clips preserve aspect and do not impersonate absent NPC roles',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const scenes=read('src/features/season2/genesis/genesisLivingWorldScenes.ts');
  const layer=read('src/features/season2/genesis/GenesisLivingWorldLayer.tsx');
@@ -80,9 +80,28 @@ test('available Arena front-facing sheets preserve aspect and do not impersonate
  assert.match(scenes,/idle:\{left:idle,right:idle\},walk:\{left:walk,right:walk\}/);
  assert.match(scenes,/if\(role==='hero'\)/);
  assert.match(scenes,/if\(!group\?\.size\)return null/);
+ assert.match(scenes,/const clip=\{columns:1,rows:1,frames:1,fps:1\}/);
+ assert.match(layer,/isArenaAnimatedWebp\(sample.assetId\)\?<ExpoImage/);
+ assert.match(layer,/contentFit="contain" autoplay transition=\{0\}/);
  assert.match(layer,/frameWidth\*clip.columns/);
  assert.match(layer,/left:-frameWidth\*sample.column/);
  const qa=read('scripts/local-genesis-206-cumulative-runtime-qa.sh');
  assert.match(qa,/living-world-available-assets/);
  assert.match(qa,/verify-genesis-arena-village-assets.mjs/);
+});
+
+test('animated WebP verifier rejects sheets and incorrect animation geometry or frame counts',async()=>{
+ const {verifyArenaAnimatedWebp}=await import('../scripts/lib/verify-arena-animated-webp.mjs');
+ const chunk=(name,data)=>{const h=Buffer.alloc(8);h.write(name);h.writeUInt32LE(data.length,4);return Buffer.concat([h,data,Buffer.alloc(data.length%2)]);};
+ const build=(width=256,count=8,flags=2)=>{
+  const canvas=Buffer.alloc(10);canvas[0]=flags;canvas.writeUIntLE(width-1,4,3);canvas.writeUIntLE(383,7,3);
+  const frame=Buffer.alloc(18);frame.writeUIntLE(255,6,3);frame.writeUIntLE(383,9,3);frame.writeUIntLE(110,12,3);
+  const body=Buffer.concat([Buffer.from('WEBP'),chunk('VP8X',canvas),chunk('ANIM',Buffer.alloc(6)),...Array.from({length:count},()=>chunk('ANMF',frame))]);
+  const header=Buffer.alloc(8);header.write('RIFF');header.writeUInt32LE(body.length,4);return Buffer.concat([header,body]);
+ };
+ assert.deepEqual(verifyArenaAnimatedWebp(build()),{frames:8,totalMs:880});
+ assert.throws(()=>verifyArenaAnimatedWebp(build(1024)),/canvas width/);
+ assert.throws(()=>verifyArenaAnimatedWebp(build(256,7)),/frame count/);
+ assert.throws(()=>verifyArenaAnimatedWebp(build(256,8,0)),/animation flag/);
+ assert.throws(()=>verifyArenaAnimatedWebp(build().subarray(0,-1)),/RIFF size/);
 });

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {verifyArenaAnimatedWebp} from './lib/verify-arena-animated-webp.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(path.join(root,p));
 const manifest=JSON.parse(read('assets/season2/arena/generated-manifest.json'));
@@ -27,17 +28,8 @@ for(const [,id,idle,walk] of selected){
   assert.deepEqual([m.columns,m.rows,m.frames,m.frame_width,m.frame_height,m.frame_ms],[4,2,8,256,384,125]);
   const b=read(file);assert.equal(b.length,a.bytes);assert.equal(createHash('sha256').update(b).digest('hex'),a.sha256);
   assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');
-  // Extended WebP header stores canvas dimensions and whether it is animated.
-  if(b.toString('ascii',12,16)==='VP8X'){
-   assert.equal(b.readUIntLE(24,3)+1,1024);assert.equal(b.readUIntLE(27,3)+1,768);
-   assert.equal(b[20]&2,0,'Expected static sheet, not animated WebP');
-  }else if(b.toString('ascii',12,16)==='VP8L'){
-   assert.equal(b[20],0x2f);const bits=b.readUInt32LE(21);
-   assert.equal((bits&0x3fff)+1,1024);assert.equal(((bits>>>14)&0x3fff)+1,768);
-  }else if(b.toString('ascii',12,16)==='VP8 '){
-   assert.equal(b.subarray(23,26).toString('hex'),'9d012a');
-   assert.equal(b.readUInt16LE(26)&0x3fff,1024);assert.equal(b.readUInt16LE(28)&0x3fff,768);
-  }else throw new Error('Unknown WebP canvas '+file);
+  // Godot metadata describes its converted sheet; the original source is an animated WebP.
+  verifyArenaAnimatedWebp(b,file);
   bytes+=b.length;
  }
 }

@@ -4,12 +4,13 @@ import {ARENA_VILLAGE_HEROES,type ArenaVillageHero} from './genesisArenaVillageA
 export type LivingScene='ambient'|'kingdom'|'village';
 const arenaKey=(id:string,action:'idle'|'walk')=>'arena-village:'+id+':'+action;
 // Reuse the existing source-owned, front-facing art. These are not distinct
-// left/right renders; the same frontal pose sheet is used in both directions.
+// left/right renders; the same frontal animated WebP is used in both directions.
 export const WORLD_SOURCES=Object.fromEntries([
  ...APPROVED_WORLD_ATLASES.map(a=>[a.id,a.source] as const),
  ...ARENA_VILLAGE_HEROES.flatMap(a=>[[arenaKey(a.id,'idle'),a.idle] as const,[arenaKey(a.id,'walk'),a.walk] as const]),
 ]);
-export function worldFrameAspect(assetId:string){return assetId.startsWith('arena-village:')?256/384:1;}
+export function isArenaAnimatedWebp(assetId:string){return assetId.startsWith('arena-village:');}
+export function worldFrameAspect(assetId:string){return isArenaAnimatedWebp(assetId)?256/384:1;}
 const roles=['hero','villager','farmer','builder','guard','animal'];
 const paths:Record<string,LivingActor['path']>={
  villager:[{x:.31,y:.43,ms:2800},{x:.36,y:.47,ms:1600,action:'work',direction:'right'},{x:.36,y:.47,ms:2800}],
@@ -30,7 +31,8 @@ function assemble(rows:readonly ApprovedWorldAtlas[],index:number):LivingActor|n
  return {id:first.actorId,assetId:idle.assetId,clip:idle.clip,animations:mutable,offsetMs:index*713,size:first.role==='animal'?24:first.role==='hero'?36:26,opacity:1,path:paths[first.role]};
 }
 function arenaActor(hero:ArenaVillageHero,index:number):LivingActor{
- const clip={columns:4,rows:2,frames:8,fps:8};
+ // Native/browser animated image playback owns the eight actual frames.
+ const clip={columns:1,rows:1,frames:1,fps:1};
  const idle={assetId:arenaKey(hero.id,'idle'),clip},walk={assetId:arenaKey(hero.id,'walk'),clip};
  return {id:hero.id,assetId:idle.assetId,clip,animations:{idle:{left:idle,right:idle},walk:{left:walk,right:walk}},
   offsetMs:index*713,size:46,opacity:1,path:paths.hero};

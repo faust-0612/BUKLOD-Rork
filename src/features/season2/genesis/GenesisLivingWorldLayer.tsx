@@ -1,11 +1,12 @@
 import React,{memo,useCallback,useEffect,useMemo,useState} from 'react';
 import {AccessibilityInfo,AppState,Image,StyleSheet,View,type ImageSourcePropType} from 'react-native';
 import {useFocusEffect} from 'expo-router';
+import {Image as ExpoImage} from 'expo-image';
 import {isGenesisPreviewBuild,resolveGenesisMotion,type GenesisSurface} from './genesisContract';
 import {getGenesisDeviceQuality} from './genesisDeviceQuality';
 import {isBuklodPttVoiceActive,subscribeBuklodPttVoiceActivity} from '@/lib/buklodAudioFocus';
 import {livingBudget,sampleWorld,type LivingActor} from './genesisLivingWorld.mjs';
-import {buildVillageActors,WORLD_SOURCES,worldFrameAspect,type LivingScene} from './genesisLivingWorldScenes';
+import {buildVillageActors,WORLD_SOURCES,worldFrameAspect,isArenaAnimatedWebp,type LivingScene} from './genesisLivingWorldScenes';
 import {subscribeBuklodVideoScroll} from '@/lib/buklodVideoScrollSignal';
 
 // Explicit offline bundle map: no user URLs and no implied character rig.
@@ -148,7 +149,8 @@ function GenesisLivingWorldLayer({active=true,surface='home',boundedHeight,scene
    const frameWidth=Math.round(size*worldFrameAspect(sample.assetId));
    return <View key={sample.id} style={{position:'absolute',left:`${sample.x*100}%`,top:`${sample.y*100}%`,width:frameWidth,height:size,opacity,
       overflow:'hidden',transform:[{translateX:-frameWidth/2},{translateY:-size},{scaleX:sample.flip?-1:1}]}}>
-     <Image source={source} fadeDuration={0} resizeMode="stretch" style={{position:'absolute',width:frameWidth*clip.columns,height:size*clip.rows,left:-frameWidth*sample.column,top:-size*sample.row}}/>
+     {isArenaAnimatedWebp(sample.assetId)?<ExpoImage key={sample.assetId} source={source} contentFit="contain" autoplay transition={0} style={{width:frameWidth,height:size}}/>:
+      <Image source={source} fadeDuration={0} resizeMode="stretch" style={{position:'absolute',width:frameWidth*clip.columns,height:size*clip.rows,left:-frameWidth*sample.column,top:-size*sample.row}}/>}
     </View>;
   })}
  </View>;
