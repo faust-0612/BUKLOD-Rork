@@ -3238,35 +3238,36 @@ const [
     return () => listener.remove();
   }, []);
 
-  const sendCapturedText = (trimmed: string, replyMessage?: Message | null, retryId?: string) => {
-    if (!outboxContext || !trimmed) return;
+  const sendCapturedText = async (trimmed: string, replyMessage?: Message | null, retryId?: string, retainDraftOnFailure = false): Promise<boolean> => {
+    if (!outboxContext || !trimmed) return false;
     const context = outboxContext;
     const session = threadSessionKeyValue;
     const reply = replyMessage === undefined ? replyToRef.current : replyMessage;
     const body = reply?.id && !/^\[\[BUKLOD_REPLY:v1:/i.test(trimmed) ? buildConnectReplyBody(reply.id, trimmed) : trimmed;
     const id = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
     const activeKey = session + ':' + id;
-    if (outboxActiveRef.current.has(activeKey)) return;
+    if (outboxActiveRef.current.has(activeKey)) return false;
     outboxActiveRef.current.add(activeKey);
     const row: ConnectTextOutboxRow = { id, body, created_at: new Date().toISOString(), state: 'queued' };
     const local: Message = { id, body, sender_id: context.userId, created_at: row.created_at, delivery_state: 'pending', outbox_text: true };
     setMessages(current => [...current.filter(item => item.id !== id), local]);
     followOwnSendRef.current = true;
     requestAnimationFrame(() => { if (currentLoadSessionRef.current === session) listRef.current?.scrollToEnd({ animated: false }); });
-    void (async () => {
-      try {
-        const auth = await supabase.auth.getSession();
-        if (auth.error || auth.data.session?.user.id !== context.userId || currentLoadSessionRef.current !== session) throw new Error('Please sign in again.');
-        await storeConnectTextOutbox(context, row);
-      } catch (error: any) {
-        if (currentLoadSessionRef.current === session) {
-          setMessages(current => current.map(item => item.id === id ? { ...item, outbox_text: false, delivery_state: 'not_sent' } : item));
-          Alert.alert('Message not queued', error?.message ?? 'Local storage is unavailable.');
-        }
-        return;
-      } finally { outboxActiveRef.current.delete(activeKey); }
-      if (currentLoadSessionRef.current === session) outboxDrainRef.current();
-    })();
+    try {
+      const auth = await supabase.auth.getSession();
+      if (auth.error || auth.data.session?.user.id !== context.userId) throw new Error('Please sign in again.');
+      await storeConnectTextOutbox(context, row);
+    } catch (error: any) {
+      if (currentLoadSessionRef.current === session) {
+        const draftStillPresent = retainDraftOnFailure && String(draftRef.current ?? '').trim() === trimmed;
+        if (draftStillPresent) setMessages(current => current.filter(item => item.id !== id));
+        else setMessages(current => current.map(item => item.id === id ? { ...item, outbox_text: false, delivery_state: 'not_sent' } : item));
+        Alert.alert('Message not queued', error?.message ?? 'Local storage is unavailable.');
+      }
+      return false;
+    } finally { outboxActiveRef.current.delete(activeKey); }
+    if (currentLoadSessionRef.current === session) outboxDrainRef.current();
+    return true;
   };
 
   const sendAlbum =
@@ -3715,9 +3716,9 @@ const [
         true;
       const activeReply =
         replyToRef.current;
-      setReplyTo(null);
 
       if (currentPhotos.length) {
+        setReplyTo(null);
         const savedPhotos =
           currentPhotos.map(
             photo => ({
@@ -3744,6 +3745,7 @@ const [
       }
 
       if (currentFile) {
+        setReplyTo(null);
         const savedText = activeReply?.id ? buildConnectReplyBody(activeReply.id, text) : text;
         draftRef.current = '';
         fileRef.current = null;
@@ -3753,19 +3755,20 @@ const [
         return;
       }
 
-      draftRef.current = '';
-      setDraft('');
-      sendCapturedText(
-        text,
-        activeReply
-      );
-      setTimeout(
-        () => {
-          sendInFlightRef.current =
-            false;
-        },
-        450
-      );
+      // Keep the draft until the outbox write succeeds; a full disk, lost
+      // session or an interrupted write must not silently consume typed text.
+      const capturedDraft = draftRef.current;
+      const sendSession = threadSessionKeyValue;
+      void sendCapturedText(text, activeReply, undefined, true).then(saved => {
+        if (!saved || currentLoadSessionRef.current !== sendSession) return;
+        if (draftRef.current === capturedDraft) {
+          draftRef.current = '';
+          setDraft('');
+          if (replyToRef.current?.id === activeReply?.id) setReplyTo(null);
+        }
+      }).finally(() => {
+        if (currentLoadSessionRef.current === sendSession) sendInFlightRef.current = false;
+      });
     };
 
   /* PATCH_172H_ORGANIZATION_SCOPE_FLAG */

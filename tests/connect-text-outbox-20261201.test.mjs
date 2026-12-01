@@ -18,3 +18,10 @@ test('outbox persists before sending, verifies identity and does not auto retry 
  assert.match(s,/currentLoadSessionRef.current !== olderSession/);
  assert.match(s,/Queued offline/);
 });
+
+test('composer is cleared only after successful queue write',()=>{
+ const s=read('src/components/BuklodConnectThread.tsx');
+ assert.match(s,/sendCapturedText\(text, activeReply, undefined, true\)\.then\(saved/);
+ assert.match(s,/if \(!saved \|\| currentLoadSessionRef.current !== sendSession\) return/);
+ assert.match(s,/if \(draftRef.current === capturedDraft\)/);
+});
