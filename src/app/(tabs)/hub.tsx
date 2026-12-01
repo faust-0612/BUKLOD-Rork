@@ -1,3 +1,4 @@
+import BuklodLocalUpdates from '@/components/home/BuklodLocalUpdates';
 import { buklodVisual } from '@/lib/buklodVisual';
 import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -97,6 +98,7 @@ export default function BuklodLightHome() {
             </ToolBoundary>
           ) : null}
           <BuklodHomeUtilityCards />
+      {genesisPreview ? <BuklodLocalUpdates /> : null}
       <BuklodNativeSponsoredCard surface="home" slotId="hub_mid_native" />
           <Pressable accessibilityRole="button" accessibilityLabel="Create a public Wall post"
             onPress={openPost} style={({ pressed }) => ({
@@ -172,6 +174,7 @@ export default function BuklodLightHome() {
         </ToolBoundary>
       ) : null}
       <BuklodHomeUtilityCards />
+      {genesisPreview ? <BuklodLocalUpdates /> : null}
       <BuklodNativeSponsoredCard surface="home" slotId="hub_mid_native" />
       {/* Preserve the map while Android permission dialogs or Google Maps
           temporarily put this app in the background. */}

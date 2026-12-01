@@ -1,0 +1,68 @@
+// All external content is data, never executable markup.
+export const SOURCES = [
+ ['tanay','Municipality of Tanay','Local','tanay.gov.ph'],
+ ['rizal','Rizal Provincial Government','Local','rizalprovince.ph'],
+ ['dost4a','DOST CALABARZON','Science','region4a.dost.gov.ph'],
+ ['dost','DOST','Science','dost.gov.ph'],
+ ['pagasa','DOST-PAGASA','Safety','pagasa.dost.gov.ph'],
+ ['phivolcs','DOST-PHIVOLCS','Safety','phivolcs.dost.gov.ph'],
+ ['ocd','Office of Civil Defense','Safety','ocd.gov.ph'],
+ ['ndrrmc','NDRRMC','Safety','ndrrmc.gov.ph'],
+ ['deped','DepEd','Education','deped.gov.ph'],
+ ['doh','DOH','Health','doh.gov.ph'],
+ ['dswd','DSWD','Services','dswd.gov.ph'],
+ ['dilg','DILG','Services','dilg.gov.ph'],
+ ['dti','DTI','Services','dti.gov.ph'],
+ ['da','Department of Agriculture','Services','da.gov.ph'],
+ ['doe','Department of Energy','Services','doe.gov.ph'],
+ ['dpwh','DPWH','Services','dpwh.gov.ph'],
+ ['pia','Philippine Information Agency','Local','pia.gov.ph'],
+ ['dole','DOLE','Services','dole.gov.ph'],
+ ['dict','DICT','Science','dict.gov.ph'],
+].map(([id,name,category,host])=>({id,name,category,host,url:'https://'+host}));
+export function safeHttps(value) {
+ try {const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u:null;}catch{return null;}
+}
+export function ownedUrl(value,host) {
+ const u=safeHttps(value);return u&&(u.hostname===host||u.hostname==='www.'+host)?u.href:null;
+}
+export function textOnly(value) {
+ return String(value??'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+ .replace(/<(script|style|iframe|object)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'')
+ .replace(/<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/gi,'\n')
+ .replace(/<[^>]*>/g,'').replace(/&(#x[0-9a-f]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);/gi,(m,k)=>{
+ const named={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '};if(k[0]!=='#')return named[k.toLowerCase()]??m;
+ const n=k[1].toLowerCase()==='x'?parseInt(k.slice(2),16):Number(k.slice(1));
+ return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):'';
+ }).replace(/\r/g,'').replace(/[ \t]+/g,' ').replace(/\n\s*\n\s*\n/g,'\n\n').trim();
+}
+export function dateIso(value) {if(typeof value!=='string'||!value.trim())return null;const d=new Date(value);return Number.isFinite(d.getTime())?d.toISOString():null;}
+export function tag(block,name) {return block.match(new RegExp('<'+name+'(?:\\s[^>]*)?>([\\s\\S]*?)</'+name+'>','i'))?.[1]??'';}
+export function discovery(xml,source) {
+ return (xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi)??[]).slice(0,5).flatMap(block=>{
+ const url=safeHttps(textOnly(tag(block,'link')));const title=textOnly(tag(block,'title'));const publishedAt=dateIso(tag(block,'pubDate'));
+ if(!url||url.hostname!=='news.google.com'||!title||!publishedAt)return [];
+ return [{id:'discovery:'+url.href,sourceId:source.id,source:source.name,category:source.category,title,body:null,mode:'headline',url:url.href,publishedAt}];
+ });
+}
+export function officialPosts(rows,source) {
+ if(!Array.isArray(rows))throw Error('Unexpected official feed');
+ return rows.slice(0,5).flatMap(row=>{
+ const url=ownedUrl(row?.link,source.host),title=textOnly(row?.title?.rendered),body=textOnly(row?.content?.rendered),publishedAt=dateIso(row?.date_gmt?row.date_gmt+'Z':null);
+ if(!url||!title||!body||!publishedAt||row?.content?.protected||body.length>60000)return [];
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title,body,mode:'full',url,publishedAt}];
+ });
+}
+export function facebookPosts(rows,source,pageId) {
+ if(!Array.isArray(rows))throw Error('Unexpected Meta feed');
+ return rows.slice(0,5).flatMap(row=>{
+ const url=safeHttps(row?.permalink_url),body=typeof row?.message==='string'?row.message.trim():'',publishedAt=dateIso(row?.created_time);
+ if(!url||!['www.facebook.com','facebook.com','m.facebook.com'].includes(url.hostname)||!String(row?.id??'').startsWith(pageId+'_')||!body||body.length>60000||!publishedAt)return [];
+ return [{id:'facebook:'+row.id,sourceId:source.id,source:source.name,category:source.category,title:body.split('\n')[0].slice(0,150),body,mode:'full',url:url.href,publishedAt}];
+ });
+}
+export function mergeItems(items) {
+ const seen=new Set();return [...items].sort((a,b)=>Number(b.mode==='full')-Number(a.mode==='full')||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).filter(item=>{
+ const key=item.sourceId+':'+item.title.toLowerCase().replace(/\s+/g,' ').trim();if(seen.has(key))return false;seen.add(key);return true;
+ }).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).slice(0,80);
+}

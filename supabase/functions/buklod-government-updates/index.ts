@@ -1,0 +1,59 @@
+import {SOURCES,discovery,officialPosts,facebookPosts,mergeItems} from './core.mjs';
+const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type, x-buklod-client','Access-Control-Allow-Methods':'POST, OPTIONS'};
+const TTL=15*60_000;
+let cached:any=null;
+let pending:Promise<any>|null=null;
+async function requestText(url:URL,headers:Record<string,string>={}) {
+ const response=await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(6500)});
+ if(!response.ok||!response.body)throw Error('Source unavailable');
+ const reader=response.body.getReader();let size=0;const decoder=new TextDecoder();let result='';
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2_000_000)throw Error('Source too large');result+=decoder.decode(value,{stream:true});}return result+decoder.decode();}
+ finally{await reader.cancel().catch(()=>{});}
+}
+function configuredPages():Record<string,string> {
+ try{const raw=JSON.parse(Deno.env.get('BUKLOD_APPROVED_FACEBOOK_PAGES_JSON')??'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}
+}
+async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pages:Record<string,string>,token:string) {
+ const tasks:Promise<any[]>[]=[];
+ // Discovery is clearly marked as a headline, not official full content.
+ const rss=new URL('https://news.google.com/rss/search');
+ rss.search=new URLSearchParams({q:'site:'+source.host+' when:14d',hl:'en-PH',gl:'PH',ceid:'PH:en'}).toString();
+ tasks.push(requestText(rss).then(xml=>discovery(xml,source)));
+ // Enable only after confirming the official endpoint and republication rights.
+ if(approved.has(source.id)){
+ const url=new URL('https://'+source.host+'/wp-json/wp/v2/posts');
+ url.search=new URLSearchParams({per_page:'5',_fields:'id,link,title,content,date_gmt'}).toString();
+ tasks.push(requestText(url).then(raw=>officialPosts(JSON.parse(raw),source)));
+ }
+ const page=pages[source.id];
+ if(token&&typeof page==='string'&&/^\d{5,30}$/.test(page)){
+ const url=new URL('https://graph.facebook.com/v27.0/'+page+'/published_posts');
+ url.search=new URLSearchParams({fields:'id,message,created_time,permalink_url',limit:'5'}).toString();
+ tasks.push(requestText(url,{Authorization:'Bearer '+token}).then(raw=>facebookPosts(JSON.parse(raw).data,source,page)));
+ }
+ const result=await Promise.allSettled(tasks);
+ return {id:source.id,items:result.flatMap(x=>x.status==='fulfilled'?x.value:[]),failed:result.some(x=>x.status==='rejected'),available:result.some(x=>x.status==='fulfilled')};
+}
+async function refresh(){
+ const approved=new Set((Deno.env.get('BUKLOD_APPROVED_GOVERNMENT_WP_SOURCES')??'').split(',').map(x=>x.trim()));
+ const pages=configuredPages(),token=Deno.env.get('BUKLOD_META_PAGE_READ_TOKEN')??'';
+ // Bounded fan-out; no caller-controlled upstream URLs, credentials or queries.
+ const rows=[];for(let i=0;i<SOURCES.length;i+=5)rows.push(...await Promise.all(SOURCES.slice(i,i+5).map(source=>sourceRead(source,approved,pages,token))));
+ const items=mergeItems(rows.flatMap(r=>r.items));
+ if(rows.every(r=>!r.available))throw Error('All sources unavailable');
+ return {ok:true,generatedAt:new Date().toISOString(),items,sources:SOURCES,partial:rows.some(r=>r.failed),unavailable:rows.filter(r=>r.failed).map(r=>r.id)};
+}
+Deno.serve(async req=>{
+ if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
+ if(req.method!=='POST')return Response.json({ok:false},{status:405,headers:cors});
+ try{
+ if(!cached||Date.now()-Date.parse(cached.generatedAt)>TTL){
+ if(!pending)pending=refresh().then(value=>{cached=value;return value;}).finally(()=>{pending=null;});
+ await pending;
+ }
+ return Response.json(cached,{headers:{...cors,'Cache-Control':'private, max-age=300'}});
+ }catch{
+ if(cached)return Response.json({...cached,partial:true,stale:true},{headers:cors});
+ return Response.json({ok:false,error:'News sources temporarily unavailable'},{status:503,headers:cors});
+ }
+});

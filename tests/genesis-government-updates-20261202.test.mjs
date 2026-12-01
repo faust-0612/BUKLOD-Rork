@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SOURCES,ownedUrl,textOnly,discovery,officialPosts,facebookPosts,mergeItems} from '../supabase/functions/buklod-government-updates/core.mjs';
+const source=SOURCES.find(x=>x.id==='pia');
+test('source boundaries reject impostor and unsafe URLs',()=>{assert.equal(ownedUrl('https://pia.gov.ph.evil.test/a','pia.gov.ph'),null);assert.equal(ownedUrl('javascript:alert(1)','pia.gov.ph'),null);assert.ok(ownedUrl('https://www.pia.gov.ph/a','pia.gov.ph'));});
+test('full content is plain text, no executable HTML',()=>{assert.equal(textOnly('<p>First &amp; second</p><script>bad()</script><p>Next</p>'),'First & second\nNext');});
+test('headlines are never presented as full content',()=>{const a=discovery('<item><title>News</title><link>https://news.google.com/rss/articles/a</link><pubDate>Wed, 02 Dec 2026 01:00:00 GMT</pubDate></item>',source);assert.equal(a[0].body,null);assert.equal(a[0].mode,'headline');});
+test('approved official content requires matching host, unprotected content and date',()=>{const row={link:'https://pia.gov.ph/post',title:{rendered:'News'},content:{rendered:'<p>Whole post</p>'},date_gmt:'2026-12-02T01:00:00'};assert.equal(officialPosts([row],source)[0].body,'Whole post');assert.equal(officialPosts([{...row,link:'https://evil.test'}],source).length,0);assert.equal(officialPosts([{...row,content:{...row.content,protected:true}}],source).length,0);});
+test('Meta validates page identity, post URL and actual message',()=>{const row={id:'12345_5',message:'Complete\nannouncement',permalink_url:'https://www.facebook.com/agency/posts/5',created_time:'2026-12-02T01:00:00Z'};assert.equal(facebookPosts([row],source,'12345')[0].body,row.message);assert.equal(facebookPosts([row],source,'99999').length,0);assert.equal(facebookPosts([{...row,message:''}],source,'12345').length,0);});
+test('full text wins against duplicate headline',()=>{const common={sourceId:'pia',title:'Notice',publishedAt:'2026-12-02T01:00:00Z'};assert.deepEqual(mergeItems([{...common,mode:'headline'},{...common,mode:'full'}]).map(x=>x.mode),['full']);});
