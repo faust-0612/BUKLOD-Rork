@@ -5092,6 +5092,7 @@ const load=useCallback(async(options?:{
                 visibleVideoPostId===postId &&
                 videoPriority.wallVideoEligible
               }
+              retainPaused={visibleVideoPostId===null && retainedVideoPostId===postId && videoPriority.wallVideoEligible}
               preload={
                 preloadVideoPostId===postId &&
                 videoPriority.wallVideoEligible
@@ -5520,6 +5521,7 @@ const communityFeedRows =
   extraData: communityAdExtraData,
 
   visibleVideoPostId,
+  retainedVideoPostId,
   preloadVideoPostId,
   preloadAdId,
   registerVideoFrame,
@@ -6747,6 +6749,7 @@ const communityFeedRows =
          onFullscreenSwipe={swipeVideoViewer}
          handoffEnabled
          active={index===videoViewerIndex && !videoViewerScrollPaused}
+         retainPaused={index===videoViewerIndex && videoViewerScrollPaused}
          preload={index===videoViewerNextVideoIndex}
          autoPlay={index===videoViewerIndex && !videoViewerScrollPaused}
          controlsBottomInset={

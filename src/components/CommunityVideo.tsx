@@ -79,6 +79,8 @@ type Props = {
   fullscreen?: boolean;
   edgeToEdge?: boolean;
   active?: boolean;
+  /** Preserve an already mounted Expo decoder while a scroll temporarily pauses playback. */
+  retainPaused?: boolean;
   /** Only the next near-viewport clip is prebuffered without autoplay. */
   preload?: boolean;
   /** Native Wall-to-fullscreen player transfer; never used by IMA ad playback. */
@@ -181,11 +183,20 @@ export function CommunityVideo(props: Props) {
     isBuklodImaNativeAvailable() &&
     shouldUseBuklodImaForVideo(props.expectedDurationSeconds);
   const active = props.active !== false;
+  const lastActiveUriRef = useRef<string|null>(null);
+  useEffect(()=>{
+    if(active && !props.suspendedForFullscreen)lastActiveUriRef.current=props.uri;
+    else if(!props.retainPaused || props.suspendedForFullscreen || lastActiveUriRef.current!==props.uri)
+      lastActiveUriRef.current=null;
+  },[active,props.uri,props.retainPaused,props.suspendedForFullscreen]);
+  // The native IMA lifecycle remains untouched: never warm-load or bypass ads.
+  const retainPaused = !active && !imaEligible && props.retainPaused===true &&
+    lastActiveUriRef.current===props.uri && !props.suspendedForFullscreen;
   // Active playback is NEVER budget-gated. Only passive Android preloads
   // and paused 1.4s warm decoders compete for one shared offscreen slot.
   const passiveSlotRef = useRef<object>({});
   const passiveRequested =
-    Platform.OS === 'android' && !active && !imaEligible &&
+    Platform.OS === 'android' && !active && !imaEligible && !retainPaused &&
     (recentlyActive || (props.preload === true && !degraded));
   const passivePriority = recentlyActive ? 'warm' : 'preload';
   const passiveSnapshot = useCallback(
@@ -221,7 +232,7 @@ export function CommunityVideo(props: Props) {
     props.onRequestPlay?.();
   };
 
-  if (!mountPlayer || props.suspendedForFullscreen) {
+  if ((!mountPlayer && !retainPaused) || props.suspendedForFullscreen) {
     return (
       <InactiveCommunityVideo
         {...props}
@@ -244,6 +255,7 @@ export function CommunityVideo(props: Props) {
   return (
     <ExpoCommunityVideo
       {...props}
+      retainPaused={retainPaused}
       degradedNetwork={degraded}
       posterSource={poster}
     />
@@ -575,11 +587,11 @@ function useSessionSound() {
 function configureCommunityPlayer(instance: VideoPlayer, fullscreen: boolean) {
   instance.loop = !fullscreen;
   instance.muted = fullscreen ? false : !sessionSoundOn;
-  instance.timeUpdateEventInterval = 0.25;
+  instance.timeUpdateEventInterval = fullscreen ? 0.25 : 1;
   if (Platform.OS === 'android') {
     instance.bufferOptions = {
-      minBufferForPlayback: 1.25,
-      preferredForwardBufferDuration: 18,
+      minBufferForPlayback: 0.75,
+      preferredForwardBufferDuration: 12,
       prioritizeTimeOverSizeThreshold: true,
     };
   }
@@ -627,6 +639,7 @@ function ExpoCommunityVideoPlayback({
   fullscreen = false,
   edgeToEdge = false,
   active = true,
+  retainPaused = false,
   preload = false,
   controlsBottomInset = 0,
   onOpenFullscreen,
@@ -771,8 +784,8 @@ function ExpoCommunityVideoPlayback({
           prioritizeTimeOverSizeThreshold: true,
         }
       : {
-          minBufferForPlayback: 1.25,
-          preferredForwardBufferDuration: 18,
+          minBufferForPlayback: 0.75,
+          preferredForwardBufferDuration: 12,
           prioritizeTimeOverSizeThreshold: true,
         };
   }, [player, degradedNetwork]);
@@ -981,6 +994,7 @@ function ExpoCommunityVideoPlayback({
     const timeSub = player.addListener(
       'timeUpdate',
       (event: { currentTime?: number }) => {
+        if(!activeRef.current)return;
         const next = Number(event?.currentTime ?? 0);
         playbackTimeByUri.set(playbackIdentity, next);
         // Keep the in-memory resume map bounded even across signed-URL churn.
@@ -1016,7 +1030,7 @@ function ExpoCommunityVideoPlayback({
 
   useEffect(() => {
     if (!active) {
-      userPausedRef.current = false;
+      if(!retainPaused)userPausedRef.current = false;
       if (posterTimerRef.current) {
         clearTimeout(posterTimerRef.current);
         posterTimerRef.current = null;
@@ -1036,7 +1050,7 @@ function ExpoCommunityVideoPlayback({
         // Autoplay can fail before the source is ready.
       }
     }
-  }, [active, autoPlay, player]);
+  }, [active, autoPlay, player, retainPaused]);
 
   useEffect(() => {
     return () => {

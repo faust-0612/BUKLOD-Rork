@@ -1319,6 +1319,7 @@ export default function BuklodExclusiveScopeCommunity({
     videoViewabilityConfig: communityVideoViewabilityConfig,
     extraData: communityAdExtraData,
     visibleVideoPostId,
+    retainedVideoPostId,
     preloadVideoPostId,
     preloadAdId,
     registerVideoFrame,
@@ -3820,6 +3821,7 @@ return (
                       visibleVideoPostId ===
                       String(item.id)
                     }
+                    retainPaused={visibleVideoPostId===null && retainedVideoPostId===String(item.id)}
                     preload={
                       preloadVideoPostId ===
                       String(item.id)

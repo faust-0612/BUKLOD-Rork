@@ -202,6 +202,11 @@ function MaritesQuickVideo({
     instance.staysActiveInBackground = false;
     instance.loop = autoPlay;
     instance.muted = muted;
+    if(Platform.OS==='android')instance.bufferOptions={
+      minBufferForPlayback:0.75,
+      preferredForwardBufferDuration:12,
+      prioritizeTimeOverSizeThreshold:true,
+    };
   });
   const [status, setStatus] = useState<string>(() => player.status);
   const [firstFrameRendered, setFirstFrameRendered] = useState(false);

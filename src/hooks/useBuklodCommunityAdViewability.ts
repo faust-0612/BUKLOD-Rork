@@ -70,6 +70,10 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
     null,
   );
 
+  // Keep the last selected frame mounted while scrolling, but never playing.
+  const [retainedVideoPostId, setRetainedVideoPostId] = useState<string | null>(null);
+  const previousViewportRef = useRef<{first:number;last:number}|null>(null);
+  const directionRef = useRef<1|-1>(1);
   const [preloadVideoPostId, setPreloadVideoPostId] = useState<string | null>(null);
   const [preloadAdId,setPreloadAdId]=useState<string|null>(null);
   const frameRefs=useRef(new Map<string,View>());
@@ -84,14 +88,17 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
     if(scrollingRef.current){setVisibleVideoPostId(null);return;}
     const frames=possibleVideoIds.current.map(id=>({id,node:frameRefs.current.get(id)}))
       .filter((row):row is {id:string;node:View}=>Boolean(row.node));
-    if(!frames.length){setVisibleVideoPostId(null);return;}
+    if(!frames.length){setVisibleVideoPostId(null);setRetainedVideoPostId(null);return;}
     const screen=Dimensions.get('window');
     let remaining=frames.length,bestId:string|null=null,bestArea=0;
     frames.forEach(({id,node})=>node.measureInWindow((x,y,width,height)=>{
       if(measureEpoch.current!==generation||scrollingRef.current)return;
       const area=buklodVisibleVideoArea({x,y,width,height},screen);
       if(area>bestArea){bestArea=area;bestId=id;}
-      if(--remaining===0)setVisibleVideoPostId(current=>current===bestId?current:bestId);
+      if(--remaining===0){
+        setVisibleVideoPostId(current=>current===bestId?current:bestId);
+        setRetainedVideoPostId(current=>current===bestId?current:bestId);
+      }
     }));
   },[]);
   checkRef.current=checkFrames;
@@ -156,12 +163,23 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
       const ids=viewableItems.map(token=>communityVideoPostId(token.item))
         .filter((id):id is string=>Boolean(id));
       possibleVideoIds.current=ids;
+      // A recycled/out-of-view row must not hold a decoder.
+      setRetainedVideoPostId(current=>current && ids.includes(current)?current:null);
       scheduleRef.current();
       const rows=feedRowsRef.current;
       const indices=viewableItems.map(token=>token.index)
         .filter((i):i is number=>typeof i==='number'&&i>=0);
       const index=indices.length?Math.max(...indices):
         (ids.length?rows.findIndex(item=>communityVideoPostId(item)===ids[0]):-1);
+      const first=indices.length?Math.min(...indices):index;
+      if(first>=0&&index>=0){
+        const previous=previousViewportRef.current;
+        if(previous){
+          const delta=(first+index)-(previous.first+previous.last);
+          if(delta!==0)directionRef.current=delta>0?1:-1;
+        }
+        previousViewportRef.current={first,last:index};
+      }
       let upcomingAd:string|null=null;
       if(index>=0)for(let i=index+1;i<Math.min(rows.length,index+9);i++){
         if(isCommunityFeedInlineAdRow(rows[i])){upcomingAd=(rows[i] as {id:string}).id;break;}
@@ -169,10 +187,14 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
       setPreloadAdId(current=>current===upcomingAd?current:upcomingAd);
       // Prepare only one near-future video player; it must not play offscreen.
       let nextPreloadId: string | null = null;
-      if (index >= 0) {
-        for (let i = index + 1; i < Math.min(rows.length, index + 5); i += 1) {
-          nextPreloadId = communityVideoPostId(rows[i]);
-          if (nextPreloadId) break;
+      const direction=directionRef.current;
+      const edge=direction===1?index:first;
+      if(edge>=0){
+        for(let distance=1;distance<=4;distance++){
+          const i=edge+direction*distance;
+          if(i<0||i>=rows.length)break;
+          nextPreloadId=communityVideoPostId(rows[i]);
+          if(nextPreloadId)break;
         }
       }
       setPreloadVideoPostId(current =>
@@ -194,8 +216,8 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
 
   const extraData = useMemo(
     () =>
-      `${[...activatedAdIds].sort().join('|')}:${visibleVideoPostId ?? ''}:${preloadVideoPostId ?? ''}:${preloadAdId ?? ''}`,
-    [activatedAdIds, visibleVideoPostId, preloadVideoPostId, preloadAdId],
+      `${[...activatedAdIds].sort().join('|')}:${visibleVideoPostId ?? ''}:${retainedVideoPostId ?? ''}:${preloadVideoPostId ?? ''}:${preloadAdId ?? ''}`,
+    [activatedAdIds, visibleVideoPostId, retainedVideoPostId, preloadVideoPostId, preloadAdId],
   );
 
   const isAdActive = useCallback(
@@ -215,6 +237,7 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
     extraData,
     isAdActive,
     visibleVideoPostId,
+    retainedVideoPostId,
   };
 }
 
