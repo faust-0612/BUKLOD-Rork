@@ -1036,6 +1036,15 @@ function ExpoCommunityVideoPlayback({
         posterTimerRef.current = null;
       }
       try {
+        // Store the precise native position even with the slower inline clock.
+        const pausedAt=Number(player.currentTime||0);
+        if(pausedAt>0){
+          playbackTimeByUri.set(playbackIdentity,pausedAt);
+          if(playbackTimeByUri.size>120){
+            const oldest=playbackTimeByUri.keys().next().value;
+            if(oldest)playbackTimeByUri.delete(oldest);
+          }
+        }
         player.pause();
       } catch {
         // Released player.
@@ -1050,7 +1059,7 @@ function ExpoCommunityVideoPlayback({
         // Autoplay can fail before the source is ready.
       }
     }
-  }, [active, autoPlay, player, retainPaused]);
+  }, [active, autoPlay, player, retainPaused, playbackIdentity]);
 
   useEffect(() => {
     return () => {

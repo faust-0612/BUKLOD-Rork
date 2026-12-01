@@ -74,6 +74,7 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
   const [retainedVideoPostId, setRetainedVideoPostId] = useState<string | null>(null);
   const previousViewportRef = useRef<{first:number;last:number}|null>(null);
   const directionRef = useRef<1|-1>(1);
+  const pendingPreloadVideoRef = useRef<string|null>(null);
   const [preloadVideoPostId, setPreloadVideoPostId] = useState<string | null>(null);
   const [preloadAdId,setPreloadAdId]=useState<string|null>(null);
   const frameRefs=useRef(new Map<string,View>());
@@ -120,7 +121,10 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
   useEffect(()=>subscribeBuklodVideoScroll(scrolling=>{
     scrollingRef.current=scrolling;
     if(scrolling){++measureEpoch.current;setVisibleVideoPostId(null);}
-    else scheduleRef.current();
+    else {
+      setPreloadVideoPostId(current=>current===pendingPreloadVideoRef.current?current:pendingPreloadVideoRef.current);
+      scheduleRef.current();
+    }
   }),[]);
   useEffect(()=>()=>{++measureEpoch.current;if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);},[]);
 
@@ -197,7 +201,10 @@ export function useBuklodCommunityAdViewability(feedRows: readonly unknown[] = [
           if(nextPreloadId)break;
         }
       }
-      setPreloadVideoPostId(current =>
+      pendingPreloadVideoRef.current=nextPreloadId;
+      // Do not create/release decoders for intermediate rows during a fling.
+      // Reuse the existing warm clip until the viewport settles.
+      if(!scrollingRef.current)setPreloadVideoPostId(current =>
         current === nextPreloadId ? current : nextPreloadId,
       );
     },

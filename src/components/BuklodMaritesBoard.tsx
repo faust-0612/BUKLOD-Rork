@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 import {
@@ -105,6 +106,7 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { selectVisibleMaritesVideo, selectNearbyMaritesVideo, quickVideoDurationSeconds, maritesStorySwipeStep } from '@/lib/buklodMaritesPlayback';
 import {noteBuklodVideoScroll, subscribeBuklodVideoScroll} from '@/lib/buklodVideoScrollSignal';
+import {classifyNetworkQuality, subscribeNetworkQuality, type BuklodNetworkQuality} from '@/lib/buklodNetworkQuality';
 import { createMaritesVisibilityScheduler } from '@/lib/buklodMaritesViewportMeasure';
 import { useAuth } from '@/providers/AuthProvider';
 import { subscribeBuklodPublicPostChanges } from '@/lib/buklodPublicCommunityRealtime';
@@ -189,6 +191,11 @@ function MaritesQuickVideo({
 }) {
   const active = useMaritesPlaybackActive();
   const canPlay = active && enabled;
+  const networkQuality = useSyncExternalStore(
+    subscribeNetworkQuality,
+    ()=>classifyNetworkQuality(),
+    ():BuklodNetworkQuality=>'normal',
+  );
   const poster = useMaritesVideoPoster(uri, posterUri);
   const source = useMemo(
     () => Platform.OS !== 'web' && /^https?:\/\//i.test(uri)
@@ -202,12 +209,16 @@ function MaritesQuickVideo({
     instance.staysActiveInBackground = false;
     instance.loop = autoPlay;
     instance.muted = muted;
-    if(Platform.OS==='android')instance.bufferOptions={
-      minBufferForPlayback:0.75,
-      preferredForwardBufferDuration:12,
-      prioritizeTimeOverSizeThreshold:true,
-    };
+    if(Platform.OS==='android')instance.bufferOptions=networkQuality==='normal'
+      ? {minBufferForPlayback:0.75,preferredForwardBufferDuration:12,prioritizeTimeOverSizeThreshold:true}
+      : {minBufferForPlayback:2.5,preferredForwardBufferDuration:20,prioritizeTimeOverSizeThreshold:true};
   });
+  useEffect(()=>{
+    if(Platform.OS!=='android')return;
+    player.bufferOptions=networkQuality==='normal'
+      ? {minBufferForPlayback:0.75,preferredForwardBufferDuration:12,prioritizeTimeOverSizeThreshold:true}
+      : {minBufferForPlayback:2.5,preferredForwardBufferDuration:20,prioritizeTimeOverSizeThreshold:true};
+  },[player,networkQuality]);
   const [status, setStatus] = useState<string>(() => player.status);
   const [firstFrameRendered, setFirstFrameRendered] = useState(false);
   const [playing, setPlaying] = useState(false);

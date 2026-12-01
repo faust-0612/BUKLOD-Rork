@@ -42,3 +42,14 @@ test('one idle timer per scroll burst',()=>{
  assert.match(signal,/Date.now\(\) - lastScrollAt/);
  assert.doesNotMatch(signal,/clearTimeout\(idleTimer\)/);
 });
+
+test('rapid fling queues only the final preload and Today’s Best adapts to weak networks',()=>{
+ assert.match(hook,/pendingPreloadVideoRef.current=nextPreloadId/);
+ assert.match(hook,/if\(!scrollingRef.current\)setPreloadVideoPostId/);
+ assert.match(hook,/setPreloadVideoPostId\(current=>current===pendingPreloadVideoRef.current\?current:pendingPreloadVideoRef.current\)/);
+ const stories=read('src/components/BuklodMaritesBoard.tsx');
+ assert.match(stories,/subscribeNetworkQuality/);
+ assert.match(stories,/minBufferForPlayback:0.75,preferredForwardBufferDuration:12/);
+ assert.match(stories,/minBufferForPlayback:2.5,preferredForwardBufferDuration:20/);
+ assert.match(player,/const pausedAt=Number\(player.currentTime\|\|0\)/);
+});
