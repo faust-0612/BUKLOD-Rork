@@ -167,7 +167,12 @@ export async function recoverSmartDrawerBackupAsset(uid:string,id:string,assetId
  const bytes=decode(contentBase64);
  if(!bytes.byteLength||bytes.byteLength>MAX_FILE)throw new Error('Invalid backup attachment size.');
  await assertAccount(uid);
- // Insert-only upload is the atomic existence check. Existing originals always win.
+ // Avoid uploading already-present originals. Insert-only is still the atomic
+ // race guard if a second device restores the same object concurrently.
+ const listing=await storage().list(segment(uid)+'/'+segment(id),{limit:100,search:assetId});
+ if(listing.error)fail(listing.error);
+ if(listing.data?.some(x=>x.name===assetId))return false;
+ await assertAccount(uid);
  const {error}=await storage().upload(path,bytes,{contentType:a.mimeType||'application/octet-stream',upsert:false});
  if(error){
   const status=String((error as any).statusCode??(error as any).status??'');

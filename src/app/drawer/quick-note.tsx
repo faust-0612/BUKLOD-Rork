@@ -50,6 +50,7 @@ export default function SmartDrawerQuickNote() {
         user.id,
         {
           id:draftId,
+          revision:0,
           type: classification.type,
           title: classification.title,
           body: text.trim(),

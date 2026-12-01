@@ -222,6 +222,7 @@ export default function SmartDrawerReview() {
         user.id,
         {
           id:draftId,
+          revision:0,
           title: title.trim() || suggested.title,
           body: notes.trim(),
           extractedText: notes.trim(),

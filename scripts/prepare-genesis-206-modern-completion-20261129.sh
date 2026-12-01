@@ -48,22 +48,6 @@ run_check() {
   if "$@"; then echo "QA_PASS=$name"; else local rc=$?; echo "QA_FAIL=$name exit=$rc" >&2; failures+=("$name:$rc"); fi
 }
 run_check cumulative bash scripts/local-genesis-206-cumulative-runtime-qa.sh "$HEAD_SHA"
-run_check modern node --experimental-strip-types --test \
- tests/genesis-modern-dashboard-20261129.test.mjs \
- tests/genesis-home-action-cards-20261129.test.mjs \
- tests/ptt-media-audio-mixing-20261111.test.mjs \
- tests/rank-bonus-reminder-policy.test.mjs \
- tests/rank-bonus-ssv.test.mjs \
- tests/buklod-bible-quiz-v4-auto-grade-20261118.test.mjs \
- tests/buklod-bible-quiz-v4-antifarm-20261118.test.mjs \
- tests/buklod-bible-v4-auto-essay-rubrics-20261118.test.mjs \
- tests/buklod-bible-v4-acts15-fairness-20261119.test.mjs \
- tests/buklod-bible-v4-enumeration-equivalence-20261118.test.mjs \
- tests/buklod-bible-v4-historical-regrade-20261118.test.mjs \
- tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs \
- tests/ad-dashboard-focus-performance-20261116.test.mjs \
- tests/wall-audio-independent-contract-20261127.test.cjs
-run_check children-fixture bash scripts/local-genesis-children-teaching-isolated-qa.sh "$HEAD_SHA"
 run_check release-gate npm run release:gate
 run_check theme-gate npm run genesis:theme:gate
 if [ "${#failures[@]}" -ne 0 ]; then printf 'GENESIS_MODERN_QA_FAILED %s\n' "${failures[@]}" >&2; exit 1; fi

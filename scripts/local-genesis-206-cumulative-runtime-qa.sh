@@ -107,6 +107,30 @@ run_check dec01-organization-drawer node --experimental-strip-types --test \
 run_check drawer-postgres-fixture bash scripts/local-genesis-drawer-isolated-qa.sh "$actual"
 run_check action-tracker-postgres-fixture bash scripts/local-genesis-action-tracker-isolated-qa.sh "$actual"
 run_check genesis-appearance node --experimental-strip-types --test tests/genesis-light-appearance-20261201.test.mjs
+# Verify held backend workstreams locally without touching the shared backend.
+run_check abaka-postgres-fixture bash scripts/local-genesis-abaka-isolated-qa.sh "$actual"
+run_check academy-postgres-fixture bash scripts/local-genesis-academy-isolated-qa.sh "$actual"
+run_check saliksik-postgres-fixture bash scripts/local-genesis-saliksik-isolated-qa.sh "$actual"
+run_check faith-postgres-fixture bash scripts/local-genesis-faith-isolated-qa.sh "$actual"
+run_check rank-revenue-postgres-fixture bash scripts/local-genesis-rank-revenue-isolated-qa.sh "$actual"
+run_check modern node --experimental-strip-types --test \
+ tests/genesis-modern-dashboard-20261129.test.mjs \
+ tests/genesis-home-action-cards-20261129.test.mjs \
+ tests/ptt-media-audio-mixing-20261111.test.mjs \
+ tests/rank-bonus-reminder-policy.test.mjs \
+ tests/rank-bonus-ssv.test.mjs \
+ tests/buklod-bible-quiz-v4-auto-grade-20261118.test.mjs \
+ tests/buklod-bible-quiz-v4-antifarm-20261118.test.mjs \
+ tests/buklod-bible-v4-auto-essay-rubrics-20261118.test.mjs \
+ tests/buklod-bible-v4-acts15-fairness-20261119.test.mjs \
+ tests/buklod-bible-v4-enumeration-equivalence-20261118.test.mjs \
+ tests/buklod-bible-v4-historical-regrade-20261118.test.mjs \
+ tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs \
+ tests/ad-dashboard-focus-performance-20261116.test.mjs \
+ tests/wall-audio-independent-contract-20261127.test.cjs
+run_check children-fixture bash scripts/local-genesis-children-teaching-isolated-qa.sh "$HEAD_SHA"
+run_check living-world-atlas-tests python3 tests/test_genesis_living_world_atlas.py
+run_check living-world-complete-assets python3 scripts/genesis-living-world-promote.py --verify --require-complete
 run_check typescript env NODE_OPTIONS=--max-old-space-size=4096 node_modules/.bin/tsc --noEmit
 if [ "${#failures[@]}" -ne 0 ]; then printf 'GENESIS_CUMULATIVE_QA_FAILED %s\n' "${failures[@]}" >&2; exit 1; fi
 echo 'GENESIS_CUMULATIVE_SOURCE_QA_PASS (NOT production or staging release approval)'
