@@ -16,6 +16,8 @@ on:
       - 'app.config.js'
       - 'eas.json'
       - 'scripts/connect-native-identity-preflight.cjs'
+      - 'scripts/connect-apk-download.cjs'
+      - 'tests/connect-apk-download.test.cjs'
       - 'src/utils/setPushConfig.ts'
       - 'src/utils/setFirebaseListeners.android.ts'
       - 'tests/buklod-incoming-call-push-20261201.test.cjs'
@@ -48,6 +50,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node --test tests/buklod-connect-standalone.test.mjs tests/connect-gallery-files-20261129.test.mjs tests/connect-file-retry-navigation-20261130.test.mjs tests/connect-text-outbox-20261201.test.mjs tests/connect-thread-library-20261201.test.mjs tests/connect-inbox-organization-20261201.test.mjs tests/connect-ad-coverage-reconciliation-20261201.test.mjs tests/responsive-interactions-20261201.test.mjs
           node --test tests/buklod-incoming-call-push-20261201.test.cjs tests/buklod-ptt-call-isolation.test.cjs
+          node --test tests/connect-apk-download.test.cjs
           node --check scripts/connect-native-identity-preflight.cjs
           echo 'CONNECT_SOURCE_CONTRACT_OK'
       - name: Install dependencies for native JS and TypeScript validation
@@ -138,5 +141,24 @@ jobs:
         run: |
           set -euo pipefail
           npx eas-cli@latest whoami --non-interactive > /dev/null
-          npx eas-cli@latest build --platform android --profile connect-qa-apk --non-interactive --wait
+          npx eas-cli@latest build --platform android --profile connect-qa-apk --non-interactive --wait --json > /tmp/connect-eas-build.json
+          node scripts/connect-apk-download.cjs /tmp/connect-eas-build.json /tmp/connect-build-url.txt
+          mkdir -p dist/connect-apk
+          curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 600 --proto '=https' --proto-redir '=https' "$(cat /tmp/connect-build-url.txt)" -o dist/connect-apk/BUKLOD-Connect-1.0.1-QA.apk
+          unzip -tq dist/connect-apk/BUKLOD-Connect-1.0.1-QA.apk
+          unzip -Z1 dist/connect-apk/BUKLOD-Connect-1.0.1-QA.apk > /tmp/connect-apk-entries.txt
+          grep -Fx 'AndroidManifest.xml' /tmp/connect-apk-entries.txt
+          grep -Fx 'classes.dex' /tmp/connect-apk-entries.txt
+          (cd dist/connect-apk && sha256sum BUKLOD-Connect-1.0.1-QA.apk > SHA256SUMS)
           echo 'CONNECT_APK_EAS_FINISHED'
+      - name: Upload verified APK and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: BUKLOD-Connect-1.0.1-QA-APK
+          path: dist/connect-apk/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Download instructions
+        run: |
+          printf '%s\n' '## BUKLOD Connect QA APK' 'Download **BUKLOD-Connect-1.0.1-QA-APK** from this workflow run’s Artifacts section. Unzip and install the APK.' 'Source: ${{ github.sha }}' 'Native call acceptance and production promotion are still separate gates.' >> "$GITHUB_STEP_SUMMARY"
