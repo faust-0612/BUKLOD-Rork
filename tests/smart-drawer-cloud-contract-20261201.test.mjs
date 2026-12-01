@@ -47,3 +47,12 @@ test('database enforces immutable identities, monotonic revisions and permanent 
  assert.match(sql,/NEW.item is null and OLD.item->>'status'<>'RECENTLY_REMOVED'/);
  assert.match(sql,/security invoker set search_path = ''/);
 });
+
+test('migration has a single transaction, paired trigger delimiter and exactly three bounded storage policies',()=>{
+ assert.equal((sql.match(/^commit;$/gm)||[]).length,1);
+ assert.equal((sql.match(/^begin;$/gm)||[]).length,1);
+ assert.equal((sql.match(/\$drawer_revision\$/g)||[]).length,2);
+ assert.equal((sql.match(/^create policy smart_drawer_asset_/gm)||[]).length,3);
+ assert.equal((sql.match(/name ~ '\^\[a-zA-Z0-9_-\]/g)||[]).length,3);
+ assert.doesNotMatch(sql.slice(sql.indexOf('create policy smart_drawer_asset_read')), /^\);$/m);
+});
