@@ -52,7 +52,7 @@ test('Apple green is isolated to Connect default and Main home route remains int
 test('Actual Expo config resolves independent Connect IDs and fails closed without its credentials', () => {
   const build = createRequire(import.meta.url)('../app.config.js');
   const relevant = [
-    'BUKLOD_APP_TARGET', 'APP_VARIANT', 'EAS_PROJECT_ID',
+    'BUKLOD_APP_TARGET', 'APP_VARIANT', 'EXPO_PUBLIC_APP_ENV', 'EAS_PROJECT_ID',
     'CONNECT_EAS_PROJECT_ID', 'CONNECT_GOOGLE_SERVICES_FILE',
     'CONNECT_ADMOB_ANDROID_APP_ID', 'EXPO_PUBLIC_BUKLOD_APP_TARGET', 'EAS_BUILD',
   ];
@@ -132,7 +132,8 @@ test('Connect has independently branded launcher, adaptive and splash icons', ()
     process.env.BUKLOD_APP_TARGET = 'connect';
     const cfg = build({ config: {} });
     assert.equal(cfg.icon, './assets/connect/app-icon.png');
-    assert.equal(cfg.android.adaptiveIcon.foregroundImage, './assets/connect/app-icon.png');
+    assert.equal(cfg.android.adaptiveIcon.foregroundImage, './assets/connect/adaptive-icon.png');
+    assert.equal(cfg.android.adaptiveIcon.backgroundColor, '#00180B');
     const splash = cfg.plugins.find(p => Array.isArray(p) && p[0] === 'expo-splash-screen');
     assert.equal(splash[1].image, './assets/connect/app-icon.png');
     assert.equal(splash[1].backgroundColor, '#E9F8D5');
