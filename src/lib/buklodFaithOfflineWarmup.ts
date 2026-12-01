@@ -4,6 +4,7 @@
  * bypass the server's authoritative publication/access checks.
  */
 import { supabase } from '@/lib/supabase';
+import { canAccessFormationTrackLesson, loadFormationTrackLesson } from '@/lib/buklodFormationProgress';
 import { getOfflineCache, removeOfflineCache, setOfflineCache } from '@/lib/offlineCache';
 import { nextBibleChapterTargets, type BibleBookForPrefetch } from '@/lib/buklodBiblePrefetchTargets';
 
@@ -59,14 +60,15 @@ export async function warmPublishedWordsOffline(
   if (activeWarmups.has(key)) return;
   activeWarmups.add(key);
   try {
-    await runBounded([...new Set(publishedIds.filter(Boolean))].slice(0, 12), async id => {
+    await runBounded([...new Set(publishedIds.filter(Boolean))].slice(0, 13), async id => {
       const cacheKey = 'word-full:' + id;
       const cached = await getOfflineCache<any>(cacheKey, {
         userId, allowStale: true,
       });
       if (cached?.data?.id === id && Date.now() - cached.storedAt < FRESH) return;
       const { data, error } = await supabase.from('devotionals')
-        .select('*').eq('id', id).eq('is_published', true).single();
+        .select('*').eq('id', id).eq('is_published', true)
+        .lte('publish_date', new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)).single();
       if (error || !data || !await isSameSignedInAccount(userId)) return;
       await setOfflineCache(cacheKey, data, { userId, ttlMs: 30 * DAY });
     });
@@ -261,13 +263,13 @@ export async function warmAuthorizedLessonsOffline(input: {
   if (activeWarmups.has(key)) return;
   activeWarmups.add(key);
   try {
-    await runBounded([...new Set(deniedIds)].slice(0, 50), async id => {
+    await runBounded([...new Set(deniedIds.filter(Boolean))], async id => {
       if (!await isSameSignedInAccount(userId)) return;
       await removeOfflineCache('lesson-reading-v1:' + id, userId);
     });
     const granted = new Set(allowedIds);
     const selected = lessons.filter(row =>
-      granted.has(row.id) && row.track_id === track.id).slice(0, 30);
+      granted.has(row.id) && row.track_id === track.id);
     await runBounded(selected, async lesson => {
       if (!await isSameSignedInAccount(userId)) return;
       const cacheKey = 'lesson-reading-v1:' + lesson.id;
@@ -288,4 +290,45 @@ export async function warmAuthorizedLessonsOffline(input: {
   } finally {
     activeWarmups.delete(key);
   }
+}
+
+/** Warm role/mission-only lesson routes, using the same server authorization
+ * and account-scoped reading envelope as the existing lesson detail. */
+export async function warmFormationTrackLessonsOffline(
+  userId: string, trackLessonIds: string[],
+): Promise<void> {
+  if (!userId || !await isSameSignedInAccount(userId)) return;
+  await runBounded([...new Set(trackLessonIds.filter(Boolean))], async id => {
+    const key = 'track-lesson:' + userId + ':' + id;
+    if (activeWarmups.has(key)) return;
+    activeWarmups.add(key);
+    try {
+      if (!await isSameSignedInAccount(userId)) return;
+      const access = await canAccessFormationTrackLesson(id);
+      if (!await isSameSignedInAccount(userId)) return;
+      const cacheKey = 'lesson-reading-v1:' + id;
+      if (!access || access.allowed !== true) {
+        if (access?.allowed === false) await removeOfflineCache(cacheKey, userId);
+        return;
+      }
+      const saved = await getOfflineCache<any>(cacheKey, { userId, allowStale: true });
+      if (saved?.data?.lesson?.id === id && saved.data.formationLesson &&
+          Date.now() - saved.storedAt < FRESH) return;
+      const payload = await loadFormationTrackLesson(id);
+      if (!payload || !await isSameSignedInAccount(userId)) return;
+      const body = payload.lesson_content;
+      const reading = body && typeof body === 'object'
+        ? String((body as Record<string, unknown>).core_teaching ??
+          (body as Record<string, unknown>).content ?? JSON.stringify(body, null, 2))
+        : String(body ?? '');
+      if (!reading.trim()) return;
+      await setOfflineCache(cacheKey, {
+        lesson: { id, title: payload.title ?? 'Formation Lesson', content: reading },
+        track: { stage_code: payload.stage_code, title: payload.role_track_title_en ?? 'Formation' },
+        formationLesson: payload, formationStatus: null, questions: [],
+      }, { userId, ttlMs: 30 * DAY });
+    } finally {
+      activeWarmups.delete(key);
+    }
+  });
 }
