@@ -67,10 +67,35 @@ export function facebookPosts(rows,source,pageId,allowPhoto=false) {
  });
 }
 export function mergeItems(items) {
- const seen=new Set(),ids=new Set();return [...items].sort((a,b)=>Number(b.mode==='full')-Number(a.mode==='full')||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).filter(item=>{
- const key=item.sourceId+':'+item.title.toLowerCase().replace(/\s+/g,' ').trim();if(seen.has(key)||ids.has(item.id))return false;seen.add(key);if(item.id)ids.add(item.id);return true;
+ const seen=new Set(),ids=new Set();return [...items].sort((a,b)=>Number(b.mode==='full')-Number(a.mode==='full')||Number(b.origin==='direct-rss')-Number(a.origin==='direct-rss')||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).filter(item=>{
+ const key=item.sourceId+':'+item.title.toLowerCase().replace(/\s+/g,' ').replace(/\s+[–—-]\s+[^–—-]+$/,'').trim();if(seen.has(key)||ids.has(item.id))return false;seen.add(key);if(item.id)ids.add(item.id);return true;
  }).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).reduce((acc,item)=>{
  // Keep full bodies intact, but bound total response size and cap item count.
  if(acc.items.length<80&&acc.size+JSON.stringify(item).length<=240000){acc.items.push(item);acc.size+=JSON.stringify(item).length;}return acc;
  },{items:[],size:0}).items;
+}
+
+// Fixed endpoints; never fetch arbitrary URLs supplied by readers.
+export const DIRECT_RSS = Object.freeze({
+ deped:'https://www.deped.gov.ph/feed/',
+ dost4a:'https://region4a.dost.gov.ph/feed/',
+ pia:'https://pia.gov.ph/feed/',
+});
+export const OFFICIAL_PORTALS = Object.freeze([
+ {id:'pagasa-cyclone',source:'DOST-PAGASA',title:'Tropical cyclone bulletin',url:'https://www.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin'},
+ {id:'pagasa-advisory',source:'DOST-PAGASA',title:'Tropical cyclone advisory',url:'https://www.pagasa.dost.gov.ph/tropical-cyclone-advisory-iframe'},
+ {id:'phivolcs-earthquake',source:'DOST-PHIVOLCS',title:'Latest earthquake information',url:'https://earthquake.phivolcs.dost.gov.ph/'},
+ {id:'dost4a-news',source:'DOST CALABARZON',title:'Regional science and technology news',url:'https://region4a.dost.gov.ph/category/news/'},
+]);
+export function directRss(xml,source,allowFull=false,now=Date.now()){
+ if(!/<rss(?:\s|>)/i.test(xml)||!/<channel(?:\s|>)/i.test(xml))throw Error('Unexpected RSS format');
+ return (xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi)??[]).slice(0,20).flatMap(block=>{
+ const url=ownedUrl(textOnly(tag(block,'link')),source.host),title=textOnly(tag(block,'title'));
+ const publishedAt=dateIso(textOnly(tag(block,'pubDate')));
+ if(!url||!title||!publishedAt||Date.parse(publishedAt)>now+300000||Date.parse(publishedAt)<now-30*86400000)return [];
+ // Descriptions are frequently excerpts. Never call one a complete article.
+ const content=allowFull?textOnly(tag(block,'content:encoded')):'';
+ const full=content.length>0&&content.length<=60000;
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',url,publishedAt}];
+ }).slice(0,8);
 }

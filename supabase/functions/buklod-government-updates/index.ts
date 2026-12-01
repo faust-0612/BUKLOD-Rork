@@ -1,4 +1,4 @@
-import {SOURCES,discovery,officialPosts,facebookPosts,mergeItems} from './core.mjs';
+import {SOURCES,discovery,officialPosts,facebookPosts,mergeItems,DIRECT_RSS,directRss,OFFICIAL_PORTALS} from './core.mjs';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type, x-buklod-client','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const TTL=15*60_000, MAX_STALE=60*60_000;
 let cached:any=null;
@@ -13,8 +13,10 @@ async function requestText(url:URL,headers:Record<string,string>={}) {
 function configuredPages():Record<string,string> {
  try{const raw=JSON.parse(Deno.env.get('BUKLOD_APPROVED_FACEBOOK_PAGES_JSON')??'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}
 }
-async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pages:Record<string,string>,token:string,photoSources:Set<string>) {
+async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pages:Record<string,string>,token:string,photoSources:Set<string>,rssFull:Set<string>) {
  const tasks:Promise<any[]>[]=[];
+ const direct=(DIRECT_RSS as Record<string,string>)[source.id];
+ if(direct)tasks.push(requestText(new URL(direct),{'Accept':'application/rss+xml, application/xml, text/xml'}).then(xml=>directRss(xml,source,rssFull.has(source.id))));
  // Discovery is clearly marked as a headline, not official full content.
  const rss=new URL('https://news.google.com/rss/search');
  rss.search=new URLSearchParams({q:'site:'+source.host+(source.id==='pia'?' (Rizal OR Tanay OR CALABARZON)':'')+' when:14d',hl:'en-PH',gl:'PH',ceid:'PH:en'}).toString();
@@ -38,12 +40,13 @@ async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pag
 async function refresh(){
  const approved=new Set((Deno.env.get('BUKLOD_APPROVED_GOVERNMENT_WP_SOURCES')??'').split(',').map(x=>x.trim()));
  const pages=configuredPages(),token=Deno.env.get('BUKLOD_META_PAGE_READ_TOKEN')??'';
+ const rssFull=new Set((Deno.env.get('BUKLOD_APPROVED_GOVERNMENT_RSS_FULL_SOURCES')??'').split(',').map(x=>x.trim()));
  const photoSources=new Set((Deno.env.get('BUKLOD_APPROVED_FACEBOOK_PHOTO_SOURCES')??'').split(',').map(x=>x.trim()));
  // Bounded fan-out; no caller-controlled upstream URLs, credentials or queries.
- const rows=[];for(let i=0;i<SOURCES.length;i+=5)rows.push(...await Promise.all(SOURCES.slice(i,i+5).map(source=>sourceRead(source,approved,pages,token,photoSources))));
+ const rows=[];for(let i=0;i<SOURCES.length;i+=5)rows.push(...await Promise.all(SOURCES.slice(i,i+5).map(source=>sourceRead(source,approved,pages,token,photoSources,rssFull))));
  const items=mergeItems(rows.flatMap(r=>r.items));
  if(rows.every(r=>!r.available))throw Error('All sources unavailable');
- return {ok:true,generatedAt:new Date().toISOString(),items,sources:SOURCES,partial:rows.some(r=>r.failed),unavailable:rows.filter(r=>r.failed).map(r=>r.id)};
+ return {ok:true,generatedAt:new Date().toISOString(),items,sources:SOURCES,portals:OFFICIAL_PORTALS,partial:rows.some(r=>r.failed),unavailable:rows.filter(r=>r.failed).map(r=>r.id)};
 }
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
