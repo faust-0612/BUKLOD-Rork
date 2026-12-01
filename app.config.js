@@ -26,10 +26,23 @@ module.exports = ({ config }) => {
     variant === 'development';
   // The Season 2 Genesis preview is a distinct signed native runtime.
   // Production ignores the flag until a separately authorized Play Store release.
+  const genesisProductionRc = !isClassroom && appTarget === 'main' &&
+    variant === 'production' && process.env.EXPO_PUBLIC_APP_ENV === 'production' &&
+    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC === 'true';
   const genesisNativePreview =
-    !isClassroom &&
-    isStaging &&
-    process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true';
+    !isClassroom && ((isStaging &&
+    process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true') || genesisProductionRc);
+  if (genesisProductionRc && (
+    process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true' ||
+    process.env.EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED !== 'false' ||
+    process.env.EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL !== 'false' ||
+    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW === 'true' ||
+    ['EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3','EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED',
+      'EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS','EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE',
+      'EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205','EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206']
+      .some(key => process.env[key] !== 'true'))) {
+    throw new Error('Genesis production RC requires exact native flags and no staging/ranked authority');
+  }
   // SOS R3 custom native notification sound requires a separate signed APK.
   // Old 2.0.0 staging builds must retain their already-published runtime.
   const sosNativePreview = genesisNativePreview &&
@@ -111,7 +124,7 @@ module.exports = ({ config }) => {
     android: {
       package: packageId,
 
-      versionCode: isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30),
+      versionCode: genesisProductionRc ? 32 : (isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30)),
 
       // Never silently reuse Main Firebase credentials for the standalone Classroom package.
       googleServicesFile: isClassroom
@@ -434,6 +447,7 @@ module.exports = ({ config }) => {
     ...(libraryArenaNativePreview ? { runtimeVersion: '2.0.4-genesis-library-godot' } : {}),
     ...(godotLaunchRecoveryPreview ? { runtimeVersion: '2.0.5-genesis-godot-launch' } : {}),
     ...(godotOtaNativePreview ? { runtimeVersion: '2.0.6-genesis-godot-ota' } : {}),
+    ...(genesisProductionRc ? { runtimeVersion: '2.0.6-genesis-production-rc' } : {}),
   };
 };
 

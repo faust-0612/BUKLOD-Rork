@@ -47,7 +47,9 @@ export function isGenesisPreviewEnabled(enabled:string|undefined,environment:str
   return enabled==='true'&&['staging','preview','development','dev'].includes((environment||'').toLowerCase());
 }
 export function isGenesisPreviewBuild():boolean {
-  return isGenesisPreviewEnabled(process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW,process.env.EXPO_PUBLIC_APP_ENV);
+  return isGenesisPreviewEnabled(process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW,process.env.EXPO_PUBLIC_APP_ENV) ||
+    (process.env.EXPO_PUBLIC_APP_ENV === 'production' &&
+     process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC === 'true');
 }
 export function getGenesisExperience(surface:GenesisSurface):string {
   const value:Record<GenesisSurface,string>={

@@ -254,6 +254,43 @@
         "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
         "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true"
       }
+    },
+    "season2-genesis-production-aab": {
+      "extends": "production",
+      "channel": "production",
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": false,
+      "android": {
+        "buildType": "app-bundle",
+        "credentialsSource": "remote"
+      },
+      "env": {
+        "BUKLOD_APP_TARGET": "main",
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME": "firebase-video-production",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC": "true",
+        "EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW": "false",
+        "EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED": "true",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE": "true",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205": "true",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL": "false",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "false",
+        "EXPO_PUBLIC_POINTS_REWARDED_BONUS_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_SALIKSIK_ENABLED": "false",
+        "EXPO_PUBLIC_CHILDREN_TEACHING_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_WALL_STYLES_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_WALL_AUDIO_MIX_ENABLED": "false",
+        "BUKLOD_GENESIS_PRIVATE_ASSETS": "false",
+        "BUKLOD_GENESIS_PRIVATE_FX": "false",
+        "BUKLOD_GENESIS_PREMIUM_3D": "false"
+      }
     }
   },
   "submit": {
