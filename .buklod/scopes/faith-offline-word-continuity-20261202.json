@@ -1,0 +1,86 @@
+{
+  "contractVersion": 2,
+  "objective": "Repair December Word publication continuity and persist authorized advanced/weekly Formation and dated Bible reading on offline reopen, without changing submissions, permissions or reward rules",
+  "baseRef": "940243a455e1fd65a3b41c9908f591d41294b228",
+  "allowedPaths": [
+    "content/word/2026-12/december-01-31.json",
+    "content/word/2026-12/seed-december.sql",
+    "src/app/(tabs)/learn.tsx",
+    "src/app/word/index.tsx",
+    "src/components/formation/FormationAdvancedStageCatalog.tsx",
+    "src/components/formation/FormationWeeklySection.tsx",
+    "src/lib/buklodBiblePrefetchTargets.ts",
+    "src/lib/buklodFaithOfflineWarmup.ts",
+    "src/lib/buklodFormationProgress.ts",
+    "src/lib/buklodWordSchedule.ts",
+    "src/lib/offlineCache.ts",
+    "tests/faith-offline-word-continuity-20261202.test.mjs",
+    ".buklod/scopes/faith-offline-word-continuity-20261202.json"
+  ],
+  "preserveBehaviors": [
+    "Future Word dates remain protected by existing Philippine publication RLS",
+    "No offline unlock or awards, no changes to official submission/validation rules",
+    "No unrelated ads, navigation, Connect or finance changes",
+    "No production app OTA without verified RC"
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "faith-cluster"
+  ],
+  "knownLimits": [
+    "Existing 14-day lesson authorization snapshot policy remains; only downloaded content can be read offline",
+    "No native device, browser or full TypeScript evidence in this session",
+    "December data recovery is applied separately; this source branch is not production OTA",
+    "Offline reflection draft and replay engine not part of this narrowly scoped patch"
+  ],
+  "acceptanceChecks": [
+    "Philippine midnight rollover includes new date, not future content",
+    "Exact displayed Word archive is cached",
+    "Dated Bible assignment includes intermediate chapters",
+    "Catalog and lesson access snapshots account-scoped; explicit denied entries do not download",
+    "Released role-only and legacy-linked weekly content uses authoritative access checks"
+  ],
+  "productionBaselineEvidence": "Verified GitHub main SHA 9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04; live production Supabase December 0 rows before guarded data seed and 31 unique scheduled dates afterward; physical installed OTA source fingerprint not verified. Genesis forward-port preserved the exact artwork, Academy route and unrelated staging changes.",
+  "chosenApproach": "Retain existing protected account-bound offline cache and exact route authorization, augment bounded prefetch and persistent catalog snapshots; add original December manuscripts and idempotent data-only seed.",
+  "selectionRationale": "Smallest coordinated source delta without new native storage dependencies, RLS relaxation, or automatic points.",
+  "alternativeApproaches": [
+    "Blanket download of all restricted formation content (rejected authorization risk)",
+    "Unbounded storage increase or new native dependencies (rejected compatibility and device risk)",
+    "Recycle past Word manuscripts (rejected content integrity)"
+  ],
+  "regressionTests": [
+    "tests/faith-offline-word-continuity-20261202.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Offline reading warmup and date selection",
+      "preservedBehaviors": [
+        "Server access and read-only offline mode"
+      ],
+      "tests": [
+        "tests/faith-offline-word-continuity-20261202.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Persist learning catalog under current account",
+      "preservedBehaviors": [
+        "Existing navigation and account isolation"
+      ],
+      "tests": [
+        "tests/faith-offline-word-continuity-20261202.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Published Word and authorized Formation offline availability",
+      "preservedBehaviors": [
+        "No false completion, no unreleased lesson access"
+      ],
+      "tests": [
+        "tests/faith-offline-word-continuity-20261202.test.mjs"
+      ]
+    }
+  ]
+}
