@@ -41,6 +41,7 @@ type Props = {
   showDirectCalls?: boolean;
   callStarting?: 'audio' | 'video' | null;
   onBack: () => void;
+  onOpenLibrary?: () => void;
   onAudioCall?: () => void;
   onVideoCall?: () => void;
   rightSlot?: React.ReactNode;
@@ -165,6 +166,7 @@ export function ConnectThreadHeader({
   showDirectCalls = false,
   callStarting = null,
   onBack,
+  onOpenLibrary,
   onAudioCall,
   onVideoCall: _onVideoCall,
   rightSlot,
@@ -193,6 +195,9 @@ export function ConnectThreadHeader({
         ]}
       >
         <View style={styles.actions}>
+          {onOpenLibrary ? <ConnectPressable accessibilityRole="button" accessibilityLabel="Search and shared media" onPress={onOpenLibrary} style={styles.headerButton}>
+            <MaterialCommunityIcons name="magnify" size={22} color={"#FFFFFF"} />
+          </ConnectPressable> : null}
           {appearanceSlot}
           {rightSlot}
         </View>
@@ -245,6 +250,9 @@ export function ConnectThreadHeader({
         )}
       </View>
 
+      {onOpenLibrary ? <ConnectPressable accessibilityRole="button" accessibilityLabel="Search and shared media" onPress={onOpenLibrary} style={styles.headerButton}>
+            <MaterialCommunityIcons name="magnify" size={22} color={"#FFFFFF"} />
+          </ConnectPressable> : null}
       {showDirectCalls ? (
         <View style={styles.actions}>
           <ConnectPressable

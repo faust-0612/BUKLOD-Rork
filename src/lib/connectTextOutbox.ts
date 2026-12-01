@@ -22,6 +22,12 @@ function valid(r: any): r is ConnectTextOutboxRow {
     r.body.length > 0 && r.body.length <= MAX_BODY && Number.isFinite(Date.parse(r.created_at)) &&
     (r.state === 'queued' || r.state === 'failed');
 }
+export async function getConnectTextOutboxRow(c: ConnectTextOutboxContext, id: string): Promise<ConnectTextOutboxRow | null> {
+  if (!connectServerId(id)) return null;
+  const raw = await AsyncStorage.getItem(prefix(c) + id);
+  if (!raw) return null;
+  try { const row = JSON.parse(raw); return valid(row) && row.id === id ? row : null; } catch { return null; }
+}
 export async function readConnectTextOutbox(c: ConnectTextOutboxContext): Promise<ConnectTextOutboxRow[]> {
   const p = prefix(c);
   const keys = (await AsyncStorage.getAllKeys()).filter(k => k.startsWith(p));

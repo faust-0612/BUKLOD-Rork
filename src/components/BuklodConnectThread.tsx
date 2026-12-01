@@ -63,7 +63,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { notifyConnectRead } from '@/lib/connectReadSync';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
-import { readConnectTextOutbox, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
+import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { playBuklodCue, setBuklodActiveMessageThread } from '@/lib/buklodSounds';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
@@ -91,6 +91,7 @@ import { ConnectPressable } from '@/components/connect/ConnectPressable';
 import { ConnectThreadBackground } from '@/components/connect/ConnectThreadBackground';
 import { ConnectThemeSelectorButton } from '@/components/connect/ConnectThemeSelector';
 import { ConnectThreadHeader } from '@/components/connect/ConnectThreadHeader';
+import { ConnectThreadLibrary } from '@/components/connect/ConnectThreadLibrary';
 import { HIBLA, hiblaCalendarDay, hiblaDayHeading } from '@/lib/connectHibla';
 import {
   type ConnectPickedFile,
@@ -1419,6 +1420,10 @@ const [
     setThreadSession,
   ] = useState(threadSessionKeyValue);
   const [offlineHydrated, setOfflineHydrated] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryFocusId, setLibraryFocusId] = useState<string | null>(null);
+  const targetFocusMessageId = libraryFocusId ?? focusMessageId;
+  const scrollIndexRecoveryRef = useRef({ index: -1, attempts: 0 });
   const onlineRef = useRef(online);
   onlineRef.current = online;
   const outboxActiveRef = useRef(new Set<string>());
@@ -1427,6 +1432,9 @@ const [
   if (threadSession !== threadSessionKeyValue) {
     setThreadSession(threadSessionKeyValue);
     setOfflineHydrated(false);
+    setLibraryOpen(false);
+    setLibraryFocusId(null);
+    scrollIndexRecoveryRef.current = { index: -1, attempts: 0 };
     setMessages([]);
     setDraft('');
     setFile(null);
@@ -2564,9 +2572,11 @@ const [
   useEffect(() => {
     focusMessageAttemptsRef.current=0;
     focusedMessageRef.current=null;
-  },[effectiveContainerId,focusMessageId]);
+    scrollIndexRecoveryRef.current = { index: -1, attempts: 0 };
+  },[effectiveContainerId,targetFocusMessageId]);
+  useEffect(() => { setLibraryFocusId(null); }, [focusMessageId]);
   useEffect(() => {
-    const id=String(focusMessageId??'').trim();
+    const id=String(targetFocusMessageId??'').trim();
     if(!id||!effectiveContainerId||!listAnchored)return;
     const index=visibleMessages.findIndex(row=>String(row.id)===id);
     if(index>=0){
@@ -2581,7 +2591,7 @@ const [
       focusMessageAttemptsRef.current++;
       void loadOlder();
     }
-  },[effectiveContainerId,focusMessageId,visibleMessages,hasOlder,loadingOlder,listAnchored,loadOlder]);
+  },[effectiveContainerId,targetFocusMessageId,visibleMessages,hasOlder,loadingOlder,listAnchored,loadOlder]);
 
   const closeOptionMenu =
     () => {
@@ -2771,8 +2781,13 @@ const [
           Alert.alert('Sending', 'This message is being processed. Try again after it finishes.');
           return;
         }
+        const deletingSession = threadSessionKeyValue;
+        const deletingKey = deletingSession + ':' + id;
+        outboxActiveRef.current.add(deletingKey);
         try { await removeConnectTextOutbox(outboxContext, id); }
         catch { Alert.alert('Message not removed', 'Local storage is unavailable.'); return; }
+        finally { outboxActiveRef.current.delete(deletingKey); }
+        if (currentLoadSessionRef.current !== deletingSession) return;
         setMessages(current => current.filter(row => row.id !== id));
         closeMessageActions();
         return;
@@ -3191,7 +3206,7 @@ const [
         if (outboxActiveRef.current.has(activeKey)) continue;
         outboxActiveRef.current.add(activeKey);
         try {
-          const latest = (await readConnectTextOutbox(context)).find(item => item.id === row.id);
+          const latest = await getConnectTextOutboxRow(context, row.id);
           if (!latest || latest.state !== 'queued' || !isCurrent() || !onlineRef.current) continue;
           const auth = await supabase.auth.getSession();
           if (auth.error || auth.data.session?.user.id !== context.userId || !isCurrent() || !onlineRef.current) break;
@@ -3205,8 +3220,9 @@ const [
           if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt);
         } catch {
           if (currentLoadSessionRef.current === session) {
-            await storeConnectTextOutbox(context, { ...row, state: 'failed' }).catch(() => undefined);
-            markLocalMessageFailed(row.id);
+            const stillQueued = await getConnectTextOutboxRow(context, row.id).catch(() => null);
+            if (stillQueued && currentLoadSessionRef.current === session) await storeConnectTextOutbox(context, { ...row, state: 'failed' }).catch(() => undefined);
+            if (currentLoadSessionRef.current === session) markLocalMessageFailed(row.id);
           }
         } finally { outboxActiveRef.current.delete(activeKey); }
       }
@@ -3828,6 +3844,7 @@ const [
         showDirectCalls={mode === 'direct' && !!otherUserId}
         callStarting={directCallStarting}
         onBack={leaveThread}
+        onOpenLibrary={() => setLibraryOpen(true)}
         onAudioCall={() => void startDirectCall('audio')}
         onVideoCall={() => void startDirectCall('video')}
         appearanceSlot={
@@ -3862,6 +3879,27 @@ const [
             </View>
           ) : undefined
         }
+      />
+
+      <ConnectThreadLibrary
+        key={threadSessionKeyValue}
+        visible={libraryOpen}
+        messages={visibleMessages}
+        hasOlder={hasOlder}
+        loadingOlder={loadingOlder}
+        onLoadOlder={() => void loadOlder()}
+        onClose={() => setLibraryOpen(false)}
+        onSelect={id => {
+          focusedMessageRef.current = null;
+          focusMessageAttemptsRef.current = 0;
+          scrollIndexRecoveryRef.current = { index: -1, attempts: 0 };
+          setLibraryFocusId(id);
+          setLibraryOpen(false);
+          if (targetFocusMessageId === id) {
+            const index = visibleMessages.findIndex(row => row.id === id);
+            if (index >= 0) requestAnimationFrame(() => listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.4 }));
+          }
+        }}
       />
 
       {/* PATCH_172G_ORG_AUTOMATIC_NOTE */}
@@ -3996,14 +4034,20 @@ const [
             item.id
         }
         onScrollToIndexFailed={info=>{
-          const len=Math.max(1,visibleMessages.length);
-          listRef.current?.scrollToOffset({
-            offset:Math.max(0,info.averageItemLength*Math.min(info.index,len-1)),
-            animated:false,
+          if (!visibleMessages.length) return;
+          const index = Math.min(info.index, visibleMessages.length - 1);
+          const recovery = scrollIndexRecoveryRef.current;
+          if (recovery.index !== index) { recovery.index = index; recovery.attempts = 0; }
+          if (recovery.attempts >= 3) return;
+          recovery.attempts += 1;
+          const session = threadSessionKeyValue;
+          const targetId = visibleMessages[index]?.id;
+          listRef.current?.scrollToOffset({ offset: Math.max(0, info.averageItemLength * index), animated: false });
+          requestAnimationFrame(() => {
+            if (currentLoadSessionRef.current !== session) return;
+            const next = messagesRef.current.filter(row => !hiddenMessageIds.has(row.id)).findIndex(row => row.id === targetId);
+            if (next >= 0) listRef.current?.scrollToIndex?.({ index: next, animated: true, viewPosition: 0.4 });
           });
-          requestAnimationFrame(()=>listRef.current?.scrollToIndex?.({
-            index:Math.min(info.index,len-1),animated:true,viewPosition:0.4,
-          }));
         }}
         contentContainerStyle={[
           styles.messages,
@@ -4511,7 +4555,7 @@ const [
           void hasMine;
 
           return (
-            <View style={focusMessageId===item.id?{
+            <View style={targetFocusMessageId===item.id?{
               backgroundColor:'rgba(20,139,93,0.11)',borderRadius:12,borderWidth:1,
               borderColor:'#42B98A',
             }:undefined}>
