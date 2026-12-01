@@ -51,8 +51,8 @@ BEGIN
  WHEN 'v4_m_n01:2' THEN '(binigyan|nagbigay)( niya)?( ang may ari)? ng (dalawang )?(salaping pilak|denario|denarii|pera)( sa may ari ng (bahay )?panuluyan)?'
  WHEN 'v4_h_n07:3' THEN '(binuhusan|nilagyan)( niya)? (ng langis at alak (ang )?(mga )?sugat( ng lalaki)?|(ang )?(mga )?sugat( ng lalaki)? ng langis at alak)'
  WHEN 'v4_m_n01:3' THEN '(binuhusan|nilagyan)( niya)? (ng langis at alak (ang )?(mga )?sugat( ng lalaki)?|(ang )?(mga )?sugat( ng lalaki)? ng langis at alak)'
- WHEN 'v4_h_n08:0' THEN '(pagkagutom )?(pagbibigay ng )?pagkain( sa (mga )?(gutom|nagugutom))?|pinakain( noong nagugutom)?'
- WHEN 'v4_h_n08:1' THEN '(pagkauhaw )?(pagbibigay ng )?(tubig|maiinom|inumin)( sa (mga )?(uhaw|nauuhaw))?|pinainom( noong nauuhaw| nung nauuhaw)?'
+ WHEN 'v4_h_n08:0' THEN '(pagkagutom )?(pagbibigay ng )?pagkain( sa (mga )?(gutom|nagugutom))?|pinakain( noong nagugutom)?|nagutom|nagugutom|pagkagutom'
+ WHEN 'v4_h_n08:1' THEN '(pagkauhaw )?(pagbibigay ng )?(tubig|maiinom|inumin)( sa (mga )?(uhaw|nauuhaw))?|pinainom( noong nauuhaw| nung nauuhaw)?|nauhaw|nauuhaw|pagkauhaw'
  WHEN 'v4_h_n08:2' THEN '(pagpatuloy sa (mga )?dayuhan|dayuhan at pinatuloy|pinatuloy ang (mga )?dayuhan)'
  WHEN 'v4_h_n08:3' THEN '(pagbibigay ng )?damit( sa (mga )?walang maisuot)?|walang maisuot ngunit dinamitan'
  WHEN 'v4_h_n08:4' THEN '(pagdalaw sa (mga )?may sakit|nagkasakit at (inyong )?dinalaw)'
@@ -133,7 +133,7 @@ BEGIN
  ) v(id,answers,expected) LOOP
  SELECT answer_spec INTO STRICT spec FROM private.buklod_bible_v4_questions WHERE id=c.id AND active AND reviewed;
  actual:=private.buklod_bible_v4_concept_units(c.id,c.answers,spec);
- IF actual<>c.expected THEN RAISE EXCEPTION 'Concept regression % expected % got %',c.id,c.expected,actual; END IF;
+ IF actual<>c.expected THEN RAISE EXCEPTION 'Concept regression % % expected % got %; matches %',c.id,c.answers,c.expected,actual,(SELECT jsonb_agg(jsonb_build_array(i,private.buklod_bible_v4_concept_match(c.id,c.answers->>0,i,spec),private.buklod_bible_v4_concept_match(c.id,c.answers->>1,i,spec))) FROM generate_series(0,jsonb_array_length(spec->'groups')-1) i); END IF;
  END LOOP;
  IF NOT private.buklod_bible_v4_reviewed_match('1. Simon   Peter','Simon Peter') OR private.buklod_bible_v4_reviewed_match('not Moses','Moses') THEN RAISE EXCEPTION 'Identification normalization regression'; END IF;
  EXECUTE new_def;
