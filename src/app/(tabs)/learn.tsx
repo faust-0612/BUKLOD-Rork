@@ -1,5 +1,5 @@
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -16,6 +16,9 @@ import {
 } from '@/components/UI';
 import { ReadableFaithCard as Card, ReadableFaithSectionTitle as SectionTitle } from '@/components/education/ReadableFaithSurface';
 import { useAuth } from '@/providers/AuthProvider';
+import { useNetwork } from '@/providers/NetworkProvider';
+import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { isSameSignedInAccount, warmFormationTrackLessonsOffline, warmFormationLinkedLessonsOffline } from '@/lib/buklodFaithOfflineWarmup';
 import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import { colors } from '@/lib/theme';
 import { useFormationJourney } from '@/hooks/useFormationJourney';
@@ -113,8 +116,14 @@ export function BuklodLearningContent({
 }: {
   variant?: 'screen' | 'embedded';
 }) {
+  const { user } = useAuth();
+  return <AccountLearningContent key={user?.id ?? 'signed-out'} variant={variant} />;
+}
+
+function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' }) {
   const embedded = variant === 'embedded';
   const { user , hasRole} = useAuth();
+  const { online } = useNetwork();
   const { activeScope } = useBuklodScope();
 
   /* PATCH_185B_PROGRESS_ADMIN */
@@ -131,6 +140,8 @@ export function BuklodLearningContent({
     useState(false);
 
   const formationJourney = useFormationJourney(user?.id);
+  const catalogRequest = useRef(0);
+  const advancedRequest = useRef(0);
 
   /*
    * PATCH 153D-1C2
@@ -337,9 +348,17 @@ export function BuklodLearningContent({
 
 
   const load = useCallback(async () => {
+    const request = ++catalogRequest.current;
     if (!user) return;
 
     setLoading(true);
+    const saved = await getOfflineCache<{ stages: StageProgress[]; tracks: any[]; enrollments: any[] }>('formation-learning-catalog-v1', { userId: user.id, allowStale: true });
+    if (request !== catalogRequest.current) return;
+    if (saved && Date.now() - saved.storedAt <= 14 * 86400000) {
+      setStages(saved.data.stages); setTracks(saved.data.tracks); setEnrollments(saved.data.enrollments);
+      setLoading(false);
+    }
+    if (!online) { setLoading(false); return; }
 
     const [
       { data: stageData, error: stageError },
@@ -365,6 +384,7 @@ export function BuklodLearningContent({
         .eq('user_id', user.id),
     ]);
 
+    if (request !== catalogRequest.current) return;
     setLoading(false);
 
     if (stageError) {
@@ -388,18 +408,29 @@ export function BuklodLearningContent({
       );
     }
 
-    setStages((stageData ?? []) as StageProgress[]);
-    setTracks(trackData ?? []);
-    setEnrollments(enrollmentData ?? []);
-  }, [user?.id]);
+    if (stageError || trackError || enrollmentError || !await isSameSignedInAccount(user.id) || request !== catalogRequest.current) return;
+    const snapshot = { stages: (stageData ?? []) as StageProgress[], tracks: trackData ?? [], enrollments: enrollmentData ?? [] };
+    setStages(snapshot.stages);
+    setTracks(snapshot.tracks);
+    setEnrollments(snapshot.enrollments);
+    void setOfflineCache('formation-learning-catalog-v1', snapshot, { userId: user.id, ttlMs: 14 * 86400000 }).catch(() => undefined);
+  }, [user?.id, online]);
 
   const loadAdvancedCatalogs = useCallback(async () => {
+    const request = ++advancedRequest.current;
     if (!user?.id) {
       setAdvancedCatalogs({});
       return;
     }
 
     setAdvancedCatalogLoading(true);
+    const saved = await getOfflineCache<Partial<Record<106 | 107, FormationStageCatalog | null>>>('formation-advanced-catalog-v1', { userId: user.id, allowStale: true });
+    if (request !== advancedRequest.current) return;
+    if (saved && Date.now() - saved.storedAt <= 14 * 86400000) {
+      setAdvancedCatalogs(saved.data);
+      setAdvancedCatalogLoading(false);
+    }
+    if (!online) { setAdvancedCatalogLoading(false); return; }
 
     try {
       const [catalog106, catalog107] = await Promise.all([
@@ -407,24 +438,31 @@ export function BuklodLearningContent({
         loadFormationStageCatalog(107),
       ]);
 
-      setAdvancedCatalogs({
-        106: catalog106,
-        107: catalog107,
-      });
+      if (!await isSameSignedInAccount(user.id) || request !== advancedRequest.current) return;
+      const snapshot = { 106: catalog106, 107: catalog107 };
+      setAdvancedCatalogs(snapshot);
+      void setOfflineCache('formation-advanced-catalog-v1', snapshot, { userId: user.id, ttlMs: 14 * 86400000 }).catch(() => undefined);
+      const candidates = [catalog106, catalog107].flatMap(catalog => catalog?.access_allowed && !catalog.is_locked
+        ? [...catalog.role_tracks.flatMap(track => track.lessons), ...catalog.mission_lessons].filter(lesson => lesson.member_visible) : []);
+      // The warmers perform independent fresh per-lesson authorization.
+      void warmFormationTrackLessonsOffline(user.id, candidates.filter(lesson => !lesson.learning_lesson_id).map(lesson => lesson.track_lesson_id))
+        .then(() => warmFormationLinkedLessonsOffline(user.id, candidates)).catch(() => undefined);
     } catch (error: any) {
       console.warn('Formation advanced catalog:', error?.message ?? error);
-      setAdvancedCatalogs({});
+      // Preserve the last successful account-bound snapshot on transport failure.
     } finally {
-      setAdvancedCatalogLoading(false);
+      if (request === advancedRequest.current) setAdvancedCatalogLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, online]);
 
   useEffect(() => {
     load();
+    return () => { catalogRequest.current += 1; };
   }, [load]);
 
   useEffect(() => {
     void loadAdvancedCatalogs();
+    return () => { advancedRequest.current += 1; };
   }, [loadAdvancedCatalogs]);
 
 
