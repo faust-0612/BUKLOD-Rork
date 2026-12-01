@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const cloud=read('src/lib/smartDrawer/localStore.ts');
+const sql=read('supabase/migrations/20261201144000_smart_drawer_private_cloud.sql');
+test('owner-scoped cloud metadata and private assets',()=>{
+ assert.match(sql,/primary key \(user_id,id\)/i);assert.match(sql,/enable row level security/i);
+ assert.match(sql,/with check \(\(select auth.uid\(\)\)=user_id\)/i);
+ assert.match(sql,/'buklod-personal-drawer','buklod-personal-drawer',false/);
+ assert.match(cloud,/data.session\?\.user.id!==uid/);
+});
+test('migration preserves local records and honors cloud tombstones and revisions',()=>{
+ assert.match(cloud,/if\(await readRow\(uid,item.id\)\)continue/);
+ assert.match(cloud,/\.eq\('revision',row.revision\)/);assert.match(cloud,/upsert:false/);
+ assert.match(cloud,/item:null,revision:row.revision\+1/);
+ assert.doesNotMatch(cloud,/legacy\.saveSmartDrawerItem\(/);
+});
+test('desktop import and visible migration warning',()=>{
+ assert.match(read('src/app/drawer/import.tsx'),/Platform.OS === 'web' \|\|/);
+ assert.match(read('src/app/drawer/index.tsx'),/getSmartDrawerMigrationWarning/);
+ assert.match(read('src/app/drawer/item/[id].tsx'),/Linking.openURL\(fresh.uri\)/);
+});

@@ -5,6 +5,8 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Linking,
+  Platform,
   Alert,
   Image,
   Modal,
@@ -17,6 +19,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   router,
   useFocusEffect,
@@ -27,9 +30,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   detectSmartDrawerDate,
 } from '@/lib/smartDrawer/classify';
-import {
-  deleteSmartDrawerAsset,
-} from '@/lib/smartDrawer/assets';
 import {
   getSmartDrawerItem,
   setSmartDrawerKeepOnTop,
@@ -342,12 +342,6 @@ export default function SmartDrawerItemScreen() {
             setActionsOpen(false);
             void (async () => {
               try {
-                await Promise.all(
-                  item.assets.map(asset =>
-                    deleteSmartDrawerAsset(asset),
-                  ),
-                );
-
                 const result =
                   await commitSmartDrawerItem(
                     user.id,
@@ -625,8 +619,14 @@ export default function SmartDrawerItemScreen() {
                         style={[styles.asset, { backgroundColor: '#EAF4FC', alignItems: 'center', justifyContent: 'center' }]}
                         onPress={() => { void (async () => {
                           try {
-                            if (!await Sharing.isAvailableAsync()) throw new Error('Unavailable');
-                            await Sharing.shareAsync(asset.uri, { mimeType: 'application/pdf' });
+                            if (!user?.id) throw new Error('Unavailable');
+                            const current=await getSmartDrawerItem(user.id,item.id);
+                            const fresh=current?.assets.find(a=>a.id===asset.id);
+                            if(!fresh?.uri) throw new Error('Unavailable');
+                            if(Platform.OS==='web'){await Linking.openURL(fresh.uri);return;}
+                            if(!await Sharing.isAvailableAsync()||!FileSystem.cacheDirectory)throw new Error('Unavailable');
+                            const temp=FileSystem.cacheDirectory+'drawer-'+asset.id+'.pdf';
+                            try{await FileSystem.downloadAsync(fresh.uri,temp);await Sharing.shareAsync(temp,{mimeType:'application/pdf'});}finally{await FileSystem.deleteAsync(temp,{idempotent:true}).catch(()=>undefined);}
                           } catch {
                             Alert.alert('Document unavailable', 'Could not open this saved PDF on this device.');
                           }

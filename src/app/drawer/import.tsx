@@ -3,6 +3,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Image,
   Pressable,
   ScrollView,
@@ -43,7 +44,7 @@ export default function SmartDrawerImport() {
   const [items, setItems] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const fileProviderAvailable = getGenesisNativeFoundation().documentPicker;
+  const fileProviderAvailable = Platform.OS === 'web' || getGenesisNativeFoundation().documentPicker;
 
   const choose = async () => {
     setNotice('');
@@ -100,7 +101,7 @@ export default function SmartDrawerImport() {
         uri: file.uri, fileName: file.name, mimeType: file.mimeType,
       })));
       setNotice(accepted.length
-        ? 'Selected files will be saved privately on this device. No cloud sync.'
+        ? 'Selected files will be saved to your private online Drawer.'
         : 'Select a PDF/image under 15 MB.');
     } catch {
       setNotice('File provider is unavailable. Saved Drawer items are unchanged.');

@@ -1,0 +1,3 @@
+# Personal Smart Drawer cloud intake
+Base: e87b81fbce0da75bc39acae3588737b9c2e93f70. Online cloud is authoritative; legacy SQLite/browser data is never erased. Missing original attachment files produce recovery warnings. Existing cloud records and tombstones win. No silent local-only success. Device reminder IDs remain device-scoped. Old cloud attachments are retained pending safe garbage collection. Retention purge is paused during migration.
+Do not release until isolated DB migration, RLS/Storage A/B/anon tests, authenticated web/mobile fresh device read and upload, stale edit, legacy import, encrypted backup and typecheck/build gates pass. Production unchanged. Existing manual backup must be adapted for signed cloud files before release.
