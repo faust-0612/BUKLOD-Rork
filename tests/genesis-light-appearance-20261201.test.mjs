@@ -39,3 +39,10 @@ test('profile and web use the shared provider without enabling competing themes'
  assert.match(read('src/features/season2/genesis/GenesisVisuals.tsx'),/colors=\{light\?/);
  assert.match(read('src/app/(tabs)/hub.tsx'),/genesisPreview \? theme.canvas : theme.surface/);
 });
+
+test('thread routes outside inbox provider use the same season appearance',()=>{
+ const provider=read('src/providers/ConnectThemeProvider.tsx');
+ assert.match(provider,/return resolveSeasonalMessagesTheme\(base,globalPreference,globalRoles\)/);
+ assert.match(provider,/const fallback=seasonLocked\?resolveSeasonalMessagesTheme\(base,globalPreference,globalRoles\):base/);
+ assert.match(provider,/options: seasonLocked \? \[\] : MESSAGES_PREFERENCE_OPTIONS/);
+});

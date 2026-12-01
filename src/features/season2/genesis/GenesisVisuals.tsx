@@ -142,9 +142,10 @@ export function GenesisCosmosBackground({active,livingProfile=false}:{active:boo
     <GenesisAtmosphere active={active}/>
     <Image source={GENESIS_GALAXY_IMAGES.nebula} resizeMode="cover"
       style={[StyleSheet.absoluteFill,{opacity:.45}]}/>
-    {livingProfile?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
+    {livingProfile&&!light?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
     <LinearGradient colors={light?['rgba(246,245,239,.90)','rgba(246,245,239,.95)','rgba(246,245,239,.98)']:['rgba(5,10,25,.25)','rgba(5,10,25,.55)','rgba(5,10,25,.84)']}
       style={StyleSheet.absoluteFill}/>
+    {livingProfile&&light?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
   </View>;
 }
 export function GenesisSeal({size=74,active=false}:{size?:number;active?:boolean}) {
