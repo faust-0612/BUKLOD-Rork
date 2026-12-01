@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Alert,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
+import {Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import {encode} from 'base64-arraybuffer';
@@ -21,10 +21,12 @@ export default function ActionIntake(){
  const {user}=useAuth();const key=(user?.id||'')+':'+scopeId;const keyRef=useRef(key);keyRef.current=key;
  const [draft,setDraft]=useState<Draft|null>(null),[rows,setRows]=useState<Row[]>([]),[text,setText]=useState(''),[reviewed,setReviewed]=useState(''),[kind,setKind]=useState<'meeting'|'instruction'>('meeting'),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false);
  const lock=useRef(false);
+ const [feedback,setFeedback]=useState<{key:string;text:string}|null>(null);
  useEffect(()=>{setDraft(null);setRows([]);setReviewed('');setText('');setConsent(false);},[key]);
  const update=(i:number,patch:Partial<Row>)=>setRows(old=>old.map(r=>r.index===i?{...r,...patch}:r));
- const run=async(fn:()=>Promise<void>)=>{if(lock.current||!user?.id||!scopeId)return;lock.current=true;setBusy(true);try{await fn();}catch(e){if(keyRef.current===key)Alert.alert('Action Tracker',msg(e));}finally{lock.current=false;setBusy(false);}};
+ const run=async(fn:()=>Promise<void>)=>{if(lock.current||!user?.id||!scopeId)return;lock.current=true;setBusy(true);setFeedback(null);try{await fn();}catch(e){if(keyRef.current===key)setFeedback({key,text:msg(e)});}finally{lock.current=false;setBusy(false);}};
  const extract=async(body:Record<string,unknown>)=>{
+  if(keyRef.current!==key)return;
   if(!consent)throw new Error('Confirm authorized AI processing first.');
   const {data,error}=await supabase.functions.invoke('buklod-action-intake-v1',{body:{scope_id:scopeId,kind,consent:true,...body}});if(error||!data?.ok)throw new Error(data?.error||error?.message||'Draft extraction failed');
   const d=data.draft as Draft;if(keyRef.current!==key)return;
@@ -32,8 +34,22 @@ export default function ActionIntake(){
  };
  const chooseFile=()=>void run(async()=>{
   const picked=await DocumentPicker.getDocumentAsync({type:['application/pdf','image/png','image/jpeg','image/webp','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','text/csv','text/plain'],copyToCacheDirectory:true,multiple:false});
-  if(picked.canceled||!picked.assets?.[0])return;const a=picked.assets[0];if(a.size&&a.size>4*1024*1024)throw new Error('Split files larger than 4 MB.');
-  const res=await fetch(a.uri);if(!res.ok)throw new Error('File could not be read');const buffer=await res.arrayBuffer();if(buffer.byteLength>4*1024*1024)throw new Error('Split files larger than 4 MB.');
+  if(picked.canceled||!picked.assets?.[0])return;
+  const a=picked.assets[0];
+  let buffer:ArrayBuffer;
+  try{
+   if(keyRef.current!==key)return;
+   if(a.size&&a.size>4*1024*1024)throw new Error('Split files larger than 4 MB.');
+   if(a.file) buffer=await a.file.arrayBuffer();
+   else{
+    const res=await fetch(a.uri);
+    if(!res.ok)throw new Error('File could not be read');
+    buffer=await res.arrayBuffer();
+   }
+  }finally{
+   if(Platform.OS==='web'&&a.uri.startsWith('blob:'))URL.revokeObjectURL(a.uri);
+  }
+  if(buffer.byteLength>4*1024*1024)throw new Error('Split files larger than 4 MB.');
   const name=a.name||'meeting';const lower=name.toLowerCase();
   if(/\.xlsx?$/.test(lower)){
    if(buffer.byteLength>1024*1024)throw new Error('Spreadsheet import limit is 1 MB; split the workbook.');
@@ -50,10 +66,11 @@ export default function ActionIntake(){
  const approve=()=>void run(async()=>{
   if(!draft)return;const selected=unresolved.filter(r=>r.selected);if(!selected.length||selected.some(r=>!valid(r)))throw new Error('Complete and select the valid action items first.');
   const result=await rpc<{approved:number;resolved_keys:number[];remaining:number}>('buklod_action_approve_source_v1',{p_source:draft.id,p_reviewed_text:reviewed,p_items:selected.map(r=>({index:r.index,scope_id:r.chosen!.scope_id,assignee_id:r.chosen!.user_id,title:r.title,deliverable:r.deliverable,due_date:r.due_date,locator:r.locator,existing_id:r.useExisting?r.chosen!.existing?.id:null,existing_version:r.useExisting?r.chosen!.existing?.version:null}))});
-  if(keyRef.current===key){setDraft({...draft,resolved_keys:result.resolved_keys,approved_at:draft.approved_at||new Date().toISOString()});Alert.alert('Approved',result.approved+' actions saved; '+result.remaining+' still need review.');}
+  if(keyRef.current===key){setDraft({...draft,resolved_keys:result.resolved_keys,approved_at:draft.approved_at||new Date().toISOString()});setFeedback({key,text:result.approved+' actions saved; '+result.remaining+' still need review.'});}
  });
  return <ScrollView style={shared.screen} contentContainerStyle={shared.content} keyboardShouldPersistTaps="handled">
  <Button label="Back" onPress={()=>router.back()}/><Text style={shared.h1}>Document / instruction intake</Text>
+ {feedback?.key===key?<Text accessibilityLiveRegion="polite" style={shared.body}>{feedback.text}</Text>:null}
  <Card><Text style={shared.body}>AI proposes only. Names, dates and evidence must be reviewed before assignment. Upload only records you are authorized to process with the configured AI provider. Original binary is not retained by this intake; the approved transcription is saved.</Text>
  <Button label={consent?'✓ Authorized AI processing':'Confirm authorized AI processing'} disabled={busy} onPress={()=>setConsent(!consent)}/>
  <View style={{flexDirection:'row',gap:8}}><Button label={(kind==='meeting'?'✓ ':'')+'MOM'} disabled={busy} onPress={()=>setKind('meeting')}/><Button label={(kind==='instruction'?'✓ ':'')+'Direct instruction'} disabled={busy} onPress={()=>setKind('instruction')}/></View>

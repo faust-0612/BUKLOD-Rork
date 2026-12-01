@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { Card, SectionTitle, shared } from '@/components/UI';
@@ -44,6 +44,8 @@ export default function ActionTracker(){
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
+ const [feedback,setFeedback]=useState<{key:string;text:string}|null>(null);
+ const [confirmReminderKey,setConfirmReminderKey]=useState<string|null>(null);
  const lock=useRef(false);
  const generation=useRef(0);
  const [target,setTarget]=useState('');
@@ -69,16 +71,17 @@ export default function ActionTracker(){
   finally{if(ticket===generation.current)setLoading(false);}
  },[scopeId,user?.id,offset,filter,sessionKey]);
  useFocusEffect(useCallback(()=>{void load();return()=>{generation.current++;};},[load]));
- useEffect(()=>{setTarget(scopeId);setSelected([]);setMembers([]);setPreview(false);setTitle('');setDeliverable('');setSource('');setDue('');setQuery('');},[scopeId,user?.id]);
+ useEffect(()=>{setConfirmReminderKey(null);setTarget(scopeId);setSelected([]);setMembers([]);setPreview(false);setTitle('');setDeliverable('');setSource('');setDue('');setQuery('');},[scopeId,user?.id]);
  useEffect(()=>{
   let current=true;setMembers([]);
   if(!dashboard?.admin||!target)return;
-  const timer=setTimeout(()=>{rpc<Member[]>('buklod_action_members_v1',{p_scope:target,p_query:query}).then(data=>{if(current)setMembers(data);}).catch(e=>{if(current)Alert.alert('Members',message(e));});},300);
+  const timer=setTimeout(()=>{rpc<Member[]>('buklod_action_members_v1',{p_scope:target,p_query:query}).then(data=>{if(current)setMembers(data);}).catch(e=>{if(current&&scopeKeyRef.current===sessionKey)setFeedback({key:sessionKey,text:message(e)});});},300);
   return()=>{current=false;clearTimeout(timer);};
- },[target,query,dashboard?.admin,user?.id]);
+ },[target,query,dashboard?.admin,user?.id,sessionKey]);
  const mutate=async(fn:()=>Promise<void>)=>{
-  if(lock.current)return;lock.current=true;setBusy(true);
-  try{await fn();await load();}catch(e){Alert.alert('Action Tracker',message(e));}
+  if(lock.current||scopeKeyRef.current!==sessionKey)return;lock.current=true;setBusy(true);setFeedback(null);
+  try{await fn();if(scopeKeyRef.current===sessionKey)await load();}
+  catch(e){if(scopeKeyRef.current===sessionKey)setFeedback({key:sessionKey,text:message(e)});}
   finally{lock.current=false;setBusy(false);}
  };
  const openTask=async(t:Task)=>{
@@ -90,7 +93,8 @@ export default function ActionTracker(){
  const transition=(action:string)=>{if(!task)return;const current=task;void mutate(()=>rpc<void>('buklod_action_transition_v1',{p_task:current.id,p_version:current.version,p_action:action,p_note:note}));};
  const assign=()=>void mutate(async()=>{
   const result=await rpc<{created:number;existing:number}>('buklod_action_assign_v1',{p_scope:target,p_assignees:selected.map(x=>x.user_id),p_title:title,p_deliverable:deliverable,p_source_kind:kind,p_source_ref:source,p_due_date:due});
-  Alert.alert('Assignment result',result.created+' assigned; '+result.existing+' already exist and were not changed.');
+  if(scopeKeyRef.current!==sessionKey)return;
+  setFeedback({key:sessionKey,text:result.created+' assigned; '+result.existing+' already exist.'});
   setPreview(false);setSelected([]);setTitle('');setDeliverable('');setSource('');setDue('');
  });
  const exportPage=()=>void mutate(async()=>{
@@ -99,19 +103,32 @@ export default function ActionTracker(){
   await shareCsv('buklod-action-page-'+(offset/100+1)+'.csv',fresh.tasks.map(t=>({scope:csvSafe(t.scope_name),assignee:csvSafe(t.assignee_name),title:csvSafe(t.title),deliverable:csvSafe(t.deliverable),source:csvSafe(t.source_ref),deadline:t.due_date,status:t.status,updated_at:t.updated_at})));
  });
  const loadOverview=async()=>{const key=sessionKey;setOverviewBusy(true);setOverviewError('');setOverviewResult(null);try{const fmt=(d:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).filter(p=>['year','month','day'].includes(p.type)).sort((a,b)=>['year','month','day'].indexOf(a.type)-['year','month','day'].indexOf(b.type)).map(p=>p.value).join('-');const today=new Date();const from=new Date(today.getTime()-29*86400000);const rows=await rpc<Overview[]>('buklod_action_report_overview_v1',{p_scope:scopeId,p_from:fmt(from),p_to:fmt(today)});if(scopeKeyRef.current===key)setOverviewResult({key,rows});}catch(e){if(scopeKeyRef.current===key)setOverviewError(message(e));}finally{setOverviewBusy(false);}};
- const sendOverdue=()=>Alert.alert('Private overdue follow-up','Send a single reminder today to each eligible recipient with overdue manual tasks in this workspace tree? Faith/attendance/report-dependent tasks are not auto-classified.',[{text:'Cancel',style:'cancel'},{text:'Send now',onPress:()=>void mutate(async()=>{const r=await rpc<{queued:number}>('buklod_action_send_overdue_v1',{p_scope:scopeId});Alert.alert('Queued',String(r.queued)+' private notifications queued.');})}]);
+ const sendOverdue=()=>{
+  if(confirmReminderKey!==sessionKey||!dashboard?.admin)return;
+  setConfirmReminderKey(null);
+  void mutate(async()=>{
+   const result=await rpc<{queued:number}>('buklod_action_send_overdue_v1',{p_scope:scopeId});
+   if(scopeKeyRef.current===sessionKey)setFeedback({key:sessionKey,text:result.queued+' private notifications queued.'});
+  });
+ };
  const setReminder=(t:Task)=>void mutate(()=>rpc<void>('buklod_action_reminder_setting_v1',{p_task:t.id,p_version:t.version,p_enabled:!t.reminder_enabled}));
  const summary=(r:Record<string,unknown>,keys:string[])=>r.status==='available'?keys.map(k=>k.replace(/_/g,' ')+': '+String(r[k]??'unknown')).join(' · '):String(r.status??'unavailable');
  return <ScrollView style={shared.screen} contentContainerStyle={shared.content} keyboardShouldPersistTaps="handled">
   <Action label="Back" onPress={()=>router.back()}/>
   <Text style={shared.h1}>Utos sa BUKLOD · Action Tracker</Text>
   <Text style={shared.muted}>Private assignments, accomplishment review and workspace oversight.</Text>
+  {feedback?.key===sessionKey?<Text accessibilityLiveRegion="polite" style={shared.body}>{feedback.text}</Text>:null}
   {loading?<ActivityIndicator/>:null}
   {!!error?<Card><Text style={shared.body}>{error}</Text><Action label="Retry" onPress={()=>void load()}/></Card>:null}
   {dashboard?<><SectionTitle>{dashboard.admin?'WORKSPACE REPORTS':'MGA DAPAT KONG TAPUSIN'}</SectionTitle>
    {dashboard.scopes.map(s=><Card key={s.id}><Text style={shared.h2}>{s.name}</Text><Text style={shared.muted}>{s.type==='ORGANIZATION'&&s.parent_scope_id?'Sub-organization':s.type} · Open {s.open} · Overdue {s.overdue} · Review {s.review} · Completed {s.completed}</Text>
    {dashboard.admin?<View><Action label="Faith Monitoring report" onPress={()=>router.push({pathname:'/scope/faith-monitoring/report' as any,params:{scopeId:s.id}})}/><Action label="Attendance report" onPress={()=>router.push({pathname:'/scope/attendance/report' as any,params:{scopeId:s.id}})}/><Action label="BUKLOD Report" onPress={()=>router.push({pathname:'/reports' as any,params:{scopeId:s.id}})}/><Action label="Assign in this workspace" onPress={()=>{setTarget(s.id);setSelected([]);setPreview(false);}}/></View>:null}</Card>)}
-   {dashboard.admin?<Card><Text style={shared.h2}>Consolidated monitoring</Text><Action label="Upload MOM / AI instruction preview" onPress={()=>router.push({pathname:'/scope/action-intake' as any,params:{scopeId}})}/><Action label="Meeting memory and pending actions" onPress={()=>router.push({pathname:'/scope/action-memory' as any,params:{scopeId}})}/><Text style={shared.muted}>All authorized descendant workspaces. Attendance and report deadlines: last 30 days. Faith: current day. Unavailable data is never treated as zero.</Text><Action label={overviewBusy?'Loading reports…':'Load consolidated reports'} disabled={overviewBusy||busy} onPress={()=>void loadOverview()}/><Action label="Bulk remind overdue manual tasks" disabled={busy} onPress={sendOverdue}/>{!!overviewError?<Text style={shared.muted}>{overviewError}</Text>:null}{overviewResult?.key===sessionKey?overviewResult.rows.map(r=><View key={r.scope_id} style={{marginVertical:8}}><Text style={shared.h2}>{r.scope_name}</Text><Text style={shared.body}>Faith: {summary(r.faith,['active_members','reading_approved','devotion_approved'])}</Text><Text style={shared.body}>Attendance: {summary(r.attendance,['events','present','late','absent_recorded','excused','conflicts','verified','cluster_self_checkins'])}</Text><Text style={shared.body}>Reports: {summary(r.report,['assigned','submitted','overdue','open_report_actions'])}</Text></View>):null}</Card>:null}
+   {dashboard.admin?<Card><Text style={shared.h2}>Consolidated monitoring</Text><Action label="Upload MOM / AI instruction preview" onPress={()=>router.push({pathname:'/scope/action-intake' as any,params:{scopeId}})}/><Action label="Meeting memory and pending actions" onPress={()=>router.push({pathname:'/scope/action-memory' as any,params:{scopeId}})}/><Text style={shared.muted}>All authorized descendant workspaces. Attendance and report deadlines: last 30 days. Faith: current day. Unavailable data is never treated as zero.</Text><Action label={overviewBusy?'Loading reports…':'Load consolidated reports'} disabled={overviewBusy||busy} onPress={()=>void loadOverview()}/><Action label="Bulk remind overdue manual tasks" disabled={busy} onPress={()=>setConfirmReminderKey(sessionKey)}/>
+    {confirmReminderKey===sessionKey?<View>
+     <Text style={shared.body}>Send one private reminder today to each eligible member with overdue manual tasks in this workspace and its descendants?</Text>
+     <Action label="Cancel reminders" disabled={busy} onPress={()=>setConfirmReminderKey(null)}/>
+     <Action label="Confirm and send reminders" disabled={busy} onPress={sendOverdue}/>
+    </View>:null}{!!overviewError?<Text style={shared.muted}>{overviewError}</Text>:null}{overviewResult?.key===sessionKey?overviewResult.rows.map(r=><View key={r.scope_id} style={{marginVertical:8}}><Text style={shared.h2}>{r.scope_name}</Text><Text style={shared.body}>Faith: {summary(r.faith,['active_members','reading_approved','devotion_approved'])}</Text><Text style={shared.body}>Attendance: {summary(r.attendance,['events','present','late','absent_recorded','excused','conflicts','verified','cluster_self_checkins'])}</Text><Text style={shared.body}>Reports: {summary(r.report,['assigned','submitted','overdue','open_report_actions'])}</Text></View>):null}</Card>:null}
    {dashboard.admin?<Card><Text style={shared.h2}>Direct instruction · Manual assignment</Text><Text style={shared.muted}>Workspace: {dashboard.scopes.find(s=>s.id===target)?.name||'Select workspace'} · {selected.length} selected</Text>
     {!preview?<><TextInput style={inputStyle} value={query} onChangeText={setQuery} placeholder="Search active members"/>{members.map(m=><Action key={m.user_id} label={(selected.some(x=>x.user_id===m.user_id)?'✓ ':'')+m.full_name} onPress={()=>setSelected(old=>old.some(x=>x.user_id===m.user_id)?old.filter(x=>x.user_id!==m.user_id):old.length<50?[...old,m]:old)}/>)}
     <TextInput style={inputStyle} value={title} onChangeText={setTitle} maxLength={160} placeholder="Task title"/>

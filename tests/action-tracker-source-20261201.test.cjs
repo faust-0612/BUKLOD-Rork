@@ -6,3 +6,18 @@ test('hierarchy traversal terminates, duplicate assignment and transition lockin
 test('review is distinct from completion, links and no automatic send',()=>{assert.match(sql,/v_next:='review'/);assert.match(sql,/v_next:='completed'/);assert.match(ui,/Approve and assign/);for(const p of ['src/app/scope/index.tsx','src/app/scope/faith-monitoring/report.tsx','src/app/scope/attendance/report.tsx'])assert.match(fs.readFileSync(p,'utf8'),/scope\/action-tracker/);});
 test('private daily dedupe, global personal list, and canonical report boundaries',()=>{assert.match(sql,/primary key\(recipient_id,local_day\)/);assert.match(sql,/t\.source_kind in \('instruction','meeting'\)/);assert.match(sql,/t\.status in \('open','acknowledged','revision'\)/);assert.match(sql,/t\.assignee_id=v_actor and private\.buklod_action_member_v1/);assert.match(sql,/buklod_report_scope_entitled_v1\(s\.id\)/);assert.match(sql,/missing','not_inferred_without_expected_roster'/);assert.doesNotMatch(sql,/buklod_is_organization_admin_v1\(a\.id/);assert.match(ui,/scopeKeyRef\.current===key/);});
 test('document draft requires explicit approval, source links and caller scope',()=>{assert.match(sql,/buklod_action_intake_reserve_v1/);assert.match(sql,/approved source transcription is immutable/i);assert.match(sql,/pg_advisory_xact_lock/);assert.match(sql,/private\.buklod_action_source_links_v1/);assert.match(sql,/Matching task already exists/);const edge=fs.readFileSync('supabase/functions/buklod-action-intake-v1/index.ts','utf8');assert.match(edge,/b\.consent!==true/);assert.match(edge,/auth\.getUser/);assert.match(edge,/AbortSignal\.timeout/);assert.doesNotMatch(edge,/SERVICE_ROLE_KEY/);assert.doesNotMatch(edge,/buklod_action_assign_v1|buklod_action_approve_source_v1/);});
+test('web and native use the same visible, workspace-scoped confirmation before sending reminders', () => {
+  assert.doesNotMatch(ui, /Alert\.alert/);
+  assert.match(ui, /confirmReminderKey!==sessionKey\|\|!dashboard\?\.admin/);
+  assert.match(ui, /label="Confirm and send reminders"[^>]+onPress=\{sendOverdue\}/);
+  assert.match(ui, /label="Cancel reminders"[^\n]+setConfirmReminderKey\(null\)/);
+});
+test('browser document files and meeting export retain scoped feedback', () => {
+  const intake=fs.readFileSync('src/app/scope/action-intake.tsx','utf8');
+  const memory=fs.readFileSync('src/app/scope/action-memory.tsx','utf8');
+  assert.match(intake, /a\.file\.arrayBuffer\(\)/);
+  assert.match(intake, /URL\.revokeObjectURL\(a\.uri\)/);
+  assert.match(intake, /feedback\?\.key===key/);
+  assert.match(memory, /keyRef\.current===key\)await shareWorkbook/);
+  assert.doesNotMatch(intake+memory, /Alert\.alert/);
+});
