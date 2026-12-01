@@ -98,7 +98,7 @@ export default function BuklodLightHome() {
             </ToolBoundary>
           ) : null}
           <BuklodHomeUtilityCards />
-      {genesisPreview ? <BuklodLocalUpdates /> : null}
+      {genesisPreview ? <BuklodLocalUpdates active={focused && foreground} /> : null}
       <BuklodNativeSponsoredCard surface="home" slotId="hub_mid_native" />
           <Pressable accessibilityRole="button" accessibilityLabel="Create a public Wall post"
             onPress={openPost} style={({ pressed }) => ({
@@ -174,7 +174,7 @@ export default function BuklodLightHome() {
         </ToolBoundary>
       ) : null}
       <BuklodHomeUtilityCards />
-      {genesisPreview ? <BuklodLocalUpdates /> : null}
+      {genesisPreview ? <BuklodLocalUpdates active={focused && foreground} /> : null}
       <BuklodNativeSponsoredCard surface="home" slotId="hub_mid_native" />
       {/* Preserve the map while Android permission dialogs or Google Maps
           temporarily put this app in the background. */}

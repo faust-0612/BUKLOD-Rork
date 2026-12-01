@@ -9,7 +9,8 @@ import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 type Item={id:string;sourceId:string;source:string;category:string;title:string;body:string|null;photo?:string|null;mode:'full'|'headline';origin?:string;url:string;publishedAt:string};
 type Source={id:string;name:string;category:string;url:string};
 type Portal={id:string;source:string;title:string;url:string};
-type Feed={ok:boolean;generatedAt:string;items:Item[];sources:Source[];portals?:Portal[];partial?:boolean;stale?:boolean};
+type SourceHealth={id:string;state:'available'|'partial'|'empty'|'unavailable';count:number};
+type Feed={ok:boolean;generatedAt:string;items:Item[];sources:Source[];portals?:Portal[];sourceHealth?:SourceHealth[];partial?:boolean;stale?:boolean};
 const KEY='buklod:local-government-updates:v1', TTL=15*60_000, MAX_OFFLINE=24*60*60_000;
 let current:Feed|null=null;
 let pending:Promise<Feed>|null=null;
@@ -31,7 +32,13 @@ async function load(force=false):Promise<Feed>{
 async function openSource(value:string){try{const url=new URL(value);if(url.protocol==='https:'&&!url.username&&!url.password)await WebBrowser.openBrowserAsync(url.href);}catch{/* no unsafe navigation */}}
 const CATEGORIES=['All','Local','Safety','Science','Education','Health','Services'];
 
-export default function BuklodLocalUpdates(){
+const FALLBACK_PORTALS:Portal[]=[
+ {id:'pagasa-cyclone',source:'DOST-PAGASA',title:'Tropical cyclone bulletin',url:'https://www.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin'},
+ {id:'phivolcs-earthquake',source:'DOST-PHIVOLCS',title:'Latest earthquake information',url:'https://earthquake.phivolcs.dost.gov.ph/'},
+ {id:'dost4a-news',source:'DOST CALABARZON',title:'Regional science and technology news',url:'https://region4a.dost.gov.ph/category/news/'}
+];
+const HEALTH_LABEL={available:'Updates received',partial:'Some feeds unavailable',empty:'No matching indexed items',unavailable:'Unable to check'};
+export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  const {theme}=useBuklodTheme();
  const [open,setOpen]=useState(false),[feed,setFeed]=useState<Feed|null>(current),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const [category,setCategory]=useState('All'),[search,setSearch]=useState(''),[expanded,setExpanded]=useState<string|null>(null),[limit,setLimit]=useState(8),[directory,setDirectory]=useState(false);
@@ -45,13 +52,13 @@ export default function BuklodLocalUpdates(){
  }catch{if(alive.current&&id===serial.current){setError(true);setFeed(previous=>previous&&Date.now()-Date.parse(previous.generatedAt)<MAX_OFFLINE?{...previous,items:previous.items.filter(item=>item.mode==='headline'),stale:true}:null);}}
  finally{if(alive.current&&id===serial.current)setBusy(false);}
  };
- useEffect(()=>{if(!open)return;const timer=setInterval(()=>void refresh(),TTL);return()=>clearInterval(timer);},[open]);
+ useEffect(()=>{if(!open||!active)return;void refresh();const timer=setInterval(()=>void refresh(),TTL);return()=>clearInterval(timer);},[open,active]);
  const filtered=(feed?.items??[]).filter(x=>(category==='All'||category===x.category)&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
  const muted={color:theme.textMuted,fontSize:12};
  const body={color:theme.textPrimary,fontSize:15,lineHeight:23};
  const button={padding:10,borderRadius:12,borderWidth:1,borderColor:theme.border};
  return <View style={{backgroundColor:theme.surface,borderColor:theme.border,borderWidth:1,borderRadius:16,padding:12,gap:10}}>
- <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>{setOpen(!open);if(!open)void refresh();}} style={{flexDirection:'row',alignItems:'center',gap:10}}>
+ <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={{flexDirection:'row',alignItems:'center',gap:10}}>
  <MaterialCommunityIcons name="newspaper-variant-outline" size={28} color={theme.accent}/>
  <View style={{flex:1}}><Text style={{color:theme.textPrimary,fontWeight:'800',fontSize:18}}>Local News & Government Updates</Text><Text style={muted}>Tanay · Rizal · CALABARZON · Philippines</Text></View>
  <MaterialCommunityIcons name={open?'chevron-up':'chevron-down'} size={24} color={theme.accent}/>
@@ -63,13 +70,13 @@ export default function BuklodLocalUpdates(){
  <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}><Pressable disabled={busy} accessibilityRole="button" onPress={()=>void refresh(true)} style={button}><Text style={{color:theme.accent}}>Refresh</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setDirectory(!directory)} style={button}><Text style={{color:theme.accent}}>Sources</Text></Pressable>{busy&&<ActivityIndicator color={theme.accent}/>}</View>
  {feed&&<Text style={muted}>Last synchronized: {new Date(feed.generatedAt).toLocaleString()}{error||feed.stale||Date.now()-Date.parse(feed.generatedAt)>TTL?' · Cached / may be outdated':''}{feed.partial?' · Some sources unavailable':''}</Text>}
  {error&&<Text style={{color:theme.danger}}>Hindi makuha ang bagong updates. Subukang muli; saved updates remain available.</Text>}
- {(category==='All'||category==='Safety'||category==='Science')&&feed?.portals?.filter(p=>category==='All'||(category==='Science'?p.id==='dost4a-news':p.id!=='dost4a-news')).map(p=><Pressable key={p.id} accessibilityRole="link" onPress={()=>void openSource(p.url)} style={button}><Text style={{...body,fontWeight:'700'}}>{p.title}</Text><Text style={muted}>{p.source} · Open official bulletin (no Facebook)</Text></Pressable>)}
- {directory&&feed?.sources.map(s=><Pressable key={s.id} accessibilityRole="link" onPress={()=>void openSource(s.url)} style={button}><Text style={body}>{s.name}</Text><Text style={muted}>{s.category} · Official website</Text></Pressable>)}
- {!busy&&!filtered.length&&<Text style={muted}>Walang available na updates para sa filter na ito.</Text>}
+ {(category==='All'||category==='Safety'||category==='Science')&&(feed?.portals??FALLBACK_PORTALS).filter(p=>category==='All'||(category==='Science'?p.id==='dost4a-news':p.id!=='dost4a-news')).map(p=><Pressable key={p.id} accessibilityRole="link" onPress={()=>void openSource(p.url)} style={button}><Text style={{...body,fontWeight:'700'}}>{p.title}</Text><Text style={muted}>{p.source} · Open official bulletin (no Facebook)</Text></Pressable>)}
+ {directory&&feed?.sources.map(s=><Pressable key={s.id} accessibilityRole="link" onPress={()=>void openSource(s.url)} style={button}><Text style={body}>{s.name}</Text><Text style={muted}>{s.category} · {feed.stale||error?'Last check may be outdated':HEALTH_LABEL[feed.sourceHealth?.find(x=>x.id===s.id)?.state??'unavailable']}</Text></Pressable>)}
+ {!busy&&!filtered.length&&<Text style={muted}>Walang nakuhang updates para sa filter na ito. Hindi ibig sabihin na walang bagong advisory.</Text>}
  {filtered.slice(0,limit).map(x=><View key={x.id} style={[button,{gap:7}]}>
  <Text style={muted}>{x.source} · {x.category} · {new Date(x.publishedAt).toLocaleString()}</Text>
  <Text style={{...body,fontWeight:'800'}}>{x.title}</Text>
- <Text style={muted}>{x.mode==='full'?(x.body?'Original post text':'Image announcement — no accompanying text'):x.origin==='direct-rss'?'Official RSS headline — full text not authorized':'Indexed headline only — full text not available'}</Text>
+ <Text style={muted}>{x.mode==='full'?(x.body?'Original post text':'Image announcement — no accompanying text'):x.origin==='direct-rss'?'Official RSS headline — full text not available here':'Indexed headline only — full text not available'}</Text>
  {x.mode==='full'&&x.body&&<><Text selectable style={body} numberOfLines={expanded===x.id?undefined:4}>{x.body}</Text><Pressable accessibilityRole="button" accessibilityState={{expanded:expanded===x.id}} onPress={()=>setExpanded(expanded===x.id?null:x.id)}><Text style={{color:theme.accent,fontWeight:'700'}}>{expanded===x.id?'Show less':'Read full post here'}</Text></Pressable></>}
  {x.photo&&<>{expanded===x.id?<Image accessibilityLabel="Source announcement image" source={{uri:x.photo}} resizeMode="contain" style={{width:'100%',height:300,borderRadius:8}}/>:<Pressable accessibilityRole="button" onPress={()=>setExpanded(x.id)}><Text style={{color:theme.accent}}>Show source image</Text></Pressable>}</>}
  <Pressable accessibilityRole="link" onPress={()=>void openSource(x.url)}><Text style={{color:theme.accent}}>{x.mode==='full'?'Original source (optional)':'Read at publisher'}</Text></Pressable>
