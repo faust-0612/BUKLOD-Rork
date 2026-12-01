@@ -46,7 +46,7 @@ type Props = {
   showAction?: boolean;
   summaryProminent?: boolean;
   disabled?: boolean;
-  onSelect: (key: string) => void;
+  onSelect: (key: string) => void | Promise<void>;
   onSummaryPress?: (
     reactionKey: string
   ) => void;
@@ -382,11 +382,22 @@ export function BuklodReactionAction({
     bounce();
     clearHoverClose();
     setPickerOpen(false);
-    onSelect(key);
-
-    setTimeout(() => {
+    // Guarded mutation handlers return their real promise; no arbitrary cooldown.
+    let selection: void | Promise<void>;
+    try {
+      selection = onSelect(key);
+    } catch (error) {
       reactingRef.current = false;
-    }, 450);
+      throw error;
+    }
+
+    const release = () => { reactingRef.current = false; };
+    if (selection && typeof selection.then === 'function') {
+      void selection.then(release, release);
+    } else {
+      // Compatibility only: legacy callbacks do not expose write settlement.
+      setTimeout(release, 450);
+    }
   };
 
   const onTap = () => {

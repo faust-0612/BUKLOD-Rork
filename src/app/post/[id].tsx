@@ -349,16 +349,13 @@ export default function PostDetail(){
         : current
   );
 
-  const {error}=
-    await(
-      supabase as any
-    ).rpc(
+  const {error}=await (supabase as any).rpc(
       'set_buklod_post_reaction_v3',
       {
         p_post_id:id,
         p_reaction:r
       }
-    );
+    ).catch((error:any)=>({error}));
 
   if(error){
     setMyReaction(
@@ -529,9 +526,7 @@ export default function PostDetail(){
     options={BUKLOD_PUBLIC_COMMUNITY_REACTIONS}
     counts={counts}
     mine={myReaction}
-    onSelect={key=>
-     void react(key as Reaction)
-    }
+    onSelect={key=>react(key as Reaction)}
    />
    <View style={s.stats}><Text style={s.stat}>{totalReactions} {totalReactions===1?'reaction':'reactions'}</Text><Text style={s.stat}>{Number(post.comment_count??comments.length)} comments</Text></View>
    <BuklodPostInternalShare
