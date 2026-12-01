@@ -501,7 +501,7 @@ export function BuklodReactionAction({
               accessibilityRole="button"
               accessibilityLabel={option.label}
               disabled={disabled}
-              onPressIn={() => apply(option.key)}
+              onPress={() => apply(option.key)}
               style={({ pressed }) => [
                 styles.option,
                 option.key === mine && styles.optionSelected,
