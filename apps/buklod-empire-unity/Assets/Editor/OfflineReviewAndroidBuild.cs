@@ -36,6 +36,21 @@ namespace Buklod.Empire.Editor {
         public static void Build(){
             using(AuthoredRosterBuildGate.Begin())BuildWithAuthoredRoster();
         }
+        const string LauncherIconPath="Assets/Resources/EmpireBrand/LauncherIcon.png";
+        static Texture2D RequireLauncherIcon(){
+            if(!File.Exists(LauncherIconPath))throw new BuildFailedException("Missing tracked Empire launcher PNG: "+LauncherIconPath);
+            var icon=AssetDatabase.LoadAssetAtPath<Texture2D>(LauncherIconPath);
+            if(!icon){
+                AssetDatabase.ImportAsset(LauncherIconPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
+                icon=AssetDatabase.LoadAssetAtPath<Texture2D>(LauncherIconPath);
+            }
+            if(!icon||icon.width<1||icon.width!=icon.height){
+                var importer=AssetImporter.GetAtPath(LauncherIconPath);
+                throw new BuildFailedException("Empire launcher PNG import failed: "+LauncherIconPath+"; importer="+(importer?importer.GetType().FullName:"missing")+"; guid="+AssetDatabase.AssetPathToGUID(LauncherIconPath));
+            }
+            Debug.Log("EMPIRE_LAUNCHER_IMPORT_PASS: "+icon.width+"x"+icon.height);
+            return icon;
+        }
         static void BuildWithAuthoredRoster(){
             if(IsActive||Application.isPlaying||EditorSceneManager.GetActiveScene().isDirty)
                 throw new BuildFailedException("Exit play mode and save the scene first.");
@@ -44,6 +59,7 @@ namespace Buklod.Empire.Editor {
             // Only the explicitly requested isolated candidate is compiled without content updates.
             bool candidate=CandidateRequested;
             if(!candidate)EmpireContentPublisher.ValidateBuildConfiguration();
+            RequireLauncherIcon();
             // Assembly validates the aggregate asset receipt and all imported catalog references.
             ConsolidatedOfflineReview.Prepare();
             StylizedArenaBenchmark.Prepare();
@@ -55,8 +71,7 @@ namespace Buklod.Empire.Editor {
             var output=Path.Combine(root,"buklod-empire-offline-test-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+".apk");
             if(File.Exists(output))throw new BuildFailedException("Output already exists.");
             var target=NamedBuildTarget.Android;
-            var icon=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/EmpireBrand/LauncherIcon.png");
-            if(!icon)throw new BuildFailedException("BUKLOD Empire launcher icon is missing.");
+            var icon=RequireLauncherIcon();
             var iconKinds=new[]{AndroidPlatformIconKind.Legacy,AndroidPlatformIconKind.Round,AndroidPlatformIconKind.Adaptive};
             var previousIcons=System.Array.ConvertAll(iconKinds,kind=>PlayerSettings.GetPlatformIcons(target,kind));
             bool oldSplash=PlayerSettings.SplashScreen.show;

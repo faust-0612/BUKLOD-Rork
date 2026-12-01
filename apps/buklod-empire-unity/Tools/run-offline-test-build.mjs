@@ -51,6 +51,17 @@ try{
    if(png.length<33||png.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||png.toString('ascii',12,16)!=='IHDR'||png.readUInt32BE(16)<4||png.readUInt32BE(20)<3)
     throw Error('Invalid original Empire startup atlas PNG: '+brand);
    console.log('EMPIRE_STARTUP_ATLAS_FILE_PASS: '+png.readUInt32BE(16)+'x'+png.readUInt32BE(20));
+   const iconPath='Assets/Resources/EmpireBrand/LauncherIcon.png';
+   for(const path of [iconPath,iconPath+'.meta']){
+    const full=join(project,path);
+    if(!existsSync(full)||!statSync(full).isFile())throw Error('Missing tracked Empire launcher asset: '+path+'; restore from HEAD.');
+    const expected=execFileSync('git',['rev-parse','HEAD:apps/buklod-empire-unity/'+path],{cwd:project,encoding:'utf8'}).trim();
+    const actual=execFileSync('git',['hash-object',full],{cwd:project,encoding:'utf8'}).trim();
+    if(expected!==actual)throw Error('Launcher asset differs from tracked source: '+path);
+   }
+   const icon=readFileSync(join(project,iconPath));
+   if(icon.length<33||icon.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||icon.toString('ascii',12,16)!=='IHDR'||icon.readUInt32BE(16)<1||icon.readUInt32BE(16)!==icon.readUInt32BE(20))throw Error('Invalid square Empire launcher PNG');
+   console.log('EMPIRE_LAUNCHER_FILE_PASS: '+icon.readUInt32BE(16)+'x'+icon.readUInt32BE(20));
   }
  }
  // Refresh only outdated hero groups. Existing 11-group asset receipt is still
