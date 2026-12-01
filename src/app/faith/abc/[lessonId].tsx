@@ -555,7 +555,8 @@ BuklodAbcLessonDetailScreen() {
         lesson.id ===
           'intro' ||
         completed ||
-        rewardBusy
+        rewardBusy ||
+        pendingSync
       ) {
         return;
       }

@@ -93,8 +93,9 @@ test('Marites uploads photos concurrently, publishes only after settlement, and 
   assert.match(f.attached[0].paths[0], /marites-.*-0-/);
   assert.match(f.attached[0].paths[1], /marites-.*-1-/);
   assert.match(f.completed[0], /marites-.*-1-/); // reverse completion
+  assert.ok(f.progress.includes('Preparing photos…'));
   assert.deepEqual(f.progress.filter(x => x.startsWith('Uploading photos')), [
-    'Uploading photos 0/2', 'Uploading photos 1/2', 'Uploading photos 2/2',
+    'Uploading photos 1/2 · 50%', 'Uploading photos 2/2 · 100%',
   ]);
   assert.equal(f.progress.at(-1), 'Finishing story…');
   assert.equal(f.discarded.length, 0);

@@ -10,7 +10,7 @@ const tus = readFileSync('src/lib/uploadCommunityResumableTus.ts', 'utf8');
 
 test('Marites photos take the existing direct-file Wall fast path, without Base64 or sequential Storage PUTs', () => {
   assert.match(marites, /await mapWithConcurrency\(/);
-  assert.match(marites, /uploadCommunityPhotoFile\(\{ path, uri, profile: 'story' \}\)/);
+  assert.match(marites, /uploadCommunityPhotoFile\(\{\s*path, uri, profile: 'story',\s*onProgress:/);
   assert.match(marites, /Platform\.OS === 'web' \? 2 : 3/);
   assert.doesNotMatch(marites, /encodeMaritesPhotoBase64/);
   assert.doesNotMatch(marites, /\.upload\(path, encoded\.decode/);
@@ -33,7 +33,7 @@ test('Story photo encoding is capped to 1280px and leaves regular Wall encoding 
   assert.match(shared, /const storyOptimized = hint\?\.profile === 'story'/);
   assert.match(shared, /const longEdge = storyOptimized \? 1280 : 1440/);
   assert.match(shared, /const jpegQuality = storyOptimized \? 0\.78 : 0\.82/);
-  assert.match(shared, /const passthroughMaxBytes = storyOptimized \? 800 \* 1024 : 2 \* 1024 \* 1024/);
+  assert.match(shared, /const passthroughMaxBytes = storyOptimized \? 384 \* 1024 : 2 \* 1024 \* 1024/);
   assert.match(wall, /await uploadCommunityPhotoFile\(\{/);
   assert.doesNotMatch(wall, /profile: 'story'/);
 });

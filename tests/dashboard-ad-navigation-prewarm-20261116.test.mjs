@@ -30,14 +30,15 @@ test('first-view only consumes loaded native creative after focused viewport gat
   assert.match(src, /if \(nativeAd && !nativeFailed && canShowNativeCreative\)/);
   assert.match(src, /NativeAdEventType\.IMPRESSION/);
 });
-test('prewarm IDs match live Home, Wall, Profile, and Connect first-view placements', () => {
+test('prewarm IDs match live Home, Wall and Profile; Connect banners have no native warmup', () => {
   const warm = read('src/components/BuklodDashboardAdWarmup.android.tsx');
   for (const [path, id] of [
     ['src/app/(tabs)/hub.tsx','new_home_first_view'],
     ['src/app/(tabs)/buklod.tsx','public_wall_entry'],
     ['src/app/(tabs)/me.tsx','profile_first_view'],
-    ['src/app/(tabs)/messages.tsx','connect_personal_first_view'],
   ]) { assert.ok(read(path).includes(id)); assert.ok(warm.includes(id)); }
+  assert.doesNotMatch(warm,/connect_(personal|community)_first_view/);
+  assert.match(read('src/app/(tabs)/messages.tsx'),/<BuklodAdMobBanner placement="messages" placementId=\{item.id\}/);
 });
 
 test('navigation and authentication redirects remain before any ad prewarm', () => {

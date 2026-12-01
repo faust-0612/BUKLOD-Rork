@@ -33,7 +33,10 @@ test('published doctrinal content is paged and details are server-validated',()=
  assert.match(detail,/p_reflection:/);
  assert.match(detail,/if \(lesson\.assessment\) \{/);
  assert.match(detail,/setEarnedPoints\(points\)/);
- assert.match(detail,/if \(!lesson\.assessment && !pendingSync/);
+ assert.match(detail,/completed \|\|\s*rewardBusy \|\|\s*pendingSync/);
+ assert.match(detail,/if \(lesson\.assessment\)[\s\S]*?if \(!online\)[\s\S]*?return;/);
+ assert.match(detail,/if \(!lesson\.assessment && \/network\|fetch\|offline/);
+ assert.match(detail,/complete_my_abc_growth_lesson_v2/);
  assert.ok(core.includes("seriesTitle?: string"));
  assert.ok(sql.includes("pg_advisory_xact_lock"));
  assert.ok(sql.includes("quiz_cooldown"));

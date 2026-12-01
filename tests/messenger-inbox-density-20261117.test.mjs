@@ -10,10 +10,11 @@ test('Connect search and Notes precede conversations without duplicate banners',
   assert.ok(s.indexOf('<ConnectInboxTabs') < s.indexOf('<ConnectSuggestedContacts'));
   assert.doesNotMatch(s, /<View style=\{styles\.hero\}>|style=\{styles\.priorityCard\}/);
   assert.match(s, /const currentThreads = tab === 'requests' \? requestThreads : regularThreads/);
-  assert.match(s, /:\s*currentThreads;/);
+  assert.match(s, /:\s*currentThreads,\[isSearching,currentThreads,query,tab,people,personal\]/);
   assert.match(s, /sortConnectInboxByActivity\(personal\)/);
-  assert.match(s, /BuklodFirstViewAd/);
-  assert.match(s, /BuklodNativeSponsoredCard/);
+  assert.match(s, /buildConnectInboxAdRows/);
+  assert.match(s, /<BuklodAdMobBanner placement="messages" placementId=\{item.id\} format="inline" maxHeight=\{50\} requireViewport showLabel/);
+  assert.doesNotMatch(s, /<BuklodFirstViewAd|<BuklodNativeSponsoredCard/);
   assert.match(s, /personalUnread=\{regularThreads\.reduce/);
 });
 

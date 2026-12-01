@@ -120,7 +120,7 @@ function nativeUnit(placement: BuklodAdPlacement) {
 const targets: Record<string, { placementId: string; placement: BuklodAdPlacement; route: string }[]> = {
   '/buklod': [
     { placementId: 'new_home_first_view', placement: 'home', route: '/hub' },
-    { placementId: 'connect_personal_first_view', placement: 'messages', route: '/messages' },
+    { placementId: 'profile_first_view', placement: 'profile', route: '/me' },
   ],
   '/hub': [
     { placementId: 'public_wall_entry', placement: 'community_entry', route: '/buklod' },
