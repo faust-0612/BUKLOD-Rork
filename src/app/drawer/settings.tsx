@@ -146,7 +146,7 @@ export default function SmartDrawerSettingsScreen() {
           settings,
         );
       setSettings(next);
-      setNotice('Drawer settings saved on this account.');
+      setNotice('Drawer reminder preferences saved on this device.');
     } catch (error) {
       setNotice(
         error instanceof Error

@@ -56,3 +56,16 @@ test('migration has a single transaction, paired trigger delimiter and exactly t
  assert.equal((sql.match(/name ~ '\^\[a-zA-Z0-9_-\]/g)||[]).length,3);
  assert.doesNotMatch(sql.slice(sql.indexOf('create policy smart_drawer_asset_read')), /^\);$/m);
 });
+
+test('browser capture uses account-bound ephemeral handoff and stable note IDs',()=>{
+ const capture=read('src/app/drawer/capture.tsx'),review=read('src/app/drawer/review.tsx'),quick=read('src/app/drawer/quick-note.tsx'),handoff=read('src/lib/smartDrawer/captureHandoff.ts');
+ assert.match(capture,/putDrawerCapture\(user.id,uri/);
+ assert.match(capture,/onCameraReady/);
+ assert.match(capture,/Import File Instead/);
+ assert.match(review,/getDrawerCapture\(user\?\.id/);
+ assert.match(review,/Platform.OS==='web'\?'':String/);
+ assert.match(handoff,/current\?\.owner===owner&&current.key===key/);
+ assert.match(handoff,/expires:Date.now\(\)\+15\*60\*1000/);
+ assert.match(quick,/id:draftId/);
+ assert.match(review,/id:draftId/);
+});
