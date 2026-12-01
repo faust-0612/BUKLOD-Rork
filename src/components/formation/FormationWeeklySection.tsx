@@ -1,4 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useAuth } from '@/providers/AuthProvider';
+import { useNetwork } from '@/providers/NetworkProvider';
+import { warmFormationTrackLessonsOffline } from '@/lib/buklodFaithOfflineWarmup';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
@@ -19,6 +22,13 @@ export default function FormationWeeklySection({
   delivery,
   trackTitle,
 }: Props) {
+  const { user } = useAuth();
+  const { online } = useNetwork();
+  useEffect(() => {
+    if (!online || !user?.id || !delivery?.delivery_assigned) return;
+    const ids = (delivery.lessons ?? []).filter(lesson => !lesson.learning_lesson_id && lesson.access_allowed && (lesson.calendar_released || lesson.approved)).map(lesson => lesson.track_lesson_id);
+    void warmFormationTrackLessonsOffline(user.id, ids).catch(() => undefined);
+  }, [online, user?.id, delivery]);
   const weekLessons = useMemo(
     () => (delivery?.lessons ?? []).filter((l) => l.in_current_week),
     [delivery?.lessons],
