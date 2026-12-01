@@ -34,7 +34,8 @@
     "play:internal": "bash scripts/submit-google-play-internal.sh",
     "season2:ota:gate": "node scripts/season2-premium-staging-ota-gate.mjs --release",
     "connect:brand:gate": "node scripts/connect-official-branding.cjs --check",
-    "connect:web:build": "node scripts/connect-official-branding.cjs --web"
+    "connect:web:build": "node scripts/connect-official-branding.cjs --web",
+    "eas-build-pre-install": "node scripts/connect-eas-cloud-preflight.cjs"
   },
   "jest": {
     "preset": "jest-expo",

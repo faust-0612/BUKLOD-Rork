@@ -294,7 +294,8 @@
         "CONNECT_EAS_PROJECT_ID": "fbc71093-6abb-43e6-9493-14b2c8117df8"
       },
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "image": "latest"
       }
     }
   },
