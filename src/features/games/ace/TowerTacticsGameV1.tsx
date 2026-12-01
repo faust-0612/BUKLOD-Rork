@@ -113,7 +113,7 @@ export function TowerTacticsGameV1({onFinish}:Props){
    <Text style={s.message}>{t('TURN','TURNO')} {run.turn} • {t('SPAWNED','LUMABAS')} {run.nextEnemy}/{enemiesTotal}
      {'  •  '}{t('LIVE ENEMIES','BUHAY NA KALABAN')} {run.enemies.length}</Text>
    <Pressable onPress={()=>setAuto(v=>!v)} style={s.primary}><Text style={s.primaryText}>{auto?t('STOP AUTO WAVE','IHINTO ANG AUTO WAVE'):t('START AUTO WAVE','SIMULAN ANG AUTO WAVE')}</Text></Pressable>
-   <Pressable disabled={auto} onPress={turn} style={s.minor}><Text style={s.primaryText}>{t('ADVANCE ONE TURN','ISANG TURNO PASULONG')}</Text></Pressable>
+   <Pressable disabled={auto} onPress={turn} style={s.minor}><Text style={s.minorText}>{t('ADVANCE ONE TURN','ISANG TURNO PASULONG')}</Text></Pressable>
    {!!message?<Text style={s.notice}>{message}</Text>:null}
   </>}
  </View>;
