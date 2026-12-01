@@ -23,7 +23,7 @@ import { loadFormationTrackLessonAccessBatch } from '@/lib/buklodFormationProgre
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import { getOfflineCache, setOfflineCache, removeOfflineCache } from '@/lib/offlineCache';
-import { warmFormationTrackLessonsOffline } from '@/lib/buklodFaithOfflineWarmup';
+import { isSameSignedInAccount } from '@/lib/buklodFaithOfflineWarmup';
 import { colors } from '@/lib/theme';
 import type {
   FormationCatalogLesson,
@@ -299,7 +299,7 @@ export default function FormationAdvancedStageCatalog({
       }
       try {
         const map = await loadFormationTrackLessonAccessBatch(ids);
-        if (cancelled) return;
+        if (cancelled || !await isSameSignedInAccount(accountId) || cancelled) return;
         apply(map);
         await setOfflineCache(cacheKey, [...map.entries()], { userId: accountId, ttlMs: 14 * 86400000 });
         if (cancelled) return;
@@ -308,9 +308,7 @@ export default function FormationAdvancedStageCatalog({
             await removeOfflineCache('lesson-reading-v1:' + lesson.track_lesson_id, accountId);
           }
         }
-        if (!cancelled) void warmFormationTrackLessonsOffline(accountId, candidates.filter(lesson =>
-          lesson.member_visible && !lesson.learning_lesson_id && map.get(lesson.track_lesson_id)?.allowed === true
-        ).map(lesson => lesson.track_lesson_id)).catch(() => undefined);
+        // The parent catalog owns prefetch; this component only refreshes access metadata.
       } catch {
         apply(savedMap);
       }
