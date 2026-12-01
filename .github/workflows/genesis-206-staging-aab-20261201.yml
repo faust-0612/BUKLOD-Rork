@@ -1,0 +1,95 @@
+name: Genesis 206 signed staging AAB
+on:
+  push:
+    branches: [dev/genesis-206-staging-aab-20261201]
+    paths: ['.github/workflows/genesis-206-staging-aab-20261201.yml']
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-staging-aab
+  cancel-in-progress: false
+jobs:
+  signed-staging-aab:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.event.head_commit.message, 'GENESIS_206_SIGNED_STAGING_AAB:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    env:
+      SIGNED_AAB: /tmp/buklod-genesis-206-staging.aab
+      GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8" -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=1 -Dorg.gradle.daemon=false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify exact staging source and signing access
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor d021131120b099134fcab4ba41590c6abb13669f HEAD
+          node --test tests/genesis-206-staging-aab-release-identity-20261201.test.cjs
+          test -n "$EXPO_TOKEN" || { echo 'EXPO_TOKEN unavailable on this runner'; exit 1; }
+          npx --yes eas-cli@27.9.0 whoami
+      - name: Prepare locked dependencies and exact Godot staging pack
+        run: |
+          set -euo pipefail
+          source scripts/genesis-206-modern-staging-env.sh
+          node scripts/genesis-import-verified-3d.mjs
+          node scripts/genesis-prepare-godot-ota-pack.mjs
+          git diff --exit-code
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/genesis-prepare-skia-binaries.mjs
+          node scripts/genesis-assert-native-autolinking.mjs
+          npm run release:gate
+          npm run genesis:theme:gate
+          npx tsc --noEmit
+          node <<'NODE'
+          const a=require('node:assert/strict'),fs=require('node:fs');
+          const app=require('./app.config.js')({config:{}});
+          a.equal(app.android.package,'org.mzbministry.buklod.staging');
+          a.equal(app.android.versionCode,18);
+          a.equal(app.runtimeVersion,'2.0.6-genesis-godot-ota');
+          const google=JSON.parse(fs.readFileSync('google-services.production.json','utf8'));
+          google.client=google.client.filter(x=>x.client_info?.android_client_info?.package_name===app.android.package);
+          a.equal(google.client.length,1);
+          fs.writeFileSync('google-services.staging.json',JSON.stringify(google));
+          NODE
+      - name: Compile signed staging AAB locally on runner
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          source scripts/genesis-206-modern-staging-env.sh
+          timeout --signal=TERM --kill-after=30s 85m npx --yes eas-cli@27.9.0 build --platform android --profile season2-genesis-206-staging-aab --local --non-interactive --output="$SIGNED_AAB"
+          test -s "$SIGNED_AAB"
+      - name: Verify Android bundle manifest, signer and Godot pack
+        run: |
+          set -euo pipefail
+          jarsigner -verify "$SIGNED_AAB"
+          actual="$(LC_ALL=C keytool -printcert -jarfile "$SIGNED_AAB" | awk '/SHA256:/{gsub(":","",$2); print tolower($2); exit}')"
+          test "$actual" = b2470c2dfa865dd670293ee283cbb55463faf486af4e33a514c3e843289e41a9
+          curl -fsSL --retry 2 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o /tmp/bundletool.jar
+          java -jar /tmp/bundletool.jar validate --bundle="$SIGNED_AAB"
+          java -jar /tmp/bundletool.jar dump manifest --bundle="$SIGNED_AAB" --module=base > /tmp/buklod-genesis-206-manifest.xml
+          grep -Fq 'package="org.mzbministry.buklod.staging"' /tmp/buklod-genesis-206-manifest.xml
+          grep -Eq 'versionCode="18"|versionCode="0x12"' /tmp/buklod-genesis-206-manifest.xml
+          cmp <(unzip -p "$SIGNED_AAB" base/assets/godot/empire-arena.zip) assets/season2/genesis/ota/empire-arena.zip
+          sha256sum "$SIGNED_AAB" > /tmp/buklod-genesis-206-staging.aab.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buklod-genesis-206-signed-staging-aab
+          path: |
+            /tmp/buklod-genesis-206-staging.aab
+            /tmp/buklod-genesis-206-staging.aab.sha256
+            /tmp/buklod-genesis-206-manifest.xml
+          if-no-files-found: error
+          retention-days: 7
