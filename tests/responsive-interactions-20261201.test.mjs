@@ -27,3 +27,16 @@ test('Navigation commits after release, with scope safety and cancellable ad pre
  assert.ok(ad.includes('isBuklodAdRouteSensitive(pathname)'));
  assert.ok(!read('src/components/BuklodReactionAction.tsx').match(/onPressIn=.*apply\(option.key/));
 });
+
+test('Scoped reactions and guarded reaction buttons use target-level settlement',()=>{
+ const scoped=read('src/components/BuklodExclusiveScopeCommunity.tsx');
+ for(const kind of ['post','comment']){
+  assert.ok(scoped.includes(kind+'ReactBusyRef.current.has(lockKey)'));
+  assert.ok(scoped.includes(kind+'ReactBusyRef.current.delete(lockKey)'));
+ }
+ assert.ok(scoped.includes('reactionContextRef.current!==reactionContext'));
+ const action=read('src/components/BuklodReactionAction.tsx');
+ assert.ok(action.includes('selection = onSelect(key)'));
+ assert.ok(action.includes('selection.then(release, release)'));
+ assert.ok(read('src/app/(tabs)/buklod.tsx').includes('onReact={key=>react(item.id, key as Reaction)}'));
+});

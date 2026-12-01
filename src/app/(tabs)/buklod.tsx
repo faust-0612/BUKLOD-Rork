@@ -4523,7 +4523,7 @@ const load=useCallback(async(options?:{
         showSummary={false}
         counts={counts}
         mine={photo.my_reaction}
-        onSelect={key=>{void reactToCommunityPhoto(photo,key as Reaction);}}
+        onSelect={key=>reactToCommunityPhoto(photo,key as Reaction)}
        />
        {total>0&&(
         <Pressable
@@ -6411,9 +6411,7 @@ const communityFeedRows =
        key
       )
      }
-     onReact={key=>{
-      void react(item.id, key as Reaction);
-     }}
+     onReact={key=>react(item.id, key as Reaction)}
      onOpenComments={() =>
       openComments(item)
      }
@@ -6823,10 +6821,7 @@ const communityFeedRows =
         }
         onReact={key=>{
          if(activePost.my_reaction!==key)showVideoViewerFlyingReaction(String(activePost.id),key);
-         void react(
-          activePost.id,
-          key as Reaction
-         );
+         return react(activePost.id,key as Reaction);
         }}
         onOpenComments={()=>
          openComments(
@@ -7188,10 +7183,7 @@ const communityFeedRows =
         ]);
        }}
        onReact={(c,key)=>
-        void reactToComment(
-         c,
-         key as Reaction
-        )
+        reactToComment(c,key as Reaction)
        }
        onReactionSummaryPress={(c,key)=>
         openCommentReactionDetails(
