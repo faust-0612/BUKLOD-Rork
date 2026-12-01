@@ -1,3 +1,4 @@
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View,
@@ -13,7 +14,7 @@ import { shareCsv } from '@/lib/reports/export';
 
 import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 const GENESIS_REPORT=isGenesisPreviewBuild();
-const GREEN = GENESIS_REPORT ? '#65D8CC' : '#17653A';
+
 const PAGE_SIZE = 40;
 type Props = { scopeId: string; scopeName: string };
 
@@ -25,6 +26,7 @@ function prettyDate(date: string): string {
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
+  const {styles}=useReportStyles();
   return <View style={styles.metric}>
     <Text style={styles.metricValue}>{value}</Text>
     <Text style={styles.metricLabel}>{label}</Text>
@@ -32,6 +34,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 function MemberRow({ member, expected, start, through, scheduled, duplicateName }: { member: FaithPeriodMember; expected: number; start: string; through: string; scheduled: boolean; duplicateName: boolean }) {
+  const {styles,GREEN}=useReportStyles();
   const [expanded, setExpanded] = useState(false);
   const dates = useMemo(() => {
     if (!scheduled || !member.devotion_dates) return [];
@@ -76,6 +79,7 @@ function MemberRow({ member, expected, start, through, scheduled, duplicateName 
 }
 
 export default function BuklodFaithPeriodReport({ scopeId, scopeName }: Props) {
+  const {styles,GREEN,light}=useReportStyles();
   const [period, setPeriod] = useState<FaithPeriod>('week');
   const [anchor, setAnchor] = useState(todayInManila);
   const [report, setReport] = useState<FaithPeriodResult | null>(null);
@@ -215,7 +219,7 @@ export default function BuklodFaithPeriodReport({ scopeId, scopeName }: Props) {
         Reading and Devotion rates use {activeReport.expected_days} elapsed days × {totals.active_members} members. {activeReport.devotion_date_basis === 'scheduled' ? 'Devotion uses scheduled publication dates, including late approved completions.' : 'Legacy devotion activity-day calculation; scheduled coverage is unavailable.'} Reading and devotion reflect canonical member activities across active scopes. ABAKA, KL and personal Bible count member accomplishments during membership; mentoring counts approved shared-scope sessions. Mentor and mentee totals are separate, not additive. Unavailable sources are not counted as zero.
       </Text>
       <Text style={styles.sectionTitle}>INDIVIDUAL MEMBER REPORT</Text>
-      <TextInput style={styles.search} placeholder="Search name or account reference" placeholderTextColor={GENESIS_REPORT ? "#B6C6E1" : "#738679"}
+      <TextInput style={styles.search} placeholder="Search name or account reference" placeholderTextColor={GENESIS_REPORT ? (light?"#516179":"#B6C6E1") : "#738679"}
         value={search} onChangeText={(value) => { setSearch(value); setVisibleCount(PAGE_SIZE); }}
         autoCapitalize="none" accessibilityLabel="Search report member by name" />
       <Text style={styles.count}>{filtered.length} of {activeReport.members.length} member(s)</Text>
@@ -231,52 +235,59 @@ export default function BuklodFaithPeriodReport({ scopeId, scopeName }: Props) {
   </View>;
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: GENESIS_REPORT ? 'rgba(16,30,60,.86)' : '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: (GENESIS_REPORT ? 'rgba(243,211,153,.34)' : '#DDE9E2'), padding: 14, gap: 12, marginBottom: 14 },
+function useReportStyles(){
+ const {paletteId}=useBuklodTheme();
+ const light=GENESIS_REPORT&&paletteId==='cloudWhite';
+ const GREEN=GENESIS_REPORT?(light?'#16665F':'#65D8CC'):'#17653A';
+ const styles=useMemo(()=>createStyles(light,GREEN),[light,GREEN]);
+ return {styles,GREEN,light};
+}
+const createStyles=(light:boolean,GREEN:string)=>StyleSheet.create({
+  card: { backgroundColor: GENESIS_REPORT ? (light?'rgba(255,254,250,.86)':'rgba(16,30,60,.86)') : '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: (GENESIS_REPORT ? (light?'rgba(117,141,165,.65)':'rgba(243,211,153,.34)') : '#DDE9E2'), padding: 14, gap: 12, marginBottom: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headCopy: { flex: 1 },
-  title: { color: (GENESIS_REPORT ? '#F8FAFF' : '#184735'), fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
-  subtitle: { color: (GENESIS_REPORT ? '#C7D5EE' : '#577263'), fontSize: 11, marginTop: 3 },
-  export: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: (GENESIS_REPORT ? '#203851' : '#F3FAF5'), borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, borderWidth: 1, borderColor: (GENESIS_REPORT ? '#42577D' : '#DCE8DF') },
+  title: { color: (GENESIS_REPORT ? (light?'#152740':'#F8FAFF') : '#184735'), fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
+  subtitle: { color: (GENESIS_REPORT ? (light?'#516179':'#C7D5EE') : '#577263'), fontSize: 11, marginTop: 3 },
+  export: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: (GENESIS_REPORT ? (light?'#DCEFEA':'#203851') : '#F3FAF5'), borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, borderWidth: 1, borderColor: (GENESIS_REPORT ? (light?'#ABBBC9':'#42577D') : '#DCE8DF') },
   exportText: { color: GREEN, fontWeight: '800', fontSize: 11 },
   disabled: { opacity: 0.3 },
-  switch: { flexDirection: 'row', padding: 3, borderRadius: 12, backgroundColor: (GENESIS_REPORT ? '#172848' : '#EFF5F1'), gap: 4 },
+  switch: { flexDirection: 'row', padding: 3, borderRadius: 12, backgroundColor: (GENESIS_REPORT ? (light?'#E8EDF2':'#172848') : '#EFF5F1'), gap: 4 },
   switchButton: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 10 },
   selected: { backgroundColor: GREEN },
-  switchLabel: { fontSize: 13, fontWeight: '800', color: (GENESIS_REPORT ? '#D3E1FA' : '#486659') },
-  selectedLabel: { color: GENESIS_REPORT ? '#061529' : '#FFFFFF' },
+  switchLabel: { fontSize: 13, fontWeight: '800', color: (GENESIS_REPORT ? (light?'#354862':'#D3E1FA') : '#486659') },
+  selectedLabel: { color: GENESIS_REPORT ? (light?'#FFFFFF':'#061529') : '#FFFFFF' },
   range: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  arrow: { width: 36, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: (GENESIS_REPORT ? '#42577D' : '#DCE8DF') },
+  arrow: { width: 36, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: (GENESIS_REPORT ? (light?'#ABBBC9':'#42577D') : '#DCE8DF') },
   rangeText: { flex: 1, alignItems: 'center' },
-  rangeTitle: { fontSize: 12, fontWeight: '900', color: (GENESIS_REPORT ? '#F8FAFF' : '#294A3B'), textAlign: 'center' },
-  rangeSub: { fontSize: 10, color: (GENESIS_REPORT ? '#B6C6E1' : '#687B70'), marginTop: 3, textAlign: 'center' },
+  rangeTitle: { fontSize: 12, fontWeight: '900', color: (GENESIS_REPORT ? (light?'#152740':'#F8FAFF') : '#294A3B'), textAlign: 'center' },
+  rangeSub: { fontSize: 10, color: (GENESIS_REPORT ? (light?'#516179':'#B6C6E1') : '#687B70'), marginTop: 3, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  metric: { width: '48%', flexGrow: 1, backgroundColor: (GENESIS_REPORT ? 'rgba(24,42,75,.88)' : '#F4F8F5'), borderRadius: 12, padding: 11, minHeight: 76 },
+  metric: { width: '48%', flexGrow: 1, backgroundColor: (GENESIS_REPORT ? (light?'rgba(227,237,244,.88)':'rgba(24,42,75,.88)') : '#F4F8F5'), borderRadius: 12, padding: 11, minHeight: 76 },
   metricValue: { color: GREEN, fontSize: 19, fontWeight: '900' },
-  metricLabel: { color: (GENESIS_REPORT ? '#D3E1FA' : '#556B60'), fontSize: 10, marginTop: 4, fontWeight: '700' },
-  context: { fontSize: 11, color: (GENESIS_REPORT ? '#C7D5EE' : '#657A6D'), lineHeight: 16 },
-  sectionTitle: { fontSize: 12, color: (GENESIS_REPORT ? '#F3D399' : '#174A34'), fontWeight: '900', marginTop: 5 },
-  search: { backgroundColor: (GENESIS_REPORT ? '#182749' : '#FAFCFA'), borderColor: (GENESIS_REPORT ? '#42577D' : '#DDE7E0'), borderWidth: 1, minHeight: 44, borderRadius: 11, paddingHorizontal: 12, fontSize: 13, color: GENESIS_REPORT ? '#F8FAFF' : '#1C3D2F' },
-  count: { fontSize: 11, color: (GENESIS_REPORT ? '#D3E1FA' : '#51665B'), fontWeight: '700' },
-  member: { borderColor: (GENESIS_REPORT ? '#42577D' : '#E0E9E3'), borderWidth: 1, borderRadius: 13, padding: 11, gap: 8 },
+  metricLabel: { color: (GENESIS_REPORT ? (light?'#354862':'#D3E1FA') : '#556B60'), fontSize: 10, marginTop: 4, fontWeight: '700' },
+  context: { fontSize: 11, color: (GENESIS_REPORT ? (light?'#516179':'#C7D5EE') : '#657A6D'), lineHeight: 16 },
+  sectionTitle: { fontSize: 12, color: (GENESIS_REPORT ? (light?'#76501A':'#F3D399') : '#174A34'), fontWeight: '900', marginTop: 5 },
+  search: { backgroundColor: (GENESIS_REPORT ? (light?'#E9EEF3':'#182749') : '#FAFCFA'), borderColor: (GENESIS_REPORT ? (light?'#ABBBC9':'#42577D') : '#DDE7E0'), borderWidth: 1, minHeight: 44, borderRadius: 11, paddingHorizontal: 12, fontSize: 13, color: GENESIS_REPORT ? (light?'#152740':'#F8FAFF') : '#1C3D2F' },
+  count: { fontSize: 11, color: (GENESIS_REPORT ? (light?'#354862':'#D3E1FA') : '#51665B'), fontWeight: '700' },
+  member: { borderColor: (GENESIS_REPORT ? (light?'#ABBBC9':'#42577D') : '#E0E9E3'), borderWidth: 1, borderRadius: 13, padding: 11, gap: 8 },
   memberHead: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: (GENESIS_REPORT ? '#203851' : '#E5F4EB'), justifyContent: 'center', alignItems: 'center' },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: (GENESIS_REPORT ? (light?'#DCEFEA':'#203851') : '#E5F4EB'), justifyContent: 'center', alignItems: 'center' },
   initial: { color: GREEN, fontSize: 14, fontWeight: '900' },
   memberTitle: { flex: 1 },
-  memberName: { color: (GENESIS_REPORT ? '#F8FAFF' : '#1C3D2F'), fontSize: 13, fontWeight: '800' },
-  memberSubtitle: { color: (GENESIS_REPORT ? '#C7D5EE' : '#60786B'), fontSize: 10, marginTop: 3 },
+  memberName: { color: (GENESIS_REPORT ? (light?'#152740':'#F8FAFF') : '#1C3D2F'), fontSize: 13, fontWeight: '800' },
+  memberSubtitle: { color: (GENESIS_REPORT ? (light?'#516179':'#C7D5EE') : '#60786B'), fontSize: 10, marginTop: 3 },
   memberMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  memberRate: { fontSize: 10, fontWeight: '800', backgroundColor: (GENESIS_REPORT ? '#203851' : '#F2F8F4'), paddingVertical: 5, paddingHorizontal: 8, borderRadius: 7, color: GREEN },
-  details: { borderTopWidth: 1, borderColor: (GENESIS_REPORT ? '#42577D' : '#E3EBE6'), paddingTop: 9, gap: 7 },
-  detail: { fontSize: 11, lineHeight: 17, color: (GENESIS_REPORT ? '#E0EAFF' : '#394F43') },
+  memberRate: { fontSize: 10, fontWeight: '800', backgroundColor: (GENESIS_REPORT ? (light?'#DCEFEA':'#203851') : '#F2F8F4'), paddingVertical: 5, paddingHorizontal: 8, borderRadius: 7, color: GREEN },
+  details: { borderTopWidth: 1, borderColor: (GENESIS_REPORT ? (light?'#ABBBC9':'#42577D') : '#E3EBE6'), paddingTop: 9, gap: 7 },
+  detail: { fontSize: 11, lineHeight: 17, color: (GENESIS_REPORT ? (light?'#354862':'#E0EAFF') : '#394F43') },
   stage: { fontSize: 11, color: GREEN, paddingLeft: 10 },
-  explain: { fontSize: 10, color: (GENESIS_REPORT ? '#B6C6E1' : '#697D71'), marginTop: 4, fontStyle: 'italic' },
-  more: { alignItems: 'center', padding: 12, borderRadius: 10, backgroundColor: (GENESIS_REPORT ? '#203851' : '#F3F8F5') },
+  explain: { fontSize: 10, color: (GENESIS_REPORT ? (light?'#516179':'#B6C6E1') : '#697D71'), marginTop: 4, fontStyle: 'italic' },
+  more: { alignItems: 'center', padding: 12, borderRadius: 10, backgroundColor: (GENESIS_REPORT ? (light?'#DCEFEA':'#203851') : '#F3F8F5') },
   moreLabel: { color: GREEN, fontSize: 12, fontWeight: '900' },
   center: { alignItems: 'center', gap: 8, paddingVertical: 22 },
-  helper: { textAlign: 'center', color: (GENESIS_REPORT ? '#C7D5EE' : '#647769'), fontSize: 12 },
-  errorBox: { borderRadius: 10, backgroundColor: (GENESIS_REPORT ? '#492B37' : '#FFF6F3'), padding: 12, gap: 9 },
-  errorText: { color: (GENESIS_REPORT ? '#FFD0C6' : '#9E3528'), fontSize: 11 },
+  helper: { textAlign: 'center', color: (GENESIS_REPORT ? (light?'#516179':'#C7D5EE') : '#647769'), fontSize: 12 },
+  errorBox: { borderRadius: 10, backgroundColor: (GENESIS_REPORT ? (light?'#FFEBEB':'#492B37') : '#FFF6F3'), padding: 12, gap: 9 },
+  errorText: { color: (GENESIS_REPORT ? (light?'#A32D40':'#FFD0C6') : '#9E3528'), fontSize: 11 },
   retryText: { color: GREEN, fontWeight: '900', fontSize: 12 },
-  footer: { color: (GENESIS_REPORT ? '#C7D5EE' : '#6A7E71'), fontSize: 10, lineHeight: 16 },
+  footer: { color: (GENESIS_REPORT ? (light?'#516179':'#C7D5EE') : '#6A7E71'), fontSize: 10, lineHeight: 16 },
 });

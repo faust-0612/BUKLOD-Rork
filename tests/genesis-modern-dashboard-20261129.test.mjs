@@ -35,7 +35,7 @@ test('PTT entry separates monitoring from activity; protected core and media mix
  assert.match(read('src/components/BuklodPremiumMusicDeck.tsx'),/interruptionMode: 'mixWithOthers'/);
 });
 test('targeted dashboard surfaces keep readable Genesis colors and navigation anchors',()=>{
- assert.match(read('src/components/BuklodFaithPeriodReport.tsx'),/GENESIS_REPORT \? 'rgba\(16,30,60,.86\)'/);
+ assert.match(read('src/components/BuklodFaithPeriodReport.tsx'),/GENESIS_REPORT \? \(light\?'rgba\(255,254,250,.86\)'\:'rgba\(16,30,60,.86\)'\)/);
  assert.match(read('src/components/BuklodProfileGlassCard.tsx'),/withAlpha\(theme.cardSurface, 0.82\)/);
  assert.match(read('src/components/BuklodClusterHomeCommandCenterImpl.tsx'),/rgba\(12,27,55,.80\)/);
  assert.match(read('src/app/\(tabs\)/hub.tsx'),/hub_mid_native/);
@@ -43,3 +43,14 @@ test('targeted dashboard surfaces keep readable Genesis colors and navigation an
 });
 
 test('cluster cards swipe without removing the legacy widget grid or admin visibility',()=>{const c=read('src/components/BuklodClusterHomeCommandCenterImpl.tsx');assert.match(c,/horizontal nestedScrollEnabled/);assert.match(c,/k!=='insights'\|\|isAdmin/);assert.match(c,/s\.featureGrid/);});
+
+test('detailed faith and cluster views follow First Light without removing the original night artwork',()=>{
+ const cluster=read('src/components/BuklodClusterHomeCommandCenterImpl.tsx');
+ const faith=read('src/components/BuklodFaithPeriodReport.tsx');
+ assert.match(cluster,/const light=GENESIS_CLUSTER&&paletteId==='cloudWhite'/);
+ assert.match(cluster,/<GenesisFirstLightScene hero\/>/);
+ assert.match(cluster,/GENESIS_GALAXY_IMAGES.earth/);
+ assert.match(cluster,/const s=useMemo\(\(\)=>createStyles\(light\),\[light\]\)/);
+ assert.match(faith,/const light=GENESIS_REPORT&&paletteId==='cloudWhite'/);
+ assert.match(faith,/const styles=useMemo\(\(\)=>createStyles\(light,GREEN\)/);
+});
