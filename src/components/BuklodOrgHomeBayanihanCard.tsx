@@ -1,9 +1,11 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 export default function BuklodOrgHomeBayanihanCard() {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   return (
     <View style={styles.card}>
       <Text style={styles.eyebrow}>BUKLOD BAYANIHAN</Text>
@@ -23,7 +25,7 @@ export default function BuklodOrgHomeBayanihanCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,

@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 /* BUKLOD_V28_R3_FAITH_MONITORING_DOOR: scoped data loads only after opening. */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +8,8 @@ import type { BuklodScope } from '@/lib/buklodScope';
 import { scopeRouteParams } from '@/lib/buklodScopeManage';
 
 export default function BuklodScopeFaithMonitoringDoor({ scope }: { scope: BuklodScope }) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   if (!scope.show_faith_content) return null;
   return (
     <Pressable
@@ -30,7 +32,7 @@ export default function BuklodScopeFaithMonitoringDoor({ scope }: { scope: Buklo
     </Pressable>
   );
 }
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: { width: '100%', minHeight: 92, padding: 13, borderRadius: 16, borderWidth: 1,
     borderColor: gc('#DBE9F8', 'border'), backgroundColor: gc('#FFFFFF', 'card'), flexDirection: 'row',
     alignItems: 'center', gap: 10 },

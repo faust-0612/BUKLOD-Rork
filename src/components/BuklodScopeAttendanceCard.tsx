@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -36,6 +36,8 @@ export default function BuklodScopeAttendanceCard({
   scopeId: scopeIdProp,
   scopeType: scopeTypeProp,
 }: Props = {}) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   const { activeScope, selectScope } = useBuklodScope();
   const scopeId =
     String(scopeIdProp ?? activeScope?.scope_id ?? '').trim();
@@ -256,7 +258,7 @@ export default function BuklodScopeAttendanceCard({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   wrap: {
     marginTop: 10,
     marginBottom: 4,

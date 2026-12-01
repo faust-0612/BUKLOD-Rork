@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import {scopeJoinRequestTarget} from '@/lib/buklodScopeActionRoute';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import React, { useCallback, useMemo } from 'react';
@@ -87,6 +87,8 @@ function StatCard({
   label: string;
   value: number;
 }) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   return (
     <View style={styles.statCard}>
       <Text style={styles.statValue}>{value}</Text>
@@ -104,6 +106,8 @@ export default function BuklodScopeHomeDashboard({
   onOpenCommunity,
   onOpenConnect,
 }: Props) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   const { isExactScopeAdmin, isSystemAdmin } = useBuklodAccess();
   const isFocused = useScreenFocused();
 
@@ -381,6 +385,8 @@ function QuickLink({
   label: string;
   onPress?: () => void;
 }) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   const tones: Record<string, {background: string; foreground: string}> = {
     Attendance: {background:'#E6F2FF',foreground:'#0874DE'},
     Manage: {background:'#E6F8EF',foreground:'#15995C'},
@@ -409,7 +415,7 @@ function QuickLink({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   // Paired panels wrap below 350dp; nothing can overflow the phone viewport.
   /* BUKLOD_V28_R3_PHONE_SINGLE_COLUMN: prevents 166px child width from vertically breaking text. */
   homePair: { flexDirection: 'column', alignItems: 'stretch', gap: 9, width: '100%' },
@@ -435,24 +441,24 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   heroType: {
-    color: GENESIS_ORG ? '#F0D49B' : colors.muted,
+    color: gc(colors.muted,'gold'),
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   heroTitle: {
-    color: GENESIS_ORG ? '#F8FAFF' : '#173B2F',
+    color: gc('#173B2F','ink'),
     fontSize: 24,
     fontWeight: '900',
   },
   heroText: {
-    color: GENESIS_ORG ? '#D4E3F4' : '#5F6F67',
+    color: gc('#5F6F67','muted'),
     fontSize: 12,
   },
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: GENESIS_ORG ? 'rgba(240,212,155,.62)' : '#E1EBF7',
+    borderColor: gc('#E1EBF7','border'),
     backgroundColor: gc('#FFFFFF','card'),
     padding: 11,
     gap: 9,

@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -22,6 +22,8 @@ const money = (v:number | null | undefined) => typeof v === 'number' && Number.i
   ? formatMinorPhp(v) : 'Unavailable';
 
 export default function BuklodScopeFundCard({scopeId,scopeName}:Props) {
+  const gc=useGenesisHomeColor();
+  const s=React.useMemo(()=>createStyles(gc),[gc]);
   const [fund,setFund]=useState<Fund | null>(null);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
@@ -97,7 +99,7 @@ export default function BuklodScopeFundCard({scopeId,scopeName}:Props) {
     <Text style={s.note}>Local GCash receipts are held by this Cluster/Organization, not by BUKLOD. Reporting never credits the BUKLOD-funded available balance or personal cash.</Text>
   </View>;
 }
-const s=StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card:{borderRadius:17,backgroundColor:gc('#FFFFFF', 'card'),borderColor:gc('#D2E4D9', 'border'),borderWidth:1,padding:14,gap:12},
   top:{flexDirection:'row',alignItems:'center',gap:10},
   title:{fontSize:16,fontWeight:'900',color:gc('#174832', 'ink')},

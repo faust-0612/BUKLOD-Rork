@@ -1,4 +1,4 @@
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React from 'react';
 import {
   Pressable,
@@ -21,6 +21,8 @@ type Props = {
 export default function BuklodScopeBuklodLessonPanel({
   scope,
 }: Props) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   // R3: this is a doorway, not a dashboard data dependency.
   // The destination performs the real stage/access check after the user opens it.
 
@@ -73,7 +75,7 @@ export default function BuklodScopeBuklodLessonPanel({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,

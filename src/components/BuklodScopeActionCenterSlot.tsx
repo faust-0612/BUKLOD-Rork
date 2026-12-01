@@ -1,5 +1,5 @@
 import React from 'react';
-import {genesisHomeColor as gc} from '@/features/season2/genesis/genesisHomeSurface';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '@/lib/theme';
@@ -27,6 +27,8 @@ export default function BuklodScopeActionCenterSlot({
   items,
   emptyLabel,
 }: Props) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   if (!items.length) {
     if (!emptyLabel) return null;
 
@@ -73,7 +75,7 @@ export default function BuklodScopeActionCenterSlot({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
