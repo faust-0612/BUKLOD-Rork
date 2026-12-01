@@ -3,7 +3,7 @@ begin;
 create table public.buklod_my_journey (
  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
  id uuid not null default gen_random_uuid(),
- kind text not null check (kind in ('journal','reflection','prayer','goal','milestone','bible','kl','teaching')),
+ kind text not null check (kind in ('journal','reflection','prayer','goal','milestone','bible','kl','teaching','attendance')),
  title text not null check (char_length(title) between 1 and 240),
  body text not null check (octet_length(body)<=1048576),
  occurred_at timestamptz not null default now(),
@@ -34,18 +34,24 @@ begin
  from public.daily_bible_submissions where user_id=me and submitted_at is not null
  on conflict(user_id,source_key) do nothing;
  insert into public.buklod_my_journey(user_id,kind,title,body,occurred_at,source_key)
- select me,'reflection','Submitted reflection',coalesce(reflection_text,''),coalesce(created_at,now()),'reflection:'||id::text
+ select me,'reflection','Submitted reflection',concat_ws(E'\n\n',nullif(reflection_text,''),nullif(application_text,'')),coalesce(created_at,now()),'reflection:'||id::text
  from public.reflections where user_id=me
  on conflict(user_id,source_key) do nothing;
+ -- KL source tables are not granted to authenticated; use a separately reviewed adapter later.
  insert into public.buklod_my_journey(user_id,kind,title,body,occurred_at,source_key)
- select me,'kl','KL quiz submitted','Recorded submission milestone.',submitted_at,'kl_quiz:'||id::text
- from public.kl_quiz_attempts where user_id=me and submitted_at is not null
- on conflict(user_id,source_key) do nothing;
- insert into public.buklod_my_journey(user_id,kind,title,body,occurred_at,source_key)
- select me,'bible','Bible reading completed','Chapter '||chapter_no::text,completed_at,'bible_read:'||id::text
+ select me,'bible','Bible reading completed',concat('Book ',book_no,', chapter ',chapter_no,' · ',translation_code),completed_at,'bible_read:'||id::text
  from public.bible_reading_sessions where user_id=me and completed_at is not null
  on conflict(user_id,source_key) do nothing;
-end $$;
+ insert into public.buklod_my_journey(user_id,kind,title,body,occurred_at,source_key)
+ select me,'teaching','Teaching session',concat_ws(E'\n\n',mentor_notes,'Status at capture: '||status),
+ coalesce(session_date::timestamp at time zone 'Asia/Manila',created_at,now()),'teaching:'||id::text
+ from public.mentor_teaching_sessions where mentor_id=me
+ on conflict(user_id,source_key) do nothing;
+ insert into public.buklod_my_journey(user_id,kind,title,body,occurred_at,source_key)
+ select me,'attendance','Attendance record',concat('Status at capture: ',status),coalesce(checked_in_at,created_at,now()),'attendance:'||id::text
+ from public.attendance_records where user_id=me
+ on conflict(user_id,source_key) do nothing;
+end $;
 revoke all on function public.buklod_my_journey_capture() from public,anon,authenticated;
 grant execute on function public.buklod_my_journey_capture() to authenticated;
 commit;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import ts from 'typescript';
 const raw=fs.readFileSync('src/lib/myJourney/model.ts','utf8');
 const js=ts.transpileModule(raw,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {suggestions,diaryText}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {suggestions,diaryText,diaryHtml}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const entry=(id,kind,occurred_at,title,body)=>({id,kind,occurred_at,title,body,source_key:null});
 test('diary chronological with unchanged text and no input mutation',()=>{
  const a=entry('2','goal','2026-12-02T00:00:00Z','Goal','line 1\nline 2'),b=entry('1','journal','2025-01-01T00:00:00Z','Memory','original');
@@ -19,4 +19,11 @@ test('prompts ground goal in the entry and do not infer noncompliance',()=>{
 test('Profile access and account-keyed route',()=>{
  assert.match(fs.readFileSync('src/app/(tabs)/me.tsx','utf8'),/router\.push\('\/profile\/my-journey'/);
  assert.match(fs.readFileSync('src/app/profile/my-journey.tsx','utf8'),/<Journal key=\{user.id\}/);
+});
+
+test('printable diary escapes active markup and keeps historical order',()=>{
+ const rows=[entry('2','journal','2026-12-01','Later','<script>alert(1)</script>'),entry('1','journal','2025-01-01','Earlier','A & B')];
+ const html=diaryHtml(rows);
+ assert.ok(html.indexOf('Earlier')<html.indexOf('Later'));
+ assert.ok(html.includes('&lt;script&gt;'));assert.ok(html.includes('A &amp; B'));assert.ok(!html.includes('<script>'));
 });

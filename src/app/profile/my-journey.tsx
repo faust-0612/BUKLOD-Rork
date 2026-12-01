@@ -24,7 +24,7 @@ function Journal({userId}:{userId:string}){
  const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[more,setMore]=useState(false);
  const [pendingDelete,setPendingDelete]=useState<string|null>(null);
  const [draftId,setDraftId]=useState(()=>Crypto.randomUUID());
- const lock=useRef(false),generation=useRef(0); const captureStarted=useRef(false);
+ const lock=useRef(false),generation=useRef(0); const [syncing,setSyncing]=useState(true);
  const query=useCallback(()=>{
    let q=(supabase as any).from('buklod_my_journey').select(projection).eq('user_id',userId);
    if(filter!=='all')q=q.eq('kind',filter);
@@ -50,11 +50,16 @@ function Journal({userId}:{userId:string}){
    try{await fn();}catch(e){setNotice(message(e));}finally{lock.current=false;setBusy(false);}
  };
  const capture=async()=>{const {error}=await (supabase as any).rpc('buklod_my_journey_capture');if(error)throw error;};
- useEffect(()=>{if(captureStarted.current)return;captureStarted.current=true;let active=true;void capture().then(()=>{if(active)void load();}).catch(()=>{if(active)setNotice('Some activity history could not be imported. Your existing diary is unaffected. Use Sync activity history to retry.');});return()=>{active=false;};},[userId,load]);
+ useEffect(()=>{let active=true;setSyncing(true);void capture().catch(()=>{if(active)setNotice('Activity history could not be imported. Your existing diary is unaffected. Use Sync activity history to retry.');}).finally(()=>{if(active)setSyncing(false);});return()=>{active=false;};},[userId]);
+ useEffect(()=>{if(!syncing)void load();},[syncing,load]);
  const save=()=>void run(async()=>{
    if(!title.trim()||!body.trim())return;
-   const {error}=await (supabase as any).from('buklod_my_journey').upsert({user_id:userId,id:draftId,kind,title:title.trim(),body:body.trim()},{onConflict:'user_id,id',ignoreDuplicates:true});
+   const draft={user_id:userId,id:draftId,kind,title:title.trim(),body:body.trim()};
+   const {error}=await (supabase as any).from('buklod_my_journey').upsert(draft,{onConflict:'user_id,id',ignoreDuplicates:true});
    if(error)throw error;
+   const saved=await (supabase as any).from('buklod_my_journey').select('kind,title,body').eq('user_id',userId).eq('id',draftId).single();
+   if(saved.error)throw saved.error;
+   if(saved.data.kind!==kind||saved.data.title!==draft.title||saved.data.body!==draft.body){setDraftId(Crypto.randomUUID());throw new Error('An earlier version was already saved. Your current draft is intact; save again as a new entry.');}
    setTitle('');setBody('');setDraftId(Crypto.randomUUID());await load();setNotice('Saved to your online notebook.');
  });
  const remove=(id:string)=>void run(async()=>{
@@ -65,7 +70,7 @@ function Journal({userId}:{userId:string}){
    const token=generation.current;const data=await page(rows[rows.length-1]);if(token!==generation.current)return;
    setRows(old=>[...old,...data.filter(r=>!old.some(x=>x.id===r.id))]);setMore(data.length===PAGE);
  });
- const download=(format:'txt'|'json')=>void run(async()=>{
+ const download=(format:'txt'|'json'|'html')=>void run(async()=>{
    const all:JourneyEntry[]=[];let cursor:JourneyEntry|undefined;
    for(;;){const chunk=await page(cursor,250);all.push(...chunk);if(chunk.length<250)break;cursor=chunk[chunk.length-1];}
    await exportJourney(userId,all,format);setNotice('Export prepared for the selected filters.');
@@ -82,10 +87,10 @@ function Journal({userId}:{userId:string}){
    {suggestions(rows).map(s=><Text key={s} style={shared.body}>• {s}</Text>)}</Card>
    <Card><Text style={shared.h2}>Timeline & compilation</Text>
    <TextInput accessibilityLabel="Filter by year" value={year} onChangeText={setYear} maxLength={4} editable={!busy} keyboardType="number-pad" placeholder="Year (blank = lifetime)" style={[input,shared.body]}/>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{['all',...manualKinds,'bible','kl'].map(k=><Action key={k} label={(k===filter?'✓ ':'')+k} disabled={busy} onPress={()=>setFilter(k)}/>)}</View>
-   <Action label="Sync activity history" disabled={busy} onPress={()=>void run(async()=>{await capture();await load();})}/>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{['all',...manualKinds,'bible','teaching','attendance'].map(k=><Action key={k} label={(k===filter?'✓ ':'')+k} disabled={busy} onPress={()=>setFilter(k)}/>)}</View>
+   <Action label={syncing?'Syncing activity history…':'Sync activity history'} disabled={busy||syncing} onPress={()=>void run(async()=>{await capture();await load();})}/>
    <Text style={shared.muted}>Exports include every matching saved entry, not only the visible page. Files are private; share only intentionally.</Text>
-   <Action label="Export diary (TXT)" disabled={busy} onPress={()=>download('txt')}/><Action label="Export full data (JSON)" disabled={busy} onPress={()=>download('json')}/>
+   <Action label="Export diary (TXT)" disabled={busy||syncing} onPress={()=>download('txt')}/><Action label="Export printable diary (HTML)" disabled={busy||syncing} onPress={()=>download('html')}/><Action label="Export full data (JSON)" disabled={busy||syncing} onPress={()=>download('json')}/>
    </Card>
    {busy?<ActivityIndicator/>:null}{!!notice?<Text accessibilityLiveRegion="polite" style={shared.body}>{notice}</Text>:null}
    {rows.map(r=><Card key={r.id}><Text style={shared.h2}>{r.title}</Text><Text style={shared.muted}>{new Date(r.occurred_at).toLocaleString()} · {r.kind}{r.source_key?' · imported':''}</Text><Text selectable style={shared.body}>{r.body}</Text>
