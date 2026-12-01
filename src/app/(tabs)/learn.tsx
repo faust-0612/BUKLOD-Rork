@@ -17,6 +17,7 @@ import { ReadableFaithCard as Card, ReadableFaithSectionTitle as SectionTitle } 
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { isSameSignedInAccount, warmFormationTrackLessonsOffline, warmFormationLinkedLessonsOffline } from '@/lib/buklodFaithOfflineWarmup';
 import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import { colors } from '@/lib/theme';
 import { useFormationJourney } from '@/hooks/useFormationJourney';
@@ -401,7 +402,7 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
       );
     }
 
-    if (stageError || trackError || enrollmentError) return;
+    if (stageError || trackError || enrollmentError || !await isSameSignedInAccount(user.id)) return;
     const snapshot = { stages: (stageData ?? []) as StageProgress[], tracks: trackData ?? [], enrollments: enrollmentData ?? [] };
     setStages(snapshot.stages);
     setTracks(snapshot.tracks);
@@ -429,9 +430,15 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
         loadFormationStageCatalog(107),
       ]);
 
+      if (!await isSameSignedInAccount(user.id)) return;
       const snapshot = { 106: catalog106, 107: catalog107 };
       setAdvancedCatalogs(snapshot);
       void setOfflineCache('formation-advanced-catalog-v1', snapshot, { userId: user.id, ttlMs: 14 * 86400000 }).catch(() => undefined);
+      const candidates = [catalog106, catalog107].flatMap(catalog => catalog?.access_allowed && !catalog.is_locked
+        ? [...catalog.role_tracks.flatMap(track => track.lessons), ...catalog.mission_lessons].filter(lesson => lesson.member_visible) : []);
+      // The warmers perform independent fresh per-lesson authorization.
+      void warmFormationTrackLessonsOffline(user.id, candidates.filter(lesson => !lesson.learning_lesson_id).map(lesson => lesson.track_lesson_id))
+        .then(() => warmFormationLinkedLessonsOffline(user.id, candidates)).catch(() => undefined);
     } catch (error: any) {
       console.warn('Formation advanced catalog:', error?.message ?? error);
       // Preserve the last successful account-bound snapshot on transport failure.
