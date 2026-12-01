@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Install the pinned Library-first CC0 asset set from the previously staged folder.
 Usage: python Tools/install-library-assets.py PATH_TO_Empire_Library_Staged
-Use with Unity closed, on the Library-first DEV branch. No network or paid services.
+Use with Unity closed, on the Library-first DEV lineage. No network or paid services.
 """
 import argparse, hashlib, json, os, pathlib, subprocess, sys
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
-BRANCH = "dev/empire-library-first-20261128"
+LIBRARY_BASE = "af2266445d00708f2a12c376dd5aedd3c43c4dc3"
 MANIFEST_SHA = "e629a376ac468f6669fb8a1207f4b80e8f835232fd206040c2af54156105dafe"
 EXPECTED = {
   "Assets/Art/Library/KayKitFurniture/armchair.fbx": "751a982b3ac36cadb18a5e6ae116ff8430cbf56afe2fe4cc36595b48be233cfa",
@@ -129,8 +129,8 @@ def install(stage, verify_only=False):
     stage = stage.resolve()
     if not (PROJECT / "ProjectSettings/ProjectVersion.txt").is_file():
         raise ValueError("Not the Empire Unity project")
-    branch = subprocess.check_output(["git","branch","--show-current"],cwd=PROJECT,text=True).strip()
-    if branch != BRANCH: raise ValueError("Use the Library-first DEV branch, found " + branch)
+    ancestry = subprocess.run(["git","merge-base","--is-ancestor",LIBRARY_BASE,"HEAD"],cwd=PROJECT).returncode
+    if ancestry != 0: raise ValueError("Use a checkout descended from the verified Library-first baseline")
     receipt = json.loads(safe_file(stage,"STAGING_RECEIPT.json").read_text(encoding="utf-8"))
     if receipt.get("status") != "VERIFIED_STAGING_ONLY" or receipt.get("manifestSha256") != MANIFEST_SHA:
         raise ValueError("Unexpected staging receipt")
@@ -173,9 +173,26 @@ def install(stage, verify_only=False):
     finally: lock.rmdir()
     return {"verified":len(EXPECTED),"installed":len(created),"unchanged":len(EXPECTED)-len(created),"unityImported":False,"releaseApproved":False}
 
+def check_installed():
+    problems = []
+    for path, digest in EXPECTED.items():
+        dst = safe_file(PROJECT,path)
+        if not dst.is_file(): problems.append("Missing: "+path)
+        elif sha(dst.read_bytes()) != digest: problems.append("Changed: "+path)
+    if problems:
+        raise SystemExit("\n".join(problems)+"\nLibrary asset check failed: "+str(len(problems))+"/"+str(len(EXPECTED))+"; restore the verified staging set with Tools/install-library-assets.py PATH_TO_STAGE")
+    return {"verified":len(EXPECTED),"missing":0,"changed":0,"unityImported":False,"releaseApproved":False}
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage",type=pathlib.Path)
+    parser.add_argument("stage",type=pathlib.Path,nargs="?")
     parser.add_argument("--verify-only",action="store_true")
+    parser.add_argument("--check-installed",action="store_true")
     args=parser.parse_args()
-    print(json.dumps(install(args.stage,args.verify_only),indent=2))
+    if args.check_installed:
+        if args.stage or args.verify_only: parser.error("--check-installed is standalone")
+        result=check_installed()
+    else:
+        if not args.stage: parser.error("stage is required")
+        result=install(args.stage,args.verify_only)
+    print(json.dumps(result,indent=2))

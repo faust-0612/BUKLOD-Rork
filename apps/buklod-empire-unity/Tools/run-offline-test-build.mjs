@@ -39,7 +39,10 @@ const lock=join(root,'.local-build.lock');
 const fd=openSync(lock,'wx');
 const run=(cmd,argv)=>{const r=spawnSync(cmd,argv,{cwd:project,stdio:'inherit',shell:false,env:{...process.env,PYTHONOPTIMIZE:''}});if(r.error)throw r.error;if(r.status!==0)throw Error('Stage failed: '+cmd+' ('+r.status+')');};
 try{
- if(!sourcePreflight)run(process.execPath,['Tools/verify-authored-review-assets.mjs']);
+ if(!sourcePreflight){
+  run(process.execPath,['Tools/verify-authored-review-assets.mjs']);
+  if(build||validate)run(process.env.PYTHON||'python3',['Tools/install-library-assets.py','--check-installed']);
+ }
  // Refresh only outdated hero groups. Existing 11-group asset receipt is still
  // independently verified; never regenerate unrelated environment/audio assets.
  let prepareArgs=resume?['--verify']:[];
