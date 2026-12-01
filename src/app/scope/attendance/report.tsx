@@ -24,6 +24,7 @@ import {
   attendanceRecordsToCsvRows,
   buildReportDataset,
   fetchScopeAttendanceRecords,
+  filterRecords,
   generateAttendanceNarrative,
 } from '@/lib/attendance';
 import type {
@@ -36,6 +37,7 @@ import {
   attendanceReportCacheKey,
   type BuklodSyncStatus,
 } from '@/lib/buklodOfflineSync';
+import { summarizeAttendanceFollowUp } from '@/lib/attendance/followUp';
 import { colors } from '@/lib/theme';
 import { resolvePersonDisplayName } from '@/lib/buklodPersonDisplay';
 import { scopeRouteParams } from '@/lib/buklodScopeManage';
@@ -305,6 +307,13 @@ export default function ScopeAttendanceReportScreen() {
 
     return buildReportDataset(rawRecords, filters);
   }, [filters, rawRecords]);
+
+  const followUp = useMemo(
+    () => filters && summarizeAttendanceFollowUp(filterRecords(rawRecords, {
+      ...filters, status: 'all', method: 'all', verified: 'all',
+    })),
+    [filters, rawRecords]
+  );
 
   const narrative = useMemo(
     () => (dataset ? generateAttendanceNarrative(dataset) : []),
@@ -621,6 +630,21 @@ export default function ScopeAttendanceReportScreen() {
           <Card>
             <BuklodAttendanceReportCharts metrics={dataset.metrics} />
           </Card>
+
+          {followUp && filters?.scopeType !== 'CLUSTER' && (
+            <>
+              <SectionTitle>ATTENDANCE FOLLOW-UP</SectionTitle>
+              <Card>
+                <Text style={shared.muted}>
+                  {followUp.confirmed_absences} recorded absences · {followUp.needs_verification} awaiting verification · {followUp.conflicting_records} conflicting records
+                </Text>
+                <Text style={shared.muted}>
+                  Counts are per member and event session from available records. Check conflicting
+                  or unverified entries before following up. Members with no record require a roster check.
+                </Text>
+              </Card>
+            </>
+          )}
 
           <SectionTitle>NARRATIVE</SectionTitle>
           <BuklodAttendanceReportNarrative sections={narrative} />
