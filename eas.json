@@ -254,6 +254,14 @@
         "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
         "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true"
       }
+    },
+    "season2-genesis-206-staging-aab": {
+      "extends": "season2-genesis-godot-ota-native-staging",
+      "distribution": "store",
+      "android": {
+        "buildType": "app-bundle",
+        "credentialsSource": "remote"
+      }
     }
   },
   "submit": {

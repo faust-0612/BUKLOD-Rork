@@ -1,0 +1,24 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-206-staging-aab-20261201.json",
+  "objective": "Prepare a signed Android App Bundle profile for the consolidated Genesis 206 staging candidate.",
+  "baseRef": "d021131120b099134fcab4ba41590c6abb13669f",
+  "productionBaselineEvidence": "Pinned consolidated Genesis staging source. No production channel, artifact or deployment verification was performed for this profile.",
+  "chosenApproach": "Inherit the existing 206 staging APK profile and override only distribution and Android build type for the AAB.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-206-staging-aab-20261201.json",
+    "eas.json",
+    "tests/genesis-206-staging-aab-20261201.test.cjs"
+  ],
+  "regressionTests": ["tests/genesis-206-staging-aab-20261201.test.cjs"],
+  "riskAreas": ["release-identity", "app-runtime", "remote Android signing"],
+  "acceptanceChecks": ["AAB profile inherits staging channel, Preview environment, runtime flags and remote signer", "Existing staging APK profile stays available and no AAB submit profile is added"],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Add a staging-only AAB build profile while retaining the existing release targets.",
+      "preservedBehaviors": ["Production EAS profile and channel, staging APK profile, signing source and Genesis 206 runtime flags."],
+      "tests": ["tests/genesis-206-staging-aab-20261201.test.cjs"]
+    }
+  ]
+}
