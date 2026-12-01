@@ -48,63 +48,16 @@ type WordItem = {
   sort_order?: number | null;
 };
 
-function toLocalDateKey(
-  value: Date,
-) {
-  const year =
-    value.getFullYear();
-
-  const month =
-    String(
-      value.getMonth() + 1,
-    ).padStart(
-      2,
-      '0',
-    );
-
-  const day =
-    String(
-      value.getDate(),
-    ).padStart(
-      2,
-      '0',
-    );
-
-  return `${year}-${month}-${day}`;
+function toLocalDateKey(value: Date) {
+  return new Date(value.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 function startOfCurrentWeek() {
-  const today =
-    new Date();
-
-  today.setHours(
-    0,
-    0,
-    0,
-    0,
-  );
-
-  const day =
-    today.getDay();
-
-  /*
-   * Monday = first day of BUKLOD Word week.
-   * Sunday belongs to the week that started six days earlier.
-   */
-  const diff =
-    day === 0
-      ? -6
-      : 1 - day;
-
-  const monday =
-    new Date(today);
-
-  monday.setDate(
-    today.getDate() +
-      diff,
-  );
-
-  return monday;
+  const phDate = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const day = phDate.getUTCDay();
+  phDate.setUTCDate(phDate.getUTCDate() + (day === 0 ? -6 : 1 - day));
+  phDate.setUTCHours(0, 0, 0, 0);
+  return new Date(phDate.getTime() - 8 * 60 * 60 * 1000);
 }
 
 function humanDate(
@@ -182,7 +135,7 @@ export default function WordScreen() {
     // next local calendar day so today's newly published Word is discovered.
     if (
       saved.length && cached &&
-      Date.now() - cached.storedAt < 6 * 60 * 60 * 1000 &&
+      Date.now() - cached.storedAt < (saved.some(item => item.publish_date === toLocalDateKey(new Date())) ? 6 * 60 * 60 * 1000 : 60 * 1000) &&
       toLocalDateKey(new Date(cached.storedAt)) === toLocalDateKey(new Date())
     ) {
       void warmPublishedWordsOffline(accountId, saved.map(item => item.id))
@@ -228,14 +181,9 @@ export default function WordScreen() {
 
     const scheduleNextDayRefresh = () => {
       const now = new Date();
-      const nextDay = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 1,
-        0,
-        0,
-        2,
-      );
+      const phNow = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+      const nextDay = new Date(Date.UTC(phNow.getUTCFullYear(), phNow.getUTCMonth(),
+        phNow.getUTCDate() + 1, 0, 0, 2) - 8 * 60 * 60 * 1000);
       dailyRefreshTimer = setTimeout(() => {
         if (!active) return;
         void load();
