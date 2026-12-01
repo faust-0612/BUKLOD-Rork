@@ -131,6 +131,7 @@ run_check modern node --experimental-strip-types --test \
 run_check children-fixture bash scripts/local-genesis-children-teaching-isolated-qa.sh "$actual"
 run_check living-world-atlas-tests python3 tests/test_genesis_living_world_atlas.py
 run_check living-world-available-assets bash -c 'python3 scripts/genesis-living-world-promote.py --verify && node scripts/verify-genesis-arena-village-assets.mjs'
+run_check dec02-postgres-fixture bash scripts/local-genesis-dec02-isolated-qa.sh "$actual"
 run_check dec02-news-journey node --test tests/genesis-government-updates-20261202.test.mjs tests/my-journey-privacy-navigation.test.mjs
 run_check typescript env NODE_OPTIONS=--max-old-space-size=4096 node_modules/.bin/tsc --noEmit
 if [ "${#failures[@]}" -ne 0 ]; then printf 'GENESIS_CUMULATIVE_QA_FAILED %s\n' "${failures[@]}" >&2; exit 1; fi

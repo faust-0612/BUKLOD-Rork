@@ -27,3 +27,11 @@ test('printable diary escapes active markup and keeps historical order',()=>{
  assert.ok(html.indexOf('Earlier')<html.indexOf('Later'));
  assert.ok(html.includes('&lt;script&gt;'));assert.ok(html.includes('A &amp; B'));assert.ok(!html.includes('<script>'));
 });
+
+test('history capture is expected-account bound and remains invoker scoped',()=>{
+ const sql=fs.readFileSync('supabase/migrations/20261202010000_buklod_my_journey.sql','utf8');
+ assert.match(sql,/security invoker set search_path/);
+ assert.match(sql,/me is distinct from p_expected_user/);
+ assert.match(sql,/on conflict\(user_id,source_key\) do nothing/);
+ assert.match(fs.readFileSync('src/app/profile/my-journey.tsx','utf8'),/p_expected_user:userId/);
+});
