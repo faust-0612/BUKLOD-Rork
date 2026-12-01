@@ -5,8 +5,8 @@ alter table public.learning_tracks add column title text;
 alter table public.learning_lessons add column title text;
 alter table public.daily_bible_assignments add column bible_reference text;
 alter table public.buklod_scope_formation_approvals_v2 add column id uuid, add column remarks text;
-alter table public.devotional_reward_submissions add column devotional_id uuid, add column devotional_title_snapshot text, add column admin_note text;
-create table public.devotionals(id uuid primary key,title text);
+alter table public.devotional_reward_submissions add column devotional_title_snapshot text, add column admin_note text;
+alter table public.devotionals add column title text;
 create table private.fixture_formation_notifications(recipient uuid,title text,body text,data jsonb,key text unique);
 create function public.buklod_cluster_submission_admin_ids_v1(uuid) returns table(user_id uuid)
 language sql stable as $$ select '00000000-0000-0000-0000-000000000003'::uuid where $1='00000000-0000-0000-0000-000000000010'::uuid $$;
@@ -16,7 +16,7 @@ language plpgsql as $$ begin
 update public.learning_lessons set title='Fixture Lesson A' where id='00000000-0000-0000-0000-000000000141';
 update public.daily_bible_assignments set bible_reference='John 1:1–14' where id='00000000-0000-0000-0000-000000000101';
 update public.devotional_reward_submissions set devotional_id='00000000-0000-0000-0000-000000000190',devotional_title_snapshot='Fixture Devotion' where id='00000000-0000-0000-0000-000000000131';
-insert into public.devotionals values('00000000-0000-0000-0000-000000000190','Fixture Devotion');
+insert into public.devotionals(id,title) values('00000000-0000-0000-0000-000000000190','Fixture Devotion');
 update public.buklod_scope_formation_approvals_v2 set id='00000000-0000-0000-0000-000000000191' where item_id='00000000-0000-0000-0000-000000000151';
 update public.buklod_scope_formation_approvals_v2 set id='00000000-0000-0000-0000-000000000192' where item_id='00000000-0000-0000-0000-000000000131';
 insert into public.buklod_scope_formation_approvals_v2(scope_id,learner_id,item_kind,item_id,status,created_at,updated_at,decided_at,id)
