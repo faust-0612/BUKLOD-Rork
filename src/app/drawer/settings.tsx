@@ -1,10 +1,12 @@
 import React, {
   useCallback,
+  useEffect,
   useState,
 } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   TextInput,
   Pressable,
   ScrollView,
@@ -68,6 +70,7 @@ export default function SmartDrawerSettingsScreen() {
   const [backupNotice, setBackupNotice] = useState('');
   // Recovery key remains in volatile UI state only, never persisted to app storage.
   const [recoveryKey, setRecoveryKey] = useState('');
+  useEffect(()=>{setRecoveryKey('');setBackupNotice('');},[user?.id]);
   const createRecoveryKey = async () => {
     if (backupBusy) return;
     setBackupBusy(true);
@@ -83,19 +86,25 @@ export default function SmartDrawerSettingsScreen() {
       setBackupNotice('Provide your exact 64-character recovery key.'); return;
     }
     const ownerId = user.id, key = recoveryKey.replace(/\s/g,'');
-    Alert.alert(mode==='export'?'Export encrypted Drawer backup?':'Restore from encrypted backup?',
-      mode==='export'
-        ? 'Encrypted AES-GCM archive. Select your own cloud app manually. Keep the recovery key separately.'
-        : 'Only this BUKLOD account can restore the archive. Existing notes will not be overwritten.',
-      [{text:'Cancel',style:'cancel'},{text:'Continue',onPress:()=>{
-        setBackupBusy(true); setBackupNotice('');
-        const operation= mode==='export' ? shareSmartDrawerBackup(ownerId,key)
-          .then(r=>'Opened share sheet for '+r.count+' encrypted notes. Confirm cloud upload in the destination app.')
-          : restoreSmartDrawerBackup(ownerId,key)
-          .then(r=>r.canceled?'Restore canceled.':'Restored '+r.restored+' notes; skipped '+r.skipped+' existing notes.');
+    const title=mode==='export'?'Export encrypted Drawer backup?':'Restore from encrypted backup?';
+    const description=mode==='export'
+      ? 'Encrypted AES-GCM archive. Keep the recovery key separately.'
+      : 'Only this BUKLOD account can restore the archive. Existing notes and deletion tombstones will not be overwritten.';
+    const execute=()=>{
+        setBackupBusy(true);setBackupNotice('');
+        const operation=mode==='export'
+          ? shareSmartDrawerBackup(ownerId,key).then(r=>r.download
+            ?'Requested browser download for '+r.count+' encrypted notes. Check your Downloads folder.'
+            :'Opened share sheet for '+r.count+' encrypted notes. Confirm cloud upload in the destination app.')
+          :restoreSmartDrawerBackup(ownerId,key).then(r=>r.canceled?'Restore canceled.':'Restored '+r.restored+' notes; skipped '+r.skipped+' existing or removed notes.');
         void operation.then(setBackupNotice).catch(e=>setBackupNotice(e instanceof Error?e.message:'Backup operation failed.'))
           .finally(()=>setBackupBusy(false));
-      }}]);
+    };
+    if(Platform.OS==='web'){
+      if(window.confirm(title+'\n'+description))execute();
+    }else{
+      Alert.alert(title,description,[{text:'Cancel',style:'cancel'},{text:'Continue',onPress:execute}]);
+    }
   };
 
 
@@ -177,7 +186,7 @@ export default function SmartDrawerSettingsScreen() {
             Drawer Settings
           </Text>
           <Text style={styles.headerSub}>
-            Private, local-first preferences
+            Private Drawer and device reminder preferences
           </Text>
         </View>
       </View>
@@ -197,7 +206,7 @@ export default function SmartDrawerSettingsScreen() {
           ]}
         >
           <Text style={styles.sectionTitle}>Private Drawer Backup</Text>
-          <Text style={styles.sectionHint}>Manual AES-GCM encrypted backup, up to 20 MB. Choose your personal Files, Drive, or cloud provider via Android share/picker. No automatic sync and no stored credentials.</Text>
+          <Text style={styles.sectionHint}>Manual AES-GCM encrypted backup of your online Drawer, up to 20 MB. Save using mobile sharing or browser download. Restore from a selected backup on either platform. Keep your recovery key separately.</Text>
           <Pressable style={styles.option} disabled={backupBusy} onPress={() => void createRecoveryKey()}>
             <MaterialCommunityIcons name="key-variant" size={22} color="#0A6EBD" />
             <View style={{flex:1}}><Text style={styles.optionTitle}>Generate Recovery Key</Text><Text style={styles.optionText}>Keep the key outside the backup file.</Text></View>
@@ -271,7 +280,7 @@ export default function SmartDrawerSettingsScreen() {
             Recently Removed
           </Text>
           <Text style={styles.sectionHint}>
-            Only items you have already moved to Recently Removed can be permanently cleaned after this window. Writing, poems, ideas, overdue tasks and uncertain active content are not age-deleted.
+            Automatic retention cleanup is paused during cloud recovery. This preference will apply after safe retention cleanup is restored. Active content is not age-deleted.
           </Text>
 
           <View style={styles.retentionRow}>

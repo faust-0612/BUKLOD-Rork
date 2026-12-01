@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
 import { persistSmartDrawerAsset, deleteSmartDrawerAsset } from './assets';
-import { getSmartDrawerItem, querySmartDrawerItems } from './localStore';
+import { getSmartDrawerBackupSnapshot, hasSmartDrawerRecord, readSmartDrawerBackupAsset } from './localStore';
 import { commitSmartDrawerItem } from './service';
 import type { SmartDrawerItem, SmartDrawerAsset } from './types';
 
@@ -53,7 +53,6 @@ async function decryptBackup(raw: string, recoveryKey: string): Promise<Envelope
 const MAX_ARCHIVE_BYTES = 20 * 1024 * 1024;
 const MAX_ENCRYPTED_BYTES = 28 * 1024 * 1024;
 const MAX_ITEMS = 10000;
-const BATCH_SIZE = 100;
 
 type PortableAsset = {
   kind: SmartDrawerAsset['kind'];
@@ -76,9 +75,13 @@ type Payload = {
 };
 type Envelope = { format: typeof FORMAT; sha256: string; payload: Payload };
 
-function requireMobile() {
-  if (Platform.OS === 'web' || !FileSystem.cacheDirectory) {
-    throw new Error('Portable backup and restore is currently supported on the BUKLOD mobile app.');
+function requireBackupEnvironment() {
+  if (Platform.OS === 'web') {
+    if (typeof window === 'undefined' || !window.isSecureContext) {
+      throw new Error('Open BUKLOD over HTTPS to use encrypted Drawer backups.');
+    }
+  } else if (!FileSystem.cacheDirectory) {
+    throw new Error('Temporary backup storage is unavailable.');
   }
 }
 
@@ -102,7 +105,7 @@ function assertPayload(value: unknown): asserts value is Payload {
   const ids = new Set<string>();
   for (const row of p.items) {
     if (!row || typeof row !== 'object' || !row.note ||
-        typeof row.note.id !== 'string' || row.note.id.length > 128 ||
+        typeof row.note.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(row.note.id) ||
         typeof row.note.title !== 'string' || row.note.title.length > 500 ||
         !allowedTypes.has(row.note.type) || !allowedStatuses.has(row.note.status) ||
         !Array.isArray(row.note.listItems) || row.note.listItems.length > 100 ||
@@ -128,56 +131,32 @@ function assertPayload(value: unknown): asserts value is Payload {
  * An oversized backup fails closed rather than silently dropping attachments.
  */
 export async function buildEncryptedSmartDrawerBackup(userId: string, recoveryKey: string) {
-  requireMobile();
+  requireBackupEnvironment();
   validateRecoveryKey(recoveryKey);
   if (!userId) throw new Error('Sign in to back up your Drawer.');
   const items: PortableItem[] = [];
   let estimatedBytes = 0;
-  const views = ['for-you', 'archive', 'recently-removed'];
-  const seen = new Set<string>();
-  for (const view of views) {
-    for (let offset = 0; offset < MAX_ITEMS; offset += BATCH_SIZE) {
-      const batch = await querySmartDrawerItems(userId, { view, limit: BATCH_SIZE, offset });
-      for (const item of batch) {
-        if (seen.has(item.id)) continue;
-        seen.add(item.id);
-        const assets: PortableAsset[] = [];
-        for (const asset of item.assets) {
-          if (!asset.uri.startsWith('file://')) {
-            throw new Error('Some attachments are not stored persistently on this device. Import them locally before backup.');
-          }
-          const info = await FileSystem.getInfoAsync(asset.uri);
-          if (!info.exists) throw new Error('Missing original attachment: ' + (asset.originalName ?? item.title));
-          const size = ('size' in info ? info.size : 0) ?? 0;
-          estimatedBytes += Math.ceil(size * 4 / 3);
-          if (estimatedBytes > MAX_ARCHIVE_BYTES) {
-            throw new Error('Backup exceeds the 20 MB portable archive limit. No incomplete backup was shared.');
-          }
-          const contentBase64 = await FileSystem.readAsStringAsync(asset.uri, {
-            encoding: FileSystem.EncodingType.Base64,
-          });
-          assets.push({
-            kind: asset.kind,
-            name: asset.originalName ?? null,
-            mimeType: asset.mimeType ?? null,
-            contentBase64,
-          });
-        }
-        const { id, type, title, body, extractedText, location, dueAt, eventAt, status,
-          keepOnTop, reminderMuted, listItems, createdAt, updatedAt } = item;
-        items.push({
-          note: { id, type, title, body, extractedText, location, dueAt, eventAt, status,
-            keepOnTop, reminderMuted, listItems, createdAt, updatedAt },
-          assets,
-        });
-        if (items.length > MAX_ITEMS) throw new Error('Backup exceeds maximum supported notes.');
-      }
-      if (batch.length < BATCH_SIZE) break;
+  const snapshot = await getSmartDrawerBackupSnapshot(userId);
+  if(snapshot.length>MAX_ITEMS)throw new Error('Backup exceeds maximum supported notes.');
+  for (const item of snapshot) {
+    const assets: PortableAsset[] = [];
+    for (const asset of item.assets) {
+      const contentBase64 = await readSmartDrawerBackupAsset(userId,item.id,asset);
+      estimatedBytes += contentBase64.length;
+      if(estimatedBytes>MAX_ARCHIVE_BYTES)throw new Error('Backup exceeds the 20 MB portable archive limit. No incomplete backup was shared.');
+      assets.push({kind:asset.kind,name:asset.originalName??null,mimeType:asset.mimeType??null,contentBase64});
     }
+    const { id, type, title, body, extractedText, location, dueAt, eventAt, status,
+      keepOnTop, reminderMuted, listItems, createdAt, updatedAt } = item;
+    const row = {note:{id,type,title,body,extractedText,location,dueAt,eventAt,status,keepOnTop,reminderMuted,listItems,createdAt,updatedAt},assets};
+    // Bound metadata as well as attachments before constructing the full archive.
+    estimatedBytes += new TextEncoder().encode(JSON.stringify(row.note)).byteLength;
+    if(estimatedBytes>MAX_ARCHIVE_BYTES)throw new Error('Backup exceeds the 20 MB portable archive limit. No incomplete backup was shared.');
+    items.push(row);
   }
   const payload: Payload = { format: FORMAT, createdAt: new Date().toISOString(), sourceAccountId: userId, items };
   const raw = JSON.stringify(payload);
-  if (raw.length > MAX_ARCHIVE_BYTES) throw new Error('Backup exceeds 20 MB. No incomplete archive was shared.');
+  if (new TextEncoder().encode(raw).byteLength > MAX_ARCHIVE_BYTES) throw new Error('Backup exceeds 20 MB. No incomplete archive was shared.');
   const sha256 = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, raw);
   const envelope: Envelope = { format: FORMAT, sha256, payload };
   const encrypted = await encryptBackup(envelope, recoveryKey);
@@ -188,11 +167,22 @@ export async function buildEncryptedSmartDrawerBackup(userId: string, recoveryKe
 /** Existing manual export remains available on all mobile clients. */
 export async function shareSmartDrawerBackup(userId: string, recoveryKey: string) {
   const { count, encrypted } = await buildEncryptedSmartDrawerBackup(userId, recoveryKey);
+  if (Platform.OS === 'web') {
+    const url = URL.createObjectURL(new Blob([encrypted],{type:'application/octet-stream'}));
+    const link = document.createElement('a');
+    try {
+      link.href=url;link.download='buklod-drawer-'+Date.now()+'.buklodbackup';
+      document.body.appendChild(link);link.click();
+    } finally {
+      link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }
+    return {count,uri:'',download:true};
+  }
   const uri = FileSystem.cacheDirectory + 'buklod-drawer-' + Date.now() + '.buklodbackup';
   await FileSystem.writeAsStringAsync(uri, encrypted, { encoding: FileSystem.EncodingType.UTF8 });
   if (!await Sharing.isAvailableAsync()) throw new Error('No compatible app is available to save your backup.');
   await Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', dialogTitle: 'Save encrypted backup to your personal cloud' });
-  return { count, uri };
+  return { count, uri, download:false };
 }
 
 /**
@@ -201,7 +191,7 @@ export async function shareSmartDrawerBackup(userId: string, recoveryKey: string
  * cross-account disclosure. Restore is additive and idempotent by item ID.
  */
 export async function restoreSmartDrawerBackup(userId: string, recoveryKey: string) {
-  requireMobile();
+  requireBackupEnvironment();
   validateRecoveryKey(recoveryKey);
   if (!userId) throw new Error('Sign in to restore your Drawer.');
   const picked = await DocumentPicker.getDocumentAsync({
@@ -212,13 +202,21 @@ export async function restoreSmartDrawerBackup(userId: string, recoveryKey: stri
   if ((picked.assets[0].size ?? 0) > MAX_ENCRYPTED_BYTES) {
     throw new Error('Encrypted backup file exceeds the 28 MB import limit.');
   }
-  const raw = await FileSystem.readAsStringAsync(uri);
+  let raw:string;
+  if(Platform.OS==='web'){
+    const file=picked.assets[0].file;
+    if(!file)throw new Error('Select a local encrypted backup file again.');
+    if(file.size>MAX_ENCRYPTED_BYTES)throw new Error('Encrypted backup file exceeds the 28 MB import limit.');
+    raw=await file.text();
+  }else{
+    raw=await FileSystem.readAsStringAsync(uri);
+  }
   return restoreSmartDrawerBackupFromEncryptedText(userId, recoveryKey, raw);
 }
 
 /** Same validation, checksum and idempotent restore for user-selected Drive files. */
 export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, recoveryKey: string, raw: string) {
-  requireMobile();
+  requireBackupEnvironment();
   validateRecoveryKey(recoveryKey);
   if (!userId) throw new Error('Sign in to restore your Drawer.');
   if (raw.length > MAX_ENCRYPTED_BYTES) throw new Error('Backup is too large.');
@@ -242,11 +240,19 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
       Crypto.CryptoDigestAlgorithm.SHA256,
       'buklod-drawer-restore-v1|' + userId + '|' + row.note.id,
     );
-    if (await getSmartDrawerItem(userId, row.note.id) ||
-        await getSmartDrawerItem(userId, localId)) { skipped++; continue; }
+    if (await hasSmartDrawerRecord(userId, row.note.id) ||
+        await hasSmartDrawerRecord(userId, localId)) { skipped++; continue; }
     const assets: SmartDrawerAsset[] = [];
     try {
       for (const asset of row.assets) {
+        if(Platform.OS==='web'){
+          const mime=asset.mimeType||'application/octet-stream';
+          if(!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(mime))throw new Error('Invalid backup attachment type.');
+          assets.push(await persistSmartDrawerAsset({
+            userId,uri:'data:'+mime+';base64,'+asset.contentBase64,kind:asset.kind,mimeType:asset.mimeType,originalName:asset.name,
+          }));
+          continue;
+        }
         const temp = FileSystem.cacheDirectory + Crypto.randomUUID() + '-' + safeName(asset.name ?? 'attachment.bin');
         await FileSystem.writeAsStringAsync(temp, asset.contentBase64, {
           encoding: FileSystem.EncodingType.Base64,
@@ -261,7 +267,7 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
         }
       }
       await commitSmartDrawerItem(userId, {
-        ...row.note, id: localId, assets, reminderIds: [], syncState: 'LOCAL_ONLY',
+        ...row.note, id: localId, revision: 0, assets, reminderIds: [], syncState: 'LOCAL_ONLY',
       });
       restored++;
     } catch (error) {

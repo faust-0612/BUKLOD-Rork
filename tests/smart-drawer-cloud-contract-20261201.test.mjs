@@ -21,3 +21,20 @@ test('desktop import and visible migration warning',()=>{
  assert.match(read('src/app/drawer/index.tsx'),/getSmartDrawerMigrationWarning/);
  assert.match(read('src/app/drawer/item/[id].tsx'),/Linking.openURL\(fresh.uri\)/);
 });
+
+test('encrypted cloud backup reads owner-scoped attachments, not stale local URIs, and supports web',()=>{
+ const backup=read('src/lib/smartDrawer/portableBackup.ts');
+ const settings=read('src/app/drawer/settings.tsx');
+ assert.match(cloud,/getSmartDrawerBackupSnapshot/);
+ assert.match(cloud,/getSmartDrawerMigrationWarning\(uid\)\)throw/);
+ assert.match(cloud,/a\.cloudPath!==path/);
+ assert.match(cloud,/createSignedUrl\(path,120\)/);
+ assert.match(cloud,/FileSystem\.deleteAsync\(temp/);
+ assert.match(backup,/readSmartDrawerBackupAsset\(userId,item.id,asset\)/);
+ assert.match(backup,/hasSmartDrawerRecord\(userId, row.note.id\)/);
+ assert.match(backup,/revision: 0/);
+ assert.match(backup,/URL\.createObjectURL/);
+ assert.match(backup,/await file\.text\(\)/);
+ assert.match(settings,/window\.confirm/);
+ assert.doesNotMatch(backup,/requireMobile\(/);
+});

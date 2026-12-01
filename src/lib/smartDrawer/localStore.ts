@@ -3,7 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as FileSystem from 'expo-file-system/legacy';
-import { decode } from 'base64-arraybuffer';
+import { decode, encode } from 'base64-arraybuffer';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import * as legacy from './legacyStore';
@@ -136,6 +136,48 @@ async function allItems(uid:string):Promise<SmartDrawerItem[]>{
  await migrate(uid);const existing=pendingReads.get(uid);if(existing)return existing;
  const job=readAll(uid).then(rows=>rows.map(fromRow).filter((x):x is SmartDrawerItem=>x!==null));
  pendingReads.set(uid,job);try{return await job;}finally{if(pendingReads.get(uid)===job)pendingReads.delete(uid);}
+}
+/** Backup must include every cloud record, not repeated offset slices of a moving list.
+ * Stop rather than advertise a complete archive when legacy recovery has failed. */
+export async function getSmartDrawerBackupSnapshot(uid:string):Promise<SmartDrawerItem[]>{
+ await assertAccount(uid);
+ await migrate(uid);
+ if(getSmartDrawerMigrationWarning(uid))throw new Error('Older local files are not fully recovered. Keep this device and retry before exporting a complete backup.');
+ const rows=await readAll(uid);
+ await assertAccount(uid);
+ return rows.map(fromRow).filter((x):x is SmartDrawerItem=>x!==null);
+}
+/** Includes deletion tombstones, so an old archive cannot resurrect removed records. */
+export async function hasSmartDrawerRecord(uid:string,id:string):Promise<boolean>{
+ await migrate(uid);
+ return !!(await readRow(uid,segment(id)));
+}
+/** Download from the authenticated private bucket; never trust a persisted arbitrary URL. */
+export async function readSmartDrawerBackupAsset(uid:string,id:string,a:SmartDrawerAsset):Promise<string>{
+ await assertAccount(uid);
+ const path=segment(uid)+'/'+segment(id)+'/'+segment(a.id);
+ if(a.cloudPath!==path)throw new Error('Invalid or missing cloud attachment reference.');
+ const {data,error}=await storage().createSignedUrl(path,120);
+ if(error||!data?.signedUrl)fail(error);
+ if(Platform.OS==='web'){
+  const response=await fetch(data.signedUrl,{cache:'no-store'});
+  if(!response.ok)throw new Error('Could not download original Drawer attachment.');
+  const bytes=await response.arrayBuffer();
+  if(!bytes.byteLength||bytes.byteLength>MAX_FILE)throw new Error('Missing or oversized Drawer attachment.');
+  await assertAccount(uid);
+  return encode(bytes);
+ }
+ if(!FileSystem.cacheDirectory)throw new Error('Temporary attachment storage is unavailable.');
+ const temp=FileSystem.cacheDirectory+'drawer-backup-'+Crypto.randomUUID();
+ try{
+  const result=await FileSystem.downloadAsync(data.signedUrl,temp);
+  if(result.status!==200)throw new Error('Could not download original Drawer attachment.');
+  const info=await FileSystem.getInfoAsync(temp);
+  if(!info.exists||!('size' in info)||!info.size||info.size>MAX_FILE)throw new Error('Missing or oversized Drawer attachment.');
+  const encoded=await FileSystem.readAsStringAsync(temp,{encoding:FileSystem.EncodingType.Base64});
+  await assertAccount(uid);
+  return encoded;
+ }finally{await FileSystem.deleteAsync(temp,{idempotent:true}).catch(()=>undefined);}
 }
 function filtered(items:SmartDrawerItem[],q:SmartDrawerQuery){
  const view=q.view||'for-you';
