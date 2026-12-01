@@ -953,6 +953,8 @@ const [
         ReactionSummary
       >
     >({});
+  const messageReactionBusyRef=useRef(new Set<string>());
+  const reactionReadSeqRef=useRef(0);
 
   const [draft, setDraft] =
     useState('');
@@ -1649,6 +1651,9 @@ const [
           return;
         }
 
+        const requestSession=threadSessionKeyValue;
+        const requestId=++reactionReadSeqRef.current;
+        const pendingAtStart=new Set(messageReactionBusyRef.current);
         const table =
           mode === 'direct'
             ? 'buklod_connect_direct_message_reactions'
@@ -1673,10 +1678,7 @@ const [
               SCALE_LIMITS.connectReactions
             );
 
-        if (result.error) {
-          setReactions({});
-          return;
-        }
+        if (result.error || currentLoadSessionRef.current!==requestSession || requestId!==reactionReadSeqRef.current) return;
 
         const next:
           Record<
@@ -1732,12 +1734,19 @@ const [
           }
         }
 
-        setReactions(next);
+        setReactions(current=>{
+          for(const messageId of Object.keys(current)){
+            const key=JSON.stringify([requestSession,messageId]);
+            if(pendingAtStart.has(key) || messageReactionBusyRef.current.has(key))next[messageId]=current[messageId];
+          }
+          return next;
+        });
       },
       [
         effectiveContainerId,
         mode,
         profileId,
+        threadSessionKeyValue,
       ]
     );
 
@@ -2896,9 +2905,13 @@ const [
         null
       );
 
-      if (!profileId) {
-        return;
-      }
+      if (!profileId || !effectiveContainerId) return;
+      const requestSession=threadSessionKeyValue;
+      const lockKey=JSON.stringify([requestSession,messageId]);
+      if(messageReactionBusyRef.current.has(lockKey))return;
+      messageReactionBusyRef.current.add(lockKey);
+      ++reactionReadSeqRef.current;
+      try {
 
       const previous =
         reactions[
@@ -2974,8 +2987,7 @@ const [
         null
       );
 
-      try {
-        const result =
+      const result =
           await setConnectMessageReaction(
             {
               mode,
@@ -2993,6 +3005,7 @@ const [
         /* PATCH_167L_R10: realtime sync only; no immediate reaction refetch. */
       }
       catch (e: any) {
+        if(currentLoadSessionRef.current!==requestSession)return;
         setReactions(
           current => ({
             ...current,
@@ -3017,7 +3030,10 @@ const [
           backendMissing
             ? 'Reaction update is not active yet. Apply the latest Supabase migrations, then try again.'
             : message
+        
         );
+      }finally{
+        messageReactionBusyRef.current.delete(lockKey);
       }
     };
 
