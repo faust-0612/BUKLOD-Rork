@@ -94,7 +94,8 @@ export function WordTrailGameV1({gameId,onFinish}:Props){
    onPanResponderMove:(_e,g)=>{const trace=traceRef.current;if(!trace)return;if(g.numberActiveTouches>1){trace.invalid=true;return;}visit({x:g.moveX,y:g.moveY});},
    onPanResponderRelease:(e,g)=>{
     const trace=traceRef.current;if(!trace)return;
-    if(!trace.invalid&&g.numberActiveTouches<=1)visit({x:e.nativeEvent.pageX,y:e.nativeEvent.pageY});
+    if(g.numberActiveTouches>1)trace.invalid=true;
+    if(!trace.invalid)visit({x:Number.isFinite(e.nativeEvent.pageX)?e.nativeEvent.pageX:g.moveX,y:Number.isFinite(e.nativeEvent.pageY)?e.nativeEvent.pageY:g.moveY});
     trace.released=true;traceRef.current=null;
     if(trace.session!==receipt.current||phaseRef.current!=='playing')return;
     if(trace.invalid||!trace.rect)actions.current.clear();else if(ref.current.path.length>=3)actions.current.submit();

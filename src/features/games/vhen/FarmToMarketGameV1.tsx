@@ -223,8 +223,8 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
       {phase === 'market' ? <View style={styles.panel}>
         <Text style={styles.sectionTitle}>Choose Delivery Route</Text>
         <View style={styles.demandRow}>{(Object.keys(CROPS) as CropKey[]).map((key) => <View key={key} style={styles.demandCard}><Text style={styles.demandLabel}>{CROPS[key].label}</Text><Text style={styles.demandValue}>×{demand[key].toFixed(2)}</Text></View>)}</View>
-        <Pressable style={[styles.routeCard, route === 'town' && styles.routeActive]} onPress={() => setRoute('town')}><Text style={styles.routeTitle}>Town Market</Text><Text style={styles.routeCopy}>Lower price • only 4% spoilage risk</Text></Pressable>
-        <Pressable style={[styles.routeCard, route === 'hub' && styles.routeActive]} onPress={() => setRoute('hub')}><Text style={styles.routeTitle}>Trading Hub</Text><Text style={styles.routeCopy}>Higher price • 13% spoilage risk</Text></Pressable>
+        <Pressable style={[styles.routeCard, route === 'town' && styles.routeActive]} onPress={() => setRoute('town')}><Text style={styles.routeTitle}>Town Market</Text><Text style={styles.routeCopy}>Lower price • {Math.round((0.04+goals.farmExtraSpoilage)*100)}% spoilage risk</Text></Pressable>
+        <Pressable style={[styles.routeCard, route === 'hub' && styles.routeActive]} onPress={() => setRoute('hub')}><Text style={styles.routeTitle}>Trading Hub</Text><Text style={styles.routeCopy}>Higher price • {Math.round((0.13+goals.farmExtraSpoilage)*100)}% spoilage risk</Text></Pressable>
         <Pressable style={styles.primary} onPress={finish}><Text style={styles.primaryText}>SEND THE HARVEST</Text></Pressable>
       </View> : null}
 

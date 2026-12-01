@@ -85,10 +85,10 @@ export function EnterpriseBuilderGameV1({onFinish}:Props){
     {!finished?<>
       <View style={styles.market}><Text style={styles.round}>BUSINESS CYCLE {round}/{ROUNDS}</Text><Text style={styles.marketTitle}>{demandLabel}</Text><Text style={styles.marketCopy}>Finished-goods price this cycle: {sellPrice}. Decide whether to produce, process, sell, or invest in capacity.</Text></View>
       <View style={styles.actions}>
-        <Pressable style={styles.action} onPress={()=>act('produce')}><Text style={styles.actionTitle}>PRODUCE</Text><Text style={styles.actionCopy}>Spend cash → increase raw stock</Text></Pressable>
-        <Pressable style={styles.action} onPress={()=>act('process')}><Text style={styles.actionTitle}>PROCESS</Text><Text style={styles.actionCopy}>Convert raw stock → finished goods</Text></Pressable>
+        <Pressable style={styles.action} onPress={()=>act('produce')}><Text style={styles.actionTitle}>PRODUCE</Text><Text style={styles.actionCopy}>{goals.enterpriseProduceCost}/unit → increase raw stock</Text></Pressable>
+        <Pressable style={styles.action} onPress={()=>act('process')}><Text style={styles.actionTitle}>PROCESS</Text><Text style={styles.actionCopy}>{goals.enterpriseProcessCost}/unit → finished goods</Text></Pressable>
         <Pressable style={styles.action} onPress={()=>act('sell')}><Text style={styles.actionTitle}>SELL</Text><Text style={styles.actionCopy}>Convert goods → cash + reputation</Text></Pressable>
-        <Pressable style={styles.action} onPress={()=>act('upgrade')}><Text style={styles.actionTitle}>EXPAND</Text><Text style={styles.actionCopy}>Invest cash → larger future capacity</Text></Pressable>
+        <Pressable style={styles.action} onPress={()=>act('upgrade')}><Text style={styles.actionTitle}>EXPAND</Text><Text style={styles.actionCopy}>{180+capacity*12+goals.enterpriseExpandCost} cash → larger capacity</Text></Pressable>
       </View>
       <Text style={styles.tip}>High demand is wasted if you have no finished goods. Too much inventory without cash can also trap the enterprise.</Text>
     </>:<View style={styles.result}><Text style={styles.resultKicker}>SIX CYCLES COMPLETE</Text><Text style={styles.bigScore}>{score}</Text><Text style={styles.resultCopy}>{message}</Text><Pressable style={styles.primary} onPress={reset}><Text style={styles.primaryText}>START NEW ENTERPRISE</Text></Pressable></View>}
