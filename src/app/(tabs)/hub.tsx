@@ -14,6 +14,7 @@ import { BuklodSystemAnnouncementBoard } from '@/components/BuklodSystemAnnounce
 import BuklodPublicDailyMessageBar from '@/components/BuklodPublicDailyMessageBar';
 import BuklodCommunitySponsoredAd from '@/components/BuklodCommunitySponsoredAd';
 import BuklodHomeUtilityCards from '@/components/home/BuklodHomeUtilityCards';
+import BuklodLocalUpdates from '@/components/home/BuklodLocalUpdates';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import BuklodExecutiveQuickAccess from '@/components/home/BuklodExecutiveQuickAccess';
 import { GenesisHomeHero, GenesisCosmosBackground } from '@/features/season2/genesis/GenesisVisuals';
@@ -97,6 +98,7 @@ export default function BuklodLightHome() {
             </ToolBoundary>
           ) : null}
           <BuklodHomeUtilityCards />
+      {genesisPreview ? <BuklodLocalUpdates active={focused && foreground} /> : null}
       <BuklodNativeSponsoredCard surface="home" slotId="hub_mid_native" />
           <Pressable accessibilityRole="button" accessibilityLabel="Create a public Wall post"
             onPress={openPost} style={({ pressed }) => ({
@@ -172,6 +174,7 @@ export default function BuklodLightHome() {
         </ToolBoundary>
       ) : null}
       <BuklodHomeUtilityCards />
+      {genesisPreview ? <BuklodLocalUpdates active={focused && foreground} /> : null}
       <BuklodNativeSponsoredCard surface="home" slotId="hub_mid_native" />
       {/* Preserve the map while Android permission dialogs or Google Maps
           temporarily put this app in the background. */}
