@@ -1,6 +1,7 @@
-import React,{useCallback,useRef,useState} from 'react';
-import {Pressable,StyleSheet,Text,View} from 'react-native';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {AppState,Pressable,StyleSheet,Text,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
+import {useKingdomBoardDrop} from '../kingdom/platform/useKingdomBoardDrop';
 import type {BuklodGameResult} from '@/features/games/types';
 import {useBuklodGameLanguage} from '@/features/games/runtime/BuklodGameLanguage';
 import {playBuklodGameFeedback} from '@/features/games/runtime/BuklodGameFeedback';
@@ -13,6 +14,7 @@ export function TowerTacticsGameV1({onFinish}:Props){
  const phaseRef=useRef<typeof phase>('ready');
  const [level,setLevel]=useState(0);
  const [run,setRun]=useState<TowerRound>(()=>createTowerRound(0)),ref=useRef(createTowerRound(0));
+ const [auto,setAuto]=useState(false);
  const [selected,setSelected]=useState<TowerType>('archer');
  const [total,setTotal]=useState(0),scoreRef=useRef(0);
  const [retries,setRetries]=useState(0),retriesRef=useRef(0);
@@ -36,10 +38,10 @@ export function TowerTacticsGameV1({onFinish}:Props){
   onFinish?.({gameId:'ace-tower-tactics',status,score,stars,reward:{xp:0,kingdomXp:0}},receipt.current);
   void playBuklodGameFeedback(status==='won'?'success':'failure');
  },[onFinish]);
- const click=(row:number,col:number)=>{
+ const click=(row:number,col:number,type=selected,placementOnly=false)=>{
   if(phaseRef.current!=='playing')return;
   const before=ref.current,tower=before.towers.find(v=>v.row===row&&v.col===col);
-  const next=tower?upgradeTower(before,tower.id):placeTower(before,row,col,selected);
+  const next=tower?(placementOnly?before:upgradeTower(before,tower.id)):placeTower(before,row,col,type);
   if(next===before){
    setMessage(t('Cannot place/upgrade here. Check the road, funds and occupied cells.','Hindi puwede rito. Tingnan ang daan, budget at mga occupied cell.'));
    void playBuklodGameFeedback('impact');return;
@@ -47,10 +49,12 @@ export function TowerTacticsGameV1({onFinish}:Props){
   ref.current=next;setRun(next);void playBuklodGameFeedback('collect');
   setMessage(t(tower?'Tower upgraded.':'Tower placed. Plan your next step.',tower?'Na-upgrade ang tower.':'Nailagay ang tower. Magplano ng susunod na hakbang.'));
  };
+ const drag=useKingdomBoardDrop<TowerType>({enabled:phase==='playing'&&!auto,revision:run,size:7,padding:8,gap:2,
+  onDragStart:setSelected,onDrop:(type,cell)=>click(cell.row,cell.col,type,true)});
  const turn=useCallback(()=>{
   if(phaseRef.current!=='playing')return;
-  const next=advanceTowerTurn(ref.current);ref.current=next;setRun(next);
-  void playBuklodGameFeedback(next.kills>run.kills?'collect':'move');
+  const before=ref.current;const next=advanceTowerTurn(before);ref.current=next;setRun(next);
+  void playBuklodGameFeedback(next.kills>before.kills?'collect':'move');
   if(next.status==='won'){
    scoreRef.current+=next.score;setTotal(scoreRef.current);
    if(level===TOWER_LEVELS.length-1)finish('won',scoreRef.current);
@@ -59,15 +63,20 @@ export function TowerTacticsGameV1({onFinish}:Props){
    const attempt=retriesRef.current+1;retriesRef.current=attempt;setRetries(attempt);
    if(attempt>=3)finish('lost',scoreRef.current);else change('retry');
   }
- },[finish,level,run.kills]);
+ },[finish,level]);
+ useEffect(()=>{if(phase!=='playing'){setAuto(false);return;}if(!auto)return;
+  const timer=setInterval(()=>{if(AppState.currentState==='active')turn();},850);
+  return()=>clearInterval(timer);
+ },[auto,phase,turn]);
+ useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state!=='active')setAuto(false);});return()=>sub.remove();},[]);
  const enemiesTotal=TOWER_LEVELS[level].wave.length;
  return <View style={s.root}>
   <View style={s.head}><View style={s.headText}><Text style={s.eyebrow}>ACE • STRATEGY FORTRESS</Text>
    <Text style={s.title}>TOWER TACTICS</Text><Text style={s.subtitle}>{t('Defend the fortress one calculated turn at a time.','Ipagtanggol ang kuta sa bawat maingat na turn.')}</Text>
   </View><View style={s.scoreBox}><Text style={s.score}>{total}</Text><Text style={s.scoreLabel}>MASTERY</Text></View></View>
   {phase==='ready'?<View style={s.panel}><Text style={s.panelTitle}>{t('Three fortress defense battles','Tatlong laban para sa kuta')}</Text>
-   <Text style={s.body}>{t('Place archers, cannons or scouts on the 7×7 field outside the center road. Towers shoot automatically during each NEXT TURN. Enemies move one road square each turn. Towers cost funds and can be upgraded by tapping an existing tower. Defeat the wave while keeping the fortress alive. Three tries per battlefield.',
-    'Maglagay ng archer, cannon o scout sa 7×7 field sa labas ng gitnang daan. Babaril ang mga tower sa bawat NEXT TURN at uusad ang mga kalaban. May presyo ang bawat tower at puwedeng i-upgrade sa pag-tap. Ubusin ang wave at panatilihing buhay ang kuta. Tatlong subok kada laban.')}</Text>
+   <Text style={s.body}>{t('Place archers, cannons or scouts on the 7×7 field outside the center road. Towers shoot during auto waves or manual turns. Enemies move one road square each turn. Towers cost funds and can be upgraded by tapping an existing tower. Defeat the wave while keeping the fortress alive. Three tries per battlefield.',
+    'Maglagay ng archer, cannon o scout sa 7×7 field sa labas ng gitnang daan. Babaril ang mga tower sa auto wave o manual turn at uusad ang mga kalaban. May presyo ang bawat tower at puwedeng i-upgrade sa pag-tap. Ubusin ang wave at panatilihing buhay ang kuta. Tatlong subok kada laban.')}</Text>
    <Pressable onPress={start} style={s.primary}><Text style={s.primaryText}>{t('DEFEND THE FORTRESS','IPAGTANGGOL ANG KUTA')}</Text></Pressable></View>
   :phase==='paused'?<View style={s.panel}><Text style={s.panelTitle}>{t('Defense paused','Naka-pause')}</Text>
    <Pressable onPress={()=>change('playing')} style={s.primary}><Text style={s.primaryText}>{t('RESUME','ITULOY')}</Text></Pressable></View>
@@ -82,13 +91,14 @@ export function TowerTacticsGameV1({onFinish}:Props){
     <Text style={s.stat}>🏰 {run.health}</Text><Text style={s.stat}>🪙 {run.credits}</Text>
     <Text style={s.stat}>{t('DEFEATED','TALO')}: {run.kills}/{enemiesTotal}</Text>
     <Pressable onPress={()=>change('paused')} style={s.minor}><Text style={s.minorText}>{t('PAUSE','IHINTO')}</Text></Pressable></View>
-   <View style={s.shop}>{OPTIONS.map(([type,emoji])=><Pressable key={type} onPress={()=>setSelected(type)}
+   <Text style={s.body}>{t('Drag a tower onto the battlefield while auto wave is stopped. Tap an existing tower to upgrade.','I-drag ang tower sa battlefield habang nakahinto ang auto wave. I-tap ang tower para mag-upgrade.')}</Text>
+   <View {...drag.panHandlers} style={s.shop}>{OPTIONS.map(([type,emoji])=><Pressable key={type} onTouchStart={()=>drag.arm(type)} onPress={()=>setSelected(type)}
      style={[s.shopItem,selected===type&&s.shopSelected]}>
      <Text style={s.shopEmoji}>{emoji}</Text>
      <Text style={s.shopName}>{type.toUpperCase()}</Text>
      <Text style={s.shopCost}>🪙 {TOWER_TYPES[type].cost} • RNG {TOWER_TYPES[type].range}</Text>
    </Pressable>)}</View>
-   <View style={s.board}>{Array.from({length:7},(_,row)=><View key={row} style={s.row}>
+   <View ref={drag.boardRef} collapsable={false} style={s.board}>{Array.from({length:7},(_,row)=><View key={row} style={s.row}>
     {Array.from({length:7},(_,col)=>{
      const road=row===3,tower=run.towers.find(v=>v.row===row&&v.col===col);
      const onRoad=road?run.enemies.filter(e=>e.step===col):[];
@@ -102,7 +112,8 @@ export function TowerTacticsGameV1({onFinish}:Props){
     })}</View>)}</View>
    <Text style={s.message}>{t('TURN','TURNO')} {run.turn} • {t('SPAWNED','LUMABAS')} {run.nextEnemy}/{enemiesTotal}
      {'  •  '}{t('LIVE ENEMIES','BUHAY NA KALABAN')} {run.enemies.length}</Text>
-   <Pressable onPress={turn} style={s.primary}><Text style={s.primaryText}>{t('ADVANCE ONE TURN','ISANG TURNO PASULONG')}</Text></Pressable>
+   <Pressable onPress={()=>setAuto(v=>!v)} style={s.primary}><Text style={s.primaryText}>{auto?t('STOP AUTO WAVE','IHINTO ANG AUTO WAVE'):t('START AUTO WAVE','SIMULAN ANG AUTO WAVE')}</Text></Pressable>
+   <Pressable disabled={auto} onPress={turn} style={s.minor}><Text style={s.primaryText}>{t('ADVANCE ONE TURN','ISANG TURNO PASULONG')}</Text></Pressable>
    {!!message?<Text style={s.notice}>{message}</Text>:null}
   </>}
  </View>;

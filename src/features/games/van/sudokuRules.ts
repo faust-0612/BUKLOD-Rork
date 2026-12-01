@@ -99,10 +99,11 @@ export function countSudokuSolutions(source: readonly (readonly number[])[], lim
   return solutions;
 }
 
-export function makeSudokuPuzzle(level: number): SudokuPuzzle {
+export function makeSudokuPuzzle(level: number, variation = 0): SudokuPuzzle {
   const spec = SUDOKU_LEVELS[level];
   if (!spec || !Number.isInteger(level)) throw new Error('Invalid Sudoku level');
-  const rand = seeded(spec.seed);
+  const seed=(spec.seed^Math.imul(variation|0,0x9e3779b1))||spec.seed;
+  const rand = seeded(seed);
   const rows = rearrange(rand);
   const cols = rearrange(rand);
   const digitMap = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], rand);
@@ -116,7 +117,7 @@ export function makeSudokuPuzzle(level: number): SudokuPuzzle {
   }
   const clues = board.flat().filter(Boolean).length;
   if (countSudokuSolutions(board) !== 1) throw new Error('Sudoku generator failed uniqueness invariant');
-  return { level, seed: spec.seed, clues, starting: board, solution };
+  return { level, seed, clues, starting: board, solution };
 }
 
 export type SudokuEntry = { board: SudokuBoard; mistakes: number; score: number; completed: boolean };

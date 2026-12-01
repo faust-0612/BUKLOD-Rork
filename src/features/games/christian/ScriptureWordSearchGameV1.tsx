@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useKingdomBoardDrop } from '../kingdom/platform/useKingdomBoardDrop';
 import type { BuklodGameResult } from '@/features/games/types';
 import { playBuklodGameFeedback } from '@/features/games/runtime/BuklodGameFeedback';
 import { useBuklodGameLanguage } from '@/features/games/runtime/BuklodGameLanguage';
@@ -33,7 +34,8 @@ export function ScriptureWordSearchGameV1({ onFinish }: Props) {
   const [message, setMessage] = useState('');
   const finishedRef = useRef(false);
   const sessionRef = useRef('');
-  const puzzle = useMemo(() => makeScriptureWordPuzzle(level), [level]);
+  const [variation,setVariation]=useState(0);
+  const puzzle = useMemo(() => makeScriptureWordPuzzle(level,variation), [level,variation]);
   const config = SCRIPTURE_WORD_LEVELS[level];
 
   const finish = useCallback((status: 'won' | 'lost', finalScore: number) => {
@@ -63,6 +65,7 @@ export function ScriptureWordSearchGameV1({ onFinish }: Props) {
     scoreRef.current = 0;
     phaseRef.current = 'playing';
     setPhase('playing');
+    setVariation(Math.floor(Math.random()*0x7fffffff)+1);
     setLevel(0);
     setFound([]);
     setFoundPaths({});
@@ -72,7 +75,7 @@ export function ScriptureWordSearchGameV1({ onFinish }: Props) {
     setScore(0);
     setLevelHint(null);
     setPaused(false);
-    setMessage(t('Tap the first and last letter of each word. Lines may be diagonal or reversed.', 'I-tap ang una at huling titik ng bawat salita. Maaaring pahilis o pabaliktad ang linya.'));
+    setMessage(t('Trace from the first letter to the last, or tap both endpoints. Lines may be diagonal or reversed.', 'I-trace mula una hanggang huling titik o i-tap ang dalawang dulo. Maaaring pahilis o pabaliktad ang linya.'));
     void playBuklodGameFeedback('move');
   }, [t]);
 
@@ -133,6 +136,10 @@ export function ScriptureWordSearchGameV1({ onFinish }: Props) {
     if (missesRef.current >= MAX_MISSES) finish('lost', scoreRef.current);
   }, [finish, level, paused, puzzle, t]);
 
+  const drag=useKingdomBoardDrop<WordCell>({enabled:phase==='playing'&&!paused,revision:puzzle,size:puzzle.size,padding:5,gap:2,
+    onDragStart:cell=>{selectedRef.current=cell;setSelected(cell);},
+    onDrop:(start,end)=>{if(phaseRef.current!=='playing'||paused)return;selectedRef.current=start;pick(end);},
+    onCancel:()=>{selectedRef.current=null;setSelected(null);}});
   const hint = useCallback(() => {
     if (phaseRef.current !== 'playing' || paused || levelHint !== null) return;
     const remaining = puzzle.words.find(w => !foundRef.current.includes(w.word));
@@ -196,7 +203,7 @@ export function ScriptureWordSearchGameV1({ onFinish }: Props) {
             <Pressable onPress={() => setPaused(true)} style={s.smallButton}><Text style={s.smallText}>{t('PAUSE', 'IHINTO')}</Text></Pressable>
           </View>
           <Text style={s.levelTitle}>{language === 'tl' ? config.tl : config.en}</Text>
-          <View style={s.grid} accessibilityLabel={t('Bible word-search letter grid', 'Grid ng Bible word search')}>
+          <View ref={drag.boardRef} collapsable={false} {...drag.panHandlers} style={s.grid} accessibilityLabel={t('Bible word-search letter grid', 'Grid ng Bible word search')}>
             {puzzle.grid.map((line, row) => (
               <View style={s.gridRow} key={row}>
                 {line.map((letter, col) => {
@@ -207,13 +214,13 @@ export function ScriptureWordSearchGameV1({ onFinish }: Props) {
                     accessibilityRole="button"
                     accessibilityLabel={t('Row', 'Hanay') + ' ' + (row + 1) + ' ' + t('column', 'kolum') + ' ' + (col + 1) + ', ' + letter}
                     style={[s.cell, checked && s.foundCell, active && s.activeCell]}
-                    onPress={() => pick({ row, col })}
+                    onTouchStart={()=>drag.arm({row,col})} onPress={() => pick({ row, col })}
                   ><Text style={[s.letter, checked && s.foundLetter]}>{letter}</Text></Pressable>;
                 })}
               </View>
             ))}
           </View>
-          <Text style={s.instruction}>{t('TAP START • TAP END', 'TAP UNA • TAP HULI')}</Text>
+          <Text style={s.instruction}>{t('TRACE THE WORD • OR TAP BOTH ENDS', 'I-TRACE ANG SALITA • O I-TAP ANG MGA DULO')}</Text>
           <View style={s.wordList}>
             {puzzle.words.map(entry => <View key={entry.word} style={[s.word, found.includes(entry.word) && s.wordFound]}>
               <Text style={[s.wordName, found.includes(entry.word) && s.wordDone]}>{entry.word}</Text>

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BuklodGameResult } from '@/features/games/types';
 import { playBuklodGameFeedback } from '@/features/games/runtime/BuklodGameFeedback';
@@ -20,7 +20,8 @@ export function SudokuMasterGameV1({ onFinish }: Props) {
   const [phase, setPhase] = useState<Phase>('ready');
   const phaseRef = useRef<Phase>('ready');
   const [level, setLevel] = useState(0);
-  const puzzle = useMemo(() => makeSudokuPuzzle(level), [level]);
+  const variationRef=useRef(0);
+  const [puzzle,setPuzzle]=useState(()=>makeSudokuPuzzle(0));
   const [entry, setEntry] = useState<SudokuEntry>(() => createSudokuEntry(makeSudokuPuzzle(0)));
   const entryRef = useRef(entry);
   const [selected, setSelected] = useState<Cell | null>(null);
@@ -45,7 +46,9 @@ export function SudokuMasterGameV1({ onFinish }: Props) {
   };
 
   const resetLevel = useCallback((nextLevel: number) => {
-    const nextEntry = createSudokuEntry(makeSudokuPuzzle(nextLevel));
+    const nextPuzzle=makeSudokuPuzzle(nextLevel,variationRef.current);
+    const nextEntry = createSudokuEntry(nextPuzzle);
+    setPuzzle(nextPuzzle);
     entryRef.current = nextEntry;
     setEntry(nextEntry);
     undoRef.current = [];
@@ -70,6 +73,7 @@ export function SudokuMasterGameV1({ onFinish }: Props) {
     setCumulativeScore(0);
     hintsRef.current = 0;
     totalErrorsRef.current = 0;
+    variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;
     resetLevel(0);
   }, [resetLevel]);
 
