@@ -1,8 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { playBuklodGameFeedback } from '../runtime/BuklodGameFeedback';
 import { KingdomHoldButton } from '../kingdom/platform/KingdomHoldButton';
+import { KingdomDifficultyPicker, useKingdomLocalDifficulty } from '../kingdom/platform/KingdomLocalDifficulty';
+import { kingdomSimulationGoals } from '../kingdom/platform/simulationDifficulty.mjs';
 import type { BuklodGameResult } from '../types';
 
 type FundKey = 'relief' | 'infrastructure' | 'learning' | 'mission' | 'reserve';
@@ -90,6 +92,9 @@ function Meter({ label, value }: { label: string; value: number }) {
 type Props = { onFinish?: (result: BuklodGameResult) => void };
 
 export function KingdomTreasuryGameV1({ onFinish }: Props) {
+  const difficulty=useKingdomLocalDifficulty(GAME_ID);
+  const goals=kingdomSimulationGoals(difficulty.tier);
+  const finishedRef=useRef(false);
   const [allocation, setAllocation] = useState<Allocation>(initialAllocation);
   const [phase, setPhase] = useState<Phase>('planning');
   const [emergencyIndex, setEmergencyIndex] = useState(0);
@@ -102,7 +107,7 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
 
   const totalAllocated = useMemo(() => Object.values(allocation).reduce((sum, value) => sum + value, 0), [allocation]);
   const unassigned = STARTING_TREASURY - totalAllocated;
-  const emergency = EMERGENCIES[emergencyIndex];
+  const emergency = useMemo(()=>({...EMERGENCIES[emergencyIndex],minimumResponse:EMERGENCIES[emergencyIndex].minimumResponse+goals.treasuryCoverageBonus}),[emergencyIndex,goals.treasuryCoverageBonus]);
   const reserveAvailable = allocation.reserve - responseSpend;
   const resultStars = quarterFailed ? 0 : starsForScore(score);
 
@@ -119,7 +124,7 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
   }, [phase]);
 
   const evaluatePlan = useCallback(() => {
-    if (phase !== 'planning') return;
+    if (phase !== 'planning' || !difficulty.ready) return;
     if (unassigned !== 0) {
       setMessage(`Assign the remaining ${unassigned} treasury tokens before approving the budget.`);
       void playBuklodGameFeedback('impact');
@@ -139,7 +144,7 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
     setPhase('event');
     setMessage('Budget approved. The kingdom enters the quarter... then an emergency interrupts the plan.');
     void playBuklodGameFeedback('collect');
-  }, [allocation, phase, unassigned]);
+  }, [allocation, phase, unassigned, difficulty.ready]);
 
   const revealEmergency = useCallback(() => {
     if (phase !== 'event') return;
@@ -159,7 +164,8 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
   }, [allocation.reserve, phase]);
 
   const finishQuarter = useCallback(() => {
-    if (phase !== 'response') return;
+    if (phase !== 'response' || finishedRef.current) return;
+    finishedRef.current=true;
 
     const primaryFund = allocation[emergency.primary];
     const secondaryFund = allocation[emergency.secondary];
@@ -179,7 +185,8 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
     const reserveBonus = reserveLeft >= 100 ? 180 : reserveLeft * 1.2;
     const diversityBonus = Math.min(allocation.relief, allocation.infrastructure, allocation.learning, allocation.mission) * 0.7;
     const finalScore = Math.round(score + healthAverage * 4.2 + responseBonus + reserveBonus + diversityBonus);
-    const failed = healthAverage < 42 || nextHealth.welfare < 30 || nextHealth.stability < 30;
+    const failed = healthAverage < goals.treasuryAverage || nextHealth.welfare < goals.treasuryHealth || nextHealth.stability < goals.treasuryHealth || (goals.treasuryFullCoverage&&shortfall>0);
+    difficulty.complete(!failed);
     const stars = failed ? 0 : starsForScore(finalScore);
 
     setHealth(nextHealth);
@@ -216,19 +223,20 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
             collectibleKey: stars === 3 ? 'angel-balanced-steward-seal' : undefined,
           },
     });
-  }, [allocation, emergency, health, onFinish, phase, responseSpend, score]);
+  }, [allocation, emergency, health, onFinish, phase, responseSpend, score, goals, difficulty.complete]);
 
   const reset = useCallback(() => {
+    finishedRef.current=false;difficulty.restart();
     setAllocation(initialAllocation);
     setPhase('planning');
-    setEmergencyIndex((value) => (value + 1) % EMERGENCIES.length);
+    setEmergencyIndex(value=>(value+1+Math.floor(Math.random()*(EMERGENCIES.length-1)))%EMERGENCIES.length);
     setResponseSpend(0);
     setScore(0);
     setHealth({ welfare: 50, stability: 50, growth: 50, trust: 50 });
     setMessage('Build a balanced first budget. A kingdom with no reserve is fragile; a kingdom with no investment stops growing.');
     setResultTitle('');
     setQuarterFailed(false);
-  }, []);
+  }, [difficulty.restart]);
 
   return (
     <View style={styles.shell}>
@@ -243,6 +251,7 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
         </View>
       </View>
 
+      <KingdomDifficultyPicker difficulty={difficulty} selectable={phase==='planning'} objective={'Average health ≥ '+goals.treasuryAverage+' • minimum welfare/stability '+goals.treasuryHealth+(goals.treasuryFullCoverage?' • full emergency coverage required':'')}/>
       <Text style={styles.message}>{message}</Text>
 
       {phase === 'planning' ? (
@@ -275,7 +284,7 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
             );
           })}
 
-          <Pressable onPress={evaluatePlan} style={styles.primaryButton}><Text style={styles.primaryText}>APPROVE QUARTER BUDGET</Text></Pressable>
+          <Pressable disabled={!difficulty.ready} onPress={evaluatePlan} style={styles.primaryButton}><Text style={styles.primaryText}>APPROVE QUARTER BUDGET</Text></Pressable>
         </View>
       ) : null}
 
@@ -295,7 +304,7 @@ export function KingdomTreasuryGameV1({ onFinish }: Props) {
             <Text style={styles.severity}>{'●'.repeat(emergency.severity)} severity</Text>
           </View>
           <Text style={styles.eventTitle}>{emergency.title}</Text>
-          <Text style={styles.eventCopy}>{emergency.description}</Text>
+          <Text style={styles.eventCopy}>{emergency.description} Required coverage: {emergency.minimumResponse}.</Text>
 
           <View style={styles.responseCard}>
             <Text style={styles.responseLabel}>RELEASE FROM RESERVE</Text>

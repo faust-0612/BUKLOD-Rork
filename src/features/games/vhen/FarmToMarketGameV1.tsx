@@ -1,8 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { playBuklodGameFeedback } from '../runtime/BuklodGameFeedback';
 import { KingdomHoldButton } from '../kingdom/platform/KingdomHoldButton';
+import { KingdomDifficultyPicker, useKingdomLocalDifficulty } from '../kingdom/platform/KingdomLocalDifficulty';
+import { kingdomSimulationGoals } from '../kingdom/platform/simulationDifficulty.mjs';
 import type { BuklodGameResult } from '../types';
 
 type CropKey = 'rice' | 'vegetables' | 'fruit';
@@ -47,6 +49,10 @@ const timingMultiplier = (timing: Timing, weather: Weather) => {
 type Props = { onFinish?: (result: BuklodGameResult) => void };
 
 export function FarmToMarketGameV1({ onFinish }: Props) {
+  const difficulty=useKingdomLocalDifficulty(GAME_ID);
+  const goals=kingdomSimulationGoals(difficulty.tier);
+  const finishedRef=useRef(false);
+  const [demandIndex,setDemandIndex]=useState(0);
   const [phase, setPhase] = useState<Phase>('planning');
   const [land, setLand] = useState<Record<CropKey, number>>({ rice: 3, vegetables: 3, fruit: 2 });
   const [weatherIndex, setWeatherIndex] = useState(0);
@@ -56,7 +62,7 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
   const [message, setMessage] = useState('Allocate eight field units. Diversification protects the farm, but over-spreading can reduce output efficiency.');
 
   const weather = WEATHER[weatherIndex];
-  const demand = DEMAND_SETS[weatherIndex];
+  const demand = DEMAND_SETS[demandIndex];
   const usedLand = land.rice + land.vegetables + land.fruit;
   const freeLand = LAND_POINTS - usedLand;
 
@@ -86,7 +92,7 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
   }, [phase]);
 
   const lockPlan = useCallback(() => {
-    if (phase !== 'planning') return;
+    if (phase !== 'planning' || !difficulty.ready) return;
     if (freeLand !== 0) {
       setMessage(`Use all ${LAND_POINTS} field units before planting. ${freeLand} remain.`);
       void playBuklodGameFeedback('impact');
@@ -95,7 +101,7 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
     setPhase('weather');
     setMessage('Fields planted. The season develops and weather starts shaping the harvest window.');
     void playBuklodGameFeedback('collect');
-  }, [freeLand, phase]);
+  }, [freeLand, phase, difficulty.ready]);
 
   const revealWeather = useCallback(() => {
     if (phase !== 'weather') return;
@@ -128,9 +134,10 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
   }, [phase]);
 
   const finish = useCallback(() => {
-    if (phase !== 'market') return;
+    if (phase !== 'market'||finishedRef.current) return;
+    finishedRef.current=true;
     const routeMultiplier = route === 'town' ? 0.96 : 1.18;
-    const spoilageRate = route === 'town' ? 0.04 : 0.13;
+    const spoilageRate = (route === 'town' ? 0.04 : 0.13)+goals.farmExtraSpoilage;
     const netCrates = Math.max(0, Math.round(totalCrates * (1 - spoilageRate)));
     const netRevenue = Math.round(grossValue * routeMultiplier * (1 - spoilageRate));
     const diversity = [land.rice, land.vegetables, land.fruit].filter((value) => value > 0).length;
@@ -138,7 +145,8 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
     const efficiencyBonus = Math.round(netCrates * 7);
     const finalScore = netRevenue + stewardshipBonus + efficiencyBonus;
     const stars = starsForScore(finalScore);
-    const failed = netCrates < 12 || finalScore < 700;
+    const failed = netCrates < goals.farmCrates || finalScore < goals.farmScore;
+    difficulty.complete(!failed);
 
     setScore(finalScore);
     setPhase('result');
@@ -159,17 +167,19 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
         collectibleKey: !failed && stars === 3 ? 'vhen-golden-harvest-crate' : undefined,
       },
     });
-  }, [grossValue, land, onFinish, phase, route, totalCrates]);
+  }, [grossValue, land, onFinish, phase, route, totalCrates, goals, difficulty.complete]);
 
   const reset = useCallback(() => {
+    finishedRef.current=false;difficulty.restart();
+    setDemandIndex(value=>(value+1+Math.floor(Math.random()*(DEMAND_SETS.length-1)))%DEMAND_SETS.length);
     setPhase('planning');
     setLand({ rice: 3, vegetables: 3, fruit: 2 });
-    setWeatherIndex((value) => (value + 1) % WEATHER.length);
+    setWeatherIndex(value=>(value+1+Math.floor(Math.random()*(WEATHER.length-1)))%WEATHER.length);
     setTimings({ rice: 'peak', vegetables: 'peak', fruit: 'peak' });
     setRoute('town');
     setScore(0);
     setMessage('Allocate eight field units. Diversification protects the farm, but over-spreading can reduce output efficiency.');
-  }, []);
+  }, [difficulty.restart]);
 
   return (
     <View style={styles.shell}>
@@ -177,6 +187,7 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
         <View><Text style={styles.eyebrow}>VHEN • AGRICULTURAL VALLEY</Text><Text style={styles.title}>Farm to Market</Text></View>
         <View style={styles.badge}><Text style={styles.badgeValue}>{phase === 'result' ? score : LAND_POINTS}</Text><Text style={styles.badgeLabel}>{phase === 'result' ? 'FINAL SCORE' : 'FIELD UNITS'}</Text></View>
       </View>
+      <KingdomDifficultyPicker difficulty={difficulty} selectable={phase==='planning'} objective={'Deliver '+goals.farmCrates+' crates • score ≥ '+goals.farmScore+' • additional spoilage '+Math.round(goals.farmExtraSpoilage*100)+'%'}/>
       <Text style={styles.message}>{message}</Text>
 
       {phase === 'planning' ? <View style={styles.panel}>
@@ -189,7 +200,7 @@ export function FarmToMarketGameV1({ onFinish }: Props) {
           <KingdomHoldButton style={styles.step} onPress={() => adjustLand(key, 1)}><Text style={styles.stepText}>+</Text></KingdomHoldButton>
         </View>)}
         <Text style={styles.summary}>{freeLand} field units remaining</Text>
-        <Pressable style={styles.primary} onPress={lockPlan}><Text style={styles.primaryText}>PLANT THE SEASON</Text></Pressable>
+        <Pressable disabled={!difficulty.ready} style={styles.primary} onPress={lockPlan}><Text style={styles.primaryText}>PLANT THE SEASON</Text></Pressable>
       </View> : null}
 
       {phase === 'weather' ? <View style={[styles.panel, styles.centerPanel]}>
