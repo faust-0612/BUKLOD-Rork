@@ -16,7 +16,8 @@ test('scroll still pauses all audio/video but retains the last measured row only
 test('retained decoder must already belong to the exact same URI; IMA and fullscreen detach stay protected',()=>{
  assert.match(player,/const retainPaused = !active && !imaEligible && props.retainPaused===true/);
  assert.match(player,/lastActiveUriRef.current===props.uri && !props.suspendedForFullscreen/);
- assert.match(player,/if \(\(!mountPlayer && !retainPaused\) \|\| props.suspendedForFullscreen\)/);
+ assert.match(player,/keepWarm: !imaEligible && recentlyActive &&[\s\S]{0,100}\|\| retainPaused/);
+ assert.match(player,/if \(!mountPlayer \|\| props.suspendedForFullscreen\)/);
  assert.match(player,/if \(imaEligible && active\)/);
  assert.match(player,/!imaEligible && !retainPaused/);
  assert.match(player,/if\(!retainPaused\)userPausedRef.current = false/);

@@ -32,8 +32,13 @@ test('precache a next native AdMob creative, not a hidden loaded banner or impre
  assert.match(ad,/if \(!eligible \|\| !sdkReady \|\| !online\)/);
  assert.match(read('src/app/(tabs)/buklod.tsx'),/prefetch=\{preloadAdId===item.id\}/);
  assert.match(read('src/components/BuklodExclusiveScopeCommunity.tsx'),/prefetch=\{preloadAdId===item.id\}/);
- assert.match(read('src/app/(tabs)/messages.tsx'),/connect_personal_inline_4" prefetch/);
- assert.match(read('src/app/(tabs)/messages.tsx'),/connect_community_inline_4" prefetch/);
+ // Connect now uses one viewport-gated compact banner after five organic
+ // conversations, not the retired fixed-position native prefetch slots.
+ const connect=read('src/app/(tabs)/messages.tsx');
+ const cadence=read('src/lib/connectInboxAdCadence.ts');
+ assert.match(connect,/buildConnectInboxAdRows/);
+ assert.match(cadence,/CONNECT_INBOX_AD_INTERVAL = 5/);
+ assert.match(connect,/<BuklodAdMobBanner placement="messages" placementId=\{item.id\} format="inline" maxHeight=\{50\} requireViewport showLabel/);
 });
 
 test('video frame probes cannot be flattened away by Android native view optimization',()=>{
