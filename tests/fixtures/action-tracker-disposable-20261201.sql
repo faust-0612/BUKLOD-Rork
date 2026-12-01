@@ -13,10 +13,11 @@ create table public.profiles (id uuid primary key, full_name text);
 create table public.buklod_scope_memberships (scope_id uuid, user_id uuid, membership_status text);
 create function public.buklod_is_exact_scope_admin_v1(uuid, uuid)
 returns boolean language sql stable as $$ select false $$;
-create function public.buklod_is_organization_admin_v1(uuid, uuid)
+create function public.buklod_user_has_scope_roles(uuid, uuid, text[])
 returns boolean language sql stable as $$
   select $1 = '00000000-0000-0000-0000-000000000001'::uuid
      and $2 = '00000000-0000-0000-0000-000000000011'::uuid
+     and 'ORG_ADMIN' = any($3)
 $$;
 insert into public.buklod_scopes values
   ('00000000-0000-0000-0000-000000000001', 'Organization', 'ORGANIZATION', 'ACTIVE', null, null),
