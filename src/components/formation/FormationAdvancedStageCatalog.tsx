@@ -20,6 +20,10 @@ import {
   STAGE_PHASES,
 } from '@/lib/formationCopy';
 import { loadFormationTrackLessonAccessBatch } from '@/lib/buklodFormationProgress';
+import { useAuth } from '@/providers/AuthProvider';
+import { useNetwork } from '@/providers/NetworkProvider';
+import { getOfflineCache, setOfflineCache, removeOfflineCache } from '@/lib/offlineCache';
+import { warmFormationTrackLessonsOffline } from '@/lib/buklodFaithOfflineWarmup';
 import { colors } from '@/lib/theme';
 import type {
   FormationCatalogLesson,
@@ -258,6 +262,10 @@ export default function FormationAdvancedStageCatalog({
   stageLocked = false,
   loading = false,
 }: Props) {
+  const { user } = useAuth();
+  const { online } = useNetwork();
+  const accountId = user?.id ?? '';
+  const [accessOwner, setAccessOwner] = useState('');
   const [lessonAccessByTrackLessonId, setLessonAccessByTrackLessonId] =
     useState<Map<string, FormationLessonAccess>>(new Map());
   const [accessResolved, setAccessResolved] = useState(false);
@@ -266,46 +274,52 @@ export default function FormationAdvancedStageCatalog({
   const locked = stageLocked || catalog?.is_locked === true;
 
   useEffect(() => {
-    if (!catalog || locked) {
-      setLessonAccessByTrackLessonId(new Map());
-      setAccessResolved(false);
-      return;
-    }
-
-    const trackLessonIds = [
-      ...catalog.role_tracks.flatMap((track) =>
-        track.lessons.map((lesson) => lesson.track_lesson_id),
-      ),
-      ...catalog.mission_lessons.map((lesson) => lesson.track_lesson_id),
-    ];
-
-    if (!trackLessonIds.length) {
-      setLessonAccessByTrackLessonId(new Map());
-      setAccessResolved(true);
-      return;
-    }
-
     let cancelled = false;
     setAccessResolved(false);
-
-    void loadFormationTrackLessonAccessBatch(trackLessonIds)
-      .then((map) => {
-        if (!cancelled) {
-          setLessonAccessByTrackLessonId(map);
-          setAccessResolved(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLessonAccessByTrackLessonId(new Map());
-          setAccessResolved(true);
-        }
-      });
-
-    return () => {
-      cancelled = true;
+    setAccessOwner('');
+    setLessonAccessByTrackLessonId(new Map());
+    if (!catalog || locked || !accountId) return;
+    const candidates = [...catalog.role_tracks.flatMap(track => track.lessons), ...catalog.mission_lessons];
+    const ids = [...new Set(candidates.map(lesson => lesson.track_lesson_id).filter(Boolean))];
+    const cacheKey = 'formation-advanced-access:' + stageCode;
+    const apply = (map: Map<string, FormationLessonAccess>) => {
+      if (!cancelled) {
+        setLessonAccessByTrackLessonId(map);
+        setAccessOwner(accountId);
+        setAccessResolved(true);
+      }
     };
-  }, [catalog, locked]);
+    void (async () => {
+      const saved = await getOfflineCache<Array<[string, FormationLessonAccess]>>(cacheKey, { userId: accountId, allowStale: true });
+      if (cancelled) return;
+      const savedMap = new Map((saved && Date.now() - saved.storedAt <= 14 * 86400000 ? saved.data : []).filter(([id]) => ids.includes(id)));
+      if (!online) {
+        apply(savedMap);
+        return;
+      }
+      try {
+        const map = await loadFormationTrackLessonAccessBatch(ids);
+        if (cancelled) return;
+        apply(map);
+        await setOfflineCache(cacheKey, [...map.entries()], { userId: accountId, ttlMs: 14 * 86400000 });
+        if (cancelled) return;
+        for (const lesson of candidates) {
+          if (map.get(lesson.track_lesson_id)?.allowed === false) {
+            await removeOfflineCache('lesson-reading-v1:' + lesson.track_lesson_id, accountId);
+          }
+        }
+        if (!cancelled) void warmFormationTrackLessonsOffline(accountId, candidates.filter(lesson =>
+          lesson.member_visible && !lesson.learning_lesson_id && map.get(lesson.track_lesson_id)?.allowed === true
+        ).map(lesson => lesson.track_lesson_id)).catch(() => undefined);
+      } catch {
+        apply(savedMap);
+      }
+    })().catch(() => apply(new Map()));
+    return () => { cancelled = true; };
+  }, [catalog, locked, accountId, online, stageCode]);
+
+  const visibleAccess = accessOwner === accountId ? lessonAccessByTrackLessonId : new Map<string, FormationLessonAccess>();
+  const visibleResolved = !online || accessOwner === accountId && accessResolved;
 
   if (loading) {
     return (
@@ -405,8 +419,8 @@ export default function FormationAdvancedStageCatalog({
                     key={track.role_track_id}
                     track={track}
                     stageLocked={locked}
-                    lessonAccessByTrackLessonId={lessonAccessByTrackLessonId}
-                    accessResolved={accessResolved}
+                    lessonAccessByTrackLessonId={visibleAccess}
+                    accessResolved={visibleResolved}
                   />
                 ))
               ) : (
@@ -419,8 +433,8 @@ export default function FormationAdvancedStageCatalog({
                   <LessonRows
                     lessons={catalog.mission_lessons}
                     stageLocked={locked}
-                    lessonAccessByTrackLessonId={lessonAccessByTrackLessonId}
-                    accessResolved={accessResolved}
+                    lessonAccessByTrackLessonId={visibleAccess}
+                    accessResolved={visibleResolved}
                   />
                 </View>
               )}
