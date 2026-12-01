@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
@@ -6,6 +6,7 @@ import {encode} from 'base64-arraybuffer';
 import {supabase} from '@/lib/supabase';
 import {Card,SectionTitle,shared} from '@/components/UI';
 import {useAuth} from '@/providers/AuthProvider';
+import {isSameSignedInAccount} from '@/lib/buklodFaithOfflineWarmup';
 type Existing={id:string;version:number;due_date:string;deliverable:string;source_ref:string};
 type Match={user_id:string;scope_id:string;scope_name:string;full_name:string;existing:Existing|null};
 type Item={title:string;deliverable:string;assignee:string;due_date:string;locator:string;quote:string;action_type:string;needs_review:boolean};
@@ -18,16 +19,23 @@ async function rpc<T>(name:string,args:Record<string,unknown>){const {data,error
 function Button({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:10,borderColor:'#64748b',borderWidth:1,borderRadius:10,marginVertical:4,opacity:disabled?0.4:1}}><Text style={shared.body}>{label}</Text></Pressable>}
 export default function ActionIntake(){
  const p=useLocalSearchParams<{scopeId?:string}>();const scopeId=typeof p.scopeId==='string'?p.scopeId:'';
- const {user}=useAuth();const key=(user?.id||'')+':'+scopeId;const keyRef=useRef(key);keyRef.current=key;
+ const {user}=useAuth();
+ return <ActionIntakeSession key={(user?.id||'')+':'+scopeId} scopeId={scopeId} accountId={user?.id||''}/>;
+}
+function ActionIntakeSession({scopeId,accountId}:{scopeId:string;accountId:string}){
+ const key=accountId+':'+scopeId;const keyRef=useRef(key);
+ useLayoutEffect(()=>{keyRef.current=key;return()=>{keyRef.current='';};},[key]);
+ const requireCurrent=async()=>{if(keyRef.current!==key||!await isSameSignedInAccount(accountId)||keyRef.current!==key)throw new Error('Account or workspace changed. Reopen this screen.');};
  const [draft,setDraft]=useState<Draft|null>(null),[rows,setRows]=useState<Row[]>([]),[text,setText]=useState(''),[reviewed,setReviewed]=useState(''),[kind,setKind]=useState<'meeting'|'instruction'>('meeting'),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false);
  const lock=useRef(false);
  const [feedback,setFeedback]=useState<{key:string;text:string}|null>(null);
  useEffect(()=>{setDraft(null);setRows([]);setReviewed('');setText('');setConsent(false);},[key]);
  const update=(i:number,patch:Partial<Row>)=>setRows(old=>old.map(r=>r.index===i?{...r,...patch}:r));
- const run=async(fn:()=>Promise<void>)=>{if(lock.current||!user?.id||!scopeId)return;lock.current=true;setBusy(true);setFeedback(null);try{await fn();}catch(e){if(keyRef.current===key)setFeedback({key,text:msg(e)});}finally{lock.current=false;setBusy(false);}};
+ const run=async(fn:()=>Promise<void>)=>{if(lock.current||!accountId||!scopeId||keyRef.current!==key)return;lock.current=true;setBusy(true);setFeedback(null);try{await requireCurrent();await fn();}catch(e){if(keyRef.current===key)setFeedback({key,text:msg(e)});}finally{lock.current=false;setBusy(false);}};
  const extract=async(body:Record<string,unknown>)=>{
   if(keyRef.current!==key)return;
   if(!consent)throw new Error('Confirm authorized AI processing first.');
+  await requireCurrent();
   const {data,error}=await supabase.functions.invoke('buklod-action-intake-v1',{body:{scope_id:scopeId,kind,consent:true,...body}});if(error||!data?.ok)throw new Error(data?.error||error?.message||'Draft extraction failed');
   const d=data.draft as Draft;if(keyRef.current!==key)return;
   setDraft(d);setReviewed(d.source_text);setRows(d.proposals.map((r,index)=>({...r,index,matches:[],chosen:null,selected:false,useExisting:false})));
@@ -60,11 +68,12 @@ export default function ActionIntake(){
   const mime=lower.endsWith('.docx')?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':lower.endsWith('.pdf')?'application/pdf':a.mimeType||'';
   await extract({filename:name,mime,base64:encode(buffer)});
  });
- const find=async(r:Row)=>{const matches=await rpc<Match[]>('buklod_action_find_matches_v1',{p_scope:scopeId,p_name:r.assignee,p_title:r.title});if(keyRef.current===key)update(r.index,{matches,chosen:matches.length===1?matches[0]:null,selected:false,useExisting:false});};
+ const find=async(r:Row)=>{await requireCurrent();const matches=await rpc<Match[]>('buklod_action_find_matches_v1',{p_scope:scopeId,p_name:r.assignee,p_title:r.title});if(keyRef.current===key)update(r.index,{matches,chosen:matches.length===1?matches[0]:null,selected:false,useExisting:false});};
  const unresolved=rows.filter(r=>!draft?.resolved_keys.includes(r.index));
  const resolveAll=()=>void run(async()=>{for(const r of unresolved){if(r.assignee.trim())await find(r);}});
  const approve=()=>void run(async()=>{
   if(!draft)return;const selected=unresolved.filter(r=>r.selected);if(!selected.length||selected.some(r=>!valid(r)))throw new Error('Complete and select the valid action items first.');
+  await requireCurrent();
   const result=await rpc<{approved:number;resolved_keys:number[];remaining:number}>('buklod_action_approve_source_v1',{p_source:draft.id,p_reviewed_text:reviewed,p_items:selected.map(r=>({index:r.index,scope_id:r.chosen!.scope_id,assignee_id:r.chosen!.user_id,title:r.title,deliverable:r.deliverable,due_date:r.due_date,locator:r.locator,existing_id:r.useExisting?r.chosen!.existing?.id:null,existing_version:r.useExisting?r.chosen!.existing?.version:null}))});
   if(keyRef.current===key){setDraft({...draft,resolved_keys:result.resolved_keys,approved_at:draft.approved_at||new Date().toISOString()});setFeedback({key,text:result.approved+' actions saved; '+result.remaining+' still need review.'});}
  });

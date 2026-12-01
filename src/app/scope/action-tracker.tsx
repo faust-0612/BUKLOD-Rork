@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { Card, SectionTitle, shared } from '@/components/UI';
 import { shareCsv } from '@/lib/reports/export';
 import { useAuth } from '@/providers/AuthProvider';
+import { isSameSignedInAccount } from '@/lib/buklodFaithOfflineWarmup';
 
 type Task = { id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string; reminder_enabled:boolean; reminder_muted:boolean; reminder_pause_until:string|null };
 type Scope = { id:string; name:string; type:string; parent_scope_id:string|null; open:number; overdue:number; review:number; completed:number };
@@ -34,6 +35,10 @@ export default function ActionTracker(){
  const params=useLocalSearchParams<{scopeId?:string;sourceKind?:string}>();
  const scopeId=typeof params.scopeId==='string'?params.scopeId:'';
  const {user}=useAuth();
+ return <ActionTrackerSession key={(user?.id||'')+':'+scopeId} scopeId={scopeId} sourceKind={params.sourceKind}/>;
+}
+function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:string}){
+ const {user}=useAuth();
  const [filter,setFilter]=useState<Filter>('open');
  const [offset,setOffset]=useState(0);
  const [dashboardResult,setDashboardResult]=useState<{key:string;data:Dashboard}|null>(null);
@@ -47,7 +52,8 @@ export default function ActionTracker(){
  const [overviewError,setOverviewError]=useState('');
  const [overviewBusy,setOverviewBusy]=useState(false);
  const historyTicket=useRef(0);
- const scopeKeyRef=useRef(sessionKey);scopeKeyRef.current=sessionKey;
+ const scopeKeyRef=useRef(sessionKey);
+ useLayoutEffect(()=>{scopeKeyRef.current=sessionKey;return()=>{scopeKeyRef.current='';};},[sessionKey]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
@@ -62,7 +68,7 @@ export default function ActionTracker(){
  const [title,setTitle]=useState('');
  const [deliverable,setDeliverable]=useState('');
  const [source,setSource]=useState('');
- const [kind,setKind]=useState<Kind>(kinds.includes(params.sourceKind as Kind)?params.sourceKind as Kind:'instruction');
+ const [kind,setKind]=useState<Kind>(kinds.includes(sourceKind as Kind)?sourceKind as Kind:'instruction');
  const [due,setDue]=useState('');
  const [preview,setPreview]=useState(false);
  const [task,setTask]=useState<Task|null>(null);
@@ -87,7 +93,7 @@ export default function ActionTracker(){
  },[target,query,dashboard?.admin,user?.id,sessionKey]);
  const mutate=async(fn:()=>Promise<void>)=>{
   if(lock.current||scopeKeyRef.current!==sessionKey)return;lock.current=true;setBusy(true);setFeedback(null);
-  try{await fn();if(scopeKeyRef.current===sessionKey)await load();}
+  try{if(!await isSameSignedInAccount(user?.id||'')||scopeKeyRef.current!==sessionKey)throw new Error('Account or workspace changed. Reopen this screen.');await fn();if(scopeKeyRef.current===sessionKey)await load();}
   catch(e){if(scopeKeyRef.current===sessionKey)setFeedback({key:sessionKey,text:message(e)});}
   finally{lock.current=false;setBusy(false);}
  };
@@ -106,7 +112,7 @@ export default function ActionTracker(){
  });
  const exportPage=()=>void mutate(async()=>{
   const fresh=await (scopeId==='mine'?rpc<Dashboard>('buklod_action_my_tasks_v1',{p_offset:offset,p_status:filter}):rpc<Dashboard>('buklod_action_dashboard_v1',{p_scope:scopeId,p_offset:offset,p_status:filter}));
-  if(scopeKeyRef.current!==sessionKey)throw new Error('Workspace changed; reopen export.');
+  if(!await isSameSignedInAccount(user?.id||'')||scopeKeyRef.current!==sessionKey)throw new Error('Workspace changed; reopen export.');
   await shareCsv('buklod-action-page-'+(offset/100+1)+'.csv',fresh.tasks.map(t=>({scope:csvSafe(t.scope_name),assignee:csvSafe(t.assignee_name),title:csvSafe(t.title),deliverable:csvSafe(t.deliverable),source:csvSafe(t.source_ref),deadline:t.due_date,status:t.status,updated_at:t.updated_at})));
  });
  const reconcile=()=>void mutate(async()=>{

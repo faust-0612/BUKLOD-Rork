@@ -52,3 +52,20 @@ test('Faith reminders are recipient-eligible, exact missing only, and honor pers
  assert.match(sql,/t\.assignee_id<>auth.uid\(\)/);
  assert.match(ui,/Pause reminders for 7 days/);
 });
+
+test('workspace screens remount on account/scope changes and fence stale async work',()=>{
+ const intake=fs.readFileSync('src/app/scope/action-intake.tsx','utf8');
+ const memory=fs.readFileSync('src/app/scope/action-memory.tsx','utf8');
+ assert.match(intake,/ActionIntakeSession key=/);
+ assert.match(memory,/ActionMemorySession key=/);
+ assert.match(ui,/ActionTrackerSession key=/);
+ for(const source of [intake,memory,ui]){
+  assert.match(source,/useLayoutEffect\(/);
+  assert.match(source,/return\(\)=>\{\w+Ref\.current='';\}/);
+  assert.match(source,/await isSameSignedInAccount\(/);
+ }
+ assert.match(intake,/const find=async\(r:Row\)=>\{await requireCurrent\(\)/);
+ assert.match(intake,/await requireCurrent\(\);\s*const result=await rpc<\{approved:/);
+ assert.match(memory,/await isSameSignedInAccount\(accountId\)&&keyRef\.current===key\)await shareWorkbook/);
+ assert.match(memory,/await isSameSignedInAccount\(accountId\)&&keyRef\.current===key\)await shareCsv/);
+});
