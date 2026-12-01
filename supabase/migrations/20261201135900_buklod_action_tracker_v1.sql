@@ -329,4 +329,109 @@ end $;
 revoke all on function private.buklod_action_send_recipient_v1(uuid,date,uuid),private.buklod_action_dispatch_daily_v1() from public,anon,authenticated;
 revoke all on function public.buklod_action_my_tasks_v1(integer,text),public.buklod_action_report_overview_v1(uuid,date,date),public.buklod_action_reminder_setting_v1(uuid,integer,boolean),public.buklod_action_send_overdue_v1(uuid) from public,anon;
 grant execute on function public.buklod_action_my_tasks_v1(integer,text),public.buklod_action_report_overview_v1(uuid,date,date),public.buklod_action_reminder_setting_v1(uuid,integer,boolean),public.buklod_action_send_overdue_v1(uuid) to authenticated;
+
+-- Document intake drafts: only the authorized scope can approve; original binary
+-- retention is not claimed. The reviewed transcription and source hash are durable.
+create table private.buklod_action_sources_v1(
+ id uuid primary key default gen_random_uuid(),scope_id uuid not null references public.buklod_scopes(id),
+ source_kind text not null check(source_kind in ('meeting','instruction')), filename text not null check(length(filename) between 1 and 180),
+ source_hash text not null check(source_hash ~ '^[0-9a-f]{64}),source_text text not null check(length(source_text) between 1 and 30000),
+ proposals jsonb not null check(jsonb_typeof(proposals)='array' and jsonb_array_length(proposals) between 0 and 25),
+ resolved_keys integer[] not null default '{}',created_by uuid not null,created_at timestamptz not null default now(),
+ approved_by uuid,approved_at timestamptz,unique(scope_id,source_hash)
+);
+create table private.buklod_action_source_links_v1(
+ source_id uuid not null references private.buklod_action_sources_v1(id),item_index integer not null,
+ task_id uuid not null references private.buklod_action_tasks_v1(id),locator text not null check(length(locator) between 1 and 160),
+ linked_by uuid not null,linked_at timestamptz not null default now(),primary key(source_id,item_index)
+);
+create index buklod_action_source_task_v1 on private.buklod_action_source_links_v1(task_id);
+create table private.buklod_action_ai_quota_v1(actor_id uuid not null,local_day date not null,requests integer not null default 1,primary key(actor_id,local_day));
+alter table private.buklod_action_sources_v1 enable row level security;
+alter table private.buklod_action_source_links_v1 enable row level security;
+alter table private.buklod_action_ai_quota_v1 enable row level security;
+revoke all on private.buklod_action_sources_v1,private.buklod_action_source_links_v1,private.buklod_action_ai_quota_v1 from public,anon,authenticated;
+create function public.buklod_action_intake_reserve_v1(p_scope uuid)
+returns boolean language plpgsql security definer set search_path='' as $
+declare v_count integer;
+begin
+ if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
+ insert into private.buklod_action_ai_quota_v1(actor_id,local_day) values(auth.uid(),(now() at time zone 'Asia/Manila')::date)
+ on conflict(actor_id,local_day) do update set requests=private.buklod_action_ai_quota_v1.requests+1 where private.buklod_action_ai_quota_v1.requests<10;
+ get diagnostics v_count=row_count;
+ return v_count=1;
+end $;
+create function public.buklod_action_save_draft_v1(p_scope uuid,p_kind text,p_filename text,p_hash text,p_text text,p_proposals jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $
+declare d private.buklod_action_sources_v1%rowtype;
+begin
+ if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
+ insert into private.buklod_action_sources_v1(scope_id,source_kind,filename,source_hash,source_text,proposals,created_by)
+ values(p_scope,p_kind,p_filename,p_hash,p_text,p_proposals,auth.uid()) on conflict(scope_id,source_hash) do nothing;
+ select * into d from private.buklod_action_sources_v1 where scope_id=p_scope and source_hash=p_hash;
+ return jsonb_build_object('id',d.id,'filename',d.filename,'source_text',d.source_text,'proposals',d.proposals,'resolved_keys',d.resolved_keys,'approved_at',d.approved_at);
+end $;
+-- Match exact active names only. Ambiguous matches stay in the review queue.
+create function public.buklod_action_find_matches_v1(p_scope uuid,p_name text,p_title text)
+returns jsonb language plpgsql stable security definer set search_path='' as $
+begin
+ if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
+ if length(btrim(coalesce(p_name,''))) not between 1 and 160 then return '[]'::jsonb; end if;
+ return coalesce((select jsonb_agg(to_jsonb(x)) from (
+ select distinct m.user_id,sc.id scope_id,sc.name scope_name,p.full_name,
+ (select jsonb_build_object('id',t.id,'version',t.version,'due_date',t.due_date,'deliverable',t.deliverable,'source_ref',t.source_ref) from private.buklod_action_tasks_v1 t
+ where t.scope_id=sc.id and t.assignee_id=m.user_id and lower(btrim(t.title))=lower(btrim(p_title)) and t.status in ('open','acknowledged','blocked','revision') order by t.created_at desc limit 1) existing
+ from private.buklod_action_descendants_v1(p_scope) d join public.buklod_scopes sc on sc.id=d.id join public.buklod_scope_memberships m on m.scope_id=sc.id and m.membership_status='ACTIVE'
+ join public.profiles p on p.id=m.user_id where lower(btrim(p.full_name))=lower(btrim(p_name))
+ order by sc.name,p.full_name,m.user_id limit 25
+ ) x),'[]'::jsonb);
+end $;
+create function public.buklod_action_approve_source_v1(p_source uuid,p_reviewed_text text,p_items jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $
+declare d private.buklod_action_sources_v1%rowtype; t private.buklod_action_tasks_v1%rowtype; i jsonb; n integer; v_scope uuid; v_user uuid; v_task uuid; v_existing uuid; v_locator text; v_title text; v_deliverable text; v_due date; v_count integer:=0;
+begin
+ select * into d from private.buklod_action_sources_v1 where id=p_source for update;
+ if not found or not private.buklod_action_admin_v1(d.scope_id) then raise exception 'Source unavailable' using errcode='42501'; end if;
+ if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 25 or length(btrim(coalesce(p_reviewed_text,''))) not between 1 and 30000 then raise exception 'Invalid approval'; end if;
+ if d.approved_at is not null and p_reviewed_text is distinct from d.source_text then raise exception 'Approved source transcription is immutable'; end if;
+ for i in select value from jsonb_array_elements(p_items) loop
+  n:=(i->>'index')::integer;v_scope:=(i->>'scope_id')::uuid;v_user:=(i->>'assignee_id')::uuid;
+  v_title:=btrim(i->>'title');v_deliverable:=btrim(i->>'deliverable');v_due:=(i->>'due_date')::date;v_locator:=btrim(i->>'locator');v_existing:=nullif(i->>'existing_id','')::uuid;
+  if n is null or n<0 or n>=jsonb_array_length(d.proposals) or n=any(d.resolved_keys) then raise exception 'Item already resolved or invalid'; end if;
+  if not exists(select 1 from private.buklod_action_descendants_v1(d.scope_id) x where x.id=v_scope) or not private.buklod_action_admin_v1(v_scope) or not private.buklod_action_member_v1(v_scope,v_user) then raise exception 'Assignment outside authorized active membership' using errcode='42501'; end if;
+  if coalesce(length(v_locator),0) not between 1 and 160 or coalesce(length(v_title),0) not between 1 and 160 or coalesce(length(v_deliverable),0) not between 1 and 4000 or v_due is null then raise exception 'Complete deliverable, source locator and deadline'; end if;
+  -- Serialize same member/scope/title matching for concurrent meeting approvals.
+  perform pg_advisory_xact_lock(hashtextextended(v_scope::text||':'||v_user::text||':'||lower(v_title),0));
+  if v_existing is not null then
+   select * into t from private.buklod_action_tasks_v1 where id=v_existing for update;
+   if not found or t.scope_id<>v_scope or t.assignee_id<>v_user or t.status not in ('open','acknowledged','blocked','revision') or t.version is distinct from (i->>'existing_version')::integer then raise exception 'Existing assignment changed; review again'; end if;
+   update private.buklod_action_tasks_v1 set title=v_title,deliverable=v_deliverable,due_date=v_due,version=version+1,updated_at=now() where id=t.id;
+   insert into private.buklod_action_events_v1(task_id,actor_id,action,note,task_version)
+    values(t.id,auth.uid(),'approved_source_update',jsonb_build_object('old_title',t.title,'old_deliverable',t.deliverable,'old_due_date',t.due_date,'new_source',d.id,'locator',v_locator)::text,t.version+1);
+   v_task:=t.id;
+  else
+   if exists(select 1 from private.buklod_action_tasks_v1 t0 where t0.scope_id=v_scope and t0.assignee_id=v_user and lower(btrim(t0.title))=lower(v_title) and t0.status in ('open','acknowledged','blocked','revision','review')) then raise exception 'Matching task already exists; review proposed update'; end if;
+   insert into private.buklod_action_tasks_v1(scope_id,assignee_id,assigned_by,title,deliverable,source_kind,source_ref,due_date)
+    values(v_scope,v_user,auth.uid(),v_title,v_deliverable,d.source_kind,'doc:'||d.id::text||':'||v_locator,v_due) returning id into v_task;
+   insert into private.buklod_action_events_v1(task_id,actor_id,action,task_version) values(v_task,auth.uid(),'assigned_from_approved_source',1);
+  end if;
+  insert into private.buklod_action_source_links_v1(source_id,item_index,task_id,locator,linked_by) values(d.id,n,v_task,v_locator,auth.uid());
+  d.resolved_keys:=array_append(d.resolved_keys,n);v_count:=v_count+1;
+ end loop;
+ update private.buklod_action_sources_v1 set source_text=p_reviewed_text,resolved_keys=d.resolved_keys,approved_at=coalesce(approved_at,now()),approved_by=coalesce(approved_by,auth.uid()) where id=d.id;
+ return jsonb_build_object('approved',v_count,'resolved_keys',d.resolved_keys,'remaining',jsonb_array_length(d.proposals)-cardinality(d.resolved_keys));
+end $;
+create function public.buklod_action_recall_v1(p_scope uuid,p_limit integer default 3)
+returns jsonb language plpgsql stable security definer set search_path='' as $
+begin
+ if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
+ if p_limit is null or p_limit not between 1 and 20 then raise exception 'Invalid meeting limit'; end if;
+ return coalesce((select jsonb_agg(jsonb_build_object('id',d.id,'filename',d.filename,'scope_name',s.name,'approved_at',d.approved_at,'approved_text',d.source_text,
+ 'unresolved_items',jsonb_array_length(d.proposals)-cardinality(d.resolved_keys),
+ 'tasks',coalesce((select jsonb_agg(jsonb_build_object('task_id',t.id,'title',t.title,'deliverable',t.deliverable,'status',t.status,'due_date',t.due_date,'assignee_name',coalesce(p.full_name,'Member'),'locator',l.locator,'updated_at',t.updated_at) order by t.due_date,t.id)
+ from private.buklod_action_source_links_v1 l join private.buklod_action_tasks_v1 t on t.id=l.task_id left join public.profiles p on p.id=t.assignee_id where l.source_id=d.id and private.buklod_action_admin_v1(t.scope_id)),'[]'::jsonb)) order by d.approved_at desc,d.id)
+ from (select x.* from private.buklod_action_sources_v1 x join private.buklod_action_descendants_v1(p_scope) ds on ds.id=x.scope_id where x.approved_at is not null and x.source_kind='meeting' order by x.approved_at desc,x.id limit p_limit) d join public.buklod_scopes s on s.id=d.scope_id),'[]'::jsonb);
+end $;
+revoke all on function public.buklod_action_intake_reserve_v1(uuid),public.buklod_action_save_draft_v1(uuid,text,text,text,text,jsonb),public.buklod_action_find_matches_v1(uuid,text,text),public.buklod_action_approve_source_v1(uuid,text,jsonb),public.buklod_action_recall_v1(uuid,integer) from public,anon;
+grant execute on function public.buklod_action_intake_reserve_v1(uuid),public.buklod_action_save_draft_v1(uuid,text,text,text,text,jsonb),public.buklod_action_find_matches_v1(uuid,text,text),public.buklod_action_approve_source_v1(uuid,text,jsonb),public.buklod_action_recall_v1(uuid,integer) to authenticated;
 commit;
