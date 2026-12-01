@@ -23,7 +23,7 @@ test('Genesis stage owns colors, and blocks competing dashboard themes', () => {
   const provider = source('src/providers/BuklodThemeProvider.tsx');
   assert.match(authority, /isSeasonThemeLocked\(\):boolean\{return isGenesisPreviewBuild\(\);\}/);
   assert.match(authority, /canUserSelectTheme\(\):boolean\{return !isSeasonThemeLocked\(\);\}/);
-  assert.match(provider, /options: seasonLocked \? \[\] : BUKLOD_GLOBAL_PREFERENCE_OPTIONS/);
+  assert.match(provider, /options: seasonLocked \? \[\.\.\.GENESIS_APPEARANCE_OPTIONS\] : BUKLOD_GLOBAL_PREFERENCE_OPTIONS/);
   assert.match(source('src/components/BuklodDashboardCustomizer.tsx'), /!canUserSelectTheme\(\)/);
   assert.match(source('src/components/connect/ConnectThemeSelector.tsx'), /!canUserSelectTheme\(\)/);
 });

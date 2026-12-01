@@ -70,7 +70,7 @@ export default function BuklodLightHome() {
       <ScrollView
         onScroll={event => {reportBuklodDashboardScroll('home',event.nativeEvent.contentOffset.y);noteBuklodVideoScroll();}}
         scrollEventThrottle={16}
-        style={{ flex: 1, backgroundColor: genesisPreview ? '#050A19' : theme.surface }}
+        style={{ flex: 1, backgroundColor: genesisPreview ? theme.canvas : theme.surface }}
         contentContainerStyle={{ paddingHorizontal: buklodVisual.space.screen, paddingVertical: 8, paddingBottom: 32, gap: 8 }}>
         {genesisPreview ? <GenesisCosmosBackground active={focused && foreground}/> : null}
 {genesisPreview ? <GenesisHomeHero active={focused && foreground} onKingdom={()=>router.push('/genesis-kingdom' as any)}/> : (
@@ -135,7 +135,7 @@ export default function BuklodLightHome() {
   }
 
   return (
-    <ScrollView onScroll={event => {reportBuklodDashboardScroll('home',event.nativeEvent.contentOffset.y);noteBuklodVideoScroll();}} scrollEventThrottle={16} style={{ flex: 1, backgroundColor: genesisPreview ? '#050A19' : theme.surface }} contentContainerStyle={{ paddingHorizontal: buklodVisual.space.screen, paddingVertical: 9, paddingBottom: 16, gap: 9 }}>
+    <ScrollView onScroll={event => {reportBuklodDashboardScroll('home',event.nativeEvent.contentOffset.y);noteBuklodVideoScroll();}} scrollEventThrottle={16} style={{ flex: 1, backgroundColor: genesisPreview ? theme.canvas : theme.surface }} contentContainerStyle={{ paddingHorizontal: buklodVisual.space.screen, paddingVertical: 9, paddingBottom: 16, gap: 9 }}>
       {genesisPreview ? <GenesisCosmosBackground active={focused && foreground}/> : null}
       <BuklodSystemAnnouncementBoard slot="public_home" />
 {genesisPreview ? <GenesisHomeHero active={focused && foreground} onKingdom={()=>router.push('/genesis-kingdom' as any)}/> : (

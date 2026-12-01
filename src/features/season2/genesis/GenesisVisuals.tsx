@@ -5,6 +5,7 @@ import Svg,{Defs,RadialGradient,LinearGradient as SvgLinearGradient,Stop,Circle,
 import {LinearGradient} from 'expo-linear-gradient';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import { GENESIS_GALAXY_IMAGES } from './genesisGalleryAssets';
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 import {GENESIS_IDENTITY,GENESIS_MOTION_MS,GENESIS_PALETTE,resolveGenesisMotion,type GenesisQuality,type GenesisSurface} from './genesisContract';
 import {getGenesisDeviceQuality} from './genesisDeviceQuality';
 import GenesisLivingWorldLayer from './GenesisLivingWorldLayer';
@@ -135,12 +136,14 @@ export function GenesisAtmosphere({active,quality,surface='home'}:{
 /** Deep, living first-light canvas. Its transparent orbital field remains behind cards and ads.
  * The render is static if unfocused, on low-power devices or with reduced-motion enabled. */
 export function GenesisCosmosBackground({active,livingProfile=false}:{active:boolean;livingProfile?:boolean}) {
-  return <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:'100%',overflow:'hidden'}}>
+  const {theme,paletteId}=useBuklodTheme();
+  const light=paletteId==='cloudWhite';
+  return <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:'100%',overflow:'hidden',backgroundColor:theme.canvas}}>
     <GenesisAtmosphere active={active}/>
     <Image source={GENESIS_GALAXY_IMAGES.nebula} resizeMode="cover"
       style={[StyleSheet.absoluteFill,{opacity:.45}]}/>
     {livingProfile?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
-    <LinearGradient colors={['rgba(5,10,25,.25)','rgba(5,10,25,.55)','rgba(5,10,25,.84)']}
+    <LinearGradient colors={light?['rgba(246,245,239,.90)','rgba(246,245,239,.95)','rgba(246,245,239,.98)']:['rgba(5,10,25,.25)','rgba(5,10,25,.55)','rgba(5,10,25,.84)']}
       style={StyleSheet.absoluteFill}/>
   </View>;
 }

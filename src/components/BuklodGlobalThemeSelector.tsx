@@ -1,4 +1,4 @@
-import {canUserSelectTheme} from '@/features/season2/genesis/seasonThemeAuthority';
+import {canSelectGlobalAppearance,isSeasonThemeLocked} from '@/features/season2/genesis/seasonThemeAuthority';
 import React, {
   useMemo,
   useState,
@@ -130,7 +130,9 @@ export function BuklodGlobalThemeSelectorModal({
     setPreference,
     options,
     paletteId,
+    ready,
   } = useBuklodTheme();
+  const seasonLocked=isSeasonThemeLocked();
   const drawerBottomInset = useBuklodDrawerBottomInset();
   const { height: viewportHeight } = useWindowDimensions();
   const styles = useMemo(
@@ -144,7 +146,7 @@ export function BuklodGlobalThemeSelectorModal({
     setPreference(id);
   };
 
-  if (!canUserSelectTheme()) return null;
+  if (!canSelectGlobalAppearance()) return null;
   return (
     <Modal
       visible={visible}
@@ -167,14 +169,16 @@ export function BuklodGlobalThemeSelectorModal({
         >
           <View style={styles.handle} />
           <Text style={styles.title}>
-            BUKLOD appearance
+            {seasonLocked?'Genesis appearance':'BUKLOD appearance'}
           </Text>
           <Text style={styles.sub}>
-            Global theme for Home, Community, Profile, and navigation.
-            {preference === 'system'
+            {seasonLocked
+              ? 'Choose Dark or Light while keeping the Genesis identity. Connect follows this appearance.'
+              : 'Global theme for Home, Community, Profile, and navigation.'}
+            {!seasonLocked && (preference === 'system'
               ? ` Currently following device (${paletteId}).`
-              : ` Active: ${paletteId}.`}
-            {' Messages can still use its own override when set.'}
+              : ` Active: ${paletteId}.`)}
+            {!seasonLocked && ' Messages can still use its own override when set.'}
           </Text>
 
           <ScrollView style={{ maxHeight: Math.max(180, Math.min(300, viewportHeight * 0.42)) }}
@@ -187,6 +191,9 @@ export function BuklodGlobalThemeSelectorModal({
             return (
               <Pressable
                 key={option.id}
+                accessibilityRole="radio"
+                accessibilityState={{checked:active,disabled:!ready}}
+                disabled={!ready}
                 onPress={() =>
                   choose(option.id)
                 }
@@ -296,7 +303,7 @@ export function BuklodAppearanceSection() {
     [theme]
   );
 
-  if (!canUserSelectTheme()) return null;
+  if (!canSelectGlobalAppearance()) return null;
   return (
     <>
       <Pressable

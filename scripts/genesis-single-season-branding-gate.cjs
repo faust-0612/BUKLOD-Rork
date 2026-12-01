@@ -11,7 +11,7 @@ const provider = read('src/providers/BuklodThemeProvider.tsx');
 assert.match(contract, /title: 'Genesis: Let There Be Light'/);
 assert.match(contract, /isGenesisPreviewEnabled\(enabled:string\|undefined,environment:string\|undefined\)/);
 assert.match(authority, /canUserSelectTheme\(\):boolean\{return !isSeasonThemeLocked\(\);\}/);
-assert.match(provider, /options: seasonLocked \? \[\] : BUKLOD_GLOBAL_PREFERENCE_OPTIONS/);
+assert.match(provider, /options: seasonLocked \? \[\.\.\.GENESIS_APPEARANCE_OPTIONS\] : BUKLOD_GLOBAL_PREFERENCE_OPTIONS/);
 for (const file of [
   'src/components/BuklodMainBrandIntro.tsx',
   'src/components/BuklodMainBrandIntro.web.tsx',
@@ -24,5 +24,5 @@ for (const file of [
   assert.doesNotMatch(source, /GENESIS · SEASON 2/, file + ' must not use old headline');
 }
 assert.match(read('src/components/BuklodDashboardCustomizer.tsx'), /!canUserSelectTheme\(\)/);
-assert.match(read('src/components/BuklodGlobalThemeSelector.tsx'), /canUserSelectTheme/);
+assert.match(read('src/components/BuklodGlobalThemeSelector.tsx'), /canSelectGlobalAppearance/);
 console.log('Genesis single seasonal theme branding gate: 10 checks passed');

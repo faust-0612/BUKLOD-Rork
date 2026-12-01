@@ -1,4 +1,4 @@
-import {canUserSelectTheme} from '@/features/season2/genesis/seasonThemeAuthority';
+import {canUserSelectTheme,canSelectGlobalAppearance} from '@/features/season2/genesis/seasonThemeAuthority';
 import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import {GenesisCosmosBackground} from '@/features/season2/genesis/GenesisVisuals';
 import { buklodVisual } from '@/lib/buklodVisual';
@@ -1406,10 +1406,10 @@ export default function MeScreen() {
         label: 'Organization',
         onPress: () => openUserOrganization(),
       },
-      ...(canUserSelectTheme() ? [{
+      ...(canSelectGlobalAppearance() ? [{
         key: 'theme',
         icon: 'palette-outline' as const,
-        label: 'Theme',
+        label: isGenesisPreviewBuild()?'Appearance':'Theme',
         onPress: () => setThemeOpen(true),
       }] : []),
       {

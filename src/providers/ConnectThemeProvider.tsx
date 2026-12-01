@@ -1,4 +1,5 @@
 import {canUserSelectTheme,GENESIS_GLOBAL_ROLES} from '@/features/season2/genesis/seasonThemeAuthority';
+import {GENESIS_LIGHT_MESSAGE_ROLES} from '@/features/season2/genesis/genesisAppearance';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
@@ -110,7 +111,7 @@ export function ConnectThemeProvider({
 }) {
   const colorScheme = useColorScheme();
   const seasonLocked = !canUserSelectTheme();
-  const { preference: globalPreference } =
+  const { preference: globalPreference,theme:globalRoles } =
     useBuklodTheme();
   const [
     messagesPreference,
@@ -158,6 +159,7 @@ export function ConnectThemeProvider({
     () => {
       const base = resolveMessagesTheme(seasonLocked ? 'followGlobal' : messagesPreference, globalPreference, colorScheme);
       if (!seasonLocked) return base;
+      if (globalPreference==='cloudWhite') return {...base,followingGlobal:true,effectivePaletteId:'cloudWhite' as const,roles:{...base.roles,...globalRoles,...GENESIS_LIGHT_MESSAGE_ROLES}};
       // A seasonal social palette with no old green/white Messages override.
       return {
         ...base,
@@ -181,7 +183,7 @@ export function ConnectThemeProvider({
         },
       };
     },
-    [messagesPreference,globalPreference,colorScheme,seasonLocked]
+    [messagesPreference,globalPreference,globalRoles,colorScheme,seasonLocked]
   );
 
   const value = useMemo(

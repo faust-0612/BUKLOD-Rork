@@ -469,7 +469,7 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       paddingTop: 0,
       paddingBottom: 2,
       borderRadius: 12,
-      backgroundColor: isGenesisPreviewBuild() ? 'rgba(16,30,60,.72)' : theme.surface,
+      backgroundColor: isGenesisPreviewBuild() && theme.canvas==='#050A19' ? 'rgba(16,30,60,.72)' : theme.surface,
     },
     contactsTitle: {
       color: theme.textPrimary,

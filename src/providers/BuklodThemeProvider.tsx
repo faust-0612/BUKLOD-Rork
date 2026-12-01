@@ -1,4 +1,5 @@
 import {canUserSelectTheme,getLockedSeasonTheme} from '@/features/season2/genesis/seasonThemeAuthority';
+import {GENESIS_APPEARANCE_KEY,GENESIS_APPEARANCE_OPTIONS,normalizeGenesisAppearance} from '@/features/season2/genesis/genesisAppearance';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
@@ -6,6 +7,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -95,8 +97,9 @@ export function BuklodThemeProvider({
     preference,
     setPreferenceState,
   ] = useState<BuklodThemePreferenceId>(
-    DEFAULT_BUKLOD_THEME_PREFERENCE
+    seasonLocked ? 'nightPine' : DEFAULT_BUKLOD_THEME_PREFERENCE
   );
+  const seasonalWrites=useRef<Promise<unknown>>(Promise.resolve());
   const [ready, setReady] =
     useState(false);
 
@@ -105,7 +108,9 @@ export function BuklodThemeProvider({
 
     void (async () => {
       const stored =
-        await loadStoredGlobalPreference();
+        seasonLocked
+          ? normalizeGenesisAppearance(await AsyncStorage.getItem(GENESIS_APPEARANCE_KEY).catch(()=>null))
+          : await loadStoredGlobalPreference();
 
       if (active) {
         setPreferenceState(stored);
@@ -116,11 +121,16 @@ export function BuklodThemeProvider({
     return () => {
       active = false;
     };
-  }, []);
+  }, [seasonLocked]);
 
   const setPreference = useCallback(
     (next: BuklodThemePreferenceId) => {
-      if (seasonLocked) return;
+      if (seasonLocked) {
+        if (!ready || (next!=='nightPine'&&next!=='cloudWhite')) return;
+        setPreferenceState(next);
+        seasonalWrites.current=seasonalWrites.current.catch(()=>undefined).then(()=>AsyncStorage.setItem(GENESIS_APPEARANCE_KEY,next)).catch(()=>undefined);
+        return;
+      }
       setPreferenceState(next);
 
       void AsyncStorage.setItem(
@@ -130,22 +140,22 @@ export function BuklodThemeProvider({
         /* session selection still applies */
       });
     },
-    [seasonLocked]
+    [seasonLocked,ready]
   );
 
   const resolved = useMemo(
-    () => seasonLocked ? getLockedSeasonTheme() : getBuklodGlobalTheme(preference, colorScheme),
+    () => seasonLocked ? getLockedSeasonTheme(preference) : getBuklodGlobalTheme(preference, colorScheme),
     [preference, colorScheme, seasonLocked]
   );
 
   const value = useMemo(
     () => ({
-      preference: seasonLocked ? 'nightPine' as const : preference,
+      preference: seasonLocked ? normalizeGenesisAppearance(preference) : preference,
       paletteId: resolved.paletteId,
       theme: resolved.roles,
       ready,
       setPreference,
-      options: seasonLocked ? [] : BUKLOD_GLOBAL_PREFERENCE_OPTIONS,
+      options: seasonLocked ? [...GENESIS_APPEARANCE_OPTIONS] : BUKLOD_GLOBAL_PREFERENCE_OPTIONS,
     }),
     [
       preference,
@@ -170,17 +180,16 @@ export function useBuklodTheme() {
   const ctx = useContext(BuklodThemeContext);
 
   if (!ctx) {
-    const fallback = getBuklodGlobalTheme(
-      DEFAULT_BUKLOD_THEME_PREFERENCE
-    );
+    const seasonLocked=!canUserSelectTheme();
+    const fallback = seasonLocked ? getLockedSeasonTheme() : getBuklodGlobalTheme(DEFAULT_BUKLOD_THEME_PREFERENCE);
 
     return {
-      preference: DEFAULT_BUKLOD_THEME_PREFERENCE,
+      preference: seasonLocked ? 'nightPine' as const : DEFAULT_BUKLOD_THEME_PREFERENCE,
       paletteId: fallback.paletteId,
       theme: fallback.roles,
       ready: true,
       setPreference: () => {},
-      options: BUKLOD_GLOBAL_PREFERENCE_OPTIONS,
+      options: seasonLocked ? [...GENESIS_APPEARANCE_OPTIONS] : BUKLOD_GLOBAL_PREFERENCE_OPTIONS,
     };
   }
 

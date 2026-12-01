@@ -1,9 +1,10 @@
 /**
- * A season owns the global theme; users do not select alternate color schemes
- * for an active season. Production Season 1 behavior is preserved verbatim.
+ * A season owns the global theme; competing palettes remain locked.
+ * Genesis permits only its own dark/light display variants. Season 1 is unchanged.
  */
 import {getBuklodGlobalTheme,type BuklodThemeRoles} from '@/lib/buklodTheme';
 import {GENESIS_IDENTITY,GENESIS_PALETTE,isGenesisPreviewBuild} from './genesisContract';
+import {GENESIS_LIGHT_ROLES,normalizeGenesisAppearance} from './genesisAppearance';
 
 export const GENESIS_SEASON=Object.freeze({
   id:GENESIS_IDENTITY.id,
@@ -36,6 +37,8 @@ export const GENESIS_GLOBAL_ROLES:BuklodThemeRoles=Object.freeze({
 });
 export function isSeasonThemeLocked():boolean{return isGenesisPreviewBuild();}
 export function canUserSelectTheme():boolean{return !isSeasonThemeLocked();}
-export function getLockedSeasonTheme(){
-  return {preference:'nightPine' as const,paletteId:'nightPine' as const,roles:GENESIS_GLOBAL_ROLES};
+export function canSelectGlobalAppearance():boolean{return canUserSelectTheme()||isSeasonThemeLocked();}
+export function getLockedSeasonTheme(preference:unknown='nightPine'){
+  const paletteId=normalizeGenesisAppearance(preference);
+  return {preference:paletteId,paletteId,roles:paletteId==='cloudWhite'?GENESIS_LIGHT_ROLES:GENESIS_GLOBAL_ROLES};
 }
