@@ -400,7 +400,7 @@ export default function SmartDrawerItemScreen() {
     );
   }
 
-  if (!item) {
+  if (!item || item.userId !== user?.id) {
     return (
       <View style={styles.center}>
         <MaterialCommunityIcons
@@ -412,7 +412,7 @@ export default function SmartDrawerItemScreen() {
           This Drawer item is not available.
         </Text>
         <Text style={styles.centerText}>
-          It may belong to another signed-in account or may already have been permanently removed.
+          {notice || 'It may belong to another account, have been removed, or the online connection is unavailable.'}
         </Text>
         <Pressable
           onPress={() =>
@@ -613,7 +613,10 @@ export default function SmartDrawerItemScreen() {
                 contentContainerStyle={styles.assets}
               >
                 {item.assets.map(asset =>
-                  asset.mimeType === 'application/pdf' || /\.pdf$/i.test(asset.originalName ?? '')
+                  !asset.uri ? <View key={asset.id} style={[styles.asset,{alignItems:'center',justifyContent:'center',backgroundColor:'#EAF4FC'}]}>
+                    <MaterialCommunityIcons name="file-alert-outline" color="#AE4848" size={32}/>
+                    <Text numberOfLines={3} style={{color:'#294D6B',fontSize:11,textAlign:'center'}}>{asset.originalName || 'Attachment'}: {asset.recoveryPending?'Original needs recovery':'Unavailable — reopen to retry'}</Text>
+                  </View> : asset.mimeType === 'application/pdf' || /\.pdf$/i.test(asset.originalName ?? '')
                     ? <Pressable key={asset.id} accessibilityRole="button"
                         accessibilityLabel={'Open or share ' + (asset.originalName ?? 'PDF')}
                         style={[styles.asset, { backgroundColor: '#EAF4FC', alignItems: 'center', justifyContent: 'center' }]}

@@ -2,6 +2,7 @@ import { buklodVisual } from '@/lib/buklodVisual';
 import React, {
   useCallback,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -190,6 +191,10 @@ export default function SmartDrawerScreen() {
   const [query, setQuery] = useState(initialQuery);
   const [view, setView] = useState('for-you');
   const [items, setItems] = useState<SmartDrawerItem[]>([]);
+  const [itemsAccount,setItemsAccount]=useState<string|null>(null);
+  const activeAccount=useRef(user?.id);
+  activeAccount.current=user?.id;
+  const requestSeq=useRef(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -198,6 +203,8 @@ export default function SmartDrawerScreen() {
 
   const load = useCallback(
     async (append = false, offset = 0) => {
+      const request=++requestSeq.current;
+      const owner=user?.id;
       if (!user?.id) {
         setItems([]);
         setLoading(false);
@@ -217,6 +224,8 @@ export default function SmartDrawerScreen() {
           offset: append ? offset : 0,
         });
 
+        if(activeAccount.current!==owner||requestSeq.current!==request)return;
+        setItemsAccount(owner??null);
         setItems(current =>
           append
             ? [
@@ -230,14 +239,14 @@ export default function SmartDrawerScreen() {
         setHasMore(next.length === PAGE);
         setMigrationNotice(getSmartDrawerMigrationWarning(user.id));
       } catch (cause) {
+        if(activeAccount.current!==owner||requestSeq.current!==request)return;
         setError(
           cause instanceof Error
             ? cause.message
             : 'Could not open Smart Drawer.',
         );
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if(activeAccount.current===owner&&requestSeq.current===request){setLoading(false);setLoadingMore(false);}
       }
     },
     [query, user?.id, view],
@@ -266,8 +275,8 @@ export default function SmartDrawerScreen() {
   );
 
   const sections = useMemo(
-    () => groupItems(items),
-    [items],
+    () => groupItems(itemsAccount===user?.id?items:[]),
+    [items,itemsAccount,user?.id],
   );
 
   const openWall = () => {
