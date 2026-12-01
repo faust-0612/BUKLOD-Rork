@@ -22,6 +22,7 @@ import {
   View,
 } from 'react-native';
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -43,6 +44,10 @@ import { useNetwork } from '@/providers/NetworkProvider';
 import {useBuklodScopePhoto} from '@/hooks/useBuklodScopePhoto';
 import { getBuklodCardTone, getStableBuklodCardTone, isBuklodDarkPaletteId, type BuklodCardToneName } from '@/lib/buklodCardTones';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
+
+import { createClusterOpenHistory, rankOpenedClusters, type ClusterOpenHistory } from '@/lib/buklodClusterOpenHistory';
+
+const clusterOpenHistory = createClusterOpenHistory(AsyncStorage);
 
 function messageOf(error: unknown) {
   if (error && typeof error === 'object' && 'code' in error &&
@@ -276,11 +281,29 @@ function ClusterDirectory({ owner }: { owner: string }) {
   }, []));
   const { selectScope, scopes } = useBuklodScope();
   const { online } = useNetwork();
+  const [openHistory, setOpenHistory] = useState<ClusterOpenHistory>({});
+  const opening = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!owner) return;
+    let focused = true;
+    void clusterOpenHistory.load(owner).then(history => {
+      if (focused) setOpenHistory(history);
+    }).catch(() => {});
+    return () => { focused = false; };
+  }, [owner]));
+
   const openCluster = useCallback((id: string) => {
-    void enterScopedWorkspace(selectScope, id, { section: 'home', navigation: 'replace' }).catch((error) => {
-      Alert.alert('Cluster Home', messageOf(error));
-    });
-  }, [selectScope]);
+    if (!owner || opening.current || clusterMemory.owner !== owner) return;
+    opening.current = true;
+    void enterScopedWorkspace(selectScope, id, { section: 'home', navigation: 'replace' })
+      .then(() => {
+        void clusterOpenHistory.record(owner, id).catch(() => {});
+      })
+      .catch(error => {
+        if (clusterMemory.owner === owner) Alert.alert('Cluster Home', messageOf(error));
+      })
+      .finally(() => { opening.current = false; });
+  }, [owner, selectScope]);
   // Profile and Cluster tab share this already account-isolated scope snapshot.
   // It is a display-only fallback; server authorization still controls actions.
   const savedScopeClusters = useMemo<ClusterSummary[]>(() => scopes
@@ -425,13 +448,11 @@ function ClusterDirectory({ owner }: { owner: string }) {
     : myClusters, [usingSavedClusters, savedScopeClusters, myClusters]);
 
   const activeClusters = useMemo(
-    () =>
-      visibleMyClusters.filter(
-        (item) =>
-          item.membership_status ===
-          'ACTIVE'
-      ),
-    [visibleMyClusters]
+    () => rankOpenedClusters(
+      visibleMyClusters.filter(item => item.membership_status === 'ACTIVE'),
+      openHistory
+    ),
+    [visibleMyClusters, openHistory]
   );
 
   const invitations = useMemo(
