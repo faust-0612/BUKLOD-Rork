@@ -530,6 +530,11 @@ return (
 
       {section === 'home' && workspaceScope ? (
         <View style={{ flex: 1, minHeight: 0 }}>
+        {['ORGANIZATION','CLUSTER'].includes(workspaceScope.scope_type) ? (
+          <Pressable accessibilityRole="button" style={{padding:10}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id}})}>
+            <Text style={{fontWeight:'700',color:colors.greenDark}}>Utos sa BUKLOD · Action Tracker</Text>
+          </Pressable>
+        ):null}
         <ScopeHome
           scope={workspaceScope}
           theme={displayDashboardTheme}
