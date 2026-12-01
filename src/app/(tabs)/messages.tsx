@@ -12,6 +12,8 @@ import React, {
 import {
   Alert,
   FlatList,
+  Modal,
+  Pressable,
   Platform,
   RefreshControl,
   StyleSheet,
@@ -20,6 +22,9 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { organizeConnectInbox, isInboxArchived, loadConnectInboxPreferences, updateConnectInboxPreference, type InboxFilter, type InboxPreferences } from '@/lib/connectInboxPreferences';
+import { acquireBuklodAdSafetyLock } from '@/lib/buklodGlobalAdController';
 import { tryOpenBuklodDesktopDock } from '@/lib/buklodDesktopContextDock';
 import { ensureBuklodStreamVideoClient } from '@/lib/buklodStreamVideoClient';
 import {
@@ -583,6 +588,14 @@ function ConnectScreenInner({
     useState(false);
   const [communityFilter, setCommunityFilter] =
     useState<CommunityFilterKey>('all');
+  const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
+  const [prefState, setPrefState] = useState<{owner?: string; prefs: InboxPreferences; ready: boolean}>({prefs:{},ready:false});
+  const preferences = prefState.owner === profileId ? prefState.prefs : {};
+  const prefsReady = prefState.owner === profileId && prefState.ready;
+  const [manageTarget,setManageTarget] = useState<{key:string; name:string; row:PersonalThread|CommunityRoom; owner:string}|null>(null);
+  const [manageBusy,setManageBusy] = useState(false);
+  const [manageError,setManageError] = useState('');
+  const manageBusyRef=useRef(false);
 
   /* BUKLOD_OFFLINE_R2_CONNECT_HUB */
   const connectHubOfflineCacheKey =
@@ -597,7 +610,29 @@ function ConnectScreenInner({
     setRequestThreadIds([]);
     setRooms([]);
     setSuggestedContacts([]);
+    setPeople([]);
+    setInboxFilter('all');
+    setManageTarget(null);
+    setManageError('');
   }, [connectContext]);
+  useEffect(()=>{
+    let active=true;
+    if(!profileId) {setPrefState({prefs:{},ready:false});return;}
+    void loadConnectInboxPreferences(profileId).then(prefs=>{if(active)setPrefState({owner:profileId,prefs,ready:true});}).catch(()=>{if(active)setPrefState({owner:profileId,prefs:{},ready:false});});
+    return ()=>{active=false;};
+  },[profileId]);
+  useEffect(()=>{if(manageTarget && manageTarget.owner===profileId)return acquireBuklodAdSafetyLock('form');},[manageTarget,profileId]);
+  const applyPreference=async(action:'pin'|'unpin'|'archive'|'restore')=>{
+    const selected=manageTarget;
+    if(!selected||selected.owner!==profileId||!prefsReady||manageBusyRef.current)return;
+    const context=connectContext;
+    manageBusyRef.current=true;setManageBusy(true);setManageError('');
+    try{
+      const prefs=await updateConnectInboxPreference(selected.owner,selected.key,action,selected.row);
+      if(connectContextRef.current===context){setPrefState({owner:selected.owner,prefs,ready:true});setManageTarget(null);}
+    }catch(error:any){if(connectContextRef.current===context)setManageError(error?.message??'Could not save conversation preferences.');}
+    finally{manageBusyRef.current=false;setManageBusy(false);}
+  };
 
   useEffect(() => {
     if (!profileId) {
@@ -1315,10 +1350,18 @@ function ConnectScreenInner({
       ]
     : currentThreads;
 
+  const organizedRooms = useMemo(()=>organizeConnectInbox(filteredRooms, row=>`scope:${row.scope_id}`, preferences, inboxFilter, isSearching),[filteredRooms,preferences,inboxFilter,isSearching]);
+  const organizedThreads = organizeConnectInbox(currentThreads.filter(row=>!isSearching||matchesConnectInboxSearch(row,query)), row=>`direct:${row.thread_id}`, preferences, inboxFilter, isSearching);
+  const organizedPersonal = tab === 'requests' ? personalListData : [...organizedThreads, ...(isSearching && inboxFilter==='all' ? personalListData.filter((row): row is Person => 'user_id' in row && !('thread_id' in row)) : [])];
   const inboxRows = useMemo(() => buildConnectInboxAdRows<CommunityRoom | PersonalThread | Person>(
-    tab === 'community' ? filteredRooms : personalListData,
-    { enabled: !isSearching && !query.trim() && tab !== 'requests', namespace: tab === 'community' ? `community_${communityFilter}` : 'personal' },
-  ), [tab, filteredRooms, personalListData, isSearching, query, communityFilter]);
+    tab === 'community' ? organizedRooms : organizedPersonal,
+    { enabled: !isSearching && !query.trim() && tab !== 'requests' && inboxFilter === 'all', namespace: tab === 'community' ? `community_${communityFilter}` : 'personal' },
+  ), [tab, organizedRooms, organizedPersonal, isSearching, query, communityFilter,inboxFilter]);
+  const renderManage = (key:string,name:string,row:PersonalThread|CommunityRoom) => prefsReady && profileId ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Manage conversation ${name}`} onPress={()=>{setManageError('');setManageTarget({key,name,row,owner:profileId});}} style={{width:44,minHeight:48,alignItems:'center',justifyContent:'center'}}>
+      <MaterialCommunityIcons name={preferences[key]?.pinned ? 'pin' : 'dots-vertical'} size={20} color={theme.textMuted}/>
+    </Pressable>
+  ) : null;
 
   const { cluster: clusterUnread, org: orgUnread } =
     communityUnreadTabCounts(rooms);
@@ -1347,10 +1390,13 @@ function ConnectScreenInner({
         clusterUnread={clusterUnread}
         orgUnread={orgUnread}
         communityFilter={communityFilter}
-        onTabChange={setTab}
-        onCommunityFilterChange={setCommunityFilter}
+        onTabChange={next=>{setTab(next);setInboxFilter('all');}}
+        onCommunityFilterChange={next=>{setCommunityFilter(next);setInboxFilter('all');}}
       />
-      {tab === 'personal' && !community && !isSearching && (
+      {tab !== 'requests' && <View style={{flexDirection:'row',gap:8,paddingHorizontal:12,paddingVertical:6}}>
+        {(['all','unread','archived'] as const).map(filter=><Pressable key={filter} accessibilityRole="tab" accessibilityState={{selected:inboxFilter===filter}} onPress={()=>setInboxFilter(filter)} style={{paddingHorizontal:12,minHeight:38,justifyContent:'center',borderRadius:14,backgroundColor:inboxFilter===filter?theme.accentSoft:theme.surface}}><Text style={{color:inboxFilter===filter?theme.accent:theme.textMuted,fontWeight:'700'}}>{filter==='all'?'All':filter==='unread'?'Unread':'Archived'}</Text></Pressable>)}
+      </View>}
+      {tab === 'personal' && !community && !isSearching && inboxFilter==='all' && (
         <>
           <ConnectSuggestedContacts
             currentUser={profileId ? {
@@ -1417,7 +1463,7 @@ function ConnectScreenInner({
             <View style={styles.empty}>
               {!isSearching ? <GenesisEditorialArtwork variant="community" /> : null}
               <Text style={styles.emptyTitle}>
-                {tab === 'community'
+                {tab !== 'requests' && inboxFilter !== 'all' ? (inboxFilter==='archived'?'No archived conversations':'No unread conversations') : tab === 'community'
                   ? (isSearching ? 'Walang tumugmang usapan' : 'No community rooms yet')
                   : isSearching ? 'Walang tumugmang usapan o miyembro'
                     : tab === 'requests' ? 'Walang message requests'
@@ -1443,6 +1489,7 @@ function ConnectScreenInner({
               return (
                 <>
                 <BuklodFocusVisibleRow index={index}>
+                  <View style={{flexDirection:'row',alignItems:'center',backgroundColor:theme.surface}}><View style={{flex:1}}>
                   <ConnectCommunityRow
                     scopeId={item.scope_id}
                     scopeName={item.scope_name}
@@ -1453,6 +1500,7 @@ function ConnectScreenInner({
                     iconName={iconFor(item.scope_type)}
                     onPressRow={() => openCommunityRoom(item.scope_id, item)}
                   />
+                  </View>{renderManage(`scope:${item.scope_id}`,item.scope_name,item)}</View>
                 </BuklodFocusVisibleRow>
                 </>
               );
@@ -1462,6 +1510,7 @@ function ConnectScreenInner({
             return (
               <>
               <BuklodFocusVisibleRow index={index}>
+                <View style={{flexDirection:'row',alignItems:'center',backgroundColor:theme.surface}}><View style={{flex:1}}>
                 <ConnectInboxRow
                   userId={isPerson ? item.user_id : item.other_user_id}
                   name={isPerson ? item.full_name : item.other_user_name}
@@ -1474,11 +1523,26 @@ function ConnectScreenInner({
                     ? openPerson(item.user_id, item.full_name)
                     : openPersonalThread(item.thread_id, item)}
                 />
+                </View>{!isPerson && tab!=='requests' ? renderManage(`direct:${item.thread_id}`,item.other_user_name,item) : null}</View>
               </BuklodFocusVisibleRow>
               </>
             );
           }}
         />
+        <Modal visible={!!manageTarget && manageTarget.owner===profileId} transparent animationType="fade" onRequestClose={()=>{if(!manageBusy)setManageTarget(null);}}>
+          <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.5)',justifyContent:'center',padding:24}}>
+            <View style={{backgroundColor:theme.surface,borderRadius:16,padding:18,gap:10}}>
+              <Text style={{fontSize:18,fontWeight:'700',color:theme.textPrimary}}>{manageTarget?.name}</Text>
+              <Text style={{color:theme.textMuted}}>Conversation organization on this device only. Notifications remain unchanged.</Text>
+              {manageTarget && <>
+                <Pressable accessibilityRole="button" disabled={manageBusy} onPress={()=>void applyPreference(preferences[manageTarget.key]?.pinned?'unpin':'pin')} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:theme.accent,fontWeight:'700'}}>{preferences[manageTarget.key]?.pinned?'Unpin':'Pin to top'}</Text></Pressable>
+                <Pressable accessibilityRole="button" disabled={manageBusy} onPress={()=>void applyPreference(isInboxArchived(manageTarget.row,preferences[manageTarget.key])?'restore':'archive')} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:theme.accent,fontWeight:'700'}}>{isInboxArchived(manageTarget.row,preferences[manageTarget.key])?'Restore to inbox':'Archive'}</Text></Pressable>
+              </>}
+              {!!manageError&&<Text accessibilityRole="alert" style={{color:theme.textPrimary}}>{manageError}</Text>}
+              <Pressable accessibilityRole="button" disabled={manageBusy} onPress={()=>setManageTarget(null)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:theme.textMuted,fontWeight:'700'}}>{manageBusy?'Saving…':'Close'}</Text></Pressable>
+            </View>
+          </View>
+        </Modal>
       </View>
     </ConnectThreadBackground>
   );
