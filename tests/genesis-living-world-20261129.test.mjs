@@ -71,3 +71,18 @@ test('offline Kingdom music preserves explicit activation and priority; pinned r
   assert.equal(createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),manifest[name].sha);
  }
 });
+
+test('available Arena front-facing sheets preserve aspect and do not impersonate absent NPC roles',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const scenes=read('src/features/season2/genesis/genesisLivingWorldScenes.ts');
+ const layer=read('src/features/season2/genesis/GenesisLivingWorldLayer.tsx');
+ assert.match(scenes,/ARENA_VILLAGE_HEROES/);
+ assert.match(scenes,/idle:\{left:idle,right:idle\},walk:\{left:walk,right:walk\}/);
+ assert.match(scenes,/if\(role==='hero'\)/);
+ assert.match(scenes,/if\(!group\?\.size\)return null/);
+ assert.match(layer,/frameWidth\*clip.columns/);
+ assert.match(layer,/left:-frameWidth\*sample.column/);
+ const qa=read('scripts/local-genesis-206-cumulative-runtime-qa.sh');
+ assert.match(qa,/living-world-available-assets/);
+ assert.match(qa,/verify-genesis-arena-village-assets.mjs/);
+});

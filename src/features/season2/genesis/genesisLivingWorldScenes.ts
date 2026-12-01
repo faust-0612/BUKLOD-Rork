@@ -1,7 +1,15 @@
 import {APPROVED_WORLD_ATLASES,type ApprovedWorldAtlas} from './genesisLivingWorldAtlas.generated';
 import type {LivingActor,LivingDirection} from './genesisLivingWorld.mjs';
+import {ARENA_VILLAGE_HEROES,type ArenaVillageHero} from './genesisArenaVillageAssets.generated';
 export type LivingScene='ambient'|'kingdom'|'village';
-export const WORLD_SOURCES=Object.fromEntries(APPROVED_WORLD_ATLASES.map(a=>[a.id,a.source]));
+const arenaKey=(id:string,action:'idle'|'walk')=>'arena-village:'+id+':'+action;
+// Reuse the existing source-owned, front-facing art. These are not distinct
+// left/right renders; the same frontal pose sheet is used in both directions.
+export const WORLD_SOURCES=Object.fromEntries([
+ ...APPROVED_WORLD_ATLASES.map(a=>[a.id,a.source] as const),
+ ...ARENA_VILLAGE_HEROES.flatMap(a=>[[arenaKey(a.id,'idle'),a.idle] as const,[arenaKey(a.id,'walk'),a.walk] as const]),
+]);
+export function worldFrameAspect(assetId:string){return assetId.startsWith('arena-village:')?256/384:1;}
 const roles=['hero','villager','farmer','builder','guard','animal'];
 const paths:Record<string,LivingActor['path']>={
  villager:[{x:.31,y:.43,ms:2800},{x:.36,y:.47,ms:1600,action:'work',direction:'right'},{x:.36,y:.47,ms:2800}],
@@ -21,6 +29,12 @@ function assemble(rows:readonly ApprovedWorldAtlas[],index:number):LivingActor|n
  if(!idle||!mutable.idle?.left||!mutable.walk?.right||!mutable.walk?.left||!paths[first.role])return null;
  return {id:first.actorId,assetId:idle.assetId,clip:idle.clip,animations:mutable,offsetMs:index*713,size:first.role==='animal'?24:first.role==='hero'?36:26,opacity:1,path:paths[first.role]};
 }
+function arenaActor(hero:ArenaVillageHero,index:number):LivingActor{
+ const clip={columns:4,rows:2,frames:8,fps:8};
+ const idle={assetId:arenaKey(hero.id,'idle'),clip},walk={assetId:arenaKey(hero.id,'walk'),clip};
+ return {id:hero.id,assetId:idle.assetId,clip,animations:{idle:{left:idle,right:idle},walk:{left:walk,right:walk}},
+  offsetMs:index*713,size:46,opacity:1,path:paths.hero};
+}
 // Rotate the featured hero and available NPC variants by explicit scene page, not by hidden timers.
 export function buildVillageActors(variant:number):LivingActor[]{
  const byRole=new Map<string,Map<string,ApprovedWorldAtlas[]>>();
@@ -33,10 +47,19 @@ export function buildVillageActors(variant:number):LivingActor[]{
  const others=roles.slice(1),shift=page%others.length;
  const order=['hero',...others.slice(shift),...others.slice(0,shift)];
  return order.map((role,index)=>{
-  const group=byRole.get(role);if(!group?.size)return null;
+  const group=byRole.get(role);
+  if(role==='hero'){
+   const choices=[...new Set([...(group?.keys()??[]),...ARENA_VILLAGE_HEROES.map(a=>a.id)])].sort();
+   if(!choices.length)return null;
+   const id=choices[page%choices.length];
+   const approved=assemble(group?.get(id)??[],index);
+   const existing=ARENA_VILLAGE_HEROES.find(a=>a.id===id);
+   return approved??(existing?arenaActor(existing,index):null);
+  }
+  if(!group?.size)return null;
   const choices=[...group.keys()].sort();
   const i=((page%choices.length)+choices.length)%choices.length;
   return assemble(group.get(choices[i])??[],index);
  }).filter((a):a is LivingActor=>a!==null);
 }
-export function getVillageHeroCount(){return new Set(APPROVED_WORLD_ATLASES.filter(a=>a.role==='hero').map(a=>a.actorId)).size;}
+export function getVillageHeroCount(){return new Set([...APPROVED_WORLD_ATLASES.filter(a=>a.role==='hero').map(a=>a.actorId),...ARENA_VILLAGE_HEROES.map(a=>a.id)]).size;}

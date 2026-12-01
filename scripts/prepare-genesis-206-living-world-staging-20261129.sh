@@ -13,7 +13,7 @@ HEAD_SHA="$(git rev-parse HEAD)"
 git diff --quiet && git diff --cached --quiet || { echo 'Tracked changes; abort.' >&2; exit 2; }
 git merge-base --is-ancestor "$SOURCE" "$HEAD_SHA"
 test "$HEAD_SHA" = "$EXPECTED"
-python3 scripts/genesis-living-world-promote.py --verify --require-complete
+python3 scripts/genesis-living-world-promote.py --verify && node scripts/verify-genesis-arena-village-assets.mjs
 git merge-base --is-ancestor "$APK" "$SOURCE"
 test -z "$(git diff --name-only "$APK" "$HEAD_SHA" -- modules plugins android ios native-genesis app.config.js eas.json package.json package-lock.json)"
 test -z "$(git diff --name-only "$RECOVERY" "$HEAD_SHA" -- godot assets/season2/genesis/ota src/features/season2/genesis/godotPackManifest.generated.ts scripts/build-empire-godot-pack.mjs scripts/genesis-prepare-godot-ota-pack.mjs)"

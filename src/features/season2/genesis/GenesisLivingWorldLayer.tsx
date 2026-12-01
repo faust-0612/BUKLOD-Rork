@@ -5,7 +5,7 @@ import {isGenesisPreviewBuild,resolveGenesisMotion,type GenesisSurface} from './
 import {getGenesisDeviceQuality} from './genesisDeviceQuality';
 import {isBuklodPttVoiceActive,subscribeBuklodPttVoiceActivity} from '@/lib/buklodAudioFocus';
 import {livingBudget,sampleWorld,type LivingActor} from './genesisLivingWorld.mjs';
-import {buildVillageActors,WORLD_SOURCES,type LivingScene} from './genesisLivingWorldScenes';
+import {buildVillageActors,WORLD_SOURCES,worldFrameAspect,type LivingScene} from './genesisLivingWorldScenes';
 import {subscribeBuklodVideoScroll} from '@/lib/buklodVideoScrollSignal';
 
 // Explicit offline bundle map: no user URLs and no implied character rig.
@@ -145,9 +145,10 @@ function GenesisLivingWorldLayer({active=true,surface='home',boundedHeight,scene
    const actor=actorMap.get(sample.id),source=actor&&(SOURCES[sample.assetId]??WORLD_SOURCES[sample.assetId]);
    if(!actor||!source)return null;
    const {opacity}=actor,clip=sample.clip,size=Math.round(actor.size*Math.max(.5,Math.min(2,scale)));
-   return <View key={sample.id} style={{position:'absolute',left:`${sample.x*100}%`,top:`${sample.y*100}%`,width:size,height:size,opacity,
-      overflow:'hidden',transform:[{translateX:-size/2},{translateY:-size},{scaleX:sample.flip?-1:1}]}}>
-     <Image source={source} fadeDuration={0} resizeMode="stretch" style={{position:'absolute',width:size*clip.columns,height:size*clip.rows,left:-size*sample.column,top:-size*sample.row}}/>
+   const frameWidth=Math.round(size*worldFrameAspect(sample.assetId));
+   return <View key={sample.id} style={{position:'absolute',left:`${sample.x*100}%`,top:`${sample.y*100}%`,width:frameWidth,height:size,opacity,
+      overflow:'hidden',transform:[{translateX:-frameWidth/2},{translateY:-size},{scaleX:sample.flip?-1:1}]}}>
+     <Image source={source} fadeDuration={0} resizeMode="stretch" style={{position:'absolute',width:frameWidth*clip.columns,height:size*clip.rows,left:-frameWidth*sample.column,top:-size*sample.row}}/>
     </View>;
   })}
  </View>;

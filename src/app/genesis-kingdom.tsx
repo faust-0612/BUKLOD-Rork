@@ -62,7 +62,7 @@ function KingdomExperience(){
      <MaterialCommunityIcons name={motion?'toggle-switch':'toggle-switch-off-outline'} size={35} color={motion?GENESIS_PALETTE.teal:GENESIS_PALETTE.gold}/>
    </Pressable>
    <GenesisKingdomSoundtrack key={realm} realm={realm}/>
-   <Text style={styles.sub}>An offline visual experience. No combat, construction transactions or point rewards. Full gameplay remains separate.</Text>
+   <Text style={styles.sub}>An offline visual experience using existing BUKLOD Arena character art and available approved animations. No combat, construction transactions or point rewards. Full gameplay remains separate.</Text>
    {credits.map(credit=><View key={credit.author+'|'+credit.sourceUrl}>
     <Text style={styles.credit}>{credit.author} · Rendered and optimized from original model.</Text>
     <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(credit.sourceUrl).catch(()=>{})}><Text style={styles.credit}>Original artwork: {credit.sourceUrl}</Text></Pressable>
