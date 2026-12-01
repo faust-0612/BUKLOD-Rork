@@ -4,6 +4,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Image,
   Pressable,
   ScrollView,
@@ -13,6 +14,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as Crypto from 'expo-crypto';
+import { getDrawerCapture } from '@/lib/smartDrawer/captureHandoff';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   router,
@@ -51,6 +54,7 @@ export default function SmartDrawerReview() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     source?: string | string[];
+    captureKey?: string | string[];
     uri?: string | string[];
     width?: string | string[];
     height?: string | string[];
@@ -61,17 +65,19 @@ export default function SmartDrawerReview() {
       ? params.source[0] ?? 'scan'
       : params.source ?? 'scan',
   );
-  const uri = String(
+  const captureKey=String(Array.isArray(params.captureKey)?params.captureKey[0]??'':params.captureKey??'');
+  const handoff=getDrawerCapture(user?.id??'',captureKey);
+  const uri = handoff?.uri ?? (Platform.OS==='web'?'':String(
     Array.isArray(params.uri)
       ? params.uri[0] ?? ''
       : params.uri ?? '',
-  );
-  const width = Number(
+  ));
+  const width = handoff?.width ?? Number(
     Array.isArray(params.width)
       ? params.width[0] ?? 0
       : params.width ?? 0,
   );
-  const height = Number(
+  const height = handoff?.height ?? Number(
     Array.isArray(params.height)
       ? params.height[0] ?? 0
       : params.height ?? 0,
@@ -88,6 +94,7 @@ export default function SmartDrawerReview() {
     source === 'camera' ? 'REFERENCE' : 'DOCUMENT',
   );
   const [keepOriginal, setKeepOriginal] = useState(true);
+  const [draftId]=useState(()=>Crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState('');
   const [notice, setNotice] = useState('');
@@ -142,7 +149,7 @@ export default function SmartDrawerReview() {
         </Text>
         <Text style={styles.savedText}>
           {notice ||
-            'BUKLOD saved it locally. Important dates can remind you automatically.'}
+            'BUKLOD saved it to your private online Drawer. Important dates can remind you automatically.'}
         </Text>
 
         <Pressable
@@ -193,6 +200,7 @@ export default function SmartDrawerReview() {
         ? [
             await persistSmartDrawerAsset({
               userId: user.id,
+              id:draftId,
               uri,
               kind:
                 source === 'camera'
@@ -214,6 +222,7 @@ export default function SmartDrawerReview() {
       const result = await commitSmartDrawerItem(
         user.id,
         {
+          id:draftId,
           title: title.trim() || suggested.title,
           body: notes.trim(),
           extractedText: notes.trim(),
@@ -230,7 +239,7 @@ export default function SmartDrawerReview() {
         },
       );
 
-      const messages = ['Saved locally.'];
+      const messages = ['Saved to your online Drawer.'];
       if (result.reminderScheduled) {
         messages.push('Reminder scheduled.');
       }

@@ -19,10 +19,13 @@ import {
   router,
   useLocalSearchParams,
 } from 'expo-router';
+import { useAuth } from '@/providers/AuthProvider';
+import { putDrawerCapture } from '@/lib/smartDrawer/captureHandoff';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function SmartDrawerCapture() {
   const insets = useSafeAreaInsets();
+  const {user}=useAuth();
   const params = useLocalSearchParams<{
     mode?: string | string[];
   }>();
@@ -34,33 +37,9 @@ export default function SmartDrawerCapture() {
   const [permission, requestPermission] =
     useCameraPermissions();
   const [busy, setBusy] = useState(false);
+  const [ready,setReady]=useState(false);
+  const [notice,setNotice]=useState('');
   const cameraRef = useRef<any>(null);
-
-  if (Platform.OS === 'web') {
-    return (
-      <View style={styles.unsupported}>
-        <MaterialCommunityIcons
-          name="camera-outline"
-          size={42}
-          color="#0A6EBD"
-        />
-        <Text style={styles.unsupportedTitle}>
-          Use BUKLOD on your phone for {mode === 'scan' ? 'Scan' : 'Camera'}.
-        </Text>
-        <Text style={styles.unsupportedText}>
-          Web can still use Quick Note, search and browse safely.
-        </Text>
-        <Pressable
-          onPress={() => router.replace('/drawer' as any)}
-          style={styles.webButton}
-        >
-          <Text style={styles.webButtonText}>
-            Back to Drawer
-          </Text>
-        </Pressable>
-      </View>
-    );
-  }
 
   if (!permission) {
     return (
@@ -85,7 +64,7 @@ export default function SmartDrawerCapture() {
           Camera permission is needed
         </Text>
         <Text style={styles.unsupportedText}>
-          Your existing Drawer items are unaffected.
+          Your existing Drawer items are unaffected. You may also import a photo or document.
         </Text>
         <Pressable
           onPress={() => void requestPermission()}
@@ -95,6 +74,7 @@ export default function SmartDrawerCapture() {
             Allow Camera
           </Text>
         </Pressable>
+        <Pressable onPress={()=>router.replace('/drawer/import' as any)} style={styles.webButton}><Text style={styles.webButtonText}>Import File Instead</Text></Pressable>
         <Pressable
           onPress={() => router.back()}
           style={styles.cancelButton}
@@ -106,7 +86,7 @@ export default function SmartDrawerCapture() {
   }
 
   const capture = async () => {
-    if (!cameraRef.current || busy) return;
+    if (!user?.id || !cameraRef.current || busy || !ready) return;
     setBusy(true);
 
     try {
@@ -117,16 +97,16 @@ export default function SmartDrawerCapture() {
 
       if (!photo?.uri) return;
 
+      const uri=Platform.OS==='web'&&!photo.uri.startsWith('data:')&&!photo.uri.startsWith('blob:')?'data:image/jpeg;base64,'+photo.uri:photo.uri;
+      const captureKey=putDrawerCapture(user.id,uri,photo.width??0,photo.height??0);
       router.replace({
         pathname: '/drawer/review',
         params: {
           source: mode,
-          uri: photo.uri,
-          width: String(photo.width ?? ''),
-          height: String(photo.height ?? ''),
+          captureKey,
         },
       } as any);
-    } finally {
+    } catch {setNotice('Camera could not capture. Retry or import a file instead.');} finally {
       setBusy(false);
     }
   };
@@ -137,6 +117,8 @@ export default function SmartDrawerCapture() {
         ref={cameraRef}
         style={StyleSheet.absoluteFill}
         facing="back"
+        onCameraReady={()=>setReady(true)}
+        onMountError={()=>{setReady(false);setNotice('Camera unavailable. Import a file instead.');}}
       />
 
       <View
@@ -174,6 +156,7 @@ export default function SmartDrawerCapture() {
         </View>
       </View>
 
+      {!!notice&&<Pressable onPress={()=>router.replace('/drawer/import' as any)} style={{position:'absolute',top:100,left:16,right:16,padding:12,backgroundColor:'#173B63',borderRadius:10}}><Text style={{color:'#FFF'}}>{notice}</Text></Pressable>}
       {mode === 'scan' && (
         <View pointerEvents="none" style={styles.scanGuide}>
           <View style={styles.scanFrame}>
