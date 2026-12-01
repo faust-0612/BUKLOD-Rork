@@ -77,3 +77,20 @@ test('advanced and weekly warmers use server authorization and account-scoped ca
   assert.match(weekly, /lesson\.access_allowed && \(lesson\.calendar_released \|\| lesson\.approved\)/);
   assert.doesNotMatch(warm, /\.rpc\(\s*['"](?:award_|submit_|complete_)/);
 });
+
+test('January extends the original manuscript bank and seed without repeating December', () => {
+  const dec = JSON.parse(read('content/word/2026-12/december-01-31.json'));
+  const jan = JSON.parse(read('content/word/2027-01/january-01-31.json'));
+  assert.equal(jan.length, 31);
+  assert.equal(new Set([...dec, ...jan].map(row => row.reflection_text)).size, 62);
+  assert.equal(new Set([...dec, ...jan].map(row => row.title)).size, 62);
+  const sql = read('content/word/2027-01/seed-january.sql');
+  for (const [i, row] of jan.entries()) {
+    assert.equal(row.day, i + 1);
+    assert.ok(row.reflection_text.length >= 200);
+    assert.ok(sql.includes(JSON.stringify(row)));
+  }
+  assert.match(sql, /make_date\(2027,1,/);
+  assert.match(sql, /pg_advisory_xact_lock/);
+  assert.doesNotMatch(sql, /(?:DROP TABLE|DELETE FROM|ALTER POLICY|UPDATE public\.devotionals)/i);
+});
