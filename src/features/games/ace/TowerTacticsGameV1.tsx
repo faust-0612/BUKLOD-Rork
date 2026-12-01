@@ -92,7 +92,7 @@ export function TowerTacticsGameV1({onFinish}:Props){
     <Text style={s.stat}>{t('DEFEATED','TALO')}: {run.kills}/{enemiesTotal}</Text>
     <Pressable onPress={()=>change('paused')} style={s.minor}><Text style={s.minorText}>{t('PAUSE','IHINTO')}</Text></Pressable></View>
    <Text style={s.body}>{t('Drag a tower onto the battlefield while auto wave is stopped. Tap an existing tower to upgrade.','I-drag ang tower sa battlefield habang nakahinto ang auto wave. I-tap ang tower para mag-upgrade.')}</Text>
-   <View {...drag.panHandlers} style={s.shop}>{OPTIONS.map(([type,emoji])=><Pressable key={type} onTouchStart={()=>drag.arm(type)} onPress={()=>setSelected(type)}
+   <View {...drag.panHandlers} onTouchEnd={drag.disarm} onTouchCancel={drag.disarm} style={s.shop}>{OPTIONS.map(([type,emoji])=><Pressable key={type} onTouchStart={()=>drag.arm(type)} onPress={()=>setSelected(type)}
      style={[s.shopItem,selected===type&&s.shopSelected]}>
      <Text style={s.shopEmoji}>{emoji}</Text>
      <Text style={s.shopName}>{type.toUpperCase()}</Text>
@@ -113,7 +113,7 @@ export function TowerTacticsGameV1({onFinish}:Props){
    <Text style={s.message}>{t('TURN','TURNO')} {run.turn} • {t('SPAWNED','LUMABAS')} {run.nextEnemy}/{enemiesTotal}
      {'  •  '}{t('LIVE ENEMIES','BUHAY NA KALABAN')} {run.enemies.length}</Text>
    <Pressable onPress={()=>setAuto(v=>!v)} style={s.primary}><Text style={s.primaryText}>{auto?t('STOP AUTO WAVE','IHINTO ANG AUTO WAVE'):t('START AUTO WAVE','SIMULAN ANG AUTO WAVE')}</Text></Pressable>
-   <Pressable disabled={auto} onPress={turn} style={s.minor}><Text style={s.primaryText}>{t('ADVANCE ONE TURN','ISANG TURNO PASULONG')}</Text></Pressable>
+   <Pressable disabled={auto} onPress={turn} style={s.minor}><Text style={s.minorText}>{t('ADVANCE ONE TURN','ISANG TURNO PASULONG')}</Text></Pressable>
    {!!message?<Text style={s.notice}>{message}</Text>:null}
   </>}
  </View>;

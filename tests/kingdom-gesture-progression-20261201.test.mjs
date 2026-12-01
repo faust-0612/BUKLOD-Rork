@@ -24,7 +24,7 @@ test('offline difficulty and variety increase without breaking deterministic ret
   const q=buildKingdomOfflineLevel(game,level,user);
   assert.deepEqual(q,buildKingdomOfflineLevel(game,level,user));
   for(const item of q){assert.equal(new Set(item.choices).size,4);assert.ok(item.answer_index>=0&&item.answer_index<4);}
-  missions.add(q[2].prompt.replace(/\\d+/g,'#'));
+  missions.add(q[2].prompt.replace(/\d+/g,'#'));
  }
  assert.ok(missions.size>8);
 });

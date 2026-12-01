@@ -203,7 +203,7 @@ export function ScriptureWordSearchGameV1({ onFinish }: Props) {
             <Pressable onPress={() => setPaused(true)} style={s.smallButton}><Text style={s.smallText}>{t('PAUSE', 'IHINTO')}</Text></Pressable>
           </View>
           <Text style={s.levelTitle}>{language === 'tl' ? config.tl : config.en}</Text>
-          <View ref={drag.boardRef} collapsable={false} {...drag.panHandlers} style={s.grid} accessibilityLabel={t('Bible word-search letter grid', 'Grid ng Bible word search')}>
+          <View ref={drag.boardRef} collapsable={false} {...drag.panHandlers} onTouchEnd={drag.disarm} onTouchCancel={drag.disarm} style={s.grid} accessibilityLabel={t('Bible word-search letter grid', 'Grid ng Bible word search')}>
             {puzzle.grid.map((line, row) => (
               <View style={s.gridRow} key={row}>
                 {line.map((letter, col) => {

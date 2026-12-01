@@ -148,7 +148,7 @@ export function ChessMasterGameV1({onFinish}:Props){
     <Text style={s.stat}>{game.isCheck()?'CHECK!':t('WHITE TO MOVE','GALAW NG WHITE')}</Text>
     <Text style={s.stat}>{t('UNDO','BAWI')}: {undos}</Text>
     <Pressable onPress={()=>{clearSelection();setGamePhase('paused');}} style={s.minor}><Text style={s.minorText}>{t('PAUSE','IHINTO')}</Text></Pressable></View>
-   <View ref={drag.boardRef} collapsable={false} {...drag.panHandlers} style={s.board}>{board.map((line,row)=><View key={row} style={s.row}>{line.map((p,col)=>{
+   <View ref={drag.boardRef} collapsable={false} {...drag.panHandlers} onTouchEnd={drag.disarm} onTouchCancel={drag.disarm} style={s.board}>{board.map((line,row)=><View key={row} style={s.row}>{line.map((p,col)=>{
     const square=(FILES[col]+(8-row)) as ChessSquare;
     const isSelected=selected===square,legal=available.includes(square);
     return <Pressable key={col} disabled={phase==='promotion'} accessibilityRole="button"

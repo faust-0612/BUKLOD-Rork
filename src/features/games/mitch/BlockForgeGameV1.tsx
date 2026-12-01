@@ -28,7 +28,7 @@ export function BlockForgeGameV1({ onFinish }: Props) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   const start = useCallback(() => {
-    const initial = createBlockState();
+    const initial = createBlockState(Math.floor(Math.random()*0x7fffffff)+1);
     gameRef.current = initial;
     completedRef.current = false;
     sessionRef.current = 'bf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 13);

@@ -60,13 +60,14 @@ export function MatchThreeGameV1({ gameId, onFinish }: Props) {
   const retryRef = useRef(0);
   const [notice, setNotice] = useState('');
   const [lastMatch, setLastMatch] = useState(0);
+  const variationRef=useRef(0);
   const sessionRef = useRef('');
   const finishedRef = useRef(false);
   const touchOrigin = useRef<{row:number;col:number;x:number;y:number}|null>(null);
   const didSwipe = useRef(false);
   const changePhase = (value: Phase) => { phaseRef.current = value; setPhase(value); };
   const levelSetup = useCallback((index: number, keepRetry = false) => {
-    const next = createMatch3Round(gameId, index);
+    const next = createMatch3Round(gameId, index, variationRef.current);
     runRef.current = next; setRun(next);
     setLevel(index);
     selectedRef.current = null; setSelected(null); setHintCells([]);
@@ -82,6 +83,7 @@ export function MatchThreeGameV1({ gameId, onFinish }: Props) {
     scoreRef.current = 0; hintsRef.current = 0;
     setScore(0); setHints(0);
     sessionRef.current = 'm3-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;
     levelSetup(0);
   }, [levelSetup]);
   const finish = useCallback((status: 'won' | 'lost', points: number) => {

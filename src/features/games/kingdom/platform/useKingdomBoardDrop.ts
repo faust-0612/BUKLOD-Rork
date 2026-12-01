@@ -16,6 +16,7 @@ export function useKingdomBoardDrop<T>(config:Config<T>){
  const serial=useRef(0);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;serial.current++;};},[]);
  const arm=(source:T)=>{serial.current++;armed.current=latest.current.enabled?{source,revision:latest.current.revision}:null;};
+ const disarm=()=>{armed.current=null;};
  const responder=useMemo(()=>PanResponder.create({
   onStartShouldSetPanResponder:()=>false,
   onMoveShouldSetPanResponderCapture:(_e,g)=>latest.current.enabled&&armed.current!==null&&g.numberActiveTouches===1&&Math.hypot(g.dx,g.dy)>10,
@@ -28,7 +29,8 @@ export function useKingdomBoardDrop<T>(config:Config<T>){
    const drag=active.current;active.current=null;armed.current=null;
    const token=++serial.current;
    if(!drag||invalid.current||g.numberActiveTouches>1){latest.current.onCancel?.();return;}
-   const {pageX:x,pageY:y}=event.nativeEvent;
+   const x=Number.isFinite(event.nativeEvent.pageX)?event.nativeEvent.pageX:g.moveX;
+   const y=Number.isFinite(event.nativeEvent.pageY)?event.nativeEvent.pageY:g.moveY;
    const board=boardRef.current;
    if(!board){latest.current.onCancel?.();return;}
    board.measure((_x,_y,width,height,pageX,pageY)=>{
@@ -41,5 +43,5 @@ export function useKingdomBoardDrop<T>(config:Config<T>){
   onPanResponderTerminate:()=>{serial.current++;active.current=null;armed.current=null;latest.current.onCancel?.();},
   onPanResponderTerminationRequest:()=>true,
  }),[]);
- return {boardRef,arm,panHandlers:responder.panHandlers};
+ return {boardRef,arm,disarm,panHandlers:responder.panHandlers};
 }
