@@ -15,6 +15,8 @@ namespace Buklod.Empire.Editor {
     public static class OfflineReviewAndroidBuild {
         internal static bool IsActive {get;private set;}
         static string expectedOutput;
+        static bool offlineCandidate;
+        static bool CandidateRequested => Environment.GetEnvironmentVariable("BUKLOD_OFFLINE_CANDIDATE")=="1" && Environment.GetEnvironmentVariable("BUKLOD_ALLOW_OFFLINE_DIAGNOSTIC")=="1";
         const string Catalog=CandidateReviewComposer.Out+"/OfflineReviewCatalog.asset";
         const string Nav=CandidateReviewComposer.Out+"/OfflineReviewNavMesh.asset";
         const string Scene=StylizedArenaBenchmark.ScenePath;
@@ -28,7 +30,7 @@ namespace Buklod.Empire.Editor {
             var scenes=EditorBuildSettings.scenes.Where(s=>s.enabled).ToArray();
             if(scenes.Length!=1||scenes[0].path!=Scene||!AssetDatabase.LoadAssetAtPath<SceneAsset>(Scene))
                 throw new BuildFailedException("Only the offline review scene is allowed.");
-            ConsolidatedCandidateValidation.Validate(Scene,true);
+            ConsolidatedCandidateValidation.Validate(Scene,!offlineCandidate);
         }
         [MenuItem("BUKLOD Empire/Build isolated offline test APK (local)")]
         public static void Build(){
@@ -39,13 +41,15 @@ namespace Buklod.Empire.Editor {
                 throw new BuildFailedException("Exit play mode and save the scene first.");
             if(Application.unityVersion!="6000.3.29f1"||EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android||!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android,BuildTarget.Android))
                 throw new BuildFailedException("Use pinned Unity with Android Build Support and switch platform to Android first.");
-            EmpireContentPublisher.ValidateBuildConfiguration();
+            // Only the explicitly requested isolated candidate is compiled without content updates.
+            bool candidate=CandidateRequested;
+            if(!candidate)EmpireContentPublisher.ValidateBuildConfiguration();
             // Assembly validates the aggregate asset receipt and all imported catalog references.
             ConsolidatedOfflineReview.Prepare();
             StylizedArenaBenchmark.Prepare();
             var view=UnityEngine.Object.FindFirstObjectByType<BattleView>();
             if(!view||!view.IsConfiguredReview||!view.visuals||!view.GetComponent<EmpireContentUpdater>())throw new BuildFailedException("Review scene or native content updater missing.");
-            ConsolidatedCandidateValidation.Validate(Scene,true);
+            ConsolidatedCandidateValidation.Validate(Scene,!candidate);
             OfflineMotionGate.Validate(view.visuals);
             var root=Path.GetFullPath("Builds/OfflineReview");Directory.CreateDirectory(root);
             var output=Path.Combine(root,"buklod-empire-offline-test-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+".apk");
@@ -79,11 +83,11 @@ namespace Buklod.Empire.Editor {
                 PlayerSettings.Android.useCustomKeystore=false;
                 EditorUserBuildSettings.buildAppBundle=false;EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
                 EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Scene,true)};
-                expectedOutput=output;IsActive=true;
+                expectedOutput=output;offlineCandidate=candidate;IsActive=true;
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                     scenes=new[]{Scene},locationPathName=output,target=BuildTarget.Android,
                     options=BuildOptions.Development|BuildOptions.StrictMode,
-                    extraScriptingDefines=new[]{"BUKLOD_OFFLINE_REVIEW"}
+                    extraScriptingDefines=candidate?new[]{"BUKLOD_OFFLINE_REVIEW","BUKLOD_OFFLINE_CANDIDATE_ONLY"}:new[]{"BUKLOD_OFFLINE_REVIEW"}
                 });
                 if(report.summary.result!=BuildResult.Succeeded||report.summary.totalErrors!=0||!File.Exists(output)||new FileInfo(output).Length==0)
                     throw new BuildFailedException("Local offline test build failed. Do not install incomplete output.");
@@ -97,7 +101,7 @@ namespace Buklod.Empire.Editor {
                 if(File.Exists(output+".build.txt"))File.Delete(output+".build.txt");
                 throw;
             }finally{
-                IsActive=false;expectedOutput=null;
+                IsActive=false;offlineCandidate=false;expectedOutput=null;
                 PlayerSettings.SplashScreen.show=oldSplash;
                 for(int i=0;i<iconKinds.Length;i++)PlayerSettings.SetPlatformIcons(target,iconKinds[i],previousIcons[i]);
                 EditorBuildSettings.scenes=oldScenes;

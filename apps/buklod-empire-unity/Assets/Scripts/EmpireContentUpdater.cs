@@ -45,10 +45,15 @@ namespace Buklod.Empire {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOverrides(){overrides=new Dictionary<string,AudioClip>(StringComparer.Ordinal);}
         public static EmpireContentProtocol.Trust ReadTrust(){
+#if BUKLOD_OFFLINE_CANDIDATE_ONLY && !UNITY_EDITOR
+            // Candidate players must never activate remote content or previously cached bundles.
+            return null;
+#else
             var asset=Resources.Load<TextAsset>("EmpireContentTrust");
             if(!asset)return null;
             var t=JsonUtility.FromJson<EmpireContentProtocol.Trust>(asset.text);
             EmpireContentProtocol.Origin(t);return t;
+#endif
         }
         IEnumerator Start(){
             if(!GetComponent<BattleView>()||!GetComponent<BattleView>().IsEditorReview){enabled=false;yield break;}
