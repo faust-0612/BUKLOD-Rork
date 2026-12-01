@@ -10,6 +10,7 @@ module.exports = ({ config }) => {
   const isConnect = appTarget === 'connect';
   const connectProjectId = (process.env.CONNECT_EAS_PROJECT_ID || 'fbc71093-6abb-43e6-9493-14b2c8117df8').trim();
   const connectGoogleServicesFile = (process.env.CONNECT_GOOGLE_SERVICES_FILE || '').trim();
+  if (isConnect && process.env.EAS_BUILD === 'true') require('./scripts/connect-official-branding.cjs').verifyAssets();
   if (isConnect && connectProjectId !== 'fbc71093-6abb-43e6-9493-14b2c8117df8') throw new Error('Connect EAS project must be the verified independent project');
   if (isConnect && /google-services\.(?:staging|production|classroom)\.json$/i.test(connectGoogleServicesFile)) throw new Error('Connect cannot use Main/Classroom Firebase credentials');
   if (process.env.EXPO_PUBLIC_BUKLOD_APP_TARGET === 'connect' && !isConnect) throw new Error('Connect Javascript target requires BUKLOD_APP_TARGET=connect');
@@ -145,12 +146,12 @@ module.exports = ({ config }) => {
       ],
 
       adaptiveIcon: {
-        foregroundImage: isConnect ? './assets/connect/app-icon.png' : isClassroom
+        foregroundImage: isConnect ? './assets/connect/adaptive-icon.png' : isClassroom
           ? './assets/classroom/adaptive-icon.png'
           : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : (isStaging ? './assets/release/buklod-main-canonical.png' : './assets/release/app-icon.png')),
 
         backgroundColor:
-          isConnect ? '#E9F8D5' : genesisNativePreview ? '#050A19' : '#FFFFFF',
+          isConnect ? '#00180B' : genesisNativePreview ? '#050A19' : '#FFFFFF',
       },
     },
 
