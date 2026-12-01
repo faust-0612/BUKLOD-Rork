@@ -250,7 +250,12 @@ export function mergeConnectServerMessages<T extends MergeableMessage>(
     String(item.id).startsWith('local-')
   );
 
+  const serverIds = new Set(server.map(row => String(row.id)));
   const keptLocals = locals.filter(local => {
+    const candidate = String(local.id).slice(6);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate)) {
+      return !serverIds.has(candidate) && (local.delivery_state === 'pending' || local.delivery_state === 'not_sent');
+    }
     if (local.delivery_state === 'not_sent') {
       return true;
     }

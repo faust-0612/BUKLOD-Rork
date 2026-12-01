@@ -62,6 +62,7 @@ import {
 } from '@/lib/streamVideoSdk';
 import { supabase } from '@/lib/supabase';
 import { notifyConnectRead } from '@/lib/connectReadSync';
+import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { playBuklodCue, setBuklodActiveMessageThread } from '@/lib/buklodSounds';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
@@ -1421,6 +1422,11 @@ const [
     setThreadSession(threadSessionKeyValue);
     setOfflineHydrated(false);
     setMessages([]);
+    setDraft('');
+    setFile(null);
+    setPhotos([]);
+    setReplyTo(null);
+    setUploadingAttachment(false);
     setReactions({});
     setAttachmentUrls({});
     setDirectPeerReadAt(null);
@@ -1503,11 +1509,16 @@ const [
         if (
           value.messages?.length
         ) {
-          setMessages(current =>
-            current.length
-              ? current
-              : value.messages
-          );
+          // Interrupted sends must not remain permanently pending after restart.
+          const recovered = value.messages.filter(row => row.sender_id === profileId && row.id.startsWith('local-') &&
+            (row.delivery_state === 'pending' || row.delivery_state === 'not_sent'))
+            .map(row => ({ ...row, delivery_state: 'not_sent' as const }));
+          setMessages(current => {
+            const visible = current.length ? current : value.messages.filter(row => !row.id.startsWith('local-'));
+            const existingIds = new Set(visible.map(row => row.id));
+            return [...visible, ...recovered.filter(row => !existingIds.has(row.id) &&
+              !existingIds.has(connectServerId(row.id) ?? ''))];
+          });
           // Render locally saved messages immediately while the network
           // refresh and secondary user/reaction lookups continue.
           if (!initialLoadSettledRef.current) {
@@ -2968,11 +2979,7 @@ const [
       }
     };
 
-  const makeLocalMessageId =
-    () =>
-      `local-${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 8)}`;
+  const makeLocalMessageId = makeConnectLocalId;
 
   const appendOptimisticMessage =
     (
@@ -3016,26 +3023,17 @@ const [
       });
     };
 
-  const markLocalMessageSent =
-    (localId: string) => {
-      // Only a successful insert elevates the conversation in the inbox.
-      if (profileId) notifyConnectInboxChanged(profileId);
-      setMessages(
-        current =>
-          current.map(
-            item =>
-              item.id ===
-              localId
-                ? {
-                    ...item,
-                    delivery_state:
-                      'sent',
-                  }
-                : item
-          )
-      );
-      void playBuklodCue('message_sent');
-    };
+  const markLocalMessageSent = (localId: string, receipt: ConnectSendReceipt, patch: Partial<Message> = {}) => {
+    setMessages(current => {
+      if (current.some(item => item.id === receipt.id)) return current.filter(item => item.id !== localId);
+      return current.map(item => item.id === localId ? {
+        ...item, ...patch, id: receipt.id, created_at: receipt.created_at,
+        delivery_state: 'sent', pending_file: null, pending_file_upload: null, pending_album: null,
+      } : item);
+    });
+    if (profileId) notifyConnectInboxChanged(profileId);
+    void playBuklodCue('message_sent');
+  };
 
   const markLocalMessageFailed =
     (localId: string) => {
@@ -3056,47 +3054,6 @@ const [
       void playBuklodCue('error');
     };
 
-  const appendNotSent =
-    (
-      text: string,
-      attachmentName:
-        string | null =
-          null
-    ) => {
-      if (!profileId) {
-        return;
-      }
-
-      setMessages(
-        current => [
-          ...current,
-          {
-            id:
-              `local-not-sent-${Date.now()}-${Math.random()
-                .toString(36)
-                .slice(2, 8)}`,
-            sender_id:
-              profileId,
-            body:
-              text,
-            attachment_path:
-              null,
-            attachment_name:
-              attachmentName,
-            attachment_mime:
-              null,
-            attachment_size:
-              null,
-            created_at:
-              new Date()
-                .toISOString(),
-            delivery_state:
-              'not_sent',
-          },
-        ]
-      );
-    };
-
   const insertDraftEmoji =
     (
       emoji: string
@@ -3114,164 +3071,36 @@ const [
       );
     };
 
-  const sendQuickBody =
-    async (
-      text: string
-    ) => {
-      if (
-        mode !== 'direct' ||
-        !profileId ||
-        !effectiveContainerId ||
-        !text.trim()
-      ) {
-        return;
-      }
+  const sendQuickBody = async (text: string) => {
+    if (mode !== 'direct' || !profileId || !effectiveContainerId || !text.trim()) return;
+    if (!online) { Alert.alert('Offline', 'Reconnect to send this message.'); return; }
+    const trimmed = text.trim();
+    const inflightKey = `${threadSessionKeyValue}:quick:${trimmed}`;
+    if (inflightTextSendsRef.current.has(inflightKey)) return;
+    inflightTextSendsRef.current.add(inflightKey);
+    setComposerPickerOpen(false);
+    const localId = makeLocalMessageId();
+    const sendSession = threadSessionKeyValue;
+    appendOptimisticMessage(trimmed, localId);
+    try {
+      const receipt = await insertConnectMessage(supabase, 'buklod_connect_direct_messages', {
+        thread_id: effectiveContainerId, sender_id: profileId, body: trimmed,
+        attachment_path: null, attachment_name: null, attachment_mime: null, attachment_size: null,
+      }, localId);
+      if (currentLoadSessionRef.current === sendSession) markLocalMessageSent(localId, receipt);
+    } catch {
+      if (currentLoadSessionRef.current === sendSession) markLocalMessageFailed(localId);
+    } finally { inflightTextSendsRef.current.delete(inflightKey); }
+  };
 
-      const trimmed =
-        text.trim();
-      const inflightKey =
-        `quick:${trimmed}`;
-
-      if (
-        inflightTextSendsRef.current.has(
-          inflightKey
-        )
-      ) {
-        return;
-      }
-
-      inflightTextSendsRef.current.add(
-        inflightKey
-      );
-
-      setComposerPickerOpen(
-        false
-      );
-
-      const localId =
-        makeLocalMessageId();
-
-      appendOptimisticMessage(
-        trimmed,
-        localId
-      );
-
-      try {
-        const result =
-          await (
-            supabase as any
-          )
-            .from(
-              'buklod_connect_direct_messages'
-            )
-            .insert({
-              thread_id:
-                effectiveContainerId,
-              sender_id:
-                profileId,
-              body:
-                trimmed,
-              attachment_path:
-                null,
-              attachment_name:
-                null,
-              attachment_mime:
-                null,
-              attachment_size:
-                null,
-            });
-
-        if (result.error) {
-          throw result.error;
-        }
-
-        markLocalMessageSent(
-          localId
-        );
-      }
-      catch {
-        markLocalMessageFailed(
-          localId
-        );
-      }
-      finally {
-        inflightTextSendsRef.current.delete(
-          inflightKey
-        );
-      }
-    };
-
-  const sendConnectGifFile =
-    async (
-      picked: ConnectPickedFile
-    ) => {
-      if (
-        mode !== 'direct' ||
-        !profileId ||
-        !effectiveContainerId ||
-        uploadingAttachment
-      ) {
-        return;
-      }
-
-      setComposerPickerOpen(false);
-
-      setUploadingAttachment(true);
-
-      try {
-        const uploaded =
-          await uploadConnectFile({
-            mode: 'direct',
-            containerId:
-              effectiveContainerId,
-            file: picked,
-          });
-
-        const result =
-          await (
-            supabase as any
-          )
-            .from(
-              'buklod_connect_direct_messages'
-            )
-            .insert({
-              thread_id:
-                effectiveContainerId,
-              sender_id:
-                profileId,
-              body: '',
-              attachment_path:
-                uploaded.path,
-              attachment_name:
-                uploaded.name,
-              attachment_mime:
-                'image/gif',
-              attachment_size:
-                uploaded.size,
-            });
-
-        if (result.error) {
-          throw result.error;
-        }
-      }
-      catch (e: any) {
-        appendNotSent(
-          'GIF',
-          picked.name
-        );
-
-        Alert.alert(
-          'GIF',
-          e?.message ||
-            String(e)
-        );
-      }
-      finally {
-        setUploadingAttachment(
-          false
-        );
-      }
-    };
+  const sendConnectGifFile = async (picked: ConnectPickedFile) => {
+    if (mode !== 'direct' || !profileId || !effectiveContainerId || sendInFlightRef.current) return;
+    if (!online) { Alert.alert('Offline', 'Reconnect to send this GIF.'); return; }
+    setComposerPickerOpen(false);
+    sendInFlightRef.current = true;
+    setUploadingAttachment(true);
+    sendFile(picked, '');
+  };
 
   const sendCatalogGif =
     async (gifId: string) => {
@@ -3312,7 +3141,8 @@ const [
   const sendCapturedText =
     (
       trimmed: string,
-      replyMessage?: Message | null
+      replyMessage?: Message | null,
+      retryId?: string,
     ) => {
       if (
         !profileId ||
@@ -3335,8 +3165,8 @@ const [
             )
           : trimmed;
 
-      const localId =
-        makeLocalMessageId();
+      const localId = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
+      const sendSession = threadSessionKeyValue;
 
       inflightTextSendsRef.current.add(
         localId
@@ -3380,25 +3210,11 @@ const [
               effectiveContainerId;
           }
 
-          const result =
-            await (
-              supabase as any
-            )
-              .from(table)
-              .insert(payload);
-
-          if (result.error) {
-            throw result.error;
-          }
-
-          markLocalMessageSent(
-            localId
-          );
+          const receipt = await insertConnectMessage(supabase, table, payload, localId);
+          if (currentLoadSessionRef.current === sendSession) markLocalMessageSent(localId, receipt);
         }
         catch {
-          markLocalMessageFailed(
-            localId
-          );
+          if (currentLoadSessionRef.current === sendSession) markLocalMessageFailed(localId);
         }
         finally {
           inflightTextSendsRef.current.delete(
@@ -3412,7 +3228,8 @@ const [
     (
       album: ComposerPhoto[],
       caption: string,
-      replyMessage?: Message | null
+      replyMessage?: Message | null,
+      retryId?: string,
     ) => {
       if (
         !profileId ||
@@ -3422,8 +3239,8 @@ const [
         return;
       }
 
-      const localId =
-        makeLocalMessageId();
+      const localId = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
+      const sendSession = threadSessionKeyValue;
       const snapshot =
         album.map(photo => ({
           ...photo,
@@ -3501,6 +3318,7 @@ const [
           const writeAlbum = (
             nextAlbum: ComposerPhoto[]
           ) => {
+            if (currentLoadSessionRef.current !== sendSession) return;
             setMessages(current =>
               current.map(item =>
                 item.id === localId
@@ -3549,7 +3367,7 @@ const [
               };
               uploaded.push(row);
               writeAlbum([...snapshot]);
-              setAttachmentUrls(current => ({
+              if (currentLoadSessionRef.current === sendSession) setAttachmentUrls(current => ({
                 ...current,
                 [row.path]: photo.uri,
               }));
@@ -3567,22 +3385,11 @@ const [
             throw new Error('Photo upload did not finish.');
           }
 
-          const paths =
-            uploaded.map(
-              row => row.path
-            );
-          const body =
-            encodeConnectAlbumBody(
-              paths,
-              caption
-            );
-          const outbound =
-            reply?.id
-              ? buildConnectReplyBody(
-                  reply.id,
-                  body
-                )
-              : body;
+          const paths = uploaded.map(row => row.path);
+          const replyPrefix = outboundCaption.match(/^\[\[BUKLOD_REPLY:v1:[^\]]+\]\](?:\n|$)/i);
+          const plainCaption = replyPrefix ? outboundCaption.slice(replyPrefix[0].length) : outboundCaption;
+          const body = encodeConnectAlbumBody(paths, plainCaption);
+          const outbound = replyPrefix ? replyPrefix[0].trimEnd() + '\n' + body : body;
           const table =
             mode === 'direct'
               ? 'buklod_connect_direct_messages'
@@ -3610,65 +3417,26 @@ const [
               effectiveContainerId;
           }
 
-          const result =
-            await (
-              supabase as any
-            )
-              .from(table)
-              .insert(payload);
-
-          if (result.error) {
-            throw result.error;
-          }
-
-          setMessages(
-            current =>
-              current.map(
-                item =>
-                  item.id ===
-                  localId
-                    ? {
-                        ...item,
-                        body: outbound,
-                        attachment_path:
-                          uploaded[0]
-                            .path,
-                        attachment_name:
-                          uploaded[0]
-                            .name,
-                        attachment_mime:
-                          uploaded[0]
-                            .mimeType,
-                        attachment_size:
-                          uploaded[0]
-                            .size,
-                        delivery_state:
-                          'sent',
-                      }
-                    : item
-              )
-          );
-          if (profileId) notifyConnectInboxChanged(profileId);
-          void playBuklodCue('message_sent');
-        }
-        catch {
-          markLocalMessageFailed(
-            localId
-          );
+          const receipt = await insertConnectMessage(supabase, table, payload, localId);
+          if (currentLoadSessionRef.current === sendSession) markLocalMessageSent(localId, receipt, {
+            body: outbound, attachment_path: uploaded[0].path, attachment_name: uploaded[0].name,
+            attachment_mime: uploaded[0].mimeType, attachment_size: uploaded[0].size,
+          });
+        } catch {
+          if (currentLoadSessionRef.current === sendSession) markLocalMessageFailed(localId);
         }
       })();
     };
 
   // Retrying a file reuses the uploaded storage object when only the DB insert failed.
   // Never consume an unrelated composer draft or attach it to the failed message.
-  const sendFile = (savedFile: ConnectPickedFile, savedText: string, previouslyUploaded?: ComposerPhoto['storageMeta']) => {
+  const sendFile = (savedFile: ConnectPickedFile, savedText: string, previouslyUploaded?: ComposerPhoto['storageMeta'], retryId?: string) => {
     if (!profileId || !effectiveContainerId) {
       sendInFlightRef.current = false;
       return;
     }
     const sendSession = threadSessionKeyValue;
-    const localId =
-      makeLocalMessageId();
+    const localId = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
     const isImage =
       savedFile.mimeType
         .toLowerCase()
@@ -3786,45 +3554,12 @@ const [
             effectiveContainerId;
         }
 
-        const result =
-          await (
-            supabase as any
-          )
-            .from(table)
-            .insert(payload);
-
-        if (result.error) {
-          throw result.error;
-        }
-
+        const receipt = await insertConnectMessage(supabase, table, payload, localId);
         if (currentLoadSessionRef.current !== sendSession) return;
-        setMessages(
-          current =>
-            current.map(
-              item =>
-                item.id ===
-                localId
-                  ? {
-                      ...item,
-                      attachment_path:
-                        uploaded.path,
-                      attachment_name:
-                        uploaded.name,
-                      attachment_mime:
-                        uploaded.mimeType,
-                      attachment_size:
-                        uploaded.size,
-                      delivery_state:
-                        'sent',
-                      pending_file: null,
-                      pending_file_upload: null,
-                      pending_album: null,
-                    }
-                  : item
-            )
-        );
-        if (profileId) notifyConnectInboxChanged(profileId);
-        void playBuklodCue('message_sent');
+        markLocalMessageSent(localId, receipt, {
+          attachment_path: uploaded.path, attachment_name: uploaded.name,
+          attachment_mime: uploaded.mimeType, attachment_size: uploaded.size,
+        });
       }
       catch (e: any) {
         if (currentLoadSessionRef.current !== sendSession) return;
@@ -3839,7 +3574,10 @@ const [
         );
       }
       finally {
-        if (currentLoadSessionRef.current === sendSession) sendInFlightRef.current = false;
+        if (currentLoadSessionRef.current === sendSession) {
+          sendInFlightRef.current = false;
+          setUploadingAttachment(false);
+        }
       }
     })();
 
@@ -3847,6 +3585,7 @@ const [
 
   const retryFailedMessage = (item: Message) => {
     if (item.delivery_state !== 'not_sent' || !profileId || !effectiveContainerId || retriedMessageIdsRef.current.has(item.id)) return;
+    if (!messagesRef.current.some(row => row.id === item.id && row.delivery_state === 'not_sent')) return;
     if (!online) {
       Alert.alert('Offline', 'Reconnect to retry this message.');
       return;
@@ -3868,17 +3607,19 @@ const [
       const oldest = retriedMessageIdsRef.current.values().next().value;
       if (oldest) retriedMessageIdsRef.current.delete(oldest);
     }
+    messagesRef.current = messagesRef.current.filter(row => row.id !== item.id);
     setMessages(current => current.filter(row => row.id !== item.id));
+    retriedMessageIdsRef.current.delete(item.id);
     if (item.pending_file) {
       sendInFlightRef.current = true;
-      sendFile(item.pending_file, item.body, item.pending_file_upload);
+      sendFile(item.pending_file, item.body, item.pending_file_upload, item.id);
       return;
     }
     if (item.pending_album?.length) {
-      sendAlbum(item.pending_album, caption, null);
+      sendAlbum(item.pending_album, caption, null, item.id);
       return;
     }
-    sendCapturedText(caption, null);
+    sendCapturedText(caption, null, item.id);
   };
 
   const send =
