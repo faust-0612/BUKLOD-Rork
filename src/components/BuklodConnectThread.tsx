@@ -63,6 +63,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { notifyConnectRead } from '@/lib/connectReadSync';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
+import { readConnectTextOutbox, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { playBuklodCue, setBuklodActiveMessageThread } from '@/lib/buklodSounds';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
@@ -381,6 +382,7 @@ type Message = {
   pending_album?: ComposerPhoto[] | null;
   pending_file?: ConnectPickedFile | null;
   pending_file_upload?: ComposerPhoto['storageMeta'];
+  outbox_text?: boolean;
 };
 
 type ReactionKey = ConnectMessageReactionKey;
@@ -1417,6 +1419,10 @@ const [
     setThreadSession,
   ] = useState(threadSessionKeyValue);
   const [offlineHydrated, setOfflineHydrated] = useState(false);
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
+  const outboxActiveRef = useRef(new Set<string>());
+  const outboxDrainRef = useRef<() => void>(() => {});
 
   if (threadSession !== threadSessionKeyValue) {
     setThreadSession(threadSessionKeyValue);
@@ -1510,7 +1516,7 @@ const [
           value.messages?.length
         ) {
           // Interrupted sends must not remain permanently pending after restart.
-          const recovered = value.messages.filter(row => row.sender_id === profileId && row.id.startsWith('local-') &&
+          const recovered = value.messages.filter(row => !row.outbox_text && row.sender_id === profileId && row.id.startsWith('local-') &&
             (row.delivery_state === 'pending' || row.delivery_state === 'not_sent'))
             .map(row => ({ ...row, delivery_state: 'not_sent' as const }));
           setMessages(current => {
@@ -1597,7 +1603,7 @@ const [
         void setOfflineCache(
           connectThreadOfflineCacheKey,
           {
-            messages,
+            messages: messages.filter(row => !row.outbox_text || !row.id.startsWith('local-')),
             title,
             subtitle,
             otherUserId,
@@ -2480,6 +2486,7 @@ const [
       return;
     }
 
+    const olderSession = threadSessionKeyValue;
     loadingOlderRef.current = true;
     setLoadingOlder(true);
     suppressStickRef.current = true;
@@ -2498,6 +2505,7 @@ const [
               historyCursorRef.current
             );
 
+      if (currentLoadSessionRef.current !== olderSession) return;
       const previousCursor = historyCursorRef.current;
       const cursorMoved =
         !!page.oldestCursor &&
@@ -2537,13 +2545,16 @@ const [
         error?.message ?? error
       );
     } finally {
-      loadingOlderRef.current = false;
-      setLoadingOlder(false);
+      if (currentLoadSessionRef.current === olderSession) {
+        loadingOlderRef.current = false;
+        setLoadingOlder(false);
+      }
     }
   }, [
     effectiveContainerId,
     hasOlder,
     mode,
+    threadSessionKeyValue,
   ]);
 
   // Notification-to-message focus survives paginated history and never
@@ -2754,6 +2765,18 @@ const [
         return;
       }
 
+      if (actionTargetMessage.outbox_text && outboxContext) {
+        const id = actionTargetMessage.id;
+        if (outboxActiveRef.current.has(threadSessionKeyValue + ':' + id)) {
+          Alert.alert('Sending', 'This message is being processed. Try again after it finishes.');
+          return;
+        }
+        try { await removeConnectTextOutbox(outboxContext, id); }
+        catch { Alert.alert('Message not removed', 'Local storage is unavailable.'); return; }
+        setMessages(current => current.filter(row => row.id !== id));
+        closeMessageActions();
+        return;
+      }
       const next = new Set(
         hiddenMessageIds
       );
@@ -2780,6 +2803,10 @@ const [
 
       const target =
         actionTargetMessage;
+      if (target.id.startsWith('local-')) {
+        Alert.alert('Unsent message', 'Use Delete for me to remove a queued message.');
+        return;
+      }
 
       setReactionTargetId(null);
       setActionAnchor(null);
@@ -3028,7 +3055,7 @@ const [
       if (current.some(item => item.id === receipt.id)) return current.filter(item => item.id !== localId);
       return current.map(item => item.id === localId ? {
         ...item, ...patch, id: receipt.id, created_at: receipt.created_at,
-        delivery_state: 'sent', pending_file: null, pending_file_upload: null, pending_album: null,
+        delivery_state: 'sent', pending_file: null, pending_file_upload: null, pending_album: null, outbox_text: false,
       } : item);
     });
     if (profileId) notifyConnectInboxChanged(profileId);
@@ -3138,91 +3165,93 @@ const [
         `${AVATAR_REACTION_PREFIX}${key}]]`
       );
 
-  const sendCapturedText =
-    (
-      trimmed: string,
-      replyMessage?: Message | null,
-      retryId?: string,
-    ) => {
-      if (
-        !profileId ||
-        !effectiveContainerId ||
-        !trimmed
-      ) {
-        return;
-      }
-
-      const reply =
-        replyMessage === undefined ? replyToRef.current : replyMessage;
-      const outbound =
-        reply?.id &&
-        !/^\[\[BUKLOD_REPLY:v1:/i.test(
-          trimmed
-        )
-          ? buildConnectReplyBody(
-              reply.id,
-              trimmed
-            )
-          : trimmed;
-
-      const localId = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
-      const sendSession = threadSessionKeyValue;
-
-      inflightTextSendsRef.current.add(
-        localId
-      );
-
-      appendOptimisticMessage(
-        outbound,
-        localId
-      );
-
-      void (async () => {
+  const outboxContext = profileId && effectiveContainerId
+    ? { userId: profileId, mode, containerId: effectiveContainerId } : null;
+  const drainTextOutbox = () => {
+    if (!outboxContext) return;
+    const context = outboxContext;
+    const session = threadSessionKeyValue;
+    const isCurrent = () => currentLoadSessionRef.current === session && roomReadFocusedRef.current;
+    const asMessage = (row: ConnectTextOutboxRow): Message => ({
+      id: row.id, sender_id: context.userId, body: row.body, created_at: row.created_at,
+      delivery_state: row.state === 'queued' ? 'pending' : 'not_sent', outbox_text: true,
+    });
+    void runConnectTextOutboxDrain(context, async () => {
+      if (!isCurrent()) return;
+      const rows = await readConnectTextOutbox(context);
+      if (!isCurrent()) return;
+      setMessages(current => {
+        const ids = new Set(current.map(row => row.id));
+        return [...current, ...rows.filter(row => !ids.has(row.id) && !ids.has(connectServerId(row.id) ?? '')).map(asMessage)];
+      });
+      for (const row of rows) {
+        if (!isCurrent() || !onlineRef.current || AppState.currentState === 'background' || AppState.currentState === 'inactive') break;
+        if (row.state !== 'queued') continue;
+        const activeKey = session + ':' + row.id;
+        if (outboxActiveRef.current.has(activeKey)) continue;
+        outboxActiveRef.current.add(activeKey);
         try {
-          const table =
-            mode === 'direct'
-              ? 'buklod_connect_direct_messages'
-              : 'buklod_connect_scope_messages';
-
-          const payload: any = {
-            sender_id:
-              profileId,
-            body:
-              outbound,
-            attachment_path:
-              null,
-            attachment_name:
-              null,
-            attachment_mime:
-              null,
-            attachment_size:
-              null,
-          };
-
-          if (
-            mode === 'direct'
-          ) {
-            payload.thread_id =
-              effectiveContainerId;
+          const latest = (await readConnectTextOutbox(context)).find(item => item.id === row.id);
+          if (!latest || latest.state !== 'queued' || !isCurrent() || !onlineRef.current) continue;
+          const auth = await supabase.auth.getSession();
+          if (auth.error || auth.data.session?.user.id !== context.userId || !isCurrent() || !onlineRef.current) break;
+          const table = context.mode === 'direct' ? 'buklod_connect_direct_messages' : 'buklod_connect_scope_messages';
+          const receipt = await insertConnectMessage(supabase, table, {
+            sender_id: context.userId, body: row.body,
+            ...(context.mode === 'direct' ? { thread_id: context.containerId } : { scope_id: context.containerId }),
+            attachment_path: null, attachment_name: null, attachment_mime: null, attachment_size: null,
+          }, row.id);
+          await removeConnectTextOutbox(context, row.id).catch(() => undefined);
+          if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt);
+        } catch {
+          if (currentLoadSessionRef.current === session) {
+            await storeConnectTextOutbox(context, { ...row, state: 'failed' }).catch(() => undefined);
+            markLocalMessageFailed(row.id);
           }
-          else {
-            payload.scope_id =
-              effectiveContainerId;
-          }
+        } finally { outboxActiveRef.current.delete(activeKey); }
+      }
+    }).catch(() => {
+      if (isCurrent()) Alert.alert('Message recovery', 'Saved messages could not be read. Reopen this conversation to retry.');
+    });
+  };
+  outboxDrainRef.current = drainTextOutbox;
+  useFocusEffect(useCallback(() => { outboxDrainRef.current(); }, [threadSessionKeyValue]));
+  useEffect(() => { if (offlineHydrated) outboxDrainRef.current(); }, [online, offlineHydrated, threadSessionKeyValue]);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') outboxDrainRef.current(); });
+    return () => listener.remove();
+  }, []);
 
-          const receipt = await insertConnectMessage(supabase, table, payload, localId);
-          if (currentLoadSessionRef.current === sendSession) markLocalMessageSent(localId, receipt);
+  const sendCapturedText = (trimmed: string, replyMessage?: Message | null, retryId?: string) => {
+    if (!outboxContext || !trimmed) return;
+    const context = outboxContext;
+    const session = threadSessionKeyValue;
+    const reply = replyMessage === undefined ? replyToRef.current : replyMessage;
+    const body = reply?.id && !/^\[\[BUKLOD_REPLY:v1:/i.test(trimmed) ? buildConnectReplyBody(reply.id, trimmed) : trimmed;
+    const id = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
+    const activeKey = session + ':' + id;
+    if (outboxActiveRef.current.has(activeKey)) return;
+    outboxActiveRef.current.add(activeKey);
+    const row: ConnectTextOutboxRow = { id, body, created_at: new Date().toISOString(), state: 'queued' };
+    const local: Message = { id, body, sender_id: context.userId, created_at: row.created_at, delivery_state: 'pending', outbox_text: true };
+    setMessages(current => [...current.filter(item => item.id !== id), local]);
+    followOwnSendRef.current = true;
+    requestAnimationFrame(() => { if (currentLoadSessionRef.current === session) listRef.current?.scrollToEnd({ animated: false }); });
+    void (async () => {
+      try {
+        const auth = await supabase.auth.getSession();
+        if (auth.error || auth.data.session?.user.id !== context.userId || currentLoadSessionRef.current !== session) throw new Error('Please sign in again.');
+        await storeConnectTextOutbox(context, row);
+      } catch (error: any) {
+        if (currentLoadSessionRef.current === session) {
+          setMessages(current => current.map(item => item.id === id ? { ...item, outbox_text: false, delivery_state: 'not_sent' } : item));
+          Alert.alert('Message not queued', error?.message ?? 'Local storage is unavailable.');
         }
-        catch {
-          if (currentLoadSessionRef.current === sendSession) markLocalMessageFailed(localId);
-        }
-        finally {
-          inflightTextSendsRef.current.delete(
-            localId
-          );
-        }
-      })();
-    };
+        return;
+      } finally { outboxActiveRef.current.delete(activeKey); }
+      if (currentLoadSessionRef.current === session) outboxDrainRef.current();
+    })();
+  };
 
   const sendAlbum =
     (
@@ -3655,10 +3684,10 @@ const [
         return;
       }
 
-      if (!online) {
+      if (!online && (currentFile || currentPhotos.length)) {
         Alert.alert(
           'Offline',
-          'Your message draft is saved on this device. Reconnect to send it.'
+          'Your attachment is still selected. Reconnect to send it.'
         );
         return;
       }
@@ -4463,7 +4492,7 @@ const [
             own && item.delivery_state === 'not_sent'
               ? '\u2022 Not sent'
               : own && item.delivery_state === 'pending'
-                ? item.pending_album && item.pending_album.length > 1
+                ? item.outbox_text && !online ? '\u2022 Queued offline' : item.pending_album && item.pending_album.length > 1
                   ? `\u2022 Sending ${uploadedAlbumCount}/${item.pending_album.length}`
                   : '\u2022 Sending'
                 : own && mode === 'scope' && isClusterConnect &&
