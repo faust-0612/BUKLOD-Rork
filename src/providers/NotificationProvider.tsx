@@ -1,3 +1,4 @@
+import { isBuklodConnectStandalone, connectStandaloneNotificationPath } from '@/lib/buklodConnectStandalone';
 import {createContext,ReactNode,useCallback,useContext,useEffect,useMemo,useState} from 'react';
 import {Alert,AppState,InteractionManager,Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -63,7 +64,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
  const markAllRead=useCallback(async()=>{if(!user?.id)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null);if(error)throw error;await refreshUnread()},[user?.id,refreshUnread]);
 
  const openNotification=useCallback(async(kind:string,data:any)=>{
-  if(!faithEnabled && isFaithNotificationKind(kind)){router.replace('/hub' as any);return;}
+  if(!faithEnabled && isFaithNotificationKind(kind)){router.replace((isBuklodConnectStandalone ? '/connect' : '/hub') as any);return;}
   if(kind==='community_emergency'&&data?.help_request_id){
    const id = data.help_request_id;
    if(isBuklodEmergencyId(id)){
@@ -73,7 +74,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
     // restore the locked R1 Community deep link only as a fallback.
     // The host still verifies canonical recipient, active SOS and proximity.
     if(!delivered){
-     router.push(`/buklod?help_request_id=${encodeURIComponent(id)}` as any);
+     router.push((isBuklodConnectStandalone ? '/notifications' : `/buklod?help_request_id=${encodeURIComponent(id)}`) as any);
     }
     return;
    }
@@ -84,16 +85,17 @@ export function NotificationProvider({children}:{children:ReactNode}){
 
   const target=resolveBuklodNotificationTarget(kind,data,{scopes});
 
-  if(!target?.path){
+  const destination = connectStandaloneNotificationPath(target?.path);
+  if(!destination){
    router.push('/notifications' as any);
    return;
   }
 
-  if(target.scopeId){
+  if(target?.scopeId){
    await syncScopeSelection(selectScope,target.scopeId,activeScope?.scope_id);
   }
 
-  router.push(target.path as any);
+  router.push(destination as any);
  },[scopes,selectScope,activeScope?.scope_id,faithEnabled]);
 
  /* PERF_STARTUP_R1: channel + permission work after first interactions */

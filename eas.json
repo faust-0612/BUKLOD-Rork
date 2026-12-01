@@ -254,6 +254,48 @@
         "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
         "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true"
       }
+    },
+    "connect-production": {
+      "channel": "connect-production",
+      "environment": "production",
+      "env": {
+        "BUKLOD_APP_TARGET": "connect",
+        "EXPO_PUBLIC_BUKLOD_APP_TARGET": "connect",
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME": "firebase-video-production",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://yhanxndaqbmuzbdqlblu.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_RWvrYHzgLMvBousgwn4dTg_QawYzwRS",
+        "CONNECT_EAS_PROJECT_ID": "fbc71093-6abb-43e6-9493-14b2c8117df8"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "connect-production-apk": {
+      "extends": "connect-production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "connect-qa-apk": {
+      "distribution": "internal",
+      "channel": "connect-qa",
+      "environment": "preview",
+      "env": {
+        "BUKLOD_APP_TARGET": "connect",
+        "EXPO_PUBLIC_BUKLOD_APP_TARGET": "connect",
+        "APP_VARIANT": "staging",
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME": "firebase-video-staging",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://yhanxndaqbmuzbdqlblu.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_RWvrYHzgLMvBousgwn4dTg_QawYzwRS",
+        "CONNECT_EAS_PROJECT_ID": "fbc71093-6abb-43e6-9493-14b2c8117df8"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

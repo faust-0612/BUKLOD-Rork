@@ -7,9 +7,16 @@ module.exports = ({ config }) => {
   /* BUKLOD_CLASSROOM_APP_TARGET_R4 — standalone identity without mutating Main defaults */
   const appTarget = (process.env.BUKLOD_APP_TARGET || 'main').trim().toLowerCase();
   const isClassroom = appTarget === 'classroom';
+  const isConnect = appTarget === 'connect';
+  const connectProjectId = (process.env.CONNECT_EAS_PROJECT_ID || 'fbc71093-6abb-43e6-9493-14b2c8117df8').trim();
+  const connectGoogleServicesFile = (process.env.CONNECT_GOOGLE_SERVICES_FILE || '').trim();
+  if (isConnect && connectProjectId !== 'fbc71093-6abb-43e6-9493-14b2c8117df8') throw new Error('Connect EAS project must be the verified independent project');
+  if (isConnect && /google-services\.(?:staging|production|classroom)\.json$/i.test(connectGoogleServicesFile)) throw new Error('Connect cannot use Main/Classroom Firebase credentials');
+  if (process.env.EXPO_PUBLIC_BUKLOD_APP_TARGET === 'connect' && !isConnect) throw new Error('Connect Javascript target requires BUKLOD_APP_TARGET=connect');
+  if (isConnect && process.env.EAS_BUILD === 'true' && (!connectGoogleServicesFile || process.env.EXPO_PUBLIC_BUKLOD_APP_TARGET !== 'connect')) throw new Error('Connect requires its own EAS/Firebase and matching standalone JS target');
   const classroomProjectId = '14100ed1-7f25-4551-9627-09d280498241';
   const classroomGoogleServicesFile = (process.env.CLASSROOM_GOOGLE_SERVICES_FILE || '').trim();
-  const projectId = isClassroom
+  const projectId = isConnect ? connectProjectId : isClassroom
     ? classroomProjectId
     : (process.env.EAS_PROJECT_ID ||
        process.env.EXPO_PUBLIC_EAS_PROJECT_ID ||
@@ -27,7 +34,7 @@ module.exports = ({ config }) => {
   // The Season 2 Genesis preview is a distinct signed native runtime.
   // Production ignores the flag until a separately authorized Play Store release.
   const genesisNativePreview =
-    !isClassroom &&
+    !isConnect && !isClassroom &&
     isStaging &&
     process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true';
   // SOS R3 custom native notification sound requires a separate signed APK.
@@ -51,15 +58,15 @@ module.exports = ({ config }) => {
 
   const webOutput = (process.env.BUKLOD_WEB_OUTPUT || 'single').trim();
 
-  const appName = isClassroom
+  const appName = isConnect ? 'BUKLOD Connect' : isClassroom
     ? (isStaging ? 'BUKLOD Classroom Staging' : 'BUKLOD Classroom')
     : (isStaging ? 'BUKLOD Staging' : 'BUKLOD');
 
-  const packageId = isClassroom
+  const packageId = isConnect ? 'org.mzbministry.buklod.connect' : isClassroom
     ? 'org.mzbministry.buklod.classroom'
     : (isStaging ? 'org.mzbministry.buklod.staging' : 'org.mzbministry.buklod');
 
-  const scheme = isClassroom
+  const scheme = isConnect ? 'buklod-connect' : isClassroom
     ? 'buklod-classroom'
     : (isStaging ? 'buklod-staging' : 'buklod');
 
@@ -67,8 +74,8 @@ module.exports = ({ config }) => {
     ...config,
 
     name: appName,
-    slug: isClassroom ? 'buklod-classroom' : 'buklod',
-    version: isClassroom ? '1.3.4' : (genesisNativePreview ? '2.0.0' : '1.3.6'),
+    slug: isConnect ? 'buklod-connect' : (isClassroom ? 'buklod-classroom' : 'buklod'),
+    version: isConnect ? '1.0.1' : (isClassroom ? '1.3.4' : (genesisNativePreview ? '2.0.0' : '1.3.6')),
     ...(sosNativePreview ? { version: '2.0.1' } : {}),
     ...(godotArenaNativePreview ? { version: '2.0.2' } : {}),
     ...(unifiedGodotWorldsPreview ? { version: '2.0.3' } : {}),
@@ -81,7 +88,7 @@ module.exports = ({ config }) => {
 
     userInterfaceStyle: 'automatic',
 
-    icon: isClassroom
+    icon: isConnect ? './assets/connect/app-icon.png' : isClassroom
       ? './assets/classroom/app-icon.png'
       : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : (isStaging ? './assets/release/buklod-main-canonical.png' : './assets/release/app-icon.png')),
 
@@ -111,10 +118,10 @@ module.exports = ({ config }) => {
     android: {
       package: packageId,
 
-      versionCode: isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30),
+      versionCode: isConnect ? 2 : (isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30)),
 
       // Never silently reuse Main Firebase credentials for the standalone Classroom package.
-      googleServicesFile: isClassroom
+      googleServicesFile: isConnect ? (connectGoogleServicesFile || undefined) : isClassroom
         ? (classroomGoogleServicesFile || undefined)
         : (isStaging ? './google-services.staging.json' : './google-services.production.json'),
 
@@ -138,12 +145,12 @@ module.exports = ({ config }) => {
       ],
 
       adaptiveIcon: {
-        foregroundImage: isClassroom
+        foregroundImage: isConnect ? './assets/connect/app-icon.png' : isClassroom
           ? './assets/classroom/adaptive-icon.png'
           : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : (isStaging ? './assets/release/buklod-main-canonical.png' : './assets/release/app-icon.png')),
 
         backgroundColor:
-          genesisNativePreview ? '#050A19' : '#FFFFFF',
+          isConnect ? '#E9F8D5' : genesisNativePreview ? '#050A19' : '#FFFFFF',
       },
     },
 
@@ -152,7 +159,7 @@ module.exports = ({ config }) => {
       bundler: 'metro',
       output: webOutput,
 
-      favicon: isClassroom
+      favicon: isConnect ? './assets/connect/app-icon.png' : isClassroom
         ? './assets/classroom/favicon.png'
         : './assets/release/buklod-main-canonical.png',
     },
@@ -164,7 +171,7 @@ module.exports = ({ config }) => {
         'react-native-google-mobile-ads',
         {
           androidAppId:
-            isStaging
+            isConnect || isStaging
               ? 'ca-app-pub-3940256099942544~3347511713'
               : (
                   process.env.ADMOB_ANDROID_APP_ID ||
@@ -376,9 +383,9 @@ module.exports = ({ config }) => {
         'expo-splash-screen',
         {
           backgroundColor:
-            genesisNativePreview ? '#050A19' : '#FFFFFF',
+            isConnect ? '#E9F8D5' : genesisNativePreview ? '#050A19' : '#FFFFFF',
 
-          image: isClassroom
+          image: isConnect ? './assets/connect/app-icon.png' : isClassroom
             ? './assets/classroom/splash-icon.png'
             : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : './assets/release/splash-icon.png'),
 
@@ -386,9 +393,9 @@ module.exports = ({ config }) => {
 
           dark: {
             backgroundColor:
-              genesisNativePreview ? '#050A19' : '#0E4F20',
+              isConnect ? '#70B91D' : genesisNativePreview ? '#050A19' : '#0E4F20',
 
-            image: isClassroom
+            image: isConnect ? './assets/connect/app-icon.png' : isClassroom
               ? './assets/classroom/splash-icon.png'
               : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : './assets/release/splash-icon.png'),
           },
@@ -404,7 +411,7 @@ module.exports = ({ config }) => {
         process.env.EXPO_PUBLIC_APP_ENV ||
         variant,
 
-      appTarget: isClassroom ? 'classroom' : 'main',
+      appTarget: isConnect ? 'connect' : (isClassroom ? 'classroom' : 'main'),
 
       eas:
         projectId
@@ -427,7 +434,7 @@ module.exports = ({ config }) => {
     // Main BUKLOD V30 (versionCode 30) removes unused connectedDevice foreground service
     // permission from the manifest, without adding or changing the native JS module ABI.
     // Keep Expo runtime 1.3.2 for existing V28/V29 production OTA compatibility. Classroom has its independent runtime.
-    runtimeVersion: isClassroom ? '1.3.0' : (genesisNativePreview ? '2.0.0-genesis-preview' : '1.3.2'),
+    runtimeVersion: isConnect ? 'connect-1.0.1' : (isClassroom ? '1.3.0' : (genesisNativePreview ? '2.0.0-genesis-preview' : '1.3.2')),
     ...(sosNativePreview ? { runtimeVersion: '2.0.1-genesis-sos' } : {}),
     ...(godotArenaNativePreview ? { runtimeVersion: '2.0.2-genesis-godot-arena' } : {}),
     ...(unifiedGodotWorldsPreview ? { runtimeVersion: '2.0.3-genesis-unified-godot' } : {}),

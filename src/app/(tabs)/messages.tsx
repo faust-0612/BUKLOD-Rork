@@ -1,3 +1,4 @@
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { buklodVisual } from '@/lib/buklodVisual';
@@ -1357,7 +1358,7 @@ function ConnectScreenInner({
   const organizedPersonal = useMemo(()=>tab === 'requests' ? personalListData : [...organizedThreads, ...(isSearching && inboxFilter==='all' ? personalListData.filter((row): row is Person => 'user_id' in row && !('thread_id' in row)) : [])],[tab,personalListData,organizedThreads,isSearching,inboxFilter]);
   const inboxRows = useMemo(() => buildConnectInboxAdRows<CommunityRoom | PersonalThread | Person>(
     tab === 'community' ? organizedRooms : organizedPersonal,
-    { enabled: !isSearching && !query.trim() && tab !== 'requests' && inboxFilter === 'all', namespace: tab === 'community' ? `community_${communityFilter}` : 'personal' },
+    { enabled: !isSearching && !query.trim() && tab !== 'requests' && inboxFilter === 'all' && !isBuklodConnectStandalone, namespace: tab === 'community' ? `community_${communityFilter}` : 'personal' },
   ), [tab, organizedRooms, organizedPersonal, isSearching, query, communityFilter,inboxFilter]);
   const renderManage = (key:string,name:string,row:PersonalThread|CommunityRoom) => prefsReady && profileId ? (
     <Pressable accessibilityRole="button" accessibilityLabel={`Manage conversation ${name}`} onPress={()=>{setManageError('');setManageTarget({key,name,row,owner:profileId});}} style={{width:44,minHeight:48,alignItems:'center',justifyContent:'center'}}>

@@ -1,3 +1,4 @@
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -1353,7 +1354,7 @@ const chooseSuggestedLogin =
      * and remains the Public Community Wall.
      */
     router.replace(
-      isGenesisPreviewBuild() ? '/(tabs)/hub' : '/(tabs)/buklod'
+      isBuklodConnectStandalone ? '/connect' : isGenesisPreviewBuild() ? '/(tabs)/hub' : '/(tabs)/buklod'
     );
 
 

@@ -1,3 +1,4 @@
+import { connectStandaloneNotificationPath, isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import BuklodPressable from '@/components/BuklodPressable';
 import ClusterNotificationActions from '@/components/ClusterNotificationActions';
@@ -101,7 +102,7 @@ export default function NotificationCenter(){
   const data=(x?.data??null) as Record<string,unknown>|null;
   const mzbCanonicalScopeId=await resolveMzbOrganizationScopeId().catch(()=>null);
   const target=resolveBuklodNotificationTarget(kind,data,{scopes,mzbCanonicalScopeId});
-  const p=target?.path??null;
+  const p=connectStandaloneNotificationPath(target?.path);
 
   if(!x.read_at){
    const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',x.id).eq('user_id',user?.id);
@@ -119,7 +120,7 @@ export default function NotificationCenter(){
    return;
   }
 
-  Alert.alert('Notification','This notification does not have a destination yet.');
+  Alert.alert('Notification',isBuklodConnectStandalone && target?.path ? 'Open this notification in the main BUKLOD app.' : 'This notification does not have a destination yet.');
  };
  const decide=async(item:any,approve:boolean)=>{
   setBusyId(item.id);

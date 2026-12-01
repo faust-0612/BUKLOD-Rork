@@ -1,3 +1,4 @@
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -644,11 +645,11 @@ export default function BuklodPttScreen() {
   const showNearbyFallback = effectiveRoute === 'NEARBY' && Boolean(setup);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#030A10' }}>
+    <View style={{ flex: 1, backgroundColor: isBuklodConnectStandalone ? '#F3F9E9' : '#030A10' }}>
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.topbar}>
-          <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel="Go back">
-            <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
+          <Pressable onPress={() => isBuklodConnectStandalone ? router.replace("/connect") : router.back()} style={styles.back} accessibilityLabel={isBuklodConnectStandalone ? "Back to Connect" : "Go back"}>
+            <MaterialCommunityIcons name="arrow-left" size={24} color={isBuklodConnectStandalone ? "#285C10" : "#FFFFFF"} />
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.brand}>BUKLOD PTT</Text>
@@ -659,7 +660,7 @@ export default function BuklodPttScreen() {
             style={styles.setupChip}
             accessibilityLabel={chatOpen ? "Close PTT conversation" : "Open PTT conversation"}
           >
-            <MaterialCommunityIcons name="message-text-outline" size={18} color="#56DCE5" />
+            <MaterialCommunityIcons name="message-text-outline" size={18} color={isBuklodConnectStandalone ? "#3F8711" : "#56DCE5"} />
             <Text style={styles.setupChipText}>{chatOpen ? 'Hide chat' : 'Chat'}</Text>
           </Pressable>
           <Pressable
@@ -670,7 +671,7 @@ export default function BuklodPttScreen() {
             style={styles.setupChip}
             accessibilityLabel="Check PTT setup"
           >
-            <MaterialCommunityIcons name="shield-check-outline" size={16} color="#56DCE5" />
+            <MaterialCommunityIcons name="shield-check-outline" size={16} color={isBuklodConnectStandalone ? "#3F8711" : "#56DCE5"} />
             <Text style={styles.setupChipText}>Setup</Text>
           </Pressable>
         </View>
@@ -686,7 +687,7 @@ export default function BuklodPttScreen() {
             <View style={styles.statusRow}>
               <View style={[styles.statusDot, { backgroundColor: toneColor(statusCard.tone) }]} />
               <Text style={styles.statusTitle}>{statusCard.title}</Text>
-              {busy ? <ActivityIndicator color="#56DCE5" style={{ marginLeft: 'auto' }} /> : null}
+              {busy ? <ActivityIndicator color={isBuklodConnectStandalone ? "#3F8711" : "#56DCE5"} style={{ marginLeft: 'auto' }} /> : null}
             </View>
             <Text style={styles.statusDetail}>{statusCard.detail}</Text>
           </View>
@@ -931,23 +932,25 @@ export default function BuklodPttScreen() {
         </ScrollView>
       </View>
 
-      <View
-        style={{
-          width: '100%',
-          backgroundColor: '#FFFFFF',
-          borderTopWidth: 1,
-          borderTopColor: '#E2E8E4',
-          paddingBottom: insets.bottom,
-        }}
-      >
-        <BuklodAdMobBanner
-          placement="content"
-          placementId="ptt_banner"
-          format="adaptive"
-          requireViewport={false}
-          showLabel
-        />
-      </View>
+      {!isBuklodConnectStandalone ? (
+        <View
+          style={{
+            width: '100%',
+            backgroundColor: '#FFFFFF',
+            borderTopWidth: 1,
+            borderTopColor: '#E2E8E4',
+            paddingBottom: insets.bottom,
+          }}
+        >
+          <BuklodAdMobBanner
+            placement="content"
+            placementId="ptt_banner"
+            format="adaptive"
+            requireViewport={false}
+            showLabel
+          />
+        </View>
+      ) : null}
 
       <Modal visible={showOnboarding} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
@@ -978,7 +981,7 @@ export default function BuklodPttScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#030A10' },
+  screen: { flex: 1, backgroundColor: (isBuklodConnectStandalone ? '#F3F9E9' : '#030A10') },
   topbar: {
     minHeight: 64,
     paddingHorizontal: 14,
@@ -986,12 +989,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#17303C',
-    backgroundColor: '#07131D',
+    borderBottomColor: (isBuklodConnectStandalone ? '#D7E9C7' : '#17303C'),
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#07131D'),
   },
   back: { padding: 8 },
-  brand: { color: '#FFFFFF', fontSize: 20, fontWeight: '900' },
-  subbrand: { color: '#78909C', fontSize: 11, marginTop: 1 },
+  brand: { color: (isBuklodConnectStandalone ? '#1E3814' : '#FFFFFF'), fontSize: 20, fontWeight: '900' },
+  subbrand: { color: (isBuklodConnectStandalone ? '#647E56' : '#78909C'), fontSize: 11, marginTop: 1 },
   setupChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1000,48 +1003,48 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#24505A',
-    backgroundColor: '#0A1C26',
+    borderColor: (isBuklodConnectStandalone ? '#D3E8BE' : '#24505A'),
+    backgroundColor: (isBuklodConnectStandalone ? '#F1FAE8' : '#0A1C26'),
   },
-  setupChipText: { color: '#56DCE5', fontSize: 11, fontWeight: '900' },
+  setupChipText: { color: (isBuklodConnectStandalone ? '#3F8711' : '#56DCE5'), fontSize: 11, fontWeight: '900' },
   content: { padding: 14, paddingBottom: 36, gap: 4 },
   statusCard: {
     borderRadius: 16,
     borderWidth: 1,
-    backgroundColor: '#071A27',
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#071A27'),
     padding: 14,
     marginBottom: 8,
   },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 12, height: 12, borderRadius: 6 },
-  statusTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '900', flexShrink: 1 },
-  statusDetail: { color: '#9BB0B8', fontSize: 12, lineHeight: 17, marginTop: 6 },
+  statusTitle: { color: (isBuklodConnectStandalone ? '#1E3814' : '#FFFFFF'), fontSize: 16, fontWeight: '900', flexShrink: 1 },
+  statusDetail: { color: (isBuklodConnectStandalone ? '#5B7650' : '#9BB0B8'), fontSize: 12, lineHeight: 17, marginTop: 6 },
   setupActions: { gap: 8, marginBottom: 8 },
   setupBtn: {
     minHeight: 46,
     borderRadius: 12,
-    backgroundColor: '#55E0E8',
+    backgroundColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'),
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
   },
-  setupBtnText: { color: '#071725', fontWeight: '900', letterSpacing: 0.4 },
+  setupBtnText: { color: (isBuklodConnectStandalone ? '#1E3814' : '#071725'), fontWeight: '900', letterSpacing: 0.4 },
   setupBtnSecondary: {
     minHeight: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#55E0E8',
-    backgroundColor: '#0A2630',
+    borderColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'),
+    backgroundColor: (isBuklodConnectStandalone ? '#ECF8E0' : '#0A2630'),
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
   },
-  setupBtnSecondaryText: { color: '#55E0E8', fontWeight: '900', letterSpacing: 0.4 },
+  setupBtnSecondaryText: { color: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'), fontWeight: '900', letterSpacing: 0.4 },
   setupList: {
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#1B4555',
-    backgroundColor: '#091722',
+    borderColor: (isBuklodConnectStandalone ? '#D7E9C7' : '#1B4555'),
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#091722'),
     padding: 12,
     marginBottom: 8,
   },
@@ -1051,10 +1054,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 7,
   },
-  setupItemLabel: { color: '#D9E5E9', fontSize: 13, fontWeight: '700' },
-  setupItemAction: { color: '#56DCE5', fontSize: 11, fontWeight: '900' },
+  setupItemLabel: { color: (isBuklodConnectStandalone ? '#2D4E23' : '#D9E5E9'), fontSize: 13, fontWeight: '700' },
+  setupItemAction: { color: (isBuklodConnectStandalone ? '#3F8711' : '#56DCE5'), fontSize: 11, fontWeight: '900' },
   sectionLabel: {
-    color: '#708893',
+    color: (isBuklodConnectStandalone ? '#5E7B50' : '#708893'),
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 1.1,
@@ -1067,22 +1070,22 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#29404B',
-    backgroundColor: '#091722',
+    borderColor: (isBuklodConnectStandalone ? '#D3E8BE' : '#29404B'),
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#091722'),
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
-  modeChipOn: { borderColor: '#55E0E8', backgroundColor: '#0A3440' },
+  modeChipOn: { borderColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'), backgroundColor: (isBuklodConnectStandalone ? '#4E9516' : '#0A3440') },
   modeChipText: {
-    color: '#8FA3AC',
+    color: (isBuklodConnectStandalone ? '#55754A' : '#8FA3AC'),
     fontSize: 10,
     fontWeight: '900',
     textAlign: 'center',
   },
   modeChipTextOn: { color: '#FFFFFF' },
   autoExplain: {
-    color: '#7D939C',
+    color: (isBuklodConnectStandalone ? '#607955' : '#7D939C'),
     fontSize: 11,
     lineHeight: 15,
     marginTop: 8,
@@ -1090,23 +1093,23 @@ const styles = StyleSheet.create({
   channelCard: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#1B4555',
-    backgroundColor: '#071A27',
+    borderColor: (isBuklodConnectStandalone ? '#D7E9C7' : '#1B4555'),
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#071A27'),
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  channelTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
-  channelSub: { color: '#8CA2AB', fontSize: 12, marginTop: 3 },
+  channelTitle: { color: (isBuklodConnectStandalone ? '#213F17' : '#FFFFFF'), fontSize: 18, fontWeight: '900' },
+  channelSub: { color: (isBuklodConnectStandalone ? '#5E7653' : '#8CA2AB'), fontSize: 12, marginTop: 3 },
   changeChannelBtn: {
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#55E0E8',
+    borderColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'),
     paddingHorizontal: 10,
     paddingVertical: 10,
   },
-  changeChannelText: { color: '#55E0E8', fontSize: 10, fontWeight: '900' },
+  changeChannelText: { color: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'), fontSize: 10, fontWeight: '900' },
   channelGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1120,36 +1123,36 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#203743',
-    backgroundColor: '#0A1822',
+    borderColor: (isBuklodConnectStandalone ? '#D5E8C4' : '#203743'),
+    backgroundColor: (isBuklodConnectStandalone ? '#F4FBEF' : '#0A1822'),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  channelCellOn: { backgroundColor: '#0B4B58', borderColor: '#55E0E8' },
-  channelCellText: { color: '#91A7B0', fontSize: 14, fontWeight: '900' },
+  channelCellOn: { backgroundColor: (isBuklodConnectStandalone ? '#4E9711' : '#0B4B58'), borderColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8') },
+  channelCellText: { color: (isBuklodConnectStandalone ? '#4B7040' : '#91A7B0'), fontSize: 14, fontWeight: '900' },
   channelCellTextOn: { color: '#FFFFFF' },
   scopeRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
   scopeChip: {
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#23414E',
-    backgroundColor: '#091722',
+    borderColor: (isBuklodConnectStandalone ? '#CFE5BC' : '#23414E'),
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#091722'),
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  scopeChipOn: { borderColor: '#50D8E2', backgroundColor: '#0A2630' },
-  scopeName: { color: '#D9E5E9', fontSize: 12, fontWeight: '800' },
-  scopeTextOn: { color: '#FFFFFF' },
+  scopeChipOn: { borderColor: (isBuklodConnectStandalone ? '#64AC1D' : '#50D8E2'), backgroundColor: (isBuklodConnectStandalone ? '#ECF8E0' : '#0A2630') },
+  scopeName: { color: (isBuklodConnectStandalone ? '#2D4E23' : '#D9E5E9'), fontSize: 12, fontWeight: '800' },
+  scopeTextOn: { color: (isBuklodConnectStandalone ? '#285E0D' : '#FFFFFF') },
   nearbyCard: {
     marginTop: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#23414E',
-    backgroundColor: '#091722',
+    borderColor: (isBuklodConnectStandalone ? '#CFE5BC' : '#23414E'),
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#091722'),
     padding: 12,
   },
-  nearbyTitle: { color: '#FFFFFF', fontWeight: '900', fontSize: 13 },
-  nearbyPeer: { color: '#9BB0B8', fontSize: 12, marginTop: 6 },
+  nearbyTitle: { color: (isBuklodConnectStandalone ? '#213F17' : '#FFFFFF'), fontWeight: '900', fontSize: 13 },
+  nearbyPeer: { color: (isBuklodConnectStandalone ? '#5B7650' : '#9BB0B8'), fontSize: 12, marginTop: 6 },
   fallbackCard: {
     marginTop: 12,
     borderRadius: 14,
@@ -1162,18 +1165,18 @@ const styles = StyleSheet.create({
   fallbackText: { color: '#F6E7A5', fontSize: 13, fontWeight: '700', lineHeight: 18 },
   fallbackBtn: {
     alignSelf: 'flex-start',
-    backgroundColor: '#55E0E8',
+    backgroundColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'),
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  fallbackBtnText: { color: '#071725', fontWeight: '900' },
+  fallbackBtnText: { color: (isBuklodConnectStandalone ? '#1E3814' : '#071725'), fontWeight: '900' },
   talkCard: {
     marginTop: 16,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#254552',
-    backgroundColor: '#07131D',
+    borderColor: (isBuklodConnectStandalone ? '#D7E9C7' : '#254552'),
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#07131D'),
     padding: 14,
   },
   pttWrap: { alignItems: 'center', marginTop: 4, marginBottom: 8 },
@@ -1181,27 +1184,27 @@ const styles = StyleSheet.create({
     width: 168,
     height: 168,
     borderRadius: 84,
-    backgroundColor: '#0A5C6A',
+    backgroundColor: (isBuklodConnectStandalone ? '#4D9B12' : '#0A5C6A'),
     borderWidth: 10,
-    borderColor: '#133541',
+    borderColor: (isBuklodConnectStandalone ? '#A5D96B' : '#133541'),
     alignItems: 'center',
     justifyContent: 'center',
   },
   pttPressed: { transform: [{ scale: 0.97 }] },
   pttTx: { backgroundColor: '#B83228', borderColor: '#F06B5E' },
-  pttRx: { backgroundColor: '#0B4B58', borderColor: '#55E0E8' },
+  pttRx: { backgroundColor: '#0B4B58', borderColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8') },
   pttBusy: { backgroundColor: '#543338', borderColor: '#8A5158' },
   pttSos: { borderColor: '#FF6B57' },
   pttDisabled: { opacity: 0.45 },
   pttLabel: {
-    color: '#FFFFFF',
+    color: (isBuklodConnectStandalone ? '#1E3814' : '#FFFFFF'),
     fontSize: 16,
     fontWeight: '900',
     marginTop: 12,
     textAlign: 'center',
   },
   pttHint: {
-    color: '#B8C6CC',
+    color: (isBuklodConnectStandalone ? '#5B7650' : '#B8C6CC'),
     fontSize: 12,
     lineHeight: 17,
     marginTop: 4,
@@ -1214,15 +1217,15 @@ const styles = StyleSheet.create({
     minHeight: 40,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#29404B',
-    backgroundColor: '#091722',
+    borderColor: (isBuklodConnectStandalone ? '#D3E8BE' : '#29404B'),
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#091722'),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  talkModeOn: { borderColor: '#55E0E8', backgroundColor: '#0A3440' },
+  talkModeOn: { borderColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'), backgroundColor: (isBuklodConnectStandalone ? '#4E9516' : '#0A3440') },
   talkModePriority: { borderColor: '#F1B953', backgroundColor: '#4C3812' },
   talkModeSos: { borderColor: '#FF6B57', backgroundColor: '#55201B' },
-  talkModeText: { color: '#8FA3AC', fontSize: 11, fontWeight: '900' },
+  talkModeText: { color: (isBuklodConnectStandalone ? '#55754A' : '#8FA3AC'), fontSize: 11, fontWeight: '900' },
   talkModeTextOn: { color: '#FFFFFF' },
   stopBtn: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 14 },
   stopBtnText: { color: '#FF8073', fontWeight: '900' },
@@ -1237,31 +1240,31 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     borderRadius: 18,
-    backgroundColor: '#0B1822',
+    backgroundColor: (isBuklodConnectStandalone ? '#FFFFFF' : '#0B1822'),
     borderWidth: 1,
-    borderColor: '#24505A',
+    borderColor: (isBuklodConnectStandalone ? '#D3E8BE' : '#24505A'),
     padding: 20,
   },
   modalTitle: {
-    color: '#FFFFFF',
+    color: (isBuklodConnectStandalone ? '#1E3814' : '#FFFFFF'),
     fontSize: 20,
     fontWeight: '900',
     marginBottom: 14,
   },
-  modalStep: { color: '#D9E5E9', fontSize: 14, fontWeight: '700', marginBottom: 8 },
+  modalStep: { color: (isBuklodConnectStandalone ? '#2D4E23' : '#D9E5E9'), fontSize: 14, fontWeight: '700', marginBottom: 8 },
   modalNote: {
-    color: '#8CA2AB',
+    color: (isBuklodConnectStandalone ? '#5E7653' : '#8CA2AB'),
     fontSize: 12,
     lineHeight: 17,
     marginTop: 6,
     marginBottom: 16,
   },
   modalBtn: {
-    backgroundColor: '#55E0E8',
+    backgroundColor: (isBuklodConnectStandalone ? '#71BF1D' : '#55E0E8'),
     borderRadius: 12,
     minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalBtnText: { color: '#071725', fontWeight: '900' },
+  modalBtnText: { color: (isBuklodConnectStandalone ? '#1E3814' : '#071725'), fontWeight: '900' },
 });

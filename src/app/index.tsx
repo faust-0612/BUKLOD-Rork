@@ -1,3 +1,4 @@
+import { isBuklodConnectStandalone, shouldRequireBuklodNativeUpdate } from '@/lib/buklodConnectStandalone';
 import {
   useEffect,
   useRef,
@@ -149,7 +150,7 @@ export default function Index() {
 
   if (!session) return <Redirect href="/(auth)/login" />;
   if (config?.maintenance_mode) return <Redirect href="/system/maintenance" />;
-  if (config?.update_required) return <Redirect href="/system/update-required" />;
+  if (shouldRequireBuklodNativeUpdate(config) && !isBuklodConnectStandalone) return <Redirect href="/system/update-required" />;
   if (config?.pilot_access_required && !config?.pilot_access_granted) return <Redirect href="/system/pilot-access" />;
   if (requiresAcceptance) return <Redirect href="/privacy/consent" />;
 
@@ -160,6 +161,8 @@ export default function Index() {
    * Organization/Cluster membership and feature-specific permissions remain
    * enforced only where those features actually require them.
    */
+
+  if (isBuklodConnectStandalone) return <Redirect href="/connect" />;
 
   if (!bootReady) {
     return (
