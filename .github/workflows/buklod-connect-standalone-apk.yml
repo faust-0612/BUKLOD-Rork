@@ -16,6 +16,9 @@ on:
       - 'app.config.js'
       - 'eas.json'
       - 'scripts/connect-native-identity-preflight.cjs'
+      - 'src/utils/setPushConfig.ts'
+      - 'src/utils/setFirebaseListeners.android.ts'
+      - 'tests/buklod-incoming-call-push-20261201.test.cjs'
   workflow_dispatch:
 
 permissions:
@@ -44,6 +47,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node --test tests/buklod-connect-standalone.test.mjs tests/connect-gallery-files-20261129.test.mjs tests/connect-file-retry-navigation-20261130.test.mjs tests/connect-text-outbox-20261201.test.mjs tests/connect-thread-library-20261201.test.mjs tests/connect-inbox-organization-20261201.test.mjs tests/connect-ad-coverage-reconciliation-20261201.test.mjs tests/responsive-interactions-20261201.test.mjs
+          node --test tests/buklod-incoming-call-push-20261201.test.cjs tests/buklod-ptt-call-isolation.test.cjs
           node --check scripts/connect-native-identity-preflight.cjs
           echo 'CONNECT_SOURCE_CONTRACT_OK'
       - name: Install dependencies for native JS and TypeScript validation

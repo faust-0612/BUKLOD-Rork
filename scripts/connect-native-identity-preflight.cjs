@@ -51,6 +51,10 @@ if (missing.length) {
   assert.equal(profile?.android?.buildType, 'apk');
   assert.equal(profile?.env?.BUKLOD_APP_TARGET, 'connect');
   assert.equal(profile?.env?.EXPO_PUBLIC_BUKLOD_APP_TARGET, 'connect');
+  for (const name of ['connect-qa-apk', 'connect-production']) {
+    assert.equal(eas.build?.[name]?.env?.EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME,
+      'firebase-video-production', 'Connect FCM provider must match the pinned BUKLOD Firebase project');
+  }
   profile.env.CONNECT_EAS_PROJECT_ID = projectId;
   profile.env.CONNECT_GOOGLE_SERVICES_FILE = './google-services.connect.json';
   // Public mobile client variables, never Supabase service_role credentials.
