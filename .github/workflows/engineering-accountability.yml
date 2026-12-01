@@ -30,6 +30,10 @@ jobs:
           PR_BASE: ${{ github.base_ref || 'main' }}
         run: |
           case "$PR_HEAD" in
+            dev/main-responsive-interactions-20261201)
+              if [ "$PR_BASE" = "main" ]; then
+                echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/main-responsive-interactions-20261201.json" >> "$GITHUB_ENV"
+              fi;;
             integration/nov16-current-wall-ads-zoom-rc-safe)
               if [ "$PR_BASE" = "main" ]; then
                 echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/nov16-all-recent-wall-character-ads-rc.json" >> "$GITHUB_ENV"
@@ -340,6 +344,9 @@ jobs:
         run: node --test tests/bahay-kasambahay-invite-20261110.test.cjs
       - name: Verify scope contract
         run: node scripts/engineering-accountability-gate.mjs
+      - name: Verify responsive interaction contracts
+        if: github.head_ref == 'dev/main-responsive-interactions-20261201'
+        run: node --test tests/responsive-interactions-20261201.test.mjs
       - name: Verify KL per-scene saved placement and draft isolation
         if: github.head_ref == 'dev/kl-scene-anchor-persistence-20261030'
         run: node --experimental-strip-types --test tests/kl-scene-drafts.test.mjs
