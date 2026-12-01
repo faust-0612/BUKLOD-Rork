@@ -11,7 +11,10 @@ test('owner-scoped cloud metadata and private assets',()=>{
  assert.match(cloud,/data.session\?\.user.id!==uid/);
 });
 test('migration preserves local records and honors cloud tombstones and revisions',()=>{
- assert.match(cloud,/if\(await readRow\(uid,item.id\)\)continue/);
+ assert.match(cloud,/if\(!existing.item\)continue/);
+ assert.match(cloud,/pending.recoveryPending\|\|pending.cloudPath/);
+ assert.match(cloud,/recoveryPending:true/);
+ assert.match(cloud,/rows.some\(r=>r.item\?\.assets.some\(a=>a.recoveryPending\|\|!a.cloudPath\)\)/);
  assert.match(cloud,/\.eq\('revision',row.revision\)/);assert.match(cloud,/upsert:false/);
  assert.match(cloud,/item:null,revision:row.revision\+1/);
  assert.doesNotMatch(cloud,/legacy\.saveSmartDrawerItem\(/);
@@ -79,4 +82,14 @@ test('encrypted recovery repairs exact missing attachment IDs without overwritin
  assert.match(backup,/asset.id&&await recoverSmartDrawerBackupAsset/);
  assert.match(backup,/recoveredAttachments/);
  assert.match(backup,/historicalExists/);
+});
+
+test('cloud import uses stable identities and account-safe list and detail boundaries',()=>{
+ const imp=read('src/app/drawer/import.tsx'),list=read('src/app/drawer/index.tsx'),detail=read('src/app/drawer/item/[id].tsx');
+ assert.match(imp,/id: picked.id,\s*revision: 0/);
+ assert.match(imp,/ownerRef.current!==user.id/);
+ assert.match(list,/activeAccount.current!==owner\|\|requestSeq.current!==request/);
+ assert.match(list,/groupItems\(itemsAccount===user\?\.id\?items:\[\]\)/);
+ assert.match(detail,/item.userId !== user\?\.id/);
+ assert.match(detail,/Original needs recovery/);
 });

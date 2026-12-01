@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as Crypto from 'expo-crypto';
 import { getGenesisNativeFoundation } from '@/features/season2/genesis/genesisNativeFoundation';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -31,6 +32,7 @@ import {
 import { useAuth } from '@/providers/AuthProvider';
 
 type Picked = {
+  id: string;
   uri: string;
   fileName?: string | null;
   mimeType?: string | null;
@@ -40,6 +42,9 @@ type Picked = {
 
 export default function SmartDrawerImport() {
   const { user } = useAuth();
+  const ownerRef=React.useRef(user?.id);
+  ownerRef.current=user?.id;
+  React.useEffect(()=>{setItems([]);setNotice('');},[user?.id]);
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
@@ -49,7 +54,7 @@ export default function SmartDrawerImport() {
   const choose = async () => {
     setNotice('');
 
-    const allowed = await ensureImagePickerLibraryAccess(
+    const allowed = Platform.OS==='web' || await ensureImagePickerLibraryAccess(
       ImagePicker.requestMediaLibraryPermissionsAsync,
     );
 
@@ -60,6 +65,7 @@ export default function SmartDrawerImport() {
       return;
     }
 
+    const owner=user?.id;
     const result =
       await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'] as any,
@@ -68,10 +74,11 @@ export default function SmartDrawerImport() {
         quality: 0.9,
       });
 
-    if (result.canceled) return;
+    if (result.canceled||ownerRef.current!==owner) return;
 
     setItems(
       result.assets.map(asset => ({
+        id: Crypto.randomUUID(),
         uri: asset.uri,
         fileName: asset.fileName,
         mimeType: asset.mimeType,
@@ -81,9 +88,10 @@ export default function SmartDrawerImport() {
     );
   };
 
-  /** Explicit Android SAF/file-provider pick: no OAuth or automatic cloud synchronization. */
+  /** Browser/native file-provider pick. The authenticated cloud stores confirmed imports. */
   const chooseFiles = async () => {
     if (busy || !fileProviderAvailable) return;
+    const owner=user?.id;
     setNotice('');
     try {
       // Lazy import prevents old staging runtimes from loading an unverified native bridge.
@@ -93,11 +101,12 @@ export default function SmartDrawerImport() {
         multiple: true,
         copyToCacheDirectory: true,
       });
-      if (result.canceled) return;
+      if (result.canceled||ownerRef.current!==owner) return;
       const accepted = result.assets.slice(0, 10)
         .filter(file => isSupportedSmartDrawerImport(file.mimeType, file.name))
         .filter(file => !file.size || file.size <= 15 * 1024 * 1024);
       setItems(accepted.map(file => ({
+        id: Crypto.randomUUID(),
         uri: file.uri, fileName: file.name, mimeType: file.mimeType,
       })));
       setNotice(accepted.length
@@ -117,8 +126,10 @@ export default function SmartDrawerImport() {
 
     try {
       for (const picked of items) {
+        if(ownerRef.current!==user.id)throw new Error('Account changed. Import stopped.');
         const asset = await persistSmartDrawerAsset({
           userId: user.id,
+          id: picked.id,
           uri: picked.uri,
           kind: 'IMPORT',
           mimeType: picked.mimeType,
@@ -128,9 +139,12 @@ export default function SmartDrawerImport() {
         });
 
         try {
+          if(ownerRef.current!==user.id)throw new Error('Account changed. Import stopped.');
           await commitSmartDrawerItem(
             user.id,
             {
+              id: picked.id,
+              revision: 0,
               title: picked.fileName?.replace(/\.[^.]+$/, '') || 'Imported File',
               body: '',
               extractedText: '',
@@ -141,6 +155,8 @@ export default function SmartDrawerImport() {
             },
           );
           saved += 1;
+          if(ownerRef.current===user.id)setItems(current=>current.filter(file=>file.id!==picked.id));
+          await deleteSmartDrawerAsset(asset);
         } catch (error) {
           // The original provider file is untouched. Delete only our orphaned copy.
           await deleteSmartDrawerAsset(asset);
@@ -149,11 +165,11 @@ export default function SmartDrawerImport() {
       }
 
       setNotice(
-        `${saved} item${saved === 1 ? '' : 's'} saved. OCR or cloud sync is not required; files remain local.`,
+        `${saved} item${saved === 1 ? '' : 's'} saved to your private online Drawer.`,
       );
 
       setTimeout(() => {
-        router.replace('/drawer' as any);
+        if(ownerRef.current===user.id)router.replace('/drawer' as any);
       }, 900);
     } catch (error) {
       setNotice(

@@ -33,6 +33,7 @@ function safeUserId(userId: string) {
 
 export async function persistSmartDrawerAsset(input: {
   userId: string;
+  id?: string;
   uri: string;
   kind: SmartDrawerAsset['kind'];
   mimeType?: string | null;
@@ -40,7 +41,8 @@ export async function persistSmartDrawerAsset(input: {
   height?: number | null;
   originalName?: string | null;
 }): Promise<SmartDrawerAsset> {
-  const id = Crypto.randomUUID();
+  const id = input.id ?? Crypto.randomUUID();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new Error('Invalid attachment ID.');
   if (input.kind === 'IMPORT' && !isSupportedSmartDrawerImport(input.mimeType, input.originalName ?? input.uri)) {
     throw new Error('Only PDF and supported images may be imported.');
   }
@@ -52,7 +54,7 @@ export async function persistSmartDrawerAsset(input: {
     }
   }
 
-  if (Platform.OS === 'web' || !FileSystem.documentDirectory) {
+  if (Platform.OS === 'web' || !FileSystem.cacheDirectory) {
     return {
       id,
       uri: input.uri,
@@ -66,13 +68,14 @@ export async function persistSmartDrawerAsset(input: {
   }
 
   const root =
-    `${FileSystem.documentDirectory}smart-drawer/${safeUserId(input.userId)}/`;
+    `${FileSystem.cacheDirectory}smart-drawer-upload/${safeUserId(input.userId)}/`;
   await FileSystem.makeDirectoryAsync(root, { intermediates: true });
 
   const extension = extensionFromAsset(input.uri, input.mimeType, input.originalName);
   const destination = `${root}${id}${extension}`;
 
   if (input.uri !== destination) {
+    await FileSystem.deleteAsync(destination,{idempotent:true}).catch(()=>undefined);
     await FileSystem.copyAsync({
       from: input.uri,
       to: destination,

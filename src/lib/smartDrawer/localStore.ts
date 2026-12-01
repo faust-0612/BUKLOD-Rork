@@ -53,8 +53,10 @@ async function bytesFor(a:SmartDrawerAsset):Promise<ArrayBuffer>{
  return response.arrayBuffer();
 }
 async function upload(uid:string,id:string,a:SmartDrawerAsset):Promise<SmartDrawerAsset>{
+ await assertAccount(uid);
  const path=segment(uid)+'/'+segment(id)+'/'+segment(a.id);
- if(a.cloudPath){if(a.cloudPath!==path)throw new Error('Invalid cloud attachment reference.');return {...a,uri:'',cloudPath:path};}
+ if(a.cloudPath){if(a.cloudPath!==path)throw new Error('Invalid cloud attachment reference.');return {...a,uri:'',cloudPath:path,recoveryPending:false};}
+ if(a.recoveryPending&&!a.uri)return {...a,uri:'',cloudPath:null};
  const bytes=await bytesFor(a);if(!bytes.byteLength||bytes.byteLength>MAX_FILE)throw new Error('Drawer attachment must be between 1 byte and 15 MB.');
  const {error}=await storage().upload(path,bytes,{contentType:a.mimeType||'application/octet-stream',upsert:false});
  if(error){
@@ -62,7 +64,7 @@ async function upload(uid:string,id:string,a:SmartDrawerAsset):Promise<SmartDraw
   if(status!=='409'&&!/already exists|duplicate/i.test(error.message))fail(error);
   const check=await storage().createSignedUrl(path,60);if(check.error||!check.data?.signedUrl)fail(error);
  }
- return {...a,uri:'',cloudPath:path};
+ return {...a,uri:'',cloudPath:path,recoveryPending:false};
 }
 async function payload(uid:string,item:SmartDrawerItem):Promise<SmartDrawerItem>{
  const assets:SmartDrawerAsset[]=[];for(const a of item.assets)assets.push(await upload(uid,item.id,a));
@@ -73,10 +75,10 @@ async function hydrate(item:SmartDrawerItem):Promise<SmartDrawerItem>{
  try{const raw=await AsyncStorage.getItem(reminderKey(item.userId,item.id));const parsed=JSON.parse(raw??'[]');if(Array.isArray(parsed))reminderIds=parsed.filter(x=>typeof x==='string');}catch{}
  const assets:SmartDrawerAsset[]=[];
  for(const a of item.assets){
-  if(!a.cloudPath||a.cloudPath!==item.userId+'/'+item.id+'/'+a.id)throw new Error('Invalid Drawer attachment reference.');
+  if(a.recoveryPending&&!a.cloudPath){assets.push({...a,uri:''});continue;}
+  if(!a.cloudPath||a.cloudPath!==item.userId+'/'+item.id+'/'+a.id){assets.push({...a,uri:''});continue;}
   const {data,error}=await storage().createSignedUrl(a.cloudPath,900);
-  if(error||!data?.signedUrl)fail(error);
-  assets.push({...a,uri:data.signedUrl});
+  assets.push({...a,uri:error?'':data?.signedUrl??''});
  }
  return {...item,assets,reminderIds};
 }
@@ -94,8 +96,35 @@ async function migrate(uid:string){
      const page=await legacy.querySmartDrawerItems(uid,{view,limit:100,offset});
      for(const item of page){
       try{
-       if(await readRow(uid,item.id))continue; // includes deletion tombstones
-       const data=await payload(uid,item);
+       await assertAccount(uid);
+       const existing=await readRow(uid,item.id);
+       if(existing){
+        // Tombstones and intentionally removed attachments are never resurrected.
+        if(!existing.item)continue;
+        const assets=[...existing.item.assets];let changed=false;
+        for(let j=0;j<assets.length;j++){
+         const pending=assets[j];if(!pending.recoveryPending||pending.cloudPath)continue;
+         const original=item.assets.find(a=>a.id===pending.id);
+         if(!original){failed++;continue;}
+         try{assets[j]=await upload(uid,item.id,original);changed=true;}catch{failed++;}
+        }
+        if(changed){
+         const revision=existing.revision+1,updated_at=new Date().toISOString();
+         const next={...existing.item,assets,revision,updatedAt:updated_at,reminderIds:[]};
+         const {data,error}=await supabase.from(TABLE).update({item:next,revision,updated_at}).eq('user_id',uid).eq('id',item.id).eq('revision',existing.revision).select('id').maybeSingle();
+         if(error||!data)failed++;
+        }
+        continue;
+       }
+       // Even if a browser has lost its old blob, preserve the note metadata.
+       // Never upload a stale local URI or pretend the missing file was saved.
+       const assets:SmartDrawerAsset[]=[];
+       for(const asset of item.assets){
+        try{assets.push(await upload(uid,item.id,asset));}
+        catch{failed++;assets.push({...asset,uri:'',cloudPath:null,recoveryPending:true});}
+       }
+       const data={...item,assets,reminderIds:[],syncState:'SYNCED'};
+       await assertAccount(uid);
        const {error}=await supabase.from(TABLE).insert({user_id:uid,id:item.id,revision:1,item:data});
        if(error&&error.code!=='23505')throw error;
        if(item.reminderIds.length)await AsyncStorage.setItem(reminderKey(uid,item.id),JSON.stringify(item.reminderIds));
@@ -105,7 +134,7 @@ async function migrate(uid:string){
     }
    }
   }catch{failed++;}
-  if(failed)migrationWarnings.set(uid,'Some older local items could not be uploaded. Keep your original browser/device data and retry or restore a backup.');
+  if(failed)migrationWarnings.set(uid,'Some older notes or attachments still need recovery. Keep your original browser/device data; open Drawer there again or restore an encrypted backup.');
   else migrationWarnings.delete(uid);
  })();
  migrationJobs.set(uid,job);await job;
@@ -124,6 +153,7 @@ export async function saveSmartDrawerItem(uid:string,draft:SmartDrawerDraft):Pro
  const item:SmartDrawerItem={id,userId:uid,type:'QUICK_NOTE',title:'Untitled',body:'',extractedText:'',location:'',dueAt:null,eventAt:null,status:'ACTIVE',keepOnTop:false,reminderMuted:false,reminderIds:[],listItems:[],assets:[],createdAt:now,deletedAt:null,...previous,...draft,updatedAt:now,revision,syncState:'SYNCED'};
  item.id=id;item.userId=uid;item.createdAt=previous?.createdAt??draft.createdAt??now;
  const data=await payload(uid,item);
+ await assertAccount(uid);
  const values={user_id:uid,id,revision,updated_at:now,item:data};
  const result=row?await supabase.from(TABLE).update(values).eq('user_id',uid).eq('id',id).eq('revision',row.revision).select('user_id,id,revision,updated_at,item').maybeSingle():await supabase.from(TABLE).insert(values).select('user_id,id,revision,updated_at,item').single();
  if(result.error)fail(result.error);if(!result.data)throw new Error('This note changed on another device. Reopen before saving.');
@@ -145,6 +175,7 @@ export async function getSmartDrawerBackupSnapshot(uid:string):Promise<SmartDraw
  if(getSmartDrawerMigrationWarning(uid))throw new Error('Older local files are not fully recovered. Keep this device and retry before exporting a complete backup.');
  const rows=await readAll(uid);
  await assertAccount(uid);
+ if(rows.some(r=>r.item?.assets.some(a=>a.recoveryPending||!a.cloudPath)))throw new Error('Some cloud attachments still require recovery. A complete backup cannot be created yet.');
  return rows.map(fromRow).filter((x):x is SmartDrawerItem=>x!==null);
 }
 export const assertSmartDrawerBackupAccount = assertAccount;
