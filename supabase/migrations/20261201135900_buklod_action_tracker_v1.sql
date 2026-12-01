@@ -181,7 +181,7 @@ grant execute on function public.buklod_action_dashboard_v1(uuid,integer,text),p
 
 -- All personal tasks: no selected-workspace dependency and no inherited admin grants.
 create function public.buklod_action_my_tasks_v1(p_offset integer default 0,p_status text default 'open')
-returns jsonb language plpgsql stable security definer set search_path='' as $
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare v_actor uuid:=auth.uid(); v_result jsonb;
 begin
  if v_actor is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -199,13 +199,13 @@ begin
  select jsonb_build_object('admin',false,'total',(select count(*) from filtered),
  'tasks',coalesce((select jsonb_agg(to_jsonb(q) order by q.due_date,q.id) from page q),'[]'::jsonb),'scopes','[]'::jsonb) into v_result;
  return v_result;
-end $;
+end $$;
 
 -- Only metadata/aggregate counts across descendant workspaces. Do not leak
 -- report contents, member remarks, facial data or attachment paths.
 -- The report entitlement gate is retained; unavailable data is never zero.
 create function public.buklod_action_report_overview_v1(p_scope uuid,p_from date,p_to date)
-returns jsonb language plpgsql stable security definer set search_path='' as $
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare s record; v_rows jsonb:='[]'::jsonb; v_faith jsonb; v_report jsonb; v_att jsonb;
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
@@ -251,11 +251,11 @@ begin
   v_rows:=v_rows||jsonb_build_array(jsonb_build_object('scope_id',s.id,'scope_name',s.name,'scope_type',s.scope_type,'faith',v_faith,'report',v_report,'attendance',v_att));
  end loop;
  return v_rows;
-end $;
+end $$;
 
 -- Scope-authorized editing of reminder preference, with audit and optimistic locking.
 create function public.buklod_action_reminder_setting_v1(p_task uuid,p_version integer,p_enabled boolean)
-returns void language plpgsql security definer set search_path='' as $
+returns void language plpgsql security definer set search_path='' as $$
 declare t private.buklod_action_tasks_v1%rowtype;
 begin
  select * into t from private.buklod_action_tasks_v1 where id=p_task for update;
@@ -266,7 +266,7 @@ begin
  update private.buklod_action_tasks_v1 set reminder_enabled=p_enabled,version=version+1,updated_at=now() where id=t.id;
  insert into private.buklod_action_events_v1(task_id,actor_id,action,note,task_version)
  values(t.id,auth.uid(),case when p_enabled then 'reminders_enabled' else 'reminders_disabled' end,'',t.version+1);
-end $;
+end $$;
 
 -- One private notification per recipient per Manila day, including manual send.
 -- This dispatch does not classify faith, attendance or report tasks without
@@ -278,7 +278,7 @@ create table private.buklod_action_reminder_dispatch_v1(
 alter table private.buklod_action_reminder_dispatch_v1 enable row level security;
 revoke all on private.buklod_action_reminder_dispatch_v1 from public,anon,authenticated;
 create function private.buklod_action_send_recipient_v1(p_user uuid,p_day date,p_scope uuid default null)
-returns boolean language plpgsql security definer set search_path='' as $
+returns boolean language plpgsql security definer set search_path='' as $$
 declare v_receipt uuid; v_count integer; v_inserted integer;
 begin
  -- Lock qualifying task rows before rechecking; a concurrent completion waits
@@ -298,9 +298,9 @@ begin
  v_receipt:=public.buklod_queue_notification_once_v1(p_user,'BUKLOD · Pending action','May nakabinbing action. Buksan ang Mga Dapat Kong Tapusin. Maaari kang mag-submit o humingi ng tulong.','follow_up_action_tracker',jsonb_build_object('scope_id',null),'action-tracker:'||p_day::text);
  update private.buklod_action_reminder_dispatch_v1 set notification_id=v_receipt where recipient_id=p_user and local_day=p_day;
  return v_receipt is not null;
-end $;
+end $$;
 create function public.buklod_action_send_overdue_v1(p_scope uuid)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare v_day date:=(now() at time zone 'Asia/Manila')::date; r record; v_sent integer:=0;
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
@@ -310,12 +310,12 @@ begin
   order by t.assignee_id limit 200
  loop if private.buklod_action_send_recipient_v1(r.assignee_id,v_day,p_scope) then v_sent:=v_sent+1; end if; end loop;
  return jsonb_build_object('queued',v_sent,'batch_limit',200);
-end $;
+end $$;
 -- Private bounded scheduled worker. Register cron only after isolated DB QA,
 -- verified notification navigation and authorized release; never auto-activate
 -- this worker merely by applying the schema in the shared production project.
 create function private.buklod_action_dispatch_daily_v1()
-returns integer language plpgsql security definer set search_path='' as $
+returns integer language plpgsql security definer set search_path='' as $$
 declare v_day date:=(now() at time zone 'Asia/Manila')::date; r record; v_sent integer:=0;
 begin
  for r in select distinct t.assignee_id from private.buklod_action_tasks_v1 t
@@ -325,7 +325,7 @@ begin
   order by t.assignee_id limit 200
  loop if private.buklod_action_send_recipient_v1(r.assignee_id,v_day,null) then v_sent:=v_sent+1; end if; end loop;
  return v_sent;
-end $;
+end $$;
 revoke all on function private.buklod_action_send_recipient_v1(uuid,date,uuid),private.buklod_action_dispatch_daily_v1() from public,anon,authenticated;
 revoke all on function public.buklod_action_my_tasks_v1(integer,text),public.buklod_action_report_overview_v1(uuid,date,date),public.buklod_action_reminder_setting_v1(uuid,integer,boolean),public.buklod_action_send_overdue_v1(uuid) from public,anon;
 grant execute on function public.buklod_action_my_tasks_v1(integer,text),public.buklod_action_report_overview_v1(uuid,date,date),public.buklod_action_reminder_setting_v1(uuid,integer,boolean),public.buklod_action_send_overdue_v1(uuid) to authenticated;
@@ -335,7 +335,7 @@ grant execute on function public.buklod_action_my_tasks_v1(integer,text),public.
 create table private.buklod_action_sources_v1(
  id uuid primary key default gen_random_uuid(),scope_id uuid not null references public.buklod_scopes(id),
  source_kind text not null check(source_kind in ('meeting','instruction')), filename text not null check(length(filename) between 1 and 180),
- source_hash text not null check(source_hash ~ '^[0-9a-f]{64}),source_text text not null check(length(source_text) between 1 and 30000),
+ source_hash text not null check(source_hash ~ '^[0-9a-f]{64}$'),source_text text not null check(length(source_text) between 1 and 30000),
  proposals jsonb not null check(jsonb_typeof(proposals)='array' and jsonb_array_length(proposals) between 0 and 25),
  resolved_keys integer[] not null default '{}',created_by uuid not null,created_at timestamptz not null default now(),
  approved_by uuid,approved_at timestamptz,unique(scope_id,source_hash)
@@ -352,7 +352,7 @@ alter table private.buklod_action_source_links_v1 enable row level security;
 alter table private.buklod_action_ai_quota_v1 enable row level security;
 revoke all on private.buklod_action_sources_v1,private.buklod_action_source_links_v1,private.buklod_action_ai_quota_v1 from public,anon,authenticated;
 create function public.buklod_action_intake_reserve_v1(p_scope uuid)
-returns boolean language plpgsql security definer set search_path='' as $
+returns boolean language plpgsql security definer set search_path='' as $$
 declare v_count integer;
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
@@ -360,9 +360,9 @@ begin
  on conflict(actor_id,local_day) do update set requests=private.buklod_action_ai_quota_v1.requests+1 where private.buklod_action_ai_quota_v1.requests<10;
  get diagnostics v_count=row_count;
  return v_count=1;
-end $;
+end $$;
 create function public.buklod_action_save_draft_v1(p_scope uuid,p_kind text,p_filename text,p_hash text,p_text text,p_proposals jsonb)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare d private.buklod_action_sources_v1%rowtype;
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
@@ -370,10 +370,10 @@ begin
  values(p_scope,p_kind,p_filename,p_hash,p_text,p_proposals,auth.uid()) on conflict(scope_id,source_hash) do nothing;
  select * into d from private.buklod_action_sources_v1 where scope_id=p_scope and source_hash=p_hash;
  return jsonb_build_object('id',d.id,'filename',d.filename,'source_text',d.source_text,'proposals',d.proposals,'resolved_keys',d.resolved_keys,'approved_at',d.approved_at);
-end $;
+end $$;
 -- Match exact active names only. Ambiguous matches stay in the review queue.
 create function public.buklod_action_find_matches_v1(p_scope uuid,p_name text,p_title text)
-returns jsonb language plpgsql stable security definer set search_path='' as $
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
  if length(btrim(coalesce(p_name,''))) not between 1 and 160 then return '[]'::jsonb; end if;
@@ -385,9 +385,9 @@ begin
  join public.profiles p on p.id=m.user_id where lower(btrim(p.full_name))=lower(btrim(p_name))
  order by sc.name,p.full_name,m.user_id limit 25
  ) x),'[]'::jsonb);
-end $;
+end $$;
 create function public.buklod_action_approve_source_v1(p_source uuid,p_reviewed_text text,p_items jsonb)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare d private.buklod_action_sources_v1%rowtype; t private.buklod_action_tasks_v1%rowtype; i jsonb; n integer; v_scope uuid; v_user uuid; v_task uuid; v_existing uuid; v_locator text; v_title text; v_deliverable text; v_due date; v_count integer:=0;
 begin
  select * into d from private.buklod_action_sources_v1 where id=p_source for update;
@@ -420,9 +420,9 @@ begin
  end loop;
  update private.buklod_action_sources_v1 set source_text=p_reviewed_text,resolved_keys=d.resolved_keys,approved_at=coalesce(approved_at,now()),approved_by=coalesce(approved_by,auth.uid()) where id=d.id;
  return jsonb_build_object('approved',v_count,'resolved_keys',d.resolved_keys,'remaining',jsonb_array_length(d.proposals)-cardinality(d.resolved_keys));
-end $;
+end $$;
 create function public.buklod_action_recall_v1(p_scope uuid,p_limit integer default 3)
-returns jsonb language plpgsql stable security definer set search_path='' as $
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
  if p_limit is null or p_limit not between 1 and 20 then raise exception 'Invalid meeting limit'; end if;
@@ -431,18 +431,19 @@ begin
  'tasks',coalesce((select jsonb_agg(jsonb_build_object('task_id',t.id,'title',t.title,'deliverable',t.deliverable,'status',t.status,'due_date',t.due_date,'assignee_name',coalesce(p.full_name,'Member'),'locator',l.locator,'updated_at',t.updated_at) order by t.due_date,t.id)
  from private.buklod_action_source_links_v1 l join private.buklod_action_tasks_v1 t on t.id=l.task_id left join public.profiles p on p.id=t.assignee_id where l.source_id=d.id and private.buklod_action_admin_v1(t.scope_id)),'[]'::jsonb)) order by d.approved_at desc,d.id)
  from (select x.* from private.buklod_action_sources_v1 x join private.buklod_action_descendants_v1(p_scope) ds on ds.id=x.scope_id where x.approved_at is not null and x.source_kind='meeting' order by x.approved_at desc,x.id limit p_limit) d join public.buklod_scopes s on s.id=d.scope_id),'[]'::jsonb);
-end $;
+end $$;
 revoke all on function public.buklod_action_intake_reserve_v1(uuid),public.buklod_action_save_draft_v1(uuid,text,text,text,text,jsonb),public.buklod_action_find_matches_v1(uuid,text,text),public.buklod_action_approve_source_v1(uuid,text,jsonb),public.buklod_action_recall_v1(uuid,integer) from public,anon;
 grant execute on function public.buklod_action_intake_reserve_v1(uuid),public.buklod_action_save_draft_v1(uuid,text,text,text,text,jsonb),public.buklod_action_find_matches_v1(uuid,text,text),public.buklod_action_approve_source_v1(uuid,text,jsonb),public.buklod_action_recall_v1(uuid,integer) to authenticated;
 
 -- Exact source proof adapters. Never infer spiritual compliance or absence
 -- from free text, a missing record, or an AI conclusion.
 create function private.buklod_action_evidence_state_v1(t private.buklod_action_tasks_v1)
-returns text language plpgsql stable security definer set search_path='' as $
+returns text language plpgsql stable security definer set search_path='' as $$
 declare v_ref uuid; v_status text; v_count integer; v_conflict boolean; v_verified boolean;
 begin
+ if not private.buklod_action_member_v1(t.scope_id,t.assignee_id) then return 'unknown'; end if;
  if t.source_kind not in ('faith','attendance','cluster_report') then return 'manual'; end if;
- if t.source_ref !~ '^(faith-reading|faith-devotion|attendance-event|report-assignment):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12} then return 'unknown'; end if;
+ if t.source_ref !~ '^(faith-reading|faith-devotion|attendance-event|report-assignment):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then return 'unknown'; end if;
  v_ref:=split_part(t.source_ref,':',2)::uuid;
  if t.source_kind='faith' and t.source_ref like 'faith-reading:%' then
   if not exists(select 1 from public.daily_bible_assignments a where a.id=v_ref and a.is_published=true) then return 'unknown'; end if;
@@ -470,13 +471,13 @@ begin
   return case when v_status in ('APPROVED','AUTO_APPROVED') then 'verified' when v_status in ('SUBMITTED','UNDER_REVIEW','PENDING_REVIEW') then 'checking' when v_status in ('NEEDS_REVISION','REJECTED') then 'revision' else 'missing' end;
  end if;
  return 'unknown';
-end $;
+end $$;
 revoke all on function private.buklod_action_evidence_state_v1(private.buklod_action_tasks_v1) from public,anon,authenticated;
 
 -- Actor-bound reconciliation: exact proof only; do not award points or modify
 -- canonical Faith/Attendance/Report records. Keep unresolved conflicts visible.
 create function public.buklod_action_reconcile_v1(p_scope uuid default null)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare t private.buklod_action_tasks_v1%rowtype; v_actor uuid:=auth.uid(); v_admin boolean:=false; v_proof text; v_next text; v_completed integer:=0; v_review integer:=0; v_unknown integer:=0;
 begin
  if v_actor is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -500,14 +501,14 @@ begin
   end if;
  end loop;
  return jsonb_build_object('verified_completed',v_completed,'for_review',v_review,'unknown_or_conflict',v_unknown,'batch_limit',200);
-end $;
+end $$;
 revoke all on function public.buklod_action_reconcile_v1(uuid) from public,anon;
 grant execute on function public.buklod_action_reconcile_v1(uuid) to authenticated;
 
 -- Daily published assignment suggestions for explicit active membership;
 -- each current canonical record is rechecked when an admin approves the batch.
 create function public.buklod_action_faith_suggestions_v1(p_scope uuid)
-returns jsonb language plpgsql stable security definer set search_path='' as $
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare v_day date:=(now() at time zone 'Asia/Manila')::date; v_reading uuid; v_devotion uuid; v_result jsonb;
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
@@ -520,21 +521,21 @@ begin
  select r.*,v_reading assignment_id,'reading' metric,'faith-reading:'||v_reading::text source_ref from roster r where v_reading is not null and not exists(select 1 from public.daily_bible_submissions x where x.user_id=r.user_id and x.assignment_id=v_reading)
  union all
  select r.*,v_devotion,'devotion','faith-devotion:'||v_devotion::text from roster r where v_devotion is not null and not exists(select 1 from public.devotional_reward_submissions x where x.user_id=r.user_id and x.devotional_id=v_devotion) and not exists(select 1 from public.devotional_completions c where c.user_id=r.user_id and c.devotional_id=v_devotion)
- ), deduped as (select distinct on (user_id,metric) * from candidates order by user_id,metric,scope_id),
+ ), deduped as (select c.*,count(*) over(partition by user_id,metric) as scope_matches from candidates c),
  eligible as (select d.* from deduped d where not exists(select 1 from private.buklod_action_tasks_v1 t where t.assignee_id=d.user_id and t.source_kind='faith' and t.source_ref=d.source_ref))
  select jsonb_build_object('date',v_day,'reading_published',v_reading is not null,'devotion_published',v_devotion is not null,'total',(select count(*) from eligible),
  'items',coalesce((select jsonb_agg(to_jsonb(x)) from (select * from eligible order by scope_name,member_name,metric limit 100)x),'[]'::jsonb)) into v_result;
  return v_result;
-end $;
+end $$;
 create function public.buklod_action_approve_faith_v1(p_scope uuid,p_items jsonb)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare v_day date:=(now() at time zone 'Asia/Manila')::date; r jsonb; v_scope uuid; v_user uuid; v_source text; v_title text; v_result jsonb; t private.buklod_action_tasks_v1%rowtype; v_created integer:=0; v_skipped integer:=0;
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100 then raise exception 'Select 1–100 reviewed suggestions'; end if;
  for r in select value from jsonb_array_elements(p_items) loop
   v_scope:=(r->>'scope_id')::uuid;v_user:=(r->>'user_id')::uuid;v_source:=r->>'source_ref';
-  if not exists(select 1 from private.buklod_action_descendants_v1(p_scope)d where d.id=v_scope) or not private.buklod_action_member_v1(v_scope,v_user) then raise exception 'Assignment outside active workspace' using errcode='42501'; end if;
+  if not exists(select 1 from private.buklod_action_descendants_v1(p_scope)d where d.id=v_scope) or not private.buklod_action_member_v1(v_scope,v_user) or not exists(select 1 from public.profiles p where p.id=v_user and p.is_active=true) then raise exception 'Assignment outside active workspace' using errcode='42501'; end if;
   -- Ensure the supplied ID is today's canonical published assignment, not an
   -- arbitrary historical ID or another activity invented by a client.
   if v_source like 'faith-reading:%' then
@@ -551,7 +552,7 @@ begin
   v_created:=v_created+coalesce((v_result->>'created')::int,0);
  end loop;
  return jsonb_build_object('created',v_created,'skipped_due_to_latest_status',v_skipped);
-end $;
+end $$;
 revoke all on function public.buklod_action_faith_suggestions_v1(uuid),public.buklod_action_approve_faith_v1(uuid,jsonb) from public,anon;
 grant execute on function public.buklod_action_faith_suggestions_v1(uuid),public.buklod_action_approve_faith_v1(uuid,jsonb) to authenticated;
 commit;
