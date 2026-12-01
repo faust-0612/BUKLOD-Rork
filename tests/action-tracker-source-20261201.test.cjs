@@ -42,3 +42,13 @@ test('canonical Faith eligibility respects existing scope access and report enti
  assert.match(ui,/faithTicket.current/);
  assert.doesNotMatch(ui,/Alert\.alert/);
 });
+
+test('Faith reminders are recipient-eligible, exact missing only, and honor personal pause or mute',()=>{
+ assert.match(sql,/private\.buklod_action_member_faith_eligible_v1/);
+ assert.match(sql,/u\.user_id=p_user and u\.show_faith_content=true/);
+ assert.match(sql,/t\.reminder_muted or \(t\.reminder_pause_until is not null and t\.reminder_pause_until>=p_day\)/);
+ assert.match(sql,/private\.buklod_action_evidence_state_v1\(t\)='missing'/);
+ assert.match(sql,/buklod_action_personal_reminder_v1/);
+ assert.match(sql,/t\.assignee_id<>auth.uid\(\)/);
+ assert.match(ui,/Pause reminders for 7 days/);
+});

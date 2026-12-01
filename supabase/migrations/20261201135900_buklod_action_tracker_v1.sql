@@ -13,6 +13,8 @@ create table private.buklod_action_tasks_v1 (
  due_date date not null,
  status text not null default 'open' check (status in ('open','acknowledged','blocked','review','revision','completed','closed')),
  reminder_enabled boolean not null default false,
+ reminder_muted boolean not null default false,
+ reminder_pause_until date,
  version integer not null default 1,
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now(),
@@ -261,7 +263,10 @@ begin
  select * into t from private.buklod_action_tasks_v1 where id=p_task for update;
  if not found or not private.buklod_action_admin_v1(t.scope_id) then raise exception 'Task unavailable' using errcode='42501'; end if;
  if p_version is distinct from t.version then raise exception 'Task changed; reload before retrying' using errcode='40001'; end if;
- if p_enabled is null or t.source_kind not in ('instruction','meeting') or t.status in ('completed','closed') then raise exception 'Automatic reminders are only available for manual tasks with no external compliance dependency'; end if;
+ if p_enabled is null or t.status in ('completed','closed') then raise exception 'Task reminder is not available'; end if;
+ if p_enabled and not (t.source_kind in ('instruction','meeting') or (t.source_kind='faith' and private.buklod_action_evidence_state_v1(t)='missing')) then
+  raise exception 'Automatic reminders require a manual task or exact published missing Faith evidence';
+ end if;
  if t.reminder_enabled=p_enabled then return; end if;
  update private.buklod_action_tasks_v1 set reminder_enabled=p_enabled,version=version+1,updated_at=now() where id=t.id;
  insert into private.buklod_action_events_v1(task_id,actor_id,action,note,task_version)
@@ -269,8 +274,8 @@ begin
 end $$;
 
 -- One private notification per recipient per Manila day, including manual send.
--- This dispatch does not classify faith, attendance or report tasks without
--- canonical evidence adapters. Review/blocked/completed tasks are excluded.
+-- Exact published missing Faith evidence is checked again at dispatch time.
+-- Review/blocked/completed tasks, muted recipients and unknown attendance/report evidence are excluded.
 create table private.buklod_action_reminder_dispatch_v1(
  recipient_id uuid not null, local_day date not null, notification_id uuid,
  created_at timestamptz not null default now(), primary key(recipient_id,local_day)
@@ -285,9 +290,7 @@ begin
  -- until this transaction is ordered, and cannot be misclassified after commit.
  select count(*) into v_count from (
   select t.id from private.buklod_action_tasks_v1 t
-  where t.assignee_id=p_user and t.source_kind in ('instruction','meeting')
-   and t.status in ('open','acknowledged','revision') and t.due_date<p_day
-   and private.buklod_action_member_v1(t.scope_id,p_user)
+  where t.assignee_id=p_user and private.buklod_action_reminder_candidate_v1(t,p_day)
    and ((p_scope is null and t.reminder_enabled) or (p_scope is not null and exists(select 1 from private.buklod_action_descendants_v1(p_scope) d where d.id=t.scope_id)))
   order by t.id for update
  ) locked;
@@ -308,8 +311,7 @@ declare v_day date:=(now() at time zone 'Asia/Manila')::date; r record; v_sent i
 begin
  if not private.buklod_action_admin_v1(p_scope) then raise exception 'Action Tracker admin access required' using errcode='42501'; end if;
  for r in select distinct t.assignee_id from private.buklod_action_tasks_v1 t join private.buklod_action_descendants_v1(p_scope) d on d.id=t.scope_id
-  where t.source_kind in ('instruction','meeting') and t.status in ('open','acknowledged','revision') and t.due_date<v_day
-   and private.buklod_action_member_v1(t.scope_id,t.assignee_id)
+  where private.buklod_action_reminder_candidate_v1(t,v_day)
    and not exists(select 1 from private.buklod_action_reminder_dispatch_v1 x where x.recipient_id=t.assignee_id and x.local_day=v_day)
   order by t.assignee_id limit 201
  loop
@@ -334,8 +336,7 @@ returns integer language plpgsql security definer set search_path='' as $$
 declare v_day date:=(now() at time zone 'Asia/Manila')::date; r record; v_sent integer:=0;
 begin
  for r in select distinct t.assignee_id from private.buklod_action_tasks_v1 t
-  where t.reminder_enabled and t.source_kind in ('instruction','meeting') and t.status in ('open','acknowledged','revision') and t.due_date<v_day
-   and private.buklod_action_member_v1(t.scope_id,t.assignee_id)
+  where t.reminder_enabled and private.buklod_action_reminder_candidate_v1(t,v_day)
    and not exists(select 1 from private.buklod_action_reminder_dispatch_v1 x where x.recipient_id=t.assignee_id and x.local_day=v_day)
   order by t.assignee_id limit 200
  loop
@@ -456,6 +457,19 @@ begin
 end $$;
 revoke all on function public.buklod_action_intake_reserve_v1(uuid),public.buklod_action_save_draft_v1(uuid,text,text,text,text,jsonb),public.buklod_action_find_matches_v1(uuid,text,text),public.buklod_action_approve_source_v1(uuid,text,jsonb),public.buklod_action_recall_v1(uuid,integer) from public,anon;
 grant execute on function public.buklod_action_intake_reserve_v1(uuid),public.buklod_action_save_draft_v1(uuid,text,text,text,text,jsonb),public.buklod_action_find_matches_v1(uuid,text,text),public.buklod_action_approve_source_v1(uuid,text,jsonb),public.buklod_action_recall_v1(uuid,integer) to authenticated;
+-- Recipient eligibility must not depend on a scheduler's absent auth.uid().
+-- An administrator's visibility of Faith cards never obligates another member.
+create function private.buklod_action_member_faith_eligible_v1(p_scope uuid,p_user uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select private.buklod_action_member_v1(p_scope,p_user)
+ and exists(select 1 from public.profiles p where p.id=p_user and p.is_active=true)
+ and exists(select 1 from public.buklod_scopes s where s.id=p_scope and (
+  (s.scope_type='ORGANIZATION' and lower(coalesce(s.metadata->>'faith_content_mandatory','false')) in ('true','1','yes','on'))
+  or exists(select 1 from public.buklod_user_preferences u where u.user_id=p_user and u.show_faith_content=true)
+ ))
+$$;
+revoke all on function private.buklod_action_member_faith_eligible_v1(uuid,uuid) from public,anon,authenticated;
+
 -- Exact source proof adapters. Never infer spiritual compliance or absence
 -- from free text, a missing record, or an AI conclusion.
 create function private.buklod_action_evidence_state_v1(t private.buklod_action_tasks_v1)
@@ -464,7 +478,7 @@ declare v_ref uuid; v_status text; v_count integer; v_conflict boolean; v_verifi
 begin
  if not private.buklod_action_member_v1(t.scope_id,t.assignee_id) then return 'unknown'; end if;
  if t.source_kind not in ('faith','attendance','cluster_report') then return 'manual'; end if;
- if t.source_kind='faith' and not coalesce(public.buklod_should_show_faith_content(t.scope_id),false) then return 'unknown'; end if;
+ if t.source_kind='faith' and not private.buklod_action_member_faith_eligible_v1(t.scope_id,t.assignee_id) then return 'unknown'; end if;
  if t.source_ref !~ '^(faith-reading|faith-devotion|attendance-event|report-assignment):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then return 'unknown'; end if;
  v_ref:=split_part(t.source_ref,':',2)::uuid;
  if t.source_kind='faith' and t.source_ref like 'faith-reading:%' then
@@ -496,6 +510,37 @@ begin
  return 'unknown';
 end $$;
 revoke all on function private.buklod_action_evidence_state_v1(private.buklod_action_tasks_v1) from public,anon,authenticated;
+
+create function private.buklod_action_reminder_candidate_v1(t private.buklod_action_tasks_v1,p_day date)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+begin
+ if t.reminder_muted or (t.reminder_pause_until is not null and t.reminder_pause_until>=p_day)
+  or t.status not in ('open','acknowledged','revision') or t.due_date>=p_day
+  or not private.buklod_action_member_v1(t.scope_id,t.assignee_id) then return false; end if;
+ if t.source_kind in ('instruction','meeting') then return true; end if;
+ if t.source_kind='faith' then return private.buklod_action_evidence_state_v1(t)='missing'; end if;
+ return false;
+exception when others then return false; -- missing evidence is not evidence of noncompliance
+end $$;
+revoke all on function private.buklod_action_reminder_candidate_v1(private.buklod_action_tasks_v1,date) from public,anon,authenticated;
+
+-- Member-owned pause and mute; the admin's enabled flag never overrides these.
+create function public.buklod_action_personal_reminder_v1(p_task uuid,p_version integer,p_mode text)
+returns void language plpgsql security definer set search_path='' as $$
+declare t private.buklod_action_tasks_v1%rowtype; v_mute boolean; v_pause date;
+begin
+ select * into t from private.buklod_action_tasks_v1 where id=p_task for update;
+ if not found or auth.uid() is null or t.assignee_id<>auth.uid() or not private.buklod_action_member_v1(t.scope_id,auth.uid()) then raise exception 'Task unavailable' using errcode='42501'; end if;
+ if p_version is distinct from t.version then raise exception 'Task changed; reload before retrying' using errcode='40001'; end if;
+ if p_mode is null or p_mode not in ('mute','resume','pause_7_days') or t.status in ('completed','closed') then raise exception 'Reminder setting unavailable'; end if;
+ v_mute:=p_mode='mute';v_pause:=case when p_mode='pause_7_days' then (now() at time zone 'Asia/Manila')::date+7 else null end;
+ if t.reminder_muted=v_mute and t.reminder_pause_until is not distinct from v_pause then return; end if;
+ update private.buklod_action_tasks_v1 set reminder_muted=v_mute,reminder_pause_until=v_pause,version=version+1,updated_at=now() where id=t.id;
+ insert into private.buklod_action_events_v1(task_id,actor_id,action,note,task_version) values(t.id,auth.uid(),'personal_reminder_'||p_mode,coalesce(v_pause::text,''),t.version+1);
+end $$;
+revoke all on function public.buklod_action_personal_reminder_v1(uuid,integer,text) from public,anon;
+grant execute on function public.buklod_action_personal_reminder_v1(uuid,integer,text) to authenticated;
+
 
 -- Actor-bound reconciliation: exact proof only; do not award points or modify
 -- canonical Faith/Attendance/Report records. Keep unresolved conflicts visible.
@@ -547,6 +592,7 @@ begin
  from private.buklod_action_descendants_v1(p_scope)d join public.buklod_scopes s on s.id=d.id join public.buklod_scope_memberships m on m.scope_id=s.id and m.membership_status='ACTIVE' join public.profiles p on p.id=m.user_id and p.is_active=true
  where coalesce(public.buklod_should_show_faith_content(s.id),false)
  and public.buklod_scope_can_access_v1(s.id)
+ and private.buklod_action_member_faith_eligible_v1(s.id,m.user_id)
  ), candidates as (
  select r.*,v_reading assignment_id,'reading' metric,'faith-reading:'||v_reading::text source_ref from roster r where v_reading is not null and not exists(select 1 from public.daily_bible_submissions x where x.user_id=r.user_id and x.assignment_id=v_reading)
  union all
@@ -566,7 +612,7 @@ begin
  for r in select value from jsonb_array_elements(p_items) loop
   v_scope:=(r->>'scope_id')::uuid;v_user:=(r->>'user_id')::uuid;v_source:=r->>'source_ref';
   if not exists(select 1 from private.buklod_action_descendants_v1(p_scope)d where d.id=v_scope) or not private.buklod_action_member_v1(v_scope,v_user) or not exists(select 1 from public.profiles p where p.id=v_user and p.is_active=true) then raise exception 'Assignment outside active workspace' using errcode='42501'; end if;
-  if not coalesce(public.buklod_should_show_faith_content(v_scope),false) or not public.buklod_scope_can_access_v1(v_scope) then raise exception 'Faith monitoring is unavailable in this workspace' using errcode='42501'; end if;
+  if not coalesce(public.buklod_should_show_faith_content(v_scope),false) or not public.buklod_scope_can_access_v1(v_scope) or not private.buklod_action_member_faith_eligible_v1(v_scope,v_user) then raise exception 'Faith monitoring is unavailable for this recipient or workspace' using errcode='42501'; end if;
   -- Ensure the supplied ID is today's canonical published assignment, not an
   -- arbitrary historical ID or another activity invented by a client.
   if v_source like 'faith-reading:%' then
@@ -580,6 +626,12 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(v_user::text||':'||v_source,0));
   if private.buklod_action_evidence_state_v1(t)<>'missing' or exists(select 1 from private.buklod_action_tasks_v1 x where x.assignee_id=v_user and x.source_kind='faith' and x.source_ref=v_source) then v_skipped:=v_skipped+1;continue;end if;
   v_result:=public.buklod_action_assign_v1(v_scope,array[v_user],v_title,'Open the published BUKLOD activity and submit the required response. Contact your leader if help is needed.','faith',v_source,v_day);
+  if coalesce((v_result->>'created')::int,0)=1 then
+   update private.buklod_action_tasks_v1 set reminder_enabled=true,version=version+1,updated_at=now()
+    where scope_id=v_scope and assignee_id=v_user and source_kind='faith' and source_ref=v_source and title=v_title
+    returning * into t;
+   insert into private.buklod_action_events_v1(task_id,actor_id,action,note,task_version) values(t.id,auth.uid(),'reminders_enabled','Reviewed exact Faith assignment',t.version);
+  end if;
   v_created:=v_created+coalesce((v_result->>'created')::int,0);
  end loop;
  return jsonb_build_object('created',v_created,'skipped_due_to_latest_status',v_skipped);

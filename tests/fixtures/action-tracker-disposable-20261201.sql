@@ -61,6 +61,9 @@ revoke all on function public.buklod_queue_notification_once_v1(uuid,text,text,t
 -- Minimal canonical evidence tables; fictional data only. Column shapes match
 -- the production schema read-only inventory, not production rows.
 alter table public.profiles add column is_active boolean not null default true;
+alter table public.buklod_scopes add column metadata jsonb not null default '{}'::jsonb;
+create table public.buklod_user_preferences(user_id uuid primary key,show_faith_content boolean not null);
+insert into public.buklod_user_preferences values('00000000-0000-0000-0000-000000000012',true),('00000000-0000-0000-0000-000000000013',true);
 create function public.buklod_should_show_faith_content(uuid) returns boolean language sql stable as $$
  select $1='00000000-0000-0000-0000-000000000003'::uuid
 $$;
