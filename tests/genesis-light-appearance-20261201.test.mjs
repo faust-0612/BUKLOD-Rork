@@ -46,3 +46,10 @@ test('thread routes outside inbox provider use the same season appearance',()=>{
  assert.match(provider,/const fallback=seasonLocked\?resolveSeasonalMessagesTheme\(base,globalPreference,globalRoles\):base/);
  assert.match(provider,/options: seasonLocked \? \[\] : MESSAGES_PREFERENCE_OPTIONS/);
 });
+
+test('light palette retains every shared and conversation semantic role',()=>{
+ const roles=read('src/lib/buklodTheme.ts').match(/export type BuklodThemeRoles = \{([\s\S]*?)\};/)[1];
+ const messageRoles=read('src/lib/messagesTheme.ts').match(/export type MessagesSpecificRoles = \{([\s\S]*?)\};/)[1];
+ for(const [,key] of roles.matchAll(/(\w+): string/g))assert.equal(typeof p[key],'string',key);
+ for(const [,key] of messageRoles.matchAll(/(\w+): string/g))assert.equal(typeof m[key],'string',key);
+});
