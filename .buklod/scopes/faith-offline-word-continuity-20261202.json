@@ -1,6 +1,6 @@
 {
   "contractVersion": 2,
-  "objective": "Repair December Word publication continuity and persist authorized advanced/weekly Formation and dated Bible reading on offline reopen, without changing submissions, permissions or reward rules",
+  "objective": "Repair December and January Word publication continuity and persist authorized advanced/weekly Formation and dated Bible reading on offline reopen, without changing submissions, permissions or reward rules",
   "baseRef": "9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04",
   "allowedPaths": [
     "content/word/2026-12/december-01-31.json",
@@ -15,7 +15,10 @@
     "src/lib/buklodWordSchedule.ts",
     "src/lib/offlineCache.ts",
     "tests/faith-offline-word-continuity-20261202.test.mjs",
-    ".buklod/scopes/faith-offline-word-continuity-20261202.json"
+    ".buklod/scopes/faith-offline-word-continuity-20261202.json",
+    "tests/faith-offline-auth-20261202.test.mjs",
+    "content/word/2027-01/january-01-31.json",
+    "content/word/2027-01/seed-january.sql"
   ],
   "preserveBehaviors": [
     "Future Word dates remain protected by existing Philippine publication RLS",
@@ -30,7 +33,7 @@
   "knownLimits": [
     "Existing 14-day lesson authorization snapshot policy remains; only downloaded content can be read offline",
     "No native device, browser or full TypeScript evidence in this session",
-    "December data recovery is applied separately; this source branch is not production OTA",
+    "December and January data recovery is applied separately; this source branch is not production OTA",
     "Offline reflection draft and replay engine not part of this narrowly scoped patch"
   ],
   "acceptanceChecks": [
@@ -40,7 +43,7 @@
     "Catalog and lesson access snapshots account-scoped; explicit denied entries do not download",
     "Released role-only and legacy-linked weekly content uses authoritative access checks"
   ],
-  "productionBaselineEvidence": "Verified GitHub main SHA 9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04; live production Supabase December 0 rows before guarded data seed and 31 unique scheduled dates afterward; physical installed OTA source fingerprint not verified.",
+  "productionBaselineEvidence": "Verified GitHub main SHA 9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04; live production Supabase December 0 rows before guarded data seed and 31 unique scheduled dates afterward; physical installed OTA source fingerprint not verified. Production data reverified: 62 scheduled days December through January, 62 distinct dates and reflections, and 61 days including today.",
   "chosenApproach": "Retain existing protected account-bound offline cache and exact route authorization, augment bounded prefetch and persistent catalog snapshots; add original December manuscripts and idempotent data-only seed.",
   "selectionRationale": "Smallest coordinated source delta without new native storage dependencies, RLS relaxation, or automatic points.",
   "alternativeApproaches": [
@@ -49,7 +52,8 @@
     "Recycle past Word manuscripts (rejected content integrity)"
   ],
   "regressionTests": [
-    "tests/faith-offline-word-continuity-20261202.test.mjs"
+    "tests/faith-offline-word-continuity-20261202.test.mjs",
+    "tests/faith-offline-auth-20261202.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -69,7 +73,7 @@
         "Existing navigation and account isolation"
       ],
       "tests": [
-        "tests/faith-offline-word-continuity-20261202.test.mjs"
+        "tests/faith-offline-auth-20261202.test.mjs"
       ]
     },
     {
