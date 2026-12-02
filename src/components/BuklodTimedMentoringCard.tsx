@@ -1,0 +1,86 @@
+import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,Pressable,Text,TextInput,View} from 'react-native';
+import * as Crypto from 'expo-crypto';
+import {useFocusEffect} from 'expo-router';
+import {supabase} from '@/lib/supabase';
+
+type Lesson={id:string;kind:'canonical'|'release';stage:number;title:string};
+type Learner={id:string;name:string;next_start:string|null};
+type Session={id:string;role:'mentor'|'mentee';lesson_title:string;started_at:string;ended_at:string|null;state:'active'|'ended_pending_evidence';join_code:string|null;checked_in_at:string|null;attendance_confirmed_at:string|null;attendance_count:number|null;deadline:string|null};
+type Context={can_teach:boolean;lessons:Lesson[];learners:Learner[];sessions:Session[]};
+const green='#185D38';
+const fmt=(v:string|null)=>v?new Date(v).toLocaleString():'';
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){
+ return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{backgroundColor:green,borderRadius:8,padding:10,opacity:disabled?.5:1}}><Text style={{color:'#fff',fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
+}
+export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
+ const [ctx,setCtx]=useState<Context|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [search,setSearch]=useState(''),[learnerSearch,setLearnerSearch]=useState(''),[lesson,setLesson]=useState<Lesson|null>(null),[roster,setRoster]=useState<string[]>([]),[venue,setVenue]=useState('');
+ const [code,setCode]=useState<Record<string,string>>({}),[summary,setSummary]=useState<Record<string,string>>({});
+ const seq=useRef(0),locked=useRef(false),request=useRef(Crypto.randomUUID());
+ const read=useCallback(async()=>{
+  const n=++seq.current;
+  if(!scopeId){setCtx(null);return;}
+  try{
+   const {data:{user},error:authError}=await supabase.auth.getUser();
+   if(authError||!user)throw Error('Sign in to view your mentoring sessions.');
+   const {data,error}=await (supabase as any).rpc('buklod_my_timed_mentoring_context_v1',{p_scope_id:scopeId});
+   const {data:{user:current}}=await supabase.auth.getUser();
+   if(n!==seq.current)return;
+   if(current?.id!==user.id){setCtx(null);return;}
+   if(error?.code==='PGRST202'||error?.code==='42883'||error?.code==='42501'){setCtx(null);return;}
+   if(error||!Array.isArray(data?.sessions)||!Array.isArray(data?.lessons)||!Array.isArray(data?.learners))throw Error('Unable to load timed sessions.');
+   setCtx(data);setError('');
+  }catch(e){if(n===seq.current){setCtx(null);setError(e instanceof Error?e.message:'Session service unavailable.');}}
+ },[scopeId]);
+ useFocusEffect(useCallback(()=>{void read();return()=>{seq.current++;};},[read]));
+ useEffect(()=>{setCtx(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setError('');setCode({});setSummary({});setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
+ const act=async(name:string,args:Record<string,unknown>,reset=false)=>{
+  if(locked.current)return;
+  const n=seq.current;locked.current=true;setBusy(true);setError('');
+  try{
+   const {error}=await (supabase as any).rpc(name,args);
+   if(n!==seq.current)return;
+   if(error)throw Error(error.message||'Operation not confirmed. Retry.');
+   if(reset){setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}
+   await read();
+  }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Operation not confirmed. Retry.');}
+  finally{locked.current=false;setBusy(false);}
+ };
+ const change=()=>{request.current=Crypto.randomUUID();};
+ if(!ctx&&!error)return null;
+ const active=ctx?.sessions.some(s=>s.state==='active');
+ const field={borderWidth:1,borderColor:'#CFE4D2',backgroundColor:'#fff',borderRadius:8,padding:10,color:'#173B2F'} as const;
+ return <View style={{borderWidth:1,borderColor:'#CFE4D2',backgroundColor:'#EDF7EF',borderRadius:14,padding:12,gap:8}}>
+ <Text style={{fontSize:15,fontWeight:'900',color:green}}>Timed Mentoring Sessions</Text>
+ <Text style={{fontSize:12,color:'#294F38'}}>20-minute minimum · independent attendance · server-recorded timing. Ending a session does not approve it or award points.</Text>
+ {error?<Text accessibilityRole="alert" style={{color:'#9A302B'}}>{error}</Text>:null}
+ <Action label="Refresh sessions" disabled={busy} onPress={()=>void read()}/>
+ {busy?<ActivityIndicator color={green}/>:null}
+ {ctx?.sessions.map(s=><View key={s.id} style={{backgroundColor:'#fff',padding:10,borderRadius:8,gap:7}}>
+ <Text style={{fontWeight:'800',color:green}}>{s.lesson_title} · {s.role}</Text>
+ <Text style={{color:'#294F38'}}>Started: {fmt(s.started_at)}</Text>
+ {s.state==='ended_pending_evidence'?<Text style={{color:'#294F38'}}>Ended · pending evidence and assessment. Deadline: {fmt(s.deadline)}. No reward confirmed.</Text>:s.role==='mentor'?<>
+ <Text selectable style={{color:green}}>Join code: {s.join_code}</Text>
+ <Text style={{color:'#294F38'}}>Independent attendance confirmations: {s.attendance_count||0}</Text>
+ <TextInput style={field} editable={!busy} multiline placeholder="Teaching summary (20+ characters)" value={summary[s.id]||''} onChangeText={v=>setSummary(p=>({...p,[s.id]:v}))}/>
+ <Action label="End session" disabled={busy||(summary[s.id]||'').trim().length<20} onPress={()=>void act('buklod_end_timed_mentoring_v1',{p_session_id:s.id,p_summary:summary[s.id]})}/>
+ <Action label="Cancel session (no reward)" disabled={busy} onPress={()=>void act('buklod_cancel_timed_mentoring_v1',{p_session_id:s.id})}/>
+ </>:s.checked_in_at?<><Text style={{color:'#294F38'}}>Checked in: {fmt(s.checked_in_at)}</Text>
+ {s.attendance_confirmed_at?<Text style={{color:green}}>Attendance confirmed.</Text>:<Action label="Confirm end attendance" disabled={busy} onPress={()=>void act('buklod_timed_mentee_attendance_v1',{p_session_id:s.id})}/>}</>:<>
+ <TextInput style={field} editable={!busy} autoCapitalize="none" autoCorrect={false} placeholder="Enter mentor's join code" value={code[s.id]||''} onChangeText={v=>setCode(p=>({...p,[s.id]:v}))}/>
+ <Action label="Check in" disabled={busy||!uuid.test((code[s.id]||'').trim())} onPress={()=>void act('buklod_timed_mentee_check_in_v1',{p_session_id:s.id,p_join_code:code[s.id].trim()})}/>
+ </>}
+ </View>)}
+ {ctx?.can_teach&&!active&&<>
+ <Text style={{fontWeight:'800',color:green}}>Start a new session</Text>
+ <TextInput style={field} placeholder="Search qualified lessons" value={search} onChangeText={setSearch} editable={!busy}/>
+ {!ctx.lessons.length?<Text style={{color:'#294F38'}}>Pass an official lesson before teaching it.</Text>:ctx.lessons.filter(l=>l.title.toLowerCase().includes(search.toLowerCase())||String(l.stage).includes(search)).map(l=><Pressable key={l.kind+':'+l.id} disabled={busy} accessibilityRole="radio" accessibilityState={{checked:lesson?.id===l.id&&lesson?.kind===l.kind}} onPress={()=>{change();setLesson(l);}}><Text style={{color:green,padding:5}}>{lesson?.id===l.id&&lesson?.kind===l.kind?'◉':'○'} {l.stage} · {l.title}</Text></Pressable>)}
+ <TextInput style={field} placeholder="Search assigned learners" value={learnerSearch} onChangeText={setLearnerSearch} editable={!busy}/>
+ {ctx.learners.filter(l=>l.name.toLowerCase().includes(learnerSearch.toLowerCase())).map(l=><Pressable key={l.id} disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:roster.includes(l.id)}} onPress={()=>{change();setRoster(p=>p.includes(l.id)?p.filter(x=>x!==l.id):[...p,l.id]);}}><Text style={{color:green,padding:5}}>{roster.includes(l.id)?'☑':'☐'} {l.name}{l.next_start?' · earliest '+fmt(l.next_start):''}</Text></Pressable>)}
+ <TextInput style={field} placeholder="Teaching venue" value={venue} editable={!busy} onChangeText={v=>{change();setVenue(v);}}/>
+ <Action label="Start session" disabled={busy||!lesson||!roster.length||venue.trim().length<4} onPress={()=>{if(lesson)void act('buklod_start_timed_mentoring_v1',{p_scope_id:scopeId,p_kind:lesson.kind,p_lesson_id:lesson.id,p_roster:roster,p_venue:venue.trim(),p_request_id:request.current},true);}}/>
+ </>}
+ </View>;
+}
