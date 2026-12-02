@@ -15,7 +15,7 @@ import { preferBannerAfterNativeFailures, noteNativeRequestFailed, noteNativeReq
 // Native SDK objects only. The on-screen first-view owns the view/impression.
 const MAX_WARM_CREATIVES = 2;
 const NATIVE_WARM_TTL_MS = 30 * 60_000;
-const NATIVE_WARM_TIMEOUT_MS = 9_000;
+const NATIVE_WARM_TIMEOUT_MS = 18_000;
 const FAILED_COOLDOWN_MS = 120_000;
 type State = 'none' | 'loading' | 'ready' | 'failed';
 type Entry = { unitId: string; state: Exclude<State, 'none'>; startedAt: number;
