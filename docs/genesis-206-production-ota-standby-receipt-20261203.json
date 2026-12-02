@@ -1,7 +1,7 @@
 {
   "status": "SOURCE_PINNED_BLOCKED_BEFORE_RELEASE",
-  "source": "e6cd143791e52672625bf4fd2c3bd3ca09c4dc4d",
-  "sourceTree": "5aabd7f31c0d324682a6add38e17dfe9ed8c14e4",
+  "source": "0fce8f8ecf07382977e8503d63e95f231ed68f1d",
+  "sourceTree": "755d8388aeb4248947aca698bc8f5c2ccea78b29",
   "sourceBranch": "integration/genesis-206-production-runtime-intake-20261202",
   "backendStandby": "5f69957b410b9398d787e8423cd491597e8c85e1",
   "productionNativeBaseline": "4c311efb1d51906cb128259ad6efbca066ae70e6",
@@ -15,14 +15,14 @@
   "qaWorkflow": ".eas/workflows/genesis-206-production-runtime-qa.yml",
   "backendGate": "scripts/sql/genesis-206-backend-catalog-gate.sql",
   "sourceComparison": {
-    "ahead": 109,
+    "ahead": 116,
     "behind": 0,
-    "changedPaths": 124,
+    "changedPaths": 134,
     "nativeConfigDependencyPathsChanged": 0,
-    "scope": "source ancestry and changed-path check, not binary compatibility proof"
+    "scope": "source ancestry and path check only"
   },
   "mentoring": {
-    "source": "9b966859bc678d3d4ddfde1e8cad6c062d4ada53",
+    "source": "ac7a004a9d1900e9d47a8b4e2f8ea90c3f61d35c",
     "focusedSourceTests": "6/6 previously passed",
     "reminderScheduler": "scripts/db-reconcile/mentoring_mentee_reminder_schedule_candidate.sql",
     "deliveryEnabled": false,
@@ -31,7 +31,8 @@
       "dispatcherRpc": false,
       "cutoverTable": false,
       "activeCron": false
-    }
+    },
+    "incrementalScope": ".buklod/scopes/mentoring-reward-dispatch-20261203.json"
   },
   "otherBackendCatalog": {
     "faithMonitoringV3": true,
@@ -40,15 +41,32 @@
     "actionTrackerTasks": false
   },
   "verification": {
-    "githubChecks": 0,
-    "githubPushWorkflowRuns": 0,
+    "githubChecks": "not independently verified for new SHA",
+    "githubPushWorkflowRuns": "not independently verified for new SHA",
     "vercelStatus": "failure: build-rate-limit",
-    "expoExport": "unverified",
-    "playAvailability": "unverified",
+    "expoExport": "new candidate QA trigger committed; no verified success for new SHA",
+    "playAvailability": "owner reports live; exact version code and artifact not independently verified",
     "deviceRuntime": "unverified",
     "fullReconciliation": "unverified",
     "backendRuntime": "unverified",
-    "productionOtaReceipt": null
+    "productionOtaReceipt": null,
+    "priorExpoQa": {
+      "sha": "e6cd143791e52672625bf4fd2c3bd3ca09c4dc4d",
+      "state": "success",
+      "url": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a237e6-49ea-72bb-b5b7-6f9e2846c475#job-01a2380b-1f52-72dd-bdfb-d41ca9eb36ca"
+    },
+    "currentCommitStatuses": [
+      {
+        "context": "Vercel",
+        "state": "success",
+        "target_url": "https://vercel.com/efmagaj-6311s-projects/buklod-classroom-web/4AAPrmscYNp1GrAG5vjjRpnwyCqU"
+      },
+      {
+        "context": "Genesis 206 production-runtime RC QA and Android export (no publish) / Production-compatible source, regressions and export only (@faust_0612/buklod)",
+        "state": "pending",
+        "target_url": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a2390c-8ecd-7fee-b0fc-d266f9807d25#job-01a2390c-9190-746f-be41-44d0a40d9737"
+      }
+    ]
   },
   "activation": {
     "publishAuthorized": false,
@@ -65,6 +83,7 @@
     "No release or production database write performed.",
     "Source pin is not a verified RC or a release-ready OTA bundle.",
     "Source pin invalidates on branch change; recheck all required evidence against new SHA.",
-    "Existing mandatory-update contract and standalone app separation remain unchanged."
+    "Existing mandatory-update contract and standalone app separation remain unchanged.",
+    "Owner reports Play release live. Existing Expo QA success applies only to prior SHA. Latest six mentoring commits reconciled without native/config changes; exact updated source QA and actual backend deployment/verification still required. No activation or publish."
   ]
 }
