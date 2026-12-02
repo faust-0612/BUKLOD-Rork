@@ -1,5 +1,5 @@
 name: Genesis 206 production-runtime RC QA and Android export (no publish)
-# Retry against corrected Wall FlashList ViewStyle and matching regression contract.
+# Retry with isolated native identity fixtures and exact production AAB blob baseline; all gates remain required.
 on:
   push:
     branches:
