@@ -7,16 +7,20 @@ import {useAuth} from '@/providers/AuthProvider';
 import {supabase} from '@/lib/supabase';
 import {manualKinds,suggestions,type JourneyEntry} from '@/lib/myJourney/model';
 import {exportJourney} from '@/lib/myJourney/export';
-import {Card,shared} from '@/components/UI';
+import {Card,useThemedShared} from '@/components/UI';
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 const PAGE=50;
 const projection='id,kind,title,body,occurred_at,source_key';
 const input={borderWidth:1,borderColor:'#64748b',borderRadius:10,padding:12,marginVertical:5} as const;
 function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){
- return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:12,borderWidth:1,borderColor:'#64748b',borderRadius:10,marginVertical:4,opacity:disabled?0.45:1}}><Text style={shared.body}>{label}</Text></Pressable>;
+ const shared=useThemedShared(); const {theme}=useBuklodTheme();
+ return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:12,borderWidth:1,borderColor:theme.border,borderRadius:10,marginVertical:4,opacity:disabled?0.45:1}}><Text style={shared.body}>{label}</Text></Pressable>;
 }
-function message(e:unknown){return typeof e==='object'&&e!==null&&'message' in e?String(e.message):'Unable to complete request.';}
+function message(e:unknown){if(e instanceof Error)return e.message;const code=typeof e==='object'&&e!==null&&'code' in e?String(e.code):'';if(code==='PGRST202'||code==='PGRST205'||code==='42P01')return 'Notebook service is temporarily unavailable. Your saved entries are safe. Please retry.';return 'Unable to complete the notebook request. Check your connection and retry.';}
 function Journal({userId}:{userId:string}){
  const insets=useSafeAreaInsets();
+ const shared=useThemedShared(); const {theme}=useBuklodTheme();
+ const [loaded,setLoaded]=useState(false);
  const [rows,setRows]=useState<JourneyEntry[]>([]);
  const [kind,setKind]=useState<typeof manualKinds[number]>('journal');
  const [title,setTitle]=useState(''),[body,setBody]=useState('');
@@ -40,11 +44,11 @@ function Journal({userId}:{userId:string}){
  },[query]);
  const load=useCallback(async()=>{
    const token=++generation.current;
-   setRows([]);setMore(false);
-   try{const data=await page();if(token===generation.current){setRows(data);setMore(data.length===PAGE);}}
+   setRows([]);setMore(false);setLoaded(false);
+   try{const data=await page();if(token===generation.current){setRows(data);setMore(data.length===PAGE);setLoaded(true);}}
    catch(e){if(token===generation.current)setNotice(message(e));}
  },[page]);
- useEffect(()=>{void load();return()=>{generation.current++;};},[load]);
+ useEffect(()=>()=>{generation.current++;},[load]);
  const run=async(fn:()=>Promise<void>)=>{
    if(lock.current)return;lock.current=true;setBusy(true);setNotice('');
    try{await fn();}catch(e){setNotice(message(e));}finally{lock.current=false;setBusy(false);}
@@ -75,18 +79,18 @@ function Journal({userId}:{userId:string}){
    for(;;){const chunk=await page(cursor,250);all.push(...chunk);if(chunk.length<250)break;cursor=chunk[chunk.length-1];if(all.length>=50000)throw new Error('Select a smaller date range to export safely.');}
    await exportJourney(userId,all,format);setNotice('Export prepared for the selected filters.');
  });
- return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,paddingTop:insets.top+12,paddingBottom:insets.bottom+30,maxWidth:880,width:'100%',alignSelf:'center',gap:12}}>
+ return <View style={{flex:1,paddingTop:insets.top,backgroundColor:theme.canvas}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,paddingTop:12,paddingBottom:insets.bottom+30,maxWidth:880,width:'100%',alignSelf:'center',gap:12}}>
    <Action label="Back" onPress={()=>router.back()}/><Text style={shared.h2}>My Journey · Lifetime Notebook</Text>
    <Text style={shared.muted}>Private cloud diary across seasons. Imported entries are preserved copies; original activity records are unchanged. No spiritual ranking.</Text>
    <Card><Text style={shared.h2}>Write a new entry</Text>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{manualKinds.map(k=><Action key={k} label={(kind===k?'✓ ':'')+k} disabled={busy} onPress={()=>setKind(k)}/>)}</View>
-   <TextInput accessibilityLabel="Entry title" value={title} onChangeText={setTitle} editable={!busy} maxLength={240} placeholder="Title" style={[input,shared.body]}/>
-   <TextInput accessibilityLabel="Entry body" value={body} onChangeText={setBody} editable={!busy} maxLength={20000} multiline placeholder="What did you learn, experience or hope for?" style={[input,shared.body,{minHeight:140,textAlignVertical:'top'}]}/>
+   <TextInput accessibilityLabel="Entry title" value={title} onChangeText={setTitle} editable={!busy} maxLength={240} placeholder="Title" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border},shared.body]}/>
+   <TextInput accessibilityLabel="Entry body" value={body} onChangeText={setBody} editable={!busy} maxLength={20000} multiline placeholder="What did you learn, experience or hope for?" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border},shared.body,{minHeight:140,textAlignVertical:'top'}]}/>
    <Action label="Save online" onPress={save} disabled={busy||!title.trim()||!body.trim()}/></Card>
    <Card><Text style={shared.h2}>Life progress suggestions</Text><Text style={shared.muted}>Optional prompts based on the entries currently visible, not an assessment of your character or faith.</Text>
    {suggestions(rows).map(s=><Text key={s} style={shared.body}>• {s}</Text>)}</Card>
    <Card><Text style={shared.h2}>Timeline & compilation</Text>
-   <TextInput accessibilityLabel="Filter by year" value={year} onChangeText={setYear} maxLength={4} editable={!busy} keyboardType="number-pad" placeholder="Year (blank = lifetime)" style={[input,shared.body]}/>
+   <TextInput accessibilityLabel="Filter by year" value={year} onChangeText={setYear} maxLength={4} editable={!busy} keyboardType="number-pad" placeholder="Year (blank = lifetime)" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border},shared.body]}/>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{['all',...manualKinds,'bible','teaching','attendance'].map(k=><Action key={k} label={(k===filter?'✓ ':'')+k} disabled={busy} onPress={()=>setFilter(k)}/>)}</View>
    <Action label={syncing?'Syncing activity history…':'Sync activity history'} disabled={busy||syncing} onPress={()=>void run(async()=>{await capture();await load();})}/>
    <Text style={shared.muted}>Exports include every matching saved entry, not only the visible page. Files are private; share only intentionally.</Text>
@@ -95,8 +99,8 @@ function Journal({userId}:{userId:string}){
    {busy?<ActivityIndicator/>:null}{!!notice?<Text accessibilityLiveRegion="polite" style={shared.body}>{notice}</Text>:null}
    {rows.map(r=><Card key={r.id}><Text style={shared.h2}>{r.title}</Text><Text style={shared.muted}>{new Date(r.occurred_at).toLocaleString()} · {r.kind}{r.source_key?' · imported':''}</Text><Text selectable style={shared.body}>{r.body}</Text>
    {!r.source_key?<>{pendingDelete===r.id?<><Text style={shared.muted}>Permanently delete this personal entry?</Text><Action label="Confirm deletion" disabled={busy} onPress={()=>remove(r.id)}/><Action label="Cancel" onPress={()=>setPendingDelete(null)}/></>:<Action label="Delete entry" disabled={busy} onPress={()=>setPendingDelete(r.id)}/>}</>:null}</Card>)}
-   {!rows.length?<Text style={shared.muted}>No entries in this view.</Text>:null}
+   {loaded&&!rows.length?<Text style={shared.muted}>No entries in this view.</Text>:null}
    {more?<Action label="Load older entries" disabled={busy} onPress={next}/>:null}
- </ScrollView>;
+ </ScrollView></View>;
 }
 export default function MyJourney(){const {user}=useAuth();return user?.id?<Journal key={user.id} userId={user.id}/>:<View><Text>Sign in to open your private notebook.</Text><Action label="Back" onPress={()=>router.back()}/></View>;}
