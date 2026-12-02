@@ -1,0 +1,62 @@
+# Genesis 2.0.6 — all standby workstreams coordinated release HOLD
+2026-12-02 Asia/Manila. Owner requested preparation of all standby changes together with mandatory update. **No production writes, OTA publication, Play release, automatic activation or date-based bypass authorized in this preparation.** This is an immutable-input release inventory, not a merged or verified release candidate. Companion: docs/mandatory-update-genesis-206-standby-20261202.md.
+
+## Exact base and native compatibility
+Production AAB candidate source 4c311efb1d51906cb128259ad6efbca066ae70e6 (dev/genesis-production-aab-native-baseline-20261202), package org.mzbministry.buklod, 2.0.6 / versionCode 32 / runtime 2.0.6-genesis-production-rc / production channel. Previous conversation reports signed AAB build successful, not independently verified here. Play still unavailable per owner. Staging source 5a844349a8c83c607952c915513a4c69a436df85 uses different native runtime 2.0.6-genesis-godot-ota, not eligible for direct republish to production. Re-export compatible JS against the production runtime and preserve native config, source/build identity, assets, environment and production channel. Native deltas require a new signed Play binary, never OTA. Respect existing December 6 Season 2 embargo/activation gates; verify exact effective date and owner authorization, not merely device clock or upload status.
+
+## Reconciliation inventory
+GitHub comparisons below use AAB source as base. Counts are commits unique to branch / commits behind AAB, not proof of functional inclusion or runtime delivery. A branch behind the AAB is ancestry-contained; never replay wholesale. Diverged branches require exact scoped delta review; preserve protected feature tests and V2 scope manifests. Older branches with hundreds of unrelated commits must not be merged wholesale. Multiple branches overlap; choose latest demonstrated fix, avoid duplicate migrations and overlapping regressions.
+
+| Workstream | Pinned head | Ahead / behind | Handling |
+|---|---|---:|---|
+| Staging final + Notebook KL history | 5a844349a8c83c607952c915513a4c69a436df85 | 15 / 1 | Select source deltas, exclude preview-only workflow and config; same head as notebook-history branch |
+| Ad reliability | 168eadd51090e6cafcdc325a5b8c668a7dac8b4e | 21 / 1 | Overlaps staging history; test banner/interstitial/rewarded, consume once, no duplicate BP |
+| Notebook/Wall light fix | 1d64c44328434255fc6ee69e067d42bc3d9cefcb | 11 / 1 | Select light/dark readability and schema error fixes |
+| My Journey private lifetime record | 13699550da8c94c0a8a9ade6661c594be16d969c | 6 / 67 | Select only missing frontend; DB migration recorded live |
+| Faith Monitoring SALIKSIK/Notebook | 2358f1c3b21f6c02dc31f05e58c14d6a68dbd698 | 5 / 1 | Scoped metrics, private notebook, authorized follow-up |
+| Genesis Faith offline Word | e389b3ed05e9c65f83d6fb7021cb8794d3f5616d | 0 / 7 | Already ancestry-contained; verify Word December continuity, cached answers and offline recovery |
+| Legacy MAIN offline Word | 7daa29fad6a681694ea6820b1316342d60a5cd4e | 40 / 834 | Compare exact fixes only; no whole branch merge or duplicate patch |
+| ABAKA endless doctrine | 74cf7b1c0c75310e0e613487beeb0ace2cf78486 | 6 / 1 | Backend migration, Edge worker, scheduler and provider QA before enabling claim |
+| Cluster Org/Sub-org directory | d033fec626071d040332c0e2e5ada88a9768a59d | 5 / 1 | Independent search, preserve most-opened order |
+| Cluster most-opened | 0dbbe4cb19b856670f327aaea3377259010ccbbe | 13 / 834 | Exact delta only; reconcile with directory |
+| DZAS native recovery | 3d6a6fca612c65642c4dec1e07643e783321e5f4 | 12 / 1 | Latest source failover, audio controls; verify JS/native compatibility and PTT/calls |
+| DZAS prior instant play | 370ec2fddca2711ec7717d4e4eef1d1f6e69ba11 | 0 / 92 | Ancestry-contained; do not repeat |
+| Kingdom playable game route fix | 9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8 | 6 / 1 | Restore all supported playable games; no Empire native import |
+| Kingdom gesture/progression | e143b9f3bdc96188fd99764a56f92c7d35fcf1d1 | 0 / 68 | Ancestry-contained, regression test |
+| Government updates/RSS | 19071459d61cddc219f78ed9ae796a902f4b8c66 | 4 / 33 | Existing backend only, Edge/snapshot/cron candidate, rights and real nonempty source checks |
+| Government feed 404 recovery | 23d8c62fa591992f13eaa36486b2b341602ad890 | 6 / 1 | Require actual endpoint/readback and freshness; no fake feed |
+| Home available revenue | 9ba7603618c740d6772981145356490f698a0edd | 2 / 1 | Preserve truthful authorized available balance; do not use zero for unavailable data |
+| Action Tracker | 3bf32b44c9d8cd7938cc5ecab9d086230f6f5e98 | 5 / 71 | Migration, Edge intake, authorization; Faith/Attendance/report integration |
+| Personal Drawer cloud/desktop | 7d0129e21946d0700a779a45d27ce8a45336fca9 | 2 / 69 | Private cloud encrypted restore; browser parity; verify actual DB schema |
+| Org attendance follow-up | d3378ae5f53d3292d0da88f6a1cc2ece00d7f2a1 | 1 / 71 | Select scoped attendance report |
+| Genesis responsive interactions | b707339103c838db6ffda3e22accdfd55a7ea089 | 4 / 78 | Merge only proven improvements and tests |
+| Legacy MAIN responsiveness | e7e0c29aad49f0e3bdd7d730de67248004d8fbe8 | 16 / 834 | Select exact compatible changes only |
+| Video scroll/startup | a25f9bfb99b4d165d4ad5acc2889de1c37d64945 | 1 / 76 | Compare overlapping media/ads fixes |
+| Incoming call push hardening | 9dc23703992d726c39df60921ce869911d9eca42 | 13 / 834 | Exact call-specific changes; real cold-start FCM/native acceptance required |
+| Connect organized messenger | f1014d4600d1e8819ec8cc967d38685a15a36efa | 0 / 78 | Ancestry-contained; verify inbox/seen/PTT/audio and notification links |
+| Public composer theme | f6b59ae76c46875a7272d7c3db780db78684f877 | 0 / 93 | Ancestry-contained; light/dark regression |
+| Bible V4 fairness | ffbddc54d297dbd425dee37185f312f6373ceb88 | 15 / 834 | Production related migrations recorded; reconcile effective function, not duplicate deployment |
+| Held backend readiness | 65e427ee0f1977f00f99788e16bc7bfe5686720a | 0 / 105 | Ancestry-contained source does not mean backend active |
+| Standalone Connect | 9d4ba309f58f58596cb30ebe46676a392f280ea7 | 7 / 71 | Independent package/build; native config must not overwrite MAIN |
+
+Additional approved candidates requiring exact identity and current state reconciliation: Season 2 economy/points/ministry/weekly reward rules (candidate 7aba7abcd7b41e50a72879de31d0e89ca1730fa4), Academy, children teaching, KL series/dictionary, SALIKSIK R4, rank/redeem/revenue, Faith rewards and accomplishments, mentoring cluster-member selector, notification click-through, PTT simultaneous audio, Home transparency, web/desktop functional parity, Living World offline assets, Wall reward caps, pending admin/org workflows. No claim these are all implemented or release-ready. Inventory must be refreshed against latest authoritatively approved changes and actual installed artifacts before freezing RC. Private premium 3D/ranked Arena and separate Empire APK remain outside MAIN until their own gates pass. Do not use placeholders, enable preview-only features blindly, or force separate apps to MAIN's version.
+
+## Production read-only evidence on Dec 2
+- app_runtime_config production minimum/recommended=1.0.0, maintenance=false. No change.
+- Migration ledger already records 20261202010000 buklod_my_journey, 20261202102747 buklod_my_journey_kl_history, 20261201012323 shared Bible V4 concept checker and 20261201011602 Acts16 aliases; also Nov 29 finance/reward ACL locks. Public My Journey capture, private KL capture and Faith summary V2/V3 exist. This supersedes older Nov 29 absence for those RPCs; confirm behavior/RLS rather than rerun. Migration ledger absence alone is not proof of missing schema.
+- No ABAKA 20261202103000 or Action Tracker 20261201135900 migration in inspected Dec 2 ledger. Verify actual object fingerprints and prerequisites before applying; no live changes now.
+- Held backend note reports isolated fixture QA for ABAKA, Academy, SALIKSIK, rank/revenue, but provider and live schema validation still required. Check current exact function signatures, grants, cron idempotency, queues and policies. Notification queue ACL candidate needs nested-caller regression and confirmed legitimate delivery, not blind REVOKE.
+- Approved Wall comments +2 BP, global per-account cap 20 BP/day across posts, 6 BP/day per creator; prior conversation reports +2 already live, caps unverified. Verify effective production helper/ledger and concurrency/anti-farming before release, including replies, local-day boundaries, retries, rollback. No blanket retroactive BP/QMP rewrites. Keep all other point/reward rules at latest approved values only; do not infer exact rules from stale branches.
+
+## Coordinated sequence — all in one approved release window, not simultaneous blind mutation
+0. Hold until exact Play AAB artifact verified and downloadable, release embargo cleared, explicit owner activation, and scoped policy isolation. Keep existing live app usable.
+1. Freeze latest AAB identity + source delta, record all exact commits, baseline backend object fingerprints and reversible flag values. Reconcile on isolated DEV using V2 scope manifests. Generate one consolidated JS-compatible production-runtime RC; maintain separately scoped backend migration/function/cron and independent standalone app artifacts.
+2. Run focused test matrix: ads revenue/claims, instant navigation, Auth/RLS, offline December Word + Faith, Notebook privacy/export/history, Action Tracker, government feed freshness, Kingdom game entry, Connect PTT/calls/notifications, Wall caps under concurrency, Bible/SALIKSIK grading, rank/points settlement, desktop/web parity. Test staging native runtime and exact production RC compatibility separately; confirm no native assets/plugins/config changed via OTA. Mandatory release/CI gates unchanged; verify signed artifact and actual EAS readback. Existing staging OTA receipt not proof of current branch or production.
+3. Deploy verified backwards-compatible backend prerequisites first (transactional where possible, migration ledger + readback, old clients unaffected). Keep new feature/economy flags off until compatible clients and server readiness. Back up policy/function definitions, ensure scheduler idempotency and permissions, no destructive data resets.
+4. Publish one consolidated production OTA targeting ONLY runtime 2.0.6-genesis-production-rc on production channel; capture actual group/update IDs, manifest/runtime/source hash and installed-device verification. Publish equivalent web/desktop build and independently verified standalone app updates where applicable; old 1.3.2 runtime must not receive Genesis native-only code. Validate live Play upgrade, ads, critical flows and web fallback.
+5. Enable each verified standby backend flag/policy in dependency order, confirm live readback and ordinary-user behavior; if a critical required item is unverified, HOLD mandatory update and report it, do not silently drop it.
+6. LAST: activate scoped MAIN mandatory floor 2.0.6 only after Play rollout is available to intended users and all above critical gates pass. Shared production policy currently accepts environment/version only: Classroom also uses production and has lower app version, so do not raise shared floor until package isolation/legacy coverage verified. Keep admin recovery and browser access. No automatic date activation. Verify old MAIN blocked, new MAIN allowed, other apps unaffected, offline/reconnect behavior. Announce only after verified release.
+7. Rollback: first remove/restore mandatory floor to captured baseline; then disable affected new feature flags and revert OTA to previously verified compatible artifact if necessary; preserve member data and migration ledger. Restore only verified safe reversible backend changes, never destroy historical records; verify recovery.
+
+## Status
+PARTIALLY COMPLETE WITH EXPLICIT BLOCKERS: inventory and rollout/rollback contract saved. No merged RC, no new test/build/OTA, no migration/Edge/cron deployment or production activation in this work. Unresolved: public Play availability and exact EAS/Play identity, actual client package separation, complete scoped source reconciliation, final RC and runtime/device/provider/backend checks, owner activation. Do not label the inventory as a ready-to-publish artifact.
