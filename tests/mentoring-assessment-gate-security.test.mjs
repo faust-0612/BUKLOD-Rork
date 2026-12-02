@@ -52,3 +52,8 @@ test('upsert records only the persisted response id after row write, before down
  assert.match(sql,/new.submitted_at is distinct from server_time/);
  assert.match(sql,/Assessment identity cannot change/);
 });
+
+test('identity is immutable before scope-category early return',()=>{
+ const guard=sql.slice(sql.indexOf('create function private.buklod_mentoring_response_guard_v1'),sql.indexOf('-- Recheck the accepted response'));
+ assert.ok(guard.indexOf('Assessment identity cannot change')<guard.indexOf("t.stage_code::text in ('101','102','103','104','105')"));
+});

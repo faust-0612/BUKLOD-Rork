@@ -41,3 +41,12 @@ test('confirmation records a timely persisted receipt but official finalization 
  assert.match(final,/buklod_mentoring_worker_cutover_v1/);
  assert.match(final,/if not coalesce\(private.buklod_timed_receipt_binding_ok_v1/);
 });
+
+test('timely revised response requires explicit reconfirmation and never replaces verified receipt',()=>{
+ const confirm=sql.slice(sql.indexOf('create function public.buklod_confirm_timed_mentoring_v1'),sql.indexOf('create function public.buklod_finalize_timed_mentee_v1'));
+ assert.match(confirm,/b.source_id=v_source_id/);
+ assert.match(confirm,/if found and exists\(select 1 from private\.buklod_timed_verified_mentee_v1/);
+ assert.match(confirm,/receipt.source_digest=current_digest/);
+ assert.match(confirm,/on conflict\(session_id,user_id\) do update set source_id=excluded.source_id/);
+ assert.match(confirm,/result in \('pending','needs_review'\)/);
+});

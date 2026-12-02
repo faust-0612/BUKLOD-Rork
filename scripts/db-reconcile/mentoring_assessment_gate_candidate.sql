@@ -84,16 +84,20 @@ begin
  if not exists(select 1 from private.buklod_mentoring_assessment_cutover_v1 c where c.singleton and c.enabled) then return new; end if;
  if tg_table_name='learning_lesson_responses' then
   kind:='canonical';lesson:=new.lesson_id;
-  if not exists(select 1 from public.learning_lessons l join public.learning_tracks t on t.id=l.track_id where l.id=lesson and t.stage_code::text in ('101','102','103','104','105')) then return new; end if;
   if tg_op='UPDATE' then
    if old.id is distinct from new.id or old.user_id is distinct from new.user_id or old.lesson_id is distinct from new.lesson_id then raise exception 'Assessment identity cannot change' using errcode='42501'; end if;
+  end if;
+  if not exists(select 1 from public.learning_lessons l join public.learning_tracks t on t.id=l.track_id where l.id=lesson and t.stage_code::text in ('101','102','103','104','105')) then return new; end if;
+  if tg_op='UPDATE' then
    if old.user_id is not distinct from new.user_id and old.lesson_id is not distinct from new.lesson_id and old.enrollment_id is not distinct from new.enrollment_id and old.question_answers is not distinct from new.question_answers and old.reflection_text is not distinct from new.reflection_text and old.submitted_at is not distinct from new.submitted_at then return new; end if;
   end if;
  elsif tg_table_name='mentoring_release_submissions' then
   kind:='release';lesson:=new.release_id;
-  if not exists(select 1 from public.mentoring_lesson_releases r where r.id=lesson and r.stage_code in (106,107)) then return new; end if;
   if tg_op='UPDATE' then
    if old.id is distinct from new.id or old.user_id is distinct from new.user_id or old.release_id is distinct from new.release_id then raise exception 'Assessment identity cannot change' using errcode='42501'; end if;
+  end if;
+  if not exists(select 1 from public.mentoring_lesson_releases r where r.id=lesson and r.stage_code in (106,107)) then return new; end if;
+  if tg_op='UPDATE' then
    if old.user_id is not distinct from new.user_id and old.release_id is not distinct from new.release_id and old.question_answers is not distinct from new.question_answers and old.reflection_text is not distinct from new.reflection_text and old.response_text is not distinct from new.response_text and old.submitted_at is not distinct from new.submitted_at then return new; end if;
   end if;
  else raise exception 'Unexpected assessment guard source'; end if;
