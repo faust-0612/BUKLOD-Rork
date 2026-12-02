@@ -161,4 +161,72 @@ returns boolean language sql stable set search_path='' as $grant$
  and exists(select 1 from private.buklod_mentoring_exemptions_v1 a where a.user_id=p_user and a.scope_id=p_scope and a.status='approved');
 $grant$;
 revoke all on function private.buklod_has_mentoring_exemption_v1(uuid,uuid) from public,anon,authenticated;
+-- Delegated reviewer must also hold existing BSOC manage authority and be assigned the case.
+create function private.buklod_exemption_can_review_v1(p_id uuid)
+returns boolean language sql stable set search_path='' as $canreview$
+ select auth.uid() is not null and exists(select 1 from private.buklod_mentoring_exemptions_v1 a
+ left join public.user_feedback c on c.id=a.case_id
+ where a.id=p_id and a.user_id<>auth.uid() and (public.buklod_is_system_admin() or
+ (c.assigned_to=auth.uid() and public.buklod_bsoc_can('bsoc.support.manage') and exists(select 1 from private.buklod_mentoring_exemption_reviewers_v1 r where r.user_id=auth.uid() and r.revoked_at is null))));
+$canreview$;
+revoke all on function private.buklod_exemption_can_review_v1(uuid) from public,anon,authenticated;
+create function public.buklod_admin_set_exemption_reviewer_v1(p_user_id uuid,p_enabled boolean)
+returns void language plpgsql security definer set search_path='' as $delegate$
+begin
+ if auth.uid() is null or not coalesce(public.buklod_is_system_admin(),false) or p_user_id is null or p_user_id=auth.uid() or p_enabled is null then raise exception 'System Admin delegation required' using errcode='42501'; end if;
+ if p_enabled then
+  if not exists(select 1 from public.profiles p where p.id=p_user_id and p.is_active=true and p.user_deactivated_at is null) then raise exception 'Active reviewer required'; end if;
+  insert into private.buklod_mentoring_exemption_reviewers_v1(user_id,granted_by) values(p_user_id,auth.uid())
+  on conflict(user_id) do update set revoked_at=null,granted_by=excluded.granted_by,granted_at=clock_timestamp();
+ else
+  update private.buklod_mentoring_exemption_reviewers_v1 set revoked_at=clock_timestamp() where user_id=p_user_id and revoked_at is null;
+ end if;
+end; $delegate$;
+revoke all on function public.buklod_admin_set_exemption_reviewer_v1(uuid,boolean) from public,anon,authenticated;
+grant execute on function public.buklod_admin_set_exemption_reviewer_v1(uuid,boolean) to authenticated;
+create function public.buklod_list_mentoring_exemption_reviews_v1(p_limit integer default 30)
+returns jsonb language plpgsql stable security definer set search_path='' as $list$
+begin
+ if auth.uid() is null or not (coalesce(public.buklod_is_system_admin(),false) or (coalesce(public.buklod_bsoc_can('bsoc.support.manage'),false) and exists(select 1 from private.buklod_mentoring_exemption_reviewers_v1 r where r.user_id=auth.uid() and r.revoked_at is null))) then raise exception 'Authorized exemption reviewer required' using errcode='42501'; end if;
+ return (select coalesce(jsonb_agg(to_jsonb(q) order by q.submitted_at desc),'[]'::jsonb) from
+ (select a.id,a.revision,a.case_id,a.applicant_name,a.ministry_role,a.ministry_name,a.ministry_location,a.years,a.purpose,a.status,a.submitted_at,a.decision_reason
+ from private.buklod_mentoring_exemptions_v1 a where a.status<>'draft' and private.buklod_exemption_can_review_v1(a.id)
+ order by a.submitted_at desc nulls last limit greatest(1,least(coalesce(p_limit,30),100))) q);
+end; $list$;
+revoke all on function public.buklod_list_mentoring_exemption_reviews_v1(integer) from public,anon,authenticated;
+grant execute on function public.buklod_list_mentoring_exemption_reviews_v1(integer) to authenticated;
+create function public.buklod_open_mentoring_exemption_proof_v1(p_id uuid,p_revision uuid)
+returns text language plpgsql security definer set search_path='' as $open$
+declare a private.buklod_mentoring_exemptions_v1;
+begin
+ if not coalesce(private.buklod_exemption_can_review_v1(p_id),false) then raise exception 'Proof review not authorized' using errcode='42501'; end if;
+ select * into a from private.buklod_mentoring_exemptions_v1 where id=p_id and revision=p_revision and status<>'draft';
+ if not found then raise exception 'Application revision unavailable'; end if;
+ insert into private.buklod_mentoring_exemption_audit_v1(application_id,revision,action,actor_id,reason) values(a.id,a.revision,'proof_access',auth.uid(),'Authorized private document review');
+ return a.proof_path;
+end; $open$;
+revoke all on function public.buklod_open_mentoring_exemption_proof_v1(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.buklod_open_mentoring_exemption_proof_v1(uuid,uuid) to authenticated;
+create function public.buklod_review_mentoring_exemption_v1(p_id uuid,p_revision uuid,p_decision text,p_reason text)
+returns jsonb language plpgsql security definer set search_path='' as $staff$
+declare a private.buklod_mentoring_exemptions_v1;
+begin
+ if not coalesce(private.buklod_exemption_can_review_v1(p_id),false) then raise exception 'Review not authorized' using errcode='42501'; end if;
+ if p_decision is null or p_decision not in ('approved','needs_information','declined','revoked') or length(trim(coalesce(p_reason,''))) not between 10 and 500 then raise exception 'Decision and reason required'; end if;
+ select * into a from private.buklod_mentoring_exemptions_v1 where id=p_id and revision=p_revision for update;
+ if not found or a.status not in ('submitted','screening','staff_review','needs_information','approved') then raise exception 'Application revision unavailable'; end if;
+ if a.status='approved' and (p_decision<>'revoked' or not public.buklod_is_system_admin()) then raise exception 'Only System Admin can revoke an approved exemption'; end if;
+ if p_decision='revoked' and a.status<>'approved' then raise exception 'Only an approved exemption can be revoked'; end if;
+ if p_decision='approved' and (not coalesce(private.buklod_exemption_member_v1(a.user_id,a.scope_id),false)
+ or not exists(select 1 from storage.objects o where o.bucket_id='buklod-mentoring-exemption-proof' and o.name=a.proof_path)
+ or not exists(select 1 from private.buklod_mentoring_exemption_audit_v1 v where v.application_id=a.id and v.revision=a.revision and v.actor_id=auth.uid() and v.action='proof_access'))
+ then raise exception 'Review the current private proof and membership first'; end if;
+ update private.buklod_mentoring_exemptions_v1 set status=p_decision,decided_at=clock_timestamp(),decision_method='staff',decision_reason=trim(p_reason),reviewer_id=auth.uid() where id=a.id;
+ insert into private.buklod_mentoring_exemption_audit_v1(application_id,revision,action,actor_id,reason) values(a.id,a.revision,p_decision,auth.uid(),trim(p_reason));
+ if p_decision in ('approved','declined','revoked') then update public.user_feedback set status='resolved',resolution='Mentoring exemption review: '||p_decision,resolved_at=clock_timestamp(),updated_at=clock_timestamp() where id=a.case_id; end if;
+ return jsonb_build_object('id',a.id,'status',p_decision);
+end; $staff$;
+revoke all on function public.buklod_review_mentoring_exemption_v1(uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.buklod_review_mentoring_exemption_v1(uuid,uuid,text,text) to authenticated;
+
 commit;
