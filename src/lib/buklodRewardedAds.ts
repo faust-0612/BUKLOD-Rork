@@ -132,11 +132,13 @@ async function prepareRewardedAd(): Promise<boolean> {
       LOAD_TIMEOUT_MS,
     );
 
-    try { ad.load(); } catch (error) {
+    // Defer SDK invocation until loadingPromise is assigned, even if load throws synchronously.
+    void Promise.resolve().then(() => ad.load()).catch(error => {
+      if (settled) return;
       recordRewarded('ad_failed', error);
       retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
       finishLoad(false);
-    }
+    });
   });
 
   return loadingPromise;
@@ -163,6 +165,10 @@ export async function showBuklodRewardedAd(
     };
   }
 
+  const startSafety = getBuklodGlobalAdSafetySnapshot();
+  if (!startSafety.foreground || startSafety.interactionLocked || startSafety.fullScreenReserved || startSafety.remoteFeatures.ads_all === false || startSafety.remoteFeatures.ads_rewarded === false) {
+    return { shown: false, earned: false, reward: null };
+  }
   showing = true; // Reserve before the first await to prevent double-tap races.
   let ready = false;
   try { ready = await prepareRewardedAd(); } catch (error) {
@@ -171,7 +177,8 @@ export async function showBuklodRewardedAd(
     clearWarmedAd();
   }
 
-  if (!ready || !warmedAd || !warmedLoaded) {
+  const currentSafety = getBuklodGlobalAdSafetySnapshot();
+  if (!ready || !warmedAd || !warmedLoaded || !currentSafety.foreground || currentSafety.interactionLocked || currentSafety.fullScreenReserved || currentSafety.pathname !== startSafety.pathname || currentSafety.remoteFeatures.ads_all === false || currentSafety.remoteFeatures.ads_rewarded === false) {
     showing = false;
     return {
       shown: false,
@@ -239,15 +246,23 @@ export async function showBuklodRewardedAd(
     );
 
     const timeout = setTimeout(
-      () => { recordRewarded('ad_failed', new Error('REWARDED_AD_SHOW_TIMEOUT')); finish(false); },
+      () => { recordRewarded('ad_failed', new Error('REWARDED_AD_SHOW_TIMEOUT')); retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS; finish(false); },
       SHOW_FAILSAFE_TIMEOUT_MS,
     );
 
-    void ad.show().catch((error) => {
+    void Promise.resolve().then(() => ad.show()).catch((error) => {
+      if (settled) return;
       recordRewarded('ad_failed', error);
       retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
       console.warn('BUKLOD rewarded show:', error);
       finish(false);
     });
+  }).catch(error => {
+    // A synchronous SDK listener-registration failure must not leave the button locked.
+    showing = false;
+    clearWarmedAd(ad);
+    retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
+    recordRewarded('ad_failed', error);
+    return { shown: false, earned: false, reward: null };
   });
 }
