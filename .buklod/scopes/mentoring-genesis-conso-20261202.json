@@ -20,12 +20,14 @@
   "acceptanceChecks": [
     "Valid active cluster can accept exact agreement version; unauthorized users denied; rolling session thresholds and recovery; no assessment lock before complete RC.",
     "Per-mentee one-hour then 24-hour spacing enforced across mentors and pending sessions; public recognition is consented and idempotent; monthly global report uses authorized verified records.",
-    "Global monthly admin-only report, read-only canonical source aggregation and explicit unavailable categories."
+    "Global monthly admin-only report, read-only canonical source aggregation and explicit unavailable categories.",
+    "Candidate server-timed session start, roster reservations, independent check-in/end attendance and 1h/24h pacing; requires authenticated SQL integration and evidence/assessment wiring before release."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
     "tests/mentoring-cluster-scope-accountability.test.mjs",
-    "tests/mentoring-faith-admin-auth-report.test.mjs"
+    "tests/mentoring-faith-admin-auth-report.test.mjs",
+    "tests/mentoring-timed-session-security.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_commitment_candidate.sql",
@@ -40,7 +42,9 @@
     "scripts/db-reconcile/mentoring_admin_faith_monthly_candidate.sql",
     "src/components/BuklodAdminFaithMonthlyReport.tsx",
     "src/app/admin/index.tsx",
-    "tests/mentoring-faith-admin-auth-report.test.mjs"
+    "tests/mentoring-faith-admin-auth-report.test.mjs",
+    "scripts/db-reconcile/mentoring_timed_sessions_candidate.sql",
+    "tests/mentoring-timed-session-security.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -51,7 +55,8 @@
       ],
       "tests": [
         "tests/mentoring-cluster-scope-accountability.test.mjs",
-        "tests/mentoring-faith-admin-auth-report.test.mjs"
+        "tests/mentoring-faith-admin-auth-report.test.mjs",
+        "tests/mentoring-timed-session-security.test.mjs"
       ]
     },
     {
