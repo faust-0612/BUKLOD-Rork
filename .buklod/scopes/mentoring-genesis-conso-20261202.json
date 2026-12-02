@@ -22,13 +22,15 @@
     "Per-mentee one-hour then 24-hour spacing enforced across mentors and pending sessions; public recognition is consented and idempotent; monthly global report uses authorized verified records.",
     "Global monthly admin-only report, read-only canonical source aggregation and explicit unavailable categories.",
     "Candidate server-timed session start, roster reservations, independent check-in/end attendance and 1h/24h pacing; requires authenticated SQL integration and evidence/assessment wiring before release.",
-    "Role-specific timed session context, qualified lesson/roster selection, own session recovery, code entry, independent attendance, end/cancel controls; never claims approval before evidence/assessment."
+    "Role-specific timed session context, qualified lesson/roster selection, own session recovery, code entry, independent attendance, end/cancel controls; never claims approval before evidence/assessment.",
+    "Exact lesson version hash, trusted evidence attestation with duplicate screening, learner confirmation receipt, official source approval, per-learner uniqueness and idempotent reward outbox; no ledger activation before integration."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
     "tests/mentoring-cluster-scope-accountability.test.mjs",
     "tests/mentoring-faith-admin-auth-report.test.mjs",
-    "tests/mentoring-timed-session-security.test.mjs"
+    "tests/mentoring-timed-session-security.test.mjs",
+    "tests/mentoring-dual-verification-database.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_commitment_candidate.sql",
@@ -46,7 +48,9 @@
     "tests/mentoring-faith-admin-auth-report.test.mjs",
     "scripts/db-reconcile/mentoring_timed_sessions_candidate.sql",
     "tests/mentoring-timed-session-security.test.mjs",
-    "src/components/BuklodTimedMentoringCard.tsx"
+    "src/components/BuklodTimedMentoringCard.tsx",
+    "scripts/db-reconcile/mentoring_assessment_verification_candidate.sql",
+    "tests/mentoring-dual-verification-database.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -58,7 +62,8 @@
       "tests": [
         "tests/mentoring-cluster-scope-accountability.test.mjs",
         "tests/mentoring-faith-admin-auth-report.test.mjs",
-        "tests/mentoring-timed-session-security.test.mjs"
+        "tests/mentoring-timed-session-security.test.mjs",
+        "tests/mentoring-dual-verification-database.test.mjs"
       ]
     },
     {
