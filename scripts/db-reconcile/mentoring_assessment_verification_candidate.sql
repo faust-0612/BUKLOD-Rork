@@ -101,32 +101,27 @@ begin
  if s.lesson_kind='canonical' then
   select r.id,r.question_answers,r.reflection_text,r.submitted_at,p.id into source_id,answers,reflection,submitted,progress_id
   from public.learning_lesson_responses r join public.lesson_progress p on p.user_id=r.user_id and p.lesson_id=r.lesson_id and p.enrollment_id=r.enrollment_id
-  where r.user_id=actor and r.lesson_id=s.lesson_id and p.submitted_for_validation_at>=s.ended_at
-  and r.submitted_at>=s.ended_at and r.submitted_at<=ts
+  where r.user_id=actor and r.lesson_id=s.lesson_id and r.submitted_at>=s.ended_at and r.submitted_at<=ts
   order by r.updated_at desc limit 1;
-  if source_id is null or not (coalesce(public.buklod_lesson_ai_auto_approval_ready_v1(progress_id,actor),false)
-    or exists(select 1 from public.lesson_progress p join public.member_lesson_attempts a on a.user_id=p.user_id and a.lesson_id=p.lesson_id and a.enrollment_id=p.enrollment_id
-     where p.id=progress_id and p.completed_at>=submitted and a.review_status='approved' and a.is_active_attempt=true and a.reset_at is null and a.admin_reviewed_at>=submitted))
-   then raise exception 'Pass the official lesson assessment and reflection first'; end if;
+  if source_id is null then raise exception 'Submit the official assessment and reflection first'; end if;
  else
   select r.id,r.question_answers,r.reflection_text,r.submitted_at,r.status into source_id,answers,reflection,submitted,release_status
   from public.mentoring_release_submissions r where r.user_id=actor and r.release_id=s.lesson_id and r.submitted_at>=s.ended_at and r.submitted_at<=ts
   and r.status in ('approved','pending_admin') order by r.submitted_at desc limit 1;
   if source_id is null then raise exception 'Submit the official release assessment first'; end if;
-  -- Require genuine AI acceptance, not legacy disabled/fail-open validation.
-  if jsonb_typeof(answers) is distinct from 'array' or jsonb_array_length(answers)<>4
-   or exists(select 1 from jsonb_array_elements_text(answers) with ordinality a(answer,n)
-    where not exists(select 1 from public.buklod_ai_validation_attempts v where v.user_id=actor
-    and v.question_id='formation:'||s.lesson_id::text||':generated:'||a.n::text and v.answer_hash=public._buklod_ai_answer_hash_v1(a.answer)
-    and v.status='acceptable' and v.fail_open=false and v.model like 'gemini-%' and v.created_at>=s.ended_at and v.created_at<=submitted))
-   or not exists(select 1 from public.buklod_ai_validation_attempts v where v.user_id=actor
-    and v.question_id='formation:'||s.lesson_id::text||':reflection' and v.answer_hash=public._buklod_ai_answer_hash_v1(reflection)
-    and v.status='acceptable' and v.fail_open=false and v.model like 'gemini-%' and v.created_at>=s.ended_at and v.created_at<=submitted)
-   then raise exception 'Official AI assessment and reflection are not verified'; end if;
+
  end if;
  if source_id is null or jsonb_typeof(answers) is distinct from 'array' or jsonb_array_length(answers)<>4 or length(trim(coalesce(reflection,'')))<20 or submitted<s.ended_at or submitted>ts then
   raise exception 'Exact submitted assessment required'; end if;
  current_digest:=private.buklod_timed_response_digest_v1(source_id,answers,reflection,submitted);
+ -- Capture timely independent confirmation without requiring the asynchronous grader to
+ -- have completed. A confirmation is not approval. Bind to the actual saved response.
+ if not exists(select 1 from private.buklod_mentoring_assessment_cutover_v1 c where c.singleton and c.enabled)
+ or not exists(select 1 from private.buklod_mentoring_response_bindings_v1 b
+ where b.kind=s.lesson_kind and b.source_id=source_id and b.user_id=actor and b.lesson_id=s.lesson_id
+ and b.lesson_version=s.lesson_version and b.scope_id=s.scope_id and b.mode='mentored' and b.session_id=s.id
+ and b.response_digest=current_digest and b.bound_at=submitted and b.deadline>=ts)
+ then raise exception 'Exact timely mentoring response receipt required' using errcode='42501'; end if;
  insert into private.buklod_timed_mentee_receipts_v1(session_id,user_id,lesson_kind,lesson_id,lesson_version,source_id,source_digest,submitted_at,confirmed_at)
  values(s.id,actor,s.lesson_kind,s.lesson_id,s.lesson_version,source_id,current_digest,submitted,ts);
  return jsonb_build_object('confirmed_at',ts,'state','confirmation_received');
@@ -139,6 +134,10 @@ create function public.buklod_finalize_timed_mentee_v1(p_session_id uuid,p_mente
 returns boolean language plpgsql security definer set search_path='' as $finalize$
 declare s private.buklod_mentor_timed_sessions_v1; receipt private.buklod_timed_mentee_receipts_v1; verified boolean:=false; inserted uuid;
 begin
+ if not exists(select 1 from private.buklod_mentoring_assessment_cutover_v1 c where c.singleton and c.enabled)
+ or not exists(select 1 from private.buklod_mentoring_worker_cutover_v1 c where c.singleton and c.enabled)
+ then return false; end if;
+ if p_mentee_id is null or p_session_id is null then return false; end if;
  perform private.buklod_timed_lock_users_v1(array[p_mentee_id]);
  select * into s from private.buklod_mentor_timed_sessions_v1 where id=p_session_id for update;
  if not found or s.state<>'ended_pending_evidence' then return false; end if;
@@ -159,12 +158,21 @@ begin
    into verified;
  else
   select exists(select 1 from public.mentoring_release_submissions r where r.id=receipt.source_id and r.user_id=p_mentee_id and r.release_id=s.lesson_id and r.status='approved' and r.reviewed_at>=receipt.submitted_at
-    and private.buklod_timed_response_digest_v1(r.id,r.question_answers,r.reflection_text,r.submitted_at)=receipt.source_digest) into verified;
+    and private.buklod_timed_response_digest_v1(r.id,r.question_answers,r.reflection_text,r.submitted_at)=receipt.source_digest
+    and jsonb_typeof(r.question_answers)='array' and jsonb_array_length(r.question_answers)=4
+    and not exists(select 1 from jsonb_array_elements_text(r.question_answers) with ordinality a(answer,n)
+      where not exists(select 1 from public.buklod_ai_validation_attempts v where v.user_id=p_mentee_id
+       and v.question_id='formation:'||s.lesson_id::text||':generated:'||a.n::text
+       and v.answer_hash=public._buklod_ai_answer_hash_v1(a.answer)
+       and v.status='acceptable' and v.fail_open=false and v.model like 'gemini-%' and v.created_at>=s.ended_at and v.created_at<=r.reviewed_at))
+    and exists(select 1 from public.buklod_ai_validation_attempts v where v.user_id=p_mentee_id
+       and v.question_id='formation:'||s.lesson_id::text||':reflection'
+       and v.answer_hash=public._buklod_ai_answer_hash_v1(r.reflection_text)
+       and v.status='acceptable' and v.fail_open=false and v.model like 'gemini-%' and v.created_at>=s.ended_at and v.created_at<=r.reviewed_at)) into verified;
  end if;
  if not verified then return false; end if;
  -- The finalization worker candidate installs this binding helper. Full candidate set required.
- if exists(select 1 from private.buklod_mentoring_assessment_cutover_v1 c where c.singleton and c.enabled)
- and not coalesce(private.buklod_timed_receipt_binding_ok_v1(s.id,p_mentee_id),false) then return false; end if;
+ if not coalesce(private.buklod_timed_receipt_binding_ok_v1(s.id,p_mentee_id),false) then return false; end if;
  insert into private.buklod_timed_verified_mentee_v1(session_id,user_id,lesson_kind,lesson_id)
  values(s.id,p_mentee_id,s.lesson_kind,s.lesson_id) on conflict do nothing returning user_id into inserted;
  if inserted is null then return exists(select 1 from private.buklod_timed_verified_mentee_v1 v where v.session_id=s.id and v.user_id=p_mentee_id); end if;

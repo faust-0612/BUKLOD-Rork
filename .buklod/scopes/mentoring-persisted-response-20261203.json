@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "objective": "Prevent orphaned mentoring receipts on canonical upsert, preserve timely confirmation while official grader is pending, and close disabled direct finalizer path",
+  "baseRef": "0fce8f8ecf07382977e8503d63e95f231ed68f1d",
+  "productionBaselineEvidence": "Read-only production catalog confirmed canonical ON CONFLICT(user_id,lesson_id) and existing AFTER approval enqueue. No mentoring candidate installation. Exact source requires isolated PostgreSQL validation.",
+  "chosenApproach": "BEFORE validation/stamping, ordered AFTER binding actual persisted ID, official approval-only finalization, strict periodic AI readback, disabled direct worker guard.",
+  "preserveBehaviors": [
+    "Existing official graders, rewards, user data and production cutoffs unchanged; no new native dependencies."
+  ],
+  "acceptanceChecks": [
+    "No receipt for discarded insert id; release completion guard runs after binding; confirmation is not official approval; direct finalizer fails closed when either cutover disabled; actual SQL/RC verification mandatory."
+  ],
+  "regressionTests": [
+    "tests/mentoring-assessment-gate-security.test.mjs",
+    "tests/mentoring-dual-verification-database.test.mjs",
+    "tests/mentoring-finalization-worker.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/mentoring_assessment_gate_candidate.sql",
+    "scripts/db-reconcile/mentoring_assessment_verification_candidate.sql",
+    "tests/mentoring-assessment-gate-security.test.mjs",
+    "tests/mentoring-dual-verification-database.test.mjs",
+    "tests/mentoring-finalization-worker.test.mjs",
+    "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
+    ".buklod/scopes/mentoring-persisted-response-20261203.json"
+  ],
+  "lockedFeatureChanges": [],
+  "releaseIntent": {
+    "target": "genesis-206-consolidated-ota",
+    "dbMigrationRequired": true,
+    "nativeRuntimeChanged": false,
+    "prodPublishAuthorized": false,
+    "status": "DEV_HOLD"
+  }
+}
