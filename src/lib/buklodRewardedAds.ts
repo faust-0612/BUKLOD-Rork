@@ -13,6 +13,13 @@ import {
   buklodAdsTestMode,
 } from '@/lib/buklodAdUnits';
 
+import { recordBuklodAdEvent } from '@/lib/buklodAdDiagnostics';
+import { getBuklodGlobalAdSafetySnapshot } from '@/lib/buklodGlobalAdController';
+
+function recordRewarded(event: 'ad_request' | 'ad_loaded' | 'ad_failed' | 'ad_rendered' | 'ad_dismissed', error?: unknown) {
+  recordBuklodAdEvent('rewarded_optional', event, error, { route: getBuklodGlobalAdSafetySnapshot().pathname, adFormat: 'rewarded' });
+}
+
 /**
  * Rewarded ads are strictly opt-in. This module never grants Circle Points,
  * cash, revenue-share credit, Bayanihan value, or any other transferable /
@@ -26,7 +33,9 @@ export type BuklodRewardedAdResult = {
   reward: RewardedAdReward | null;
 };
 
-const LOAD_TIMEOUT_MS = 10_000;
+const LOAD_TIMEOUT_MS = 20_000;
+const LOAD_FAILURE_BACKOFF_MS = 60_000;
+let retryAfter = 0;
 const SHOW_FAILSAFE_TIMEOUT_MS = 5 * 60 * 1000;
 
 function clean(value: string | undefined) {
@@ -66,11 +75,13 @@ async function prepareRewardedAd(): Promise<boolean> {
 
   if (warmedAd && warmedLoaded) return true;
   if (loadingPromise) return loadingPromise;
+  if (Date.now() < retryAfter) return false;
 
   const ad = RewardedAd.createForAdRequest(unitId, {
     requestNonPersonalizedAdsOnly: false,
   });
 
+  recordRewarded('ad_request');
   warmedAd = ad;
   warmedLoaded = false;
 
@@ -99,30 +110,44 @@ async function prepareRewardedAd(): Promise<boolean> {
 
     unsubscribeLoaded = ad.addAdEventListener(
       RewardedAdEventType.LOADED,
-      () => finishLoad(true),
+      () => { recordRewarded('ad_loaded'); finishLoad(true); },
     );
 
     unsubscribeError = ad.addAdEventListener(
       AdEventType.ERROR,
       (error) => {
+        recordRewarded('ad_failed', error);
+        retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
         console.warn('BUKLOD rewarded load:', error);
         finishLoad(false);
       },
     );
 
     const timeout = setTimeout(
-      () => finishLoad(false),
+      () => {
+        recordRewarded('ad_failed', new Error('REWARDED_AD_LOAD_TIMEOUT'));
+        retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
+        finishLoad(false);
+      },
       LOAD_TIMEOUT_MS,
     );
 
-    ad.load();
+    try { ad.load(); } catch (error) {
+      recordRewarded('ad_failed', error);
+      retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
+      finishLoad(false);
+    }
   });
 
   return loadingPromise;
 }
 
 export function warmBuklodRewardedAd() {
-  void prepareRewardedAd();
+  void prepareRewardedAd().catch(error => {
+    recordRewarded('ad_failed', error);
+    retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
+    clearWarmedAd();
+  });
 }
 
 export async function showBuklodRewardedAd(
@@ -138,9 +163,16 @@ export async function showBuklodRewardedAd(
     };
   }
 
-  const ready = await prepareRewardedAd();
+  showing = true; // Reserve before the first await to prevent double-tap races.
+  let ready = false;
+  try { ready = await prepareRewardedAd(); } catch (error) {
+    recordRewarded('ad_failed', error);
+    retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
+    clearWarmedAd();
+  }
 
   if (!ready || !warmedAd || !warmedLoaded) {
+    showing = false;
     return {
       shown: false,
       earned: false,
@@ -151,8 +183,6 @@ export async function showBuklodRewardedAd(
   const ad = warmedAd;
   let earnedReward: RewardedAdReward | null = null;
   let earnedHandled = false;
-  showing = true;
-
   return await new Promise<BuklodRewardedAdResult>((resolve) => {
     let settled = false;
 
@@ -160,12 +190,13 @@ export async function showBuklodRewardedAd(
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
+      unsubscribeOpened();
       unsubscribeEarned();
       unsubscribeClosed();
       unsubscribeError();
       showing = false;
       clearWarmedAd(ad);
-      void prepareRewardedAd();
+      warmBuklodRewardedAd();
       resolve({
         shown,
         earned: Boolean(earnedReward),
@@ -173,6 +204,7 @@ export async function showBuklodRewardedAd(
       });
     };
 
+    const unsubscribeOpened = ad.addAdEventListener(AdEventType.OPENED, () => recordRewarded('ad_rendered'));
     const unsubscribeEarned = ad.addAdEventListener(
       RewardedAdEventType.EARNED_REWARD,
       (reward) => {
@@ -193,23 +225,27 @@ export async function showBuklodRewardedAd(
 
     const unsubscribeClosed = ad.addAdEventListener(
       AdEventType.CLOSED,
-      () => finish(true),
+      () => { recordRewarded('ad_dismissed'); finish(true); },
     );
 
     const unsubscribeError = ad.addAdEventListener(
       AdEventType.ERROR,
       (error) => {
+        recordRewarded('ad_failed', error);
+        retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
         console.warn('BUKLOD rewarded ad:', error);
         finish(false);
       },
     );
 
     const timeout = setTimeout(
-      () => finish(false),
+      () => { recordRewarded('ad_failed', new Error('REWARDED_AD_SHOW_TIMEOUT')); finish(false); },
       SHOW_FAILSAFE_TIMEOUT_MS,
     );
 
     void ad.show().catch((error) => {
+      recordRewarded('ad_failed', error);
+      retryAfter = Date.now() + LOAD_FAILURE_BACKOFF_MS;
       console.warn('BUKLOD rewarded show:', error);
       finish(false);
     });
