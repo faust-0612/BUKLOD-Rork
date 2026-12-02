@@ -16,7 +16,7 @@ function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;di
  const shared=useThemedShared(); const {theme}=useBuklodTheme();
  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:12,borderWidth:1,borderColor:theme.border,borderRadius:10,marginVertical:4,opacity:disabled?0.45:1}}><Text style={shared.body}>{label}</Text></Pressable>;
 }
-function message(e:unknown){if(e instanceof Error)return e.message;const code=typeof e==='object'&&e!==null&&'code' in e?String(e.code):'';if(code==='PGRST202'||code==='PGRST205'||code==='42P01')return 'Notebook service is temporarily unavailable. Your saved entries are safe. Please retry.';return 'Unable to complete the notebook request. Check your connection and retry.';}
+function message(e:unknown){const code=typeof e==='object'&&e!==null&&'code' in e?String(e.code):'';if(code==='PGRST202'||code==='PGRST205'||code==='42P01')return 'Notebook service is temporarily unavailable. Your saved entries are safe. Please retry.';if(!code&&e instanceof Error&&(/^(An earlier version was already saved\.|Select a smaller date range)/).test(e.message))return e.message;return 'Unable to complete the notebook request. Check your connection and retry.';}
 function Journal({userId}:{userId:string}){
  const insets=useSafeAreaInsets();
  const shared=useThemedShared(); const {theme}=useBuklodTheme();
