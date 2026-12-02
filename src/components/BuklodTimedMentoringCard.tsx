@@ -1,23 +1,28 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Pressable,Text,TextInput,View} from 'react-native';
 import * as Crypto from 'expo-crypto';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import {decode} from 'base64-arraybuffer';
 import {useFocusEffect} from 'expo-router';
 import {supabase} from '@/lib/supabase';
 
 type Lesson={id:string;kind:'canonical'|'release';stage:number;title:string};
 type Learner={id:string;name:string;next_start:string|null};
-type Session={id:string;role:'mentor'|'mentee';lesson_title:string;started_at:string;ended_at:string|null;state:'active'|'ended_pending_evidence';join_code:string|null;checked_in_at:string|null;attendance_confirmed_at:string|null;attendance_count:number|null;deadline:string|null};
+type Session={id:string;role:'mentor'|'mentee';lesson_title:string;started_at:string;ended_at:string|null;state:'active'|'ended_pending_evidence';join_code:string|null;checked_in_at:string|null;attendance_confirmed_at:string|null;attendance_count:number|null;deadline:string|null;evidence_submitted_at:string|null};
 type Context={can_teach:boolean;lessons:Lesson[];learners:Learner[];sessions:Session[]};
 const green='#185D38';
 const fmt=(v:string|null)=>v?new Date(v).toLocaleString():'';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){
- return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{backgroundColor:green,borderRadius:8,padding:10,opacity:disabled?.5:1}}><Text style={{color:'#fff',fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
+ return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{backgroundColor:green,borderRadius:8,padding:10,opacity:disabled ? 0.5 : 1}}><Text style={{color:'#fff',fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
 }
 export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  const [ctx,setCtx]=useState<Context|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [search,setSearch]=useState(''),[learnerSearch,setLearnerSearch]=useState(''),[lesson,setLesson]=useState<Lesson|null>(null),[roster,setRoster]=useState<string[]>([]),[venue,setVenue]=useState('');
  const [code,setCode]=useState<Record<string,string>>({}),[summary,setSummary]=useState<Record<string,string>>({});
+ const [consent,setConsent]=useState<Record<string,boolean>>({});
+ const pendingPhoto=useRef<Record<string,string>>({});
  const seq=useRef(0),locked=useRef(false),request=useRef(Crypto.randomUUID());
  const read=useCallback(async()=>{
   const n=++seq.current;
@@ -35,7 +40,7 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
   }catch(e){if(n===seq.current){setCtx(null);setError(e instanceof Error?e.message:'Session service unavailable.');}}
  },[scopeId]);
  useFocusEffect(useCallback(()=>{void read();return()=>{seq.current++;};},[read]));
- useEffect(()=>{setCtx(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setError('');setCode({});setSummary({});setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
+ useEffect(()=>{setCtx(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});setConsent({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setError('');setCode({});setSummary({});setConsent({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
  const act=async(name:string,args:Record<string,unknown>,reset=false)=>{
   if(locked.current)return;
   const n=seq.current;locked.current=true;setBusy(true);setError('');
@@ -46,6 +51,40 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
    if(reset){setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}
    await read();
   }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Operation not confirmed. Retry.');}
+  finally{locked.current=false;setBusy(false);}
+ };
+
+ const uploadEvidence=async(s:Session)=>{
+  if(locked.current||!consent[s.id])return;
+  const n=seq.current;locked.current=true;setBusy(true);setError('');
+  try{
+   const {data:{user},error:authError}=await supabase.auth.getUser();
+   if(authError||!user||n!==seq.current)throw Error('Session unavailable.');
+   let path=pendingPhoto.current[s.id];
+   if(!path){
+    const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if(!permission.granted)throw Error('Photo permission is needed.');
+    const pick=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsMultipleSelection:false,quality:1});
+    if(pick.canceled)return;
+    const asset=pick.assets?.[0];
+    if(!asset)throw Error('Choose a photo.');
+    const manipulation=ImageManipulator.ImageManipulator.manipulate(asset.uri);
+    manipulation.resize({width:Math.min(asset.width||1280,1280)});
+    const rendered=await manipulation.renderAsync();
+    const image=await rendered.saveAsync({format:ImageManipulator.SaveFormat.JPEG,compress:0.68,base64:true});
+    const {data:{user:current}}=await supabase.auth.getUser();
+    if(current?.id!==user.id||n!==seq.current||!image.base64)throw Error('Photo preparation interrupted.');
+    path=user.id+'/'+s.id+'/'+Crypto.randomUUID()+'.jpg';
+    const {error}=await supabase.storage.from('buklod-mentoring-evidence').upload(path,decode(image.base64),{contentType:'image/jpeg',upsert:false});
+    if(error)throw Error(error.message);
+    if(n!==seq.current)return;
+    pendingPhoto.current[s.id]=path;
+   }
+   const {error}=await (supabase as any).rpc('buklod_attach_timed_mentoring_evidence_v1',{p_session_id:s.id,p_path:path,p_consent:true});
+   if(n!==seq.current)return;
+   if(error)throw Error(error.message);
+   delete pendingPhoto.current[s.id];setConsent(p=>({...p,[s.id]:false}));await read();
+  }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Evidence not confirmed. Retry.');}
   finally{locked.current=false;setBusy(false);}
  };
  const change=()=>{request.current=Crypto.randomUUID();};
@@ -61,7 +100,13 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  {ctx?.sessions.map(s=><View key={s.id} style={{backgroundColor:'#fff',padding:10,borderRadius:8,gap:7}}>
  <Text style={{fontWeight:'800',color:green}}>{s.lesson_title} · {s.role}</Text>
  <Text style={{color:'#294F38'}}>Started: {fmt(s.started_at)}</Text>
- {s.state==='ended_pending_evidence'?<Text style={{color:'#294F38'}}>Ended · pending evidence and assessment. Deadline: {fmt(s.deadline)}. No reward confirmed.</Text>:s.role==='mentor'?<>
+ {s.state==='ended_pending_evidence'?<>
+ <Text style={{color:'#294F38'}}>Ended · pending evidence and assessment. Deadline: {fmt(s.deadline)}. No reward confirmed.</Text>
+ {s.role==='mentor'&&(s.evidence_submitted_at?<Text style={{color:green}}>Private photo received · pending validation.</Text>:<>
+ <Pressable accessibilityRole="checkbox" accessibilityState={{checked:!!consent[s.id]}} disabled={busy} onPress={()=>setConsent(p=>({...p,[s.id]:!p[s.id]}))}><Text style={{color:green}}>{consent[s.id]?'☑':'☐'} I have permission to upload private evidence (guardian consent for minors).</Text></Pressable>
+ <Action label={pendingPhoto.current[s.id]?'Retry evidence attachment':'Upload private teaching photo'} disabled={busy||!consent[s.id]} onPress={()=>void uploadEvidence(s)}/>
+ </>)}
+ </>:s.role==='mentor'?<>
  <Text selectable style={{color:green}}>Join code: {s.join_code}</Text>
  <Text style={{color:'#294F38'}}>Independent attendance confirmations: {s.attendance_count||0}</Text>
  <TextInput style={field} editable={!busy} multiline placeholder="Teaching summary (20+ characters)" value={summary[s.id]||''} onChangeText={v=>setSummary(p=>({...p,[s.id]:v}))}/>
