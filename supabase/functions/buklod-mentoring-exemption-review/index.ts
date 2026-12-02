@@ -24,6 +24,15 @@ Deno.serve(async req=>{
  let body;try{body=await req.json();}catch{return reply(400,{error:"Invalid request"});}
  const id=String(body?.id||""),revision=String(body?.revision||"");
  if(!uuid.test(id)||!uuid.test(revision))return reply(400,{error:"Invalid application"});
+ if(body?.action==="staff_document"){
+  const anon=Deno.env.get("SUPABASE_ANON_KEY");if(!anon)return reply(503,{error:"Review service unavailable"});
+  const reviewer=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false}});
+  const {data:path,error}=await reviewer.rpc("buklod_open_mentoring_exemption_proof_v1",{p_id:id,p_revision:revision});
+  if(error||typeof path!=="string")return reply(403,{error:"Proof review not authorized"});
+  const {data:signed,error:signError}=await admin.storage.from("buklod-mentoring-exemption-proof").createSignedUrl(path,60);
+  if(signError||!signed?.signedUrl)return reply(503,{error:"Document unavailable"});
+  return reply(200,{signed_url:signed.signedUrl});
+ }
  const {data:claim,error:claimError}=await admin.rpc("buklod_claim_mentoring_exemption_review_v1",{p_id:id,p_user_id:user.id,p_revision:revision});
  if(claimError)return reply(503,{error:"Review unavailable"});
  if(!claim)return reply(200,{status:"unchanged"});
