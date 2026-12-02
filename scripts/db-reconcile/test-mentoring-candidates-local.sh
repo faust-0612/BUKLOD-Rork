@@ -25,6 +25,7 @@ files=(
  mentoring_session_reward_consumer_candidate.sql
  mentoring_accountability_candidate.sql
  mentoring_activity_share_candidate.sql
+ mentoring_extended_reward_consumer_candidate.sql
  mentoring_publication_queue_candidate.sql
  mentoring_admin_faith_monthly_candidate.sql
 )

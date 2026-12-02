@@ -33,7 +33,8 @@
     "Default-disabled canonical Daily Reading/Word/ABAKA activity attribution at verification transition, one eligible active assigned mentor, exact shared Cluster, unique completion source and source-credit lookup; no credit until verified accountability and reversal consumers.",
     "Automatically enqueue one verified-session recognition intent; all actual participants independently consent; separate photo consent and withdrawal; no direct Wall posting or reward until actual Cluster identity/publisher verified.",
     "Disabled server-derived mentor rolling accountability candidate with actual eligible teaching opportunities, 7/14/21/30-day flags, first valid pending 48h pause, documented admin pause, recovery and new-assignment-only guard. Requires hourly scheduler, actual SQL tests, event-time share and learner/exempted clocks before enabling.",
-    "Opt-in rollback-only local Supabase SQL install/smoke harness with actual catalog RLS/grants and disabled finance/negative auth assertions; no remote DSN, no production execution, no new project. Authenticated fixture/concurrency tests still required."
+    "Opt-in rollback-only local Supabase SQL install/smoke harness with actual catalog RLS/grants and disabled finance/negative auth assertions; no remote DSN, no production execution, no new project. Authenticated fixture/concurrency tests still required.",
+    "Disabled service-only activity-sharing and initial Faithful Mentor consumers, exact source and event-time eligibility, atomic BP/QMP receipt, existing settlement guard, no repeat initial achievement or automatic historical debit. Actual reversal reconciliation and SQL testing mandatory."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
@@ -47,7 +48,8 @@
     "tests/mentoring-activity-share-source.test.mjs",
     "tests/mentoring-publication-consent.test.mjs",
     "tests/mentoring-accountability-enforcement.test.mjs",
-    "tests/mentoring-local-sql-gate.test.mjs"
+    "tests/mentoring-local-sql-gate.test.mjs",
+    "tests/mentoring-extended-reward-consumer.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_commitment_candidate.sql",
@@ -86,7 +88,9 @@
     "tests/mentoring-accountability-enforcement.test.mjs",
     "scripts/db-reconcile/test-mentoring-candidates-local.sh",
     "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
-    "tests/mentoring-local-sql-gate.test.mjs"
+    "tests/mentoring-local-sql-gate.test.mjs",
+    "scripts/db-reconcile/mentoring_extended_reward_consumer_candidate.sql",
+    "tests/mentoring-extended-reward-consumer.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -137,7 +141,8 @@
         "tests/mentoring-session-reward-finance.test.mjs",
         "tests/mentoring-dual-verification-policy.test.mjs",
         "tests/mentoring-activity-share-source.test.mjs",
-        "tests/mentoring-accountability-enforcement.test.mjs"
+        "tests/mentoring-accountability-enforcement.test.mjs",
+        "tests/mentoring-extended-reward-consumer.test.mjs"
       ]
     }
   ],

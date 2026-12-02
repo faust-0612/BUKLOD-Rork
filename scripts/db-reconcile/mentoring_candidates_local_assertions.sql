@@ -7,7 +7,7 @@ begin
  'buklod_timed_evidence_validation_v1','buklod_timed_mentee_receipts_v1','buklod_timed_verified_mentee_v1',
  'buklod_timed_reward_outbox_v1','buklod_mentoring_exemptions_v1','buklod_mentoring_exemption_audit_v1',
  'buklod_mentoring_response_bindings_v1','buklod_mentor_accountability_v1','buklod_mentoring_activity_attribution_v1',
- 'buklod_mentoring_public_consent_v1','buklod_mentoring_publication_queue_v1'])
+ 'buklod_mentoring_public_consent_v1','buklod_mentoring_publication_queue_v1','buklod_mentoring_extended_receipts_v1','buklod_mentoring_faithful_initial_v1','buklod_mentoring_reward_review_v1'])
  loop
   if not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname=t and c.relrowsecurity) then raise exception 'Missing private RLS: %',t; end if;
   if has_table_privilege('authenticated','private.'||t,'SELECT') or has_table_privilege('authenticated','private.'||t,'INSERT') or has_table_privilege('authenticated','private.'||t,'UPDATE') or has_table_privilege('anon','private.'||t,'SELECT') then raise exception 'Direct private table access: %',t; end if;
@@ -19,7 +19,9 @@ begin
  'public.buklod_claim_mentoring_exemption_review_v1(uuid,uuid,uuid)',
  'public.buklod_finish_mentoring_exemption_ai_v1(uuid,uuid,text,text)',
  'public.buklod_reconcile_mentor_accountability_v1(uuid)',
- 'public.buklod_reconcile_mentor_accountability_batch_v1(integer)'])
+ 'public.buklod_reconcile_mentor_accountability_batch_v1(integer)',
+ 'public.buklod_credit_mentoring_activity_share_v1(text,uuid,text)',
+ 'public.buklod_credit_faithful_mentor_initial_v1(uuid)'])
  loop
   if has_function_privilege('anon',f,'EXECUTE') or has_function_privilege('authenticated',f,'EXECUTE') or not has_function_privilege('service_role',f,'EXECUTE') then raise exception 'Service-only privilege mismatch: %',f; end if;
  end loop;
@@ -35,12 +37,17 @@ begin
  if (select enabled from private.buklod_mentoring_assessment_cutover_v1 where singleton) or
     (select enabled from private.buklod_timed_reward_cutover_v1 where singleton) or
     (select enabled from private.buklod_mentor_accountability_cutover_v1 where singleton) or
-    (select enabled from private.buklod_mentoring_share_cutover_v1 where singleton)
+    (select enabled from private.buklod_mentoring_share_cutover_v1 where singleton) or
+ (select enabled from private.buklod_mentoring_extended_reward_cutover_v1 where singleton)
  then raise exception 'Cutover enabled unexpectedly'; end if;
  result:=public.buklod_credit_verified_mentoring_reward_v1('synthetic:never-credit');
  if result->>'state' is distinct from 'disabled' then raise exception 'Financial disabled path failed'; end if;
  result:=public.buklod_reconcile_mentor_accountability_batch_v1(100);
  if result->>'status' is distinct from 'disabled' then raise exception 'Accountability disabled path failed'; end if;
+ result:=public.buklod_credit_mentoring_activity_share_v1('daily_bible',null,'synthetic');
+ if result->>'state' is distinct from 'disabled' then raise exception 'Share disabled path failed'; end if;
+ result:=public.buklod_credit_faithful_mentor_initial_v1(null);
+ if result->>'state' is distinct from 'disabled' then raise exception 'Achievement disabled path failed'; end if;
  if not exists(select 1 from storage.buckets b where b.id='buklod-mentoring-exemption-proof' and b.public=false and b.file_size_limit=5242880) then raise exception 'Private proof bucket missing'; end if;
  if private.buklod_timed_lesson_version_v1('canonical','00000000-0000-0000-0000-000000000000'::uuid) is not null then raise exception 'Missing lesson incorrectly fingerprinted'; end if;
  if private.buklod_timed_next_start_v1('00000000-0000-0000-0000-000000000000'::uuid) is not null then raise exception 'Unexpected empty history cooldown'; end if;
