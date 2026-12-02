@@ -37,3 +37,16 @@ export function mentorActivityShare(event, assignments, existingShareKeys, activ
   if(existingShareKeys.includes(key))return null;
   return {key,mentorId:matches[0].mentorId,sourceLedgerId:event.id,bp:rates[event.activityType],qmp:2};
 }
+
+// Reference calculation only: all timestamps and pause intervals must be trusted server records.
+export function evaluateMentoringAccountability({nowMs,lastVerifiedSessionAtMs,eligibleSinceMs,pausedDurationMs=0,pauseReason=null,pendingUntilMs=null,hasEligibleParticipants=true,hasAvailableLesson=true,approvedLeave=false,role="mentor"}){
+ const day=86400000;
+ if(!Number.isSafeInteger(nowMs)||!Number.isSafeInteger(eligibleSinceMs)||eligibleSinceMs>nowMs||!Number.isSafeInteger(pausedDurationMs)||pausedDurationMs<0||!["mentor","mentee","exempted_learner"].includes(role))return {status:"unavailable",restrictNewRewards:true};
+ if(lastVerifiedSessionAtMs!==null&&(!Number.isSafeInteger(lastVerifiedSessionAtMs)||lastVerifiedSessionAtMs>nowMs))return {status:"unavailable",restrictNewRewards:true};
+ const anchor=Math.max(eligibleSinceMs,lastVerifiedSessionAtMs??eligibleSinceMs);
+ const days=Math.floor(Math.max(0,nowMs-anchor-pausedDurationMs)/day);
+ const paused=!hasEligibleParticipants||!hasAvailableLesson||approvedLeave||pauseReason==="system_outage"||pauseReason==="approved_emergency"||(Number.isSafeInteger(pendingUntilMs)&&pendingUntilMs>=nowMs&&pendingUntilMs<=nowMs+2*day);
+ if(paused)return {status:"paused",days,restrictNewRewards:false,teachingOpen:true};
+ if(role!=="mentor")return {status:days>=21?"restricted":days>=14?"overdue":days>=7?"reminder":"active",days,restrictNewRewards:days>=21,teachingOpen:true};
+ return {status:days>=30?"suspended":days>=21?"restricted":days>=14?"overdue":days>=7?"reminder":"active",days,holdActivityShare:days>=14,restrictAssignments:days>=21,holdAchievement:days>=21,holdRegularReward:days>=30,teachingOpen:true};
+}
