@@ -91,7 +91,7 @@ function Journal({userId}:{userId:string}){
    {suggestions(rows).map(s=><Text key={s} style={shared.body}>• {s}</Text>)}</Card>
    <Card><Text style={shared.h2}>Timeline & compilation</Text>
    <TextInput accessibilityLabel="Filter by year" value={year} onChangeText={setYear} maxLength={4} editable={!busy} keyboardType="number-pad" placeholder="Year (blank = lifetime)" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border},shared.body]}/>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{['all',...manualKinds,'bible','teaching','attendance'].map(k=><Action key={k} label={(k===filter?'✓ ':'')+k} disabled={busy} onPress={()=>setFilter(k)}/>)}</View>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{['all',...manualKinds,'bible','kl','teaching','attendance'].map(k=><Action key={k} label={(k===filter?'✓ ':'')+k} disabled={busy} onPress={()=>setFilter(k)}/>)}</View>
    <Action label={syncing?'Syncing activity history…':'Sync activity history'} disabled={busy||syncing} onPress={()=>void run(async()=>{await capture();await load();})}/>
    <Text style={shared.muted}>Exports include every matching saved entry, not only the visible page. Files are private; share only intentionally.</Text>
    <Action label="Export diary (TXT)" disabled={busy||syncing} onPress={()=>download('txt')}/><Action label="Export printable diary (HTML)" disabled={busy||syncing} onPress={()=>download('html')}/><Action label="Export full data (JSON)" disabled={busy||syncing} onPress={()=>download('json')}/>
