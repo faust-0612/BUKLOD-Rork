@@ -24,7 +24,8 @@
     "Candidate server-timed session start, roster reservations, independent check-in/end attendance and 1h/24h pacing; requires authenticated SQL integration and evidence/assessment wiring before release.",
     "Role-specific timed session context, qualified lesson/roster selection, own session recovery, code entry, independent attendance, end/cancel controls; never claims approval before evidence/assessment.",
     "Exact lesson version hash, trusted evidence attestation with duplicate screening, learner confirmation receipt, official source approval, per-learner uniqueness and idempotent reward outbox; no ledger activation before integration.",
-    "Disabled-by-default verified session ledger consumer; BP/QMP source-only service RPC and atomic receipt, protected principal exclusion, no global Wall cap change, closed settlement hold; enable only after integration and verification."
+    "Disabled-by-default verified session ledger consumer; BP/QMP source-only service RPC and atomic receipt, protected principal exclusion, no global Wall cap change, closed settlement hold; enable only after integration and verification.",
+    "Exemption workflow candidate: single proof, private upload, same revision, BSOC case, explicit AI processing enable flag, structured review and user-bound grant; human review, retention and gate activation still require verification."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
@@ -32,7 +33,8 @@
     "tests/mentoring-faith-admin-auth-report.test.mjs",
     "tests/mentoring-timed-session-security.test.mjs",
     "tests/mentoring-dual-verification-database.test.mjs",
-    "tests/mentoring-session-reward-finance.test.mjs"
+    "tests/mentoring-session-reward-finance.test.mjs",
+    "tests/mentoring-exemption-security.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_commitment_candidate.sql",
@@ -54,7 +56,10 @@
     "scripts/db-reconcile/mentoring_assessment_verification_candidate.sql",
     "tests/mentoring-dual-verification-database.test.mjs",
     "scripts/db-reconcile/mentoring_session_reward_consumer_candidate.sql",
-    "tests/mentoring-session-reward-finance.test.mjs"
+    "tests/mentoring-session-reward-finance.test.mjs",
+    "scripts/db-reconcile/mentoring_exemption_candidate.sql",
+    "supabase/functions/buklod-mentoring-exemption-review/index.ts",
+    "tests/mentoring-exemption-security.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -68,7 +73,8 @@
         "tests/mentoring-faith-admin-auth-report.test.mjs",
         "tests/mentoring-timed-session-security.test.mjs",
         "tests/mentoring-dual-verification-database.test.mjs",
-        "tests/mentoring-session-reward-finance.test.mjs"
+        "tests/mentoring-session-reward-finance.test.mjs",
+        "tests/mentoring-exemption-security.test.mjs"
       ]
     },
     {
@@ -79,6 +85,16 @@
       ],
       "tests": [
         "tests/mentoring-cluster-scope-accountability.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Add authenticated private proof workflow and narrowly scoped service-only AI worker; no active grant or changes to existing assessment enforcement.",
+      "preservedBehaviors": [
+        "No change to existing public storage, BSOC proof access, point ledger or lesson progression."
+      ],
+      "tests": [
+        "tests/mentoring-exemption-security.test.mjs"
       ]
     }
   ],
