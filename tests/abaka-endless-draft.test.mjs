@@ -8,3 +8,8 @@ test('duplicate title',()=>assert.throws(()=>validateDraft({...sample,title:'Exi
 test('duplicate answers',()=>assert.throws(()=>validateDraft({...sample,options:['Unang sagot','Unang sagot','Ikatlong sagot','Ikaapat na sagot']},claim)));
 test('invented scripture reference',()=>assert.throws(()=>validateDraft({...sample,blocks:sample.blocks.map((x,i)=>i===1?{...x,verses:[99]}:x)},claim)));
 test('missing reflection',()=>assert.throws(()=>validateDraft({...sample,blocks:sample.blocks.map(x=>({...x,kind:'body'}))},claim)));
+test('all teaching blocks require a real verse',()=>assert.throws(()=>validateDraft({...sample,blocks:[...sample.blocks,{kind:'body',text:'Unreferenced teaching is not acceptable.',verses:[]}]},claim)));
+test('duplicate normalized titles',()=>assert.throws(()=>validateDraft({...sample,title:'EXISTING-title!'},claim)));
+test('invalid correct answer',()=>assert.throws(()=>validateDraft({...sample,correct:'E'},claim)));
+test('reference deduplication',()=>assert.equal(validateDraft({...sample,blocks:sample.blocks.map((x,i)=>i===1?{...x,verses:[1,1]}:x)},claim).blocks[1].refs.length,1));
+test('punctuation-only answer',()=>assert.throws(()=>validateDraft({...sample,options:['!!!!!',...sample.options.slice(1)]},claim)));
