@@ -6,7 +6,7 @@ on:
       - integration/genesis-206-staging-ota-final-20261201
     paths:
       - '.eas/workflows/genesis-206-staging-cloud.yml'
-    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_EXPO_DEC02_04') }}
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_EXPO_DEC02_05') }}
 concurrency:
   group: genesis-206-staging-cloud-publish
   cancel_in_progress: false
@@ -41,7 +41,7 @@ jobs:
           git merge-base --is-ancestor 81ec60f725313970db203632f6fed619f1370824 HEAD
           git diff --quiet
           git diff --cached --quiet
-          timeout 5m node scripts/restore-genesis-206-approved-ota-pack.mjs
+          timeout 8m bash scripts/restore-genesis-206-approved-ota-pack.sh
           if [ ! -x /usr/lib/postgresql/17/bin/initdb ]; then
             echo 'Provisioning PostgreSQL 17 for disposable local QA only'
             command -v sudo
