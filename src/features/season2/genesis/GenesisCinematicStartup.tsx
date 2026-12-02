@@ -109,7 +109,7 @@ function FirstLightBurst({ phase, lightweight }: { phase: Animated.Value; lightw
       styles.burst,
       {
         opacity: phase.interpolate({ inputRange:[0,.12,.35,.7,1], outputRange:[0,0,.9,.78,.43] }),
-        transform:[{ scale:phase.interpolate({ inputRange:[0,.12,.75,1], outputRange:[.23,.23,1.43,1.43] }) }],
+        transform:[{ scale:lightweight ? 1 : phase.interpolate({ inputRange:[0,.12,.75,1], outputRange:[.23,.23,1.43,1.43] }) }],
       },
     ]}>
       {!lightweight ? <Svg width="100%" height="100%" viewBox="0 0 460 460">
@@ -158,16 +158,20 @@ export default function GenesisCinematicStartup({ children }: { children: React.
     const chromeBackup = setTimeout(() => markBuklodStartupChromeReady(), 20000);
     const appSubscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
     let mounted = true;
+    let motionEventReceived = false;
     // Bound preference lookup; never hold startup on a stalled native promise.
     const motionBackup = setTimeout(() => {
       if (mounted) setMotionReduced(previous => previous ?? false);
     }, 150);
     void AccessibilityInfo.isReduceMotionEnabled().then(value => {
-      if (mounted) setMotionReduced(previous => previous ?? Boolean(value));
+      if (mounted && !motionEventReceived) setMotionReduced(Boolean(value));
     }).catch(() => {
       if (mounted) setMotionReduced(previous => previous ?? false);
     });
-    const reduceSubscription = AccessibilityInfo.addEventListener('reduceMotionChanged', v => setMotionReduced(Boolean(v)));
+    const reduceSubscription = AccessibilityInfo.addEventListener('reduceMotionChanged', v => {
+      motionEventReceived = true;
+      if (mounted) setMotionReduced(Boolean(v));
+    });
     return () => {
       mounted = false;
       clearTimeout(backup);
