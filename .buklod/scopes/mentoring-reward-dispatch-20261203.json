@@ -10,13 +10,15 @@
   "acceptanceChecks": [
     "Dispatch no-op unless all seven coordinated cutovers enabled; bounded lanes, source-only consumers, durable retry and audited admin requeue; no direct writes to balances; no schedule activation; full SQL/RC gates remain mandatory.",
     "Independent server-recorded mentor and learner midpoint checkpoints, own-session status readback and retained accrued restrictions during pauses; actual photo authenticity and legacy index still require separate verified worker.",
-    "Bounded private JPEG worker, deterministic SHA256 and 64-bit difference hash, leased source-only jobs, legacy coverage and duplicate review, checkpoint-bound attestation. Edge token provisioning, worker scheduler, review resolution, SQL and runtime verification still required."
+    "Bounded private JPEG worker, deterministic SHA256 and 64-bit difference hash, leased source-only jobs, legacy coverage and duplicate review, checkpoint-bound attestation. Edge token provisioning, worker scheduler, review resolution, SQL and runtime verification still required.",
+    "Monthly verified mentoring analysis includes distinct sessions/learners, Cluster rankings, bounded latest 100 list and matched credited receipts; no payment or reward entitlement, missing Notebook/SALIKSIK and reversal reconciliation remain explicit."
   ],
   "regressionTests": [
     "tests/mentoring-reward-dispatch.test.mjs",
     "tests/mentoring-cluster-scope-accountability.test.mjs",
     "tests/mentoring-checkpoints-recovery.test.mjs",
-    "tests/mentoring-photo-worker-security.test.mjs"
+    "tests/mentoring-photo-worker-security.test.mjs",
+    "tests/mentoring-monthly-timed-report.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
@@ -36,7 +38,10 @@
     "scripts/db-reconcile/mentoring_photo_worker_candidate.sql",
     "supabase/functions/buklod-mentoring-evidence-worker/index.ts",
     "supabase/functions/buklod-mentoring-evidence-worker/fingerprint.mjs",
-    "tests/mentoring-photo-worker-security.test.mjs"
+    "tests/mentoring-photo-worker-security.test.mjs",
+    "scripts/db-reconcile/mentoring_admin_faith_monthly_candidate.sql",
+    "src/components/BuklodAdminFaithMonthlyReport.tsx",
+    "tests/mentoring-monthly-timed-report.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -47,7 +52,8 @@
       ],
       "tests": [
         "tests/mentoring-checkpoints-recovery.test.mjs",
-        "tests/mentoring-photo-worker-security.test.mjs"
+        "tests/mentoring-photo-worker-security.test.mjs",
+        "tests/mentoring-monthly-timed-report.test.mjs"
       ]
     },
     {
@@ -58,6 +64,16 @@
       ],
       "tests": [
         "tests/mentoring-photo-worker-security.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Extend System Admin monthly analytics with read-only matched BP/QMP mentoring receipts, independent session and learner totals.",
+      "preservedBehaviors": [
+        "No credit issuance, no reward balance mutation, existing legacy activity report and admin access retained."
+      ],
+      "tests": [
+        "tests/mentoring-monthly-timed-report.test.mjs"
       ]
     }
   ],

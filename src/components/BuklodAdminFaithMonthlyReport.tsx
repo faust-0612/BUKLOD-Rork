@@ -3,8 +3,9 @@ import {ActivityIndicator,Pressable,Text,View} from 'react-native';
 import {supabase} from '@/lib/supabase';
 type Category={kind:string;events:number;members:number};
 type Leader={kind:string;name:string;count:number;rank:number};
-type Report={month:string;unique_members:number;categories:Category[];top:Leader[];unavailable:string[];recognition_only:boolean};
-const labels:Record<string,string>={daily_reading:'Daily Reading',word:'Word / Devotion',abaka:'ABAKA',buklod_101_105:'BUKLOD 101–105',buklod_106_107:'BUKLOD 106–107',legacy_mentor_report:'Legacy approved mentor reports (not dual verified)'};
+type Timed={verified_sessions:number;verified_mentee_completions:number;unique_mentors:number;unique_mentees:number;awaiting_verification:number;credited_session_bp:number;credited_session_qmp:number;credited_activity_bp:number;credited_activity_qmp:number;faithful_mentor_awards:number;credited_faithful_bp:number;credited_faithful_qmp:number;clusters:{id:string;name:string;sessions:number;completions:number;learners:number;rank:number}[];latest_sessions:{id:string;cluster_name:string;mentor_name:string;verified_learners:number;verified_at:string}[]};
+type Report={timed_mentoring?:Timed;month:string;unique_members:number;categories:Category[];top:Leader[];unavailable:string[];recognition_only:boolean};
+const labels:Record<string,string>={daily_reading:'Daily Reading',word:'Word / Devotion',abaka:'ABAKA',buklod_101_105:'BUKLOD 101–105',buklod_106_107:'BUKLOD 106–107',legacy_mentor_report:'Legacy approved mentor reports (not dual verified)',dual_verified_session:'Dual-verified mentoring sessions',dual_verified_mentee:'Dual-verified mentee completions'};
 function manilaMonth(offset:number){
  const date=new Date(Date.now()+8*3600000);
  return new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+offset,1)).toISOString().slice(0,10);
@@ -47,6 +48,17 @@ export default function BuklodAdminFaithMonthlyReport(){
    {report.categories.map(c=><Text key={c.kind} style={{color:'#294F38'}}>{labels[c.kind]||c.kind}: {c.events} verified records · {c.members} participants</Text>)}
    <Text style={{fontWeight:'800',color:'#185D38'}}>Top monthly activity (per category)</Text>
    {report.top.length?report.top.map((t,i)=><Text key={t.kind+':'+i} style={{color:'#294F38'}}>{labels[t.kind]||t.kind} · #{t.rank} {t.name} — {t.count}</Text>):<Text style={{color:'#405E4B'}}>No qualifying records this month.</Text>}
+   {report.timed_mentoring&&<>
+    <Text style={{fontWeight:'800',color:'#185D38'}}>Verified mentoring analysis</Text>
+    <Text style={{color:'#294F38'}}>{report.timed_mentoring.verified_sessions} sessions · {report.timed_mentoring.unique_mentors} mentors · {report.timed_mentoring.verified_mentee_completions} learner completions · {report.timed_mentoring.unique_mentees} unique learners</Text>
+    <Text style={{color:'#294F38'}}>Ended this month, still awaiting verification: {report.timed_mentoring.awaiting_verification}</Text>
+    <Text style={{color:'#294F38'}}>Matched credited receipts this month: sessions {report.timed_mentoring.credited_session_bp} BP / {report.timed_mentoring.credited_session_qmp} QMP; shares {report.timed_mentoring.credited_activity_bp} BP / {report.timed_mentoring.credited_activity_qmp} QMP; Faithful Mentor {report.timed_mentoring.faithful_mentor_awards} awards ({report.timed_mentoring.credited_faithful_bp} BP / {report.timed_mentoring.credited_faithful_qmp} QMP).</Text>
+    <Text style={{fontWeight:'800',color:'#185D38'}}>Cluster rankings · top 100</Text>
+    {report.timed_mentoring.clusters.map(c=><Text key={c.id} style={{color:'#294F38'}}>#{c.rank} {c.name} — {c.sessions} sessions · {c.completions} completions · {c.learners} learners</Text>)}
+    <Text style={{fontWeight:'800',color:'#185D38'}}>Verified session report · latest 100</Text>
+    {report.timed_mentoring.latest_sessions.map(s=><Text key={s.id} style={{color:'#294F38'}}>{s.cluster_name} · {s.mentor_name} · {s.verified_learners} verified learners · {new Date(s.verified_at).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'})}</Text>)}
+    <Text style={{fontSize:12,color:'#405E4B'}}>Sessions counted once at first verified receipt; learner completions counted independently. Receipt totals are not payout or cash settlement amounts.</Text>
+   </>}
    {!!report.unavailable.length&&<Text style={{color:'#8D5C26'}}>Not included yet: {report.unavailable.join(', ')}.</Text>}
    <Text style={{fontSize:12,color:'#405E4B'}}>Activity counts are not a spirituality score or automatic reward entitlement. No BP/QMP issued here.</Text>
   </>}
