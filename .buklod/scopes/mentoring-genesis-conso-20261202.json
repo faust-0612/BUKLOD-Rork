@@ -25,7 +25,8 @@
     "Role-specific timed session context, qualified lesson/roster selection, own session recovery, code entry, independent attendance, end/cancel controls; never claims approval before evidence/assessment.",
     "Exact lesson version hash, trusted evidence attestation with duplicate screening, learner confirmation receipt, official source approval, per-learner uniqueness and idempotent reward outbox; no ledger activation before integration.",
     "Disabled-by-default verified session ledger consumer; BP/QMP source-only service RPC and atomic receipt, protected principal exclusion, no global Wall cap change, closed settlement hold; enable only after integration and verification.",
-    "Exemption workflow candidate: single proof, private upload, same revision, BSOC case, explicit AI processing enable flag, structured review and user-bound grant; human review, retention and gate activation still require verification."
+    "Exemption workflow candidate: single proof, private upload, same revision, BSOC case, explicit AI processing enable flag, structured review and user-bound grant; human review, retention and gate activation still require verification.",
+    "Mobile/web exemption form with one private PDF/image, explicit AI consent, status, upload and retry."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
@@ -59,7 +60,8 @@
     "tests/mentoring-session-reward-finance.test.mjs",
     "scripts/db-reconcile/mentoring_exemption_candidate.sql",
     "supabase/functions/buklod-mentoring-exemption-review/index.ts",
-    "tests/mentoring-exemption-security.test.mjs"
+    "tests/mentoring-exemption-security.test.mjs",
+    "src/components/BuklodMentoringExemptionCard.tsx"
   ],
   "lockedFeatureChanges": [
     {
