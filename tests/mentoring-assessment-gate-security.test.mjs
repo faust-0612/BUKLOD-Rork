@@ -22,3 +22,18 @@ test('response guard is disabled by default, protects canonical and release writ
  assert.match(sql,/before insert or update on public.mentoring_release_submissions/);
  assert.match(sql,/Final completion guards must be reconciled/);
 });
+
+test('server-owned exact response binding closes separate official completion write routes',()=>{
+ assert.match(sql,/create table private\.buklod_mentoring_response_bindings_v1/);
+ assert.match(sql,/new.submitted_at:=server_time/);
+ assert.match(sql,/primary key\(kind,source_id\)/);
+ assert.match(sql,/b.bound_at is distinct from p_submitted/);
+ assert.match(sql,/b.response_digest is distinct from private\.buklod_timed_response_digest_v1/);
+ assert.match(sql,/b.lesson_version is distinct from private\.buklod_timed_lesson_version_v1/);
+ assert.match(sql,/before insert or update on public.lesson_progress/);
+ assert.match(sql,/before insert or update on public.member_lesson_attempts/);
+ assert.match(sql,/zz_buklod_mentoring_release_completion_guard_v1/);
+ assert.match(sql,/Official completion requires an authorized mentoring assessment receipt/);
+ assert.match(sql,/b.bound_at<=s.ended_at\+interval '48 hours'/);
+ assert.match(sql,/migrate\/reconcile genuine pre-cutover pending approvals/);
+});
