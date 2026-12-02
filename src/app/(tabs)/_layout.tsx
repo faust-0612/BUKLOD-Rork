@@ -68,7 +68,9 @@ function SwipeDashboardHeader() {
     : insets.top;
   const { width: headerWidth, fontScale: headerFontScale } = useWindowDimensions();
   const showTagline = headerWidth >= 460 && headerFontScale <= 1.25;
-  const { theme } = useBuklodTheme();
+  const { theme, paletteId } = useBuklodTheme();
+  const genesisLight = genesisPreview && paletteId === 'cloudWhite';
+  const headerForeground = genesisLight ? theme.textPrimary : '#FFFFFF';
   const { unreadCount, refreshUnread } = useNotifications();
   const [navigationMenuOpen, setNavigationMenuOpen] = useState(false);
   const route = buklodDashboardRoute(pathname);
@@ -145,13 +147,13 @@ function SwipeDashboardHeader() {
       style={{
         paddingTop: headerTopInset,
         minHeight: (scrollCompact ? 48 : 56) + headerTopInset,
-        backgroundColor: genesisPreview ? GENESIS_PALETTE.cosmos : (publicMinimal ? '#0B2048' : theme.headerSurface),
+        backgroundColor: genesisLight ? theme.headerSurface : genesisPreview ? GENESIS_PALETTE.cosmos : (publicMinimal ? '#0B2048' : theme.headerSurface),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingLeft: publicMinimal ? 4 : 12,
         borderBottomWidth: 1,
-        borderBottomColor: genesisPreview ? GENESIS_PALETTE.line : (publicMinimal ? '#1D3D70' : theme.border),
+        borderBottomColor: genesisLight ? theme.border : genesisPreview ? GENESIS_PALETTE.line : (publicMinimal ? '#1D3D70' : theme.border),
       }}
     >
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -160,13 +162,13 @@ function SwipeDashboardHeader() {
             accessibilityHint="Shows BUKLOD destinations" onPress={() => setNavigationMenuOpen(true)}
             style={({ pressed }) => ({ minWidth: 48, minHeight: 48, borderRadius: 12,
               justifyContent: 'center', alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
-            <MaterialCommunityIcons name="menu" size={26} color="#FFFFFF" />
+            <MaterialCommunityIcons name="menu" size={26} color={headerForeground} />
           </Pressable>
         )}
         <View
           accessibilityLabel="BUKLOD Green B logo"
           style={{width:scrollCompact?31:35,height:scrollCompact?31:35,
-            borderRadius:10,overflow:'hidden',backgroundColor:genesisPreview?GENESIS_PALETTE.cosmos:(publicMinimal?'#0B2048':theme.headerSurface)}}>
+            borderRadius:10,overflow:'hidden',backgroundColor:genesisLight?theme.headerSurface:genesisPreview?GENESIS_PALETTE.cosmos:(publicMinimal?'#0B2048':theme.headerSurface)}}>
           <Image
             source={require('../../../assets/release/buklod-main-canonical.png')}
             resizeMode="contain"
@@ -178,11 +180,11 @@ function SwipeDashboardHeader() {
           />
         </View>
         <View style={{flex:1,minWidth:0}}>
-          <Text numberOfLines={1} style={{color:genesisPreview?GENESIS_PALETTE.textOnDark:(publicMinimal?'#FFFFFF':theme.accent),fontSize:scrollCompact?19:21,
+          <Text numberOfLines={1} style={{color:genesisLight?theme.textPrimary:genesisPreview?GENESIS_PALETTE.textOnDark:(publicMinimal?'#FFFFFF':theme.accent),fontSize:scrollCompact?19:21,
             lineHeight:scrollCompact?26:29,fontWeight:'900'}}>{title}</Text>
           {genesisPreview ? (
             <Text accessibilityLabel={GENESIS_IDENTITY.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}
-              style={{color:GENESIS_PALETTE.goldLight,fontSize:9,lineHeight:12,fontWeight:'900',letterSpacing:0.2}}>
+              style={{color:genesisLight?theme.warning:GENESIS_PALETTE.goldLight,fontSize:9,lineHeight:12,fontWeight:'900',letterSpacing:0.2}}>
               {GENESIS_IDENTITY.title}
             </Text>
           ) : !scrollCompact && showTagline ? <Text numberOfLines={1} style={{color:publicMinimal?'#D6E5FF':theme.textMuted,fontSize:10,
@@ -212,7 +214,7 @@ function SwipeDashboardHeader() {
               accessibilityHint="Search BUKLOD features and see suggestions" onPress={() => router.push('/feature-search' as any)}
               style={({ pressed }) => ({ minWidth: 46, minHeight: 48, borderRadius: 13,
                 alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.72 : 1 })}>
-              <MaterialCommunityIcons name="magnify" size={25} color="#FFFFFF" />
+              <MaterialCommunityIcons name="magnify" size={25} color={headerForeground} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -235,14 +237,14 @@ function SwipeDashboardHeader() {
                 borderRadius: 14,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: pressed ? 'rgba(255,255,255,0.14)' : 'transparent',
+                backgroundColor: pressed ? (genesisLight ? theme.accentSoft : 'rgba(255,255,255,0.14)') : 'transparent',
                 opacity: pressed ? 0.72 : 1,
               })}
             >
               <MaterialCommunityIcons
                 name="bell-outline"
                 size={23}
-                color="#FFFFFF"
+                color={headerForeground}
               />
 
               {unreadCount > 0 ? (
@@ -260,7 +262,7 @@ function SwipeDashboardHeader() {
                     justifyContent: 'center',
                     backgroundColor: theme.danger,
                     borderWidth: 2,
-                    borderColor: '#0B2048',
+                    borderColor: genesisLight ? theme.headerSurface : '#0B2048',
                   }}
                 >
                   <Text
