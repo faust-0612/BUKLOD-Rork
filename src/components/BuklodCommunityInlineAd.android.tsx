@@ -75,8 +75,8 @@ type Props = {
 // retries to compensate for missing inventory.
 // Avoid treating a slow but valid 3G response as a terminal no-fill.
 // Requests remain single-flight and no-fill retries keep their shared cooldown.
-const AD_LOAD_TIMEOUT_MS = 12_000;
-const FIRST_VIEW_AD_LOAD_TIMEOUT_MS = 9_000;
+const AD_LOAD_TIMEOUT_MS = 18_000;
+const FIRST_VIEW_AD_LOAD_TIMEOUT_MS = 18_000;
 const FEED_AD_CARD_HEIGHT = 392;
 const AD_PENDING_SLOT_HEIGHT = 8;
 
