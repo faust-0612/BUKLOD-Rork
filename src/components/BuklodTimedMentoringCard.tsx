@@ -18,6 +18,7 @@ function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;di
  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{backgroundColor:green,borderRadius:8,padding:10,opacity:disabled ? 0.5 : 1}}><Text style={{color:'#fff',fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
 }
 export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
+ const [accountability,setAccountability]=useState<{status:string;reason?:string;eligible_seconds?:number;hold_share?:boolean;restrict_assignments?:boolean;hold_achievement?:boolean;hold_regular_reward?:boolean}|null>(null);
  const [ctx,setCtx]=useState<Context|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [search,setSearch]=useState(''),[learnerSearch,setLearnerSearch]=useState(''),[lesson,setLesson]=useState<Lesson|null>(null),[roster,setRoster]=useState<string[]>([]),[venue,setVenue]=useState('');
  const [code,setCode]=useState<Record<string,string>>({}),[summary,setSummary]=useState<Record<string,string>>({});
@@ -28,21 +29,21 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  const seq=useRef(0),locked=useRef(false),request=useRef(Crypto.randomUUID());
  const read=useCallback(async()=>{
   const n=++seq.current;
-  if(!scopeId){setCtx(null);return;}
+  if(!scopeId){setCtx(null);setAccountability(null);return;}
   try{
    const {data:{user},error:authError}=await supabase.auth.getUser();
    if(authError||!user)throw Error('Sign in to view your mentoring sessions.');
-   const {data,error}=await (supabase as any).rpc('buklod_my_timed_mentoring_context_v1',{p_scope_id:scopeId});
+   const [{data,error},accountabilityResult]=await Promise.all([(supabase as any).rpc('buklod_my_timed_mentoring_context_v1',{p_scope_id:scopeId}),(supabase as any).rpc('buklod_my_mentor_accountability_v1')]);
    const {data:{user:current}}=await supabase.auth.getUser();
    if(n!==seq.current)return;
-   if(current?.id!==user.id){setCtx(null);return;}
-   if(error?.code==='PGRST202'||error?.code==='42883'||error?.code==='42501'){setCtx(null);return;}
+   if(current?.id!==user.id){setCtx(null);setAccountability(null);return;}
+   if(error?.code==='PGRST202'||error?.code==='42883'||error?.code==='42501'){setCtx(null);setAccountability(null);return;}
    if(error||!Array.isArray(data?.sessions)||!Array.isArray(data?.lessons)||!Array.isArray(data?.learners))throw Error('Unable to load timed sessions.');
-   setCtx(data);setError('');
-  }catch(e){if(n===seq.current){setCtx(null);setError(e instanceof Error?e.message:'Session service unavailable.');}}
+   setCtx(data);setAccountability(!accountabilityResult.error&&typeof accountabilityResult.data?.status==='string'&&!['disabled','unknown','unavailable'].includes(accountabilityResult.data.status)?accountabilityResult.data:null);setError('');
+  }catch(e){if(n===seq.current){setCtx(null);setAccountability(null);setError(e instanceof Error?e.message:'Session service unavailable.');}}
  },[scopeId]);
  useFocusEffect(useCallback(()=>{void read();return()=>{seq.current++;};},[read]));
- useEffect(()=>{setCtx(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});setConsent({});setConfirmation({});setPublicConsent({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setError('');setCode({});setSummary({});setConsent({});setConfirmation({});setPublicConsent({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
+ useEffect(()=>{setCtx(null);setAccountability(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});setConsent({});setConfirmation({});setPublicConsent({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setAccountability(null);setError('');setCode({});setSummary({});setConsent({});setConfirmation({});setPublicConsent({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
  const act=async(name:string,args:Record<string,unknown>,reset=false)=>{
   if(locked.current)return;
   const n=seq.current;locked.current=true;setBusy(true);setError('');
@@ -125,6 +126,15 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  <Text style={{fontSize:15,fontWeight:'900',color:green}}>Timed Mentoring Sessions</Text>
  <Text style={{fontSize:12,color:'#294F38'}}>20-minute minimum · independent attendance · server-recorded timing. Ending a session does not approve it or award points.</Text>
  {error?<Text accessibilityRole="alert" style={{color:'#9A302B'}}>{error}</Text>:null}
+ {accountability&&ctx?.can_teach&&<View style={{padding:8,backgroundColor:'#fff',borderRadius:8,gap:4}}>
+ <Text style={{color:green,fontWeight:'800'}}>Mentor accountability · {accountability.status.replaceAll('_',' ')}</Text>
+ <Text style={{color:'#294F38'}}>Eligible time without verified session: {Math.floor((accountability.eligible_seconds||0)/86400)} days · {accountability.reason?.replaceAll('_',' ').toLowerCase()||'Observed eligibility'}</Text>
+ {!!accountability.hold_share&&<Text style={{color:'#9A302B'}}>New mentee activity shares restricted.</Text>}
+ {!!accountability.restrict_assignments&&<Text style={{color:'#9A302B'}}>New learner assignments restricted.</Text>}
+ {!!accountability.hold_achievement&&<Text style={{color:'#9A302B'}}>Faithful Mentor achievement eligibility restricted.</Text>}
+ {!!accountability.hold_regular_reward&&<Text style={{color:'#9A302B'}}>Regular mentor reward eligibility restricted.</Text>}
+ <Text style={{color:'#294F38'}}>Recovery teaching remains available; prior legitimate rewards are not reset.</Text>
+ </View>}
  <Action label="Refresh sessions" disabled={busy} onPress={()=>void read()}/>
  {busy?<ActivityIndicator color={green}/>:null}
  {ctx?.sessions.map(s=><View key={s.id} style={{backgroundColor:'#fff',padding:10,borderRadius:8,gap:7}}>
