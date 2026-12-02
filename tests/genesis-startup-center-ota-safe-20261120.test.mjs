@@ -36,10 +36,16 @@ test('keep timed single-shot cinematic, accessibility and chrome/biometric gate 
     'duration: motionReduced ? 100 : 180',
   ]) assert.ok(scene.includes(token), 'Broken launch safeguard: ' + token);
 });
-test('existing signed 2.0.6 APK-native configuration is byte-for-byte unchanged', () => {
-  const expected = execFileSync('git', ['show', 'f1bca8319113402caffe99bd78c7ed0e963f963f:app.config.js'], {encoding:'utf8'});
-  const actual = src('app.config.js');
-  assert.equal(actual, expected, 'Native config differs from signed Genesis staging baseline: APK rebuild needed');
+test('existing signed 2.0.6 native configuration is byte-for-byte unchanged for the selected release lane', () => {
+  const productionRc=process.env.APP_VARIANT==='production' &&
+    process.env.EXPO_PUBLIC_APP_ENV==='production' &&
+    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true';
+  // Exact Git blob IDs from immutable native baselines: production AAB 4c311efb,
+  // staging APK f1bca831. No checkout-depth dependency and no relaxed equality.
+  const expected=productionRc?'ad6c9c012e2ef7e084d14c055c5ab819937b7556':'608472fa082f4a2314efc9a3d1417679e0032e15';
+  const actual=src('app.config.js');
+  const actualBlob=execFileSync('git',['hash-object','app.config.js'],{encoding:'utf8'}).trim();
+  assert.equal(actualBlob,expected,'Native config differs from the pinned signed release lane: rebuild or reconcile before OTA');
   assert.ok(actual.includes(": './assets/release/splash-icon.png'"), 'Existing native splash remains pinned');
   assert.ok(actual.includes("genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png'"), 'Signed 2.0.6 Genesis native green B splash remains pinned');
   const preview = src('src/components/BuklodMainBrandIntro.tsx');
