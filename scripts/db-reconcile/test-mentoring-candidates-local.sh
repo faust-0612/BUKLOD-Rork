@@ -28,6 +28,7 @@ files=(
  mentoring_extended_reward_consumer_candidate.sql
  mentoring_publication_queue_candidate.sql
  mentoring_admin_faith_monthly_candidate.sql
+ mentoring_finalization_worker_candidate.sql
 )
 {
  echo 'begin;'

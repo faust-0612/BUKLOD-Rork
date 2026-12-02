@@ -161,6 +161,9 @@ begin
     and private.buklod_timed_response_digest_v1(r.id,r.question_answers,r.reflection_text,r.submitted_at)=receipt.source_digest) into verified;
  end if;
  if not verified then return false; end if;
+ -- The finalization worker candidate installs this binding helper. Full candidate set required.
+ if exists(select 1 from private.buklod_mentoring_assessment_cutover_v1 c where c.singleton and c.enabled)
+ and not coalesce(private.buklod_timed_receipt_binding_ok_v1(s.id,p_mentee_id),false) then return false; end if;
  insert into private.buklod_timed_verified_mentee_v1(session_id,user_id,lesson_kind,lesson_id)
  values(s.id,p_mentee_id,s.lesson_kind,s.lesson_id) on conflict do nothing returning user_id into inserted;
  if inserted is null then return exists(select 1 from private.buklod_timed_verified_mentee_v1 v where v.session_id=s.id and v.user_id=p_mentee_id); end if;
