@@ -195,5 +195,58 @@ begin
 end; $$;
 revoke all on function public.buklod_cancel_timed_mentoring_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_cancel_timed_mentoring_v1(uuid) to authenticated;
+
+-- Read-only role-specific recovery context; join code is returned only to owner.
+create function public.buklod_my_timed_mentoring_context_v1(p_scope_id uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $
+declare actor uuid:=auth.uid(); can_teach boolean; lessons jsonb:='[]'::jsonb; learners jsonb:='[]'::jsonb; sessions jsonb;
+begin
+ if actor is null or not exists(select 1 from public.buklod_scopes sc where sc.id=p_scope_id and sc.scope_type='CLUSTER' and sc.status='ACTIVE')
+ or not public.buklod_user_is_active_scope_member(p_scope_id,actor) then
+  raise exception 'Active Cluster membership required' using errcode='42501';
+ end if;
+ can_teach:=coalesce(public.has_capability(actor,'mentor'),false)
+ and not public.buklod_is_system_admin()
+ and not exists(select 1 from public.buklod_foundation_protected_principals pp where pp.user_id=actor and pp.protected)
+ and exists(select 1 from public.buklod_scope_role_assignments ra where ra.scope_id=p_scope_id and ra.user_id=actor and ra.status='ACTIVE' and ra.role_key in ('ADMIN','CLUSTER_ADMIN'))
+ and exists(select 1 from private.buklod_mentoring_commitment_v1 c where c.user_id=actor and c.scope_id=p_scope_id and c.agreement_version='20261202.v1');
+ if can_teach then
+  select coalesce(jsonb_agg(to_jsonb(q) order by q.stage,q.title,q.id),'[]'::jsonb) into lessons from (
+   select l.id,'canonical'::text kind,t.stage_code::integer stage,t.title||' · '||l.title title
+   from public.learning_lessons l join public.learning_tracks t on t.id=l.track_id
+   where t.status='published' and l.content_ready=true and t.stage_code::text in ('101','102','103','104','105')
+   and exists(select 1 from public.member_lesson_attempts a where a.user_id=actor and a.lesson_id=l.id and a.review_status='approved' and a.is_active_attempt=true and a.reset_at is null)
+   union all
+   select r.id,'release',r.stage_code,r.title_fil from public.mentoring_lesson_releases r
+   where r.status='published' and r.stage_code in (106,107) and r.release_date<=(now() at time zone 'Asia/Manila')::date
+   and exists(select 1 from public.mentoring_release_submissions a where a.user_id=actor and a.release_id=r.id and a.status='approved')
+  ) q;
+  select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',coalesce(nullif(p.full_name,''),'Member'),'next_start',private.buklod_timed_next_start_v1(p.id)) order by p.full_name,p.id),'[]'::jsonb) into learners
+  from public.profiles p join public.mentor_assignments ma on ma.disciple_id=p.id and ma.mentor_id=actor and ma.is_active
+  where p.is_active=true and p.id<>actor and public.buklod_user_is_active_scope_member(p_scope_id,p.id)
+  and exists(select 1 from private.buklod_mentoring_commitment_v1 c where c.user_id=p.id and c.scope_id=p_scope_id and c.agreement_version='20261202.v1');
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'role',case when q.mentor_id=actor then 'mentor' else 'mentee' end,
+  'lesson_title',q.title,'started_at',q.started_at,'ended_at',q.ended_at,'state',q.state,'join_code',case when q.mentor_id=actor and q.state='active' then q.join_code else null end,
+  'checked_in_at',q.checked_in_at,'attendance_confirmed_at',q.attendance_confirmed_at,
+  'attendance_count',case when q.mentor_id=actor then q.attendance_count else null end,
+  'deadline',case when q.state='ended_pending_evidence' then q.ended_at+interval '48 hours' else null end) order by q.started_at desc),'[]'::jsonb) into sessions
+ from (
+ select s.id,s.mentor_id,s.join_code,s.started_at,s.ended_at,s.state,
+ coalesce(l.title,r.title_fil,'Official lesson') title,a.checked_in_at,a.attendance_confirmed_at,
+ (select count(*) from private.buklod_mentor_timed_attendees_v1 ca where ca.session_id=s.id and ca.attendance_confirmed_at is not null) attendance_count
+ from private.buklod_mentor_timed_sessions_v1 s
+ left join private.buklod_mentor_timed_attendees_v1 a on a.session_id=s.id and a.user_id=actor
+ left join public.learning_lessons l on s.lesson_kind='canonical' and l.id=s.lesson_id
+ left join public.mentoring_lesson_releases r on s.lesson_kind='release' and r.id=s.lesson_id
+ where s.scope_id=p_scope_id and (s.mentor_id=actor or a.user_id=actor)
+ and (s.state='active' or (s.state='ended_pending_evidence' and s.ended_at>=now()-interval '7 days'))
+ order by (s.state='active') desc,s.started_at desc limit 50
+ ) q;
+ return jsonb_build_object('can_teach',can_teach,'lessons',lessons,'learners',learners,'sessions',sessions);
+end; $;
+revoke all on function public.buklod_my_timed_mentoring_context_v1(uuid) from public,anon,authenticated;
+grant execute on function public.buklod_my_timed_mentoring_context_v1(uuid) to authenticated;
+
 -- No assessment unlock, evidence approval or financial award here. These must be integrated before cutover.
 commit;
