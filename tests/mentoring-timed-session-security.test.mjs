@@ -27,3 +27,17 @@ test('candidate restricts start to authorized cluster member and exact passed le
  assert.match(sql,/enable row level security/);
  assert.doesNotMatch(sql,/insert into public\.buklod_points_ledger|buklod_community_qmp_record_event_v1/);
 });
+
+test('authenticated role-specific session context and mobile/web controls',()=>{
+ assert.match(sql,/case when q.mentor_id=actor and q.state='active' then q.join_code else null end/);
+ assert.match(sql,/s.mentor_id=actor or a.user_id=actor/);
+ const ui=readFileSync(new URL('../src/components/BuklodTimedMentoringCard.tsx',import.meta.url),'utf8');
+ assert.match(ui,/buklod_start_timed_mentoring_v1/);
+ assert.match(ui,/buklod_timed_mentee_check_in_v1/);
+ assert.match(ui,/buklod_timed_mentee_attendance_v1/);
+ assert.match(ui,/buklod_end_timed_mentoring_v1/);
+ assert.match(ui,/buklod_cancel_timed_mentoring_v1/);
+ assert.match(ui,/request.current/);
+ assert.match(ui,/n!==seq.current/);
+ assert.match(ui,/No reward confirmed/);
+});
