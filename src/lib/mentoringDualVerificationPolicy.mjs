@@ -50,3 +50,31 @@ export function evaluateMentoringAccountability({nowMs,lastVerifiedSessionAtMs,e
  if(role!=="mentor")return {status:days>=21?"restricted":days>=14?"overdue":days>=7?"reminder":"active",days,restrictNewRewards:days>=21,teachingOpen:true};
  return {status:days>=30?"suspended":days>=21?"restricted":days>=14?"overdue":days>=7?"reminder":"active",days,holdActivityShare:days>=14,restrictAssignments:days>=21,holdAchievement:days>=21,holdRegularReward:days>=30,teachingOpen:true};
 }
+
+// Server-only reference: lock per mentee across mentors/scopes and reserve at start; include eligible pending ended sessions.
+export function evaluateMenteeLessonInterval({menteeId,proposedStartMs,priorSessions,activationAtMs}){
+ const hour=3600000,day=24*hour;
+ const fail=()=>({allowed:false,reason:"unavailable",nextEligibleAtMs:null});
+ if(typeof menteeId!=="string"||!menteeId||!Number.isSafeInteger(proposedStartMs)||!Number.isSafeInteger(activationAtMs)||proposedStartMs<activationAtMs||!Array.isArray(priorSessions))return fail();
+ const relevant=priorSessions.filter(s=>s.menteeId===menteeId&&s.countsForInterval===true);
+ if(relevant.some(s=>!s.sessionId||!Number.isSafeInteger(s.startedAtMs)||s.startedAtMs<activationAtMs||s.startedAtMs>proposedStartMs||(s.endedAtMs!==null&&(!Number.isSafeInteger(s.endedAtMs)||s.endedAtMs<s.startedAtMs||s.endedAtMs>proposedStartMs))))return fail();
+ if(new Set(relevant.map(s=>s.sessionId)).size!==relevant.length)return fail();
+ if(relevant.some(s=>s.endedAtMs===null))return {allowed:false,reason:"active_session",nextEligibleAtMs:null};
+ relevant.sort((a,b)=>a.startedAtMs-b.startedAtMs);
+ let count=0,lastEnd=null;
+ for(const s of relevant){
+  if(lastEnd!==null&&s.startedAtMs<lastEnd)return fail();
+  if(lastEnd===null||s.startedAtMs-lastEnd>=day)count=1;
+  else{if(count>=2||s.startedAtMs-lastEnd<hour)return fail();count=2;}
+  lastEnd=s.endedAtMs;
+ }
+ if(lastEnd===null)return {allowed:true,reason:"first_lesson",nextEligibleAtMs:activationAtMs};
+ const next=lastEnd+(count===2?day:hour);
+ return {allowed:proposedStartMs>=next,reason:proposedStartMs>=next?"eligible":count===2?"rest_24h":"rest_1h",nextEligibleAtMs:next};
+}
+
+// No private evidence becomes public by default. Separate consent and approved public media required.
+export function verifiedMentoringPostEligibility({sessionId,clusterId,sessionVerified,clusterPublishingAuthorized,publicPostConsent,publicPhotoConsent,publicMediaApproved,alreadyPublished}){
+ if(!sessionId||!clusterId||sessionVerified!==true||clusterPublishingAuthorized!==true||publicPostConsent!==true||alreadyPublished!==false)return null;
+ return {sourceKey:`verified_mentoring:${sessionId}`,authorClusterId:clusterId,includePhoto:publicPhotoConsent===true&&publicMediaApproved===true,personalAuthor:false,rewardEligible:false};
+}
