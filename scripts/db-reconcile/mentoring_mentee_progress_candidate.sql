@@ -1,16 +1,18 @@
 -- Read-only Cluster Admin follow-up candidate. Install after the accountability candidate.
 -- Advisory calendar-age reminders only; never drive penalties, rewards or lesson access.
 begin;
-create function public.buklod_my_cluster_mentee_progress_v1(p_scope_id uuid)
+create function private.buklod_cluster_mentee_progress_for_actor_v1(p_scope_id uuid,actor uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $progress$
-declare actor uuid:=auth.uid(); ts timestamptz:=now(); result jsonb;
+declare ts timestamptz:=now(); result jsonb;
 begin
  if actor is null or p_scope_id is null
  or not exists(select 1 from public.buklod_scopes sc where sc.id=p_scope_id and sc.scope_type='CLUSTER' and sc.status='ACTIVE')
  or not coalesce(public.buklod_user_is_active_scope_member(p_scope_id,actor),false)
  or not exists(select 1 from public.buklod_scope_role_assignments ra where ra.scope_id=p_scope_id and ra.user_id=actor and ra.status='ACTIVE' and ra.role_key in ('ADMIN','CLUSTER_ADMIN'))
  then raise exception 'Active exact-Cluster Admin required' using errcode='42501'; end if;
- if not coalesce(public.has_capability(actor,'mentor'),false) or coalesce(public.buklod_is_system_admin(),false)
+ if not coalesce(public.has_capability(actor,'mentor'),false) or coalesce(private.buklod_is_platform_official_v1(actor),false)
+ or exists(select 1 from public.profiles p where p.id=actor and p.role::text='system_admin')
+ or exists(select 1 from public.user_roles ur where ur.user_id=actor and ur.role='system_admin' and ur.is_active)
  or exists(select 1 from public.buklod_foundation_protected_principals pp where pp.user_id=actor and pp.protected)
  then return jsonb_build_object('status','not_mentor','actor_id',actor,'scope_id',p_scope_id); end if;
  with roster as (
@@ -90,6 +92,11 @@ begin
  from classified;
  return result;
 end; $progress$;
+revoke all on function private.buklod_cluster_mentee_progress_for_actor_v1(uuid,uuid) from public,anon,authenticated,service_role;
+create function public.buklod_my_cluster_mentee_progress_v1(p_scope_id uuid)
+returns jsonb language sql stable security definer set search_path='' as $actor$
+ select private.buklod_cluster_mentee_progress_for_actor_v1(p_scope_id,auth.uid());
+$actor$;
 revoke all on function public.buklod_my_cluster_mentee_progress_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_my_cluster_mentee_progress_v1(uuid) to authenticated;
 commit;
