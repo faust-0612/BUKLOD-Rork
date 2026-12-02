@@ -158,7 +158,7 @@ function NoteBubble({
 }
 
 function BuklodCommunityConnectRail() {
-  const { theme } = useBuklodTheme();
+  const { theme, paletteId } = useBuklodTheme();
   const { profile, user } = useAuth();
   const [contacts, setContacts] = useState<ConnectSuggestedContact[]>([]);
   const [searchContacts, setSearchContacts] = useState<ConnectSuggestedContact[]>([]);
@@ -377,7 +377,7 @@ function BuklodCommunityConnectRail() {
 
   return (
     <View style={styles.shell}>
-      {GENESIS_WALL ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Image source={GENESIS_GALAXY_IMAGES.nebula} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.20}]}/></View> : null}
+      {GENESIS_WALL && paletteId !== 'cloudWhite' ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Image source={GENESIS_GALAXY_IMAGES.nebula} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.20}]}/></View> : null}
       <View style={styles.searchWrap}>
         <ConnectInboxSearch
           inline
