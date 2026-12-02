@@ -39,3 +39,14 @@ test('exemption application directly in lesson dashboard, private one-document f
  assert.match(ui,/current\?\.id!==user\.id/);
  assert.match(read('src/app/scope/buklod-lesson/index.tsx'),/<BuklodMentoringExemptionCard scopeId=\{scopeId\}/);
 });
+
+test('staff proof access requires delegated and assigned BSOC reviewer or System Admin; decisions revision-bound',()=>{
+ const sql=read('scripts/db-reconcile/mentoring_exemption_candidate.sql');const edge=read('supabase/functions/buklod-mentoring-exemption-review/index.ts');
+ assert.match(sql,/a\.user_id<>auth.uid\(\)/);
+ assert.match(sql,/c\.assigned_to=auth.uid\(\) and public\.buklod_bsoc_can\('bsoc.support.manage'\)/);
+ assert.match(sql,/r\.revoked_at is null/);
+ assert.match(sql,/Only System Admin can revoke an approved exemption/);
+ assert.match(sql,/'proof_access',auth.uid\(\)/);
+ assert.match(edge,/reviewer\.rpc\("buklod_open_mentoring_exemption_proof_v1"/);
+ assert.match(edge,/createSignedUrl\(path,60\)/);
+});
