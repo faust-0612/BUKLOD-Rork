@@ -808,7 +808,7 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
       <Card>
         <Text style={shared.h2}>Discipleship pathways</Text>
         <Text style={shared.body}>BUKLOD Official Curriculum: the structured formation journey below.</Text>
-        <Text style={shared.body}>Only official Organizations registered as Church and approved by the System Admin may manage their own curriculum and shared ministry resources. Independent curriculum management is not available to ordinary Clusters.</Text>
+        <Text style={shared.body}>Only official Organizations registered as Church and identity-verified may manage their own curriculum and shared ministry resources. Independent curriculum management is not available to ordinary Clusters.</Text>
         {activeScope?.scope_type === 'ORGANIZATION' && <BuklodOrganizationDiscipleship key={activeScope.scope_id + ':' + (user?.id ?? '')} scopeId={activeScope.scope_id} />}
       </Card>
       <SectionTitle>

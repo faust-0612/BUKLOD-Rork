@@ -14,6 +14,7 @@ function OrganizationCatalog({scopeId}: {scopeId:string}) {
  const {theme}=useBuklodTheme();
  const {user}=useAuth();
  const [enabled,setEnabled]=useState(false),[canManage,setCanManage]=useState(false),[loading,setLoading]=useState(true);
+ const [canVerify,setCanVerify]=useState(false),[verificationStatus,setVerificationStatus]=useState<string|null>(null),[proof,setProof]=useState('');
  const [rows,setRows]=useState<Entry[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[source,setSource]=useState(''),[url,setUrl]=useState('');
  const [category,setCategory]=useState<'CHURCH_CURRICULUM'|'MINISTRY_RESOURCE'>('CHURCH_CURRICULUM');
@@ -21,12 +22,13 @@ function OrganizationCatalog({scopeId}: {scopeId:string}) {
  const generation=useRef(0), writing=useRef(false);
  const reload=useCallback(async()=>{
   const n=++generation.current;
-  setLoading(true);setError('');setEnabled(false);setCanManage(false);setRows([]);
+  setLoading(true);setError('');setEnabled(false);setCanManage(false);setCanVerify(false);setVerificationStatus(null);setRows([]);
   if(!user?.id){setLoading(false);return;}
   try {
    const p=await (supabase as any).rpc('buklod_open_discipleship_permissions_v1',{p_org:scopeId});
    if(n!==generation.current)return;
    if(p.error)throw p.error;
+   setCanVerify(p.data?.can_verify===true);setVerificationStatus(p.data?.verification_status??null);
    if(!p.data?.enabled)return;
    setEnabled(true);setCanManage(p.data.can_manage===true);
    const q=await (supabase as any).from('buklod_open_discipleship_resources').select('id,title,description,category,source_attribution,resource_url').eq('organization_id',scopeId).order('created_at',{ascending:false}).limit(100);
@@ -50,10 +52,16 @@ function OrganizationCatalog({scopeId}: {scopeId:string}) {
   }catch{if(n===generation.current)setError('Could not save. Verify permission and connection before retrying.');}
   finally{writing.current=false;setBusy(false);}
  };
- if(!enabled&&!loading)return error?<Text style={{color:theme.textSecondary}}>{error}</Text>:null;
+ if(!enabled&&!loading&&!canVerify)return error?<Text style={{color:theme.textSecondary}}>{error}</Text>:null;
  if(loading)return <ActivityIndicator color={theme.accent}/>;
  const textColor={color:theme.textPrimary}, muted={color:theme.textSecondary};
  const inputStyle=[styles.input,textColor,{borderColor:theme.border}];
+ const submitIdentity=async()=>{
+  if(writing.current||proof.trim().length<8)return;
+  writing.current=true;setBusy(true);setError('');const n=generation.current;
+  try{const q=await (supabase as any).rpc('buklod_submit_church_org_identity_v1',{p_org:scopeId,p_proof:proof.trim()});if(n!==generation.current)return;if(q.error)throw q.error;setProof('');await reload();}catch{if(n===generation.current)setError('Could not submit verification evidence.');}finally{writing.current=false;setBusy(false);}
+ };
+ if(!enabled)return <View style={[styles.card,{borderColor:theme.border,backgroundColor:theme.surface}]}><Text style={[styles.title,textColor]}>Church identity verification</Text><Text style={muted}>Verify your Church Organization once. Curriculum access activates automatically after identity verification, without a separate approval.</Text><Text style={muted}>Status: {verificationStatus??'NOT SUBMITTED'}</Text>{error?<Text style={muted}>{error}</Text>:null}{verificationStatus!=='SUBMITTED'&&<><TextInput accessibilityLabel="Church identity evidence" placeholder="Public church website or document reference" placeholderTextColor={theme.textMuted} value={proof} onChangeText={setProof} maxLength={500} editable={!busy} style={inputStyle}/><Text style={muted}>Do not include passwords, identity numbers or private documents here.</Text><Pressable accessibilityRole="button" disabled={busy||proof.trim().length<8} onPress={()=>void submitIdentity()} style={styles.action}><Text style={{color:theme.accent}}>Submit for identity verification</Text></Pressable></>}<Pressable accessibilityRole="button" onPress={()=>void reload()} style={styles.action}><Text style={{color:theme.accent}}>Refresh status</Text></Pressable></View>;
  return <View style={[styles.card,{borderColor:theme.border,backgroundColor:theme.surface}]}>
   <Text style={[styles.title,textColor]}>Organization Discipleship</Text>
   <Text style={muted}>{OPEN_DISCIPLESHIP.localNotice}</Text>
