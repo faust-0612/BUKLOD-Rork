@@ -1,4 +1,4 @@
--- DEV candidate. Install only after timed-session, commitment, verification and reward candidates.
+-- DEV candidate. Install only after timed-session, commitment, verification, reward and accountability candidates.
 -- Capture at the verified source transition, not when a delayed credit is claimed.
 -- This file does not credit a ledger, alter mentee points, or activate any production switch.
 begin;
@@ -22,9 +22,11 @@ create table private.buklod_mentoring_activity_attribution_v1(
  mentor_id uuid references auth.users(id),
  scope_id uuid references public.buklod_scopes(id),
  observed_at timestamptz not null,
+ accountability_observed_at timestamptz,
+ accountability_status text,
  bp integer not null,
  qmp integer not null check(qmp=2),
- attribution_state text not null check(attribution_state in ('attributed','no_eligible_mentor','ambiguous','accountability_review')),
+ attribution_state text not null check(attribution_state in ('attributed','no_eligible_mentor','ambiguous','accountability_review','inactive_period')),
  primary key(activity,mentee_id,canonical_item),
  check((activity in ('daily_bible','devotional') and bp=2 and source_id is not null) or (activity='abc_growth_lesson' and bp=5 and source_ledger_id is not null)),
  check((mentor_id is null and scope_id is null) or (mentor_id is not null and scope_id is not null and mentor_id<>mentee_id))
@@ -37,7 +39,7 @@ create index buklod_mentoring_activity_attribution_mentor_v1 on private.buklod_m
 create function private.buklod_capture_mentoring_share_v1()
 returns trigger language plpgsql security definer set search_path='' as $share$
 declare cfg private.buklod_mentoring_share_cutover_v1; learner uuid; activity_key text; item text; src uuid; ledger uuid;
- bp_rate int; event_time timestamptz; matches int; mentor uuid; scope uuid; outcome text;
+ bp_rate int; event_time timestamptz; matches int; mentor uuid; scope uuid; outcome text; acc private.buklod_mentor_accountability_v1;
 begin
  select * into cfg from private.buklod_mentoring_share_cutover_v1 where singleton=true;
  if not found or not cfg.enabled then return new; end if;
@@ -76,11 +78,16 @@ begin
   and exists(select 1 from private.buklod_mentoring_commitment_v1 c where c.user_id=ma.mentor_id and c.scope_id=sc.id and c.agreement_version='20261202.v1')
   and exists(select 1 from private.buklod_mentoring_commitment_v1 c where c.user_id=learner and c.scope_id=sc.id and c.agreement_version='20261202.v1')
  ) q;
- if matches=1 then outcome:='accountability_review';
+ if matches=1 then
+  select * into acc from private.buklod_mentor_accountability_v1 a where a.mentor_id=mentor and a.observed_at<=event_time and a.observed_at>=event_time-interval '2 hours';
+  if not found or not exists(select 1 from private.buklod_mentor_accountability_cutover_v1 c where c.singleton and c.enabled and c.activated_at<=event_time) then
+   outcome:='accountability_review';
+  elsif acc.hold_share then outcome:='inactive_period';
+  else outcome:='attributed'; end if;
  elsif matches=0 then mentor:=null;scope:=null;outcome:='no_eligible_mentor';
  else mentor:=null;scope:=null;outcome:='ambiguous'; end if;
- insert into private.buklod_mentoring_activity_attribution_v1(activity,mentee_id,canonical_item,source_id,source_ledger_id,mentor_id,scope_id,observed_at,bp,qmp,attribution_state)
- values(activity_key,learner,item,src,ledger,mentor,scope,event_time,bp_rate,2,outcome)
+ insert into private.buklod_mentoring_activity_attribution_v1(activity,mentee_id,canonical_item,source_id,source_ledger_id,mentor_id,scope_id,observed_at,accountability_observed_at,accountability_status,bp,qmp,attribution_state)
+ values(activity_key,learner,item,src,ledger,mentor,scope,event_time,acc.observed_at,acc.status,bp_rate,2,outcome)
  on conflict on constraint buklod_mentoring_activity_attribution_v1_pkey do nothing;
  return new;
 end; $share$;
@@ -96,7 +103,7 @@ returns uuid language plpgsql stable set search_path='' as $source$
 declare a private.buklod_mentoring_activity_attribution_v1; l_id uuid;
 begin
  select * into a from private.buklod_mentoring_activity_attribution_v1 where activity=p_activity and mentee_id=p_mentee and canonical_item=p_item;
- if not found or a.mentor_id is null or a.scope_id is null then return null; end if;
+ if not found or a.mentor_id is null or a.scope_id is null or a.attribution_state<>'attributed' then return null; end if;
  if a.activity='daily_bible' then
   select l.id into l_id from public.daily_bible_submissions s join public.buklod_points_ledger l on l.source_id=s.id and l.user_id=s.user_id
   where s.id=a.source_id and s.user_id=a.mentee_id and s.assignment_id::text=a.canonical_item and s.status='approved'
