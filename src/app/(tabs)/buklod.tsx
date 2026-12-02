@@ -1,4 +1,5 @@
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
+import { GenesisFirstLightScene } from '@/features/season2/genesis/GenesisFirstLightScene';
 import { wallAudioMixEnabled } from '@/lib/buklodWallAudioReleaseFlags';
 import { WallPostStyleEditor } from '@/components/BuklodWallPostDesignPicker';
 import { useWallPostStyles, authorizeWallPostStyle, DEFAULT_WALL_POST_STYLE, persistWallPostStyle, isDefaultWallPostStyle, type WallPostStyle } from '@/lib/buklodWallPostStylePersistence';
@@ -541,6 +542,7 @@ function LegacyPublicBuklodScreen(){
   shared,
   paletteId,
  }=useBuklodPresentation();
+ const genesisWallLight = isGenesisPreviewBuild() && paletteId === 'cloudWhite';
  const wallComposerTone = getBuklodCardTone('peach', isBuklodDarkPaletteId(paletteId));
  const wallGalleryTone = getBuklodCardTone('sky', isBuklodDarkPaletteId(paletteId));
  const { showFeedback }=useBuklodFeedback();
@@ -5588,6 +5590,8 @@ const communityFeedRows =
  }, [communityComposerOpen]);
  if(!featureEnabled('community_feed'))return <FeatureUnavailable title="Community"/>;
  return <>
+ <View style={{flex:1}}>
+ {genesisWallLight ? <View pointerEvents="none" style={{position:'absolute',top:0,right:0,bottom:0,left:0,overflow:'hidden'}}><GenesisFirstLightScene /></View> : null}
  <FlashList
     maintainVisibleContentPosition={{ disabled: true }}
     ref={communityFeedRefBackR2}
@@ -5606,7 +5610,7 @@ const communityFeedRows =
   onEndReached={() => {
     void loadMoreCommunity186L();
   }}
-      style={shared.screen} contentContainerStyle={s.content} data={
+      style={[shared.screen,genesisWallLight && {backgroundColor:'transparent'}]} contentContainerStyle={s.content} data={
       communityFeedRows
     } keyExtractor={(i: any)=>i.id} extraData={communityCreativeExtraData} viewabilityConfigCallbackPairs={communityViewabilityPairs} /* PATCH_186L_R3_PULL_REFRESH_PAGE_ZERO */
     refreshing={busy}
@@ -6430,6 +6434,7 @@ const communityFeedRows =
   </BuklodCommunityWallPostCard>
       </BuklodFocusVisibleRow>
     );}}/>
+ </View>
 {/* BUKLOD_COMMUNITY_VIDEO_FULLSCREEN_SWIPE_R4 */}
  <Modal
   visible={videoViewerOpen}
