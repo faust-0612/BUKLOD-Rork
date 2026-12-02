@@ -27,3 +27,15 @@ test('AI worker authenticates caller and uses trusted claimed private object, no
  assert.match(edge,/AbortSignal\.timeout\(24000\)/);
  assert.doesNotMatch(edge,/console\.log|console\.error/);
 });
+
+test('exemption application directly in lesson dashboard, private one-document flow and consent',()=>{
+ const ui=read('src/components/BuklodMentoringExemptionCard.tsx');
+ assert.match(ui,/DocumentPicker\.getDocumentAsync/);
+ assert.match(ui,/multiple:false/);
+ assert.match(ui,/buklod_prepare_mentoring_exemption_v1/);
+ assert.match(ui,/buklod_submit_mentoring_exemption_v1/);
+ assert.match(ui,/No separate signed recommendation/);
+ assert.match(ui,/consent to private processing/);
+ assert.match(ui,/current\?\.id!==user\.id/);
+ assert.match(read('src/app/scope/buklod-lesson/index.tsx'),/<BuklodMentoringExemptionCard scopeId=\{scopeId\}/);
+});
