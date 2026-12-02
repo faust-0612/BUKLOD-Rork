@@ -31,6 +31,7 @@ files=(
  mentoring_admin_faith_monthly_candidate.sql
  mentoring_finalization_worker_candidate.sql
  mentoring_mentee_reminder_candidate.sql
+ mentoring_reward_dispatch_candidate.sql
 )
 {
  echo 'begin;'

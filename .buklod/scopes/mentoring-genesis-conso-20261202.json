@@ -39,7 +39,8 @@
     "Default-disabled service finalization batch, exact same-session assessment receipt, bounded retry and System Admin requeue; scheduler deployment and trusted evidence worker still required.",
     "Default-disabled service-only bounded automatic mentee reminders use the existing queue and personal Show Faith opt-in, one notification per scope/day, weekly or escalation, generic payload and exact Cluster Home routing. Explicit scheduler registration and activation only after runtime verification.",
     "Separate executable named pg_cron registration step, verifies disabled cutover and leaves flag disabled; no backend deployment without full verified RC. Dashboard server also checks personal Show Faith and active actor.",
-    "Canonical consolidated backend catalog gate reconciled from latest standby and now requires mentee report/dispatcher ACL, private RLS and named cron registration before release; catalog is not runtime verification."
+    "Canonical consolidated backend catalog gate reconciled from latest standby and now requires mentee report/dispatcher ACL, private RLS and named cron registration before release; catalog is not runtime verification.",
+    "Default-disabled bounded reward-dispatch worker, per-lane retry isolation and audited admin requeue, three explicit scheduler registrations and catalog gate; no direct reward changes or auto-activation."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
@@ -57,7 +58,8 @@
     "tests/mentoring-extended-reward-consumer.test.mjs",
     "tests/mentoring-mentee-progress.test.mjs",
     "tests/mentoring-finalization-worker.test.mjs",
-    "tests/mentoring-mentee-reminder.test.mjs"
+    "tests/mentoring-mentee-reminder.test.mjs",
+    "tests/mentoring-reward-dispatch.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_commitment_candidate.sql",
@@ -111,7 +113,10 @@
     ".eas/workflows/genesis-206-production-runtime-qa.yml",
     "scripts/db-reconcile/mentoring_mentee_reminder_schedule_candidate.sql",
     "docs/BUKLOD_MENTORING_MENTEE_REMINDER_RELEASE.md",
-    "scripts/sql/genesis-206-backend-catalog-gate.sql"
+    "scripts/sql/genesis-206-backend-catalog-gate.sql",
+    "scripts/db-reconcile/mentoring_reward_dispatch_candidate.sql",
+    "scripts/db-reconcile/mentoring_worker_schedule_candidate.sql",
+    "tests/mentoring-reward-dispatch.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -152,7 +157,8 @@
         "tests/mentoring-exemption-security.test.mjs",
         "tests/mentoring-publication-consent.test.mjs",
         "tests/mentoring-local-sql-gate.test.mjs",
-        "tests/mentoring-finalization-worker.test.mjs"
+        "tests/mentoring-finalization-worker.test.mjs",
+        "tests/mentoring-reward-dispatch.test.mjs"
       ]
     },
     {
@@ -166,7 +172,8 @@
         "tests/mentoring-dual-verification-policy.test.mjs",
         "tests/mentoring-activity-share-source.test.mjs",
         "tests/mentoring-accountability-enforcement.test.mjs",
-        "tests/mentoring-extended-reward-consumer.test.mjs"
+        "tests/mentoring-extended-reward-consumer.test.mjs",
+        "tests/mentoring-reward-dispatch.test.mjs"
       ]
     }
   ],
