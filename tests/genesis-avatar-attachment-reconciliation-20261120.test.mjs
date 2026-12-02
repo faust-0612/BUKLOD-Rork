@@ -19,10 +19,14 @@ test('uses bundled 40 canonical Genesis emblems, 10 oclock and colored ring', ()
 });
 test('isolation, notes location and presence are fail closed', () => {
   assert.match(shared,/isGenesisPreviewBuild\(\)/);
-  assert.match(shared,/!rankPreviewEnabled \|\| !viewerId/);
+  assert.match(shared,/!rankLookupEnabled \|\| !viewerId/);
   assert.match(shared,/EXPO_PUBLIC_BUKLOD_GENESIS_PRESENCE_APPROVED === 'true'/);
   assert.match(shared,/!onlinePreviewEnabled \|\| !viewerId/);
-  assert.match(shared,/top: isGenesisPreviewBuild\(\) \? -4 : undefined/);
+  const weeklyIndicator=shared.split('export function ProfileAvatarStatusIndicator')[1].split('/** Readable avatar-adjacent')[0];
+  assert.match(weeklyIndicator,/top:-px\*0\.22/);
+  assert.match(weeklyIndicator,/S2_WEEKLY_PERFORMANCE_STAGING_ONLY/);
+  assert.doesNotMatch(weeklyIndicator,/>\s*N\s*</);
+  assert.match(weeklyIndicator,/!isGenesisPreviewBuild\(\)&&!S2_WEEKLY_PERFORMANCE_STAGING_ONLY/);
   assert.match(shared,/bottom: -onlineSize \* 0\.30/);
   assert.match(presence,/supabase\.removeChannel/);
   assert.match(presence,/AppState\.currentState === 'active'/);
