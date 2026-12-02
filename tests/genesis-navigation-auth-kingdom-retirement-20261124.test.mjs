@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {getBuklodFeatureLinks,findBuklodFeatures} from '../src/lib/buklodNavigationV2.ts';
-import {isGenesisKingdomRoute} from '../src/features/games/kingdom/kingdomRoutePolicy.ts';
+import {isGenesisKingdomRoute,shouldBlockGenesisGameRoute} from '../src/features/games/kingdom/kingdomRoutePolicy.ts';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const catalog=JSON.parse(read('src/features/games/kingdom/platform/game-catalog.json'));
 const stationIds=catalog.characters.map(c=>c.stationId);
@@ -26,7 +26,9 @@ test('Genesis permits exactly the existing Kingdom destinations, never Empire or
  }
  for(const p of ['/games','/games/','/games/practice','/games/legacy','/games/rewards','/games/genesis-collection'])assert.ok(isGenesisKingdomRoute(p,stationIds),p);
  for(const p of ['/games/empire-arena','/games/empire-arena/','/games/unknown','/games/legacy/unknown','/games-other','/buklod-map','/season2/my-world',''])assert.equal(isGenesisKingdomRoute(p,stationIds),false,p);
- const layout=read('src/app/games/_layout.tsx');assert.match(layout,/if \(isGenesisPreviewBuild\(\) && !isGenesisKingdomRoute\(pathname, stationIds\)\) return <Redirect/);assert.match(layout,/return <Slot \/>/);assert.match(layout,/gameCatalog.characters.map\(character => character.stationId\)/);
+ for(const p of ['/games/empire-arena','/games/unknown','/games/legacy/unknown'])assert.equal(shouldBlockGenesisGameRoute(p,stationIds),true,p);
+ for(const p of ['/games','/games/practice','/genesis-kingdom','/hub','/buklod','/notifications','/'])assert.equal(shouldBlockGenesisGameRoute(p,stationIds),false,p);
+ const layout=read('src/app/games/_layout.tsx');assert.match(layout,/if \(isGenesisPreviewBuild\(\) && shouldBlockGenesisGameRoute\(pathname, stationIds\)\) return <Redirect/);assert.match(layout,/return <Slot \/>/);assert.match(layout,/gameCatalog.characters.map\(character => character.stationId\)/);
  const menu=read('src/components/BuklodNavigationSideMenu.tsx');assert.ok(menu.includes("route: '/games'"));assert.doesNotMatch(menu,/genesisMain/);
  const tabs=read('src/app/(tabs)/_layout.tsx');assert.ok(tabs.includes("? { initialRouteName: 'hub' }"));assert.ok(tabs.includes(": { initialRouteName: 'buklod' }"));
  const portal=read('src/features/season2/genesis/GenesisKingdomPortal.tsx');for(const id of stationIds)assert.ok(portal.includes(id));assert.match(portal,/allowedSpecialIds=verifiedSpecialOwner===userId\?visibleSpecialIds:\[\]/);

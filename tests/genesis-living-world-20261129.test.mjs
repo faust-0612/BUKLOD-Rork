@@ -47,7 +47,7 @@ test('Kingdom games are the Home entry; Living World is an additional preview ro
  assert.match(route,/kingdom_map_footer/);
  assert.doesNotMatch(route,/features\/games|supabase|awardPoints/);
  assert.match(route,/router\.navigate\('\/games'/);
- assert.match(read('src/app/games/_layout.tsx'),/isGenesisPreviewBuild\(\) && !isGenesisKingdomRoute\(pathname, stationIds\)/);
+ assert.match(read('src/app/games/_layout.tsx'),/isGenesisPreviewBuild\(\) && shouldBlockGenesisGameRoute\(pathname, stationIds\)/);
 });
 test('approved atlas direction and action selection uses actual clip ID rather than mirrored substitute',()=>{
  const actor={id:'hero',assetId:'idle-r',size:32,opacity:1,offsetMs:0,clip:{columns:1,rows:1,frames:1,fps:1},

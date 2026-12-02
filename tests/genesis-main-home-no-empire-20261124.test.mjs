@@ -17,7 +17,7 @@ test('Home, menu and finder expose Kingdom only; retired map stays absent and Ho
  const home=read('src/app/(tabs)/hub.tsx');assert.doesNotMatch(home,/onExplore=|['"]\/buklod-map|empire-arena/);assert.ok(home.includes("router.push('/games'"));assert.ok(home.includes('new_home_first_view'));assert.ok(home.includes('hub_mid_native'));
  assert.ok(read('src/components/BuklodNavigationSideMenu.tsx').includes("route: '/games'"));
  assert.ok(read('src/components/BuklodFeatureFinder.tsx').includes('getBuklodFeatureLinks(isGenesisPreviewBuild())'));
- assert.ok(read('src/app/games/_layout.tsx').includes('!isGenesisKingdomRoute(pathname, stationIds)'));
+ assert.ok(read('src/app/games/_layout.tsx').includes('shouldBlockGenesisGameRoute(pathname, stationIds)'));
  const shell=read('src/components/BuklodNavSafeShell.tsx');assert.doesNotMatch(shell,/worldReturnEligible|Return to BUKLOD Map|['"]\/buklod-map/);assert.ok(shell.includes('<BuklodPersistentBottomNav />'));assert.ok(shell.includes('<BuklodFocusAppAdStrip />'));
 });
 
