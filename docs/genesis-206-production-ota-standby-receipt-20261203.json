@@ -1,0 +1,70 @@
+{
+  "status": "SOURCE_PINNED_BLOCKED_BEFORE_RELEASE",
+  "source": "e6cd143791e52672625bf4fd2c3bd3ca09c4dc4d",
+  "sourceTree": "5aabd7f31c0d324682a6add38e17dfe9ed8c14e4",
+  "sourceBranch": "integration/genesis-206-production-runtime-intake-20261202",
+  "backendStandby": "5f69957b410b9398d787e8423cd491597e8c85e1",
+  "productionNativeBaseline": "4c311efb1d51906cb128259ad6efbca066ae70e6",
+  "package": "org.mzbministry.buklod",
+  "appVersion": "2.0.6",
+  "versionCode": 32,
+  "runtime": "2.0.6-genesis-production-rc",
+  "channel": "production",
+  "environment": "production",
+  "platform": "android",
+  "qaWorkflow": ".eas/workflows/genesis-206-production-runtime-qa.yml",
+  "backendGate": "scripts/sql/genesis-206-backend-catalog-gate.sql",
+  "sourceComparison": {
+    "ahead": 109,
+    "behind": 0,
+    "changedPaths": 124,
+    "nativeConfigDependencyPathsChanged": 0,
+    "scope": "source ancestry and changed-path check, not binary compatibility proof"
+  },
+  "mentoring": {
+    "source": "9b966859bc678d3d4ddfde1e8cad6c062d4ada53",
+    "focusedSourceTests": "6/6 previously passed",
+    "reminderScheduler": "scripts/db-reconcile/mentoring_mentee_reminder_schedule_candidate.sql",
+    "deliveryEnabled": false,
+    "productionCatalog": {
+      "progressRpc": false,
+      "dispatcherRpc": false,
+      "cutoverTable": false,
+      "activeCron": false
+    }
+  },
+  "otherBackendCatalog": {
+    "faithMonitoringV3": true,
+    "wallCommentBudget": true,
+    "abakaDoctrinalLessons": false,
+    "actionTrackerTasks": false
+  },
+  "verification": {
+    "githubChecks": 0,
+    "githubPushWorkflowRuns": 0,
+    "vercelStatus": "failure: build-rate-limit",
+    "expoExport": "unverified",
+    "playAvailability": "unverified",
+    "deviceRuntime": "unverified",
+    "fullReconciliation": "unverified",
+    "backendRuntime": "unverified",
+    "productionOtaReceipt": null
+  },
+  "activation": {
+    "publishAuthorized": false,
+    "mandatoryUpdateAuthorized": false,
+    "releaseAnnouncementAuthorized": false,
+    "requireOwnerApproval": true,
+    "requireEmbargoClearance": true,
+    "requireExactPlayBinaryAndAvailability": true,
+    "requireBackendCatalogAndRuntimePass": true,
+    "requireExactSourceExportAndProductionGates": true,
+    "requireProductionReadback": true
+  },
+  "notes": [
+    "No release or production database write performed.",
+    "Source pin is not a verified RC or a release-ready OTA bundle.",
+    "Source pin invalidates on branch change; recheck all required evidence against new SHA.",
+    "Existing mandatory-update contract and standalone app separation remain unchanged."
+  ]
+}

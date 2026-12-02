@@ -60,3 +60,10 @@ Additional approved candidates requiring exact identity and current state reconc
 
 ## Status
 PARTIALLY COMPLETE WITH EXPLICIT BLOCKERS: inventory and rollout/rollback contract saved. No merged RC, no new test/build/OTA, no migration/Edge/cron deployment or production activation in this work. Unresolved: public Play availability and exact EAS/Play identity, actual client package separation, complete scoped source reconciliation, final RC and runtime/device/provider/backend checks, owner activation. Do not label the inventory as a ready-to-publish artifact.
+
+## Dec 3 — production OTA standby pin (not publish authorization)
+- Consolidated source: `e6cd143791e52672625bf4fd2c3bd3ca09c4dc4d` (production-runtime intake branch). Includes Cluster Admin mentee progress, reminders and consolidated backend catalog gate; all previous intake ancestry retained.
+- Exact production AAB baseline: `4c311efb1d51906cb128259ad6efbca066ae70e6`. Compare: 109 commits ahead, zero behind, 124 changed paths, no changes to native/config/dependency paths inspected. This is not proof of signed binary compatibility.
+- Production catalog readback: mentee report/dispatcher/cutover/cron absent; Faith Monitoring V3 and Wall comment budget present; ABAKA doctrinal lessons and Action Tracker tasks absent. Runtime validation still required, not silently skipped.
+- GitHub: zero push workflow runs/check runs for the pinned commit; Vercel status failure (build-rate-limit). EAS export, Play availability and exact device compatibility remain unverified. Do not launch a duplicate paid build solely for this receipt.
+- Immutable handoff: `docs/genesis-206-production-ota-standby-receipt-20261203.json`. Run existing exact production QA and reviewed backend checks before requesting publication. Release to MAIN Android production runtime only; staging and legacy runtime cannot be substituted. Mandatory floor and welcome announcement remain held until actual verified release. No production changes authorized by this receipt.
