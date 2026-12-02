@@ -107,14 +107,16 @@ begin
  decision:=private.buklod_mentoring_assessment_access_v1(actor,scope_id,kind,lesson);
  if not coalesce((decision->>'allowed')::boolean,false) then raise exception 'Mentoring prerequisite not satisfied' using errcode='42501',detail=coalesce(decision->>'reason','UNKNOWN'); end if;
  if new.id is null then raise exception 'Response identifier required'; end if;
- server_time:=clock_timestamp();
+ -- Keep canonical grader's transaction timestamps comparable; separately enforce wall-clock deadline.
+ server_time:=now();
+ if decision->>'mode'='mentored' and clock_timestamp()>(decision->>'deadline')::timestamptz then raise exception 'Mentoring assessment window expired'; end if;
  version:=private.buklod_timed_lesson_version_v1(kind,lesson);
  -- Never trust the submitted_at value supplied by an old client or direct table write.
  new.submitted_at:=server_time;
  insert into private.buklod_mentoring_response_bindings_v1(kind,source_id,user_id,lesson_id,scope_id,lesson_version,mode,session_id,response_digest,bound_at,deadline)
  values(kind,new.id,actor,lesson,scope_id,version,decision->>'mode',(decision->>'session_id')::uuid,
  private.buklod_timed_response_digest_v1(new.id,new.question_answers,new.reflection_text,new.submitted_at),server_time,(decision->>'deadline')::timestamptz)
- on conflict(kind,source_id) do update set scope_id=excluded.scope_id,lesson_version=excluded.lesson_version,mode=excluded.mode,session_id=excluded.session_id,response_digest=excluded.response_digest,bound_at=excluded.bound_at,deadline=excluded.deadline
+ on conflict on constraint buklod_mentoring_response_bindings_v1_pkey do update set scope_id=excluded.scope_id,lesson_version=excluded.lesson_version,mode=excluded.mode,session_id=excluded.session_id,response_digest=excluded.response_digest,bound_at=excluded.bound_at,deadline=excluded.deadline
  where private.buklod_mentoring_response_bindings_v1.user_id=excluded.user_id and private.buklod_mentoring_response_bindings_v1.lesson_id=excluded.lesson_id;
  if not found then raise exception 'Assessment identity changed' using errcode='42501'; end if;
  return new;
