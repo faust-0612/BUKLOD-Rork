@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const lifecycle=readFileSync(new URL('../scripts/db-reconcile/mentoring_timed_sessions_candidate.sql',import.meta.url),'utf8');
+const sql=readFileSync(new URL('../scripts/db-reconcile/mentoring_assessment_verification_candidate.sql',import.meta.url),'utf8');
+test('SQL dollar quotes and version snapshot are preserved',()=>{
+ assert.doesNotMatch(lifecycle,/ as \$(?:\r?\n)|^\$;$/m);
+ assert.equal((lifecycle.match(/\$version\$/g)||[]).length,2);
+ assert.match(lifecycle,/private\.buklod_timed_lesson_version_v1\('canonical',l\.id\)/);
+ assert.match(lifecycle,/private\.buklod_timed_lesson_version_v1\('release',r\.id\)/);
+ assert.match(lifecycle,/sha256\(convert_to\(snapshot::text/);
+});
+test('evidence attestation and finalization are service-only, no client approval',()=>{
+ assert.match(sql,/grant execute on function public\.buklod_attest_timed_evidence_v1\(uuid,text,text,bit,text\) to service_role/);
+ assert.match(sql,/grant execute on function public\.buklod_finalize_timed_mentee_v1\(uuid,uuid\) to service_role/);
+ assert.match(sql,/bit_count\(e\.perceptual_hash # p_phash\)<=6/);
+ assert.match(sql,/pg_advisory_xact_lock/);
+ assert.match(sql,/receipt\.confirmed_at>s\.ended_at\+interval '48 hours'/);
+ assert.match(sql,/s\.mentor_id=actor/);
+});
+test('official canonical approval, exact assessment digest, 106/107 non-fail-open validation and global duplicate protection',()=>{
+ assert.match(sql,/buklod_lesson_ai_auto_approval_ready_v1/);
+ assert.match(sql,/v\.status='acceptable' and v\.fail_open=false/);
+ assert.match(sql,/r\.status='approved' and r\.reviewed_at>=receipt\.submitted_at/);
+ assert.match(sql,/a\.review_status='approved' and a\.is_active_attempt=true/);
+ assert.match(sql,/source_digest/);
+ assert.match(sql,/unique\(user_id,lesson_kind,lesson_id\)/);
+ assert.match(sql,/on conflict\(source_key\) do nothing/);
+ assert.match(sql,/'not_credited_by_candidate'/);
+ assert.doesNotMatch(sql,/insert into public\.buklod_points_ledger|buklod_community_qmp_record_event_v1\(/);
+});
