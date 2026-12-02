@@ -65,6 +65,22 @@ begin
 end; $$;
 revoke all on function private.buklod_timed_next_start_v1(uuid) from public,anon,authenticated;
 
+-- Deterministic curriculum snapshot; no reliance on optional content_hash alone.
+create function private.buklod_timed_lesson_version_v1(p_kind text,p_lesson_id uuid)
+returns text language plpgsql stable set search_path='' as $version$
+declare snapshot jsonb;
+begin
+ if p_kind='canonical' then
+  select jsonb_build_array(l.id,l.content,l.reflection_question,l.assignment_prompt,l.scripture_reference,l.generated_questions_fil,l.generated_questions_en,l.content_hash,l.questions_locked) into snapshot
+  from public.learning_lessons l where l.id=p_lesson_id;
+ elsif p_kind='release' then
+  select jsonb_build_array(r.id,r.content_fil,r.content_en,r.reflection_question_fil,r.reflection_question_en,r.assignment_prompt_fil,r.assignment_prompt_en,r.scripture_reference,r.generated_questions_fil,r.generated_questions_en,r.questions_locked) into snapshot
+  from public.mentoring_lesson_releases r where r.id=p_lesson_id;
+ end if;
+ return case when snapshot is null then null else encode(sha256(convert_to(snapshot::text,'UTF8')),'hex') end;
+end; $version$;
+revoke all on function private.buklod_timed_lesson_version_v1(text,uuid) from public,anon,authenticated;
+
 create function public.buklod_start_timed_mentoring_v1(p_scope_id uuid,p_kind text,p_lesson_id uuid,p_roster uuid[],p_venue text,p_request_id uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); roster uuid[]; u uuid; s private.buklod_mentor_timed_sessions_v1;
@@ -82,7 +98,7 @@ begin
  then raise exception 'Authorized active Cluster mentor required' using errcode='42501'; end if;
  if not exists(select 1 from private.buklod_mentoring_commitment_v1 c where c.user_id=actor and c.scope_id=p_scope_id and c.agreement_version='20261202.v1')
  then raise exception 'Accept commitment first' using errcode='42501'; end if;
- if coalesce(cardinality(p_roster),0)=0 or actor=any(p_roster) or array_position(p_roster,null) is not null or length(trim(coalesce(p_venue,''))) not between 4 and 200
+ if coalesce(cardinality(p_roster),0) not between 1 and 500 or actor=any(p_roster) or array_position(p_roster,null) is not null or length(trim(coalesce(p_venue,''))) not between 4 and 200
  then raise exception 'Valid roster and venue required' using errcode='22023'; end if;
  select array_agg(distinct x order by x) into roster from unnest(p_roster) x;
  if cardinality(roster)<>cardinality(p_roster) then raise exception 'Duplicate roster entry'; end if;
@@ -98,12 +114,12 @@ begin
  (q.mentor_id=any(array_append(roster,actor)) or exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=q.id and a.user_id=any(array_append(roster,actor)))))
  then raise exception 'Overlapping active mentoring session'; end if;
  if p_kind='canonical' then
-  select coalesce(nullif(l.content_hash,''),l.updated_at::text),t.stage_code::integer,l.track_id,l.lesson_number into version,stage,track,lesson_no
+  select private.buklod_timed_lesson_version_v1('canonical',l.id),t.stage_code::integer,l.track_id,l.lesson_number into version,stage,track,lesson_no
   from public.learning_lessons l join public.learning_tracks t on t.id=l.track_id where l.id=p_lesson_id and t.status='published' and l.content_ready=true and t.stage_code::text in ('101','102','103','104','105');
   if version is null or not exists(select 1 from public.member_lesson_attempts a where a.user_id=actor and a.lesson_id=p_lesson_id and a.review_status='approved' and a.is_active_attempt=true and a.reset_at is null)
   then raise exception 'Mentor must have passed the exact official lesson'; end if;
  else
-  select r.updated_at::text,r.stage_code into version,stage from public.mentoring_lesson_releases r where r.id=p_lesson_id and r.status='published' and r.stage_code in (106,107) and r.release_date<=(now() at time zone 'Asia/Manila')::date;
+  select private.buklod_timed_lesson_version_v1('release',r.id),r.stage_code into version,stage from public.mentoring_lesson_releases r where r.id=p_lesson_id and r.status='published' and r.stage_code in (106,107) and r.release_date<=(now() at time zone 'Asia/Manila')::date;
   if version is null or not exists(select 1 from public.mentoring_release_submissions a where a.user_id=actor and a.release_id=p_lesson_id and a.status='approved')
   then raise exception 'Mentor must have passed the exact official release'; end if;
  end if;
@@ -176,7 +192,7 @@ begin
  select * into s from private.buklod_mentor_timed_sessions_v1 where id=p_session_id and mentor_id=actor for update;
  if not found then raise exception 'Session unavailable' using errcode='42501'; end if;
  if s.state='ended_pending_evidence' then return jsonb_build_object('session_id',s.id,'ended_at',s.ended_at,'deadline',s.ended_at+interval '48 hours','state',s.state); end if;
- if s.state<>'active' or not public.buklod_user_is_active_scope_member(s.scope_id,actor) or not public.has_capability(actor,'mentor') then raise exception 'Session unavailable'; end if;
+ if s.state<>'active' or not public.buklod_user_is_active_scope_member(s.scope_id,actor) or not coalesce(public.has_capability(actor,'mentor'),false) then raise exception 'Session unavailable'; end if;
  ts:=clock_timestamp();
  if ts<s.started_at+interval '20 minutes' or length(trim(coalesce(p_summary,''))) not between 20 and 2000
  or not exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=s.id and a.attendance_confirmed_at is not null)
