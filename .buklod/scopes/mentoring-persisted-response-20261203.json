@@ -9,13 +9,15 @@
   ],
   "acceptanceChecks": [
     "No receipt for discarded insert id; release completion guard runs after binding; confirmation is not official approval; direct finalizer fails closed when either cutover disabled; actual SQL/RC verification mandatory.",
-    "Learner UI can explicitly reconfirm a revised submitted assessment; server deadline and verified state remain authoritative."
+    "Learner UI can explicitly reconfirm a revised submitted assessment; server deadline and verified state remain authoritative.",
+    "Independent EAS cloud actual PostgreSQL-WASM fixture test, no live DB, exact PR receipt, pinned temporary test-only dependency; does not replace full Supabase integration/RC gate."
   ],
   "regressionTests": [
     "tests/mentoring-assessment-gate-security.test.mjs",
     "tests/mentoring-dual-verification-database.test.mjs",
     "tests/mentoring-finalization-worker.test.mjs",
-    "tests/mentoring-checkpoints-recovery.test.mjs"
+    "tests/mentoring-checkpoints-recovery.test.mjs",
+    "tests/mentoring-cloud-sql-qa.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_assessment_gate_candidate.sql",
@@ -26,7 +28,12 @@
     "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
     ".buklod/scopes/mentoring-persisted-response-20261203.json",
     "src/components/BuklodTimedMentoringCard.tsx",
-    "tests/mentoring-checkpoints-recovery.test.mjs"
+    "tests/mentoring-checkpoints-recovery.test.mjs",
+    ".eas/workflows/genesis-206-isolated-sql-qa.yml",
+    "scripts/db-reconcile/run-mentoring-pglite-qa.mjs",
+    "tests/fixtures/mentoring-assessment-pglite-fixture.sql",
+    "tests/fixtures/mentoring-assessment-pglite-assertions.sql",
+    "tests/mentoring-cloud-sql-qa.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
