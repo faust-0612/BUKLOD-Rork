@@ -21,6 +21,7 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  const [ctx,setCtx]=useState<Context|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [search,setSearch]=useState(''),[learnerSearch,setLearnerSearch]=useState(''),[lesson,setLesson]=useState<Lesson|null>(null),[roster,setRoster]=useState<string[]>([]),[venue,setVenue]=useState('');
  const [code,setCode]=useState<Record<string,string>>({}),[summary,setSummary]=useState<Record<string,string>>({});
+ const [publicConsent,setPublicConsent]=useState<Record<string,{allow_public:boolean|null;allow_photo:boolean|null}>>({});
  const [confirmation,setConfirmation]=useState<Record<string,string>>({});
  const [consent,setConsent]=useState<Record<string,boolean>>({});
  const pendingPhoto=useRef<Record<string,string>>({});
@@ -41,7 +42,7 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
   }catch(e){if(n===seq.current){setCtx(null);setError(e instanceof Error?e.message:'Session service unavailable.');}}
  },[scopeId]);
  useFocusEffect(useCallback(()=>{void read();return()=>{seq.current++;};},[read]));
- useEffect(()=>{setCtx(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});setConsent({});setConfirmation({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setError('');setCode({});setSummary({});setConsent({});setConfirmation({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
+ useEffect(()=>{setCtx(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});setConsent({});setConfirmation({});setPublicConsent({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setError('');setCode({});setSummary({});setConsent({});setConfirmation({});setPublicConsent({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
  const act=async(name:string,args:Record<string,unknown>,reset=false)=>{
   if(locked.current)return;
   const n=seq.current;locked.current=true;setBusy(true);setError('');
@@ -99,6 +100,23 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
   }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Confirmation unavailable.');}
   finally{locked.current=false;setBusy(false);}
  };
+ const readPublicConsent=async(s:Session)=>{
+  if(locked.current)return;
+  const n=seq.current;locked.current=true;setBusy(true);setError('');
+  try{const {data,error}=await (supabase as any).rpc('buklod_my_mentoring_public_consent_v1',{p_session_id:s.id});
+   if(n!==seq.current)return;if(error||!data)throw Error(error?.message||'Consent status unavailable.');
+   setPublicConsent(p=>({...p,[s.id]:data}));
+  }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Consent status unavailable.');}
+  finally{locked.current=false;setBusy(false);}
+ };
+ const savePublicConsent=async(s:Session,allowPublic:boolean,allowPhoto:boolean)=>{
+  if(locked.current)return;const n=seq.current;locked.current=true;setBusy(true);setError('');
+  try{const {data,error}=await (supabase as any).rpc('buklod_set_my_mentoring_public_consent_v1',{p_session_id:s.id,p_public:allowPublic,p_photo:allowPhoto});
+   if(n!==seq.current)return;if(error||data?.allow_public!==allowPublic||data?.allow_photo!==allowPhoto)throw Error(error?.message||'Consent not confirmed.');
+   setPublicConsent(p=>({...p,[s.id]:data}));
+  }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Consent not confirmed.');}
+  finally{locked.current=false;setBusy(false);}
+ };
  const change=()=>{request.current=Crypto.randomUUID();};
  if(!ctx&&!error)return null;
  const active=ctx?.sessions.some(s=>s.state==='active');
@@ -114,6 +132,17 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  <Text style={{color:'#294F38'}}>Started: {fmt(s.started_at)}</Text>
  {s.state==='ended_pending_evidence'?<>
  <Text style={{color:'#294F38'}}>Ended · pending evidence and assessment. Deadline: {fmt(s.deadline)}. No reward confirmed.</Text>
+ {(s.role==='mentor'||!!s.attendance_confirmed_at)&&<>
+ <Text style={{fontWeight:'700',color:green}}>Optional public Cluster recognition</Text>
+ <Text style={{color:'#294F38'}}>Consent is separate from private proof and lesson rewards. Public recognition may reveal participation in a faith activity. No names or private evidence will be posted. Photo permission does not authorize private proof reuse.</Text>
+ {!publicConsent[s.id]?<Action label="Review publication consent" disabled={busy} onPress={()=>void readPublicConsent(s)}/>:<>
+ <Text style={{color:'#294F38'}}>Your choice: {publicConsent[s.id].allow_public===null?'Not yet recorded':publicConsent[s.id].allow_public?(publicConsent[s.id].allow_photo?'Text and separately approved public photo':'Text only'):'Keep private'}</Text>
+ <Action label="Allow anonymous text recognition only" disabled={busy} onPress={()=>void savePublicConsent(s,true,false)}/>
+ <Action label="Allow text and separately approved public photo" disabled={busy} onPress={()=>void savePublicConsent(s,true,true)}/>
+ <Action label="Keep private / withdraw consent" disabled={busy} onPress={()=>void savePublicConsent(s,false,false)}/>
+ <Text style={{fontSize:12,color:'#294F38'}}>This records permission only. No public post is confirmed. Any photo must have appropriate guardian permission and separate approval.</Text>
+ </>}
+ </>}
  {s.role==='mentee'&&s.attendance_confirmed_at&&<>
  <Text style={{color:'#294F38'}}>Complete the exact official lesson assessment and reflection, then confirm here within 48 hours.</Text>
  {confirmation[s.id]?<Text style={{color:green}}>{confirmation[s.id]}</Text>:<Action label="Confirm completed assessment" disabled={busy} onPress={()=>void confirmAssessment(s)}/>}
