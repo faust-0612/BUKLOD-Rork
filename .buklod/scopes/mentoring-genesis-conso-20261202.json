@@ -19,11 +19,13 @@
   ],
   "acceptanceChecks": [
     "Valid active cluster can accept exact agreement version; unauthorized users denied; rolling session thresholds and recovery; no assessment lock before complete RC.",
-    "Per-mentee one-hour then 24-hour spacing enforced across mentors and pending sessions; public recognition is consented and idempotent; monthly global report uses authorized verified records."
+    "Per-mentee one-hour then 24-hour spacing enforced across mentors and pending sessions; public recognition is consented and idempotent; monthly global report uses authorized verified records.",
+    "Global monthly admin-only report, read-only canonical source aggregation and explicit unavailable categories."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
-    "tests/mentoring-cluster-scope-accountability.test.mjs"
+    "tests/mentoring-cluster-scope-accountability.test.mjs",
+    "tests/mentoring-faith-admin-auth-report.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_commitment_candidate.sql",
@@ -34,7 +36,11 @@
     "tests/mentoring-cluster-scope-accountability.test.mjs",
     "docs/BUKLOD_MENTORING_FOUNDING_MENTOR_EXEMPTION_20261202.md",
     ".buklod/scopes/mentoring-genesis-conso-20261202.json",
-    "docs/BUKLOD_MENTORING_INTERVALS_ANALYTICS_PUBLIC_REPORTS_20261202.md"
+    "docs/BUKLOD_MENTORING_INTERVALS_ANALYTICS_PUBLIC_REPORTS_20261202.md",
+    "scripts/db-reconcile/mentoring_admin_faith_monthly_candidate.sql",
+    "src/components/BuklodAdminFaithMonthlyReport.tsx",
+    "src/app/admin/index.tsx",
+    "tests/mentoring-faith-admin-auth-report.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -44,7 +50,8 @@
         "Existing lesson portal and live progression remain available."
       ],
       "tests": [
-        "tests/mentoring-cluster-scope-accountability.test.mjs"
+        "tests/mentoring-cluster-scope-accountability.test.mjs",
+        "tests/mentoring-faith-admin-auth-report.test.mjs"
       ]
     },
     {
