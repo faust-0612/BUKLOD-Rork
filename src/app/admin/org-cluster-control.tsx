@@ -18,6 +18,8 @@ import {
   runAdminLifecycleAction,
 } from '@/lib/buklodOrgGovernance';
 import { colors } from '@/lib/theme';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/AuthProvider';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -25,6 +27,11 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 export default function SystemAdminOrgClusterControlScreen() {
+  const {user}=useAuth();
+  const [churchGrants,setChurchGrants]=useState<Record<string,boolean>>({});
+  const [churchGrantError,setChurchGrantError]=useState('');
+  const [churchGrantBusy,setChurchGrantBusy]=useState(false);
+  const [churchReviewReason,setChurchReviewReason]=useState('');
   const [payload, setPayload] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [reason, setReason] = useState('');
@@ -35,6 +42,9 @@ export default function SystemAdminOrgClusterControlScreen() {
     try {
       const next = await fetchSystemAdminOrgClusterCenter();
       setPayload(asRecord(next));
+      const q=await (supabase as any).from('buklod_open_discipleship_organizations').select('organization_id,enabled');
+      if(q.error){setChurchGrants({});setChurchGrantError('Church curriculum approvals unavailable.');}
+      else {setChurchGrantError('');setChurchGrants(Object.fromEntries((q.data??[]).map((r:any)=>[r.organization_id,r.enabled===true])));}
     } catch (err: any) {
       Alert.alert('Control Center', String(err?.message ?? err));
     } finally {
@@ -66,6 +76,17 @@ export default function SystemAdminOrgClusterControlScreen() {
     () => (Array.isArray(payload?.recent_audit) ? payload.recent_audit : []),
     [payload],
   );
+
+  const setChurchApproval=async(id:string,enabled:boolean)=>{
+    if(!user?.id||churchGrantBusy||!churchReviewReason.trim())return;
+    setChurchGrantBusy(true);setChurchGrantError('');
+    try{
+      const q=await (supabase as any).from('buklod_open_discipleship_organizations').upsert({organization_id:id,enabled,approved_by:user.id,approved_at:new Date().toISOString(),review_reason:churchReviewReason.trim()},{onConflict:'organization_id'});
+      if(q.error)throw q.error;
+      setChurchReviewReason('');await load();
+    }catch{setChurchGrantError('Approval failed. Verify church registration and authorization.');}
+    finally{setChurchGrantBusy(false);}
+  };
 
   const run = async (action: string, kind: 'ORGANIZATION' | 'CLUSTER' | 'USER') => {
     try {
@@ -100,6 +121,10 @@ export default function SystemAdminOrgClusterControlScreen() {
         </Text>
         {loading && !payload ? <ActivityIndicator color={colors.green} /> : null}
 
+        <Text style={styles.section}>OFFICIAL CHURCH CURRICULUM APPROVAL</Text>
+        <Text style={styles.meta}>Review the Church declaration and official status before enabling independent curriculum. Other organization types and Clusters are ineligible.</Text>
+        <TextInput style={styles.input} placeholder="Church approval / revocation reason" value={churchReviewReason} onChangeText={setChurchReviewReason} maxLength={500} />
+        {churchGrantError?<Text style={styles.meta}>{churchGrantError}</Text>:null}
         <Text style={styles.section}>ORGANIZATIONS ({orgs.length})</Text>
         {orgs.slice(0, 40).map((item) => {
           const row = asRecord(item);
@@ -113,6 +138,12 @@ export default function SystemAdminOrgClusterControlScreen() {
                 members {String(row.member_count)}
                 {row.focus_apps_active ? ' · Focus Apps' : ''}
               </Text>
+              {(row.organization_type==='CHURCH'||churchGrants[String(row.id)])&&<>
+                <Text style={styles.meta}>{churchGrants[String(row.id)]?'Curriculum approval enabled':'Church declaration — curriculum approval required'}</Text>
+                <Pressable accessibilityRole="button" disabled={churchGrantBusy||!churchReviewReason.trim()||!!churchGrantError} onPress={()=>void setChurchApproval(String(row.id),!churchGrants[String(row.id)])} style={styles.secondary}>
+                  <Text style={styles.secondaryText}>{churchGrants[String(row.id)]?'REVOKE CHURCH CURRICULUM':'APPROVE OFFICIAL CHURCH CURRICULUM'}</Text>
+                </Pressable>
+              </>}
             </View>
           );
         })}

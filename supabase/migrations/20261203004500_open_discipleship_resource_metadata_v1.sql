@@ -3,7 +3,9 @@ begin;
 create table public.buklod_open_discipleship_organizations (
   organization_id uuid primary key references public.buklod_scopes(id),
   enabled boolean not null default false,
-  approved_at timestamptz not null default now()
+  approved_at timestamptz not null default now(),
+  approved_by uuid not null default auth.uid(),
+  review_reason text not null check (char_length(btrim(review_reason)) between 1 and 500)
 );
 alter table public.buklod_open_discipleship_organizations enable row level security;
 revoke all on public.buklod_open_discipleship_organizations from anon, authenticated;
@@ -15,7 +17,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
    select 1 from public.buklod_open_discipleship_organizations g
    join public.buklod_scopes s on s.id=g.organization_id
    where g.organization_id=p_org and g.enabled and s.scope_type='ORGANIZATION'
-     and s.status='ACTIVE'
+     and s.status='ACTIVE' and s.metadata->>'organization_type'='CHURCH'
      and (public.buklod_is_system_admin() or
        (p_manage and exists (
           select 1 from public.buklod_scope_role_assignments r
@@ -29,12 +31,10 @@ grant execute on function private.buklod_open_discipleship_allowed_v1(uuid,boole
 create policy open_discipleship_grant_read on public.buklod_open_discipleship_organizations
 for select to authenticated using (public.buklod_is_system_admin() or private.buklod_open_discipleship_allowed_v1(organization_id,false) or private.buklod_open_discipleship_allowed_v1(organization_id,true));
 create policy open_discipleship_grant_insert on public.buklod_open_discipleship_organizations
-for insert to authenticated with check (public.buklod_is_system_admin() and exists(select 1 from public.buklod_scopes s where s.id=organization_id and s.scope_type='ORGANIZATION' and s.status='ACTIVE'));
+for insert to authenticated with check (public.buklod_is_system_admin() and approved_by=auth.uid() and (not enabled or exists(select 1 from public.buklod_scopes s where s.id=organization_id and s.scope_type='ORGANIZATION' and s.status='ACTIVE' and s.metadata->>'organization_type'='CHURCH')));
 create policy open_discipleship_grant_update on public.buklod_open_discipleship_organizations
-for update to authenticated using (public.buklod_is_system_admin()) with check (public.buklod_is_system_admin() and exists(select 1 from public.buklod_scopes s where s.id=organization_id and s.scope_type='ORGANIZATION' and s.status='ACTIVE'));
--- Seed the explicitly identified canonical MZB root only, not editable official flags or suborganizations.
-insert into public.buklod_open_discipleship_organizations(organization_id,enabled)
-select id,true from public.buklod_scopes where id='413ec46f-ba67-4c40-b824-2e1931e5e345'::uuid and scope_type='ORGANIZATION' and status='ACTIVE';
+for update to authenticated using (public.buklod_is_system_admin()) with check (public.buklod_is_system_admin() and approved_by=auth.uid() and (not enabled or exists(select 1 from public.buklod_scopes s where s.id=organization_id and s.scope_type='ORGANIZATION' and s.status='ACTIVE' and s.metadata->>'organization_type'='CHURCH')));
+-- No automatic enrollment: Church declaration and System Admin approval are required for every Organization.
 create table public.buklod_open_discipleship_resources (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.buklod_open_discipleship_organizations(organization_id),
