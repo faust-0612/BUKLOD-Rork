@@ -28,7 +28,8 @@
     "Exemption workflow candidate: single proof, private upload, same revision, BSOC case, explicit AI processing enable flag, structured review and user-bound grant; human review, retention and gate activation still require verification.",
     "Mobile/web exemption form with one private PDF/image, explicit AI consent, status, upload and retry.",
     "System Admin and delegated case-assigned BSOC reviewer UI; short-lived proof link and revision-bound review/revocation; no public files.",
-    "Disabled provisional assessment gate for canonical and numbered release response writes; exact Cluster, commitment, official stage/lesson prerequisite, verified evidence+attendance or approved exemption. Completion guards and pending legacy reconciliation required before enabling."
+    "Disabled provisional assessment gate for canonical and numbered release response writes; exact Cluster, commitment, official stage/lesson prerequisite, verified evidence+attendance or approved exemption. Completion guards and pending legacy reconciliation required before enabling.",
+    "Candidate server-stamped response binding and separate progress/approved attempt/release completion guards, same source and enrollment, disabled by default; historical pending reconciliation and authenticated SQL tests mandatory."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
