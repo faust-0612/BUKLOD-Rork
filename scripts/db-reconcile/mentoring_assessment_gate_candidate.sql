@@ -53,12 +53,33 @@ begin
 end; $myaccess$;
 revoke all on function public.buklod_my_mentoring_assessment_access_v1(uuid,text,uuid) from public,anon,authenticated;
 grant execute on function public.buklod_my_mentoring_assessment_access_v1(uuid,text,uuid) to authenticated;
+-- Server-owned authorization receipt, tied to the exact response digest and scope.
+-- A later approval may occur after 48h only for a response accepted within the window.
+create table private.buklod_mentoring_response_bindings_v1(
+ kind text not null check(kind in ('canonical','release')),
+ source_id uuid not null,
+ user_id uuid not null references auth.users(id),
+ lesson_id uuid not null,
+ scope_id uuid not null references public.buklod_scopes(id),
+ lesson_version text not null,
+ mode text not null check(mode in ('independent','mentored')),
+ session_id uuid references private.buklod_mentor_timed_sessions_v1(id),
+ response_digest text not null check(response_digest ~ '^[0-9a-f]{64}$'),
+ bound_at timestamptz not null,
+ deadline timestamptz,
+ primary key(kind,source_id),
+ check((mode='independent' and session_id is null and deadline is null) or (mode='mentored' and session_id is not null and deadline is not null and bound_at<=deadline))
+);
+alter table private.buklod_mentoring_response_bindings_v1 enable row level security;
+revoke all on private.buklod_mentoring_response_bindings_v1 from public,anon,authenticated;
+create index buklod_mentoring_response_binding_user_v1 on private.buklod_mentoring_response_bindings_v1(user_id,lesson_id,kind);
+
 -- Candidate response guard: only changes to learner-authored responses, not approval status changes.
 -- Preserves legacy behavior while switch is disabled. Final completion guards must be reconciled
--- separately before this switch may be enabled. Canonical and numbered releases use same decision.
+-- against historical pending records and verified before activation. Canonical and numbered releases use same decision.
 create function private.buklod_mentoring_response_guard_v1()
 returns trigger language plpgsql security definer set search_path='' as $responseguard$
-declare actor uuid:=auth.uid(); scope_id uuid; kind text; lesson uuid; decision jsonb; eligible_scopes uuid[];
+declare actor uuid:=auth.uid(); scope_id uuid; kind text; lesson uuid; decision jsonb; eligible_scopes uuid[]; server_time timestamptz; version text;
 begin
  if not exists(select 1 from private.buklod_mentoring_assessment_cutover_v1 c where c.singleton and c.enabled) then return new; end if;
  if tg_table_name='learning_lesson_responses' then
@@ -85,9 +106,85 @@ begin
  end if;
  decision:=private.buklod_mentoring_assessment_access_v1(actor,scope_id,kind,lesson);
  if not coalesce((decision->>'allowed')::boolean,false) then raise exception 'Mentoring prerequisite not satisfied' using errcode='42501',detail=coalesce(decision->>'reason','UNKNOWN'); end if;
+ if new.id is null then raise exception 'Response identifier required'; end if;
+ server_time:=clock_timestamp();
+ version:=private.buklod_timed_lesson_version_v1(kind,lesson);
+ -- Never trust the submitted_at value supplied by an old client or direct table write.
+ new.submitted_at:=server_time;
+ insert into private.buklod_mentoring_response_bindings_v1(kind,source_id,user_id,lesson_id,scope_id,lesson_version,mode,session_id,response_digest,bound_at,deadline)
+ values(kind,new.id,actor,lesson,scope_id,version,decision->>'mode',(decision->>'session_id')::uuid,
+ private.buklod_timed_response_digest_v1(new.id,new.question_answers,new.reflection_text,new.submitted_at),server_time,(decision->>'deadline')::timestamptz)
+ on conflict(kind,source_id) do update set scope_id=excluded.scope_id,lesson_version=excluded.lesson_version,mode=excluded.mode,session_id=excluded.session_id,response_digest=excluded.response_digest,bound_at=excluded.bound_at,deadline=excluded.deadline
+ where private.buklod_mentoring_response_bindings_v1.user_id=excluded.user_id and private.buklod_mentoring_response_bindings_v1.lesson_id=excluded.lesson_id;
+ if not found then raise exception 'Assessment identity changed' using errcode='42501'; end if;
  return new;
 end; $responseguard$;
 revoke all on function private.buklod_mentoring_response_guard_v1() from public,anon,authenticated;
 create trigger buklod_mentoring_response_guard_v1 before insert or update on public.learning_lesson_responses for each row execute function private.buklod_mentoring_response_guard_v1();
 create trigger buklod_mentoring_release_response_guard_v1 before insert or update on public.mentoring_release_submissions for each row execute function private.buklod_mentoring_response_guard_v1();
+
+-- Recheck the accepted response, not an arbitrary caller-supplied approval timestamp.
+-- A pending legacy response without a binding is intentionally not grandfathered by timestamp:
+-- migrate/reconcile genuine pre-cutover pending approvals before enabling this switch.
+create function private.buklod_mentoring_binding_valid_v1(p_kind text,p_source uuid,p_user uuid,p_lesson uuid,p_answers jsonb,p_reflection text,p_submitted timestamptz)
+returns boolean language plpgsql stable set search_path='' as $bound$
+declare b private.buklod_mentoring_response_bindings_v1; cutover private.buklod_mentoring_assessment_cutover_v1;
+begin
+ select * into cutover from private.buklod_mentoring_assessment_cutover_v1 where singleton=true;
+ if not found or not cutover.enabled then return true; end if;
+ select * into b from private.buklod_mentoring_response_bindings_v1 where kind=p_kind and source_id=p_source and user_id=p_user and lesson_id=p_lesson;
+ if not found or b.bound_at<cutover.activated_at or b.bound_at is distinct from p_submitted
+ or b.response_digest is distinct from private.buklod_timed_response_digest_v1(p_source,p_answers,p_reflection,p_submitted)
+ or b.lesson_version is distinct from private.buklod_timed_lesson_version_v1(p_kind,p_lesson)
+ or not coalesce(private.buklod_exemption_member_v1(p_user,b.scope_id),false) then return false; end if;
+ if b.mode='independent' then return coalesce(private.buklod_has_mentoring_exemption_v1(p_user,b.scope_id),false); end if;
+ return exists(select 1 from private.buklod_mentor_timed_sessions_v1 s
+ join private.buklod_mentor_timed_attendees_v1 a on a.session_id=s.id and a.user_id=p_user
+ join private.buklod_timed_evidence_validation_v1 e on e.session_id=s.id and e.evidence_path=s.evidence_path
+ where s.id=b.session_id and s.scope_id=b.scope_id and s.mentor_id<>p_user and s.lesson_kind=p_kind and s.lesson_id=p_lesson and s.lesson_version=b.lesson_version
+ and s.state='ended_pending_evidence' and s.started_at>=cutover.activated_at
+ and b.bound_at>=s.ended_at and b.bound_at<=s.ended_at+interval '48 hours'
+ and a.checked_in_at>=s.started_at and a.attendance_confirmed_at>=a.checked_in_at+interval '20 minutes' and a.attendance_confirmed_at<=s.ended_at);
+end; $bound$;
+revoke all on function private.buklod_mentoring_binding_valid_v1(text,uuid,uuid,uuid,jsonb,text,timestamptz) from public,anon,authenticated;
+
+create function private.buklod_mentoring_completion_guard_v1()
+returns trigger language plpgsql security definer set search_path='' as $completion$
+declare source record; lesson uuid; stage integer;
+begin
+ if not exists(select 1 from private.buklod_mentoring_assessment_cutover_v1 c where c.singleton and c.enabled) then return new; end if;
+ if tg_table_name='lesson_progress' then
+  if new.completed_at is null and new.submitted_for_validation_at is null then return new; end if;
+  if tg_op='UPDATE' then
+   if new.completed_at is not distinct from old.completed_at and new.submitted_for_validation_at is not distinct from old.submitted_for_validation_at
+   and new.user_id is not distinct from old.user_id and new.lesson_id is not distinct from old.lesson_id and new.enrollment_id is not distinct from old.enrollment_id then return new; end if;
+   if new.completed_at is null and new.submitted_for_validation_at is not distinct from old.submitted_for_validation_at then return new; end if;
+  end if;
+  lesson:=new.lesson_id;
+ elsif tg_table_name='member_lesson_attempts' then
+  if new.review_status is distinct from 'approved' or new.reset_at is not null then return new; end if;
+  if tg_op='UPDATE' then
+   if old.review_status='approved' and old.reset_at is null and new.user_id is not distinct from old.user_id and new.lesson_id is not distinct from old.lesson_id and new.enrollment_id is not distinct from old.enrollment_id and new.is_active_attempt is not distinct from old.is_active_attempt then return new; end if;
+  end if;
+  lesson:=new.lesson_id;
+ elsif tg_table_name='mentoring_release_submissions' then
+  if new.status is distinct from 'approved' then return new; end if;
+  if tg_op='UPDATE' then
+   if old.status='approved' and new.user_id is not distinct from old.user_id and new.release_id is not distinct from old.release_id and new.question_answers is not distinct from old.question_answers and new.reflection_text is not distinct from old.reflection_text and new.submitted_at is not distinct from old.submitted_at then return new; end if;
+  end if;
+  if not exists(select 1 from public.mentoring_lesson_releases r where r.id=new.release_id and r.stage_code in (106,107)) then return new; end if;
+  if not private.buklod_mentoring_binding_valid_v1('release',new.id,new.user_id,new.release_id,new.question_answers,new.reflection_text,new.submitted_at) then raise exception 'Official release approval requires an authorized mentoring assessment receipt' using errcode='42501'; end if;
+  return new;
+ else raise exception 'Unexpected formation completion source'; end if;
+ if not exists(select 1 from public.learning_lessons l join public.learning_tracks t on t.id=l.track_id where l.id=lesson and t.stage_code::text in ('101','102','103','104','105')) then return new; end if;
+ select r.* into source from public.learning_lesson_responses r where r.user_id=new.user_id and r.lesson_id=lesson and r.enrollment_id=new.enrollment_id order by r.updated_at desc limit 1;
+ if not found or not private.buklod_mentoring_binding_valid_v1('canonical',source.id,new.user_id,lesson,source.question_answers,source.reflection_text,source.submitted_at) then raise exception 'Official completion requires an authorized mentoring assessment receipt' using errcode='42501'; end if;
+ return new;
+end; $completion$;
+revoke all on function private.buklod_mentoring_completion_guard_v1() from public,anon,authenticated;
+create trigger buklod_mentoring_progress_guard_v1 before insert or update on public.lesson_progress for each row execute function private.buklod_mentoring_completion_guard_v1();
+create trigger buklod_mentoring_attempt_guard_v1 before insert or update on public.member_lesson_attempts for each row execute function private.buklod_mentoring_completion_guard_v1();
+-- Alphabetic order: existing response guard must record receipt before release approval guard.
+create trigger zz_buklod_mentoring_release_completion_guard_v1 before insert or update on public.mentoring_release_submissions for each row execute function private.buklod_mentoring_completion_guard_v1();
+
 commit;
