@@ -6,7 +6,7 @@ on:
       - integration/genesis-206-staging-ota-final-20261201
     paths:
       - '.eas/workflows/genesis-206-staging-cloud.yml'
-    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_EXPO_DEC02_02') }}
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_EXPO_DEC02_03') }}
 concurrency:
   group: genesis-206-staging-cloud-publish
   cancel_in_progress: false
@@ -28,12 +28,12 @@ jobs:
           test "$EAS_BUILD_PROJECT_ID" = '23dad7d0-389a-406e-8dec-08965dab85d8'
           test "$(id -u)" != 0
           node --version
-                    export PATH="$HOME/.buklod-eas-cli/bin:$PATH"
+          export PATH="$HOME/.buklod-eas-cli/bin:$PATH"
           if ! command -v eas >/dev/null 2>&1; then
             timeout 5m npm install -g --prefix "$HOME/.buklod-eas-cli" eas-cli@latest --no-audit --no-fund
           fi
           eas --version
-          command -v flock
+          command -v flock || { echo 'Missing flock' >&2; exit 2; }
           timeout 30s eas whoami
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
             timeout 4m git fetch --unshallow --filter=blob:none origin refs/heads/integration/genesis-206-staging-ota-final-20261201
@@ -42,10 +42,28 @@ jobs:
           git diff --quiet
           git diff --cached --quiet
           if [ ! -x /usr/lib/postgresql/17/bin/initdb ]; then
+            echo 'Provisioning PostgreSQL 17 for disposable local QA only'
             command -v sudo
-            timeout 2m sudo -n apt-get update -qq
-            apt-cache show postgresql-17 >/dev/null
-            timeout 4m sudo -n apt-get install -y --no-install-recommends postgresql-17
+            command -v curl
+            . /etc/os-release
+            codename="${VERSION_CODENAME:?Missing Linux distribution codename}"
+            case "$ID:$codename" in
+              ubuntu:jammy|ubuntu:noble|ubuntu:resolute|debian:bookworm|debian:trixie) ;;
+              *) echo "Unsupported PGDG distribution: $ID:$codename" >&2; exit 2 ;;
+            esac
+            timeout 2m sudo -n apt-get -o Acquire::Retries=2 update -qq
+            if ! apt-cache show postgresql-17 >/dev/null 2>&1; then
+              echo "Adding signed official PostgreSQL APT repository for $codename"
+              key="$(mktemp)"
+              curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 60 https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$key"
+              sudo -n install -d -m 0755 /usr/share/postgresql-common/pgdg
+              sudo -n install -m 0644 "$key" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+              rm -f "$key"
+              printf 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt %s-pgdg main\n' "$codename" | sudo -n tee /etc/apt/sources.list.d/buklod-pgdg.list >/dev/null
+              timeout 3m sudo -n apt-get -o Acquire::Retries=2 update -qq
+            fi
+            apt-cache show postgresql-17 >/dev/null || { echo 'PostgreSQL 17 package unavailable after signed repository setup' >&2; exit 2; }
+            timeout 5m sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=2 install -y --no-install-recommends postgresql-17
           fi
           /usr/lib/postgresql/17/bin/psql --version | grep -E 'PostgreSQL\) 17\.'
       - name: Install exact locked JavaScript dependencies
@@ -55,7 +73,7 @@ jobs:
       - name: Existing source gates, Android export, isolated staging publish and server readback
         run: |
           set -euo pipefail
-                    export PATH="$HOME/.buklod-eas-cli/bin:$PATH"
+          export PATH="$HOME/.buklod-eas-cli/bin:$PATH"
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           # Do not override the existing runtime, backend or release guards.
           # No APK build, device test, production update, or database deployment.
