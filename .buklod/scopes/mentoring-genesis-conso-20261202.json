@@ -106,6 +106,17 @@
       "tests": [
         "tests/mentoring-exemption-security.test.mjs"
       ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Add protected verified-session BP/QMP consumer and read-only faith reporting; activation disabled pending integration and financial verification.",
+      "preservedBehaviors": [
+        "Existing community Wall caps and AdMob behavior unchanged; no historical settlement rewrite, withdrawal or direct client awards."
+      ],
+      "tests": [
+        "tests/mentoring-session-reward-finance.test.mjs",
+        "tests/mentoring-dual-verification-policy.test.mjs"
+      ]
     }
   ],
   "releaseIntent": {
