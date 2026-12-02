@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import BuklodPortalScrollView from '@/components/BuklodPortalScrollView';
+import BuklodOrganizationDiscipleship from '@/components/formation/BuklodOrganizationDiscipleship';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { colors } from '@/lib/theme';
@@ -406,6 +407,7 @@ export default function OrganizationManageFeatureScreen() {
             </Pressable>
           ))}
         </View>
+        {feature === 'Files & Resources' && <BuklodOrganizationDiscipleship key={scopeId} scopeId={scopeId} />}
       </BuklodPortalScrollView>
     );
   }
