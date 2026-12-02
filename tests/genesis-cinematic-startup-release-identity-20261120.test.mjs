@@ -7,7 +7,11 @@ const require=createRequire(import.meta.url);
 const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const png=readFileSync(new URL('../assets/season2/genesis/genesis-green-b-transparent.png',import.meta.url));
 function getCfg(values){
- const names=['APP_VARIANT','EXPO_PUBLIC_APP_ENV','BUKLOD_APP_TARGET','EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW'];
+ const names=['APP_VARIANT','EXPO_PUBLIC_APP_ENV','BUKLOD_APP_TARGET','EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW',
+  'EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC','EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3','EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED',
+  'EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS','EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE','EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205',
+  'EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206','EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL','EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED',
+  'EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW'];
  const before=Object.fromEntries(names.map(k=>[k,process.env[k]]));
  try {
   names.forEach(k=>delete process.env[k]);Object.assign(process.env,values);
@@ -33,6 +37,27 @@ test('native Genesis staging release uses only transparent green B; production s
  assert.equal(splash(prod).image,'./assets/release/splash-icon.png');
  assert.equal(stageOther.icon,'./assets/release/buklod-main-canonical.png');
  assert.equal(splash(stageOther).image,'./assets/release/splash-icon.png');
+});
+test('explicit Genesis production RC keeps exact Play runtime and rejects staging or ranked authority',()=>{
+ const env={APP_VARIANT:'production',EXPO_PUBLIC_APP_ENV:'production',BUKLOD_APP_TARGET:'main',
+  EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC:'true',EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW:'false',
+  EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL:'false',EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED:'false',
+  EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW:'false'};
+ for(const key of ['EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3','EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED',
+  'EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS','EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE',
+  'EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205','EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206']) env[key]='true';
+ const cfg=getCfg(env);
+ const mark='./assets/season2/genesis/genesis-green-b-transparent.png';
+ assert.equal(cfg.android.package,'org.mzbministry.buklod');
+ assert.equal(cfg.version,'2.0.6');assert.equal(cfg.android.versionCode,32);
+ assert.equal(cfg.runtimeVersion,'2.0.6-genesis-production-rc');
+ assert.equal(cfg.icon,mark);assert.equal(cfg.android.adaptiveIcon.foregroundImage,mark);
+ const splash=cfg.plugins.find(x=>Array.isArray(x)&&x[0]==='expo-splash-screen')[1];
+ assert.equal(splash.image,mark);assert.equal(splash.dark.image,mark);assert.equal(splash.backgroundColor,'#050A19');
+ for(const key of ['EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW','EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED',
+  'EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL','EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW'])
+  assert.throws(()=>getCfg({...env,[key]:'true'}),/requires exact native flags/);
+ assert.throws(()=>getCfg({...env,EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206:'false'}),/requires exact native flags/);
 });
 test('exact canonical green B PNG has real alpha, no opaque square or BUKLOD text',()=>{
  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
