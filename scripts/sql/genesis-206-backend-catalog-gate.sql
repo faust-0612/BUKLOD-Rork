@@ -67,6 +67,8 @@ begin
  -- Core mentoring prerequisites, not just the reminder module. Catalog presence is not E2E verification.
  foreach v_sig in array array[
  'public.buklod_attest_timed_evidence_v1(uuid,text,text,bit,text)',
+ 'public.buklod_claim_mentoring_photo_v1()',
+ 'public.buklod_finish_mentoring_photo_v1(text,uuid,text,text,bit)',
  'public.buklod_finalize_timed_mentee_v1(uuid,uuid)',
  'public.buklod_finalize_mentoring_batch_v1(integer)',
  'public.buklod_credit_verified_mentoring_reward_v1(text)',
@@ -81,6 +83,7 @@ begin
  end loop;
  foreach v_sig in array array[
  'public.buklod_start_timed_mentoring_v1(uuid,text,uuid,uuid[],text,uuid)',
+ 'public.buklod_timed_mentoring_checkpoint_v1(uuid)',
  'public.buklod_confirm_timed_mentoring_v1(uuid)',
  'public.buklod_my_mentoring_assessment_access_v1(uuid,text,uuid)',
  'public.buklod_my_mentoring_exemption_v1(uuid)',
@@ -95,7 +98,8 @@ begin
  'private.buklod_timed_evidence_validation_v1','private.buklod_timed_reward_outbox_v1',
  'private.buklod_mentoring_activity_attribution_v1','private.buklod_mentoring_extended_receipts_v1',
  'private.buklod_mentoring_exemptions_v1','private.buklod_mentoring_publication_queue_v1',
- 'private.buklod_mentoring_dispatch_cutover_v1','private.buklod_mentoring_dispatch_attempts_v1'
+ 'private.buklod_mentoring_dispatch_cutover_v1','private.buklod_mentoring_dispatch_attempts_v1',
+ 'private.buklod_mentoring_photo_cutover_v1','private.buklod_mentoring_photo_jobs_v1'
  ] loop
   v_oid:=to_regclass(v_sig);
   if v_oid is null or not exists(select 1 from pg_class where oid=v_oid and relrowsecurity) or has_table_privilege('anon',v_oid,'select') or has_table_privilege('authenticated',v_oid,'select') then missing:=array_append(missing,'Mentoring private table/RLS: '||v_sig); end if;

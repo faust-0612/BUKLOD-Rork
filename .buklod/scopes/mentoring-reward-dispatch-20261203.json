@@ -9,12 +9,14 @@
   ],
   "acceptanceChecks": [
     "Dispatch no-op unless all seven coordinated cutovers enabled; bounded lanes, source-only consumers, durable retry and audited admin requeue; no direct writes to balances; no schedule activation; full SQL/RC gates remain mandatory.",
-    "Independent server-recorded mentor and learner midpoint checkpoints, own-session status readback and retained accrued restrictions during pauses; actual photo authenticity and legacy index still require separate verified worker."
+    "Independent server-recorded mentor and learner midpoint checkpoints, own-session status readback and retained accrued restrictions during pauses; actual photo authenticity and legacy index still require separate verified worker.",
+    "Bounded private JPEG worker, deterministic SHA256 and 64-bit difference hash, leased source-only jobs, legacy coverage and duplicate review, checkpoint-bound attestation. Edge token provisioning, worker scheduler, review resolution, SQL and runtime verification still required."
   ],
   "regressionTests": [
     "tests/mentoring-reward-dispatch.test.mjs",
     "tests/mentoring-cluster-scope-accountability.test.mjs",
-    "tests/mentoring-checkpoints-recovery.test.mjs"
+    "tests/mentoring-checkpoints-recovery.test.mjs",
+    "tests/mentoring-photo-worker-security.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
@@ -30,7 +32,11 @@
     "src/lib/mentoringDualVerificationPolicy.mjs",
     "src/components/BuklodTimedMentoringCard.tsx",
     "tests/mentoring-cluster-scope-accountability.test.mjs",
-    "tests/mentoring-checkpoints-recovery.test.mjs"
+    "tests/mentoring-checkpoints-recovery.test.mjs",
+    "scripts/db-reconcile/mentoring_photo_worker_candidate.sql",
+    "supabase/functions/buklod-mentoring-evidence-worker/index.ts",
+    "supabase/functions/buklod-mentoring-evidence-worker/fingerprint.mjs",
+    "tests/mentoring-photo-worker-security.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -40,8 +46,18 @@
         "No new dependencies, no direct reward changes, no production activation, existing mobile and web dashboard preserved."
       ],
       "tests": [
-        "tests/mentoring-cluster-scope-accountability.test.mjs",
-        "tests/mentoring-checkpoints-recovery.test.mjs"
+        "tests/mentoring-checkpoints-recovery.test.mjs",
+        "tests/mentoring-photo-worker-security.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Add service-only private evidence hashing worker and guarded lease completion without public disclosure or new native dependencies.",
+      "preservedBehaviors": [
+        "Private evidence remains private, no direct client attestation, no live cutover, existing legacy photos are only indexed."
+      ],
+      "tests": [
+        "tests/mentoring-photo-worker-security.test.mjs"
       ]
     }
   ],

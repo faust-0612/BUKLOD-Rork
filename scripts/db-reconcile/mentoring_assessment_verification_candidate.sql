@@ -59,6 +59,7 @@ begin
  if p_sha256 is null or p_sha256 !~ '^[0-9a-f]{64}$' or p_phash is null or length(trim(coalesce(p_validator_version,''))) not between 1 and 120 then
   raise exception 'Invalid worker attestation' using errcode='22023'; end if;
  perform pg_advisory_xact_lock(hashtextextended('buklod:mentoring:photo-duplicate-v1',0));
+ if not coalesce(private.buklod_mentoring_photo_attestation_allowed_v1(p_session_id,p_path,p_sha256,p_phash),false) then return false; end if;
  select * into s from private.buklod_mentor_timed_sessions_v1 where id=p_session_id for update;
  if not found or s.state<>'ended_pending_evidence' or s.evidence_submitted_at is null or s.evidence_path is distinct from p_path or s.mentor_checkpoint_at is null or s.mentor_checkpoint_at<s.started_at+interval '10 minutes' or s.ended_at<s.mentor_checkpoint_at+interval '5 minutes' or not exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=s.id and a.checkpoint_at>=a.checked_in_at+interval '10 minutes' and a.attendance_confirmed_at>=greatest(a.checked_in_at+interval '20 minutes',a.checkpoint_at+interval '5 minutes') and a.attendance_confirmed_at<=s.ended_at) or not exists(select 1 from storage.objects o where o.bucket_id='buklod-mentoring-evidence' and o.name=p_path) then
   raise exception 'Evidence unavailable' using errcode='42501'; end if;
