@@ -1,0 +1,66 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare isolated mentoring commitment and session accountability DEV candidate for Genesis consolidation; retain existing assessment and reward behavior until complete verified cutover.",
+  "baseRef": "29a8e2bfabe0ece0fdf6fa36ab2aea5d3bac51b8",
+  "productionBaselineEvidence": "Read-only production scope and mentor schema inspected; current served OTA fingerprint not verified. Integration baseline is source only.",
+  "chosenApproach": "Add idempotent cluster-scoped consent candidate and guarded portal integration, extend existing DEV policy; no production changes.",
+  "selectionRationale": "Prevent live learner lockout and preserve unrelated features; schema candidate is not auto-applied.",
+  "alternativeApproaches": [
+    "Direct production activation rejected because full session and reward wiring is incomplete."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "cluster-faith",
+    "backend-security",
+    "rewards"
+  ],
+  "preserveBehaviors": [
+    "Existing learning progression, point ledgers, active cluster scope authorization and historical records unchanged."
+  ],
+  "acceptanceChecks": [
+    "Valid active cluster can accept exact agreement version; unauthorized users denied; rolling session thresholds and recovery; no assessment lock before complete RC."
+  ],
+  "regressionTests": [
+    "tests/mentoring-dual-verification-policy.test.mjs",
+    "tests/mentoring-cluster-scope-accountability.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/mentoring_commitment_candidate.sql",
+    "src/components/BuklodMentoringCommitmentCard.tsx",
+    "src/lib/mentoringDualVerificationPolicy.mjs",
+    "src/app/scope/buklod-lesson/index.tsx",
+    "tests/mentoring-dual-verification-policy.test.mjs",
+    "tests/mentoring-cluster-scope-accountability.test.mjs",
+    "docs/BUKLOD_MENTORING_FOUNDING_MENTOR_EXEMPTION_20261202.md",
+    ".buklod/scopes/mentoring-genesis-conso-20261202.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add isolated commitment portal component and reference accountability logic.",
+      "preservedBehaviors": [
+        "Existing lesson portal and live progression remain available."
+      ],
+      "tests": [
+        "tests/mentoring-cluster-scope-accountability.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Add versioned commitment entry to the existing Cluster BUKLOD Lesson portal.",
+      "preservedBehaviors": [
+        "Existing membership and scope gates remain authoritative."
+      ],
+      "tests": [
+        "tests/mentoring-cluster-scope-accountability.test.mjs"
+      ]
+    }
+  ],
+  "releaseIntent": {
+    "target": "future-consolidated-ota",
+    "nativeRuntimeChanged": false,
+    "dbMigrationRequired": true,
+    "prodPublishAuthorized": false,
+    "status": "DEV_HOLD_FULL_BACKEND_RC_REQUIRED"
+  }
+}
