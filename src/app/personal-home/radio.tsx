@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useAudioPlayerStatus } from 'expo-audio';
 
 import {
   getDzasPlayer,
+  getDzasConnectionState,
+  subscribeDzasConnectionState,
   pauseDzasRadio,
   playDzasRadio,
 } from '@/lib/buklodDzasRadio';
@@ -17,6 +19,7 @@ export default function BuklodRadioScreen() {
   const status = useAudioPlayerStatus(player);
 
   const [favorite, setFavorite] = useState(false);
+  const connection = useSyncExternalStore(subscribeDzasConnectionState, getDzasConnectionState, getDzasConnectionState);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const requestRef = useRef(0);
@@ -80,9 +83,9 @@ export default function BuklodRadioScreen() {
   return (
     <DzasSignalDeck
       playing={playing}
-      busy={busy}
-      buffering={Boolean(status?.isBuffering)}
-      error={error}
+      busy={busy || connection.busy}
+      buffering={Boolean(status?.isBuffering) || connection.busy}
+      error={connection.error || error}
       favorite={favorite}
       onPlay={() => void play(false)}
       onPause={pause}
