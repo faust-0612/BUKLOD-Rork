@@ -1,3 +1,4 @@
+import BuklodMentoringExemptionCard from '@/components/BuklodMentoringExemptionCard';
 import BuklodTimedMentoringCard from '@/components/BuklodTimedMentoringCard';
 import BuklodMentoringCommitmentCard from '@/components/BuklodMentoringCommitmentCard';
 import { BuklodFaithRouteBoundary } from '@/components/BuklodFaithRouteBoundary';
@@ -85,6 +86,7 @@ function ScopeBuklodLessonPortalScreenContent() {
         />
 
         <BuklodMentoringCommitmentCard scopeId={scopeId} />
+        <BuklodMentoringExemptionCard scopeId={scopeId} />
         <BuklodTimedMentoringCard scopeId={scopeId} />
         <Pressable
           accessibilityRole="button"
