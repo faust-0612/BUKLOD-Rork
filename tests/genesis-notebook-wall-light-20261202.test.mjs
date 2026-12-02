@@ -7,7 +7,8 @@ test('Genesis light Wall uses one non-interactive canvas behind virtualized feed
  const notes=read('src/components/BuklodCommunityWallProfileBubbles.tsx');
  assert.match(wall,/const genesisWallLight = isGenesisPreviewBuild\(\) && paletteId === 'cloudWhite'/);
  assert.ok(wall.includes('genesisWallLight ? <View pointerEvents="none"'));
- assert.ok(wall.includes("genesisWallLight && {backgroundColor:'transparent'}"));
+ assert.ok(wall.includes("style={genesisWallLight ? {...shared.screen,backgroundColor:'transparent'} : shared.screen}"));
+ assert.ok(!wall.includes("style={[shared.screen,genesisWallLight && {backgroundColor:'transparent'}]}"),'FlashList style must remain a single ViewStyle object');
  assert.ok(notes.includes("GENESIS_WALL && paletteId !== 'cloudWhite'"));
  assert.ok(wall.includes('viewabilityConfigCallbackPairs={communityViewabilityPairs}'));
  assert.ok(wall.includes('placementId="public_wall_entry"'));
