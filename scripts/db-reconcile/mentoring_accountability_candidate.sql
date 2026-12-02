@@ -52,6 +52,7 @@ returns boolean language sql stable set search_path='' as $opportunity$
  join public.buklod_scope_memberships lm on lm.user_id=ma.disciple_id and lm.scope_id=mm.scope_id and lm.membership_status='ACTIVE'
  join public.buklod_scopes sc on sc.id=mm.scope_id and sc.scope_type='CLUSTER' and sc.status='ACTIVE'
  where ma.mentor_id=p_mentor and ma.is_active and ma.disciple_id<>p_mentor
+ and not private.buklod_has_mentoring_exemption_v1(ma.disciple_id,sc.id)
  and mp.role::text<>'system_admin' and not private.buklod_is_platform_official_v1(p_mentor)
  and not exists(select 1 from public.user_roles ur where ur.user_id=p_mentor and ur.role='system_admin' and ur.is_active)
  and not exists(select 1 from public.buklod_foundation_protected_principals pp where pp.user_id=p_mentor and pp.protected)
@@ -182,4 +183,30 @@ grant execute on function public.buklod_my_mentor_accountability_v1() to authent
 -- No automatic job installed. Before enablement, add bounded hourly service scheduler,
 -- verify no opportunity / pending / leave coverage, mentor transfers, delayed approvals,
 -- finance receipt event-time binding and reversal. Mentee and exempted learner clocks remain separate.
+
+-- Bounded service batch, prioritizing mentors with missing/stale observations.
+-- No schedule is installed here. Scheduler must invoke repeatedly to cover all active mentors.
+create function public.buklod_reconcile_mentor_accountability_batch_v1(p_limit integer default 100)
+returns jsonb language plpgsql security definer set search_path='' as $batch$
+declare r record; n int:=0; errors int:=0; result jsonb;
+begin
+ if not exists(select 1 from private.buklod_mentor_accountability_cutover_v1 c where c.singleton and c.enabled) then return jsonb_build_object('status','disabled'); end if;
+ if not pg_try_advisory_xact_lock(hashtextextended('buklod:mentor-accountability-batch:v1',0)) then return jsonb_build_object('status','busy'); end if;
+ for r in
+ select ids.mentor_id from (select distinct ma.mentor_id from public.mentor_assignments ma where ma.is_active
+ union select a.mentor_id from private.buklod_mentor_accountability_v1 a where a.eligible_now) ids
+ left join private.buklod_mentor_accountability_v1 a on a.mentor_id=ids.mentor_id
+ where a.observed_at is null or a.observed_at<now()-interval '45 minutes'
+ order by a.observed_at nulls first,ids.mentor_id limit greatest(1,least(coalesce(p_limit,100),100))
+ loop
+  begin
+   result:=public.buklod_reconcile_mentor_accountability_v1(r.mentor_id);n:=n+1;
+  exception when others then errors:=errors+1;
+  end;
+ end loop;
+ return jsonb_build_object('status','processed','observations',n,'errors',errors);
+end; $batch$;
+revoke all on function public.buklod_reconcile_mentor_accountability_batch_v1(integer) from public,anon,authenticated;
+grant execute on function public.buklod_reconcile_mentor_accountability_batch_v1(integer) to service_role;
+
 commit;
