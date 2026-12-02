@@ -1,3 +1,4 @@
+import BuklodMentoringCommitmentCard from '@/components/BuklodMentoringCommitmentCard';
 import { BuklodFaithRouteBoundary } from '@/components/BuklodFaithRouteBoundary';
 import React from 'react';
 import {
@@ -82,6 +83,7 @@ function ScopeBuklodLessonPortalScreenContent() {
           defaultExpanded
         />
 
+        <BuklodMentoringCommitmentCard scopeId={scopeId} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Assigned mentors: report taught BUKLOD lessons with photo evidence"
