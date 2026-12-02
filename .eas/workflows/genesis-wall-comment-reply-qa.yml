@@ -1,0 +1,56 @@
+name: Genesis Wall shared comment and reply cap — isolated SQL QA
+on:
+  push:
+    branches:
+      - dev/genesis-wall-budget-reply-release-20261202
+    paths:
+      - '.eas/workflows/genesis-wall-comment-reply-qa.yml'
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS_WALL_SHARED_CAP_SQL_QA_DEC02') }}
+concurrency:
+  group: genesis-wall-shared-cap-sql-qa
+  cancel_in_progress: false
+jobs:
+  qa:
+    name: Isolated PostgreSQL fixture and concurrent cap tests
+    environment: preview
+    runs_on: linux-medium
+    image: sdk-57
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: eas/checkout
+      - name: Provision disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(id -u)" != 0
+          if ! compgen -G '/usr/lib/postgresql/*/bin/initdb' >/dev/null; then
+            timeout 2m sudo -n apt-get -o Acquire::Retries=2 update -qq
+            timeout 5m sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=2 install -y --no-install-recommends postgresql
+          fi
+      - name: Run only on isolated local PostgreSQL with fictional records
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          bindir="$(find /usr/lib/postgresql -name initdb -type f | sort -V | tail -1 | xargs dirname)"
+          export PATH="$bindir:$PATH"
+          tmp="$(mktemp -d)"
+          trap 'pg_ctl -D "$tmp/db" -m fast -w stop >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+          initdb -D "$tmp/db" --auth=trust --no-locale >/dev/null
+          pg_ctl -D "$tmp/db" -o "-k $tmp -h '' -p 55432" -w start >/dev/null
+          export PGHOST="$tmp" PGPORT=55432 PGDATABASE=postgres
+          psql -X -v ON_ERROR_STOP=1 -f tests/genesis-wall-shared-comment-reply-isolated-20261202.sql
+          for i in $(seq 1 8); do
+            psql -X -v ON_ERROR_STOP=1 -c "select private.fixture_issue('aaaaaaaa-0000-4000-8000-000000000001','bbbbbbbb-0000-4000-8000-000000000001','reply')" >"$tmp/parallel-$i.log" 2>&1 &
+            pids[$i]=$!
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          do $$begin
+           if (select coalesce(sum(points),0) from public.buklod_points_ledger where user_id='aaaaaaaa-0000-4000-8000-000000000001')<>6 then
+             raise exception 'Concurrent creator cap failed';
+           end if;
+          end$$;
+          SQL
+          echo WALL_SHARED_COMMENT_REPLY_CONCURRENT_PASS
+          echo 'Isolated QA only. No production migration or ledger writes.'
