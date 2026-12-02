@@ -50,3 +50,13 @@ test('staff proof access requires delegated and assigned BSOC reviewer or System
  assert.match(edge,/reviewer\.rpc\("buklod_open_mentoring_exemption_proof_v1"/);
  assert.match(edge,/createSignedUrl\(path,60\)/);
 });
+
+test('existing BSOC and admin screens expose restricted review UI, never direct private storage access',()=>{
+ const ui=read('src/components/BuklodMentoringExemptionReviewCard.tsx');
+ assert.match(ui,/action:'staff_document'/);
+ assert.match(ui,/buklod_review_mentoring_exemption_v1/);
+ assert.match(ui,/buklod_admin_set_exemption_reviewer_v1/);
+ assert.doesNotMatch(ui,/storage\.from\(/);
+ assert.match(read('src/app/admin/bsoc-support.tsx'),/canManage&&<BuklodMentoringExemptionReviewCard/);
+ assert.match(read('src/app/admin/index.tsx'),/<BuklodMentoringExemptionReviewCard systemAdmin/);
+});
