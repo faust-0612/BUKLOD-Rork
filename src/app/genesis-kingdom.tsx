@@ -40,6 +40,11 @@ function KingdomExperience(){
      <Text style={styles.sub}>Living World</Text>
     </View>
    </View>
+   <Pressable accessibilityRole="button" accessibilityLabel="Play Kingdom games" onPress={()=>router.navigate('/games' as any)} style={[styles.toggle,styles.selected]}>
+    <MaterialCommunityIcons name="gamepad-variant-outline" size={25} color={GENESIS_PALETTE.gold}/>
+    <View style={{flex:1,marginHorizontal:10}}><Text style={styles.choiceText}>Play Kingdom games</Text><Text style={styles.sub}>39 games · 13 character stations</Text></View>
+    <MaterialCommunityIcons name="chevron-right" size={26} color={GENESIS_PALETTE.gold}/>
+   </Pressable>
    <View style={[styles.frame,{aspectRatio:16/9}]}>
     <Image key={realm} source={quality==='minimal'?artwork.compact:artwork.large}
       style={StyleSheet.absoluteFill} resizeMode="stretch" fadeDuration={0} accessibilityLabel={realm==='kingdom'?'Illustrated kingdom panorama':'Illustrated village with farms, bridges and community market'}/>
@@ -62,7 +67,7 @@ function KingdomExperience(){
      <MaterialCommunityIcons name={motion?'toggle-switch':'toggle-switch-off-outline'} size={35} color={motion?GENESIS_PALETTE.teal:GENESIS_PALETTE.gold}/>
    </Pressable>
    <GenesisKingdomSoundtrack key={realm} realm={realm}/>
-   <Text style={styles.sub}>An offline visual experience using existing BUKLOD Arena character art and available approved animations. No combat, construction transactions or point rewards. Full gameplay remains separate.</Text>
+   <Text style={styles.sub}>An offline visual experience using existing BUKLOD Arena character art and available approved animations. No combat, construction transactions or point rewards. Open Play Kingdom games for the original character stations and progression.</Text>
    {credits.map(credit=><View key={credit.author+'|'+credit.sourceUrl}>
     <Text style={styles.credit}>{credit.author} · Rendered and optimized from original model.</Text>
     <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(credit.sourceUrl).catch(()=>{})}><Text style={styles.credit}>Original artwork: {credit.sourceUrl}</Text></Pressable>

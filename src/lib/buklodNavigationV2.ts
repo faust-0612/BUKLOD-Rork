@@ -37,9 +37,9 @@ export const BUKLOD_FEATURE_LINKS: readonly BuklodFeatureLink[] = [
   { id:'announcements', title:'Public Announcements', route:'/hub', aliases:['announcement','announcements','public notice','bulletin','advisory'] },
 ];
 
-/** The Genesis MAIN UI and search share one filtered catalogue. */
-export function getBuklodFeatureLinks(genesisMain: boolean): readonly BuklodFeatureLink[] {
-  return genesisMain ? BUKLOD_FEATURE_LINKS.filter(item => item.route !== '/games') : BUKLOD_FEATURE_LINKS;
+/** Both seasons share Kingdom navigation; route-level guards retain other restrictions. */
+export function getBuklodFeatureLinks(_genesisMain: boolean): readonly BuklodFeatureLink[] {
+  return BUKLOD_FEATURE_LINKS;
 }
 
 export function normalizeBuklodFeatureSearch(value: string): string {

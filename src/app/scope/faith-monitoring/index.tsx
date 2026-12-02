@@ -33,7 +33,7 @@ export default function ScopeFaithMonitoringPage() {
             <Pressable accessibilityRole="button" onPress={() => void refresh()}>
               <Text style={styles.retry}>Refresh access</Text>
             </Pressable></View>
-        ) : <BuklodScopeFaithMonitoringSummary scope={scope} />}
+        ) : <BuklodScopeFaithMonitoringSummary key={scope.scope_id} scope={scope} showExtendedMonitoring />}
       </ScrollView>
     </View>
   );

@@ -1,4 +1,12 @@
 import { Image as ExpoImage } from 'expo-image';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import {
+  loadAvatarWeeklyClass, peekAvatarWeeklyClass, S2_WEEKLY_PERFORMANCE_STAGING_ONLY,
+} from '@/lib/season2/buklodWeeklyPerformanceClientR1';
+import {
+  WEEKLY_CLASS_META, manilaWeekStart, type BuklodWeeklyClass,
+} from '@/lib/season2/buklodWeeklyPerformanceRulesR1';
+
 import {
   useEffect,
   useState,
@@ -138,7 +146,7 @@ type ProfileAvatarProps = {
 };
 
 
-export function ProfileAvatarStatusIndicator({
+function LegacyProfileAvatarNoteIndicator({
   userId,
   size = 38,
 }: {
@@ -249,6 +257,57 @@ export function ProfileAvatarStatusIndicator({
       >
         N
       </Text>
+    </View>
+  );
+}
+
+
+export function ProfileAvatarStatusIndicator({
+  userId,
+  size = 38,
+}: {
+  userId?: string | null;
+  size?: number;
+}) {
+  const pathname=usePathname();
+  const {user}=useAuth();
+  const viewerId=user?.id??'';
+  const targetId=userId||viewerId;
+  const identity=viewerId+':'+targetId+':'+manilaWeekStart();
+  const [state,setState]=useState<{identity:string;value:BuklodWeeklyClass|null}>({
+    identity:'',value:null,
+  });
+  useEffect(()=>{
+    let active=true;
+    if(!S2_WEEKLY_PERFORMANCE_STAGING_ONLY||!viewerId||!targetId){
+      setState({identity:'',value:null});
+      return ()=>{active=false;};
+    }
+    setState({identity,value:peekAvatarWeeklyClass(viewerId,targetId)});
+    void loadAvatarWeeklyClass(viewerId,targetId)
+      .then(value=>{if(active)setState({identity,value});})
+      .catch(()=>undefined);
+    return ()=>{active=false;};
+  },[viewerId,targetId,identity,pathname]);
+  if(!isGenesisPreviewBuild()&&!S2_WEEKLY_PERFORMANCE_STAGING_ONLY)return <LegacyProfileAvatarNoteIndicator userId={userId} size={size}/>;
+  const current=state.identity===identity?state.value:null;
+  if(!current||current==='unrated'||!S2_WEEKLY_PERFORMANCE_STAGING_ONLY)return null;
+  const meta=WEEKLY_CLASS_META[current];
+  const px=Math.max(16,Math.min(25,Math.round(size*0.37)));
+  return (
+    <View
+      pointerEvents="none"
+      accessible
+      accessibilityLabel={`Weekly performance: ${meta.title}`}
+      style={{
+        position:'absolute',top:-px*0.22,right:-px*0.22,zIndex:65,
+        width:px,height:px,borderRadius:px/2,
+        alignItems:'center',justifyContent:'center',
+        borderWidth:Math.max(1.5,px*0.08),borderColor:'#FFFFFF',
+        backgroundColor:meta.color,
+      }}
+    >
+      <MaterialCommunityIcons name={meta.icon} size={Math.round(px*0.62)} color="#FFFFFF"/>
     </View>
   );
 }

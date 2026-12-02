@@ -12,7 +12,7 @@ test('center logo, creation burst and complete Genesis copy as one native-screen
   const group = scene.slice(start,end);
   for (const element of [
     '<View style={[styles.markFrame, { width: MARK_SIZE, height: MARK_SIZE }]}>',
-    '<FirstLightBurst phase={reveal}/>',
+    '<FirstLightBurst phase={phase} lightweight={lightweight}/>',
     '<Image source={TRANSPARENT_GREEN_B}',
     '<Text style={styles.season}>BUKLOD · SEASON 2</Text>',
     '<Text style={styles.title}>{GENESIS_IDENTITY.title}</Text>',
@@ -30,10 +30,10 @@ test('keep timed single-shot cinematic, accessibility and chrome/biometric gate 
     'subscribeBuklodStartupChromeReady',
     'markBuklodStartupChromeReady',
     'SplashScreen.hideAsync()',
-    'if (!splashGone || !visible || !foreground || holdDone) return;',
+    'if (!splashGone || !visible || !foreground || holdDone || motionReduced === null) return;',
     'if (!splashGone || !holdDone || !chromeReady || !visible || !foreground) return;',
-    'duration: motionReduced ? 110 : 870',
-    'duration: motionReduced ? 100 : 260',
+    'duration: motionReduced ? 180 : CINEMATIC_MS[STARTUP_QUALITY]',
+    'duration: motionReduced ? 100 : 180',
   ]) assert.ok(scene.includes(token), 'Broken launch safeguard: ' + token);
 });
 test('existing signed 2.0.6 APK-native configuration is byte-for-byte unchanged', () => {
@@ -46,4 +46,19 @@ test('existing signed 2.0.6 APK-native configuration is byte-for-byte unchanged'
   assert.ok(preview.includes('if (isGenesisPreviewBuild())'));
   assert.ok(preview.includes('<GenesisCinematicStartup>{children}</GenesisCinematicStartup>'));
   assert.ok(preview.includes('return <LegacyBrandIntro>{children}</LegacyBrandIntro>'));
+});
+
+test('startup graphics budget and single native timeline stay bounded and non-blocking', () => {
+  assert.match(scene, /STAR_BUDGET = \{ full: 78, balanced: 40, minimal: 20 \}/);
+  assert.match(scene, /CINEMATIC_MS = \{ full: 1700, balanced: 1500, minimal: 1050 \}/);
+  assert.match(scene, /classifyGenesisMemory\(Device\.totalMemory\)/);
+  assert.match(scene, /STARS\.slice\(0, starCount\)/);
+  assert.match(scene, /renderToHardwareTextureAndroid/);
+  assert.match(scene, /React\.memo\(function CreationUniverse/);
+  assert.match(scene, /!lightweight \? <Svg/);
+  assert.match(scene, /isInteraction: false/);
+  assert.match(scene, /if \(cinematicStarted\.current\) \{\s*phase\.setValue\(1\);\s*setHoldDone\(true\)/);
+  assert.match(scene, /const motionBackup = setTimeout/);
+  assert.match(scene, /clearTimeout\(motionBackup\)/);
+  assert.doesNotMatch(scene, /Animated\.(parallel|sequence|delay|loop)\(/);
 });

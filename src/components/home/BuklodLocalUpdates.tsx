@@ -24,7 +24,7 @@ async function load(force=false):Promise<Feed>{
  if(error||!valid(data))throw Error('Updates unavailable');
  current=data;
  // Full upstream text and image URLs are not retained on disk. Withdrawn content can disappear on refresh.
- await AsyncStorage.setItem(KEY,JSON.stringify({...data,items:data.items.filter((item:Item)=>item.mode==='headline')})).catch(()=>{});
+ await AsyncStorage.setItem(KEY,JSON.stringify({...data,items:data.items.filter((item:Item)=>item.mode==='headline').map((item:Item)=>({...item,body:null,photo:null}))})).catch(()=>{});
  return data;
  })().finally(()=>{pending=null;});
  return pending;
@@ -36,6 +36,123 @@ const FALLBACK_PORTALS:Portal[]=[
  {id:'pagasa-cyclone',source:'DOST-PAGASA',title:'Tropical cyclone bulletin',url:'https://www.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin'},
  {id:'phivolcs-earthquake',source:'DOST-PHIVOLCS',title:'Latest earthquake information',url:'https://earthquake.phivolcs.dost.gov.ph/'},
  {id:'dost4a-news',source:'DOST CALABARZON',title:'Regional science and technology news',url:'https://region4a.dost.gov.ph/category/news/'}
+];
+// Static directory from the same fixed official registry as the backend. Links are not news articles.
+const FALLBACK_SOURCES:Source[]=[
+ {
+  "id": "tanay",
+  "name": "Municipality of Tanay",
+  "category": "Local",
+  "url": "https://tanay.gov.ph"
+ },
+ {
+  "id": "rizal",
+  "name": "Rizal Provincial Government",
+  "category": "Local",
+  "url": "https://rizalprovince.ph"
+ },
+ {
+  "id": "dost4a",
+  "name": "DOST CALABARZON",
+  "category": "Science",
+  "url": "https://region4a.dost.gov.ph"
+ },
+ {
+  "id": "dost",
+  "name": "DOST",
+  "category": "Science",
+  "url": "https://dost.gov.ph"
+ },
+ {
+  "id": "pagasa",
+  "name": "DOST-PAGASA",
+  "category": "Safety",
+  "url": "https://pagasa.dost.gov.ph"
+ },
+ {
+  "id": "phivolcs",
+  "name": "DOST-PHIVOLCS",
+  "category": "Safety",
+  "url": "https://phivolcs.dost.gov.ph"
+ },
+ {
+  "id": "ocd",
+  "name": "Office of Civil Defense",
+  "category": "Safety",
+  "url": "https://ocd.gov.ph"
+ },
+ {
+  "id": "ndrrmc",
+  "name": "NDRRMC",
+  "category": "Safety",
+  "url": "https://ndrrmc.gov.ph"
+ },
+ {
+  "id": "deped",
+  "name": "DepEd",
+  "category": "Education",
+  "url": "https://deped.gov.ph"
+ },
+ {
+  "id": "doh",
+  "name": "DOH",
+  "category": "Health",
+  "url": "https://doh.gov.ph"
+ },
+ {
+  "id": "dswd",
+  "name": "DSWD",
+  "category": "Services",
+  "url": "https://dswd.gov.ph"
+ },
+ {
+  "id": "dilg",
+  "name": "DILG",
+  "category": "Services",
+  "url": "https://dilg.gov.ph"
+ },
+ {
+  "id": "dti",
+  "name": "DTI",
+  "category": "Services",
+  "url": "https://dti.gov.ph"
+ },
+ {
+  "id": "da",
+  "name": "Department of Agriculture",
+  "category": "Services",
+  "url": "https://da.gov.ph"
+ },
+ {
+  "id": "doe",
+  "name": "Department of Energy",
+  "category": "Services",
+  "url": "https://doe.gov.ph"
+ },
+ {
+  "id": "dpwh",
+  "name": "DPWH",
+  "category": "Services",
+  "url": "https://dpwh.gov.ph"
+ },
+ {
+  "id": "pia",
+  "name": "Philippine Information Agency",
+  "category": "Local",
+  "url": "https://pia.gov.ph"
+ },
+ {
+  "id": "dole",
+  "name": "DOLE",
+  "category": "Services",
+  "url": "https://dole.gov.ph"
+ },
+ {
+  "id": "dict",
+  "name": "DICT",
+  "category": "Science",
+  "url": "https://dict.gov.ph"
+ }
 ];
 const HEALTH_LABEL={available:'Updates received',partial:'Some feeds unavailable',empty:'No matching indexed items',unavailable:'Unable to check'};
 export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
@@ -49,11 +166,12 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  try{
  if(!current){const raw=await AsyncStorage.getItem(KEY).catch(()=>null);if(raw){try{const saved=JSON.parse(raw);if(valid(saved)&&Date.now()-Date.parse(saved.generatedAt)<MAX_OFFLINE){current={...saved,stale:true};if(alive.current&&id===serial.current)setFeed(current);}}catch{}}}
  const result=await load(force);if(alive.current&&id===serial.current)setFeed(result);
- }catch{if(alive.current&&id===serial.current){setError(true);setFeed(previous=>previous&&Date.now()-Date.parse(previous.generatedAt)<MAX_OFFLINE?{...previous,items:previous.items.filter(item=>item.mode==='headline'),stale:true}:null);}}
+ }catch{if(alive.current&&id===serial.current){setError(true);current=current&&Date.now()-Date.parse(current.generatedAt)<MAX_OFFLINE?{...current,items:current.items.filter(item=>item.mode==='headline').map(item=>({...item,body:null,photo:null})),stale:true}:null;setFeed(current);}}
  finally{if(alive.current&&id===serial.current)setBusy(false);}
  };
  useEffect(()=>{if(!open||!active)return;void refresh();const timer=setInterval(()=>void refresh(),TTL);return()=>clearInterval(timer);},[open,active]);
  const filtered=(feed?.items??[]).filter(x=>(category==='All'||category===x.category)&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
+ const sourceDirectory=(feed?.sources?.length?feed.sources:FALLBACK_SOURCES).filter(s=>(category==='All'||category===s.category)&&(!search.trim()||(s.name+' '+s.url).toLowerCase().includes(search.trim().toLowerCase())));
  const muted={color:theme.textMuted,fontSize:12};
  const body={color:theme.textPrimary,fontSize:15,lineHeight:23};
  const button={padding:10,borderRadius:12,borderWidth:1,borderColor:theme.border};
@@ -71,7 +189,8 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  {feed&&<Text style={muted}>Last synchronized: {new Date(feed.generatedAt).toLocaleString()}{error||feed.stale||Date.now()-Date.parse(feed.generatedAt)>TTL?' · Cached / may be outdated':''}{feed.partial?' · Some sources unavailable':''}</Text>}
  {error&&<Text style={{color:theme.danger}}>Hindi makuha ang bagong updates. Subukang muli. {feed?'Showing available cached headlines.':'Official bulletin links remain available.'}</Text>}
  {(category==='All'||category==='Safety'||category==='Science')&&(feed?.portals??FALLBACK_PORTALS).filter(p=>category==='All'||(category==='Science'?p.id==='dost4a-news':p.id!=='dost4a-news')).map(p=><Pressable key={p.id} accessibilityRole="link" onPress={()=>void openSource(p.url)} style={button}><Text style={{...body,fontWeight:'700'}}>{p.title}</Text><Text style={muted}>{p.source} · Open official bulletin (no Facebook)</Text></Pressable>)}
- {directory&&feed?.sources.map(s=><Pressable key={s.id} accessibilityRole="link" onPress={()=>void openSource(s.url)} style={button}><Text style={body}>{s.name}</Text><Text style={muted}>{s.category} · {feed.stale||error?'Last check may be outdated':HEALTH_LABEL[feed.sourceHealth?.find(x=>x.id===s.id)?.state??'unavailable']}</Text></Pressable>)}
+ {(directory||(!busy&&error&&!feed))&&<Text style={muted}>Official source directory · links only, not current advisories</Text>}
+ {(directory||(!busy&&error&&!feed))&&sourceDirectory.map(s=><Pressable key={s.id} accessibilityRole="link" onPress={()=>void openSource(s.url)} style={button}><Text style={body}>{s.name}</Text><Text style={muted}>{s.category} · {!feed||feed.stale||error?'Not currently verified':HEALTH_LABEL[feed.sourceHealth?.find(x=>x.id===s.id)?.state??'unavailable']}</Text></Pressable>)}
  {!busy&&!filtered.length&&<Text style={muted}>Walang nakuhang updates para sa filter na ito. Hindi ibig sabihin na walang bagong advisory.</Text>}
  {filtered.slice(0,limit).map(x=><View key={x.id} style={[button,{gap:7}]}>
  <Text style={muted}>{x.source} · {x.category} · {new Date(x.publishedAt).toLocaleString()}</Text>

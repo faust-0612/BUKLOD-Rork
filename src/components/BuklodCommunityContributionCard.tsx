@@ -11,6 +11,7 @@ import {
   recordCommunityEconomyAnalytics,
   type CommunityContributionDashboard,
 } from '@/lib/buklodCommunityContributionEconomy';
+import { composeCurrentMonthProjectedBalance, loadMyBuklodMonthlyEarnings, type BuklodMonthlyEarnings } from '@/lib/buklodMonthlyEarnings';
 import type { CommunityQmpHistory } from '@/lib/buklodQmpHistory';
 import { getBuklodCardTone } from '@/lib/buklodCardTones';
 import { useAuth } from '@/providers/AuthProvider';
@@ -26,6 +27,13 @@ const revenueTone = getBuklodCardTone('mint');
 export default function BuklodCommunityContributionCard() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
+  if (!userId) return null;
+  return <AccountContributionCard key={userId} userId={userId} />;
+}
+
+function AccountContributionCard({ userId }: { userId: string }) {
+  const [monthly, setMonthly] = useState<BuklodMonthlyEarnings | null>(null);
+  const [monthlyStatus, setMonthlyStatus] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [data, setData] = useState<CommunityContributionDashboard | null>(null);
   const [history, setHistory] = useState<CommunityQmpHistory | null>(null);
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('loading');
@@ -38,6 +46,9 @@ export default function BuklodCommunityContributionCard() {
     let loading = false;
     let analyticsSent = false;
     let historyRequestId = 0;
+    let monthlyLoading = false;
+    setMonthly(null);
+    setMonthlyStatus('loading');
     setHistory(null); // Account-scoped history must never leak on user switch.
     setData(null); // Never reuse another account's financial preview.
     setStatus('loading');
@@ -45,6 +56,18 @@ export default function BuklodCommunityContributionCard() {
     const refresh = async () => {
       if (!alive || loading) return;
       loading = true;
+      // The canonical wallet is independent of current-month QMP and does not block card paint.
+      if (!monthlyLoading) {
+        monthlyLoading = true;
+        void loadMyBuklodMonthlyEarnings()
+          .then(next => {
+            if (alive) { setMonthly(next); setMonthlyStatus('ready'); }
+          })
+          .catch(() => {
+            if (alive) { setMonthly(null); setMonthlyStatus('failed'); }
+          })
+          .finally(() => { monthlyLoading = false; });
+      }
       // Separate read-only lifetime query: never delay the existing Wall QMP paint.
       const historyRequest = ++historyRequestId;
       void loadMyCommunityQmpHistory()
@@ -104,9 +127,15 @@ export default function BuklodCommunityContributionCard() {
     );
   }
 
-  const estimate = data.estimated_share_minor === null
-    ? 'No safe estimate yet'
+  const projected = composeCurrentMonthProjectedBalance(monthly, data);
+  const estimate = data.estimate_status !== 'PROVISIONAL_ADMOB'
+    || data.estimated_share_minor === null
+    || (monthly !== null && data.period.key !== monthly.current_month_key)
+    ? 'No fresh estimate'
     : data.estimate_below_cent ? 'Below ₱0.01' : formatMinorPhp(data.estimated_share_minor);
+  const available = monthly
+    ? formatMinorPhp(monthly.available_finalized_minor)
+    : monthlyStatus === 'loading' ? 'Loading…' : 'Unavailable · tap to retry';
   const breakdown = data.engagement_breakdown;
 
   return (
@@ -163,11 +192,20 @@ export default function BuklodCommunityContributionCard() {
 
       <Pressable accessibilityRole="button"
         accessibilityLabel="View my community contributions and earnings"
-        onPress={() => router.push('/community-contribution' as any)}
+        onPress={() => {
+          if (monthlyStatus === 'failed') setRetryEpoch(current => current + 1);
+          else router.push('/community-contribution' as any);
+        }}
         style={s.estimate}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.estimateLabel}>YOUR ESTIMATED REVENUE SHARE</Text>
-          <Text style={s.estimateValue}>{estimate}</Text>
+          <Text style={s.estimateLabel}>TOTAL AVAILABLE REVENUE</Text>
+          <Text style={s.estimateValue}>{available}</Text>
+          <Text style={s.estimateGuard}>Finalized balance · Carries forward monthly · Excludes reserved and paid</Text>
+          {monthly?.last_month.status === 'AWAITING_FINALIZATION' ? (
+            <Text style={s.periodNote}>{monthly.previous_month_key}: Awaiting finalization</Text>
+          ) : null}
+          <Text style={s.periodNote}>YOUR ESTIMATED REVENUE SHARE ({data.period.key}): {estimate}</Text>
+          {projected ? <Text style={s.periodNote}>Projected total: {formatMinorPhp(projected.projectedTotalMinor)}</Text> : null}
           <Text style={s.estimateGuard}>Estimate only · Not final · Not withdrawable</Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={24} color="#1E6B45" />
