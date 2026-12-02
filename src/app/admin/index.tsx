@@ -11,6 +11,7 @@ import {
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import BuklodAdminFaithMonthlyReport from '@/components/BuklodAdminFaithMonthlyReport';
 import { AdminGate } from '@/components/AdminGate';
 import { AdminPriorityBanner } from '@/components/AdminPriorityBanner';
 import { BuklodSyncStatusBadge } from '@/components/BuklodSyncStatusBadge';
@@ -516,6 +517,7 @@ export default function AdminDashboard() {
               open={openDrawer === 'content'}
               onPress={() => toggle('content')}
             >
+              <BuklodAdminFaithMonthlyReport />
               <AdminRow
                 icon="trophy-award"
                 title="Bible V4 Events & Essay Review"
