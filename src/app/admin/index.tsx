@@ -11,6 +11,7 @@ import {
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import BuklodMentoringExemptionReviewCard from '@/components/BuklodMentoringExemptionReviewCard';
 import BuklodAdminFaithMonthlyReport from '@/components/BuklodAdminFaithMonthlyReport';
 import { AdminGate } from '@/components/AdminGate';
 import { AdminPriorityBanner } from '@/components/AdminPriorityBanner';
@@ -518,6 +519,7 @@ export default function AdminDashboard() {
               onPress={() => toggle('content')}
             >
               <BuklodAdminFaithMonthlyReport />
+              <BuklodMentoringExemptionReviewCard systemAdmin />
               <AdminRow
                 icon="trophy-award"
                 title="Bible V4 Events & Essay Review"
