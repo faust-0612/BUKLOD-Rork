@@ -241,6 +241,7 @@ function AccountScopedAbakaAdminStudio(){
         onPress={()=>loadDraft(row)} style={[styles.row,row.lesson_id===selectedId&&styles.selected]}>
         <View style={{flex:1}}>
           <Text style={styles.rowTitle}>{row.code} · {row.title}</Text>
+          {row.series_key==='endless-scripture-study'&&<Text style={styles.rowMeta}>Continuing study · theological review required</Text>}
           <Text style={styles.rowMeta}>{row.lesson_id} · {row.series_title} · {DOCTRINE_LABELS[row.difficulty]}</Text>
         </View>
         <Text style={[styles.state,row.published&&{color:'#A9E5B8'}]}>{row.published?'PUBLISHED':'DRAFT'}</Text>
@@ -293,6 +294,7 @@ function AccountScopedAbakaAdminStudio(){
     {selectedId&&<View style={styles.section}>
       <Text style={styles.sectionTitle}>Theological publication review</Text>
       <Text style={styles.subtitle}>Suriin ang doktrina, tamang Bible citations, quiz answer, at mga implikasyon. Magbigay ng malinaw na dahilan; ire-record ang publication action sa private audit trail.</Text>
+      {selected?.body_blocks.map((block,index)=><View key={index} style={styles.field}><Text style={styles.label}>{block.kind.toUpperCase()} · {index+1}</Text><Text style={styles.subtitle}>{block.text}</Text>{block.refs?.map((ref,i)=><Text key={i} style={styles.rowMeta}>{ref.label}</Text>)}</View>)}
       <EditorField name="Review notes (minimum 30 characters)" value={reviewNote} onChangeText={setReviewNote} multiline/>
       <Pressable accessibilityRole="button" disabled={busy||!online}
         style={[styles.primaryBtn,(busy||!online)&&styles.disabled]}

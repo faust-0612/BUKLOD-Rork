@@ -1,0 +1,22 @@
+{
+  "objective": "Add bounded source-grounded ABAKA daily draft generation with preserved theological review and points rules",
+  "baseRef": "94c16ff6a19750ea3a9cf12bd713ecbb27b93bc1",
+  "productionBaselineEvidence": "Genesis staging integration source 94c16ff6a19750ea3a9cf12bd713ecbb27b93bc1; MAIN database read-only evidence confirms KJV corpus 31,102 verses and no existing continuing doctrine table. Live artifact and RC not verified; production must remain unchanged.",
+  "allowedPaths": [
+    ".buklod/scopes/abaka-endless-doctrine-20261202.json",
+    ".github/workflows/engineering-accountability.yml",
+    "supabase/functions/buklod-abaka-auto-v1/index.ts",
+    "supabase/functions/buklod-abaka-auto-v1/validate.mjs",
+    "tests/abaka-endless-draft.test.mjs",
+    "docs/abaka-endless-study-release.md",
+    "src/app/faith/abc/admin.tsx",
+    "supabase/migrations/20261202103000_abaka_endless_draft_worker.sql"
+  ],
+  "acceptanceChecks": [
+    "Run committed validator behavior tests",
+    "Keep publication and BP reward logic unchanged",
+    "Require service-only draft RPC, private answer keys, review before publication",
+    "Validate isolated database migrations, leases, permissions and duplicate guards before release",
+    "Verify actual staging worker and mobile/web RC before production"
+  ]
+}

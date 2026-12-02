@@ -362,6 +362,9 @@ jobs:
         run: node --test tests/bahay-kasambahay-invite-20261110.test.cjs
       - name: Verify scope contract
         run: node scripts/engineering-accountability-gate.mjs
+      - name: Verify ABAKA endless draft validation
+        if: github.head_ref == 'dev/abaka-endless-doctrine-20261202'
+        run: node --test tests/abaka-endless-draft.test.mjs
       - name: Verify responsive interaction contracts
         if: github.head_ref == 'dev/genesis-responsive-interactions-20261201'
         run: node --test tests/responsive-interactions-20261201.test.mjs
