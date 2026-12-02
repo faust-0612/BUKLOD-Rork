@@ -29,7 +29,8 @@
     "Mobile/web exemption form with one private PDF/image, explicit AI consent, status, upload and retry.",
     "System Admin and delegated case-assigned BSOC reviewer UI; short-lived proof link and revision-bound review/revocation; no public files.",
     "Disabled provisional assessment gate for canonical and numbered release response writes; exact Cluster, commitment, official stage/lesson prerequisite, verified evidence+attendance or approved exemption. Completion guards and pending legacy reconciliation required before enabling.",
-    "Candidate server-stamped response binding and separate progress/approved attempt/release completion guards, same source and enrollment, disabled by default; historical pending reconciliation and authenticated SQL tests mandatory."
+    "Candidate server-stamped response binding and separate progress/approved attempt/release completion guards, same source and enrollment, disabled by default; historical pending reconciliation and authenticated SQL tests mandatory.",
+    "Default-disabled canonical Daily Reading/Word/ABAKA activity attribution at verification transition, one eligible active assigned mentor, exact shared Cluster, unique completion source and source-credit lookup; no credit until verified accountability and reversal consumers."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
@@ -39,7 +40,8 @@
     "tests/mentoring-dual-verification-database.test.mjs",
     "tests/mentoring-session-reward-finance.test.mjs",
     "tests/mentoring-exemption-security.test.mjs",
-    "tests/mentoring-assessment-gate-security.test.mjs"
+    "tests/mentoring-assessment-gate-security.test.mjs",
+    "tests/mentoring-activity-share-source.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_commitment_candidate.sql",
@@ -69,7 +71,9 @@
     "src/components/BuklodMentoringExemptionReviewCard.tsx",
     "src/app/admin/bsoc-support.tsx",
     "scripts/db-reconcile/mentoring_assessment_gate_candidate.sql",
-    "tests/mentoring-assessment-gate-security.test.mjs"
+    "tests/mentoring-assessment-gate-security.test.mjs",
+    "scripts/db-reconcile/mentoring_activity_share_candidate.sql",
+    "tests/mentoring-activity-share-source.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -116,7 +120,8 @@
       ],
       "tests": [
         "tests/mentoring-session-reward-finance.test.mjs",
-        "tests/mentoring-dual-verification-policy.test.mjs"
+        "tests/mentoring-dual-verification-policy.test.mjs",
+        "tests/mentoring-activity-share-source.test.mjs"
       ]
     }
   ],
