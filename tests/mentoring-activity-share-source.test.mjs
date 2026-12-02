@@ -20,7 +20,10 @@ test('exact active shared Cluster and authorized mentor, ambiguous attribution w
  assert.match(sql,/lm.scope_id=mm.scope_id and lm.membership_status='ACTIVE'/);
  assert.match(sql,/buklod_foundation_protected_principals/);
  assert.match(sql,/private.buklod_is_platform_official_v1/);
- assert.match(sql,/matches=1 then outcome:='accountability_review'/);
+ assert.match(sql,/outcome:='accountability_review'/);
+ assert.match(sql,/elsif acc.hold_share then outcome:='inactive_period'/);
+ assert.match(sql,/a.observed_at>=event_time-interval '2 hours'/);
+ assert.match(sql,/a.attribution_state<>'attributed'/);
  assert.match(sql,/outcome:='ambiguous'/);
 });
 test('source receipt matches canonical credit, ABAKA uses point ledger id, no new credits',()=>{
