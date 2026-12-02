@@ -5610,7 +5610,7 @@ const communityFeedRows =
   onEndReached={() => {
     void loadMoreCommunity186L();
   }}
-      style={[shared.screen,genesisWallLight && {backgroundColor:'transparent'}]} contentContainerStyle={s.content} data={
+      style={genesisWallLight ? {...shared.screen,backgroundColor:'transparent'} : shared.screen} contentContainerStyle={s.content} data={
       communityFeedRows
     } keyExtractor={(i: any)=>i.id} extraData={communityCreativeExtraData} viewabilityConfigCallbackPairs={communityViewabilityPairs} /* PATCH_186L_R3_PULL_REFRESH_PAGE_ZERO */
     refreshing={busy}
