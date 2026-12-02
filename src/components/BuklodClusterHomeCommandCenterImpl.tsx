@@ -9,6 +9,7 @@ import{MaterialCommunityIcons}from'@expo/vector-icons';
 import{router,useFocusEffect}from'expo-router';
 import { clusterScopeManageRoute } from '@/lib/buklodCluster';
 import{supabase}from'@/lib/supabase';
+import { OPEN_DISCIPLESHIP, RESOURCE_CATEGORIES, discipleshipResourceLabel, type DiscipleshipResourceCategory } from '@/lib/buklodOpenDiscipleship';
 import{colors}from'@/lib/theme';
 import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import GenesisCosmicSky from '@/features/season2/genesis/GenesisCosmicSky';
@@ -60,7 +61,7 @@ type Task={id:string;title:string;description:string|null;assigned_to:string|nul
 type Poll={id:string;question:string;closes_at:string|null;is_active:boolean};
 type Option={id:string;poll_id:string;label:string;sort_order:number};
 type Vote={poll_id:string;option_id:string;user_id:string};
-type Resource={id:string;title:string;description:string|null;resource_url:string;storage_path?:string|null;original_name?:string|null;mime_type?:string|null;asset_url?:string|null};
+type Resource={id:string;title:string;description:string|null;resource_url:string;resource_category?:DiscipleshipResourceCategory;source_attribution?:string|null;storage_path?:string|null;original_name?:string|null;mime_type?:string|null;asset_url?:string|null};
 type Recognition={id:string;title:string;recipient_name:string|null;body:string|null};
 type Settings={scope_id:string;about_text:string|null;hidden_widgets:string[]|null};
 type Post={id:string;body:string;created_at:string;author_name:string|null;media_path:string|null;media_mime_type:string|null;reaction_counts:Record<string,number>|null;comment_count:number;media_url?:string|null};
@@ -115,6 +116,8 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
  const isAdmin=manageMode;
  const[loading,setLoading]=useState(true),[refreshing,setRefreshing]=useState(false),[members,setMembers]=useState<Member[]>([]),[notices,setNotices]=useState<Notice[]>([]),[events,setEvents]=useState<Event[]>([]),[rsvps,setRsvps]=useState<Rsvp[]>([]),[tasks,setTasks]=useState<Task[]>([]),[polls,setPolls]=useState<Poll[]>([]),[options,setOptions]=useState<Option[]>([]),[votes,setVotes]=useState<Vote[]>([]),[resources,setResources]=useState<Resource[]>([]),[recognitions,setRecognitions]=useState<Recognition[]>([]),[settings,setSettings]=useState<Settings|null>(null),[posts,setPosts]=useState<Post[]>([]),[attendance,setAttendance]=useState<any[]>([]),[description,setDescription]=useState('');
  const[kind,setKind]=useState<Kind>(null),[title,setTitle]=useState(''),[body,setBody]=useState(''),[extra,setExtra]=useState(''),[when,setWhen]=useState(''),[saving,setSaving]=useState(false);
+ const[resourceCategory,setResourceCategory]=useState<DiscipleshipResourceCategory>('GENERAL');
+ const[resourceSource,setResourceSource]=useState('');
  const[customizeOpen,setCustomizeOpen]=useState(false);
  const[pickedAsset,setPickedAsset]=useState<BuklodScopeHomeFile|null>(null);
  const[openWidget,setOpenWidget]=useState<string|null>(null);
@@ -162,7 +165,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
    },
    resources:async()=>{
     const rows=(await clusterData(supabase.from('buklod_cluster_resources')
-      .select('id,title,description,resource_url,storage_path,original_name,mime_type')
+      .select('*')
       .eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(12)))??[];
     return Promise.all(rows.map(async(x:Resource)=>({...x,asset_url:await signedBuklodScopeHomeAsset(x.storage_path)})));
    },
@@ -211,7 +214,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
  const filteredResources=resources;
  const filteredRecognitions=recognitions;
 
- const edit=(k:Exclude<Kind,null>)=>{setKind(k);setTitle('');setBody(k==='about'?(settings?.about_text??description):'');setExtra('');setWhen('');setPickedAsset(null)};
+ const edit=(k:Exclude<Kind,null>)=>{setKind(k);setTitle('');setBody(k==='about'?(settings?.about_text??description):'');setExtra('');setWhen('');setPickedAsset(null);setResourceCategory('GENERAL');setResourceSource('')};
  const pickHomeAsset=async()=>{
   if(!isAdmin||!kind)return;
   try{
@@ -272,7 +275,9 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
    if(kind==='resource'){
      if(!title.trim()||(!extra.trim()&&!assetRef))throw Error('Title and a URL or file required');
      if(!assetRef&&!/^https?:\/\//i.test(extra.trim()))throw Error('Resource URL must use https://');
+     if(resourceCategory!=='GENERAL'&&!resourceSource.trim())throw Error('Church or ministry attribution is required');
      const q=await supabase.from('buklod_cluster_resources').insert({
+       ...(resourceCategory==='GENERAL'?{}:{resource_category:resourceCategory,source_attribution:resourceSource.trim()}),
        scope_id:scope.scope_id,title:title.trim(),description:body.trim()||null,
        resource_url:extra.trim()||'',created_by:user?.id,
        storage_path:assetRef?.storagePath??null,original_name:assetRef?pickedAsset?.name??null:null,
@@ -402,11 +407,11 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
    action="OPEN"
    onAction={()=>router.push({pathname:'/scope/attendance',params:scopeRouteParams(scope.scope_id,{scopeType:'CLUSTER'})} as any)}
   cardColor={cardColor}><View style={s.stats}><Stat v={attendance.length} l="CHECKED IN"/><Stat v={scope.member_count??members.length} l="MEMBERS"/></View><Text style={s.body}>Check In Today is available only during an official live Cluster attendance event. Each submission needs Cluster Admin verification before Points are issued.</Text><BuklodHomeCheckinToday scopeId={scope.scope_id}/>{isAdmin&&<Pressable onPress={()=>router.push({pathname:'/clusters/home-checkin-review',params:scopeRouteParams(scope.scope_id,{scopeType:'CLUSTER'})} as any)} style={{padding:11,backgroundColor:'#E8F3EC',borderRadius:10,marginTop:8}}><Text style={{fontWeight:'900',color:'#176B4A',textAlign:'center'}}>Verify pending check-ins</Text></Pressable>}</Card>}
-  {show('resources')&&openWidget==='resources'&&<Card icon="folder-multiple-outline" title="FILES & RESOURCES" action={isAdmin?'ADD':undefined} onAction={isAdmin?()=>edit('resource'):undefined} cardColor={cardColor}>{filteredResources.length?filteredResources.map(x=><Pressable key={x.id} onPress={()=>{
+  {show('resources')&&openWidget==='resources'&&<Card icon="folder-multiple-outline" title="FILES & RESOURCES" action={isAdmin?'ADD':undefined} onAction={isAdmin?()=>edit('resource'):undefined} cardColor={cardColor}><Text style={s.body}>{OPEN_DISCIPLESHIP.localNotice}</Text>{filteredResources.length?filteredResources.map(x=><Pressable key={x.id} onPress={()=>{
    const url=x.asset_url||(/^https?:\/\//i.test(x.resource_url)?x.resource_url:null);
    if(url)void Linking.openURL(url);
    else Alert.alert('Resource','This resource is not accessible with your current membership.');
- }} style={s.row}><MaterialCommunityIcons name="file-link-outline" size={21} color={colors.greenDark}/><View style={{flex:1}}><Text style={s.item}>{x.title}</Text>{x.description?<Text numberOfLines={2} style={s.meta}>{x.description}</Text>:null}
+ }} style={s.row}><MaterialCommunityIcons name="file-link-outline" size={21} color={colors.greenDark}/><View style={{flex:1}}><Text style={s.item}>{x.title}</Text><Text style={s.meta}>{discipleshipResourceLabel(x.resource_category)}{x.source_attribution?` · ${x.source_attribution}`:''}</Text>{x.description?<Text numberOfLines={2} style={s.meta}>{x.description}</Text>:null}
  {x.original_name?<Text style={s.meta}>{x.original_name} · secure shared file</Text>:null}</View><MaterialCommunityIcons name="open-in-new" size={17} color={colors.muted}/></Pressable>):<Empty>No shared resources yet.</Empty>}</Card>}
   {show('recognition')&&openWidget==='recognition'&&<Card icon="trophy-outline" title="RECOGNITION / MILESTONES" action={isAdmin?'ADD':undefined} onAction={isAdmin?()=>edit('recognition'):undefined} cardColor={cardColor}>{filteredRecognitions.length?filteredRecognitions.map(x=><View key={x.id} style={s.row}><MaterialCommunityIcons name="medal-outline" size={25} color="#B78216"/><View style={{flex:1}}><Text style={s.item}>{x.title}</Text>{x.recipient_name?<Text style={s.recipient}>{x.recipient_name}</Text>:null}{x.body?<Text style={s.body}>{x.body}</Text>:null}</View></View>):<Empty>No recognition posted yet.</Empty>}</Card>}
   {show('calls')&&openWidget==='calls'&&<Card icon="phone-in-talk-outline" title="LIVE CLUSTER AUDIO / VIDEO CALL" cardColor={cardColor}><BuklodScopeCallLauncher scopeId={scope.scope_id} title={scope.name}/></Card>}
@@ -574,8 +579,14 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
      </>:null}
      {kind==='task'?<TextInput value={when} onChangeText={setWhen} placeholder="Due date/time (optional)" style={s.input}/>:null}
      {kind==='poll'?<TextInput value={extra} onChangeText={setExtra} placeholder="Option 1, Option 2, Option 3" style={s.input}/>:null}
-     {kind==='resource'?<TextInput value={extra} onChangeText={setExtra}
-       placeholder="https:// link (optional when uploading file)" autoCapitalize="none" style={s.input}/>:null}
+     {kind==='resource'?<>
+       <Text style={s.body}>Resource category</Text>
+       {RESOURCE_CATEGORIES.map(category=><Pressable key={category.value} accessibilityRole="radio" accessibilityState={{selected:resourceCategory===category.value}} onPress={()=>setResourceCategory(category.value)} disabled={saving} style={s.secondary}><Text style={s.secondaryText}>{resourceCategory===category.value?'●':'○'} {category.label}</Text></Pressable>)}
+       {resourceCategory!=='GENERAL'?<TextInput value={resourceSource} onChangeText={setResourceSource} placeholder="Church or ministry / rights holder" maxLength={200} style={s.input}/>:null}
+       <Text style={s.meta}>Share only material you have permission to use. Shared resources are not automatically endorsed or rewarded.</Text>
+       <TextInput value={extra} onChangeText={setExtra}
+       placeholder="https:// link (optional when uploading file)" autoCapitalize="none" style={s.input}/>
+     </>:null}
      {(kind==='resource'||kind==='notice'||kind==='event')&&(
        <View style={{gap:8,marginVertical:5}}>
          <Pressable accessibilityRole="button" accessibilityLabel={kind==='resource'?'Choose resource file':'Choose photo or video'}

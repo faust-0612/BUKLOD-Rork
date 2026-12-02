@@ -23,6 +23,7 @@ import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import { colors } from '@/lib/theme';
 import { useFormationJourney } from '@/hooks/useFormationJourney';
 import FormationJourneySection from '@/components/formation/FormationJourneySection';
+import BuklodOpenDiscipleshipStatement from '@/components/formation/BuklodOpenDiscipleshipStatement';
 import FormationAdvancedStageCatalog from '@/components/formation/FormationAdvancedStageCatalog';
 import BuklodScopeLessonLicensesCard from '@/components/BuklodScopeLessonLicensesCard';
 import BuklodClusterMembershipGate from '@/components/BuklodClusterMembershipGate';
@@ -802,6 +803,12 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
       )}
 
 
+      <BuklodOpenDiscipleshipStatement />
+      <Card>
+        <Text style={shared.h2}>Discipleship pathways</Text>
+        <Text style={shared.body}>BUKLOD Official Curriculum: the structured formation journey below.</Text>
+        <Text style={shared.body}>My Church Curriculum and Shared Ministry Resources: open your Cluster’s Files &amp; Resources to find materials shared by its authorized administrators. These are not official BUKLOD lesson completions.</Text>
+      </Card>
       <SectionTitle>
         FORMATION JOURNEY
       </SectionTitle>
