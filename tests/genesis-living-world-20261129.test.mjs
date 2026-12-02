@@ -34,18 +34,20 @@ test('real acquired art only; preview, focus, motion, PTT and cleanup guards',()
  assert.match(read('src/components/BuklodScopeProfilePhoto.tsx'),/<GenesisLivingWorldLayer/);
 });
 
-test('new Kingdom door is presentation-only; both Home variants use an isolated preview route',()=>{
+test('Kingdom games are the Home entry; Living World is an additional preview route',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const home=read('src/app/(tabs)/hub.tsx');
  assert.equal((home.match(/onKingdom=/g)||[]).length,2);
- assert.ok(home.includes("router.push('/genesis-kingdom'"));
+ assert.equal((home.match(/router\.push\('\/games'/g)||[]).length,2);
+ assert.ok(read('src/features/season2/genesis/GenesisKingdomPortal.tsx').includes("router.push('/genesis-kingdom'"));
  const route=read('src/app/genesis-kingdom.tsx');
  assert.match(route,/if\(!isGenesisPreviewBuild\(\)\)return <Redirect/);
  assert.match(route,/kingdom-nature-panorama-compact\.webp/);
  assert.match(route,/buklod-community-village-stage1\.webp/);
  assert.match(route,/kingdom_map_footer/);
- assert.doesNotMatch(route,/features\/games|supabase|router\.push\('\/games|awardPoints/);
- assert.match(read('src/app/games/_layout.tsx'),/if \(isGenesisPreviewBuild\(\)\) return <Redirect/);
+ assert.doesNotMatch(route,/features\/games|supabase|awardPoints/);
+ assert.match(route,/router\.navigate\('\/games'/);
+ assert.match(read('src/app/games/_layout.tsx'),/isGenesisPreviewBuild\(\) && !isGenesisKingdomRoute\(pathname, stationIds\)/);
 });
 test('approved atlas direction and action selection uses actual clip ID rather than mirrored substitute',()=>{
  const actor={id:'hero',assetId:'idle-r',size:32,opacity:1,offsetMs:0,clip:{columns:1,rows:1,frames:1,fps:1},

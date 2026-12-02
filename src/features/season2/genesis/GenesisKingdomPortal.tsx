@@ -167,6 +167,11 @@ export default function GenesisKingdomPortal() {
         <MaterialCommunityIcons name="arrow-left" size={18} color="#EFD7A0"/>
         <Text style={styles.worldBackText}>BUKLOD Home</Text>
       </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Explore Living World" onPress={()=>router.push('/genesis-kingdom' as any)} style={styles.worldBack}>
+        <MaterialCommunityIcons name="image-filter-hdr" size={22} color="#EFD7A0"/>
+        <Text style={styles.worldBackText}>EXPLORE LIVING WORLD</Text>
+        <MaterialCommunityIcons name="chevron-right" size={18} color="#EFD7A0"/>
+      </Pressable>
       <GenesisKingdomLoreMaps mode={mapMode} realms={GENESIS_REALMS}
         unlockedSpecialIds={allowedSpecialIds} loadingSpecial={specialLoading}
         stationClears={Object.fromEntries(Object.entries(stationProgress.stations).map(([k,v])=>[k,v.clears??0]))}
