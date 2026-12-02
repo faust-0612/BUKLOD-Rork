@@ -6,6 +6,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Dimensions, Easing, Image, StatusBar, StyleSheet, Text, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Device from 'expo-device';
+import { classifyGenesisMemory } from './genesisDeviceQuality';
 import Svg, { Circle, Defs, Ellipse, LinearGradient as SvgLinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { GENESIS_IDENTITY, GENESIS_PALETTE } from './genesisContract';
 import { markBuklodStartupChromeReady, subscribeBuklodStartupChromeReady } from '@/lib/buklodStartupChrome';
@@ -16,13 +18,19 @@ const TRANSPARENT_GREEN_B = require('../../../../assets/season2/genesis/genesis-
 const FIRST_LIGHT_FLARE = require('../../../../assets/season2/genesis/particles/kenney-flare-01.webp');
 const LOCKED_SCREEN = Dimensions.get('screen');
 const MARK_SIZE = Math.min(236, Math.max(138, LOCKED_SCREEN.height * 0.285));
+// Use the existing memory classifier directly: this cosmetic startup is OTA-safe
+// and does not depend on the older native-foundation runtime identifier.
+const STARTUP_QUALITY = classifyGenesisMemory(Device.totalMemory);
+const STAR_BUDGET = { full: 78, balanced: 40, minimal: 20 } as const;
+const CINEMATIC_MS = { full: 1700, balanced: 1500, minimal: 1050 } as const;
 const STARS = Array.from({ length: 78 }, (_, i) => ({
   x: ((i * 173 + i * i * 37 + 19) % 398) + 1,
   y: ((i * 211 + i * i * 13 + 31) % 812) + 4,
   radius: i % 11 === 0 ? 1.55 : i % 4 === 0 ? 1.05 : 0.58,
 }));
 
-function CreationUniverse() {
+const CreationUniverse = React.memo(function CreationUniverse({ lightweight }: { lightweight: boolean }) {
+  const starCount = lightweight ? STAR_BUDGET.minimal : STAR_BUDGET[STARTUP_QUALITY];
   return (
     <Svg width="100%" height="100%" viewBox="0 0 400 820" preserveAspectRatio="xMidYMid slice">
       <Defs>
@@ -84,27 +92,27 @@ function CreationUniverse() {
       <Ellipse cx="198" cy="369" rx="176" ry="154" fill="url(#genesis-first-light)" opacity=".72"/>
       <Path d="M198 82 V633 M4 369 H396 M45 205 L349 541 M354 195 L46 537" fill="none" stroke="#FFE9C9" strokeOpacity=".14" strokeWidth=".8"/>
       <Circle cx="198" cy="369" r="2.6" fill="#FFF9E8"/>
-      {STARS.map((p, i) => (
+      {STARS.slice(0, starCount).map((p, i) => (
         <React.Fragment key={i}>
           <Circle cx={p.x} cy={p.y} r={p.radius} fill={i % 7 === 0 ? '#FFE8BF' : '#E8F5FF'} opacity={i % 5 === 0 ? .96 : .72}/>
-          {i % 12 === 0 ? <Path d={`M${p.x-5} ${p.y} H${p.x+5} M${p.x} ${p.y-5} V${p.y+5}`}
+          {!lightweight && i % 12 === 0 ? <Path d={`M${p.x-5} ${p.y} H${p.x+5} M${p.x} ${p.y-5} V${p.y+5}`}
             fill="none" stroke="#FFF2D6" strokeOpacity=".67" strokeWidth=".66"/> : null}
         </React.Fragment>
       ))}
     </Svg>
   );
-}
+});
 
-function FirstLightBurst({ phase }: { phase: Animated.Value }) {
+function FirstLightBurst({ phase, lightweight }: { phase: Animated.Value; lightweight: boolean }) {
   return (
     <Animated.View pointerEvents="none" style={[
       styles.burst,
       {
-        opacity: phase.interpolate({ inputRange:[0,.2,.55,1], outputRange:[0,.9,.78,.43] }),
-        transform:[{ scale:phase.interpolate({ inputRange:[0,1], outputRange:[.23,1.43] }) }],
+        opacity: phase.interpolate({ inputRange:[0,.12,.35,.7,1], outputRange:[0,0,.9,.78,.43] }),
+        transform:[{ scale:phase.interpolate({ inputRange:[0,.12,.75,1], outputRange:[.23,.23,1.43,1.43] }) }],
       },
     ]}>
-      <Svg width="100%" height="100%" viewBox="0 0 460 460">
+      {!lightweight ? <Svg width="100%" height="100%" viewBox="0 0 460 460">
         <Defs>
           <RadialGradient id="genesis-burst" cx="50%" cy="50%" rx="50%" ry="50%">
             <Stop offset="0" stopColor="#FFFFFF" stopOpacity=".8"/>
@@ -118,7 +126,7 @@ function FirstLightBurst({ phase }: { phase: Animated.Value }) {
         <Ellipse cx="230" cy="230" rx="182" ry="46" fill="none" stroke="#8DEBD9" strokeOpacity=".43" strokeWidth="1.1" transform="rotate(39 230 230)"/>
         <Path d="M230 12 V448 M12 230 H448 M74 74 L386 386 M74 386 L386 74"
           fill="none" stroke="#FFF7D9" strokeOpacity=".3" strokeWidth="1.5"/>
-      </Svg>
+      </Svg> : null}
       <Image source={FIRST_LIGHT_FLARE} resizeMode="contain" fadeDuration={0}
         style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />
     </Animated.View>
@@ -128,16 +136,14 @@ function FirstLightBurst({ phase }: { phase: Animated.Value }) {
 export default function GenesisCinematicStartup({ children }: { children: React.ReactNode }) {
   const [splashGone, setSplashGone] = useState(false);
   const [chromeReady, setChromeReady] = useState(false);
-  const [motionReduced, setMotionReduced] = useState(false);
+  const [motionReduced, setMotionReduced] = useState<boolean | null>(null);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const [holdDone, setHoldDone] = useState(false);
   const [visible, setVisible] = useState(true);
   const hiddenSplash = useRef(false);
-  const ambient = useRef(new Animated.Value(0)).current;
-  const reveal = useRef(new Animated.Value(0)).current;
-  const markOpacity = useRef(new Animated.Value(0)).current;
-  const markScale = useRef(new Animated.Value(.79)).current;
-  const copyOpacity = useRef(new Animated.Value(0)).current;
+  const phase = useRef(new Animated.Value(0)).current;
+  const cinematicStarted = useRef(false);
+  const lightweight = motionReduced === true || STARTUP_QUALITY === 'minimal';
   const fadeOut = useRef(new Animated.Value(1)).current;
 
   const hideNativeSplash = () => {
@@ -152,14 +158,21 @@ export default function GenesisCinematicStartup({ children }: { children: React.
     const chromeBackup = setTimeout(() => markBuklodStartupChromeReady(), 20000);
     const appSubscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
     let mounted = true;
+    // Bound preference lookup; never hold startup on a stalled native promise.
+    const motionBackup = setTimeout(() => {
+      if (mounted) setMotionReduced(previous => previous ?? false);
+    }, 150);
     void AccessibilityInfo.isReduceMotionEnabled().then(value => {
-      if (mounted) setMotionReduced(Boolean(value));
-    }).catch(() => undefined);
+      if (mounted) setMotionReduced(previous => previous ?? Boolean(value));
+    }).catch(() => {
+      if (mounted) setMotionReduced(previous => previous ?? false);
+    });
     const reduceSubscription = AccessibilityInfo.addEventListener('reduceMotionChanged', v => setMotionReduced(Boolean(v)));
     return () => {
       mounted = false;
       clearTimeout(backup);
       clearTimeout(chromeBackup);
+      clearTimeout(motionBackup);
       readySubscription();
       appSubscription.remove();
       reduceSubscription.remove();
@@ -167,35 +180,29 @@ export default function GenesisCinematicStartup({ children }: { children: React.
   }, []);
 
   useEffect(() => {
-    if (!splashGone || !visible || !foreground || holdDone) return;
-    // One non-looping cinematic sequence: never steal frames from live video
-    // playback, message composition or ad navigation after launch.
-    const animate = Animated.parallel([
-      Animated.timing(ambient, { toValue: 1, duration: motionReduced ? 90 : 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.sequence([
-        Animated.delay(motionReduced ? 0 : 260),
-        Animated.timing(reveal, { toValue: 1, duration: motionReduced ? 130 : 1370, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      ]),
-      Animated.sequence([
-        Animated.delay(motionReduced ? 0 : 560),
-        Animated.parallel([
-          Animated.timing(markOpacity, { toValue: 1, duration: motionReduced ? 110 : 750, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-          Animated.timing(markScale, { toValue: 1, duration: motionReduced ? 110 : 870, easing: Easing.out(Easing.back(1.22)), useNativeDriver: true }),
-        ]),
-      ]),
-      Animated.sequence([
-        Animated.delay(motionReduced ? 0 : 1080),
-        Animated.timing(copyOpacity, { toValue: 1, duration: motionReduced ? 110 : 560, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.delay(motionReduced ? 80 : 850),
-      ]),
-    ]);
+    if (!splashGone || !visible || !foreground || holdDone || motionReduced === null) return;
+    // One native timeline replaces parallel JS-scheduled delays. If the app
+    // goes inactive or the preference changes, finish rather than replay it.
+    if (cinematicStarted.current) {
+      phase.setValue(1);
+      setHoldDone(true);
+      return;
+    }
+    cinematicStarted.current = true;
+    const animate = Animated.timing(phase, {
+      toValue: 1,
+      duration: motionReduced ? 180 : CINEMATIC_MS[STARTUP_QUALITY],
+      easing: Easing.linear,
+      useNativeDriver: true,
+      isInteraction: false,
+    });
     animate.start(({ finished }) => { if (finished) setHoldDone(true); });
     return () => animate.stop();
-  }, [ambient, reveal, markOpacity, markScale, copyOpacity, splashGone, motionReduced, visible, foreground, holdDone]);
+  }, [phase, splashGone, motionReduced, visible, foreground, holdDone]);
 
   useEffect(() => {
     if (!splashGone || !holdDone || !chromeReady || !visible || !foreground) return;
-    const fade = Animated.timing(fadeOut, { toValue: 0, duration: motionReduced ? 100 : 260, useNativeDriver: true });
+    const fade = Animated.timing(fadeOut, { toValue: 0, duration: motionReduced ? 100 : 180, useNativeDriver: true, isInteraction: false });
     fade.start(({ finished }) => { if (finished) setVisible(false); });
     return () => fade.stop();
   }, [fadeOut, splashGone, holdDone, chromeReady, motionReduced, visible, foreground]);
@@ -208,25 +215,28 @@ export default function GenesisCinematicStartup({ children }: { children: React.
         <Animated.View pointerEvents="auto" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.stage, { width: LOCKED_SCREEN.width, height: LOCKED_SCREEN.height, opacity: fadeOut }]}>
           <StatusBar barStyle="light-content" backgroundColor="#050A19"/>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, {
-            opacity: ambient,
-            transform:[{ translateY:ambient.interpolate({ inputRange:[0,1], outputRange:[12,-8] }) }],
-          }]}>
-            <CreationUniverse/>
+          <Animated.View pointerEvents="none" renderToHardwareTextureAndroid
+            style={[StyleSheet.absoluteFill, {
+              opacity: phase.interpolate({ inputRange:[0,.35,1], outputRange:[.72,1,1] }),
+            }]}>
+            <CreationUniverse lightweight={lightweight}/>
           </Animated.View>
           <View pointerEvents="none" style={styles.composition}>
             <View style={styles.centeredBrandGroup}>
             <View style={[styles.markFrame, { width: MARK_SIZE, height: MARK_SIZE }]}>
               <View pointerEvents="none" style={{ position:'absolute',width:haloSize,height:haloSize,alignItems:'center',justifyContent:'center' }}>
-                <FirstLightBurst phase={reveal}/>
+                <FirstLightBurst phase={phase} lightweight={lightweight}/>
               </View>
-              <Animated.View pointerEvents="none" style={{ opacity:markOpacity, transform:[{ scale:markScale }] }}>
+              <Animated.View pointerEvents="none" style={{
+                opacity: phase.interpolate({ inputRange:[0,.22,.65,1], outputRange:[.78,.78,1,1] }),
+                transform:[{ scale: lightweight ? 1 : phase.interpolate({ inputRange:[0,.22,.72,1], outputRange:[.86,.86,1,1] }) }],
+              }}>
                 <Image source={TRANSPARENT_GREEN_B} resizeMode="contain"
                   onLoadEnd={hideNativeSplash}
                   style={{ width:MARK_SIZE, height:MARK_SIZE }}/>
               </Animated.View>
             </View>
-            <Animated.View pointerEvents="none" style={[styles.copy, { opacity:copyOpacity }]}>
+            <Animated.View pointerEvents="none" style={[styles.copy, { opacity:phase.interpolate({ inputRange:[0,.38,.76,1], outputRange:[0,0,1,1] }) }]}>
               <Text style={styles.season}>BUKLOD · SEASON 2</Text>
               <Text style={styles.title}>{GENESIS_IDENTITY.title}</Text>
               <Text style={styles.verse}>“LET THERE BE LIGHT” · {GENESIS_IDENTITY.verse}</Text>
