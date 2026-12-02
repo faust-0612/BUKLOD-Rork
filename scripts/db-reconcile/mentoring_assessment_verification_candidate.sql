@@ -60,7 +60,7 @@ begin
   raise exception 'Invalid worker attestation' using errcode='22023'; end if;
  perform pg_advisory_xact_lock(hashtextextended('buklod:mentoring:photo-duplicate-v1',0));
  select * into s from private.buklod_mentor_timed_sessions_v1 where id=p_session_id for update;
- if not found or s.state<>'ended_pending_evidence' or s.evidence_submitted_at is null or s.evidence_path is distinct from p_path or not exists(select 1 from storage.objects o where o.bucket_id='buklod-mentoring-evidence' and o.name=p_path) then
+ if not found or s.state<>'ended_pending_evidence' or s.evidence_submitted_at is null or s.evidence_path is distinct from p_path or s.mentor_checkpoint_at is null or s.mentor_checkpoint_at<s.started_at+interval '10 minutes' or s.ended_at<s.mentor_checkpoint_at+interval '5 minutes' or not exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=s.id and a.checkpoint_at>=a.checked_in_at+interval '10 minutes' and a.attendance_confirmed_at>=greatest(a.checked_in_at+interval '20 minutes',a.checkpoint_at+interval '5 minutes') and a.attendance_confirmed_at<=s.ended_at) or not exists(select 1 from storage.objects o where o.bucket_id='buklod-mentoring-evidence' and o.name=p_path) then
   raise exception 'Evidence unavailable' using errcode='42501'; end if;
  select * into old from private.buklod_timed_evidence_validation_v1 where session_id=s.id;
  if found then return old.evidence_path=p_path and old.byte_sha256=p_sha256 and old.perceptual_hash=p_phash; end if;
@@ -90,7 +90,7 @@ begin
  select * into s from private.buklod_mentor_timed_sessions_v1 where id=p_session_id for update;
  if not found or s.mentor_id=actor or s.state<>'ended_pending_evidence' or s.evidence_submitted_at is null
  or not public.buklod_user_is_active_scope_member(s.scope_id,actor)
- or not exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=s.id and a.user_id=actor and a.checked_in_at>=s.started_at and a.attendance_confirmed_at>=a.checked_in_at+interval '20 minutes' and a.attendance_confirmed_at<=s.ended_at)
+ or not exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=s.id and a.user_id=actor and a.checked_in_at>=s.started_at and a.checkpoint_at>=a.checked_in_at+interval '10 minutes' and a.attendance_confirmed_at>=a.checked_in_at+interval '20 minutes' and a.attendance_confirmed_at>=a.checkpoint_at+interval '5 minutes' and a.attendance_confirmed_at<=s.ended_at)
  then raise exception 'Independent attended session required' using errcode='42501'; end if;
  select * into receipt from private.buklod_timed_mentee_receipts_v1 where session_id=s.id and user_id=actor;
  if found then return jsonb_build_object('confirmed_at',receipt.confirmed_at,'state','confirmation_received'); end if;
@@ -145,7 +145,7 @@ begin
  if not found or p_mentee_id=s.mentor_id or receipt.lesson_kind<>s.lesson_kind or receipt.lesson_id<>s.lesson_id or receipt.lesson_version<>s.lesson_version
  or receipt.submitted_at<s.ended_at or receipt.confirmed_at>s.ended_at+interval '48 hours'
  or not exists(select 1 from private.buklod_timed_evidence_validation_v1 e where e.session_id=s.id and e.evidence_path=s.evidence_path)
- or not exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=s.id and a.user_id=p_mentee_id and a.attendance_confirmed_at>=a.checked_in_at+interval '20 minutes' and a.attendance_confirmed_at<=s.ended_at)
+ or not exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=s.id and a.user_id=p_mentee_id and a.checkpoint_at>=a.checked_in_at+interval '10 minutes' and a.attendance_confirmed_at>=a.checked_in_at+interval '20 minutes' and a.attendance_confirmed_at>=a.checkpoint_at+interval '5 minutes' and a.attendance_confirmed_at<=s.ended_at)
  or private.buklod_timed_lesson_version_v1(s.lesson_kind,s.lesson_id) is distinct from s.lesson_version
  then return false; end if;
  if s.lesson_kind='canonical' then

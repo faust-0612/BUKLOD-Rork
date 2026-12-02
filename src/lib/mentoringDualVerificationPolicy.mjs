@@ -46,7 +46,7 @@ export function evaluateMentoringAccountability({nowMs,lastVerifiedSessionAtMs,e
  const anchor=Math.max(eligibleSinceMs,lastVerifiedSessionAtMs??eligibleSinceMs);
  const days=Math.floor(Math.max(0,nowMs-anchor-pausedDurationMs)/day);
  const paused=!hasEligibleParticipants||!hasAvailableLesson||approvedLeave||pauseReason==="system_outage"||pauseReason==="approved_emergency"||(Number.isSafeInteger(pendingUntilMs)&&pendingUntilMs>=nowMs&&pendingUntilMs<=nowMs+2*day);
- if(paused)return {status:"paused",days,restrictNewRewards:false,teachingOpen:true};
+ if(paused)return role==="mentor"?{status:"paused",days,holdActivityShare:days>=14,restrictAssignments:days>=21,holdAchievement:days>=21,holdRegularReward:days>=30,teachingOpen:true}:{status:"paused",days,restrictNewRewards:days>=21,teachingOpen:true};
  if(role!=="mentor")return {status:days>=21?"restricted":days>=14?"overdue":days>=7?"reminder":"active",days,restrictNewRewards:days>=21,teachingOpen:true};
  return {status:days>=30?"suspended":days>=21?"restricted":days>=14?"overdue":days>=7?"reminder":"active",days,holdActivityShare:days>=14,restrictAssignments:days>=21,holdAchievement:days>=21,holdRegularReward:days>=30,teachingOpen:true};
 }

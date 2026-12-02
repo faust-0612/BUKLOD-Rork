@@ -135,9 +135,9 @@ begin
  end if;
  phase:=case when not has_opportunity then 'paused' when seconds>=2592000 then 'suspended' when seconds>=1814400 then 'restricted' when seconds>=1209600 then 'overdue' when seconds>=604800 then 'reminder' else 'active' end;
  insert into private.buklod_mentor_accountability_v1(mentor_id,last_verified_end,observed_at,eligible_seconds,eligible_now,reason,status,hold_share,restrict_assignments,hold_achievement,hold_regular_reward)
- values(p_mentor,verified_end,ts,seconds,has_opportunity,reason,phase,has_opportunity and seconds>=1209600,has_opportunity and seconds>=1814400,has_opportunity and seconds>=1814400,has_opportunity and seconds>=2592000)
+ values(p_mentor,verified_end,ts,seconds,has_opportunity,reason,phase,seconds>=1209600,seconds>=1814400,seconds>=1814400,seconds>=2592000)
  on conflict(mentor_id) do update set last_verified_end=excluded.last_verified_end,observed_at=excluded.observed_at,eligible_seconds=excluded.eligible_seconds,eligible_now=excluded.eligible_now,reason=excluded.reason,status=excluded.status,hold_share=excluded.hold_share,restrict_assignments=excluded.restrict_assignments,hold_achievement=excluded.hold_achievement,hold_regular_reward=excluded.hold_regular_reward;
- return jsonb_build_object('status',phase,'reason',reason,'eligible_seconds',seconds,'hold_share',has_opportunity and seconds>=1209600,'restrict_assignments',has_opportunity and seconds>=1814400,'hold_achievement',has_opportunity and seconds>=1814400,'hold_regular_reward',has_opportunity and seconds>=2592000,'teaching_open',true,'recovered',recovered,'observed_at',ts);
+ return jsonb_build_object('status',phase,'reason',reason,'eligible_seconds',seconds,'hold_share',seconds>=1209600,'restrict_assignments',seconds>=1814400,'hold_achievement',seconds>=1814400,'hold_regular_reward',seconds>=2592000,'teaching_open',true,'recovered',recovered,'observed_at',ts);
 end; $reconcile$;
 revoke all on function public.buklod_reconcile_mentor_accountability_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_reconcile_mentor_accountability_v1(uuid) to service_role;

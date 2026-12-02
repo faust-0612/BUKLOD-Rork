@@ -15,6 +15,7 @@ create table private.buklod_mentor_timed_sessions_v1 (
  state text not null default 'active' check(state in ('active','ended_pending_evidence','cancelled')),
  join_code uuid not null default gen_random_uuid(),
  summary text,
+ mentor_checkpoint_at timestamptz,
  evidence_path text unique,
  evidence_submitted_at timestamptz,
  unique(mentor_id,request_id),
@@ -25,6 +26,7 @@ create table private.buklod_mentor_timed_attendees_v1 (
  session_id uuid not null references private.buklod_mentor_timed_sessions_v1(id),
  user_id uuid not null references auth.users(id),
  checked_in_at timestamptz,
+ checkpoint_at timestamptz,
  attendance_confirmed_at timestamptz,
  primary key(session_id,user_id),
  check(attendance_confirmed_at is null or (checked_in_at is not null and attendance_confirmed_at>=checked_in_at))
@@ -167,6 +169,30 @@ end; $$;
 revoke all on function public.buklod_timed_mentee_check_in_v1(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.buklod_timed_mentee_check_in_v1(uuid,uuid) to authenticated;
 
+-- Independent midpoint acknowledgment by the mentor and each attending learner.
+-- This is an activity signal, not proof of physical presence; no location collection.
+create function public.buklod_timed_mentoring_checkpoint_v1(p_session_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $checkpoint$
+declare actor uuid:=auth.uid(); s private.buklod_mentor_timed_sessions_v1; recorded timestamptz;
+begin
+ if actor is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ select * into s from private.buklod_mentor_timed_sessions_v1 where id=p_session_id for update;
+ if not found or s.state<>'active' or not coalesce(public.buklod_user_is_active_scope_member(s.scope_id,actor),false) then raise exception 'Active own session required' using errcode='42501'; end if;
+ if s.mentor_id=actor then
+  if not coalesce(public.has_capability(actor,'mentor'),false) or clock_timestamp()<s.started_at+interval '10 minutes' then raise exception 'Mentor checkpoint opens after 10 minutes'; end if;
+  update private.buklod_mentor_timed_sessions_v1 set mentor_checkpoint_at=coalesce(mentor_checkpoint_at,clock_timestamp()) where id=s.id returning mentor_checkpoint_at into recorded;
+ else
+  update private.buklod_mentor_timed_attendees_v1 set checkpoint_at=coalesce(checkpoint_at,clock_timestamp())
+  where session_id=s.id and user_id=actor and checked_in_at is not null and clock_timestamp()>=checked_in_at+interval '10 minutes'
+  and exists(select 1 from public.mentor_assignments m where m.mentor_id=s.mentor_id and m.disciple_id=actor and m.is_active)
+  returning checkpoint_at into recorded;
+  if not found then raise exception 'Independent checkpoint opens 10 minutes after your own check-in'; end if;
+ end if;
+ return jsonb_build_object('session_id',s.id,'checkpoint_at',recorded);
+end; $checkpoint$;
+revoke all on function public.buklod_timed_mentoring_checkpoint_v1(uuid) from public,anon,authenticated;
+grant execute on function public.buklod_timed_mentoring_checkpoint_v1(uuid) to authenticated;
+
 create function public.buklod_timed_mentee_attendance_v1(p_session_id uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); s private.buklod_mentor_timed_sessions_v1; ts timestamptz;
@@ -176,9 +202,9 @@ begin
  if not found or s.state<>'active' or s.mentor_id=actor or not public.buklod_user_is_active_scope_member(s.scope_id,actor)
  then raise exception 'Attendance unavailable' using errcode='42501'; end if;
  update private.buklod_mentor_timed_attendees_v1 set attendance_confirmed_at=coalesce(attendance_confirmed_at,clock_timestamp())
- where session_id=s.id and user_id=actor and checked_in_at is not null and clock_timestamp()>=checked_in_at+interval '20 minutes'
+ where session_id=s.id and user_id=actor and checked_in_at is not null and checkpoint_at>=checked_in_at+interval '10 minutes' and clock_timestamp()>=greatest(checked_in_at+interval '20 minutes',checkpoint_at+interval '5 minutes')
  returning attendance_confirmed_at into ts;
- if not found then raise exception 'At least 20 minutes of individual check-in required'; end if;
+ if not found then raise exception 'Require independent midpoint checkpoint and 20 minutes of individual attendance'; end if;
  return jsonb_build_object('session_id',s.id,'attendance_confirmed_at',ts);
 end; $$;
 revoke all on function public.buklod_timed_mentee_attendance_v1(uuid) from public,anon,authenticated;
@@ -194,7 +220,7 @@ begin
  if s.state='ended_pending_evidence' then return jsonb_build_object('session_id',s.id,'ended_at',s.ended_at,'deadline',s.ended_at+interval '48 hours','state',s.state); end if;
  if s.state<>'active' or not public.buklod_user_is_active_scope_member(s.scope_id,actor) or not coalesce(public.has_capability(actor,'mentor'),false) then raise exception 'Session unavailable'; end if;
  ts:=clock_timestamp();
- if ts<s.started_at+interval '20 minutes' or length(trim(coalesce(p_summary,''))) not between 20 and 2000
+ if ts<s.started_at+interval '20 minutes' or s.mentor_checkpoint_at is null or s.mentor_checkpoint_at<s.started_at+interval '10 minutes' or ts<s.mentor_checkpoint_at+interval '5 minutes' or length(trim(coalesce(p_summary,''))) not between 20 and 2000
  or not exists(select 1 from private.buklod_mentor_timed_attendees_v1 a where a.session_id=s.id and a.attendance_confirmed_at is not null)
  then raise exception 'Require 20 minutes, independent attendance and teaching summary'; end if;
  update private.buklod_mentor_timed_sessions_v1 set state='ended_pending_evidence',ended_at=ts,summary=trim(p_summary) where id=s.id;
@@ -285,12 +311,12 @@ begin
  end if;
  select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'role',case when q.mentor_id=actor then 'mentor' else 'mentee' end,
   'evidence_submitted_at',q.evidence_submitted_at,'lesson_title',q.title,'started_at',q.started_at,'ended_at',q.ended_at,'state',q.state,'join_code',case when q.mentor_id=actor and q.state='active' then q.join_code else null end,
-  'checked_in_at',q.checked_in_at,'attendance_confirmed_at',q.attendance_confirmed_at,
+  'checkpoint_at',case when q.mentor_id=actor then q.mentor_checkpoint_at else q.checkpoint_at end,'checked_in_at',q.checked_in_at,'attendance_confirmed_at',q.attendance_confirmed_at,
   'attendance_count',case when q.mentor_id=actor then q.attendance_count else null end,
   'deadline',case when q.state='ended_pending_evidence' then q.ended_at+interval '48 hours' else null end) order by q.started_at desc),'[]'::jsonb) into sessions
  from (
- select s.id,s.mentor_id,s.join_code,s.started_at,s.ended_at,s.state,s.evidence_submitted_at,
- coalesce(l.title,r.title_fil,'Official lesson') title,a.checked_in_at,a.attendance_confirmed_at,
+ select s.id,s.mentor_id,s.join_code,s.started_at,s.ended_at,s.state,s.evidence_submitted_at,s.mentor_checkpoint_at,
+ coalesce(l.title,r.title_fil,'Official lesson') title,a.checked_in_at,a.checkpoint_at,a.attendance_confirmed_at,
  (select count(*) from private.buklod_mentor_timed_attendees_v1 ca where ca.session_id=s.id and ca.attendance_confirmed_at is not null) attendance_count
  from private.buklod_mentor_timed_sessions_v1 s
  left join private.buklod_mentor_timed_attendees_v1 a on a.session_id=s.id and a.user_id=actor

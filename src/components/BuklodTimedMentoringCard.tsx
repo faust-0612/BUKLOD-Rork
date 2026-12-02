@@ -9,7 +9,7 @@ import {supabase} from '@/lib/supabase';
 
 type Lesson={id:string;kind:'canonical'|'release';stage:number;title:string};
 type Learner={id:string;name:string;next_start:string|null};
-type Session={id:string;role:'mentor'|'mentee';lesson_title:string;started_at:string;ended_at:string|null;state:'active'|'ended_pending_evidence';join_code:string|null;checked_in_at:string|null;attendance_confirmed_at:string|null;attendance_count:number|null;deadline:string|null;evidence_submitted_at:string|null};
+type Session={id:string;role:'mentor'|'mentee';lesson_title:string;started_at:string;ended_at:string|null;state:'active'|'ended_pending_evidence';join_code:string|null;checked_in_at:string|null;attendance_confirmed_at:string|null;attendance_count:number|null;deadline:string|null;evidence_submitted_at:string|null;checkpoint_at:string|null};
 type Context={can_teach:boolean;lessons:Lesson[];learners:Learner[];sessions:Session[]};
 const green='#185D38';
 const fmt=(v:string|null)=>v?new Date(v).toLocaleString():'';
@@ -23,6 +23,7 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  const [search,setSearch]=useState(''),[learnerSearch,setLearnerSearch]=useState(''),[lesson,setLesson]=useState<Lesson|null>(null),[roster,setRoster]=useState<string[]>([]),[venue,setVenue]=useState('');
  const [code,setCode]=useState<Record<string,string>>({}),[summary,setSummary]=useState<Record<string,string>>({});
  const [publicConsent,setPublicConsent]=useState<Record<string,{allow_public:boolean|null;allow_photo:boolean|null}>>({});
+ const [verifiedStatus,setVerifiedStatus]=useState<Record<string,{evidence_validated:boolean;confirmed:boolean;verified:boolean;verified_count:number|null;reward_state:string}>>({});
  const [confirmation,setConfirmation]=useState<Record<string,string>>({});
  const [consent,setConsent]=useState<Record<string,boolean>>({});
  const pendingPhoto=useRef<Record<string,string>>({});
@@ -43,7 +44,7 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
   }catch(e){if(n===seq.current){setCtx(null);setAccountability(null);setError(e instanceof Error?e.message:'Session service unavailable.');}}
  },[scopeId]);
  useFocusEffect(useCallback(()=>{void read();return()=>{seq.current++;};},[read]));
- useEffect(()=>{setCtx(null);setAccountability(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});setConsent({});setConfirmation({});setPublicConsent({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setAccountability(null);setError('');setCode({});setSummary({});setConsent({});setConfirmation({});setPublicConsent({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
+ useEffect(()=>{setCtx(null);setAccountability(null);setLesson(null);setRoster([]);setVenue('');setCode({});setSummary({});setConsent({});setConfirmation({});setVerifiedStatus({});setPublicConsent({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setAccountability(null);setError('');setCode({});setSummary({});setConsent({});setConfirmation({});setVerifiedStatus({});setPublicConsent({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
  const act=async(name:string,args:Record<string,unknown>,reset=false)=>{
   if(locked.current)return;
   const n=seq.current;locked.current=true;setBusy(true);setError('');
@@ -118,6 +119,16 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
   }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Consent not confirmed.');}
   finally{locked.current=false;setBusy(false);}
  };
+ const readVerification=async(s:Session)=>{
+  if(locked.current)return;const n=seq.current;locked.current=true;setBusy(true);setError('');
+  try{
+   const {data,error}=await (supabase as any).rpc('buklod_my_timed_confirmation_v1',{p_session_id:s.id});
+   if(n!==seq.current)return;
+   if(error||typeof data?.verified!=='boolean'||typeof data?.confirmed!=='boolean'||typeof data?.evidence_validated!=='boolean')throw Error(error?.message||'Verification status unavailable.');
+   setVerifiedStatus(p=>({...p,[s.id]:data}));
+  }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Verification status unavailable.');}
+  finally{locked.current=false;setBusy(false);}
+ };
  const change=()=>{request.current=Crypto.randomUUID();};
  if(!ctx&&!error)return null;
  const active=ctx?.sessions.some(s=>s.state==='active');
@@ -142,6 +153,8 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  <Text style={{color:'#294F38'}}>Started: {fmt(s.started_at)}</Text>
  {s.state==='ended_pending_evidence'?<>
  <Text style={{color:'#294F38'}}>Ended · pending evidence and assessment. Deadline: {fmt(s.deadline)}. No reward confirmed.</Text>
+ <Action label="Check server verification status" disabled={busy} onPress={()=>void readVerification(s)}/>
+ {verifiedStatus[s.id]&&<Text style={{color:green}}>Evidence: {verifiedStatus[s.id].evidence_validated?'validated':'pending'} · {s.role==='mentor'?'Verified learners: '+(verifiedStatus[s.id].verified_count||0):verifiedStatus[s.id].verified?'Verified lesson participation':verifiedStatus[s.id].confirmed?'Confirmation received':'Confirmation pending'}. Reward credit is separate.</Text>}
  {(s.role==='mentor'||!!s.attendance_confirmed_at)&&<>
  <Text style={{fontWeight:'700',color:green}}>Optional public Cluster recognition</Text>
  <Text style={{color:'#294F38'}}>Consent is separate from private proof and lesson rewards. Public recognition may reveal participation in a faith activity. No names or private evidence will be posted. Photo permission does not authorize private proof reuse.</Text>
@@ -155,7 +168,7 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  </>}
  {s.role==='mentee'&&s.attendance_confirmed_at&&<>
  <Text style={{color:'#294F38'}}>Complete the exact official lesson assessment and reflection, then confirm here within 48 hours.</Text>
- {confirmation[s.id]?<Text style={{color:green}}>{confirmation[s.id]}</Text>:<Action label="Confirm completed assessment" disabled={busy} onPress={()=>void confirmAssessment(s)}/>}
+ {(confirmation[s.id]||verifiedStatus[s.id]?.confirmed)?<Text style={{color:green}}>{confirmation[s.id]||'Confirmation already received by server.'}</Text>:<Action label="Confirm completed assessment" disabled={busy} onPress={()=>void confirmAssessment(s)}/>}
  </>}
  {s.role==='mentor'&&(s.evidence_submitted_at?<Text style={{color:green}}>Private photo received · pending validation.</Text>:<>
  <Pressable accessibilityRole="checkbox" accessibilityState={{checked:!!consent[s.id]}} disabled={busy} onPress={()=>setConsent(p=>({...p,[s.id]:!p[s.id]}))}><Text style={{color:green}}>{consent[s.id]?'☑':'☐'} I have permission to upload private evidence (guardian consent for minors).</Text></Pressable>
@@ -163,12 +176,14 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  </>)}
  </>:s.role==='mentor'?<>
  <Text selectable style={{color:green}}>Join code: {s.join_code}</Text>
+ {s.checkpoint_at?<Text style={{color:green}}>Mentor checkpoint recorded: {fmt(s.checkpoint_at)}</Text>:<Action label="Acknowledge teaching checkpoint (10 min)" disabled={busy} onPress={()=>void act('buklod_timed_mentoring_checkpoint_v1',{p_session_id:s.id})}/>}
  <Text style={{color:'#294F38'}}>Independent attendance confirmations: {s.attendance_count||0}</Text>
  <TextInput style={field} editable={!busy} multiline placeholder="Teaching summary (20+ characters)" value={summary[s.id]||''} onChangeText={v=>setSummary(p=>({...p,[s.id]:v}))}/>
- <Action label="End session" disabled={busy||(summary[s.id]||'').trim().length<20} onPress={()=>void act('buklod_end_timed_mentoring_v1',{p_session_id:s.id,p_summary:summary[s.id]})}/>
+ <Action label="End session" disabled={busy||!s.checkpoint_at||(summary[s.id]||'').trim().length<20} onPress={()=>void act('buklod_end_timed_mentoring_v1',{p_session_id:s.id,p_summary:summary[s.id]})}/>
  <Action label="Cancel session (no reward)" disabled={busy} onPress={()=>void act('buklod_cancel_timed_mentoring_v1',{p_session_id:s.id})}/>
  </>:s.checked_in_at?<><Text style={{color:'#294F38'}}>Checked in: {fmt(s.checked_in_at)}</Text>
- {s.attendance_confirmed_at?<Text style={{color:green}}>Attendance confirmed.</Text>:<Action label="Confirm end attendance" disabled={busy} onPress={()=>void act('buklod_timed_mentee_attendance_v1',{p_session_id:s.id})}/>}</>:<>
+ {s.checkpoint_at?<Text style={{color:green}}>Your midpoint checkpoint: {fmt(s.checkpoint_at)}</Text>:<Action label="Acknowledge my checkpoint (10 min)" disabled={busy} onPress={()=>void act('buklod_timed_mentoring_checkpoint_v1',{p_session_id:s.id})}/>}
+ {s.attendance_confirmed_at?<Text style={{color:green}}>Attendance confirmed.</Text>:<Action label="Confirm end attendance" disabled={busy||!s.checkpoint_at} onPress={()=>void act('buklod_timed_mentee_attendance_v1',{p_session_id:s.id})}/>}</>:<>
  <TextInput style={field} editable={!busy} autoCapitalize="none" autoCorrect={false} placeholder="Enter mentor's join code" value={code[s.id]||''} onChangeText={v=>setCode(p=>({...p,[s.id]:v}))}/>
  <Action label="Check in" disabled={busy||!uuid.test((code[s.id]||'').trim())} onPress={()=>void act('buklod_timed_mentee_check_in_v1',{p_session_id:s.id,p_join_code:code[s.id].trim()})}/>
  </>}

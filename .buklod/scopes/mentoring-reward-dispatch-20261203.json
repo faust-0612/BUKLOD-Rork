@@ -8,10 +8,13 @@
     "Existing BP/QMP, Wall caps, historical settlements, legacy lesson access and all existing Genesis code unchanged."
   ],
   "acceptanceChecks": [
-    "Dispatch no-op unless all seven coordinated cutovers enabled; bounded lanes, source-only consumers, durable retry and audited admin requeue; no direct writes to balances; no schedule activation; full SQL/RC gates remain mandatory."
+    "Dispatch no-op unless all seven coordinated cutovers enabled; bounded lanes, source-only consumers, durable retry and audited admin requeue; no direct writes to balances; no schedule activation; full SQL/RC gates remain mandatory.",
+    "Independent server-recorded mentor and learner midpoint checkpoints, own-session status readback and retained accrued restrictions during pauses; actual photo authenticity and legacy index still require separate verified worker."
   ],
   "regressionTests": [
-    "tests/mentoring-reward-dispatch.test.mjs"
+    "tests/mentoring-reward-dispatch.test.mjs",
+    "tests/mentoring-cluster-scope-accountability.test.mjs",
+    "tests/mentoring-checkpoints-recovery.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
@@ -20,9 +23,28 @@
     "scripts/db-reconcile/test-mentoring-candidates-local.sh",
     "scripts/sql/genesis-206-backend-catalog-gate.sql",
     "tests/mentoring-reward-dispatch.test.mjs",
-    ".buklod/scopes/mentoring-reward-dispatch-20261203.json"
+    ".buklod/scopes/mentoring-reward-dispatch-20261203.json",
+    "scripts/db-reconcile/mentoring_timed_sessions_candidate.sql",
+    "scripts/db-reconcile/mentoring_assessment_verification_candidate.sql",
+    "scripts/db-reconcile/mentoring_accountability_candidate.sql",
+    "src/lib/mentoringDualVerificationPolicy.mjs",
+    "src/components/BuklodTimedMentoringCard.tsx",
+    "tests/mentoring-cluster-scope-accountability.test.mjs",
+    "tests/mentoring-checkpoints-recovery.test.mjs"
   ],
-  "lockedFeatureChanges": [],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Persist independent timed checkpoints, server verification recovery and previously accrued accountability restrictions.",
+      "preservedBehaviors": [
+        "No new dependencies, no direct reward changes, no production activation, existing mobile and web dashboard preserved."
+      ],
+      "tests": [
+        "tests/mentoring-cluster-scope-accountability.test.mjs",
+        "tests/mentoring-checkpoints-recovery.test.mjs"
+      ]
+    }
+  ],
   "releaseIntent": {
     "target": "genesis-206-consolidated-ota",
     "parentScope": ".buklod/scopes/mentoring-genesis-conso-20261202.json",
