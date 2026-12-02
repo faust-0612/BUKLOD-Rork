@@ -25,3 +25,15 @@ export function faithfulMentorReward(mentorId,cycleId,eligibleSessionIds,already
  if(alreadyAwarded!==false||!mentorId||!cycleId||!Array.isArray(eligibleSessionIds)||new Set(eligibleSessionIds.filter(x=>typeof x==="string"&&x.length>0)).size<3)return null;
  return {key:`faithful_mentor:${mentorId}:${cycleId}`,bp:200,qmp:5};
 }
+
+// Reference policy: server-verified source completion only, no client reward inputs.
+// The canonical completion key is globally unique across mentors, even after reassignment.
+export function mentorActivityShare(event, assignments, existingShareKeys, activationAtMs) {
+  const rates={daily_bible:2,devotional:2,abc_growth_lesson:5};
+  if(!event||!Object.hasOwn(rates,event.activityType)||event.direction!=="credit"||event.serverVerified!==true||event.reversed!==false||typeof event.id!=="string"||!event.id||typeof event.menteeId!=="string"||!event.menteeId||typeof event.canonicalCompletionId!=="string"||!event.canonicalCompletionId||!Number.isSafeInteger(event.completedAtMs)||!Number.isSafeInteger(activationAtMs)||event.completedAtMs<activationAtMs||!Array.isArray(assignments)||!Array.isArray(existingShareKeys))return null;
+  const matches=assignments.filter(a=>a.menteeId===event.menteeId&&a.activeAtCompletion===true&&a.mentorAuthorized===true&&a.sameCluster===true&&a.protectedPrincipal===false&&typeof a.mentorId==="string"&&a.mentorId&&a.mentorId!==event.menteeId&&Number.isSafeInteger(a.assignedAtMs)&&a.assignedAtMs<=event.completedAtMs);
+  if(matches.length!==1)return null;
+  const key=`mentor_activity_share:${event.activityType}:${event.menteeId}:${event.canonicalCompletionId}`;
+  if(existingShareKeys.includes(key))return null;
+  return {key,mentorId:matches[0].mentorId,sourceLedgerId:event.id,bp:rates[event.activityType],qmp:2};
+}
