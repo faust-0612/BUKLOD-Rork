@@ -43,15 +43,15 @@ create table public.buklod_open_discipleship_resources (
  category text not null check (category in ('CHURCH_CURRICULUM','MINISTRY_RESOURCE')),
  source_attribution text not null check (char_length(btrim(source_attribution)) between 1 and 200),
  resource_url text not null check (resource_url ~ '^https://[^[:space:]]+$' and char_length(resource_url)<=2000),
+ rights_confirmed boolean not null check (rights_confirmed),
  created_by uuid not null default auth.uid(),
  created_at timestamptz not null default now()
 );
 alter table public.buklod_open_discipleship_resources enable row level security;
 revoke all on public.buklod_open_discipleship_resources from anon,authenticated;
-grant select,insert,delete on public.buklod_open_discipleship_resources to authenticated;
+grant select,insert on public.buklod_open_discipleship_resources to authenticated;
 create policy open_discipleship_resource_read on public.buklod_open_discipleship_resources for select to authenticated using (private.buklod_open_discipleship_allowed_v1(organization_id,false) or private.buklod_open_discipleship_allowed_v1(organization_id,true));
 create policy open_discipleship_resource_insert on public.buklod_open_discipleship_resources for insert to authenticated with check (created_by=auth.uid() and private.buklod_open_discipleship_allowed_v1(organization_id,true));
-create policy open_discipleship_resource_delete on public.buklod_open_discipleship_resources for delete to authenticated using (private.buklod_open_discipleship_allowed_v1(organization_id,true));
 create index on public.buklod_open_discipleship_resources(organization_id,created_at desc);
 -- The client checks permission through an invoker RPC; the RLS remains authoritative.
 create function public.buklod_open_discipleship_permissions_v1(p_org uuid)

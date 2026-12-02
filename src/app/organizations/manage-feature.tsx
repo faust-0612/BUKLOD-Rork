@@ -407,7 +407,6 @@ export default function OrganizationManageFeatureScreen() {
             </Pressable>
           ))}
         </View>
-        {feature === 'Files & Resources' && <BuklodOrganizationDiscipleship key={scopeId} scopeId={scopeId} />}
       </BuklodPortalScrollView>
     );
   }
@@ -442,7 +441,8 @@ export default function OrganizationManageFeatureScreen() {
           </Pressable>
         ))}
       </View>
-</BuklodPortalScrollView>
+      {feature === 'Files & Resources' && <BuklodOrganizationDiscipleship key={scopeId} scopeId={scopeId} />}
+    </BuklodPortalScrollView>
   );
 }
 

@@ -7,6 +7,10 @@ import { OPEN_DISCIPLESHIP, discipleshipResourceLabel } from '@/lib/buklodOpenDi
 
 type Entry = {id:string;title:string;description:string;category:string;source_attribution:string;resource_url:string};
 export default function BuklodOrganizationDiscipleship({scopeId}: {scopeId:string}) {
+ const {user}=useAuth();
+ return <OrganizationCatalog key={scopeId+':'+(user?.id??'')} scopeId={scopeId}/>;
+}
+function OrganizationCatalog({scopeId}: {scopeId:string}) {
  const {theme}=useBuklodTheme();
  const {user}=useAuth();
  const [enabled,setEnabled]=useState(false),[canManage,setCanManage]=useState(false),[loading,setLoading]=useState(true);
@@ -39,7 +43,7 @@ export default function BuklodOrganizationDiscipleship({scopeId}: {scopeId:strin
   writing.current=true;setBusy(true);setError('');
   const n=generation.current;
   try {
-   const q=await (supabase as any).from('buklod_open_discipleship_resources').insert({organization_id:scopeId,title:title.trim(),description:description.trim(),source_attribution:source.trim(),resource_url:url.trim(),category,created_by:user.id});
+   const q=await (supabase as any).from('buklod_open_discipleship_resources').insert({organization_id:scopeId,title:title.trim(),description:description.trim(),source_attribution:source.trim(),resource_url:url.trim(),category,rights_confirmed:true,created_by:user.id});
    if(n!==generation.current)return;
    if(q.error)throw q.error;
    setTitle('');setDescription('');setSource('');setUrl('');setRights(false);await reload();
