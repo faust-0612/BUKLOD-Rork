@@ -98,7 +98,7 @@ begin
  then raise exception 'Authorized active Cluster mentor required' using errcode='42501'; end if;
  if not exists(select 1 from private.buklod_mentoring_commitment_v1 c where c.user_id=actor and c.scope_id=p_scope_id and c.agreement_version='20261202.v1')
  then raise exception 'Accept commitment first' using errcode='42501'; end if;
- if coalesce(cardinality(p_roster),0) not between 1 and 500 or actor=any(p_roster) or array_position(p_roster,null) is not null or length(trim(coalesce(p_venue,''))) not between 4 and 200
+ if coalesce(cardinality(p_roster),0)=0 or actor=any(p_roster) or array_position(p_roster,null) is not null or length(trim(coalesce(p_venue,''))) not between 4 and 200
  then raise exception 'Valid roster and venue required' using errcode='22023'; end if;
  select array_agg(distinct x order by x) into roster from unnest(p_roster) x;
  if cardinality(roster)<>cardinality(p_roster) then raise exception 'Duplicate roster entry'; end if;
@@ -217,7 +217,7 @@ grant execute on function public.buklod_cancel_timed_mentoring_v1(uuid) to authe
 -- The existing evidence bucket is private, 5 MiB, image-only. Never expose it on Wall.
 -- Policy helper is actor-bound; no raw private table grants to authenticated users.
 create function public.buklod_timed_evidence_upload_allowed_v1(p_path text)
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $$
  select auth.uid() is not null
  and array_length(storage.foldername(p_path),1)=2
  and (storage.foldername(p_path))[1]=auth.uid()::text
@@ -227,14 +227,14 @@ returns boolean language sql stable security definer set search_path='' as $
  and s.state='ended_pending_evidence' and s.evidence_path is null
  and public.buklod_user_is_active_scope_member(s.scope_id,auth.uid())
  and public.has_capability(auth.uid(),'mentor'));
-$;
+$$;
 revoke all on function public.buklod_timed_evidence_upload_allowed_v1(text) from public,anon,authenticated;
 grant execute on function public.buklod_timed_evidence_upload_allowed_v1(text) to authenticated;
 create policy "Timed mentoring photo upload own ended session v1" on storage.objects
 for insert to authenticated with check(bucket_id='buklod-mentoring-evidence' and public.buklod_timed_evidence_upload_allowed_v1(name));
 
 create function public.buklod_attach_timed_mentoring_evidence_v1(p_session_id uuid,p_path text,p_consent boolean)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); s private.buklod_mentor_timed_sessions_v1;
 begin
  if actor is null or p_consent is distinct from true or p_path is null then raise exception 'Authentication and private evidence consent required' using errcode='42501'; end if;
@@ -249,13 +249,13 @@ begin
  then raise exception 'Private uploaded evidence not found' using errcode='42501'; end if;
  update private.buklod_mentor_timed_sessions_v1 set evidence_path=p_path,evidence_submitted_at=clock_timestamp() where id=s.id returning * into s;
  return jsonb_build_object('session_id',s.id,'evidence_submitted_at',s.evidence_submitted_at,'state','pending_validation');
-end; $;
+end; $$;
 revoke all on function public.buklod_attach_timed_mentoring_evidence_v1(uuid,text,boolean) from public,anon,authenticated;
 grant execute on function public.buklod_attach_timed_mentoring_evidence_v1(uuid,text,boolean) to authenticated;
 
 -- Read-only role-specific recovery context; join code is returned only to owner.
 create function public.buklod_my_timed_mentoring_context_v1(p_scope_id uuid)
-returns jsonb language plpgsql stable security definer set search_path='' as $
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); can_teach boolean; lessons jsonb:='[]'::jsonb; learners jsonb:='[]'::jsonb; sessions jsonb;
 begin
  if actor is null or not exists(select 1 from public.buklod_scopes sc where sc.id=p_scope_id and sc.scope_type='CLUSTER' and sc.status='ACTIVE')
@@ -301,7 +301,7 @@ begin
  order by (s.state='active') desc,s.started_at desc limit 50
  ) q;
  return jsonb_build_object('can_teach',can_teach,'lessons',lessons,'learners',learners,'sessions',sessions);
-end; $;
+end; $$;
 revoke all on function public.buklod_my_timed_mentoring_context_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_my_timed_mentoring_context_v1(uuid) to authenticated;
 
