@@ -26,3 +26,14 @@ test('weekly thresholds, verified recovery and assignment-only guard; disabled b
  assert.match(sql,/'teaching_open',true/);
  assert.doesNotMatch(sql,/insert into public\.buklod_points_ledger|update public\.buklod_points_ledger|delete from public\.buklod_points_ledger/i);
 });
+
+test('bounded service batch skips fresh observations; independent exemption does not create false opportunity',()=>{
+ assert.match(sql,/not private\.buklod_has_mentoring_exemption_v1/);
+ assert.match(sql,/pg_try_advisory_xact_lock/);
+ assert.match(sql,/a.observed_at<now\(\)-interval '45 minutes'/);
+ assert.match(sql,/least\(coalesce\(p_limit,100\),100\)/);
+ assert.match(sql,/grant execute on function public\.buklod_reconcile_mentor_accountability_batch_v1\(integer\) to service_role/);
+ const ui=readFileSync(new URL('../src/components/BuklodTimedMentoringCard.tsx',import.meta.url),'utf8');
+ assert.match(ui,/buklod_my_mentor_accountability_v1/);
+ assert.match(ui,/Recovery teaching remains available/);
+});
