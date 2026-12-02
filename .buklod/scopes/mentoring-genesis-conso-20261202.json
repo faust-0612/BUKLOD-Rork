@@ -38,7 +38,8 @@
     "Cluster Admin Home read-only exact-scope assigned mentee progress, published/assigned lesson denominator, monthly verified completions, advisory 7/14/21/30-day reminders, pause/exemption/valid pending/eligibility and interval handling, Connect and existing mentoring portal. Automatic in-app refresh on focus and pull-to-refresh; proactive push scheduler and authenticated SQL fixtures remain release gates; no penalties or reward mutations.",
     "Default-disabled service finalization batch, exact same-session assessment receipt, bounded retry and System Admin requeue; scheduler deployment and trusted evidence worker still required.",
     "Default-disabled service-only bounded automatic mentee reminders use the existing queue and personal Show Faith opt-in, one notification per scope/day, weekly or escalation, generic payload and exact Cluster Home routing. Explicit scheduler registration and activation only after runtime verification.",
-    "Separate executable named pg_cron registration step, verifies disabled cutover and leaves flag disabled; no backend deployment without full verified RC. Dashboard server also checks personal Show Faith and active actor."
+    "Separate executable named pg_cron registration step, verifies disabled cutover and leaves flag disabled; no backend deployment without full verified RC. Dashboard server also checks personal Show Faith and active actor.",
+    "Canonical consolidated backend catalog gate reconciled from latest standby and now requires mentee report/dispatcher ACL, private RLS and named cron registration before release; catalog is not runtime verification."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
@@ -109,7 +110,8 @@
     "tests/mentoring-mentee-reminder.test.mjs",
     ".eas/workflows/genesis-206-production-runtime-qa.yml",
     "scripts/db-reconcile/mentoring_mentee_reminder_schedule_candidate.sql",
-    "docs/BUKLOD_MENTORING_MENTEE_REMINDER_RELEASE.md"
+    "docs/BUKLOD_MENTORING_MENTEE_REMINDER_RELEASE.md",
+    "scripts/sql/genesis-206-backend-catalog-gate.sql"
   ],
   "lockedFeatureChanges": [
     {

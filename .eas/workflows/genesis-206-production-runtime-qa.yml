@@ -1,5 +1,5 @@
 name: Genesis 206 production-runtime RC QA and Android export (no publish)
-# Include verified Church-only open discipleship; preserve all exact production QA gates.
+# Include verified Church-only open discipleship and mandatory mentoring backend catalog prerequisites; preserve all exact production QA gates.
 on:
   push:
     branches:
