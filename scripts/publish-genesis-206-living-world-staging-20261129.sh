@@ -57,11 +57,26 @@ a.ok(u,'Missing compatible baseline');
 if(String(u.message).includes(process.env.RC)){
  fs.writeFileSync(d+'/group.txt',u.group);
 }else{
- a.equal(u.group,'c2c5e06d-3d93-4bdb-ac7c-7a8cb26ad100','Unexpected newer compatible OTA; no overwrite');
- a.ok(String(u.message).includes('35ec264015e36b108027655663b9e335af56089d'),'Verified staging source mismatch');
+ a.ok(u.group,'Missing compatible baseline group');
+ a.ok(String(u.message).includes('94c16ff6a19750ea3a9cf12bd713ecbb27b93bc1'),'Unexpected compatible staging source; no overwrite');
+ fs.writeFileSync(d+'/baseline-group-'+process.argv[2]+'.txt',u.group);
  fs.writeFileSync(d+'/group.txt','');
 }
 NODE
+ # Independently confirm the known exact previous staging commit and pin its group
+ # across export. Never adopt an arbitrary newer OTA or alter channel mappings.
+ if [ ! -s "$RECEIPTS/group.txt" ]; then
+  local baseline
+  baseline="$(cat "$RECEIPTS/baseline-group-$1.txt")"
+  eas update:view "$baseline" --json > "$RECEIPTS/baseline-view-$1.json"
+  node - "$1" <<'NODE'
+const fs=require('node:fs'),a=require('node:assert/strict'),d=process.env.RECEIPTS,s=process.argv[2];
+const rows=JSON.parse(fs.readFileSync(d+'/baseline-view-'+s+'.json'));
+const group=fs.readFileSync(d+'/baseline-group-'+s+'.txt','utf8').trim();
+a.ok(Array.isArray(rows)&&rows.some(u=>u.platform==='android'&&u.runtimeVersion===process.env.RUNTIME&&u.branch===process.env.CHANNEL&&u.group===group&&u.gitCommitHash==='94c16ff6a19750ea3a9cf12bd713ecbb27b93bc1'),'Prior Android server readback mismatch');
+if(s==='prepublish')a.equal(group,fs.readFileSync(d+'/baseline-group-before.txt','utf8').trim(),'Staging advanced during export');
+NODE
+ fi
 }
 echo '=== CHECK LIVE STAGING BASELINE (READ ONLY) ==='
 snapshot before
