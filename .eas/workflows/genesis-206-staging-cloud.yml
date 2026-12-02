@@ -28,7 +28,11 @@ jobs:
           test "$EAS_BUILD_PROJECT_ID" = '23dad7d0-389a-406e-8dec-08965dab85d8'
           test "$(id -u)" != 0
           node --version
-          command -v eas
+                    export PATH="$HOME/.buklod-eas-cli/bin:$PATH"
+          if ! command -v eas >/dev/null 2>&1; then
+            timeout 5m npm install -g --prefix "$HOME/.buklod-eas-cli" eas-cli@latest --no-audit --no-fund
+          fi
+          eas --version
           command -v flock
           timeout 30s eas whoami
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
@@ -51,6 +55,7 @@ jobs:
       - name: Existing source gates, Android export, isolated staging publish and server readback
         run: |
           set -euo pipefail
+                    export PATH="$HOME/.buklod-eas-cli/bin:$PATH"
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           # Do not override the existing runtime, backend or release guards.
           # No APK build, device test, production update, or database deployment.
