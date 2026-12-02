@@ -11,7 +11,7 @@ test('local SQL runner is explicit opt-in, loopback only, rollback-only, and doe
  assert.match(sh,/echo 'rollback;'/);
  assert.match(sh,/check_function_bodies=on/);
  assert.doesNotMatch(sh,/^\s*supabase (link|db push|db reset)/m);
- assert.match(sh,/mentoring_accountability_candidate\.sql\s+mentoring_activity_share_candidate\.sql/);
+ assert.match(sh,/mentoring_accountability_candidate\.sql\s+(?:mentoring_mentee_progress_candidate\.sql\s+)?mentoring_activity_share_candidate\.sql/);
 });
 test('local SQL assertions exercise actual catalog, RLS, service permissions, disabled finance and negative auth',()=>{
  const sql=read('scripts/db-reconcile/mentoring_candidates_local_assertions.sql');

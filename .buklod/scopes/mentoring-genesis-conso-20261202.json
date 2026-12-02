@@ -35,7 +35,8 @@
     "Disabled server-derived mentor rolling accountability candidate with actual eligible teaching opportunities, 7/14/21/30-day flags, first valid pending 48h pause, documented admin pause, recovery and new-assignment-only guard. Requires hourly scheduler, actual SQL tests, event-time share and learner/exempted clocks before enabling.",
     "Opt-in rollback-only local Supabase SQL install/smoke harness with actual catalog RLS/grants and disabled finance/negative auth assertions; no remote DSN, no production execution, no new project. Authenticated fixture/concurrency tests still required.",
     "Disabled service-only activity-sharing and initial Faithful Mentor consumers, exact source and event-time eligibility, atomic BP/QMP receipt, existing settlement guard, no repeat initial achievement or automatic historical debit. Actual reversal reconciliation and SQL testing mandatory.",
-    "Cluster Admin Home read-only exact-scope assigned mentee progress, published/assigned lesson denominator, monthly verified completions, advisory 7/14/21/30-day reminders, pause/exemption/valid pending/eligibility and interval handling, Connect and existing mentoring portal. Automatic in-app refresh on focus and pull-to-refresh; proactive push scheduler and authenticated SQL fixtures remain release gates; no penalties or reward mutations."
+    "Cluster Admin Home read-only exact-scope assigned mentee progress, published/assigned lesson denominator, monthly verified completions, advisory 7/14/21/30-day reminders, pause/exemption/valid pending/eligibility and interval handling, Connect and existing mentoring portal. Automatic in-app refresh on focus and pull-to-refresh; proactive push scheduler and authenticated SQL fixtures remain release gates; no penalties or reward mutations.",
+    "Default-disabled service finalization batch, exact same-session assessment receipt, bounded retry and System Admin requeue; scheduler deployment and trusted evidence worker still required."
   ],
   "regressionTests": [
     "tests/mentoring-dual-verification-policy.test.mjs",
@@ -51,7 +52,8 @@
     "tests/mentoring-accountability-enforcement.test.mjs",
     "tests/mentoring-local-sql-gate.test.mjs",
     "tests/mentoring-extended-reward-consumer.test.mjs",
-    "tests/mentoring-mentee-progress.test.mjs"
+    "tests/mentoring-mentee-progress.test.mjs",
+    "tests/mentoring-finalization-worker.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_commitment_candidate.sql",
@@ -96,7 +98,9 @@
     "src/components/BuklodClusterHomeCommandCenterImpl.tsx",
     "src/components/BuklodMenteeProgressCard.tsx",
     "scripts/db-reconcile/mentoring_mentee_progress_candidate.sql",
-    "tests/mentoring-mentee-progress.test.mjs"
+    "tests/mentoring-mentee-progress.test.mjs",
+    "scripts/db-reconcile/mentoring_finalization_worker_candidate.sql",
+    "tests/mentoring-finalization-worker.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -135,7 +139,8 @@
       "tests": [
         "tests/mentoring-exemption-security.test.mjs",
         "tests/mentoring-publication-consent.test.mjs",
-        "tests/mentoring-local-sql-gate.test.mjs"
+        "tests/mentoring-local-sql-gate.test.mjs",
+        "tests/mentoring-finalization-worker.test.mjs"
       ]
     },
     {
