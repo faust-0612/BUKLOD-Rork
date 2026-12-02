@@ -61,6 +61,11 @@ jobs:
           npm run genesis:theme:gate
           npm run release:gate
           timeout 12m npx --no-install tsc --noEmit
+      - name: Verify post-consolidation mentoring intake inventory
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node -e 'const fs=require("node:fs"),m=require("./.buklod/scopes/mentoring-reward-dispatch-20261203.json");if(m.releaseIntent.prodPublishAuthorized!==false||m.releaseIntent.nativeRuntimeChanged!==false)throw Error("Unsafe release intent");for(const p of [...m.allowedPaths,...m.regressionTests])if(!fs.existsSync(p))throw Error("Missing intake path: "+p);console.log("MENTORING_CONSOLIDATED_INTAKE_INVENTORY_PASS")'
       - name: Reconciled critical feature regressions
         run: |
           set -euo pipefail
