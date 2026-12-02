@@ -15,6 +15,8 @@ create table private.buklod_mentor_timed_sessions_v1 (
  state text not null default 'active' check(state in ('active','ended_pending_evidence','cancelled')),
  join_code uuid not null default gen_random_uuid(),
  summary text,
+ evidence_path text unique,
+ evidence_submitted_at timestamptz,
  unique(mentor_id,request_id),
  check(ended_at is null or ended_at>=started_at),
  check(state<>'ended_pending_evidence' or (ended_at is not null and ended_at-started_at>=interval '20 minutes'))
@@ -73,7 +75,7 @@ begin
  end if;
  if not exists(select 1 from public.buklod_scopes sc where sc.id=p_scope_id and sc.scope_type='CLUSTER' and sc.status='ACTIVE')
  or not public.buklod_user_is_active_scope_member(p_scope_id,actor)
- or not public.has_capability(actor,'mentor')
+ or not coalesce(public.has_capability(actor,'mentor'),false)
  or not exists(select 1 from public.buklod_scope_role_assignments ra where ra.scope_id=p_scope_id and ra.user_id=actor and ra.status='ACTIVE' and ra.role_key in ('ADMIN','CLUSTER_ADMIN'))
  or public.buklod_is_system_admin()
  or exists(select 1 from public.buklod_foundation_protected_principals pp where pp.user_id=actor and pp.protected)
@@ -196,6 +198,45 @@ end; $$;
 revoke all on function public.buklod_cancel_timed_mentoring_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_cancel_timed_mentoring_v1(uuid) to authenticated;
 
+-- The existing evidence bucket is private, 5 MiB, image-only. Never expose it on Wall.
+-- Policy helper is actor-bound; no raw private table grants to authenticated users.
+create function public.buklod_timed_evidence_upload_allowed_v1(p_path text)
+returns boolean language sql stable security definer set search_path='' as $
+ select auth.uid() is not null
+ and array_length(storage.foldername(p_path),1)=2
+ and (storage.foldername(p_path))[1]=auth.uid()::text
+ and lower(storage.extension(p_path)) in ('jpg','jpeg','png','webp')
+ and exists(select 1 from private.buklod_mentor_timed_sessions_v1 s
+ where s.id::text=(storage.foldername(p_path))[2] and s.mentor_id=auth.uid()
+ and s.state='ended_pending_evidence' and s.evidence_path is null
+ and public.buklod_user_is_active_scope_member(s.scope_id,auth.uid())
+ and public.has_capability(auth.uid(),'mentor'));
+$;
+revoke all on function public.buklod_timed_evidence_upload_allowed_v1(text) from public,anon,authenticated;
+grant execute on function public.buklod_timed_evidence_upload_allowed_v1(text) to authenticated;
+create policy "Timed mentoring photo upload own ended session v1" on storage.objects
+for insert to authenticated with check(bucket_id='buklod-mentoring-evidence' and public.buklod_timed_evidence_upload_allowed_v1(name));
+
+create function public.buklod_attach_timed_mentoring_evidence_v1(p_session_id uuid,p_path text,p_consent boolean)
+returns jsonb language plpgsql security definer set search_path='' as $
+declare actor uuid:=auth.uid(); s private.buklod_mentor_timed_sessions_v1;
+begin
+ if actor is null or p_consent is distinct from true or p_path is null then raise exception 'Authentication and private evidence consent required' using errcode='42501'; end if;
+ select * into s from private.buklod_mentor_timed_sessions_v1 where id=p_session_id and mentor_id=actor for update;
+ if not found or s.state<>'ended_pending_evidence' or not public.buklod_user_is_active_scope_member(s.scope_id,actor) or not coalesce(public.has_capability(actor,'mentor'),false) then raise exception 'Session unavailable' using errcode='42501'; end if;
+ if s.evidence_path is not null then
+  if s.evidence_path is distinct from p_path then raise exception 'Evidence already attached; use authorized correction pathway'; end if;
+  return jsonb_build_object('session_id',s.id,'evidence_submitted_at',s.evidence_submitted_at,'state','pending_validation');
+ end if;
+ if not coalesce(public.buklod_timed_evidence_upload_allowed_v1(p_path),false) or (storage.foldername(p_path))[2] is distinct from s.id::text
+ or not exists(select 1 from storage.objects o where o.bucket_id='buklod-mentoring-evidence' and o.name=p_path)
+ then raise exception 'Private uploaded evidence not found' using errcode='42501'; end if;
+ update private.buklod_mentor_timed_sessions_v1 set evidence_path=p_path,evidence_submitted_at=clock_timestamp() where id=s.id returning * into s;
+ return jsonb_build_object('session_id',s.id,'evidence_submitted_at',s.evidence_submitted_at,'state','pending_validation');
+end; $;
+revoke all on function public.buklod_attach_timed_mentoring_evidence_v1(uuid,text,boolean) from public,anon,authenticated;
+grant execute on function public.buklod_attach_timed_mentoring_evidence_v1(uuid,text,boolean) to authenticated;
+
 -- Read-only role-specific recovery context; join code is returned only to owner.
 create function public.buklod_my_timed_mentoring_context_v1(p_scope_id uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $
@@ -227,12 +268,12 @@ begin
   and exists(select 1 from private.buklod_mentoring_commitment_v1 c where c.user_id=p.id and c.scope_id=p_scope_id and c.agreement_version='20261202.v1');
  end if;
  select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'role',case when q.mentor_id=actor then 'mentor' else 'mentee' end,
-  'lesson_title',q.title,'started_at',q.started_at,'ended_at',q.ended_at,'state',q.state,'join_code',case when q.mentor_id=actor and q.state='active' then q.join_code else null end,
+  'evidence_submitted_at',q.evidence_submitted_at,'lesson_title',q.title,'started_at',q.started_at,'ended_at',q.ended_at,'state',q.state,'join_code',case when q.mentor_id=actor and q.state='active' then q.join_code else null end,
   'checked_in_at',q.checked_in_at,'attendance_confirmed_at',q.attendance_confirmed_at,
   'attendance_count',case when q.mentor_id=actor then q.attendance_count else null end,
   'deadline',case when q.state='ended_pending_evidence' then q.ended_at+interval '48 hours' else null end) order by q.started_at desc),'[]'::jsonb) into sessions
  from (
- select s.id,s.mentor_id,s.join_code,s.started_at,s.ended_at,s.state,
+ select s.id,s.mentor_id,s.join_code,s.started_at,s.ended_at,s.state,s.evidence_submitted_at,
  coalesce(l.title,r.title_fil,'Official lesson') title,a.checked_in_at,a.attendance_confirmed_at,
  (select count(*) from private.buklod_mentor_timed_attendees_v1 ca where ca.session_id=s.id and ca.attendance_confirmed_at is not null) attendance_count
  from private.buklod_mentor_timed_sessions_v1 s
