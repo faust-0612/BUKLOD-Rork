@@ -30,7 +30,8 @@ begin
  'public.buklod_confirm_timed_mentoring_v1(uuid)',
  'public.buklod_my_mentoring_assessment_access_v1(uuid,text,uuid)',
  'public.buklod_prepare_mentoring_exemption_v1(uuid,text,text,text,integer,text,text,boolean)',
- 'public.buklod_set_my_mentoring_public_consent_v1(uuid,boolean,boolean)'])
+ 'public.buklod_set_my_mentoring_public_consent_v1(uuid,boolean,boolean)',
+ 'public.buklod_my_cluster_mentee_progress_v1(uuid)'])
  loop
   if has_function_privilege('anon',f,'EXECUTE') or not has_function_privilege('authenticated',f,'EXECUTE') then raise exception 'Member privilege mismatch: %',f; end if;
  end loop;
@@ -61,6 +62,10 @@ select set_config('request.jwt.claim.sub','',true);
 select set_config('request.jwt.claims','{}',true);
 do $negative$
 begin
+ begin
+  perform public.buklod_my_cluster_mentee_progress_v1(null);
+  raise exception 'Unexpected mentee progress access';
+ exception when insufficient_privilege then null; end;
  begin
   perform public.buklod_my_mentoring_assessment_access_v1(null,'canonical',null);
   raise exception 'Unexpected assessment access';

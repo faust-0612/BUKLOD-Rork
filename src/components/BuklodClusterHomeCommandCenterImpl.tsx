@@ -22,6 +22,7 @@ import{useAuth}from'@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import BuklodHomeScopeBulletins from'@/components/BuklodHomeScopeBulletins';
 import BuklodHomeFaithPanel from'@/components/BuklodHomeFaithPanel';
+import BuklodMenteeProgressCard from '@/components/BuklodMenteeProgressCard';
 import BuklodHomeCheckinToday from '@/components/BuklodHomeCheckinToday';
 import BuklodNonFaithEncouragementDoor from '@/components/BuklodNonFaithEncouragementDoor';
 import BuklodScopeBuklodLessonPanel from'@/components/BuklodScopeBuklodLessonPanel';
@@ -113,6 +114,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
  const cardColor=dashboardTheme.cardColor||DEFAULT_DASHBOARD_THEME.cardColor;
  const{user}=useAuth();const {online}=useNetwork();const characterEvents=useBuklodCharacterEventsOptional();
  const isAdmin=manageMode;
+ const [menteeRefresh,setMenteeRefresh]=useState(0);
  const[loading,setLoading]=useState(true),[refreshing,setRefreshing]=useState(false),[members,setMembers]=useState<Member[]>([]),[notices,setNotices]=useState<Notice[]>([]),[events,setEvents]=useState<Event[]>([]),[rsvps,setRsvps]=useState<Rsvp[]>([]),[tasks,setTasks]=useState<Task[]>([]),[polls,setPolls]=useState<Poll[]>([]),[options,setOptions]=useState<Option[]>([]),[votes,setVotes]=useState<Vote[]>([]),[resources,setResources]=useState<Resource[]>([]),[recognitions,setRecognitions]=useState<Recognition[]>([]),[settings,setSettings]=useState<Settings|null>(null),[posts,setPosts]=useState<Post[]>([]),[attendance,setAttendance]=useState<any[]>([]),[description,setDescription]=useState('');
  const[kind,setKind]=useState<Kind>(null),[title,setTitle]=useState(''),[body,setBody]=useState(''),[extra,setExtra]=useState(''),[when,setWhen]=useState(''),[saving,setSaving]=useState(false);
  const[customizeOpen,setCustomizeOpen]=useState(false);
@@ -342,7 +344,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
         {GENESIS_CLUSTER?<Text style={s.genesisFeatureHint}>{openWidget===k?'Open · tap to close':'Explore'}</Text>:null}
       </Pressable>
     ));
- return <><ScrollView contentContainerStyle={[s.content,{paddingBottom:scrollBottomInset}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);void load({background:true})}}/>} showsVerticalScrollIndicator={false}>
+ return <><ScrollView contentContainerStyle={[s.content,{paddingBottom:scrollBottomInset}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);setMenteeRefresh(v=>v+1);void load({background:true})}}/>} showsVerticalScrollIndicator={false}>
   {loadError ? <View style={s.loadingNotice}><Text style={s.empty}>{loadError} Saved content is retained.</Text><Pressable onPress={()=>void load({background:true})}><Text style={s.actionText}>RETRY</Text></Pressable></View> : null}
   {openWidget && pendingCount>0 ? <Text style={s.empty}>Updating selected feature…</Text> : null}
   {loading && !notices.length && !events.length && !posts.length ? <View style={s.loadingNotice}><ActivityIndicator size="small" color="#0874DE"/><Text style={s.empty}>Loading Cluster details; actions remain available.</Text></View> : null}
@@ -355,6 +357,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
     </Pressable> : null}
   </View>
   <BuklodScopeProfilePhoto scopeId={scope.scope_id} scopeName={scope.name} isAdmin={isAdmin}/>
+  {isAdmin && scope.show_faith_content && user?.id ? <BuklodMenteeProgressCard key={`${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id} refreshKey={menteeRefresh}/> : null}
   <BuklodScopeFundCard scopeId={scope.scope_id} scopeName={scope.name} />
   {GENESIS_CLUSTER && isAdmin && user?.id ? <BuklodClusterJoinRequestAction key={`${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id}/> : null}
   {show('notice')&&<Card icon={notice?.priority==='EMERGENCY'?'alert-octagon-outline':'alert-circle-outline'} title={notice?.priority==='EMERGENCY'?'EMERGENCY NOTICE':'IMPORTANT NOTICE'} action={isAdmin?'EDIT':undefined} onAction={isAdmin?()=>edit('notice'):undefined} cardColor={cardColor}>{notice?<><Text style={[s.big,notice.priority==='EMERGENCY'&&{color:'#A82020'}]}>{notice.title}</Text>{notice.body?<Text style={s.body}>{notice.body}</Text>:null}
