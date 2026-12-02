@@ -37,3 +37,9 @@ test('server-owned exact response binding closes separate official completion wr
  assert.match(sql,/b.bound_at<=s.ended_at\+interval '48 hours'/);
  assert.match(sql,/migrate\/reconcile genuine pre-cutover pending approvals/);
 });
+
+test('receipt uses canonical grader transaction time with an independent wall-clock deadline guard',()=>{
+ assert.match(sql,/server_time:=now\(\)/);
+ assert.match(sql,/clock_timestamp\(\)>\(decision->>'deadline'\)::timestamptz/);
+ assert.match(sql,/on conflict on constraint buklod_mentoring_response_bindings_v1_pkey/);
+});
