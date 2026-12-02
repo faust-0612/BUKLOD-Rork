@@ -25,3 +25,12 @@ test('service-only worker, audit requeue, explicit scheduler and catalog registr
  assert.doesNotMatch(schedule,/set enabled=true/i);
  assert.match(gate,/public.buklod_dispatch_mentoring_rewards_v1\(integer\)/);
 });
+
+test('monthly recognition credit totals read matched existing receipts and never award or modify balances',()=>{
+ const report=read('scripts/db-reconcile/mentoring_admin_faith_monthly_candidate.sql');
+ assert.match(report,/b.id=q.bp_ledger_id/);
+ assert.match(report,/e.id=q.qmp_event_id/);
+ assert.match(report,/q.state='credited'/);
+ assert.match(report,/private.buklod_mentoring_report_principal_ok_v1/);
+ assert.doesNotMatch(report,/insert into|delete from|update public\./i);
+});

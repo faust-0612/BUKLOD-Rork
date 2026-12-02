@@ -73,7 +73,8 @@
         "No credit issuance, no reward balance mutation, existing legacy activity report and admin access retained."
       ],
       "tests": [
-        "tests/mentoring-monthly-timed-report.test.mjs"
+        "tests/mentoring-monthly-timed-report.test.mjs",
+        "tests/mentoring-reward-dispatch.test.mjs"
       ]
     }
   ],

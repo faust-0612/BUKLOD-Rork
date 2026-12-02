@@ -7,7 +7,7 @@ test('verified session analytics count one group, separate learner completions, 
  assert.match(sql,/min\(v.verified_at\) verified_at/);
  assert.match(sql,/group by s.id,s.mentor_id,s.scope_id,s.ended_at/);
  assert.match(sql,/v.verified_at>=month_start and v.verified_at<month_end/);
- assert.match(sql,/private.buklod_mentoring_reward_principal_ok_v1/);
+ assert.match(sql,/private.buklod_mentoring_report_principal_ok_v1/);
  assert.match(sql,/dense_rank\(\) over\(order by sessions desc,completions desc\)/);
  assert.match(sql,/'unique_mentees'/);
  assert.match(sql,/'awaiting_verification'/);
