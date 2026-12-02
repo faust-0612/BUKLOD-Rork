@@ -10,7 +10,9 @@ begin
  or not coalesce(public.buklod_user_is_active_scope_member(p_scope_id,actor),false)
  or not exists(select 1 from public.buklod_scope_role_assignments ra where ra.scope_id=p_scope_id and ra.user_id=actor and ra.status='ACTIVE' and ra.role_key in ('ADMIN','CLUSTER_ADMIN'))
  then raise exception 'Active exact-Cluster Admin required' using errcode='42501'; end if;
- if not coalesce(public.has_capability(actor,'mentor'),false) or coalesce(private.buklod_is_platform_official_v1(actor),false)
+ if not exists(select 1 from public.profiles p where p.id=actor and p.is_active and p.user_deactivated_at is null)
+ or not exists(select 1 from public.buklod_user_preferences pref where pref.user_id=actor and pref.show_faith_content is true)
+ or not coalesce(public.has_capability(actor,'mentor'),false) or coalesce(private.buklod_is_platform_official_v1(actor),false)
  or exists(select 1 from public.profiles p where p.id=actor and p.role::text='system_admin')
  or exists(select 1 from public.user_roles ur where ur.user_id=actor and ur.role='system_admin' and ur.is_active)
  or exists(select 1 from public.buklod_foundation_protected_principals pp where pp.user_id=actor and pp.protected)

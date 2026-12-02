@@ -41,8 +41,8 @@ begin
  loop
   begin
    report:=private.buklod_cluster_mentee_progress_for_actor_v1(r.scope_id,r.mentor_id);
-   select coalesce(max(case row->>'status' when 'review' then 4 when 'urgent' then 3 when 'priority' then 2 when 'follow_up' then 1 else 0 end),0)
-   into severity from jsonb_array_elements(coalesce(report->'learners','[]'::jsonb)) row;
+   select coalesce(max(case j.item->>'status' when 'review' then 4 when 'urgent' then 3 when 'priority' then 2 when 'follow_up' then 1 else 0 end),0)
+   into severity from jsonb_array_elements(coalesce(report->'learners','[]'::jsonb)) as j(item);
    notified:=null;
    if report->>'status'='ok' and severity>0 and (r.last_sent is null or r.last_sent<today)
    and (r.last_sent is null or r.last_sent<=today-7 or severity>coalesce(r.last_severity,0)) then

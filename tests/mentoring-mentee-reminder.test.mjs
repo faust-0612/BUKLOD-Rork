@@ -14,3 +14,11 @@ test('private helper is inaccessible; public dashboard binds current user; exact
  assert.match(progress,/revoke all on function private\.buklod_cluster_mentee_progress_for_actor_v1\(uuid,uuid\) from public,anon,authenticated,service_role/);
  assert.match(route,/kind === 'formation_mentee_follow_up'[\s\S]*?buildScopedWorkspacePath\('home', scopeId\)/);
 });
+
+test('scheduler registration is explicit and cannot turn on the cutover flag',()=>{
+ const schedule=read('scripts/db-reconcile/mentoring_mentee_reminder_schedule_candidate.sql');
+ assert.match(schedule,/perform cron.schedule\('buklod-mentee-reminders-v1','\*\/15 0-11 \* \* \*'/);
+ assert.match(schedule,/where singleton and not enabled/);
+ assert.doesNotMatch(schedule,/^\s*update private\./im);
+ assert.match(progress,/pref.show_faith_content is true/);
+});
