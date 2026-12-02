@@ -1,0 +1,34 @@
+{
+  "contractVersion": 2,
+  "objective": "Complete coordinated mentoring reward worker source and release catalog integration after consolidated merge",
+  "baseRef": "e6cd143791e52672625bf4fd2c3bd3ca09c4dc4d",
+  "productionBaselineEvidence": "Read-only production catalog verified timed-session/finalization/share/mentee-progress/reminder/analytics prerequisites absent. No live release fingerprint established; no production write.",
+  "chosenApproach": "Add source-only bounded batch and explicit disabled scheduler registration, retaining previously merged mentoring inventory.",
+  "preserveBehaviors": [
+    "Existing BP/QMP, Wall caps, historical settlements, legacy lesson access and all existing Genesis code unchanged."
+  ],
+  "acceptanceChecks": [
+    "Dispatch no-op unless all seven coordinated cutovers enabled; bounded lanes, source-only consumers, durable retry and audited admin requeue; no direct writes to balances; no schedule activation; full SQL/RC gates remain mandatory."
+  ],
+  "regressionTests": [
+    "tests/mentoring-reward-dispatch.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
+    "scripts/db-reconcile/mentoring_reward_dispatch_candidate.sql",
+    "scripts/db-reconcile/mentoring_worker_schedule_candidate.sql",
+    "scripts/db-reconcile/test-mentoring-candidates-local.sh",
+    "scripts/sql/genesis-206-backend-catalog-gate.sql",
+    "tests/mentoring-reward-dispatch.test.mjs",
+    ".buklod/scopes/mentoring-reward-dispatch-20261203.json"
+  ],
+  "lockedFeatureChanges": [],
+  "releaseIntent": {
+    "target": "genesis-206-consolidated-ota",
+    "parentScope": ".buklod/scopes/mentoring-genesis-conso-20261202.json",
+    "nativeRuntimeChanged": false,
+    "dbMigrationRequired": true,
+    "prodPublishAuthorized": false,
+    "status": "DEV_HOLD_FULL_BACKEND_RC_REQUIRED"
+  }
+}
