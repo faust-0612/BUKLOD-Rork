@@ -8,6 +8,7 @@ module.exports = ({ config }) => {
   const appTarget = (process.env.BUKLOD_APP_TARGET || 'main').trim().toLowerCase();
   const isClassroom = appTarget === 'classroom';
   const isConnect = appTarget === 'connect';
+  const optimizedConnect = isConnect && process.env.BUKLOD_CONNECT_OPTIMIZED === '1';
   const connectProjectId = (process.env.CONNECT_EAS_PROJECT_ID || 'fbc71093-6abb-43e6-9493-14b2c8117df8').trim();
   const connectGoogleServicesFile = (process.env.CONNECT_GOOGLE_SERVICES_FILE || '').trim();
   if (isConnect && process.env.EAS_BUILD === 'true') require('./scripts/connect-official-branding.cjs').verifyAssets();
@@ -76,7 +77,7 @@ module.exports = ({ config }) => {
 
     name: appName,
     slug: isConnect ? 'buklod-connect' : (isClassroom ? 'buklod-classroom' : 'buklod'),
-    version: isConnect ? '1.0.1' : (isClassroom ? '1.3.4' : (genesisNativePreview ? '2.0.0' : '1.3.6')),
+    version: isConnect ? (optimizedConnect ? '1.0.2' : '1.0.1') : (isClassroom ? '1.3.4' : (genesisNativePreview ? '2.0.0' : '1.3.6')),
     ...(sosNativePreview ? { version: '2.0.1' } : {}),
     ...(godotArenaNativePreview ? { version: '2.0.2' } : {}),
     ...(unifiedGodotWorldsPreview ? { version: '2.0.3' } : {}),
@@ -119,7 +120,7 @@ module.exports = ({ config }) => {
     android: {
       package: packageId,
 
-      versionCode: isConnect ? 2 : (isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30)),
+      versionCode: isConnect ? (optimizedConnect ? 3 : 2) : (isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30)),
 
       // Never silently reuse Main Firebase credentials for the standalone Classroom package.
       googleServicesFile: isConnect ? (connectGoogleServicesFile || undefined) : isClassroom
@@ -435,7 +436,7 @@ module.exports = ({ config }) => {
     // Main BUKLOD V30 (versionCode 30) removes unused connectedDevice foreground service
     // permission from the manifest, without adding or changing the native JS module ABI.
     // Keep Expo runtime 1.3.2 for existing V28/V29 production OTA compatibility. Classroom has its independent runtime.
-    runtimeVersion: isConnect ? 'connect-1.0.1' : (isClassroom ? '1.3.0' : (genesisNativePreview ? '2.0.0-genesis-preview' : '1.3.2')),
+    runtimeVersion: isConnect ? (optimizedConnect ? 'connect-1.0.2' : 'connect-1.0.1') : (isClassroom ? '1.3.0' : (genesisNativePreview ? '2.0.0-genesis-preview' : '1.3.2')),
     ...(sosNativePreview ? { runtimeVersion: '2.0.1-genesis-sos' } : {}),
     ...(godotArenaNativePreview ? { runtimeVersion: '2.0.2-genesis-godot-arena' } : {}),
     ...(unifiedGodotWorldsPreview ? { runtimeVersion: '2.0.3-genesis-unified-godot' } : {}),

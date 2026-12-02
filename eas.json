@@ -298,6 +298,27 @@
         "buildType": "apk",
         "image": "latest"
       }
+    },
+    "connect-optimized-qa-apk": {
+      "extends": "connect-qa-apk",
+      "channel": "connect-optimized-qa",
+      "env": {
+        "BUKLOD_CONNECT_OPTIMIZED": "1",
+        "EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW": "false",
+        "EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS": "false",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206": "false"
+      }
+    },
+    "connect-optimized-production": {
+      "extends": "connect-production",
+      "env": {
+        "BUKLOD_CONNECT_OPTIMIZED": "1",
+        "EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW": "false",
+        "EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS": "false",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206": "false"
+      }
     }
   },
   "submit": {
