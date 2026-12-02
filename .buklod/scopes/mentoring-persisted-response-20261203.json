@@ -8,12 +8,14 @@
     "Existing official graders, rewards, user data and production cutoffs unchanged; no new native dependencies."
   ],
   "acceptanceChecks": [
-    "No receipt for discarded insert id; release completion guard runs after binding; confirmation is not official approval; direct finalizer fails closed when either cutover disabled; actual SQL/RC verification mandatory."
+    "No receipt for discarded insert id; release completion guard runs after binding; confirmation is not official approval; direct finalizer fails closed when either cutover disabled; actual SQL/RC verification mandatory.",
+    "Learner UI can explicitly reconfirm a revised submitted assessment; server deadline and verified state remain authoritative."
   ],
   "regressionTests": [
     "tests/mentoring-assessment-gate-security.test.mjs",
     "tests/mentoring-dual-verification-database.test.mjs",
-    "tests/mentoring-finalization-worker.test.mjs"
+    "tests/mentoring-finalization-worker.test.mjs",
+    "tests/mentoring-checkpoints-recovery.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_assessment_gate_candidate.sql",
@@ -22,9 +24,22 @@
     "tests/mentoring-dual-verification-database.test.mjs",
     "tests/mentoring-finalization-worker.test.mjs",
     "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
-    ".buklod/scopes/mentoring-persisted-response-20261203.json"
+    ".buklod/scopes/mentoring-persisted-response-20261203.json",
+    "src/components/BuklodTimedMentoringCard.tsx",
+    "tests/mentoring-checkpoints-recovery.test.mjs"
   ],
-  "lockedFeatureChanges": [],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Expose explicit revised assessment reconfirmation without changing official grader or rewards.",
+      "preservedBehaviors": [
+        "Existing official graders, rewards, user data and production cutoffs unchanged; no new native dependencies."
+      ],
+      "tests": [
+        "tests/mentoring-checkpoints-recovery.test.mjs"
+      ]
+    }
+  ],
   "releaseIntent": {
     "target": "genesis-206-consolidated-ota",
     "dbMigrationRequired": true,
