@@ -1,0 +1,29 @@
+-- Catalog-only release gate for the confirmed missing Genesis prerequisites.
+-- Execute after the reviewed backend installation and before production OTA/mandatory activation.
+-- This gate supplements, and cannot replace, live provider, permissions, economy and client tests.
+-- Fails closed; no member data, secrets, schema changes or grants.
+do $gate$
+declare
+ missing text[] := array[]::text[];
+begin
+ if to_regclass('public.buklod_abc_doctrinal_lessons') is null then missing := array_append(missing,'ABAKA lessons'); end if;
+ if to_regclass('private.buklod_abc_doctrinal_answers') is null then missing := array_append(missing,'ABAKA private answers'); end if;
+ if to_regclass('private.buklod_abc_doctrine_publication_audit') is null then missing := array_append(missing,'ABAKA publication audit'); end if;
+ if to_regclass('private.buklod_abc_doctrine_id_seq') is null then missing := array_append(missing,'ABAKA lesson sequence'); end if;
+ if to_regclass('private.buklod_abaka_auto_runs') is null then missing := array_append(missing,'ABAKA draft queue'); end if;
+ if to_regclass('private.buklod_action_tasks_v1') is null then missing := array_append(missing,'Action Tracker tasks'); end if;
+ if to_regclass('private.buklod_action_events_v1') is null then missing := array_append(missing,'Action Tracker events'); end if;
+ if to_regprocedure('public.buklod_abaka_auto_claim_v1()') is null then missing := array_append(missing,'ABAKA service worker RPC'); 
+ elsif has_function_privilege('anon','public.buklod_abaka_auto_claim_v1()','execute') or has_function_privilege('authenticated','public.buklod_abaka_auto_claim_v1()','execute') then missing := array_append(missing,'ABAKA worker ACL'); end if;
+ if to_regprocedure('public.buklod_action_dashboard_v1(uuid,integer,text)') is null then missing := array_append(missing,'Action Tracker dashboard'); end if;
+ if to_regprocedure('public.buklod_my_journey_capture(uuid)') is null or to_regprocedure('private.buklod_my_journey_capture_kl(uuid)') is null then missing := array_append(missing,'My Journey / KL capture'); end if;
+ if to_regprocedure('public.buklod_scope_faith_monitoring_summary_v3(uuid)') is null then missing := array_append(missing,'Faith Monitoring V3'); end if;
+ if to_regprocedure('private.buklod_comment_bp_budget_v1(uuid,uuid,text,integer)') is null then missing := array_append(missing,'Wall comment budget'); end if;
+ if coalesce(strpos(pg_get_functiondef(to_regprocedure('private.buklod_r36_settle_engager_event_v1(uuid,text)')),'private.buklod_comment_bp_budget_v1('),0)=0 then missing := array_append(missing,'R37 comment cap settlement'); end if;
+ if coalesce(strpos(pg_get_functiondef(to_regprocedure('public.credit_community_social_points_v2(uuid,text,text,uuid)')),'private.buklod_comment_bp_budget_v1('),0)=0 then missing := array_append(missing,'legacy comment cap settlement'); end if;
+ if not exists(select 1 from pg_trigger where tgrelid=to_regclass('public.comments') and tgname='buklod_comment_authoritative_source_v1' and tgenabled in ('O','A')) then missing := array_append(missing,'authoritative comment source trigger'); end if;
+ if coalesce(strpos(pg_get_functiondef(to_regprocedure('public.reconcile_ministry_service_points_v2(uuid)')),'buklod:service-reconcile:'),0)=0 then missing := array_append(missing,'ministry settlement serialization'); end if;
+ if coalesce(strpos(pg_get_functiondef(to_regprocedure('public.reconcile_weekly_consistency_v2(uuid,date)')),'buklod:weekly-reconcile:'),0)=0 then missing := array_append(missing,'weekly settlement serialization'); end if;
+ if cardinality(missing)>0 then raise exception 'GENESIS_BACKEND_CATALOG_HOLD: %',array_to_string(missing,', '); end if;
+ raise notice 'GENESIS_BACKEND_CATALOG_PASS (partial; other release gates still required)';
+end $gate$;
