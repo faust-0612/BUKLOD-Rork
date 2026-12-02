@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateDraft} from '../supabase/functions/buklod-abaka-auto-v1/validate.mjs';
+const claim={"book":40,"chapter":1,"bookName":"Matthew","verses":[{"verse":1},{"verse":2}],"recent_titles":["Existing title"]};
+const sample={"title":"Ang pangako ng Diyos","question":"Ano ang pangunahing aral ng talatang binasa?","correct":"A","options":["Unang sagot","Ikalawang sagot","Ikatlong sagot","Ikaapat na sagot"],"blocks":[{"kind":"heading","text":"Ang tunay na pangako","verses":[]},{"kind":"body","text":"Isang orihinal na paliwanag na may malinaw na konteksto at aplikasyon sa pananampalataya. Isang orihinal na paliwanag na may malinaw na konteksto at aplikasyon sa pananampalataya. ","verses":[1]},{"kind":"homework","text":"Sumulat ng sariling pagninilay.","verses":[]}]};
+test('verified reference mapping',()=>assert.equal(validateDraft(sample,claim).blocks[1].refs[0].label,'Matthew 1:1'));
+test('duplicate title',()=>assert.throws(()=>validateDraft({...sample,title:'Existing title'},claim)));
+test('duplicate answers',()=>assert.throws(()=>validateDraft({...sample,options:['Unang sagot','Unang sagot','Ikatlong sagot','Ikaapat na sagot']},claim)));
+test('invented scripture reference',()=>assert.throws(()=>validateDraft({...sample,blocks:sample.blocks.map((x,i)=>i===1?{...x,verses:[99]}:x)},claim)));
+test('missing reflection',()=>assert.throws(()=>validateDraft({...sample,blocks:sample.blocks.map(x=>({...x,kind:'body'}))},claim)));
