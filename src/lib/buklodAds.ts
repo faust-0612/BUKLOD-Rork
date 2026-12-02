@@ -223,6 +223,8 @@ export async function maybeShowBuklodInterstitial(
   }
 
   try {
+    // Mark the creative consumed before calling the native bridge.
+    interstitialLoaded = false;
     await interstitial.show();
     await finishBuklodFullScreenAd(true);
     return true;
