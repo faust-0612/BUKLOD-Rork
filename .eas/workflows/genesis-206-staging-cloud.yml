@@ -6,7 +6,7 @@ on:
       - integration/genesis-206-staging-ota-final-20261201
     paths:
       - '.eas/workflows/genesis-206-staging-cloud.yml'
-    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_EXPO_DEC02_05') }}
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_EXPO_NOTEBOOK_WALL_DEC02') }}
 concurrency:
   group: genesis-206-staging-cloud-publish
   cancel_in_progress: false
@@ -71,6 +71,12 @@ jobs:
         run: |
           set -euo pipefail
           timeout 8m npm ci --no-audit --no-fund
+      - name: Verify notebook and light-mode fixes before release
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git merge-base --is-ancestor 94c16ff6a19750ea3a9cf12bd713ecbb27b93bc1 HEAD
+          timeout 90s node --experimental-strip-types --test tests/genesis-notebook-wall-light-20261202.test.mjs tests/my-journey-privacy-navigation.test.mjs tests/genesis-light-appearance-20261201.test.mjs
       - name: Existing source gates, Android export, isolated staging publish and server readback
         run: |
           set -euo pipefail
