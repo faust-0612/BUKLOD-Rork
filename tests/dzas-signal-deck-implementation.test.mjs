@@ -51,9 +51,14 @@ test('Native queues play without a source-loaded wait and confirms playback', ()
   assert.match(player, /setActiveForLockScreen/);
   assert.doesNotMatch(player, /waitUntilLoaded/);
   assert.match(player, /waitUntilPlaying/);
-  assert.match(player, /audio\.play\(\);\s*activateMediaControls\(audio\);\s*await waitUntilPlaying\(audio, generation\)/);
-  assert.match(player, /PLAY_TIMEOUT_MS = 8000/);
-  assert.match(player, /await startAttempt\(audio, true, generation\)/);
+  assert.match(player, /audio\.play\(\);\s*await waitUntilPlaying\(audio, generation\)/);
+  assert.match(player, /PLAY_TIMEOUT_MS = 15000/);
+  assert.match(player, /await startAttempt\(audio, url, generation\)/);
+  assert.match(player, /for \(const url of urls\)/);
+  assert.match(player, /sg-icecast\.eradioportal\.com:8443\/febc_dzas/);
+  assert.match(player, /MAX_RECOVERIES = 2/);
+  assert.match(player, /status\.isBuffering/);
+  assert.match(native, /useSyncExternalStore/);
   assert.match(player, /if \(!isCurrent\(generation\)\) return/);
   assert.match(player, /requestGeneration \+= 1/);
   assert.match(native, /requestRef\.current !== requestId/);
@@ -89,4 +94,10 @@ test('Web stream recovery stays bounded, cancellable, HTTPS-only and independent
   assert.match(source, /Hindi ma-play ang DZAS stream sa mga available na source/);
   assert.doesNotMatch(source, /'http:\/\//);
   assert.doesNotMatch(source, /^import .*?(expo-audio|react-native-google-mobile-ads)/m);
+});
+
+ test('Portrait and station identity occupy separate layout columns', () => {
+  assert.match(deck, /heroIdentity: \{ flex: 1, minWidth: 0/);
+  assert.match(deck, /portraitFrame: \{ width: '40%'/);
+  assert.doesNotMatch(deck, /portraitFrame: \{ position: 'absolute'/);
 });

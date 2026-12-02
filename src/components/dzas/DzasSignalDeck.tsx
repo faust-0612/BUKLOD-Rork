@@ -149,6 +149,7 @@ export default function DzasSignalDeck({
           </Svg>
 
           <View style={styles.heroTop}>
+            <View style={styles.heroIdentity}>
             <View style={styles.brandLogoFrame}>
               <Image source={DZAS_LOGO_IMAGE} style={styles.heroLogo} resizeMode="contain"
                 accessibilityLabel="Official 702 DZAS AM station logo supplied for BUKLOD" />
@@ -168,8 +169,7 @@ export default function DzasSignalDeck({
                   ]} />)}
               </View>
             </View>
-          </View>
-
+            </View>
           <View style={styles.portraitFrame} pointerEvents="none">
             <Image source={DZAS_PORTRAIT_IMAGE} style={styles.heroPortrait} resizeMode="cover"
               accessibilityLabel="Portrait supplied by BUKLOD owner for the DZAS radio design" />
@@ -177,6 +177,7 @@ export default function DzasSignalDeck({
               colors={['rgba(12,63,44,0.22)', 'rgba(12,63,44,0)', 'rgba(12,63,44,0.38)']}
               style={styles.portraitOverlay}
             />
+          </View>
           </View>
 
           <View style={styles.heroBottom}>
@@ -342,10 +343,11 @@ const styles = StyleSheet.create({
   signalBar: { width: 5, borderRadius: 4, backgroundColor: '#216545' },
   hero: { minHeight: 270, borderRadius: 26, overflow: 'hidden', padding: 16, backgroundColor: '#0C3F2C', elevation: 4, shadowOpacity: 0.16, shadowRadius: 10 },
   heroCurve: { position: 'absolute', bottom: 0, left: 0, right: 0, width: '100%', height: 100 },
-  heroTop: { flexDirection: 'row', alignItems: 'flex-start', zIndex: 2 },
-  brandLogoFrame: { width: '43%', height: 156, justifyContent: 'center', alignItems: 'center' },
+  heroTop: { flexDirection: 'row', alignItems: 'stretch', gap: 12, zIndex: 2 },
+  heroIdentity: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 6 },
+  brandLogoFrame: { width: '100%', maxWidth: 136, height: 94, justifyContent: 'center', alignItems: 'center' },
   heroLogo: { width: '100%', height: '100%', borderRadius: 8 },
-  heroFrequencyBlock: { marginLeft: 9, zIndex: 2, justifyContent: 'center', alignItems: 'flex-start', flex: 1 },
+  heroFrequencyBlock: { justifyContent: 'center', alignItems: 'flex-start', width: '100%' },
   onAirBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FBF2E1', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 30, maxWidth: '100%' },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#CF313B', marginRight: 6 },
   inactiveDot: { backgroundColor: '#8D9C91' },
@@ -354,11 +356,11 @@ const styles = StyleSheet.create({
   am: { color: '#EFC77C', fontSize: 22 },
   waveRow: { height: 40, marginTop: 4, flexDirection: 'row', gap: 4, alignItems: 'center' },
   wave: { width: 4, borderRadius: 5, backgroundColor: GOLD },
-  portraitFrame: { position: 'absolute', right: 0, top: 30, height: 200, width: '49%', borderTopLeftRadius: 90, borderBottomLeftRadius: 110, overflow: 'hidden', opacity: 0.92 },
+  portraitFrame: { width: '40%', maxWidth: 240, alignSelf: 'stretch', borderRadius: 22, overflow: 'hidden', opacity: 0.92 },
   heroPortrait: { width: '100%', height: '100%', backgroundColor: '#B7D3BB' },
   portraitOverlay: { ...StyleSheet.absoluteFillObject },
-  heroBottom: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-start', marginTop: 40, zIndex: 3 },
-  listenButton: { minHeight: 54, paddingHorizontal: 9, paddingRight: 14, gap: 10, borderRadius: 30, flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5D483', borderWidth: 2, borderColor: '#F8E0A9', width: '77%', elevation: 2 },
+  heroBottom: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-start', marginTop: 16, zIndex: 3 },
+  listenButton: { minHeight: 54, paddingHorizontal: 9, paddingRight: 14, gap: 10, borderRadius: 30, flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5D483', borderWidth: 2, borderColor: '#F8E0A9', width: '100%', elevation: 2 },
   listenIcon: { height: 42, width: 42, borderRadius: 25, backgroundColor: '#FFF6D9', alignItems: 'center', justifyContent: 'center' },
   listenLabel: { flex: 1, fontSize: 17, color: '#153E2C', fontWeight: '900' },
   disabled: { opacity: 0.65 },
@@ -372,11 +374,11 @@ const styles = StyleSheet.create({
   quickLabel: { fontSize: 12, fontWeight: '800', color: '#203A2C' },
   quickDivider: { height: 31, width: 1, backgroundColor: '#E0DBD1' },
   partnerBanner: { marginTop: 16, minHeight: 118, borderRadius: 20, padding: 16, overflow: 'hidden', justifyContent: 'center' },
-  partnerCopy: { paddingRight: 8 },
+  partnerCopy: { paddingRight: 0 },
   partnerEyebrow: { color: '#FFF9DB', fontWeight: '900', fontSize: 9, letterSpacing: 1 },
   partnerTitle: { color: '#FFFFFF', fontWeight: '900', fontSize: 19, marginTop: 3 },
-  partnerCaption: { color: '#F0F5E8', fontWeight: '600', fontSize: 11, lineHeight: 16, marginTop: 5, maxWidth: '77%' },
-  partnerLink: { position: 'absolute', bottom: 10, right: 10, borderRadius: 21, minHeight: 36, paddingHorizontal: 12, backgroundColor: '#FFF4D4', flexDirection: 'row', alignItems: 'center', gap: 5 },
+  partnerCaption: { color: '#F0F5E8', fontWeight: '600', fontSize: 11, lineHeight: 16, marginTop: 5, maxWidth: '100%' },
+  partnerLink: { alignSelf: 'flex-end', marginTop: 9, borderRadius: 21, minHeight: 36, paddingHorizontal: 12, backgroundColor: '#FFF4D4', flexDirection: 'row', alignItems: 'center', gap: 5 },
   partnerLinkText: { color: '#164431', fontWeight: '900', fontSize: 11 },
   adSlot: { marginTop: 15, minHeight: 289, width: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: '#E4E5DB' },
   sectionHeader: { marginTop: 23, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 7 },
