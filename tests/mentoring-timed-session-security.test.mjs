@@ -41,3 +41,15 @@ test('authenticated role-specific session context and mobile/web controls',()=>{
  assert.match(ui,/n!==seq.current/);
  assert.match(ui,/No reward confirmed/);
 });
+
+test('private evidence requires consent, ownership, ended session and existing private object',()=>{
+ assert.match(sql,/p_consent is distinct from true/);
+ assert.match(sql,/bucket_id='buklod-mentoring-evidence'/);
+ assert.match(sql,/s\.evidence_path is null/);
+ assert.match(sql,/storage\.objects o where o\.bucket_id='buklod-mentoring-evidence'/);
+ assert.match(sql,/state','pending_validation'/);
+ const ui=readFileSync(new URL('../src/components/BuklodTimedMentoringCard.tsx',import.meta.url),'utf8');
+ assert.match(ui,/buklod_attach_timed_mentoring_evidence_v1/);
+ assert.match(ui,/guardian consent for minors/);
+ assert.match(ui,/No reward confirmed/);
+});
