@@ -1,0 +1,57 @@
+name: Genesis government feed backend QA
+on:
+  push:
+    branches:
+      - integration/genesis-206-staging-ota-final-20261201
+    paths:
+      - '.eas/workflows/genesis-government-feed-qa.yml'
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS_GOV_FEED_QA_DEC02') }}
+concurrency:
+  group: genesis-government-feed-qa
+  cancel_in_progress: false
+jobs:
+  feed_qa:
+    name: Government feed source and network verification
+    environment: preview
+    runs_on: linux-medium
+    image: sdk-57
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.ref_name == 'integration/genesis-206-staging-ota-final-20261201' }}
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: eas/checkout
+      - name: Test exact reviewed backend source without any cloud database changes
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$EAS_BUILD_PROJECT_ID" = '23dad7d0-389a-406e-8dec-08965dab85d8'
+          node --version
+          git diff --exit-code 94c16ff6a19750ea3a9cf12bd713ecbb27b93bc1 HEAD -- supabase/functions/buklod-government-updates tests/genesis-government-updates-20261202.test.mjs
+          timeout 90s node --test tests/genesis-government-updates-20261202.test.mjs
+      - name: Exercise actual edge handler with public upstream feeds
+        run: |
+          set -euo pipefail
+          timeout 100s node --experimental-strip-types --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          let handler;
+          globalThis.Deno = {env:{get:()=>undefined},serve:fn=>{handler=fn}};
+          await import('./supabase/functions/buklod-government-updates/index.ts');
+          assert.equal(typeof handler,'function');
+          const endpoint='https://example.invalid/functions/v1/buklod-government-updates';
+          const options=await handler(new Request(endpoint,{method:'OPTIONS'}));
+          assert.equal(options.status,200);
+          assert.equal(options.headers.get('Access-Control-Allow-Origin'),'*');
+          assert.equal((await handler(new Request(endpoint))).status,405);
+          const response=await handler(new Request(endpoint,{method:'POST',body:'{}'}));
+          const feed=await response.json();
+          assert.equal(response.status,200,JSON.stringify({status:response.status,error:feed.error}));
+          assert.equal(feed.ok,true);
+          assert.equal(feed.sources.length,19);
+          assert.ok(feed.items.length>0,'No actual headlines returned by upstream sources');
+          assert.ok(feed.items.every(x=>x.mode==='headline' && x.body===null));
+          assert.ok(feed.items.every(x=>typeof x.title==='string' && x.title.length && Number.isFinite(Date.parse(x.publishedAt))));
+          assert.ok(feed.items.every(x=>new URL(x.url).protocol==='https:'));
+          console.log(JSON.stringify({marker:'GOVERNMENT_FEED_UPSTREAM_QA_PASS',count:feed.items.length,health:feed.sourceHealth},null,2));
+          const cached=await handler(new Request(endpoint,{method:'POST',body:'{}'}));
+          assert.equal((await cached.json()).generatedAt,feed.generatedAt);
+          NODE
