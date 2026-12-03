@@ -10,7 +10,7 @@ const eas = JSON.parse(read('eas.json'));
 test('Independent identifiers, dedicated EAS project and runtime', () => {
   assert.match(app, /org\.mzbministry\.buklod\.connect/);
   assert.doesNotMatch(app, /org\.mzbministry\.buklod\.connect\.staging/);
-  assert.match(app, /isConnect \? 'connect-1\.0\.1'/);
+  assert.match(app, /isConnect \? \(optimizedConnect \? 'connect-1\.0\.2' : 'connect-1\.0\.1'\)/);
   assert.match(app, /CONNECT_EAS_PROJECT_ID/);
   assert.match(app, /CONNECT_GOOGLE_SERVICES_FILE/);
   assert.match(app, /verified independent project/);
@@ -37,7 +37,7 @@ test('Standalone shell reuses original Connect/Stream/PTT rather than copying th
   const home = read('src/components/BuklodConnectStandaloneHome.tsx');
   const shell = read('src/components/BuklodConnectStandaloneRoot.tsx');
   assert.match(root, /isBuklodConnectStandalone \? <BuklodConnectStandaloneRoot \/> : <RootLayout \/>/);
-  assert.match(home, /import ConnectScreen from '@\/app\/\(tabs\)\/messages'/);
+  assert.match(home, /import ConnectScreen(?:, \{[^}]+\})? from '@\/app\/\(tabs\)\/messages'/);
   assert.match(home, /\/personal-home\/ptt/);
   assert.match(shell, /StreamVideoProvider/);
   assert.match(shell, /NotificationProvider/);

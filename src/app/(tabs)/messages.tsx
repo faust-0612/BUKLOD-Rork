@@ -1,4 +1,5 @@
 import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
+import { readConnectSafety } from '@/lib/connectSafety';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { buklodVisual } from '@/lib/buklodVisual';
@@ -1150,6 +1151,7 @@ function ConnectScreenInner({
     setCallingUserId(userId);
 
     try {
+      if (!(await readConnectSafety(userId)).contact_allowed) { Alert.alert('Call unavailable','Direct contact is unavailable.'); return; }
       const callClient = await ensureBuklodStreamVideoClient();
 
       if (

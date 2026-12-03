@@ -23,7 +23,25 @@ type DeviceTokenRow = {
   expo_push_token: string | null
   platform: string | null
   emergency_alert_mode_version: number | null
+  expo_project_id?: string | null
 }
+
+const CONNECT_EXPO_PROJECT = 'fbc71093-6abb-43e6-9493-14b2c8117df8'
+const CONNECT_TRANSPORT_KINDS = new Set(["direct_message","connect_message","scope_message","community_message","cluster_message","ptt_message","ptt_priority","ptt_sos","missed_call","call_missed","direct_call_missed","scope_call_missed","incoming_call","direct_call","scope_call","connect_call","cluster_join_request","cluster_invite","cluster_join_result","cluster_home","ptt_incoming","ptt_duty","community_emergency"])
+function shouldDeliverProject(kind: string, project: string | null | undefined): boolean {
+  return project !== CONNECT_EXPO_PROJECT || CONNECT_TRANSPORT_KINDS.has(kind.trim().toLowerCase())
+}
+function groupMessageIndexes(projectIds: (string | null | undefined)[], tokenIndexes: number[]): number[][] {
+  const groups = new Map<string, number[]>()
+  tokenIndexes.forEach((tokenIndex, index) => {
+    const key = projectIds[tokenIndex] || 'legacy-token:' + tokenIndex
+    const group = groups.get(key) || []
+    group.push(index)
+    groups.set(key, group)
+  })
+  return [...groups.values()]
+}
+
 
 function asObject(value: unknown): Record<string, unknown> {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -130,7 +148,7 @@ export default {
 
       const tokenQuery = await ctx.supabaseAdmin
         .from('device_tokens')
-        .select('expo_push_token,platform,emergency_alert_mode_version')
+        .select('expo_push_token,platform,emergency_alert_mode_version,expo_project_id')
         .eq('user_id', notification.user_id)
 
       let rawTokens: DeviceTokenRow[] = []
@@ -143,7 +161,7 @@ export default {
       ) {
         const legacy = await ctx.supabaseAdmin
           .from('device_tokens')
-          .select('expo_push_token,platform')
+          .select('expo_push_token,platform,expo_project_id')
           .eq('user_id', notification.user_id)
 
         if (legacy.error) {
@@ -154,6 +172,7 @@ export default {
           expo_push_token: row.expo_push_token,
           platform: row.platform,
           emergency_alert_mode_version: 1,
+          expo_project_id: row.expo_project_id ?? null,
         }))
       } else {
         if (tokenQuery.error) {
@@ -172,7 +191,12 @@ export default {
           byToken.set(token, { ...row, expo_push_token: token })
         }
       }
-      const tokenRows = [...byToken.values()]
+      const tokenRows = [...byToken.values()].filter(row => shouldDeliverProject(notification.kind, row.expo_project_id))
+
+      if (byToken.size > 0 && tokenRows.length === 0) {
+        await ctx.supabaseAdmin.from('notifications').update({ push_sent_at: new Date().toISOString(), push_last_error: null }).eq('id', notification.id).is('push_sent_at', null)
+        return Response.json({ok:true, skipped:true, reason:'NO_ELIGIBLE_APP_TARGET', notification_id:notification.id})
+      }
 
       if (!tokenRows.length) {
         await ctx.supabaseAdmin
@@ -324,30 +348,29 @@ export default {
       const expoAccessToken = Deno.env.get('EXPO_ACCESS_TOKEN')
       if (expoAccessToken) headers.Authorization = `Bearer ${expoAccessToken}`
 
-      let response: Response
-      try {
-        response = await fetch('https://exp.host/--/api/v2/push/send', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(messages),
-        })
-      } catch (error) {
-        const message = errorText(error)
-        await ctx.supabaseAdmin
-          .from('notifications')
-          .update({ push_last_error: message.slice(0, 1000) })
-          .eq('id', notification.id)
-        return Response.json({ ok: false, error: message }, { status: 502 })
+      // Expo rejects mixed experience/project IDs in one request. Legacy
+      // unclassified tokens are isolated per token until their next registration.
+      const groups = groupMessageIndexes(tokenRows.map(row=>row.expo_project_id), messageTokenIndex)
+      const tickets: any[] = Array.from({length:messages.length},()=>({status:'error',message:'No Expo ticket'}))
+      const batchResults = []
+      for (const indexes of groups) {
+        for (let offset=0; offset<indexes.length; offset+=100) {
+          const batch=indexes.slice(offset,offset+100)
+          try {
+            const response=await fetch('https://exp.host/--/api/v2/push/send', {
+              method:'POST', headers, body:JSON.stringify(batch.map(index=>messages[index])),
+              signal:AbortSignal.timeout(15000),
+            })
+            const payload=await response.json().catch(()=>null)
+            const rows=Array.isArray(payload?.data)?payload.data:[]
+            batchResults.push({http:response.status, count:batch.length, tickets:rows.length})
+            if(response.ok) batch.forEach((index,j)=>{if(rows[j])tickets[index]=rows[j]})
+          } catch(error) {
+            batchResults.push({error:errorText(error).slice(0,200),count:batch.length})
+          }
+        }
       }
-
-      let result: any = null
-      try {
-        result = await response.json()
-      } catch {
-        result = { raw: await response.text().catch(() => '') }
-      }
-
-      const tickets = Array.isArray(result?.data) ? result.data : []
+      const result = { data:tickets, batches:batchResults }
       const successfulIndexes: number[] = []
       const invalidTokens: string[] = []
 
@@ -370,12 +393,12 @@ export default {
           .in('expo_push_token', invalidTokens)
       }
 
-      const requestSucceeded = response.ok && (successfulIndexes.length > 0 || (tickets.length === 0 && tokenRows.length > 0))
+      const requestSucceeded = successfulIndexes.length > 0
 
       if (requestSucceeded) {
         await ctx.supabaseAdmin
           .from('notifications')
-          .update({ push_sent_at: new Date().toISOString(), push_last_error: null })
+          .update({ push_sent_at: new Date().toISOString(), push_last_error: successfulIndexes.length === messages.length ? null : 'PARTIAL_EXPO_DELIVERY' })
           .eq('id', notification.id)
           .is('push_sent_at', null)
       } else {

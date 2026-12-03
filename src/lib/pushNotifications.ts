@@ -62,14 +62,19 @@ export async function registerPushToken(userId: string) {
  * Claim it through a narrow authenticated SECURITY DEFINER RPC instead of
  * trying to update another user's RLS-protected row directly.
  */
-const { error } = await supabase.rpc(
-    'claim_device_token',
+let { error } = await (supabase as any).rpc(
+    'claim_device_token_for_project_v1',
     {
       p_expo_push_token: token,
       p_platform: Platform.OS,
+      p_project_id: projectId,
     }
   );
 
+  if (error && (error.code === 'PGRST202' || error.code === '42883')) {
+    const legacy = await supabase.rpc('claim_device_token', { p_expo_push_token: token, p_platform: Platform.OS });
+    error = legacy.error;
+  }
   if (error) {
     console.warn('BUKLOD: Could not save Expo push token:', error.message);
     return null;
