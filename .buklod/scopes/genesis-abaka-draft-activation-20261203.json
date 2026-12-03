@@ -1,0 +1,18 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare the ABAKA draft worker cutover independently of scheduling and publication.",
+  "baseRef": "1adfef50465503e45dbd2d6b869d70a46643dc51",
+  "productionBaselineEvidence": "A read-only MAIN catalog check confirmed the disabled worker flag, no ABAKA cron job, and the three installed service-only draft function definitions.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-abaka-draft-activation-20261203.json",
+    "scripts/db-reconcile/abaka_draft_worker_activation_candidate.sql",
+    "tests/fixtures/abaka_draft_activation_pg.sh"
+  ],
+  "acceptanceChecks": [
+    "Reject changed definitions, incorrect role grants or an incomplete KJV chapter corpus.",
+    "Enable only the existing draft flag.",
+    "Save one unpublished draft using the service worker and reject a second daily claim in isolated PostgreSQL."
+  ],
+  "regressionTests": ["tests/fixtures/abaka_draft_activation_pg.sh", "tests/abaka-endless-draft.test.mjs"],
+  "lockedFeatureChanges": []
+}
