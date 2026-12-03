@@ -1,4 +1,5 @@
-import {canUserSelectTheme,GENESIS_GLOBAL_ROLES} from '@/features/season2/genesis/seasonThemeAuthority';
+import {canUserSelectTheme} from '@/features/season2/genesis/seasonThemeAuthority';
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 import {GenesisCosmosBackground} from '@/features/season2/genesis/GenesisVisuals';
 import BuklodCommunitySponsoredAd from '@/components/BuklodCommunitySponsoredAd';
 import * as ReactDashboardTheme from 'react';
@@ -125,6 +126,7 @@ const SECTIONS: Array<{
 
 export default function
 ScopeWorkspaceScreen() {
+  const {theme: activeTheme} = useBuklodTheme();
   const {
     isAdmin: canCustomizeDashboard,
   } = useBuklodAccess();
@@ -414,11 +416,11 @@ if (
     );
   }
 const displayDashboardTheme: DashboardTheme = canUserSelectTheme() ? dashboardTheme : {
-  backgroundColor: GENESIS_GLOBAL_ROLES.canvas,
+  backgroundColor: activeTheme.canvas,
   backgroundImage: null,
-  cardColor: GENESIS_GLOBAL_ROLES.cardSurface,
-  accentColor: GENESIS_GLOBAL_ROLES.accent,
-  textColor: GENESIS_GLOBAL_ROLES.textPrimary,
+  cardColor: activeTheme.cardSurface,
+  accentColor: activeTheme.accent,
+  textColor: activeTheme.textPrimary,
 };
 return (
     <View
@@ -531,8 +533,8 @@ return (
       {section === 'home' && workspaceScope ? (
         <View style={{ flex: 1, minHeight: 0 }}>
         {['ORGANIZATION','CLUSTER'].includes(workspaceScope.scope_type) ? (
-          <Pressable accessibilityRole="button" style={{padding:10}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id}})}>
-            <Text style={{fontWeight:'700',color:colors.greenDark}}>Utos sa BUKLOD · Action Tracker</Text>
+          <Pressable accessibilityRole="button" style={{padding:10,backgroundColor:activeTheme.cardSurface,borderColor:activeTheme.border,borderWidth:1,borderRadius:12,marginHorizontal:10,marginVertical:4}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id}})}>
+            <Text style={{fontWeight:'700',color:activeTheme.textPrimary}}>Utos sa BUKLOD · Action Tracker</Text>
           </Pressable>
         ):null}
         <ScopeHome
