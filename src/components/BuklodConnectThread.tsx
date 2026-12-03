@@ -3833,6 +3833,7 @@ const [
       );
 
   const managedCompactScope =
+    (mode === 'scope' && Boolean(onWorkspaceSection)) ||
     organizationScope ||
     clusterScope;
 

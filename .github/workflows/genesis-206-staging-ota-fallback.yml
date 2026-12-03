@@ -71,7 +71,8 @@ jobs:
       - name: Cluster Home and recent staging source checks
         run: |
           set -euo pipefail
-          node --experimental-strip-types --test tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/my-journey-privacy-navigation.test.mjs tests/genesis-light-appearance-20261201.test.mjs
+          node --experimental-strip-types --test tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/my-journey-privacy-navigation.test.mjs tests/genesis-light-appearance-20261201.test.mjs tests/scoped-connect-toolbar-20261203.test.mjs
+          npx --no-install tsc --noEmit
       - name: Run existing cumulative gates, export, stage-only publish and exact server receipt
         shell: bash
         run: |
