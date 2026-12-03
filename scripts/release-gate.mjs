@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const failures = [];
 const warnings = [];
@@ -131,6 +133,13 @@ if (!profileCharacterCard.includes('BuklodActiveCharacterArt')) {
 if (!characterNavigator.includes('BuklodActiveCharacterArt') ||
     characterNavigator.includes('BuklodCharacterFaceAvatar')) {
   failures.push('Points Character navigator is not locked to the canonical V2 active Character.');
+}
+
+// Shared scope reliability applies to every season, not just Genesis.
+const scopeReliabilityTest = fileURLToPath(fileUrl('tests/genesis-shared-scope-read-budget-20261203.test.mjs'));
+const scopeReliability = spawnSync(process.execPath, ['--test', scopeReliabilityTest], { stdio: 'inherit' });
+if (scopeReliability.status !== 0 || scopeReliability.error) {
+  failures.push('Shared scoped Community / Connect read reliability gate failed.');
 }
 
 if (!process.env.EAS_PROJECT_ID && !process.env.EXPO_PUBLIC_EAS_PROJECT_ID) {
