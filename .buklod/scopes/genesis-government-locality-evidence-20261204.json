@@ -9,7 +9,8 @@
   "riskAreas": [
     "app-runtime",
     "backend-security",
-    "production-release"
+    "production-release",
+    "release-identity"
   ],
   "allowedPaths": [
     "supabase/functions/buklod-government-updates/core.mjs",
@@ -18,11 +19,13 @@
     "supabase/functions/buklod-government-updates/index.ts",
     "src/components/home/BuklodLocalUpdates.tsx",
     ".buklod/scopes/genesis-government-locality-evidence-20261204.json",
-    "tests/genesis-government-feed-security-release.test.mjs"
+    "tests/genesis-government-feed-security-release.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql"
   ],
   "regressionTests": [
     "tests/genesis-government-updates-20261202.test.mjs",
-    "tests/genesis-government-feed-security-release.test.mjs"
+    "tests/genesis-government-feed-security-release.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql"
   ],
   "lockedFeatureChanges": [
     {
@@ -43,7 +46,8 @@
         "Cross-host direct articles are still rejected and unapproved body text never enters headline snapshots."
       ],
       "tests": [
-        "tests/genesis-government-feed-security-release.test.mjs"
+        "tests/genesis-government-feed-security-release.test.mjs",
+        "supabase/tests/genesis_government_locality_snapshot_security.sql"
       ]
     },
     {
@@ -64,7 +68,8 @@
     "Test multiple provinces and two towns with the same name, location-free national browsing, direct-source verification and user selection. Verify real source availability and controlled app parity before release."
   ],
   "alternativeApproaches": [
-    "Do not hardcode one community or treat third-party links as direct evidence."
+    "Do not hardcode one community or treat third-party links as direct evidence.",
+    "Avoid passing user-specified locality into external search; filter the bounded snapshot locally."
   ],
   "publicationStatus": "DEV_ONLY_NO_OTA",
   "releaseIntent": {
