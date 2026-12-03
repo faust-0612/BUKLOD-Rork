@@ -28,7 +28,11 @@ jobs:
           sudo apt-get install -y postgresql postgresql-client
       - name: Action Tracker complete behavioral suite
         run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh tracker
+      - name: ABAKA full behavioral suite
+        if: success() || failure()
+        run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh abaka
       - name: Mentoring assessment, lifecycle and finance
+        if: success() || failure()
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
@@ -68,7 +72,7 @@ jobs:
           npm run genesis:theme:gate
           npm run release:gate
           npx --no-install tsc --noEmit
-          node --experimental-strip-types --test tests/attendance-theme-safe-area-20261203.test.mjs tests/cluster-bulletin-read-recovery-20261203.test.mjs tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs tests/quiz-central-entry-retired-backend.test.cjs tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/mentoring-*.test.mjs tests/buklod-academy-*.test.mjs tests/saliksik-*.test.mjs
+          node --experimental-strip-types --test tests/attendance-theme-safe-area-20261203.test.mjs tests/cluster-bulletin-read-recovery-20261203.test.mjs tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs tests/quiz-central-entry-retired-backend.test.cjs tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-connect-shared-reconciliation-20261203.test.mjs tests/scoped-connect-toolbar-20261203.test.mjs tests/mentoring-*.test.mjs tests/buklod-academy-*.test.mjs tests/saliksik-*.test.mjs
       - name: Production Expo environment and exact Android export
         run: |
           set -euo pipefail
@@ -85,3 +89,5 @@ jobs:
           if-no-files-found: error
 
 # Retest after reconciling exact mentoring QA contracts and guarded fixture.
+
+# Re-run exact cumulative MAIN RC after restored GitHub Actions access; no production publish.
