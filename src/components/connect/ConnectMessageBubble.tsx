@@ -35,7 +35,6 @@ import {
   ConnectReactionPicker,
   type ConnectReactionOption,
 } from '@/components/connect/ConnectReactionPicker';
-import { HIBLA } from '@/lib/connectHibla';
 import { router } from 'expo-router';
 import { parseClusterInviteLink } from '@/lib/buklodClusterInviteUrl';
 import { splitConnectMessageLinks } from '@/lib/connectMessageLinks';
@@ -167,11 +166,11 @@ function createStyles(theme: ConnectThemeRoles) {
       overflow: 'visible',
     },
     bubbleOwn: {
-      backgroundColor: HIBLA.pine,
+      backgroundColor: theme.bubbleSent,
       borderBottomRightRadius: 9,
     },
     bubbleOther: {
-      backgroundColor: HIBLA.cream,
+      backgroundColor: theme.bubbleReceived,
       borderBottomLeftRadius: 9,
       borderWidth: 0,
     },
@@ -211,18 +210,18 @@ function createStyles(theme: ConnectThemeRoles) {
     },
     body: {
       ...connectTypography.bubbleBody,
-      color: HIBLA.ink,
+      color: theme.textPrimary,
     },
     bodyOwn: {
-      color: '#FFFFFF',
+      color: theme.textOnSentBubble,
     },
     bodyLink: {
-      color: '#08765F',
+      color: theme.textSecondary,
       textDecorationLine: 'underline',
       fontWeight: '700',
     },
     bodyLinkOwn: {
-      color: '#D7FCE5',
+      color: theme.textOnSentBubble,
     },
     timeRow: {
       marginTop: 2,
@@ -232,13 +231,13 @@ function createStyles(theme: ConnectThemeRoles) {
     },
     time: {
       ...connectTypography.bubbleMeta,
-      color: HIBLA.muted,
+      color: theme.textMuted,
     },
     timeOwn: {
-      color: 'rgba(255,255,255,0.78)',
+      color: theme.textOnSentBubble,
     },
     delivery: {
-      color: 'rgba(255,255,255,0.76)',
+      color: theme.textOnSentBubble,
       fontSize: 11,
       lineHeight: 14,
       fontWeight: '800',
@@ -405,7 +404,7 @@ function createStyles(theme: ConnectThemeRoles) {
       fontSize: 12,
     },
     fileSizeOwn: {
-      color: 'rgba(255,255,255,0.72)',
+      color: theme.textOnSentBubble,
     },
     avatarSticker: {
       minWidth: 112,

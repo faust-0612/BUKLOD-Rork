@@ -1,3 +1,4 @@
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import {canUserSelectTheme,GENESIS_GLOBAL_ROLES} from '@/features/season2/genesis/seasonThemeAuthority';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
@@ -156,6 +157,9 @@ export function ConnectThemeProvider({
 
   const resolved = useMemo(
     () => {
+      if (isBuklodConnectStandalone) {
+        return resolveMessagesTheme(messagesPreference === 'followGlobal' || seasonLocked ? 'appleGreen' : messagesPreference, 'appleGreen', colorScheme);
+      }
       const base = resolveMessagesTheme(seasonLocked ? 'followGlobal' : messagesPreference, globalPreference, colorScheme);
       if (!seasonLocked) return base;
       // A seasonal social palette with no old green/white Messages override.
@@ -228,7 +232,7 @@ export function useConnectTheme() {
   if (!ctx) {
     const fallback = resolveMessagesTheme(
       DEFAULT_MESSAGES_THEME_PREFERENCE,
-      globalPreference,
+      isBuklodConnectStandalone ? 'appleGreen' : globalPreference,
       colorScheme
     );
 

@@ -226,6 +226,14 @@ export function buildMessagesThemeRoles(
   return {
     ...globalRoles,
     ...messagesSpecific,
+    ...(paletteId === 'appleGreen' ? {
+      headerSurface: '#90D43A',
+      bubbleSent: '#C9EE9B',
+      bubbleReceived: '#FFFFFF',
+      textOnSentBubble: '#1E3814',
+      sentIndicator: '#437E0B',
+      composerSurface: '#F3F9E9',
+    } : {}),
   };
 }
 
