@@ -24,6 +24,7 @@
     "scripts/db-reconcile/saliksik_r4_release_preflight.sql",
     "scripts/genesis-206-ci-export.cjs",
     "scripts/government-feed-release-gate.mjs",
+    "scripts/test-bottom-nav-concurrency.cjs",
     "scripts/test-pending-client-reconciliation-20261027.cjs",
     "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
     "tests/genesis-206-consolidated-export.test.cjs",
