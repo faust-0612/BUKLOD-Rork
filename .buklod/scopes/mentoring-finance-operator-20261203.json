@@ -1,0 +1,65 @@
+{
+  "contractVersion": 2,
+  "objective": "Allow audited single-award Mentoring corrections and private review without touching valid BP or finalized payouts",
+  "baseRef": "fa04b0b258a77f1e43ddc94acaecd04bd58491ff",
+  "productionBaselineEvidence": "Private Mentoring case management exists in production; no candidate reversal, finance queue, or operator activation was applied. No live production readiness is claimed.",
+  "chosenApproach": "Require a confirmed upheld case and exact source receipts; provide System Admin single-award confirmation behind a disabled cutover, with sticky finance review for protected periods or spent BP.",
+  "selectionRationale": "A bounded audited operation reuses canonical finance writes and avoids automatic debits against valid rewards; ambiguous cases remain in finance review.",
+  "alternativeApproaches": [
+    "Reverse all flagged awards automatically (rejected: insufficient evidence and possible valid balance impact).",
+    "Keep all corrections entirely manual (safe fallback, but no guarded correction for eligible accounts)."
+  ],
+  "preserveBehaviors": [
+    "No automatic balance change, closed payout rewrite, or production feature activation.",
+    "Existing member intake and appeal paths and the independent reward verification stay in place."
+  ],
+  "acceptanceChecks": [
+    "Release candidate remains disabled, no new public data or standalone app changes.",
+    "Disposable PostgreSQL fixtures cover handling pending BP, spent BP, immutable closed periods, duplicate submissions, concurrent claims, and concurrent settlement.",
+    "The UI and RPC both require explicit confirmation for a single linked award."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "ads-finance-points",
+    "financial-integrity"
+  ],
+  "regressionTests": [
+    "tests/mentoring-finance-operator-contract.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/mentoring-finance-operator-20261203.json",
+    "scripts/db-reconcile/mentoring-finance-fixtures.mjs",
+    "scripts/db-reconcile/mentoring_reward_finance_operator_candidate.sql",
+    "scripts/db-reconcile/mentoring_reward_finance_queue_candidate.sql",
+    "scripts/db-reconcile/mentoring_reward_reversal_claimed_candidate.sql",
+    "scripts/db-reconcile/mentoring_reward_reversal_evidence_candidate.sql",
+    "scripts/db-reconcile/run-mentoring-finance-concurrency-qa.mjs",
+    "scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs",
+    "src/components/BuklodMentoringIntegrityCards.tsx",
+    "tests/fixtures/mentoring-reward-finance-operator-pglite-assertions.sql",
+    "tests/fixtures/mentoring-reward-finance-queue-pglite-assertions.sql",
+    "tests/fixtures/mentoring-reward-reversal-claimed-pglite-assertions.sql",
+    "tests/fixtures/mentoring-reward-reversal-evidence-pglite-assertions.sql",
+    "tests/mentoring-finance-operator-contract.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Expose scoped System Admin finance review and an explicit correction for one case-linked award.",
+      "preservedBehaviors": [
+        "No automatic balance change, closed payout rewrite, or production feature activation.",
+        "Existing member intake and appeal paths and the independent reward verification stay in place."
+      ],
+      "tests": [
+        "tests/mentoring-finance-operator-contract.test.mjs"
+      ]
+    }
+  ],
+  "releaseIntent": {
+    "target": "genesis-206-consolidated-ota",
+    "dbMigrationRequired": true,
+    "nativeRuntimeChanged": false,
+    "prodPublishAuthorized": false,
+    "status": "DEV_HOLD"
+  }
+}
