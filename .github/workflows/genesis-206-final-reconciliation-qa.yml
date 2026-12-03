@@ -95,6 +95,51 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+  production-inventory:
+    name: Read-only authenticated production channel and runtime inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      BUKLOD_APP_TARGET: main
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read production channel and recent update IDs without write access
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -n "$EXPO_TOKEN"
+          npx eas-cli@latest whoami --non-interactive
+          npx eas-cli@latest channel:view production --json --non-interactive > "${RUNNER_TEMP}/genesis-production-channel.json"
+          node - "${RUNNER_TEMP}/genesis-production-channel.json" <<'NODE'
+          const fs=require('node:fs');
+          const file=process.argv[2];
+          const raw=JSON.parse(fs.readFileSync(file,'utf8'));
+          const c=raw.currentPage??raw;
+          if(c.isPaused)throw Error('Production channel is paused');
+          const mapping=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
+          if(mapping?.data?.length!==1)throw Error('Production channel does not map to exactly one branch');
+          const b=c.updateBranches?.find(x=>x.id===mapping.data[0].branchId);
+          if(!b||!/^[a-zA-Z0-9][a-zA-Z0-9_.\\/-]{0,127}$/.test(b.name)||/preview|staging/i.test(b.name))throw Error('Unexpected production branch mapping');
+          fs.writeFileSync(file+'.branch', b.name+'\n');
+          console.log('PRODUCTION_CHANNEL_BRANCH', b.name);
+          NODE
+          npx eas-cli@latest update:list --branch "$(cat "${RUNNER_TEMP}/genesis-production-channel.json.branch")" --limit 12 --json --non-interactive > "${RUNNER_TEMP}/genesis-production-updates.json"
+          node - "${RUNNER_TEMP}/genesis-production-updates.json" <<'NODE'
+          const raw=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+          const items=Array.isArray(raw)?raw:raw.currentPage??raw.updates;
+          if(!Array.isArray(items))throw Error('Unrecognized EAS update-list response');
+          console.log(JSON.stringify(items.map(({id,group,runtimeVersion,platform,createdAt})=>({id,group,runtimeVersion,platform,createdAt}))));
+          NODE
+
 # Retest after reconciling exact mentoring QA contracts and guarded fixture.
 
 # Re-run exact cumulative MAIN RC after restored GitHub Actions access; no production publish.
