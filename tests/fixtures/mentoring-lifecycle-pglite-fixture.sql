@@ -18,7 +18,7 @@ create table public.member_lesson_attempts(id uuid primary key default gen_rando
 create table public.mentoring_release_submissions(id uuid primary key default gen_random_uuid(),user_id uuid,release_id uuid,question_answers jsonb,reflection_text text,response_text text,submitted_at timestamptz,status text,unique(release_id,user_id));
 -- Minimal, explicit dependency doubles, NOT production implementations.
 create table private.fixture_members(user_id uuid,scope_id uuid,exempt bool,primary key(user_id,scope_id));
-create function public.buklod_user_is_active_scope_member(s uuid,u uuid) returns boolean language sql stable security definer set search_path='' as $select exists(select 1 from private.fixture_members m where m.user_id=u and m.scope_id=s)$;
+create function public.buklod_user_is_active_scope_member(s uuid,u uuid) returns boolean language sql stable security definer set search_path='' as $membership$select exists(select 1 from private.fixture_members m where m.user_id=u and m.scope_id=s)$membership$;
 create function public.buklod_get_formation_entry_scope_v1(k text) returns uuid language sql stable as $$select nullif(current_setting('fixture.scope',true),'')::uuid$$;
 create function public.buklod_formation_evaluate_stage_access(u uuid,stage integer) returns jsonb language sql stable as $$select jsonb_build_object('access_allowed',true)$$;
 -- Same canonical conflict key and persisted ID behavior as live RPC. Fixture is actor-bound.

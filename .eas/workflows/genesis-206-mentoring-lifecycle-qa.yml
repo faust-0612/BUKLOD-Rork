@@ -8,6 +8,7 @@ on:
       - '.eas/workflows/genesis-206-mentoring-lifecycle-qa.yml'
       - 'scripts/db-reconcile/run-mentoring-lifecycle-pglite-qa.mjs'
       - 'tests/fixtures/mentoring-lifecycle-pglite-*.sql'
+      - 'tests/mentoring-lifecycle-cloud-qa.test.mjs'
 concurrency:
   group: genesis-206-mentoring-lifecycle-qa
   cancel_in_progress: true
@@ -24,6 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           git rev-parse HEAD
+          node --test tests/mentoring-lifecycle-cloud-qa.test.mjs
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           # Pinned standalone dependency, no lifecycle scripts, no modification to app lockfiles.

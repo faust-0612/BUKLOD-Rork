@@ -18,3 +18,9 @@ test('actual SQL tests independent checkpoints, denial, leases, delayed grade, g
  assert.match(s,/public\.buklod_finalize_mentoring_batch_v1\(25\)/);
  assert.match(s,/sum\(bp\).*<>60/);
 });
+
+test('fixture uses a valid named SQL dollar quote for membership helper',()=>{
+ const f=read('tests/fixtures/mentoring-lifecycle-pglite-fixture.sql');
+ assert.match(f,/as \$membership\$select exists\(select 1 from private\.fixture_members m where m\.user_id=u and m\.scope_id=s\)\$membership\$;/);
+ assert.doesNotMatch(f,/\bas\s+\$(?!\$|[a-zA-Z_][a-zA-Z_0-9]*\$)/i);
+});
