@@ -1399,7 +1399,12 @@ function ConnectScreenInner({
       {tab !== 'requests' && <View style={{flexDirection:'row',gap:8,paddingHorizontal:12,paddingVertical:6}}>
         {(['all','unread','archived'] as const).map(filter=><Pressable key={filter} accessibilityRole="tab" accessibilityState={{selected:inboxFilter===filter}} onPress={()=>setInboxFilter(filter)} style={{paddingHorizontal:12,minHeight:38,justifyContent:'center',borderRadius:14,backgroundColor:inboxFilter===filter?theme.accentSoft:theme.surface}}><Text style={{color:inboxFilter===filter?theme.accent:theme.textMuted,fontWeight:'700'}}>{filter==='all'?'All':filter==='unread'?'Unread':'Archived'}</Text></Pressable>)}
       </View>}
-      {tab === 'personal' && !community && !isSearching && inboxFilter==='all' && (
+      {/* Standalone Connect keeps the suggested photo rail available on
+          Personal, Cluster and Org inboxes. Search/filter results stay scoped
+          to the selected tab; Requests and embedded scope screens are unchanged. */}
+      {((tab === 'personal' && !community) ||
+        (isBuklodConnectStandalone && tab === 'community' && !forcedScopeId)) &&
+        !query.trim() && !isSearching && inboxFilter==='all' && (
         <>
           <ConnectSuggestedContacts
             currentUser={profileId ? {
