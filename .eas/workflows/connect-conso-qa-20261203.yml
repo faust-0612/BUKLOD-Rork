@@ -16,5 +16,11 @@ jobs:
     steps:
       - uses: eas/checkout
       - uses: eas/install_node_modules
-      - name: Exact source gates, Android exports and QA OTA
-        run: bash scripts/publish-connect-conso-qa-20261203.sh
+      - name: Source contracts and branding
+        run: bash scripts/publish-connect-conso-qa-20261203.sh source
+      - name: TypeScript compile
+        run: bash scripts/publish-connect-conso-qa-20261203.sh compile
+      - name: Authenticated channel lookup and exact runtime exports
+        run: bash scripts/publish-connect-conso-qa-20261203.sh export
+      - name: Publish both verified QA bundles and capture receipts
+        run: bash scripts/publish-connect-conso-qa-20261203.sh publish

@@ -55,6 +55,7 @@ test('Actual Expo config resolves independent Connect IDs and fails closed witho
     'BUKLOD_APP_TARGET', 'APP_VARIANT', 'EXPO_PUBLIC_APP_ENV', 'EAS_PROJECT_ID',
     'CONNECT_EAS_PROJECT_ID', 'CONNECT_GOOGLE_SERVICES_FILE',
     'CONNECT_ADMOB_ANDROID_APP_ID', 'EXPO_PUBLIC_BUKLOD_APP_TARGET', 'EAS_BUILD',
+    'BUKLOD_CONNECT_OPTIMIZED',
   ];
   const original = Object.fromEntries(relevant.map(key => [key, process.env[key]]));
   function config(variables) {
@@ -106,6 +107,14 @@ test('Actual Expo config resolves independent Connect IDs and fails closed witho
     assert.equal(production.name, 'BUKLOD Connect');
     assert.equal(production.extra.appTarget, 'connect');
     assert.equal(production.runtimeVersion, 'connect-1.0.1');
+    const optimized = config({
+      BUKLOD_APP_TARGET: 'connect',
+      BUKLOD_CONNECT_OPTIMIZED: '1',
+      EXPO_PUBLIC_BUKLOD_APP_TARGET: 'connect',
+    });
+    assert.equal(optimized.android.package, 'org.mzbministry.buklod.connect');
+    assert.equal(optimized.runtimeVersion, 'connect-1.0.2');
+    assert.equal(optimized.extra.eas.projectId, 'fbc71093-6abb-43e6-9493-14b2c8117df8');
     const ads = production.plugins.find(p => Array.isArray(p) && p[0] === 'react-native-google-mobile-ads');
     assert.equal(ads[1].androidAppId, 'ca-app-pub-3940256099942544~3347511713');
   } finally {
