@@ -1,7 +1,8 @@
 -- DEV candidate. No callable API, activation, automatic debit, or backfill.
 -- Open-period timed awards only, after a human-confirmed and upheld case.
 -- Pending BP is voided without debiting any balance. Already-spent, extended,
--- legacy and closed-period awards remain for separate review.
+-- legacy and closed-period awards remain for separate review. Spent BP and closed
+-- periods are recorded as finance holds; retry cannot deduct later valid earnings.
 begin;
 -- A dedicated state preserves the receipt and makes the existing pending-only
 -- claim readers exclude it without treating it as claimed or legacy.
@@ -27,6 +28,32 @@ create table private.buklod_mentoring_reward_reversals_v1 (
 );
 alter table private.buklod_mentoring_reward_reversals_v1 enable row level security;
 revoke all on private.buklod_mentoring_reward_reversals_v1 from public,anon,authenticated,service_role;
+
+-- One durable finance exception per canonical award, regardless of retries.
+create table private.buklod_mentoring_reversal_finance_holds_v1 (
+  source_key text primary key references private.buklod_mentoring_reward_review_v1(source_key),
+  case_id uuid not null references private.buklod_mentoring_integrity_cases_v1(id),
+  observed_by uuid not null references auth.users(id),
+  original_bp_ledger_id uuid not null references public.buklod_points_ledger(id),
+  qmp_event_id uuid not null references private.buklod_community_qmp_events(id),
+  settlement_period_id uuid not null references private.buklod_community_settlement_periods(id),
+  reason text not null check(reason in ('CLOSED_PERIOD_REVIEW','SPENT_BP_REVIEW')),
+  queued_at timestamptz not null default clock_timestamp()
+);
+alter table private.buklod_mentoring_reversal_finance_holds_v1 enable row level security;
+revoke all on private.buklod_mentoring_reversal_finance_holds_v1 from public,anon,authenticated,service_role;
+
+create function private.buklod_stage_mentoring_reversal_finance_hold_v1(
+  p_source text,p_case uuid,p_actor uuid,p_bp uuid,p_qmp uuid,p_period uuid,p_reason text
+) returns text language sql volatile set search_path='' as $hold$
+  insert into private.buklod_mentoring_reversal_finance_holds_v1
+   (source_key,case_id,observed_by,original_bp_ledger_id,qmp_event_id,settlement_period_id,reason)
+  values(p_source,p_case,p_actor,p_bp,p_qmp,p_period,p_reason)
+  on conflict(source_key) do nothing;
+  select p_reason;
+$hold$;
+revoke all on function private.buklod_stage_mentoring_reversal_finance_hold_v1(text,uuid,uuid,uuid,uuid,uuid,text)
+ from public,anon,authenticated,service_role;
 
 create function private.buklod_apply_timed_mentoring_reversal_v1(p_source_key text,p_case_id uuid)
 returns text language plpgsql volatile set search_path='' as $reverse$
@@ -64,10 +91,18 @@ begin
   or case_row.appeal_result is distinct from 'upheld' or case_row.appeal_reviewed_at is null
   or private.buklod_mentoring_integrity_timed_reason_v1(receipt.session_id,receipt.mentee_id) is distinct from 'INTEGRITY_REWARD_DISQUALIFIED'
  then return 'CASE_NOT_FINAL_FOR_REVERSAL';end if;
+ if exists(select 1 from private.buklod_mentoring_reversal_finance_holds_v1 h where h.source_key=p_source_key) then
+  return 'FINANCE_REVIEW_PENDING';
+ end if;
  select * into strict evidence from private.buklod_mentoring_reward_reversal_evidence_v1(p_source_key);
+ if evidence.evidence_state='CLOSED_PERIOD_REVIEW' then
+  return private.buklod_stage_mentoring_reversal_finance_hold_v1(p_source_key,p_case_id,actor,evidence.bp_ledger_id,evidence.qmp_event_id,evidence.period_id,'CLOSED_PERIOD_REVIEW');
+ end if;
  if evidence.evidence_state<>'OPEN_PERIOD_RECEIPT_VERIFIED' then return evidence.evidence_state;end if;
  select p.status into p_status from private.buklod_community_settlement_periods p where p.id=evidence.period_id for update;
- if p_status is distinct from 'OPEN' then return 'CLOSED_PERIOD_REVIEW';end if;
+ if p_status is distinct from 'OPEN' then
+  return private.buklod_stage_mentoring_reversal_finance_hold_v1(p_source_key,p_case_id,actor,evidence.bp_ledger_id,evidence.qmp_event_id,evidence.period_id,'CLOSED_PERIOD_REVIEW');
+ end if;
  select l.claim_state into bp_status from public.buklod_points_ledger l where l.id=evidence.bp_ledger_id for update;
  if bp_status is null or bp_status not in ('pending','claimed') then return 'BP_CLAIM_STATE_REVIEW';end if;
  perform 1 from private.buklod_community_qmp_events q where q.id=evidence.qmp_event_id for update;
@@ -81,7 +116,9 @@ begin
   disposition:='PENDING_VOIDED';
  else
   select b.available_points into before_available from public.buklod_user_points_balances b where b.user_id=evidence.recipient_id for update;
-  if before_available is null or before_available<evidence.bp then return 'SPENT_BP_REVIEW';end if;
+  if before_available is null or before_available<evidence.bp then
+   return private.buklod_stage_mentoring_reversal_finance_hold_v1(p_source_key,p_case_id,actor,evidence.bp_ledger_id,evidence.qmp_event_id,evidence.period_id,'SPENT_BP_REVIEW');
+  end if;
   insert into public.buklod_points_ledger (user_id,direction,points,activity_type,source_key,source_id,description,awarded_by)
   values(evidence.recipient_id,'debit',evidence.bp,'mentoring_reward_reversal','mentor_reversal:'||evidence.bp_ledger_id::text,
    evidence.source_id,'Audited Mentoring award reversal',actor) returning id into debit_id;

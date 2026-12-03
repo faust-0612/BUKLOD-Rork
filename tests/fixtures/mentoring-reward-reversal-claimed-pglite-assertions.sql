@@ -32,14 +32,38 @@ begin
  if not public.buklod_appeal_mentoring_integrity_v1(cid,'Synthetic appeal') then raise exception 'FIXTURE_APPEAL_REJECTED';end if;
  perform set_config('request.jwt.claim.sub',admin_id::text,false);
  if not public.buklod_admin_resolve_mentoring_integrity_appeal_v1(cid,false,'Synthetic upheld appeal decision') then raise exception 'FIXTURE_UPHOLD_REJECTED';end if;
- if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'CLOSED_PERIOD_REVIEW'
- then raise exception 'CLOSED_REVERSAL_BYPASS';end if;
+ -- Roll back each independent hold scenario to reuse the same synthetic award.
+ begin
+  verdict:=private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid);
+  if verdict is distinct from 'CLOSED_PERIOD_REVIEW'
+  or not exists(select 1 from private.buklod_mentoring_reversal_finance_holds_v1 h where h.source_key=o.source_key and h.case_id=cid
+   and h.reason='CLOSED_PERIOD_REVIEW' and h.observed_by=admin_id and h.settlement_period_id=p)
+  or not exists(select 1 from private.buklod_community_settlement_periods where id=p and status='FINALIZED')
+  or not exists(select 1 from private.buklod_community_qmp_events where id=o.qmp_event_id and state='QUALIFIED')
+  or not exists(select 1 from public.buklod_user_points_balances where user_id=o.mentor_id and available_points=100)
+  then raise exception 'CLOSED_PERIOD_HOLD_MISMATCH';end if;
+  update private.buklod_community_settlement_periods s set status='OPEN' where s.id=p;
+  if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'FINANCE_REVIEW_PENDING'
+  then raise exception 'REOPENED_PERIOD_HOLD_BYPASS';end if;
+  raise exception 'Rollback closed period fixture only' using errcode='P0101';
+ exception when sqlstate 'P0101' then null;end;
  update private.buklod_community_settlement_periods s set status='OPEN' where s.id=p;
  update public.buklod_points_ledger set claim_state='claimed' where id=o.bp_ledger_id;
- update public.buklod_user_points_balances set available_points=49 where user_id=o.mentor_id;
- if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'SPENT_BP_REVIEW'
- then raise exception 'INSUFFICIENT_BP_DEBIT';end if;
- update public.buklod_user_points_balances set available_points=100 where user_id=o.mentor_id;
+ begin
+  update public.buklod_user_points_balances set available_points=49 where user_id=o.mentor_id;
+  verdict:=private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid);
+  if verdict is distinct from 'SPENT_BP_REVIEW'
+  or not exists(select 1 from private.buklod_mentoring_reversal_finance_holds_v1 h where h.source_key=o.source_key and h.case_id=cid and h.reason='SPENT_BP_REVIEW')
+  or not exists(select 1 from public.buklod_user_points_balances where user_id=o.mentor_id and available_points=49)
+  then raise exception 'INSUFFICIENT_BP_HOLD_MISMATCH';end if;
+  update public.buklod_user_points_balances set available_points=130 where user_id=o.mentor_id;
+  if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'FINANCE_REVIEW_PENDING'
+  or (select count(*) from private.buklod_mentoring_reversal_finance_holds_v1 where source_key=o.source_key)<>1
+  or not exists(select 1 from public.buklod_user_points_balances where user_id=o.mentor_id and available_points=130)
+  or exists(select 1 from public.buklod_points_ledger where source_key='mentor_reversal:'||o.bp_ledger_id::text)
+  then raise exception 'FUTURE_VALID_BP_DEBIT_OR_DUPLICATE_HOLD';end if;
+  raise exception 'Rollback spent BP fixture only' using errcode='P0102';
+ exception when sqlstate 'P0102' then null;end;
  select a.qualified_qmp,a.reversed_qmp into strict q_before,r_before from private.buklod_community_qmp_accounts a where a.user_id=o.mentor_id and a.settlement_period_id=p;
  -- Simulate failure after the attempted debit: the entire operation must roll back.
  alter table private.buklod_mentoring_reward_reversals_v1 add constraint fixture_force_audit_failure check(reversed_bp<>50);
@@ -80,6 +104,8 @@ begin
  then raise exception 'PENDING_VOID_ACCOUNTING_MISMATCH';end if;
  if has_function_privilege('authenticated','private.buklod_apply_timed_mentoring_reversal_v1(text,uuid)','execute')
  or has_function_privilege('service_role','private.buklod_apply_timed_mentoring_reversal_v1(text,uuid)','execute')
+ or has_function_privilege('service_role','private.buklod_stage_mentoring_reversal_finance_hold_v1(text,uuid,uuid,uuid,uuid,uuid,text)','execute')
+ or has_table_privilege('authenticated','private.buklod_mentoring_reversal_finance_holds_v1','select')
  then raise exception 'REVERSAL_CALL_EXPOSED';end if;
 end $test$;
 rollback;
