@@ -1,0 +1,31 @@
+name: Connect production channel repair and authenticated RC evidence
+on:
+  push:
+    branches: ['release/connect-production-channel-repair-20261203']
+permissions:
+  contents: read
+concurrency:
+  group: connect-production-channel-repair-20261203
+  cancel-in-progress: false
+jobs:
+  channel-repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Authenticated Expo channel and exact RC receipt checks
+        run: |
+          test -n "${EXPO_TOKEN:-}" || { echo EXPO_TOKEN_NOT_CONFIGURED; exit 1; }
+          bash scripts/connect-production-channel-repair-20261203.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: connect-production-channel-baseline
+          path: connect-production-channel-baseline.json
+          if-no-files-found: warn
+          retention-days: 7
