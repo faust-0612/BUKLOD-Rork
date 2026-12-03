@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test Expo protocol response parser
+        run: node --test tests/connect-expo-protocol-20261203.test.mjs
       - name: Read exact Android RC and production manifests
         run: node scripts/connect-manifest-evidence-20261203.mjs
       - uses: actions/upload-artifact@v4
