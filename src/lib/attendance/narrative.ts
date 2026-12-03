@@ -64,7 +64,7 @@ export function generateAttendanceNarrative(
     metrics.totalRecords === 0
       ? 'No daily pattern detected in the selected range.'
       : peakDay && peakDay.count > 0
-        ? `Peak activity on ${peakDay.date} with ${peakDay.count} records (${peakDay.present} present, ${peakDay.late} late). QR check-ins: ${metrics.methods.qr ?? 0}; location/self cluster check-ins: ${(metrics.methods.cluster_self ?? 0) + (metrics.methods.location ?? 0)}.`
+        ? `Peak activity on ${peakDay.date} with ${peakDay.count} records (${peakDay.present} present, ${peakDay.late} late). QR check-ins: ${metrics.methods.qr ?? 0}; location/self cluster check-ins: ${(metrics.methods.cluster_self ?? 0) + (metrics.methods.location ?? 0) + (metrics.methods.home_checkin ?? 0)}.`
         : 'Activity was spread evenly across the selected dates.';
 
   const evaluation =
