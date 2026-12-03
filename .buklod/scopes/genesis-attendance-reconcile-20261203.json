@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
   "objective": "Reconcile approved Home Check In Today with official attendance reports, cluster snapshot and Genesis theme.",
-  "baseRef": "ca25f12b6b2523d2207521631a04a14a8f4917b1",
+  "baseRef": "745cade97b1bce378f9ea190a4a5d94d47c8299b",
   "productionBaselineEvidence": "Existing reconciliation helper and snapshot are live; GE 2H 21 distinct present, zero late, 27 active members. Three analytics overloads not yet reconciled.",
   "chosenApproach": "Shared canonical read-only event-row helper, exact authorization, retained analytics filters, active theme, scoped refresh.",
   "selectionRationale": "Avoid duplicate attendance or rewards and maintain consistent report semantics without a new native build.",
@@ -11,10 +11,12 @@
   ],
   "acceptanceChecks": [
     "All three analytics overloads use canonical helper; anonymous and unrelated actor denied; SQL QA before activation.",
-    "Existing approved home records count once, selected event reports refresh safely, Genesis title and surfaces legible in both variants."
+    "Existing approved home records count once, selected event reports refresh safely, Genesis title and surfaces legible in both variants.",
+    "Disposable PostgreSQL 17 fixture executes exact migrations and tests duplicate, approved, pending, scope, title, method, and pagination behavior; inherited legacy marker uses actual runtime matrix without changing publication protection."
   ],
   "preserveBehaviors": [
-    "Exact cluster authorization; historical attendance and BP/QMP ledger untouched; existing event filters and native runtime preserved."
+    "Exact cluster authorization; historical attendance and BP/QMP ledger untouched; existing event filters and native runtime preserved.",
+    "Legacy release marker protections unchanged; only its stale source-shape assertion is replaced with actual config behavior."
   ],
   "riskAreas": [
     "faith-cluster",
@@ -23,7 +25,8 @@
   "regressionTests": [
     "tests/genesis-attendance-reconciliation-20261203.test.mjs",
     "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
-    "supabase/tests/genesis_attendance_reconciliation_20261203.sql"
+    "supabase/tests/genesis_attendance_reconciliation_20261203.sql",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
   ],
   "allowedPaths": [
     "src/app/scope/attendance/index.tsx",
@@ -33,12 +36,15 @@
     "src/lib/attendance/fetchScopeReport.ts",
     "src/lib/attendance/narrative.ts",
     "src/lib/attendance/types.ts",
-    "supabase/migrations/20261203081700_genesis_attendance_reconcile.sql",
     "supabase/migrations/20261203081800_genesis_attendance_analytics_reconcile.sql",
     "tests/genesis-attendance-reconciliation-20261203.test.mjs",
     "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
     "supabase/tests/genesis_attendance_reconciliation_20261203.sql",
-    ".buklod/scopes/genesis-attendance-reconcile-20261203.json"
+    ".buklod/scopes/genesis-attendance-reconcile-20261203.json",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
+    "tests/fixtures/genesis-attendance-fixture.sql",
+    "tests/fixtures/genesis-attendance-assertions.sql",
+    ".github/workflows/genesis-attendance-sql-qa.yml"
   ],
   "lockedFeatureChanges": [
     {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const read = file => readFileSync(file, 'utf8');
 const marker = JSON.parse(read('.buklod/scopes/nov11-igpat-retirement-production-marker.json'));
@@ -32,10 +33,33 @@ test('Android OTA and Expo Web production publishing are review-marker only', ()
   assert.equal(marker.target.androidVersionCode, 30);
   assert.equal(marker.target.androidPackage, 'org.mzbministry.buklod');
   assert.equal(marker.target.easProjectId, '23dad7d0-389a-406e-8dec-08965dab85d8');
-  // Preserve the exact production runtime while allowing a separate signed Genesis native preview.
-  const appConfig = read('app.config.js');
-  assert.match(appConfig, /const genesisNativePreview =\s*!isClassroom &&\s*isStaging &&\s*process\.env\.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true'/);
-  assert.match(appConfig, /runtimeVersion: isClassroom \? '1\.3\.0' : \(genesisNativePreview \? '2\.0\.0-genesis-preview' : '1\.3\.2'\)/);
+  // Exercise the actual config, not a stale source expression. No publication is authorized here.
+  const resolve = env => {
+    const sandbox = { module: { exports: {} }, process: { env } };
+    runInNewContext(read('app.config.js'), sandbox);
+    return sandbox.module.exports({ config: {} });
+  };
+  const normal = { BUKLOD_APP_TARGET:'main', APP_VARIANT:'production', EXPO_PUBLIC_APP_ENV:'production' };
+  assert.equal(resolve(normal).runtimeVersion, marker.target.runtimeVersion);
+  assert.equal(resolve(normal).android.versionCode, marker.target.androidVersionCode);
+  assert.equal(resolve(normal).android.package, marker.target.androidPackage);
+  const preview = { EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW:'true' };
+  assert.equal(resolve({...normal,...preview}).runtimeVersion, '1.3.2');
+  const staging = resolve({...normal,...preview,APP_VARIANT:'staging',EXPO_PUBLIC_APP_ENV:'staging'});
+  assert.equal(staging.runtimeVersion, '2.0.0-genesis-preview');
+  assert.equal(staging.android.package,'org.mzbministry.buklod.staging');
+  const rc = {...normal,EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC:'true'};
+  assert.throws(()=>resolve(rc), /exact native flags/);
+  for (const key of ['EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3','EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED','EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS','EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE','EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205','EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206']) rc[key]='true';
+  rc.EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED='false';
+  rc.EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL='false';
+  assert.throws(()=>resolve({...rc,...preview}), /exact native flags/);
+  assert.throws(()=>resolve({...rc,EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW:'true'}), /exact native flags/);
+  const approved = resolve(rc);
+  assert.equal(approved.runtimeVersion,'2.0.6-genesis-production-rc');
+  assert.equal(approved.android.versionCode,32);
+  assert.equal(approved.android.package,marker.target.androidPackage);
+  assert.equal(resolve({...rc,BUKLOD_APP_TARGET:'classroom'}).runtimeVersion,'1.3.0');
 });
 
 test('IGPAT is retired but Marites, Wall and Kingdom content remains in the release source', () => {
