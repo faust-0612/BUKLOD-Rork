@@ -15,3 +15,15 @@ test('financial assertions check actual retry, atomic rollback, inactivity, cano
  for(const marker of ['PARTIAL_BP_COMMIT','ACCOUNTABILITY_BYPASS','EARLY_ACHIEVEMENT','DAILY_SHARE_RETRY_FAILURE','WORD_SHARE_FAILURE','ABAKA_SHARE_FAILURE','INVALIDATION_REVIEW_MISSING','FINALIZED_PERIOD_BYPASS','FINANCE_ACL_BYPASS'])assert.ok(s.includes(marker));
  assert.match(s,/before_bp<>374 or before_qmp<>50/);
 });
+
+test('actual failing SQL verdict is not converted into a green workflow; exact safe diagnostic is returned to PR',()=>{
+ const y=read('.eas/workflows/genesis-206-mentoring-finance-qa.yml');
+ assert.match(y,/set-output result "\$status"/);
+ assert.match(y,/set-output diagnostic "\$diagnostic"/);
+ assert.match(y,/FINANCE_RESULT: \$\{\{ needs.isolated_sql.outputs.result \}\}/);
+ assert.match(y,/test "\$FINANCE_RESULT" = success/);
+ assert.match(y,/after.verdict.status/);
+ assert.match(y,/after.isolated_sql.outputs.diagnostic/);
+ assert.match(y,/MENTORING_PGLITE_FINANCE_PASS/);
+ assert.match(y,/PIPESTATUS\[0\]/);
+});

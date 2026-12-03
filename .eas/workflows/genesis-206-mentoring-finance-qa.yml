@@ -9,6 +9,9 @@ on:
       - 'scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs'
       - 'tests/fixtures/mentoring-finance-pglite-*.sql'
       - 'scripts/db-reconcile/mentoring_session_reward_consumer_candidate.sql'
+      - 'scripts/db-reconcile/mentoring_extended_reward_consumer_candidate.sql'
+      - 'scripts/db-reconcile/mentoring_activity_share_candidate.sql'
+      - 'tests/mentoring-finance-cloud-qa.test.mjs'
 concurrency:
   group: genesis-206-mentoring-finance-qa
   cancel_in_progress: true
@@ -19,25 +22,54 @@ jobs:
     runs_on: linux-medium
     image: sdk-57
     environment: preview
+    outputs:
+      result: ${{ steps.finance_test.outputs.result }}
+      diagnostic: ${{ steps.finance_test.outputs.diagnostic }}
     steps:
       - uses: eas/checkout
-      - name: Run isolated PostgreSQL without app dependencies or live database
+      - id: finance_test
+        name: Run isolated test and record explicit verdict
         run: |
           set -euo pipefail
           git rev-parse HEAD
-          node --test tests/mentoring-session-reward-finance.test.mjs tests/mentoring-finance-cloud-qa.test.mjs
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
-          # Pinned standalone dependency, no lifecycle scripts, no modification to app lockfiles.
-          timeout 4m npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.3.15
-          test "$(node -p "require('$work/node_modules/@electric-sql/pglite/package.json').version")" = 0.3.15
-          BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite" timeout 4m node scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs
+          status=failure
+          diagnostic=SOURCE_CHECK_FAILED
+          if node --test tests/mentoring-session-reward-finance.test.mjs tests/mentoring-finance-cloud-qa.test.mjs; then
+            diagnostic=PINNED_DEPENDENCY_INSTALL_FAILED
+            if timeout 4m npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.3.15 && test "$(node -p "require('$work/node_modules/@electric-sql/pglite/package.json').version")" = 0.3.15; then
+              diagnostic=SQL_EXECUTION_FAILED
+              set +e
+              BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite" timeout 4m node scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs 2>&1 | tee "$work/sql.log"
+              rc=${PIPESTATUS[0]}
+              set -e
+              if [ "$rc" -eq 0 ] && grep -qx 'MENTORING_PGLITE_FINANCE_PASS' "$work/sql.log"; then
+                status=success
+                diagnostic=MENTORING_PGLITE_FINANCE_PASS
+              else
+                # Only our synthetic SQL diagnostic marker. No environment or credential output.
+                diagnostic="$(node -e 'const fs=require("fs"),t=fs.readFileSync(process.argv[1],"utf8"),line=t.split(/\r?\n/).find(l=>l.startsWith("MENTORING_FINANCE_SQL_FAILURE "));if(!line){console.log("SQL_EXECUTION_FAILED_EXIT_"+process.argv[2]);process.exit(0)}try{const x=JSON.parse(line.slice("MENTORING_FINANCE_SQL_FAILURE ".length));console.log([String(x.path||"").split("/").pop(),x.code||"NO_SQLSTATE",x.message||"unknown"].join(" | ").replace(/[^a-zA-Z0-9 _.,:;()=<>-]/g," ").slice(0,220))}catch{console.log("SQL_DIAGNOSTIC_PARSE_FAILED")}' "$work/sql.log" "$rc")"
+              fi
+            fi
+          fi
+          set-output result "$status"
+          set-output diagnostic "$diagnostic"
+  verdict:
+    needs: [isolated_sql]
+    name: Require actual finance SQL PASS
+    env:
+      FINANCE_RESULT: ${{ needs.isolated_sql.outputs.result }}
+    steps:
+      - run: test "$FINANCE_RESULT" = success
   receipt:
-    after: [isolated_sql]
+    after: [isolated_sql, verdict]
     if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.event.pull_request.number == 1204 }}
     type: github-comment
     params:
       payload: |
-        **Genesis isolated PostgreSQL mentoring finance QA:** ${{ after.isolated_sql.status }}
+        **Genesis isolated PostgreSQL mentoring finance QA:** ${{ after.verdict.status }}
         Source revision: ${{ github.sha }}
-        Actual PostgreSQL reward-consumer and ledger fixture tests with synthetic data. No production settlement or OTA approval. No production database write or update publication.
+        SQL verdict: ${{ after.isolated_sql.outputs.result }}
+        Diagnostic: ${{ after.isolated_sql.outputs.diagnostic }}
+        Synthetic ledger fixture. No production settlement or OTA approval. No production database write or update publication.
