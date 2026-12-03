@@ -135,7 +135,7 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  const field={borderWidth:1,borderColor:'#CFE4D2',backgroundColor:'#fff',borderRadius:8,padding:10,color:'#173B2F'} as const;
  return <View style={{borderWidth:1,borderColor:'#CFE4D2',backgroundColor:'#EDF7EF',borderRadius:14,padding:12,gap:8}}>
  <Text style={{fontSize:15,fontWeight:'900',color:green}}>Timed Mentoring Sessions</Text>
- <Text style={{fontSize:12,color:'#294F38'}}>20-minute minimum · independent attendance · server-recorded timing. Ending a session does not approve it or award points.</Text>
+ <Text style={{fontSize:12,color:'#294F38'}}>20-minute minimum · independent attendance · server-recorded timing. Ending a session does not approve it or award points. Verified mentoring rewards have a 48-hour integrity hold before credit, subject to review.</Text>
  {error?<Text accessibilityRole="alert" style={{color:'#9A302B'}}>{error}</Text>:null}
  {accountability&&ctx?.can_teach&&<View style={{padding:8,backgroundColor:'#fff',borderRadius:8,gap:4}}>
  <Text style={{color:green,fontWeight:'800'}}>Mentor accountability · {accountability.status.replaceAll('_',' ')}</Text>

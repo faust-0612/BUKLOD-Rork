@@ -131,6 +131,12 @@ export function resolveBuklodNotificationTarget(
     }
   }
 
+  // Private integrity case ID is only a focus hint; the server enforces ownership.
+  if(normalizedKind==='mentoring_integrity'){
+    const id=clean(payload.case_id);
+    return {path:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?'/mentoring?integrityCaseId='+encodeURIComponent(id):'/mentoring'};
+  }
+
   // Fixed route; no externally supplied URL or workspace trust.
   if(normalizedKind==='follow_up_action_tracker')return {path:'/scope/action-tracker?scopeId=mine'};
 
