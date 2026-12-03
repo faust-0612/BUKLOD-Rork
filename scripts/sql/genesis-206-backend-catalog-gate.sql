@@ -111,6 +111,21 @@ begin
   if not exists(select 1 from cron.job where jobname='buklod-mentor-finalization-v1' and active and schedule='2-59/5 * * * *' and command='select public.buklod_finalize_mentoring_batch_v1(25)') then missing:=array_append(missing,'Mentor finalization scheduler');end if;
   if not exists(select 1 from cron.job where jobname='buklod-mentor-reward-dispatch-v1' and active and schedule='4-59/5 * * * *' and command='select public.buklod_dispatch_mentoring_rewards_v1(25)') then missing:=array_append(missing,'Mentor reward scheduler');end if;
  end if;
+ -- SALIKSIK R4 and Academy were requested for this release; installed standby is not activation.
+ if to_regclass('public.saliksik_rollout') is null then missing:=array_append(missing,'SALIKSIK schema');
+ elsif not exists(select 1 from public.saliksik_rollout where id and member_enabled) then missing:=array_append(missing,'SALIKSIK member activation');end if;
+ if (select count(*) from public.buklod_point_rules where (activity_type,base_points) in (('saliksik_discover',10),('saliksik_investigate',20),('saliksik_master',35),('saliksik_series',50)) and is_active)<>4 then missing:=array_append(missing,'SALIKSIK reward rules');end if;
+ foreach v_sig in array array['public.saliksik_research_request_r4(uuid,text,text,text)','public.saliksik_manuscript_access_v1(uuid)'] loop
+  v_oid:=to_regprocedure(v_sig);
+  if v_oid is null or has_function_privilege('anon',v_oid,'execute') or not has_function_privilege('authenticated',v_oid,'execute') then missing:=array_append(missing,'SALIKSIK member RPC/ACL: '||v_sig);end if;
+ end loop;
+ foreach v_sig in array array['public.saliksik_auto_store_r4(uuid,uuid,jsonb)','public.saliksik_auto_master_settle_r4(uuid,uuid,jsonb,jsonb,boolean,text,jsonb,jsonb)'] loop
+  v_oid:=to_regprocedure(v_sig);
+  if v_oid is null or has_function_privilege('anon',v_oid,'execute') or has_function_privilege('authenticated',v_oid,'execute') or not has_function_privilege('service_role',v_oid,'execute') then missing:=array_append(missing,'SALIKSIK worker RPC/ACL: '||v_sig);end if;
+ end loop;
+ if not exists(select 1 from storage.buckets where id='saliksik-source-originals' and not public) then missing:=array_append(missing,'SALIKSIK private storage');end if;
+ if to_regclass('public.buklod_university_config') is null then missing:=array_append(missing,'Academy UC schema');
+ elsif not exists(select 1 from public.buklod_university_config where singleton and enabled) then missing:=array_append(missing,'Academy UC activation');end if;
  if cardinality(missing)>0 then raise exception 'GENESIS_BACKEND_CATALOG_HOLD: %',array_to_string(missing,', '); end if;
  raise notice 'GENESIS_BACKEND_CATALOG_PASS (partial; other release gates still required)';
 end $gate$;
