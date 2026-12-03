@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
   "objective": "Allow audited single-award Mentoring corrections and private review without touching valid BP or finalized payouts",
-  "baseRef": "fa04b0b258a77f1e43ddc94acaecd04bd58491ff",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
   "productionBaselineEvidence": "Private Mentoring case management exists in production; no candidate reversal, finance queue, or operator activation was applied. No live production readiness is claimed.",
   "chosenApproach": "Require a confirmed upheld case and exact source receipts; provide System Admin single-award confirmation behind a disabled cutover, with sticky finance review for protected periods or spent BP.",
   "selectionRationale": "A bounded audited operation reuses canonical finance writes and avoids automatic debits against valid rewards; ambiguous cases remain in finance review.",
