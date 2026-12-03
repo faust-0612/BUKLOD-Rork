@@ -424,7 +424,8 @@ function FeedbackToggle({
 }
 
 // Shared live backend: fail closed outside production. No preview claims or rewarded credits.
-const POINTS_STAGING_READ_ONLY = process.env.EXPO_PUBLIC_APP_ENV !== 'production' || isGenesisPreviewBuild();
+// The Genesis production RC flag selects Genesis UI in store builds too.
+const POINTS_STAGING_READ_ONLY = process.env.EXPO_PUBLIC_APP_ENV !== 'production';
 
 function ClaimGroupCard({
   group,
