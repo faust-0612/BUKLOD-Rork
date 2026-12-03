@@ -2138,7 +2138,7 @@ const [
           setSubtitle(
             d?.scope_type ===
             'LOCAL'
-              ? 'BARANGAY ' + String.fromCodePoint(0x2022) + ' AUTOMATIC ROOM'
+              ? `${d?.geo_level === 'MUNICIPALITY_CITY' ? 'CITY / MUNICIPALITY' : d?.geo_level || 'LOCATION'} ${String.fromCodePoint(0x2022)} AUTOMATIC ROOM`
               : `${
                   d?.scope_type ??
                   'COMMUNITY'

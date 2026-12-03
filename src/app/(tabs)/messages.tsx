@@ -1338,6 +1338,7 @@ function ConnectScreenInner({
         scopeId,
         scopeName: item?.scope_name ?? '',
         scopeType: item?.scope_type ?? '',
+        geoLevel: item?.geo_level ?? '',
       },
     } as any);
   };
