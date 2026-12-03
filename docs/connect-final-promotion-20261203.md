@@ -1,0 +1,5 @@
+# Connect final promotion record
+Verified source: adced6c5b28a94a67ae92acb7d7c8cd19eb1a433. CI 47097994534: 54/54 tests, TypeScript, Android exports and authenticated RC receipts pass.
+Production location-only RPC/RLS migration passed synthetic authorization fixture and production readback; seven historical shared-post messages retained.
+Existing production channel 01a2370e-9454-78a6-8736-dc081b9822ba is unmapped (last authenticated evidence). Freeze job rechecks this and copies exact two RC update groups to a new, unmapped branch. No mapping or production OTA occurs here.
+Before mapping the frozen branch: verify actual device startup, latest chat, location hierarchy, push/call/notification behavior, and provider-level block enforcement with synthetic users including legacy ringing. Stream user blocking API must be synchronized with the authorized BUKLOD block state, with failure/race handling, without changing other users' blocking settings. Do not assume message RLS blocks Stream ringing. If any of these gates fail, do not map. Production readback after mapping must identify both runtime IDs and exact branch, and preserve MAIN.

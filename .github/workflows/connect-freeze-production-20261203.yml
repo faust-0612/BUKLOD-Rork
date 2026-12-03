@@ -1,0 +1,24 @@
+name: Connect exact consolidated OTA freeze
+on:
+  push:
+    branches: ['release/connect-production-promotion-20261203']
+permissions:
+  contents: read
+concurrency:
+  group: connect-production-promotion-20261203
+  cancel-in-progress: false
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked config dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Freeze exact RC updates without mapping any live channel
+        run: bash scripts/connect-freeze-production-20261203.sh
