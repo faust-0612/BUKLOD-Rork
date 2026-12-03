@@ -91,3 +91,5 @@ jobs:
 # Retest after reconciling exact mentoring QA contracts and guarded fixture.
 
 # Re-run exact cumulative MAIN RC after restored GitHub Actions access; no production publish.
+
+# Exact rerun: isolate volatile finance RPC from review receipt readback.

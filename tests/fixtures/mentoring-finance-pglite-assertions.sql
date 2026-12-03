@@ -55,7 +55,14 @@ begin
  insert into public.daily_bible_submissions values(src,a,item,'approved',clock_timestamp());
  if public.buklod_credit_mentoring_activity_share_v1('daily_bible',a,item::text)->>'state'<>'credited' or public.buklod_credit_mentoring_activity_share_v1('daily_bible',a,item::text)->>'state'<>'credited' then raise exception 'DAILY_SHARE_RETRY_FAILURE';end if;
  update public.daily_bible_submissions set status='rejected' where id=src;
- if public.buklod_credit_mentoring_activity_share_v1('daily_bible',a,item::text)->>'state'<>'held' or not exists(select 1 from private.buklod_mentoring_reward_review_v1 where source_key='mentor_activity_share:daily_bible:'||a::text||':'||item::text) then raise exception 'INVALIDATION_REVIEW_MISSING';end if;
+ -- Separate the side-effecting RPC from the receipt query: one SQL expression
+ -- may evaluate its EXISTS initplan before the volatile RPC inserts the review.
+ result:=public.buklod_credit_mentoring_activity_share_v1('daily_bible',a,item::text);
+ if result->>'state' is distinct from 'held' or result->>'reason' is distinct from 'SOURCE_RECONCILIATION_REQUIRED' then raise exception 'INVALIDATION_NOT_HELD: %',result;end if;
+ k:='mentor_activity_share:daily_bible:'||a::text||':'||item::text;
+ if not exists(select 1 from private.buklod_mentoring_reward_review_v1 where source_key=k and source_kind='daily_bible' and reason='SOURCE_INVALIDATED_OR_REPLACED') then raise exception 'INVALIDATION_REVIEW_MISSING';end if;
+ result:=public.buklod_credit_mentoring_activity_share_v1('daily_bible',a,item::text);
+ if result->>'state' is distinct from 'held' or (select count(*) from private.buklod_mentoring_reward_review_v1 where source_key=k)<>1 then raise exception 'INVALIDATION_REPLAY_FAILED';end if;
  src:=gen_random_uuid();item:=gen_random_uuid();
  perform public.buklod_award_verification_points_v1(a,12,'devotional','fixture_word',src,'fixture',null);
  insert into public.devotional_reward_submissions values(src,a,item,'approved',clock_timestamp());
