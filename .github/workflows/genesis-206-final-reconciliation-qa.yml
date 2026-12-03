@@ -4,6 +4,7 @@ on:
     branches: [integration/genesis-206-final-activation-20261203]
     paths:
       - '.github/workflows/genesis-206-final-reconciliation-qa.yml'
+      - 'src/components/points/BuklodPointsRewardsScreen.tsx'
 permissions:
   contents: read
 concurrency:
