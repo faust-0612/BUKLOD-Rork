@@ -18,8 +18,15 @@ jobs:
       - name: Install disposable PostgreSQL test tools if missing
         run: |
           set -euo pipefail
-          if ! find /usr/lib/postgresql -path '*/bin/initdb' -print 2>/dev/null | grep -q initdb; then
-            if [ "$(id -u)" = 0 ]; then apt-get update && apt-get install -y postgresql postgresql-client; else sudo apt-get update && sudo apt-get install -y postgresql postgresql-client; fi
+          if [ ! -x /usr/lib/postgresql/17/bin/initdb ]; then
+            if [ "$(id -u)" = 0 ]; then apt-get update && apt-get install -y postgresql-17 postgresql-client-17; else sudo apt-get update && sudo apt-get install -y postgresql-17 postgresql-client-17; fi
           fi
       - name: Run isolated backend contracts
         run: bash scripts/db-reconcile/test-genesis-backend-contract-local.sh
+      - name: Existing comprehensive PG17 behavior suites
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          export PG17_BIN=/usr/lib/postgresql/17/bin
+          bash scripts/local-genesis-abaka-isolated-qa.sh
+          bash scripts/local-genesis-action-tracker-isolated-qa.sh "$(git rev-parse HEAD)"

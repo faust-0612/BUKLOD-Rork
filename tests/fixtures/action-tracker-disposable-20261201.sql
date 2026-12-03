@@ -67,8 +67,8 @@ insert into public.buklod_user_preferences values('00000000-0000-0000-0000-00000
 create function public.buklod_should_show_faith_content(uuid) returns boolean language sql stable as $$
  select $1='00000000-0000-0000-0000-000000000003'::uuid
 $$;
-create function public.buklod_scope_can_access_v1(uuid) returns boolean language sql stable as $$
- select auth.uid()='00000000-0000-0000-0000-000000000011'::uuid or exists(select 1 from public.buklod_scope_memberships m where m.scope_id=$1 and m.user_id=auth.uid() and m.membership_status='ACTIVE')
+create function public.buklod_scope_can_access_v1(p_scope_id uuid,p_user_id uuid default auth.uid()) returns boolean language sql stable as $
+ select p_user_id='00000000-0000-0000-0000-000000000011'::uuid or exists(select 1 from public.buklod_scope_memberships m where m.scope_id=p_scope_id and m.user_id=p_user_id and m.membership_status='ACTIVE')
 $$;
 create function public.buklod_report_scope_entitled_v1(uuid) returns boolean language sql stable as $$ select $1='00000000-0000-0000-0000-000000000003'::uuid $$;
 create table public.daily_bible_assignments(id uuid primary key,reading_date date,is_published boolean,created_at timestamptz default now());
