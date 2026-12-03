@@ -8,7 +8,8 @@ function directLocalItem(item, now){
  if(!localSources.has(item.sourceId)||published<now-30*86400000||published>now+300000)return false;
  const source=SOURCES.find(s=>s.id===item.sourceId);
  return !!ownedUrl(item.url,source.host)&&
-  (item.sourceId==='tanay'||item.sourceId==='rizal'||/\b(?:tanay|rizal)\b/i.test(item.title));
+  (item.sourceId==='tanay'||item.sourceId==='rizal'||/\b(?:tanay|rizal)\b/i.test(item.title)||
+   (['direct-rss','direct-wp'].includes(item.origin)&&item.localArea==='tanay-rizal'));
 }
 
 export async function verifyGovernmentFeed({base,token,apiKey,requireLocal=false,request=fetch}) {
@@ -41,7 +42,11 @@ async function selfTest(){
  await assert.rejects(requireLocal({...local,url:'https://pia.gov.ph.example.com/fixture-tanay'}),/no recent direct official/);
  await assert.rejects(requireLocal({...local,publishedAt:new Date(Date.now()-31*86400000).toISOString()}),/no recent direct official/);
  await assert.rejects(requireLocal({...local,title:'National announcement'}),/no recent direct official/);
- console.log('GOVERNMENT_FEED_GATE_SELF_TEST_PASS 10/10 (mock responses only)');
+ const bodyOnly={...local,title:'Official agriculture update',origin:'direct-rss',localArea:'tanay-rizal'};
+ assert.equal((await requireLocal(bodyOnly)).directLocalItems,1);
+ await assert.rejects(requireLocal({...bodyOnly,origin:'discovery'}),/no recent direct official/);
+ await assert.rejects(requireLocal({...bodyOnly,url:'https://pia.gov.ph.example.com/fixture'}),/no recent direct official/);
+ console.log('GOVERNMENT_FEED_GATE_SELF_TEST_PASS 13/13 (mock responses only)');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
