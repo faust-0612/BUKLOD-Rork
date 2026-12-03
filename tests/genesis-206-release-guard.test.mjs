@@ -25,3 +25,8 @@ test('approved recovery still protects section-specific online retry and account
   assert.match(output,/PASS: rollback UI recovery, account-cache isolation/);
   assert.match(output,/PASS: production security anchors and PR validation are aligned/);
 });
+
+test('tapping the current Public destination clears pending UI without re-navigation',()=>{
+  const output=execFileSync(process.execPath,['scripts/test-bottom-nav-concurrency.cjs'],{encoding:'utf8'});
+  assert.match(output,/PASS: native latest request, web latest request, scope ordering/);
+});
