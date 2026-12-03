@@ -105,7 +105,8 @@
     "2026-12-03: registered four mentoring cron jobs transactionally with active=false; no reminder, reward or penalty processing enabled. Verified five disabled worker responses. Action Tracker scoped activation already applied by parallel work. Strengthened release catalog gate, verified HOLD on production. Mandatory package cutoff unchanged disabled; no OTA published.",
     "2026-12-03: confirmed existing SALIKSIK service guard rejected modern JSON JWT role, corrected to auth.role() in incremental production migration with five transactional claim tests; all RPC ACLs and reward/rollout disabled state unchanged. Four mentoring jobs still inactive. Provider invocation and final OTA export remain unverified.",
     "2026-12-03: Action Tracker authenticated document intake v1 deployed; existing scoped quota and draft ACL verified. Academy shared free-only budget control slice installed transactionally: 20 accepted then denied, provider pause, no member/anon execution, all synthetic changes rolled back; zero reservations and all switches disabled after deployment. No AI provider request, new APK, or OTA publication.",
-    "Government snapshot service-only RLS deployed and authenticated worker ACTIVE v1. No approved scheduler secrets or feed runtime proof. SALIKSIK legacy admin review canonical R4 bypass guarded before any settlement writes; ACL unchanged, full E2E not rerun. No release publication or mandatory activation."
+    "Government snapshot service-only RLS deployed and authenticated worker ACTIVE v1. No approved scheduler secrets or feed runtime proof. SALIKSIK legacy admin review canonical R4 bypass guarded before any settlement writes; ACL unchanged, full E2E not rerun. No release publication or mandatory activation.",
+    "Academy database finalizer now independently validates score, rubric floors, canonical source verification and dual capstone agreement before UC settlement; four service guards fail closed for NULL claims. Initial SQL parse error rolled back, corrected candidate deployed successfully with pure synthetic assertions. No award/intake activation or OTA publication."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -269,12 +270,23 @@
         "member rejected",
         "no synthetic records persisted"
       ]
+    },
+    "assessmentGuard": {
+      "migrationName": "buklod_academy_verified_assessment_guard_20261203",
+      "commit": "5e5c21cfd65f44f794d92df791dcfc4c7df0be7b",
+      "verifiedRubricThresholds": true,
+      "capstoneDualEvidence": true,
+      "scoreRecomputed": true,
+      "nullServiceClaimsDeniedByDefinition": true,
+      "syntheticPureFunctionTests": "passed",
+      "finalizerActivation": false,
+      "providerRuntimeVerified": false
     }
   },
   "latestCumulativeSource": {
-    "sha": "199b41ecdc41e509b73eab4b7becda30be622839",
+    "sha": "5e5c21cfd65f44f794d92df791dcfc4c7df0be7b",
     "branch": "integration/genesis-206-final-activation-20261203",
-    "qaState": "SALIKSIK_LEGACY_REVIEW_ISOLATION_AND_GOVERNMENT_DEPLOYMENT_RC_HELD",
+    "qaState": "ACADEMY_DATABASE_ASSESSMENT_GUARD_VERIFIED_FULL_RC_HELD",
     "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
     "reason": "MAIN shared Connect source reconciled in 9146d5fb; subsequent commit adds exact reviewed budget-control slice only. Final source native export and provider activation remain pending. Latest app source GitHub push workflows failed; local execution unavailable (no PostgreSQL, dependencies, network, or Expo auth).",
     "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
