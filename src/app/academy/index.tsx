@@ -24,8 +24,35 @@ const typedCatalog=catalog.credentials.map(c=>({
 }));
 export default function BuklodAcademyDashboard(){
  const {user}=useAuth();
- if(!(process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true')||!user?.id)return <View style={{padding:24}}><Text>Academy is not available in this release.</Text></View>;
+ const fullAccess=process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true';
+ const genesisCatalog=process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true'||process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW==='true';
+ if(!user?.id||(!fullAccess&&!genesisCatalog))return <View style={{padding:24}}><Text>Academy is not available in this release.</Text></View>;
+ // Catalog mode is deliberately isolated from all credit, research and paper RPCs.
+ if(!fullAccess)return <AcademyCatalogPreview/>;
  return <AccountScopedAcademyScreen key={user.id}/>;
+}
+function AcademyCatalogPreview(){
+ const [selected,setSelected]=useState<Tab>('all');
+ const filtered=useMemo(()=>typedCatalog.filter(item=>selected==='all'||item.tier===selected),[selected]);
+ return <ScrollView style={s.screen} contentContainerStyle={s.content}>
+  <View style={s.header}>
+   <MaterialCommunityIcons name="school-outline" size={30} color={GREEN}/>
+   <View style={{flex:1}}><Text style={s.title}>BUKLOD Academy of Higher Learning</Text>
+    <Text style={s.subtitle}>Explore non-formal learning pathways</Text></View>
+  </View>
+  <Text style={s.notice}>The Academy catalog is open. Verified credit tracking, research assessment and credentials are not yet activated. Browse requirements and prerequisites below.</Text>
+  <Text style={s.section}>Learning pathways ({typedCatalog.length})</Text>
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
+   {TIERS.map(t=><Pressable key={t} accessibilityRole="button" accessibilityState={{selected:t===selected}} onPress={()=>setSelected(t)} style={[s.pill,t===selected&&s.selected]}><Text style={[s.pillText,t===selected&&s.selectedText]}>{TIER_NAMES[t]}</Text></Pressable>)}
+  </ScrollView>
+  {filtered.map(item=><View style={s.card} key={item.code}>
+   <View style={s.cardHead}><Text style={s.cardTitle}>{item.title}</Text><Text style={s.uc}>{item.min_uc} UC required</Text></View>
+   <Text style={s.meta}>{item.code} • {TIER_NAMES[item.tier]}</Text>
+   <Text style={s.details}>{item.existing_evidence_gate}</Text>
+   <Text style={s.meta}>{item.prerequisite_credentials.length?'Prerequisites: '+item.prerequisite_credentials.join(', '):'Foundation pathway'}</Text>
+  </View>)}
+  <Text style={s.disclaimer}>Internal non-formal completion pathways; not government-recognized academic degrees, transferable college credits or ordination.</Text>
+ </ScrollView>;
 }
 function AccountScopedAcademyScreen(){
  const [summary,setSummary]=useState<{total_uc:number;awards:number;enabled:boolean}|null>(null);
