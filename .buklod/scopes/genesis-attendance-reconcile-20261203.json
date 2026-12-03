@@ -16,7 +16,8 @@
   ],
   "preserveBehaviors": [
     "Exact cluster authorization; historical attendance and BP/QMP ledger untouched; existing event filters and native runtime preserved.",
-    "Legacy release marker protections unchanged; only its stale source-shape assertion is replaced with actual config behavior."
+    "Legacy release marker protections unchanged; only its stale source-shape assertion is replaced with actual config behavior.",
+    "Legacy retry gate preserves explicit online cluster retry, organization refresh routing, and themed lesson card with the original fallback color."
   ],
   "riskAreas": [
     "faith-cluster",
@@ -44,7 +45,8 @@
     "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
     "tests/fixtures/genesis-attendance-fixture.sql",
     "tests/fixtures/genesis-attendance-assertions.sql",
-    ".github/workflows/genesis-attendance-sql-qa.yml"
+    ".github/workflows/genesis-attendance-sql-qa.yml",
+    "scripts/test-pending-client-reconciliation-20261027.cjs"
   ],
   "lockedFeatureChanges": [
     {

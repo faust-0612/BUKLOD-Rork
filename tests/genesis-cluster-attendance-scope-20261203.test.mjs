@@ -11,3 +11,13 @@ test('cluster snapshot and scoped workspace preserve explicit scope and palette'
  assert.match(s,/backgroundColor:activeTheme.cardSurface/);
  assert.match(s,/color:activeTheme.textPrimary/);
 });
+
+test('directory retry and refresh stay scope-specific and lesson card keeps theme-aware fallback',()=>{
+ const directory=read('src/app/clusters/index.tsx');
+ const lesson=read('src/components/BuklodScopeBuklodLessonPanel.tsx');
+ assert.match(directory, /Boolean\(loadError\) && online && !isOrganizationSection \? \(/);
+ assert.match(directory, /onPress=\{\(\) => void load\(query, true\)\}/);
+ assert.match(directory, /onRefresh=\{\(\) => isOrganizationSection \? void refreshOrganizations\(\) : void load\(query, true\)\}/);
+ assert.match(directory, /onPress=\{\(\) => void refreshOrganizations\(\)\}/);
+ assert.match(lesson, /backgroundColor: gc\('#5845C5', 'card'\)/);
+});
