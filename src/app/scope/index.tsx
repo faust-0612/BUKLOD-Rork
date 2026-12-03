@@ -1067,6 +1067,7 @@ function OrganizationCommunityConnect({
   return (
     <View style={styles.scopeConnectHost}>
       <BuklodConnectThread
+        key={scope.scope_id}
         mode="scope"
         containerId={scope.scope_id}
         onBackOverride={onBack}
