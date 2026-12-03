@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseChannelView} from '../scripts/connect-channel-view-parser-20261203.mjs';
+const c={name:'connect-production',id:'fixture-channel',isPaused:false,branchMapping:'{}',updateBranches:[{id:'b',name:'connect-production'}]};
+test('documented CLI currentPage wrapper',()=>assert.equal(parseChannelView({currentPage:c}).channel,c.name));
+test('direct channel object',()=>assert.equal(parseChannelView(c).id,c.id));
+test('wrong channel denied',()=>assert.throws(()=>parseChannelView({currentPage:{...c,name:'production'}})));
+test('missing id denied',()=>assert.throws(()=>parseChannelView({currentPage:{...c,id:undefined}})));
+test('invalid pagination denied',()=>assert.throws(()=>parseChannelView({currentPage:[c]})));
+test('missing branches denied',()=>assert.throws(()=>parseChannelView({...c,updateBranches:undefined})));

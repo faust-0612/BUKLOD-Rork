@@ -53,14 +53,14 @@ else
   npx --yes eas-cli@latest channel:view connect-production --json --non-interactive > /tmp/connect-prod-channel/production.json
   echo CONNECT_PRODUCTION_CHANNEL_CREATED
 fi
-node <<'NODE'
-const assert=require('node:assert/strict'),fs=require('node:fs');
-const c=JSON.parse(fs.readFileSync('/tmp/connect-prod-channel/production.json','utf8'));
-assert.equal(c.name,'connect-production');
-assert.ok(c.id);
-const summary={channel:c.name,id:c.id,branchMapping:c.branchMapping??null,branches:(c.updateBranches??[]).map(b=>({id:b.id,name:b.name}))};
+node --input-type=module <<'NODE'
+import {readFileSync,writeFileSync} from 'node:fs';
+import {parseChannelView} from './scripts/connect-channel-view-parser-20261203.mjs';
+const raw=JSON.parse(readFileSync('/tmp/connect-prod-channel/production.json','utf8'));
+const parsed=parseChannelView(raw);
+const summary={...parsed,branches:parsed.branches.map(({id,name,latestUpdateGroup})=>({id,name,latestUpdateGroupId:latestUpdateGroup?.group??latestUpdateGroup?.id??null}))};
 console.log('CONNECT_PRODUCTION_CHANNEL_BASELINE '+JSON.stringify(summary));
-fs.writeFileSync('connect-production-channel-baseline.json',JSON.stringify(summary,null,2));
+writeFileSync('connect-production-channel-baseline.json',JSON.stringify(summary,null,2));
 NODE
 # Log only response status and recognized error codes. Do not emit URLs or manifest assets.
 node <<'NODE'

@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify CLI channel response parser
+        run: node --test tests/connect-channel-view-parser-20261203.test.mjs
       - name: Install locked Expo config plugin dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Validate Expo config resolution for Connect production
