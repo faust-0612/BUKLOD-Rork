@@ -1,0 +1,27 @@
+name: Connect RC evidence via GitHub
+on:
+  push:
+    branches: ['release/connect-conso-20261203-github-evidence']
+permissions:
+  contents: read
+concurrency:
+  group: connect-rc-evidence-20261203
+  cancel-in-progress: true
+jobs:
+  readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read exact Android RC and production manifests
+        run: node scripts/connect-manifest-evidence-20261203.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: connect-manifest-evidence
+          path: connect-manifest-evidence.json
+          if-no-files-found: warn
+          retention-days: 7
