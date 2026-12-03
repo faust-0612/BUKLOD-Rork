@@ -103,7 +103,8 @@
     "2026-12-03 readback: Academy enabled=true, 53 active credentials, 0 UC ledger rows; five Academy/mentoring/ABAKA Edge deployments ACTIVE v1; no matching active or inactive cron jobs; MAIN scoped minimum 2.0.6 remains disabled. Fixed one synthetic tracker fixture SQL delimiter and confirmed GitHub readback. No production changes this pass. Full behavior suite and production release remain held.",
     "2026-12-03 SALIKSIK: five exact tested migration blobs installed atomically with full standby lockdown, private bucket restrictive policy, all four reward rules inactive; verified 12 RLS tables, 34 RPCs, zero callable by app/service roles and zero ledger records. Three authenticated Edge functions deployed v1 and read back ACTIVE; no live provider invocation or member activation. Catalog gate now requires SALIKSIK and Academy activation; expected HOLD observed. No production OTA or mandatory activation.",
     "2026-12-03: registered four mentoring cron jobs transactionally with active=false; no reminder, reward or penalty processing enabled. Verified five disabled worker responses. Action Tracker scoped activation already applied by parallel work. Strengthened release catalog gate, verified HOLD on production. Mandatory package cutoff unchanged disabled; no OTA published.",
-    "2026-12-03: confirmed existing SALIKSIK service guard rejected modern JSON JWT role, corrected to auth.role() in incremental production migration with five transactional claim tests; all RPC ACLs and reward/rollout disabled state unchanged. Four mentoring jobs still inactive. Provider invocation and final OTA export remain unverified."
+    "2026-12-03: confirmed existing SALIKSIK service guard rejected modern JSON JWT role, corrected to auth.role() in incremental production migration with five transactional claim tests; all RPC ACLs and reward/rollout disabled state unchanged. Four mentoring jobs still inactive. Provider invocation and final OTA export remain unverified.",
+    "2026-12-03: Action Tracker authenticated document intake v1 deployed; existing scoped quota and draft ACL verified. Academy shared free-only budget control slice installed transactionally: 20 accepted then denied, provider pause, no member/anon execution, all synthetic changes rolled back; zero reservations and all switches disabled after deployment. No AI provider request, new APK, or OTA publication."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -150,7 +151,10 @@
       "Four mentoring schedulers registered but inactive",
       "Ten mentoring cutovers disabled",
       "ABAKA draft worker disabled",
-      "SALIKSIK member activation, rewards, member and worker RPC ACL"
+      "SALIKSIK member activation, rewards, member and worker RPC ACL",
+      "Academy AI research provider attestation, pilot switch, intake/finalizer ACL and authorized signature",
+      "Government feed activation and source approval reconciliation",
+      "Final exact source RC export / production publish and mandatory policy activation"
     ],
     "activation": "HELD",
     "publish": "NOT_PERFORMED",
@@ -187,7 +191,20 @@
       "authenticatedScopedRpcs": 18,
       "anonymousAndPrivateAccess": "denied",
       "catalogGate": "passed",
-      "fullBehaviorSuite": "not independently reverified"
+      "fullBehaviorSuite": "not independently reverified",
+      "edge": {
+        "name": "buklod-action-intake-v1",
+        "version": 1,
+        "verifyJwt": true,
+        "status": "ACTIVE",
+        "sourceBlob": "eae184f028f053334d4620f55dc3eda81e742f2a",
+        "providerRuntimeVerified": false
+      }
+    },
+    "mainConnectReconciliation": {
+      "source": "9146d5fbe7e676bc90f48d15e7ecbd4405f53f07",
+      "scope": "MAIN compatible shared fixes only",
+      "fullRuntimeQA": false
     }
   },
   "academy": {
@@ -214,7 +231,7 @@
     "researchIntakeEnabled": false,
     "facultyFinalizeEnabled": false,
     "authorizedSignaturePresent": false,
-    "providerBudgetRpcPresent": false,
+    "providerBudgetRpcPresent": true,
     "edgeFunctions": [
       {
         "name": "buklod-academy-paper-v1",
@@ -225,14 +242,29 @@
         "version": 1
       }
     ],
-    "clientReleased": false
+    "clientReleased": false,
+    "providerBudget": {
+      "migration": "20261203104252",
+      "source": "3f40024229b3bbb090ad3834ed168c6d9d83bb92",
+      "dailyCalls": 20,
+      "learningPilotEnabled": false,
+      "reservationRows": 0,
+      "serviceOnly": true,
+      "tests": [
+        "disabled guard",
+        "20 accepted / 21st denied",
+        "provider pause",
+        "member rejected",
+        "no synthetic records persisted"
+      ]
+    }
   },
   "latestCumulativeSource": {
-    "sha": "a88a6ad768b8a01a4a6f2a14193040d81ff09118",
+    "sha": "af1190a9f22063e613476b01a36e83ac1d2c344d",
     "branch": "integration/genesis-206-final-activation-20261203",
-    "qaState": "SALIKSIK_SERVICE_CLAIM_COMPATIBILITY_VERIFIED_FULL_RELEASE_HELD",
+    "qaState": "ACADEMY_BUDGET_STANDBY_VERIFIED_ACTION_INTAKE_DEPLOYED_FULL_RC_HELD",
     "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
-    "reason": "Final RC QA and publish pending; Vercel build-rate-limit on preceding app source f59ae70c. New source changes only catalog gate. Actual mentoring cutovers and ABAKA worker readiness required.",
+    "reason": "MAIN shared Connect source reconciled in 9146d5fb; subsequent commit adds exact reviewed budget-control slice only. Final source native export and provider activation remain pending. Latest app source GitHub push workflows failed; local execution unavailable (no PostgreSQL, dependencies, network, or Expo auth).",
     "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
     "publish": false,
     "previousQaSource": "5a2d8a6cf61d2e11620c11b6d31f83169ebf96d9"
