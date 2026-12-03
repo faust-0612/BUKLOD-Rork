@@ -107,6 +107,7 @@ import {
   applyConnectInboxRealtimeActivity,
   sortConnectInboxByActivity,
 } from '@/lib/connectInboxActivity';
+import { sortConnectLocationRooms, isLocationWallShare } from '@/lib/connectLocationRooms';
 import { communityUnreadTabCounts } from '@/lib/connectInboxBadgeTotals';
 import { invalidateBuklodConnectUnreadCaches } from '@/lib/buklodR4RequestShield';
 import {
@@ -1352,7 +1353,10 @@ function ConnectScreenInner({
       ]
     : currentThreads,[isSearching,currentThreads,query,tab,people,personal]);
 
-  const organizedRooms = useMemo(()=>organizeConnectInbox(filteredRooms, row=>`scope:${row.scope_id}`, preferences, inboxFilter, isSearching),[filteredRooms,preferences,inboxFilter,isSearching]);
+  const organizedRooms = useMemo(() => {
+    const organized = organizeConnectInbox(filteredRooms, row=>`scope:${row.scope_id}`, preferences, inboxFilter, isSearching);
+    return communityFilter === 'location' ? sortConnectLocationRooms(organized) : organized;
+  }, [filteredRooms, preferences, inboxFilter, isSearching, communityFilter]);
   const organizedThreads = useMemo(()=>organizeConnectInbox(currentThreads.filter(row=>!isSearching||matchesConnectInboxSearch(row,query)), row=>`direct:${row.thread_id}`, preferences, inboxFilter, isSearching),[currentThreads,isSearching,query,preferences,inboxFilter]);
   const organizedPersonal = useMemo(()=>tab === 'requests' ? personalListData : [...organizedThreads, ...(isSearching && inboxFilter==='all' ? personalListData.filter((row): row is Person => 'user_id' in row && !('thread_id' in row)) : [])],[tab,personalListData,organizedThreads,isSearching,inboxFilter]);
   const inboxRows = useMemo(() => buildConnectInboxAdRows<CommunityRoom | PersonalThread | Person>(
@@ -1496,7 +1500,7 @@ function ConnectScreenInner({
                     scopeId={item.scope_id}
                     scopeName={item.scope_name}
                     scopeType={item.scope_type}
-                    preview={connectMessagePreview(item.last_message)}
+                    preview={item.scope_type === 'LOCAL' && isLocationWallShare(item.last_message) ? 'Open conversation' : connectMessagePreview(item.last_message)}
                     timeLabel={formatInboxTime(item.last_message_at)}
                     unreadCount={item.unread_count}
                     iconName={iconFor(item.scope_type)}
