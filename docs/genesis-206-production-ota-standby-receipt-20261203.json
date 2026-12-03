@@ -106,7 +106,8 @@
     "2026-12-03: confirmed existing SALIKSIK service guard rejected modern JSON JWT role, corrected to auth.role() in incremental production migration with five transactional claim tests; all RPC ACLs and reward/rollout disabled state unchanged. Four mentoring jobs still inactive. Provider invocation and final OTA export remain unverified.",
     "2026-12-03: Action Tracker authenticated document intake v1 deployed; existing scoped quota and draft ACL verified. Academy shared free-only budget control slice installed transactionally: 20 accepted then denied, provider pause, no member/anon execution, all synthetic changes rolled back; zero reservations and all switches disabled after deployment. No AI provider request, new APK, or OTA publication.",
     "Government snapshot service-only RLS deployed and authenticated worker ACTIVE v1. No approved scheduler secrets or feed runtime proof. SALIKSIK legacy admin review canonical R4 bypass guarded before any settlement writes; ACL unchanged, full E2E not rerun. No release publication or mandatory activation.",
-    "Academy database finalizer now independently validates score, rubric floors, canonical source verification and dual capstone agreement before UC settlement; four service guards fail closed for NULL claims. Initial SQL parse error rolled back, corrected candidate deployed successfully with pure synthetic assertions. No award/intake activation or OTA publication."
+    "Academy database finalizer now independently validates score, rubric floors, canonical source verification and dual capstone agreement before UC settlement; four service guards fail closed for NULL claims. Initial SQL parse error rolled back, corrected candidate deployed successfully with pure synthetic assertions. No award/intake activation or OTA publication.",
+    "SALIKSIK R4 daily request quota serialized per user before topic lookup and quota check; installed migration 20261203110430 and verified function readback. No real requests or rewards. Rechecked release gate: HOLD on inactive mentoring switches/schedulers, ABAKA draft worker, and SALIKSIK rollout/ACL/reward activation. GitHub failed run 47091623012 has no jobs. No available Expo credential/CLI or matching installed local dependency tree; plugin search found no Expo publishing connector. Mandatory MAIN policy still disabled. No live OTA."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -284,9 +285,9 @@
     }
   },
   "latestCumulativeSource": {
-    "sha": "5e5c21cfd65f44f794d92df791dcfc4c7df0be7b",
+    "sha": "196aab18e48f1d0a4a7159cb2bfffe6eb7c37478",
     "branch": "integration/genesis-206-final-activation-20261203",
-    "qaState": "ACADEMY_DATABASE_ASSESSMENT_GUARD_VERIFIED_FULL_RC_HELD",
+    "qaState": "SALIKSIK_QUOTA_SERIALIZATION_INSTALLED_CATALOG_HOLD_VERIFIED",
     "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
     "reason": "MAIN shared Connect source reconciled in 9146d5fb; subsequent commit adds exact reviewed budget-control slice only. Final source native export and provider activation remain pending. Latest app source GitHub push workflows failed; local execution unavailable (no PostgreSQL, dependencies, network, or Expo auth).",
     "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
@@ -354,6 +355,16 @@
       "legacyUploadedReviewPreserved": true,
       "structuralVerification": true,
       "fullBehaviorReverified": false
+    },
+    "requestQuotaSerialization": {
+      "migration": "20261203110430",
+      "source": "196aab18e48f1d0a4a7159cb2bfffe6eb7c37478",
+      "lock": "per learner across topics",
+      "dailyLimit": 3,
+      "guardBeforeLookupAndInsert": true,
+      "structuralVerification": true,
+      "concurrentFullE2eVerified": false,
+      "rolloutEnabled": false
     }
   }
 }
