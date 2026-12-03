@@ -7,6 +7,7 @@ on:
       - 'src/components/points/BuklodPointsRewardsScreen.tsx'
       - 'src/components/BuklodMentoringIntegrityCards.tsx'
       - 'scripts/db-reconcile/mentoring_reward_finance_operator_candidate.sql'
+      - 'tests/mentoring-finance-cloud-qa.test.mjs'
       - 'supabase/functions/saliksik-auto-v1/index.ts'
 permissions:
   contents: read
