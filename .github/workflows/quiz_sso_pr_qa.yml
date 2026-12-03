@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'src/lib/buklodQuizEntry.ts'
+      - 'tests/quiz-central-entry-retired-backend.test.cjs'
       - 'src/components/BuklodFoundationWorkspaceNav.tsx'
       - 'src/components/classroom/BuklodQuizStudentEntry.tsx'
       - 'src/app/profile/buklod-classroom.tsx'
@@ -41,7 +42,7 @@ jobs:
           set -euo pipefail
 
           grep -F 'BUKLOD_QUIZ_UNIFIED_MAIN_ENTRY_R21' 'src/lib/buklodQuizEntry.ts'
-          grep -F 'buklod-quiz-main-entry-v1' 'src/lib/buklodQuizEntry.ts'
+          grep -F 'buklod-quiz-entry-v2' 'src/lib/buklodQuizEntry.ts'
           grep -F 'supabase.auth.getUser(accessToken)' 'src/lib/buklodQuizEntry.ts'
           grep -F 'supabase.auth.refreshSession()' 'src/lib/buklodQuizEntry.ts'
           grep -F 'await Linking.openURL(launchUrl)' 'src/lib/buklodQuizEntry.ts'
@@ -53,7 +54,7 @@ jobs:
           grep -F "source: 'buklod-main-faculty-examiner'" 'src/app/profile/buklod-faculty.tsx'
           grep -F "source: 'buklod-main-faculty-results'" 'src/app/profile/buklod-faculty-quiz-results.tsx'
 
-          if grep -R -n -F 'https://buklod-quiz.expo.app' src; then
+          if grep -R -n -F --exclude=buklodQuizEntry.ts 'https://buklod-quiz.expo.app' src; then
             echo 'ERROR: client-side bare BUKLOD Quiz URL detected. Use openBuklodQuizFromMain().' >&2
             exit 1
           fi
@@ -64,3 +65,6 @@ jobs:
             echo 'ERROR: legacy Quiz token-in-URL handoff detected.' >&2
             exit 1
           fi
+
+      - name: Verify centralized Quiz entry regression
+        run: node --test tests/quiz-central-entry-retired-backend.test.cjs
