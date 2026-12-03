@@ -1,3 +1,5 @@
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
+import { listConnectSafetyReports, resolveConnectSafetyReport } from '@/lib/buklodContentReports';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -36,7 +38,7 @@ export default function ContentReportsAdmin() {
     const seq = ++loadVersion.current;
     setLoading(true);
     try {
-      const rows = await listContentReports();
+      const rows = await (isBuklodConnectStandalone ? listConnectSafetyReports() : listContentReports());
       if (seq !== loadVersion.current) return;
       setReports(rows);
       setLoadError(false);
@@ -59,12 +61,12 @@ export default function ContentReportsAdmin() {
     if (!allowed || pendingActions.current.has(item.id)) return;
     pendingActions.current.add(item.id);
     try {
-      await resolveContentReport({
+      await (item.entity_type.startsWith('connect_') ? resolveConnectSafetyReport : resolveContentReport)({
         reportId: item.id,
         hideContent: hide,
         resolution: hide
           ? 'Hidden after System Admin review.'
-          : 'Reviewed; the post or comment stays visible.',
+          : 'Reviewed; no content removed by this action.',
       });
       await load();
     } catch (error: any) {
@@ -88,7 +90,7 @@ export default function ContentReportsAdmin() {
           <RefreshControl refreshing={loading} onRefresh={() => void load()} />
         }
       >
-        <Text style={shared.h1}>Reported posts & comments</Text>
+        <Text style={shared.h1}>{isBuklodConnectStandalone?'Connect safety reports':'Reported posts & comments'}</Text>
         <Text style={shared.muted}>
           Members tap Report on a post or comment and choose a reason.
           Open items wait here for a System Admin.
@@ -159,10 +161,10 @@ export default function ContentReportsAdmin() {
 
                 {open && !loadError && !loading ? (
                   <View style={{ gap: 8, marginTop: 10 }}>
-                    <Button
+                    {item.entity_type !== 'connect_user' && <Button
                       title="HIDE AND CLOSE"
                       onPress={() => void actionReport(item, true)}
-                    />
+                    />}
                     <Button
                       title="KEEP VISIBLE AND CLOSE"
                       outline

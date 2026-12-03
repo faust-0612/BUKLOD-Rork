@@ -68,6 +68,9 @@ export function contentReportReasonLabel(reason: string) {
 
 export function contentReportEntityLabel(entityType: string) {
   switch (String(entityType || '').toLowerCase()) {
+    case 'connect_direct_message': return 'Direct message';
+    case 'connect_scope_message': return 'Community message';
+    case 'connect_user': return 'User';
     case 'comment':
       return 'Comment';
     case 'prayer':
@@ -120,8 +123,9 @@ export async function submitContentReport(args: {
     throw new Error('This item can no longer be reported.');
   }
 
+  const connect = ['connect_direct_message','connect_scope_message','connect_user'].includes(entityType);
   const { error } = await (supabase as any).rpc(
-    'submit_content_report',
+    connect ? 'buklod_connect_report_v1' : 'submit_content_report',
     {
       p_entity_type: entityType,
       p_entity_id: entityId,
@@ -161,6 +165,16 @@ export async function listContentReports(): Promise<ContentReportRow[]> {
   return (data ?? [])
     .map((row) => readReportRow(row))
     .filter((row): row is ContentReportRow => !!row);
+}
+
+export async function listConnectSafetyReports(): Promise<ContentReportRow[]> {
+  const {data,error}=await (supabase as any).rpc('buklod_connect_moderation_queue_v1');
+  if(error || !Array.isArray(data)) throw new Error(error?.message || 'Connect moderation queue unavailable');
+  return data.map(readReportRow).filter((row: ContentReportRow|null): row is ContentReportRow=>!!row);
+}
+export async function resolveConnectSafetyReport(args:{reportId:string;hideContent:boolean;resolution:string}) {
+  const {error}=await (supabase as any).rpc('buklod_connect_resolve_report_v1',{p_id:args.reportId,p_hide:args.hideContent,p_resolution:args.resolution});
+  if(error) throw new Error(error.message);
 }
 
 export async function resolveContentReport(args: {

@@ -57,6 +57,7 @@ type Props = {
   onReact?: (key: string) => void;
   onClose: () => void;
   onReply: () => void;
+  onReport?: () => void;
   onCopy: () => void;
   onForward: () => void;
   /** Scoped outgoing messages expose the room-cursor Seen By report. */
@@ -307,6 +308,7 @@ export function ConnectMessageActionSheet({
   onReact,
   onClose,
   onReply,
+  onReport,
   onCopy,
   onForward,
   onSeenBy,
@@ -348,6 +350,8 @@ export function ConnectMessageActionSheet({
       onPress: onDeleteForMe,
     },
   ];
+
+  if (!own && onReport) items.push({key:'report',label:'Report message',icon:'flag-outline',onPress:onReport});
 
   if (own && onSeenBy) {
     items.splice(3, 0, {

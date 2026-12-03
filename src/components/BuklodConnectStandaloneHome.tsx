@@ -16,7 +16,7 @@ const INK = '#1E3814';
 
 export default function BuklodConnectStandaloneHome() {
   const insets = useSafeAreaInsets();
-  const { session, loading } = useAuth();
+  const { session, loading, hasRole } = useAuth();
   const { requiresAcceptance } = useCompliance();
   const { config } = useRuntimeConfig();
   const [signingOut, setSigningOut] = useState(false);
@@ -62,6 +62,7 @@ export default function BuklodConnectStandaloneHome() {
           <Text style={styles.title}>Connect</Text>
           <Text style={styles.subtitle}>Messages · Calls · Push-to-Talk</Text>
         </View>
+        {hasRole('system_admin') && <Pressable accessibilityRole="button" accessibilityLabel="Connect safety reports" onPress={()=>router.push('/admin/content-reports' as any)} style={styles.signOut}><MaterialCommunityIcons name="shield-check-outline" size={22} color={INK}/></Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Sign out" disabled={signingOut} onPress={confirmSignOut} style={styles.signOut}>
           <MaterialCommunityIcons name="logout-variant" size={22} color={INK} />
         </Pressable>

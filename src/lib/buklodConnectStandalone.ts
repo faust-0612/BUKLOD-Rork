@@ -10,7 +10,7 @@ export const BUKLOD_PTT_ROUTE = '/personal-home/ptt' as const;
 
 export function isBuklodConnectAllowedPath(pathname: string): boolean {
   const path = String(pathname || '/');
-  return path === '/' ||
+  return path === '/' || path === '/admin/content-reports' ||
     /^\/connect(\/|$)/.test(path) ||
     /^\/personal-home\/ptt\/?$/.test(path) ||
     /^\/(office|post)\/[A-Za-z0-9-]+\/?$/.test(path) ||

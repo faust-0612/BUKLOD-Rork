@@ -85,6 +85,9 @@ import {
 } from '@/providers/ChatBackgroundProvider';
 import { ConnectComposer } from '@/components/connect/ConnectComposer';
 import { ConnectComposerPicker } from '@/components/connect/ConnectComposerPicker';
+import BuklodContentReportSheet from '@/components/BuklodContentReportSheet';
+import ConnectSafetyMenu from '@/components/connect/ConnectSafetyMenu';
+import { readConnectSafety, type ConnectSafetyState } from '@/lib/connectSafety';
 import { ConnectMessageActionSheet, type ConnectMessageActionAnchor } from '@/components/connect/ConnectMessageActionSheet';
 import { ConnectMessageBubble } from '@/components/connect/ConnectMessageBubble';
 import { ConnectPressable } from '@/components/connect/ConnectPressable';
@@ -743,6 +746,9 @@ function BuklodConnectThreadInner({
       string | null
     >(initialOtherUserId ?? null);
 
+  const [safetyState,setSafetyState] = useState<ConnectSafetyState|null>(null);
+  const [reportTarget,setReportTarget] = useState<{type:string;id:string}|null>(null);
+
     /* PATCH_171E_DIRECT_CALLS_NO_LEGACY_ROUTE */
   const directVideoClient =
     useStreamVideoClient();
@@ -800,6 +806,8 @@ function BuklodConnectThreadInner({
 
         try {
           /* PATCH_175A_R2_DIRECT_CALL_CLIENT_READY */
+          // UI guard only; provider-side incoming call enforcement is a separate release gate.
+          if (!(await readConnectSafety(otherUserId)).contact_allowed) { Alert.alert('Call unavailable','Direct contact is unavailable.'); return; }
           const callClient = await ensureBuklodStreamVideoClient();
 
           /*
@@ -3858,7 +3866,7 @@ const [
             : Math.max(insets.top, 12)
         }
         otherUserId={mode === 'direct' ? otherUserId : null}
-        showDirectCalls={mode === 'direct' && !!otherUserId}
+        showDirectCalls={mode === 'direct' && !!otherUserId && safetyState?.contact_allowed !== false}
         callStarting={directCallStarting}
         onBack={leaveThread}
         onOpenLibrary={() => setLibraryOpen(true)}
@@ -3870,7 +3878,9 @@ const [
           />
         }
         rightSlot={
-          managedCompactScope && officeEnabled ? (
+          mode === 'direct' && otherUserId ? (
+            <ConnectSafetyMenu key={profileId+':'+otherUserId} peer={otherUserId} onState={setSafetyState} onReport={()=>setReportTarget({type:'connect_user',id:otherUserId})}/>
+          ) : managedCompactScope && officeEnabled ? (
             <View style={styles.headerActions}>
               <ConnectPressable
                 accessibilityLabel="Open Organizer Office"
@@ -5033,7 +5043,7 @@ const [
           draftRef.current = value;
           setDraft(value);
         }}
-        onSend={send}
+        onSend={()=>{if(mode==='direct' && safetyState?.contact_allowed===false){Alert.alert('Message unavailable','Direct contact is unavailable.');return;}send();}}
         onFocus={() => {
           composerFollowsLatestRef.current = true;
           pendingLatestScrollRef.current = true;
@@ -5139,6 +5149,7 @@ const [
       </View>
       </View>
 
+      <BuklodContentReportSheet visible={!!reportTarget} entityType={reportTarget?.type} entityId={reportTarget?.id} onClose={()=>setReportTarget(null)}/>
       <ConnectMessageActionSheet
         visible={!!actionTargetMessage}
         anchor={actionAnchor}
@@ -5181,6 +5192,7 @@ const [
         }}
         onClose={closeMessageActions}
         onReply={handleMessageReply}
+        onReport={actionTargetMessage && actionTargetMessage.sender_id !== profileId ? ()=>setReportTarget({type:mode==='direct'?'connect_direct_message':'connect_scope_message',id:actionTargetMessage.id}) : undefined}
         onCopy={() => void handleMessageCopy()}
         onForward={() => void handleMessageForward()}
         onSeenBy={
