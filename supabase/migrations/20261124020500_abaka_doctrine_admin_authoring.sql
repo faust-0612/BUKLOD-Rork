@@ -19,7 +19,8 @@ create table if not exists private.buklod_abc_doctrine_publication_audit (
   note text not null check (char_length(note) between 30 and 2000),
   at timestamptz not null default now()
 );
-revoke all on private.buklod_abc_doctrine_publication_audit from public, anon, authenticated;
+alter table private.buklod_abc_doctrine_publication_audit enable row level security;
+revoke all on private.buklod_abc_doctrine_publication_audit from public,anon,authenticated,service_role;
 
 -- Drafts and answer keys never become readable by a public SELECT/RLS policy.
 create or replace function public.buklod_abc_doctrine_admin_list_v1()

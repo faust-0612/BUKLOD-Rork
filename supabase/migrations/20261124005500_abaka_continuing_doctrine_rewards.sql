@@ -34,7 +34,8 @@ create table if not exists private.buklod_abc_doctrinal_answers (
   lesson_id text primary key references public.buklod_abc_doctrinal_lessons(lesson_id) on delete cascade,
   correct_option text not null check (correct_option in ('A','B','C','D'))
 );
-revoke all on private.buklod_abc_doctrinal_answers from public, anon, authenticated;
+alter table private.buklod_abc_doctrinal_answers enable row level security;
+revoke all on private.buklod_abc_doctrinal_answers from public,anon,authenticated,service_role;
 
 create table if not exists private.buklod_abc_doctrine_quiz_attempts (
  user_id uuid not null references public.profiles(id) on delete cascade,
@@ -52,8 +53,10 @@ create table if not exists private.buklod_abc_doctrine_reflection_hashes (
  primary key(user_id,content_hash),
  unique(user_id,lesson_id)
 );
-revoke all on private.buklod_abc_doctrine_quiz_attempts from public,anon,authenticated;
-revoke all on private.buklod_abc_doctrine_reflection_hashes from public,anon,authenticated;
+alter table private.buklod_abc_doctrine_quiz_attempts enable row level security;
+revoke all on private.buklod_abc_doctrine_quiz_attempts from public,anon,authenticated,service_role;
+alter table private.buklod_abc_doctrine_reflection_hashes enable row level security;
+revoke all on private.buklod_abc_doctrine_reflection_hashes from public,anon,authenticated,service_role;
 -- No direct client permission to the private schema/table; only this trusted RPC checks answers.
 
 alter table public.buklod_abc_growth_progress
