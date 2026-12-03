@@ -1,5 +1,10 @@
 -- Endless ABaKa: service-only draft queue. Never changes publication or BP rules.
 -- Install only after the existing ABaKa authoring migrations and Bible corpus.
+-- Fail closed until explicit worker cutover; no automatic publication.
+create table if not exists private.buklod_abaka_auto_cutover_v1(singleton boolean primary key default true check(singleton),enabled boolean not null default false);
+alter table private.buklod_abaka_auto_cutover_v1 enable row level security;
+revoke all on private.buklod_abaka_auto_cutover_v1 from public,anon,authenticated,service_role;
+insert into private.buklod_abaka_auto_cutover_v1(singleton,enabled) values(true,false) on conflict(singleton) do nothing;
 create table if not exists private.buklod_abaka_auto_runs (
  day_key date primary key,
  status text not null check(status in ('running','failed','done')),
@@ -24,6 +29,7 @@ declare
  r private.buklod_abaka_auto_runs%rowtype;
  p integer; b integer; c integer; n integer; level text; source jsonb; recent jsonb;
 begin
+ if not exists(select 1 from private.buklod_abaka_auto_cutover_v1 where singleton and enabled) then return jsonb_build_object('status','skipped','reason','disabled'); end if;
  perform pg_catalog.pg_advisory_xact_lock(4204,20261124);
  select * into r from private.buklod_abaka_auto_runs where day_key=d;
  if found and (r.status='done' or r.attempts>=3 or (r.status='running' and r.lease_until>now())) then
@@ -69,6 +75,7 @@ declare
  id text; num text; prereq text; title_text text; question_text text; opts text[];
  blocks jsonb; ref jsonb; body_text text; answer text;
 begin
+ if not exists(select 1 from private.buklod_abaka_auto_cutover_v1 where singleton and enabled) then raise exception 'ABAKA draft worker disabled'; end if;
  perform pg_catalog.pg_advisory_xact_lock(4204,20261124);
  select * into r from private.buklod_abaka_auto_runs where day_key=p_day and lease_token=p_token for update;
  if not found then raise exception 'Invalid lease'; end if;

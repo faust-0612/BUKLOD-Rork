@@ -138,7 +138,8 @@ declare
   completed_when timestamptz;
   credit_enabled boolean;
 begin
-  if actor is null then raise exception 'Authentication required'; end if;
+  if actor is null then raise exception 'Authentication required' using errcode='42501'; end if;
+  if not exists(select 1 from public.profiles p where p.id=actor and p.is_active and p.user_deactivated_at is null) then raise exception 'Active account required' using errcode='42501'; end if;
   if normalized_id !~ '^doctrine-[0-9]{4,}$' then raise exception 'Unknown doctrinal lesson'; end if;
 
   -- Serializes all doctrine completions for one account, including daily cap checks.
@@ -233,6 +234,7 @@ begin
   award := case when today_points + points_for_level <= 50 then points_for_level else 0 end;
   -- Official System Admin accounts are excluded from BP, but may still study.
   if public.buklod_is_system_admin() then award := 0; end if;
+  if private.buklod_is_platform_official_v1(actor) then award := 0; end if;
   if award > 0 then
     insert into public.buklod_points_ledger
       (user_id,direction,points,activity_type,source_key,source_id,description,awarded_by)
@@ -252,7 +254,7 @@ begin
   returning completed_at into completed_when;
 
   if award_ledger is not null then
-    select claim_state into ledger_state from public.buklod_points_ledger
+    select claim_state,points into ledger_state,award from public.buklod_points_ledger
       where id=award_ledger and user_id=actor;
   end if;
   return jsonb_build_object('lesson_id',normalized_id,'completed',true,
