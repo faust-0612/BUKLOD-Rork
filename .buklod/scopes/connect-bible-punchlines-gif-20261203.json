@@ -1,0 +1,82 @@
+{
+  "contractVersion": 2,
+  "objective": "Add 24 original Filipino Bible Character Punchlines GIFs to the Genesis MAIN reaction catalog.",
+  "baseRef": "fa04b0b258a77f1e43ddc94acaecd04bd58491ff",
+  "productionBaselineEvidence": "Genesis integration source pinned at fa04b0b. Canonical main source observed at 9aed7d6. Production runtime containing this category has not been verified.",
+  "chosenApproach": "Use the existing shared GIF catalog and commit-pinned HTTPS URLs for the original pack.",
+  "selectionRationale": "Existing native and web consumers use HTTPS media URLs and the original pack can load on demand without increasing the Expo OTA download.",
+  "alternativeApproaches": [
+    "Bundle GIF binaries in the Expo update, requiring new local asset behavior in existing remote consumers.",
+    "Use existing HTTPS GIF consumers and publish an immutable repository asset snapshot."
+  ],
+  "acceptanceChecks": [
+    "Dedicated category returns all 24 GIFs and no GIPHY results.",
+    "Search the original captions with paging and use normal GIF send.",
+    "Confirm animated preview and send in a verified Android and web RC."
+  ],
+  "preserveBehaviors": [
+    "Existing GIF categories, GIPHY search and fallback behavior.",
+    "Current chat attachment upload and room permissions.",
+    "Existing Wall comment media flow and Expo runtime."
+  ],
+  "riskAreas": [
+    "connect"
+  ],
+  "regressionTests": [
+    "tests/connect-bible-punchlines-gif.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/lib/buklodConnectGifCatalog.ts",
+    "tests/connect-bible-punchlines-gif.test.mjs",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-David.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-David-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Jonah.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Jonah-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Noah.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Noah-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Moses.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Moses-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Daniel.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Daniel-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Zacchaeus.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Zacchaeus-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Samson.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Samson-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Esther.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Esther-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Joseph.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Joseph-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Gideon.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Gideon-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Peter.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Peter-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth-Kanto.gif"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add a dedicated category of original GIF attachments.",
+      "preservedBehaviors": [
+        "Existing GIF categories, GIPHY search and fallback behavior.",
+        "Current chat attachment upload and room permissions.",
+        "Existing Wall comment media flow and Expo runtime."
+      ],
+      "tests": [
+        "tests/connect-bible-punchlines-gif.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Add a dedicated category of original GIF attachments.",
+      "preservedBehaviors": [
+        "Existing GIF categories, GIPHY search and fallback behavior.",
+        "Current chat attachment upload and room permissions.",
+        "Existing Wall comment media flow and Expo runtime."
+      ],
+      "tests": [
+        "tests/connect-bible-punchlines-gif.test.mjs"
+      ]
+    }
+  ]
+}
