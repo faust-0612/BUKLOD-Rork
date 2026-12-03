@@ -107,7 +107,8 @@
     "2026-12-03: Action Tracker authenticated document intake v1 deployed; existing scoped quota and draft ACL verified. Academy shared free-only budget control slice installed transactionally: 20 accepted then denied, provider pause, no member/anon execution, all synthetic changes rolled back; zero reservations and all switches disabled after deployment. No AI provider request, new APK, or OTA publication.",
     "Government snapshot service-only RLS deployed and authenticated worker ACTIVE v1. No approved scheduler secrets or feed runtime proof. SALIKSIK legacy admin review canonical R4 bypass guarded before any settlement writes; ACL unchanged, full E2E not rerun. No release publication or mandatory activation.",
     "Academy database finalizer now independently validates score, rubric floors, canonical source verification and dual capstone agreement before UC settlement; four service guards fail closed for NULL claims. Initial SQL parse error rolled back, corrected candidate deployed successfully with pure synthetic assertions. No award/intake activation or OTA publication.",
-    "SALIKSIK R4 daily request quota serialized per user before topic lookup and quota check; installed migration 20261203110430 and verified function readback. No real requests or rewards. Rechecked release gate: HOLD on inactive mentoring switches/schedulers, ABAKA draft worker, and SALIKSIK rollout/ACL/reward activation. GitHub failed run 47091623012 has no jobs. No available Expo credential/CLI or matching installed local dependency tree; plugin search found no Expo publishing connector. Mandatory MAIN policy still disabled. No live OTA."
+    "SALIKSIK R4 daily request quota serialized per user before topic lookup and quota check; installed migration 20261203110430 and verified function readback. No real requests or rewards. Rechecked release gate: HOLD on inactive mentoring switches/schedulers, ABAKA draft worker, and SALIKSIK rollout/ACL/reward activation. GitHub failed run 47091623012 has no jobs. No available Expo credential/CLI or matching installed local dependency tree; plugin search found no Expo publishing connector. Mandatory MAIN policy still disabled. No live OTA.",
+    "GitHub exact final QA 47095718602 success on both jobs; artifact 15713995181 digest independently confirmed via GitHub metadata. Production finance source reversal remains unverified. No production ledger writes, flag changes or OTA publication in this reconciliation."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -219,6 +220,25 @@
       "schedulerCredentialsPresent": 0,
       "scheduled": false,
       "feedRuntimeVerified": false
+    },
+    "rcArtifact": {
+      "runId": 47095718602,
+      "artifactId": 15713995181,
+      "source": "7f95bdacae2c33992562f404002be6d9c2792ce4",
+      "githubDigest": "sha256:d41a4b442c637e1b00a1e6caeb90198a2e1257defed2f233c5351be9bb8d3db6",
+      "clientJob": "success",
+      "backendJob": "success",
+      "published": false
+    },
+    "mentoringReversalBlocker": {
+      "state": "HOLD",
+      "verifiedExistingContracts": [
+        "BP debit trigger subtracts available points with zero floor; does not cancel pending claims or reduce lifetime points",
+        "claim states pending/claimed/legacy only; pending reward remains claimable unless canonical cancellation is implemented",
+        "QMP period guard forbids writes to FINALIZED/PAYABLE/PAID/LOCKED periods",
+        "existing finance fixture checks durable invalidation review and idempotency, not actual production ledger reversal"
+      ],
+      "required": "Implement and verify source-linked reversal with pending/claimed distinction, open-period QMP atomic reconciliation, closed-period audited adjustment policy, and idempotent retries. No generic debit or historical settlement edit."
     }
   },
   "academy": {
@@ -285,11 +305,11 @@
     }
   },
   "latestCumulativeSource": {
-    "sha": "196aab18e48f1d0a4a7159cb2bfffe6eb7c37478",
+    "sha": "7f95bdacae2c33992562f404002be6d9c2792ce4",
     "branch": "integration/genesis-206-final-activation-20261203",
-    "qaState": "SALIKSIK_QUOTA_SERIALIZATION_INSTALLED_CATALOG_HOLD_VERIFIED",
+    "qaState": "EXACT_ANDROID_EXPORT_AND_ISOLATED_BACKEND_PASS_PRODUCTION_FINANCE_HOLD",
     "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
-    "reason": "MAIN shared Connect source reconciled in 9146d5fb; subsequent commit adds exact reviewed budget-control slice only. Final source native export and provider activation remain pending. Latest app source GitHub push workflows failed; local execution unavailable (no PostgreSQL, dependencies, network, or Expo auth).",
+    "reason": "GitHub run 47095718602: client and backend jobs successful. Artifact 15713995181, SHA256 digest as reported by GitHub; download hash independently verified by owner's Work session, not downloaded in this session. Production activation remains held.",
     "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
     "publish": false,
     "previousQaSource": "5a2d8a6cf61d2e11620c11b6d31f83169ebf96d9"
