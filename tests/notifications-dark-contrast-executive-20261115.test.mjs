@@ -42,3 +42,11 @@ test('cluster notification decision buttons use accessible palette colors',()=>{
  assert.match(actions,/minHeight: 44/);
  assert.doesNotMatch(actions,/backgroundColor: '#FFFFFF'/);
 });
+
+test('notification heading has a full-width row above the bulk action',()=>{
+ const header=screen.split('ListHeaderComponent={')[1].split('ListEmptyComponent=')[0];
+ assert.match(header,/<View style=\{s\.header\}>\s*<View>[\s\S]*?>Notifications<\/Text>[\s\S]*?\{unreadCount\} unread<\/Text>\s*<\/View>\s*\{unreadCount>0/);
+ assert.match(screen,/header:\{flexDirection:'column',alignItems:'stretch'/);
+ assert.match(screen,/markRead:\{alignSelf:'flex-end',maxWidth:'100%',minHeight:44/);
+ assert.match(screen,/markReadText:\{flexShrink:1/);
+});
