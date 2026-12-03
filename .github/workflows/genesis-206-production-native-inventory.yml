@@ -1,0 +1,44 @@
+name: Genesis 206 signed Android build inventory (read only)
+on:
+  push:
+    branches: [dev/genesis-206-native-release-inventory-20261203]
+    paths:
+      - '.github/workflows/genesis-206-production-native-inventory.yml'
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      BUKLOD_APP_TARGET: main
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked config dependencies and verify checkout
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --no-audit --no-fund
+      - name: Read completed Android store builds with the exact public runtime
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx eas-cli@latest build:list --platform android --status finished --distribution store --channel production --app-version 2.0.6 --app-build-version 32 --runtime-version 2.0.6-genesis-production-rc --app-identifier org.mzbministry.buklod --limit 8 --json --non-interactive > "${RUNNER_TEMP}/genesis-native-builds.json"
+          node - "${RUNNER_TEMP}/genesis-native-builds.json" <<'NODE'
+          const d=JSON.parse(require('node:fs').readFileSync(process.argv[2],'utf8'));
+          const rows=Array.isArray(d)?d:d.currentPage??d.builds;
+          if(!Array.isArray(rows))throw Error('Unexpected Expo build inventory shape');
+          const allowed=rows.map(({id,appVersion,appBuildVersion,runtimeVersion,channel,gitCommitHash,buildProfile,completedAt})=>({id,appVersion,appBuildVersion,runtimeVersion,channel,gitCommitHash,buildProfile,completedAt}));
+          console.log('GENESIS_SIGNED_STORE_BUILD_INVENTORY',JSON.stringify(allowed));
+          if(!allowed.length)throw Error('No matching completed remote EAS store build; a locally built AAB may still exist');
+          console.log('Read-only proof: EAS build inventory is not Google Play delivery or a device test.');
+          NODE
