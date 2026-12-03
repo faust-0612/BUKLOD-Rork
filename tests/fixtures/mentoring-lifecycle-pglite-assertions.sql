@@ -15,6 +15,13 @@ begin
  end loop;
  perform set_config('fixture.scope',sc::text,false);
  perform set_config('request.jwt.claim.sub',m::text,false);
+ -- The production entry guard must remain fail-closed until explicit cutover.
+ begin
+  perform public.buklod_start_timed_mentoring_v1(sc,'canonical',lesson,array[a,b],'Synthetic venue',req);
+  raise exception 'DISABLED_ENTRY_ACCEPTED' using errcode='XX000';
+ exception when object_not_in_prerequisite_state then null;end;
+ -- Enable only the disposable synthetic fixture; production remains unchanged.
+ update private.buklod_mentoring_entry_cutover_v1 set enabled=true where singleton;
  update private.buklod_mentoring_assessment_cutover_v1 set enabled=true,activated_at=now()-interval '2 hours';
  update private.buklod_mentoring_worker_cutover_v1 set enabled=true;
  update private.buklod_mentoring_photo_cutover_v1 set enabled=true;

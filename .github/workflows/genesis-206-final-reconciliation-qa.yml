@@ -83,3 +83,5 @@ jobs:
           path: rc/
           retention-days: 3
           if-no-files-found: error
+
+# Retest after reconciling exact mentoring QA contracts and guarded fixture.
