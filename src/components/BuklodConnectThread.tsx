@@ -92,6 +92,8 @@ import { ConnectThreadBackground } from '@/components/connect/ConnectThreadBackg
 import { ConnectThemeSelectorButton } from '@/components/connect/ConnectThemeSelector';
 import { ConnectThreadHeader } from '@/components/connect/ConnectThreadHeader';
 import { ConnectThreadLibrary } from '@/components/connect/ConnectThreadLibrary';
+import { isLocationWallShare } from '@/lib/connectLocationRooms';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import { HIBLA, hiblaCalendarDay, hiblaDayHeading } from '@/lib/connectHibla';
 import {
   type ConnectPickedFile,
@@ -178,6 +180,7 @@ type Props = {
   focusMessageId?: string | null;
   initialTitle?: string;
   initialSubtitle?: string;
+  initialScopeType?: string;
   initialOtherUserId?: string;
   pendingTargetUserId?: string;
   onBackOverride?: () => void;
@@ -627,6 +630,7 @@ function BuklodConnectThreadInner({
   focusMessageId,
   initialTitle,
   initialSubtitle,
+  initialScopeType,
   initialOtherUserId,
   pendingTargetUserId,
   onBackOverride,
@@ -736,6 +740,8 @@ function BuklodConnectThreadInner({
 
   const [subtitle, setSubtitle] =
     useState(initialSubtitle || '');
+  const [roomScopeType, setRoomScopeType] = useState(initialScopeType || '');
+  const isLocationRoom = mode === 'scope' && roomScopeType === 'LOCAL';
 
   const [
     otherUserId,
@@ -1294,17 +1300,18 @@ const [
           item =>
             !hiddenMessageIds.has(
               item.id
-            )
+            ) && !(isLocationRoom && isLocationWallShare(item.body))
         ),
       [
         hiddenMessageIds,
         messages,
+        isLocationRoom,
       ]
     );
 
-  const hiddenMessageCount =
-    messages.length -
-    visibleMessages.length;
+  const hiddenMessageCount = messages.filter(item =>
+    hiddenMessageIds.has(item.id) && !(isLocationRoom && isLocationWallShare(item.body))
+  ).length;
 
   const messageById =
     useMemo(() => {
@@ -1449,6 +1456,7 @@ const [
 
   if (threadSession !== threadSessionKeyValue) {
     setThreadSession(threadSessionKeyValue);
+    setRoomScopeType(initialScopeType || '');
     setOfflineHydrated(false);
     setLibraryOpen(false);
     setLibraryFocusId(null);
@@ -1916,7 +1924,7 @@ const [
       if (!listRef.current || viewportHeightRef.current <= 0 ||
           contentHeightRef.current <= 0 || visibleMessageCountRef.current === 0) {
         if (visibleMessageCountRef.current === 0 && messagesRef.current.length > 0 &&
-            messagesRef.current.every(row => hiddenMessageIds.has(row.id))) finishInitialAnchor(false);
+            messagesRef.current.every(row => hiddenMessageIds.has(row.id) || (isLocationRoom && isLocationWallShare(row.body)))) finishInitialAnchor(false);
         return;
       }
       const remaining = contentHeightRef.current - viewportHeightRef.current -
@@ -2091,7 +2099,7 @@ const [
         }
         else {
           const [details, page] =
-            await Promise.all([
+            await withBuklodTimeout(Promise.all([
               (supabase as any).rpc(
                 'buklod_connect_room_details',
                 {
@@ -2101,7 +2109,7 @@ const [
               fetchScopeConnectHistoryPage(
                 effectiveContainerId
               ),
-            ]);
+            ]), 10000, 'Connect room history');
 
           if (currentLoadSessionRef.current !== requestSession) {
             return;
@@ -2129,6 +2137,7 @@ const [
               'Community Connect'
           );
 
+          setRoomScopeType(String(d?.scope_type ?? ''));
           setSubtitle(
             d?.scope_type ===
             'LOCAL'
