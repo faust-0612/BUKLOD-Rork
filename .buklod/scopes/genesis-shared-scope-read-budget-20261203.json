@@ -14,7 +14,8 @@
     "app-runtime",
     "connect",
     "faith-cluster",
-    "release-identity"
+    "release-identity",
+    "ads-finance-points"
   ],
   "allowedPaths": [
     "docs/BUKLOD_SEASON_SHARED_SCOPE_RELIABILITY_GATE_20261203.md",
@@ -28,11 +29,13 @@
     "src/lib/buklodReadBudget.ts",
     "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
     "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
-    ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json"
+    ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json",
+    "tests/scope-community-ads-feed-retention-20261203.test.mjs"
   ],
   "regressionTests": [
     "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
-    "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs"
+    "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
+    "tests/scope-community-ads-feed-retention-20261203.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -74,6 +77,16 @@
       ],
       "tests": [
         "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Progressive scoped Community feed can affect when inline ad inventory becomes visible; preserve slot generation, placement and viewability.",
+      "preservedBehaviors": [
+        "Keep existing shared ad cadence, stable slot identities, cluster and organization inventory and eligibility; no finance or reward changes."
+      ],
+      "tests": [
+        "tests/scope-community-ads-feed-retention-20261203.test.mjs"
       ]
     }
   ],
