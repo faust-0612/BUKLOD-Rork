@@ -20,8 +20,11 @@ import {
   type AttendanceEventMethod,
   type BuklodAttendanceEventFormValues,
 } from '@/components/attendance/BuklodAttendanceEventForm';
-import BuklodScopedWorkspaceScrollView from '@/components/BuklodScopedWorkspaceScrollView';
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, Card, SectionTitle } from '@/components/UI';
+import { useBuklodPresentation } from '@/hooks/useBuklodPresentation';
+import { createBuklodSharedStyles, type LegacyThemeColors } from '@/lib/buklodThemePresentation';
+import type { BuklodThemeRoles } from '@/lib/buklodTheme';
 import { useAttendancePermissions } from '@/hooks/useAttendancePermissions';
 import { useAttendanceWorkspaceScope } from '@/hooks/useAttendanceWorkspaceScope';
 import {
@@ -38,7 +41,6 @@ import {
   listBuklodAttendanceEvents,
 } from '@/lib/buklodAttendanceEvents';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
 
 type EventRow = {
   id: string;
@@ -159,6 +161,9 @@ function formatDateTime(value: string | null) {
 }
 
 export default function ScopeAttendanceScreen() {
+  const { theme, colors } = useBuklodPresentation();
+  const shared = useMemo(() => createBuklodSharedStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(colors, theme), [colors, theme]);
   const params = useLocalSearchParams();
   const showCreateParam =
     firstString(params.showCreate) || firstString(params.create);
@@ -761,9 +766,12 @@ export default function ScopeAttendanceScreen() {
     report.filter(row => row.method === method).length;
 
   return (
-    <BuklodScopedWorkspaceScrollView
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={shared.screen}>
+    <ScrollView
       style={shared.screen}
       contentContainerStyle={shared.content}
+      contentInsetAdjustmentBehavior="never"
+      keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} />
       }
@@ -1099,6 +1107,8 @@ export default function ScopeAttendanceScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Search member name..."
+                  placeholderTextColor={theme.textMuted}
+                  selectionColor={theme.accent}
                   value={memberQuery}
                   onChangeText={value => {
                     setMemberQuery(value);
@@ -1142,13 +1152,15 @@ export default function ScopeAttendanceScreen() {
           </Text>
         </Card>
       )}
-    </BuklodScopedWorkspaceScrollView>
+    </ScrollView>
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyThemeColors, theme: BuklodThemeRoles) => StyleSheet.create({
   center: {
     flex: 1,
+    backgroundColor: theme.canvas,
     padding: 24,
     justifyContent: 'center',
     gap: 12,
@@ -1182,8 +1194,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 11,
     marginBottom: 9,
-    color: colors.text,
-    backgroundColor: colors.white,
+    color: theme.textPrimary,
+    backgroundColor: theme.inputSurface,
   },
   label: {
     fontSize: 12,
@@ -1240,7 +1252,7 @@ const styles = StyleSheet.create({
   eventCard: {
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.white,
+    backgroundColor: theme.cardSurface,
     borderRadius: 14,
     padding: 13,
     marginBottom: 9,
@@ -1320,7 +1332,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: theme.cardSurface,
     borderWidth: 1,
     borderColor: colors.line,
   },
@@ -1347,7 +1359,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     padding: 12,
     marginBottom: 7,
-    backgroundColor: colors.white,
+    backgroundColor: theme.cardSurface,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
