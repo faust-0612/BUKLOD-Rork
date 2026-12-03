@@ -181,6 +181,7 @@ type Props = {
   initialOtherUserId?: string;
   pendingTargetUserId?: string;
   onBackOverride?: () => void;
+  onWorkspaceSection?: (section: 'home' | 'community' | 'connect') => void;
 };
 
 /* PATCH_173E_R3_SHARED_POST_RECEIVER
@@ -629,6 +630,7 @@ function BuklodConnectThreadInner({
   initialOtherUserId,
   pendingTargetUserId,
   onBackOverride,
+  onWorkspaceSection,
 }: Props) {
   // Web dock closes in-place on navigation, lookup failure and Back.
   // Keep the override in a ref so pending RPCs do not restart on re-renders.
@@ -3835,8 +3837,8 @@ const [
     clusterScope;
 
   const embeddedInWorkspace =
-    managedCompactScope &&
-    Boolean(onBackOverride);
+    (mode === 'scope' && Boolean(onWorkspaceSection)) ||
+    (managedCompactScope && Boolean(onBackOverride));
 
   return (
     <ConnectThreadBackground
@@ -3852,6 +3854,11 @@ const [
         subtitle={subtitle}
         showSubtitle={!managedCompactScope}
         compactEmbedded={embeddedInWorkspace}
+        onWorkspaceSection={onWorkspaceSection}
+        onOpenScopeFiles={onWorkspaceSection && officeEnabled ? () => router.push({
+          pathname: '/office/[scopeId]',
+          params: { scopeId: effectiveContainerId },
+        } as any) : undefined}
         paddingTop={
           embeddedInWorkspace
             ? 4
@@ -3870,7 +3877,7 @@ const [
           />
         }
         rightSlot={
-          managedCompactScope && officeEnabled ? (
+          onWorkspaceSection ? (officeEnabled ? <BuklodScopeCallLauncher scopeId={effectiveContainerId} title={title} compact /> : undefined) : managedCompactScope && officeEnabled ? (
             <View style={styles.headerActions}>
               <ConnectPressable
                 accessibilityLabel="Open Organizer Office"
