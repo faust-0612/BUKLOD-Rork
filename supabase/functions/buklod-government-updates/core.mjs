@@ -48,12 +48,18 @@ export function discovery(xml,source) {
  return [{id:'discovery:'+url.href,sourceId:source.id,source:source.name,category:source.category,title,body:null,mode:'headline',url:url.href,publishedAt}];
  });
 }
+// Only direct approved publishers can supply this marker. Store the marker, not the excerpt.
+function directLocalArea(source, ...fields) {
+ if(!['pia','dost4a'].includes(source.id))return {};
+ return fields.some(value=>/\btanay\s*,\s*(?:(?:province of|lalawigan ng)\s+)?rizal\b/i.test(textOnly(String(value??'').slice(0,60000))))
+   ?{localArea:'tanay-rizal'}:{};
+}
 export function officialPosts(rows,source) {
  if(!Array.isArray(rows))throw Error('Unexpected official feed');
  return rows.slice(0,5).flatMap(row=>{
  const url=ownedUrl(row?.link,source.host),title=textOnly(row?.title?.rendered),body=textOnly(row?.content?.rendered),publishedAt=dateIso(row?.date_gmt?row.date_gmt+'Z':null);
  if(!url||!title||!body||!publishedAt||row?.content?.protected||body.length>60000)return [];
- return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title,body,mode:'full',url,publishedAt}];
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title,body,mode:'full',origin:'direct-wp',...directLocalArea(source,row?.excerpt?.rendered,row?.content?.rendered),url,publishedAt}];
  });
 }
 export function approvedFacebookPhoto(value) {
@@ -101,7 +107,7 @@ export function directRss(xml,source,allowFull=false,now=Date.now()){
  // Descriptions are frequently excerpts. Never call one a complete article.
  const content=allowFull?textOnly(tag(block,'content:encoded')):'';
  const full=content.length>0&&content.length<=60000;
- return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',url,publishedAt}];
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...directLocalArea(source,tag(block,'description'),tag(block,'content:encoded')),url,publishedAt}];
  }).slice(0,8);
 }
 
