@@ -24,12 +24,14 @@
     "scripts/db-reconcile/saliksik_r4_release_preflight.sql",
     "scripts/genesis-206-ci-export.cjs",
     "scripts/government-feed-release-gate.mjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
     "tests/genesis-206-consolidated-export.test.cjs",
     "tests/genesis-206-release-guard.test.mjs"
   ],
   "regressionTests": [
     "tests/genesis-206-release-guard.test.mjs",
-    "tests/genesis-206-consolidated-export.test.cjs"
+    "tests/genesis-206-consolidated-export.test.cjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -49,7 +51,8 @@
   ],
   "acceptanceChecks": [
     "Run the repository protected feature and exact scope regression gates.",
-    "Verify the released backend and exact final artifact separately before handoff."
+    "Verify the released backend and exact final artifact separately before handoff.",
+    "Replace retired runtime regex with behavioral checks of legacy production, Genesis RC and standalone isolation; keep marker-only publisher assertions."
   ],
   "alternativeApproaches": [
     "Do not infer release readiness from Play Store availability.",
