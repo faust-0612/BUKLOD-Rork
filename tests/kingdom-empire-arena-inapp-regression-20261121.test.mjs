@@ -4,13 +4,15 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 const root=resolve(import.meta.dirname,'..');
 const read=(p)=>readFileSync(resolve(root,p),'utf8');
-test('Kingdom map retains canonical renderer and exposes an in-app Arena door',()=>{
+test('Kingdom keeps its canonical renderer and the games directory links to Arena separately',()=>{
   const map=read('src/app/games/index.tsx');
   assert.match(map,/BuklodKingdomMapPremium/);
   assert.match(map,/BuklodKingdomAdSlot/);
   const portal=read('src/features/season2/genesis/GenesisKingdomPortal.tsx');
   assert.match(map,/GenesisKingdomPortal/);
-  assert.match(portal,/\/games\/empire-arena/);
+  assert.match(portal,/router\.push\(\('\/games\/' \+ realm\.id\) as any\)/);
+  assert.doesNotMatch(portal,/\/games\/empire-arena/);
+  assert.match(read('src/features/season2/world/BuklodSpecialDoorDirectory.tsx'),/route:'\/games\/empire-arena'/);
   assert.doesNotMatch(map,/Linking\.openURL|WebBrowser\.openBrowserAsync/);
 });
 test('Arena stays in BUKLOD package with canonical hero art and original game simulation',()=>{

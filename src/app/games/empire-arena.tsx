@@ -277,6 +277,14 @@ function Control({ icon, title, onPress, disabled }: { icon: React.ComponentProp
   </Pressable>;
 }
 
+function leaveArena() {
+  if (router.canGoBack()) {
+    router.back();
+    return;
+  }
+  router.replace('/games');
+}
+
 function EmpireArenaInApp() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
@@ -713,7 +721,7 @@ function EmpireArenaInApp() {
   return <View style={[styles.root, { paddingTop: Math.max(4, insets.top), paddingBottom: Math.max(2, insets.bottom) }]}>
     <LinearGradient colors={['#060d1d', '#092b3a', '#071324']} style={StyleSheet.absoluteFill} />
     <View style={[styles.top, compactLandscape && styles.topCompact]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back to BUKLOD Kingdom" onPress={() => router.back()} style={styles.back}><MaterialCommunityIcons name="arrow-left" size={20} color="#ffdfa4" /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to BUKLOD Kingdom" onPress={leaveArena} style={styles.back}><MaterialCommunityIcons name="arrow-left" size={20} color="#ffdfa4" /></Pressable>
       <Image source={ARENA_GENERATED_ART['hero:' + (game?.solo ? soloHero : hero)] || ARENA_HERO_ART[game?.solo ? soloHero : hero]} style={styles.portrait} />
       <View style={styles.topText}>
         <Text numberOfLines={1} style={styles.header}>BUKLOD EMPIRE • ARENA</Text>
@@ -993,7 +1001,7 @@ function NativeGodotArenaPrimary() {
         <Text style={{color:'#D9ECEC',fontWeight:'900',textAlign:'center'}}>OFFLINE PRACTICE (FALLBACK)</Text>
       </Pressable> : null}
     <Pressable accessibilityRole="button" accessibilityLabel="Back to BUKLOD Kingdom"
-      onPress={() => router.back()} style={{padding:14}}>
+      onPress={leaveArena} style={{padding:14}}>
       <Text style={{color:'#D4DEDF',textAlign:'center'}}>BACK TO KINGDOM</Text>
     </Pressable>
   </View>;
