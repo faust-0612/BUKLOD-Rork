@@ -1,0 +1,15 @@
+# Genesis 2.0.6 production gate evidence (December 3)
+
+This verifies readiness inputs against integration base `fa04b0b258a77f1e43ddc94acaecd04bd58491ff`. It does not activate anything, certify the released Android bundle, or authorize publishing.
+
+| Area | Verified state | What must still pass |
+| --- | --- | --- |
+| SALIKSIK R4 | 1,189 KJV chapters; all expected RPCs present; private originals bucket; independent-review, service JWT, and quota serialization guards installed. Member switch off; 11 member and six service RPC grants absent; all four reward rules inactive. Generation and manuscript functions are deployed. | Exercise the real generator, independent review, written settlement, and manuscript using controlled identities. Preserve exact grants, manual claims, private records, and the 205 pending BP maximum. No legacy rights-bearing manuscript is required for canonical requests. The legacy admin rollout RPC still requires a published collection, so do not use it as the bootstrap for canonical R4. |
+| ABAKA worker | Edge deployed; worker RPCs service-only; cutover off; zero run rows; no schedule or named Vault entries. | Verify project-specific credentials and protected Edge invocation. After controlled smoke, prove one unpublished draft with manual theological review and no reward. |
+| Academy | Two member-callable research/certificate RPCs identified. Native AAB profile deliberately leaves Academy off. | Verify the actual production OTA export has the requested Academy client flag and intended backend roles. Do not infer release flag values from the existing native AAB profile or preview. |
+| Mentoring | Draft PR #1210 includes isolated Postgres concurrency evidence; production operator RPC absent. | Integrate the reviewed candidate, reconcile exact production dependencies and test readback without changing real balances or finalized payouts. |
+| Open Discipleship | Migration not recorded and its tables/RPC absent from production. Both dependency helpers and required schema access exist. Controlled test passed with synthetic church admin, verifier, member and outsider; pending Church, Cluster and non-Church Organization remain excluded, with access revoked on identity revocation. | Test the approved identity verification and catalog flow on the release candidate. The administration screen currently renders only the first 40 organizations, so use a visible controlled organization for the initial UI test and address queue discovery separately. |
+
+SALIKSIK's client uses `EXPO_PUBLIC_SALIKSIK_ENABLED` while the current native AAB profile names the disabled guard `EXPO_PUBLIC_BUKLOD_SALIKSIK_ENABLED`. Neither source fact verifies the actual production OTA bundle. Check the exported environment/bundle before publishing.
+
+Read-only database preflight: `scripts/db-reconcile/saliksik_r4_release_preflight.sql`. Test the church migration from repository root using `BUKLOD_PGLITE_PACKAGE_DIR=<isolated @electric-sql/pglite@0.3.15 package directory> node scripts/db-reconcile/run-open-discipleship-isolated-qa.mjs`. All test records are synthetic. Production, mandatory update and the announcement were unchanged.
