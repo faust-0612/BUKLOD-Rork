@@ -1,0 +1,62 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-saliksik-provider-recovery-20261203.json",
+  "objective": "Recover canonical SALIKSIK requests from one transient Gemini endpoint failure without widening permissions or awarding points.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "GitHub live provider check attempt 3 had working primary and 503 fallback; attempt 4 returned 503 from both. Production member and reward flags remain held; this does not certify production.",
+  "chosenApproach": "Try each of the existing configured models once on model absence or transient HTTP errors; keep quota and authorization as hard stops.",
+  "selectionRationale": "Reuses the existing providers, member authorization, lease and service-only hold, with no unbounded retry.",
+  "riskAreas": [
+    "app-runtime",
+    "backend-security"
+  ],
+  "allowedPaths": [
+    "supabase/functions/saliksik-auto-v1/index.ts",
+    "tests/saliksik-provider-recovery-auth-security-20261203.test.mjs",
+    "supabase/tests/saliksik_auto_research_security_r4.sql",
+    ".buklod/scopes/genesis-saliksik-provider-recovery-20261203.json"
+  ],
+  "regressionTests": [
+    "tests/saliksik-provider-recovery-auth-security-20261203.test.mjs",
+    "supabase/tests/saliksik_auto_research_security_r4.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Allow configured canonical fallback on transient Gemini HTTP failures.",
+      "preservedBehaviors": [
+        "No duplicate provider calls; quota or authorization failures are not retried."
+      ],
+      "tests": [
+        "tests/saliksik-provider-recovery-auth-security-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Verify both recovery holds remain service-only even on exhausted provider calls.",
+      "preservedBehaviors": [
+        "The hold is retryable and cannot settle or award BP to a member."
+      ],
+      "tests": [
+        "tests/saliksik-provider-recovery-auth-security-20261203.test.mjs",
+        "supabase/tests/saliksik_auto_research_security_r4.sql"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "Existing SALIKSIK member authorization, SQL role permissions, dual judges and reward checks remain unchanged."
+  ],
+  "acceptanceChecks": [
+    "Run complete SALIKSIK Node suite and isolated R4 authorization and role assertions.",
+    "Confirm the exact handler in managed runtime prior to enablement."
+  ],
+  "alternativeApproaches": [
+    "Do not retry a failed model without a bound.",
+    "Do not return unverified generated content or credit when both audited models fail."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}
