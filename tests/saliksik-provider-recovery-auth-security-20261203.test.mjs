@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const s=readFileSync(new URL('../supabase/functions/saliksik-auto-v1/index.ts',import.meta.url),'utf8');
+const policy=s.slice(s.indexOf('const modelList='),s.indexOf('function validateResearchItem('));
+assert.match(policy,/generateJSON/);
+const js=stripTypeScriptTypes(policy);
+const response=()=>Response.json({candidates:[{content:{parts:[{text:'{"ready":true}'}]}}]});
+function fixture(results, env={}){
+ const calls=[];
+ const generate=vm.runInNewContext(js+'\ngenerateJSON;',{
+  Deno:{env:{get:k=>env[k]}},AbortController,setTimeout,clearTimeout,safeError:e=>e.message,
+  fetch:async(url,opts)=>{assert.equal(opts.headers['x-goog-api-key'],'fixture');calls.push(url);return results.shift();},
+ });
+ return { calls, run:()=>generate('fixture','synthetic input',256) };
+}
+test('provider 503 tries the configured fallback once and returns its result',async()=>{
+ const h=fixture([new Response(null,{status:503}),response()]);
+ assert.equal((await h.run()).model,'gemini-3.1-flash-lite');assert.equal(h.calls.length,2);
+});
+test('double 503 terminates in model_unavailable with no loop',async()=>{
+ const h=fixture([503,503].map(status=>new Response(null,{status})));
+ await assert.rejects(h.run(),/model_unavailable/);assert.equal(h.calls.length,2);
+});
+test('authentication and quota errors do not make a second provider call',async()=>{
+ for(const [status,code] of [[403,'generation_http_403'],[429,'generation_quota_limited']]){
+  const h=fixture([new Response(null,{status}),response()]);
+  await assert.rejects(h.run(),new RegExp(code));assert.equal(h.calls.length,1);
+ }
+});
+test('duplicate models are never requested twice',async()=>{
+ const h=fixture([new Response(null,{status:503})],{SALIKSIK_GEMINI_MODEL:'gemini-3.1-flash-lite'});
+ await assert.rejects(h.run(),/model_unavailable/);assert.equal(h.calls.length,1);
+});
