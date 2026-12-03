@@ -30,12 +30,14 @@
     "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
     "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
     ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json",
-    "tests/scope-community-ads-feed-retention-20261203.test.mjs"
+    "tests/scope-community-ads-feed-retention-20261203.test.mjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
   ],
   "regressionTests": [
     "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
     "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
-    "tests/scope-community-ads-feed-retention-20261203.test.mjs"
+    "tests/scope-community-ads-feed-retention-20261203.test.mjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -73,10 +75,12 @@
       "id": "production-release",
       "reason": "Run shared scoped reliability tests inside existing release gate",
       "preservedBehaviors": [
-        "Existing release gates remain mandatory; no OTA or DB activation granted."
+        "Existing release gates remain mandatory; no OTA or DB activation granted.",
+        "Historical 1.3.2 production marker and exact 2.0.6 Genesis native production RC remain isolated; executable config matrix checks actual package/runtime and unsafe flags."
       ],
       "tests": [
-        "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs"
+        "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
+        "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
       ]
     },
     {
