@@ -12,50 +12,47 @@ end $fn$;
 create trigger fixture_apply_bp_debit after insert on public.buklod_points_ledger for each row
  when (new.direction='debit') execute function private.fixture_apply_bp_debit();
 do $test$
-declare admin_id uuid:='00000000-0000-4000-8000-000000000004'; o private.buklod_timed_reward_outbox_v1; p uuid; cid uuid; q_before bigint; r_before bigint; verdict text;
+declare admin_id uuid:='00000000-0000-4000-8000-000000000004'; o private.buklod_timed_reward_outbox_v1; pending_row private.buklod_timed_reward_outbox_v1; p uuid; cid uuid; q_before bigint; r_before bigint; verdict text; debit_before bigint; pending_before bigint;
 begin
  select * into strict o from private.buklod_timed_reward_outbox_v1 x where x.state='credited' and x.mentee_id is null order by x.source_key limit 1;
  select q.settlement_period_id into strict p from private.buklod_community_qmp_events q where q.id=o.qmp_event_id;
  insert into public.buklod_user_points_balances values(o.mentor_id,150,100,now());
  perform set_config('request.jwt.claim.sub',o.mentor_id::text,false);
- begin perform private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,gen_random_uuid());
+ begin perform private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,gen_random_uuid());
   raise exception 'NON_ADMIN_BYPASS' using errcode='XX000';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claim.sub',admin_id::text,false);
  cid:=public.buklod_admin_open_mentoring_integrity_v1(o.session_id,o.mentor_id,'Synthetic documented evidence');
- if private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'CASE_NOT_FINAL_FOR_REVERSAL'
+ if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'CASE_NOT_FINAL_FOR_REVERSAL'
  then raise exception 'PENDING_CASE_BYPASS';end if;
  update private.buklod_mentoring_integrity_cases_v1 set notice_sent_at=now()-interval '25 hours' where id=cid;
  perform public.buklod_admin_decide_mentoring_integrity_v1(cid,'cheating','Synthetic finding after notification');
- if private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'CASE_NOT_FINAL_FOR_REVERSAL'
+ if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'CASE_NOT_FINAL_FOR_REVERSAL'
  then raise exception 'CASE_WITHOUT_UPHELD_APPEAL_BYPASS';end if;
  perform set_config('request.jwt.claim.sub',o.mentor_id::text,false);
  if not public.buklod_appeal_mentoring_integrity_v1(cid,'Synthetic appeal') then raise exception 'FIXTURE_APPEAL_REJECTED';end if;
  perform set_config('request.jwt.claim.sub',admin_id::text,false);
  if not public.buklod_admin_resolve_mentoring_integrity_appeal_v1(cid,false,'Synthetic upheld appeal decision') then raise exception 'FIXTURE_UPHOLD_REJECTED';end if;
- if private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'CLOSED_PERIOD_REVIEW'
+ if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'CLOSED_PERIOD_REVIEW'
  then raise exception 'CLOSED_REVERSAL_BYPASS';end if;
  update private.buklod_community_settlement_periods s set status='OPEN' where s.id=p;
- update public.buklod_points_ledger set claim_state='pending' where id=o.bp_ledger_id;
- if private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'UNCLAIMED_BP_REVIEW'
- then raise exception 'PENDING_BP_DEBIT';end if;
  update public.buklod_points_ledger set claim_state='claimed' where id=o.bp_ledger_id;
  update public.buklod_user_points_balances set available_points=49 where user_id=o.mentor_id;
- if private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'SPENT_BP_REVIEW'
+ if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'SPENT_BP_REVIEW'
  then raise exception 'INSUFFICIENT_BP_DEBIT';end if;
  update public.buklod_user_points_balances set available_points=100 where user_id=o.mentor_id;
  select a.qualified_qmp,a.reversed_qmp into strict q_before,r_before from private.buklod_community_qmp_accounts a where a.user_id=o.mentor_id and a.settlement_period_id=p;
  -- Simulate failure after the attempted debit: the entire operation must roll back.
  alter table private.buklod_mentoring_reward_reversals_v1 add constraint fixture_force_audit_failure check(reversed_bp<>50);
- begin perform private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,cid);
+ begin perform private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid);
  raise exception 'EXPECTED_AUDIT_FAILURE_NOT_RAISED' using errcode='XX000';exception when check_violation then null;end;
  if not exists(select 1 from public.buklod_user_points_balances where user_id=o.mentor_id and available_points=100)
  or not exists(select 1 from private.buklod_community_qmp_events where id=o.qmp_event_id and state='QUALIFIED')
  or exists(select 1 from public.buklod_points_ledger where source_key='mentor_reversal:'||o.bp_ledger_id::text)
  then raise exception 'PARTIAL_REVERSAL_AFTER_FAILURE';end if;
  alter table private.buklod_mentoring_reward_reversals_v1 drop constraint fixture_force_audit_failure;
- verdict:=private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,cid);
+ verdict:=private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid);
  if verdict is distinct from 'REVERSED' then raise exception 'REVERSAL_FAILED %',verdict;end if;
- if private.buklod_apply_claimed_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'ALREADY_REVERSED'
+ if private.buklod_apply_timed_mentoring_reversal_v1(o.source_key,cid) is distinct from 'ALREADY_REVERSED'
  then raise exception 'REVERSAL_RETRY_FAILED';end if;
  if not exists(select 1 from public.buklod_user_points_balances where user_id=o.mentor_id and available_points=50 and lifetime_points=150)
  or not exists(select 1 from public.buklod_points_ledger where id=o.bp_ledger_id and direction='credit' and points=50)
@@ -63,8 +60,26 @@ begin
  or not exists(select 1 from private.buklod_community_qmp_accounts where user_id=o.mentor_id and settlement_period_id=p and qualified_qmp=q_before-o.qmp and reversed_qmp=r_before+o.qmp)
  or not exists(select 1 from private.buklod_mentoring_reward_reversals_v1 where source_key=o.source_key and case_id=cid and actor_id=admin_id and reversed_bp=o.bp and reversed_qmp=o.qmp)
  then raise exception 'AUDITED_ACCOUNTING_MISMATCH';end if;
- if has_function_privilege('authenticated','private.buklod_apply_claimed_timed_mentoring_reversal_v1(text,uuid)','execute')
- or has_function_privilege('service_role','private.buklod_apply_claimed_timed_mentoring_reversal_v1(text,uuid)','execute')
+ -- The same confirmed mentor case also invalidates that mentor's per-mentee award.
+ select * into strict pending_row from private.buklod_timed_reward_outbox_v1 x
+  where x.session_id=o.session_id and x.state='credited' and x.mentee_id is not null;
+ update public.buklod_points_ledger set claim_state='pending' where id=pending_row.bp_ledger_id;
+ select count(*) into debit_before from public.buklod_points_ledger where user_id=o.mentor_id and direction='debit';
+ select sum(points) into pending_before from public.buklod_points_ledger
+  where user_id=o.mentor_id and direction='credit' and claim_state='pending';
+ verdict:=private.buklod_apply_timed_mentoring_reversal_v1(pending_row.source_key,cid);
+ if verdict is distinct from 'REVERSED'
+ or private.buklod_apply_timed_mentoring_reversal_v1(pending_row.source_key,cid) is distinct from 'ALREADY_REVERSED'
+ then raise exception 'PENDING_VOID_FAILED %',verdict;end if;
+ if not exists(select 1 from public.buklod_points_ledger where id=pending_row.bp_ledger_id and direction='credit' and claim_state='voided')
+ or not exists(select 1 from public.buklod_user_points_balances where user_id=o.mentor_id and available_points=50 and lifetime_points=150)
+ or (select count(*) from public.buklod_points_ledger where user_id=o.mentor_id and direction='debit')<>debit_before
+ or (select coalesce(sum(points),0) from public.buklod_points_ledger where user_id=o.mentor_id and direction='credit' and claim_state='pending')<>pending_before-pending_row.bp
+ or not exists(select 1 from private.buklod_community_qmp_accounts where user_id=o.mentor_id and settlement_period_id=p and qualified_qmp=q_before-o.qmp-pending_row.qmp and reversed_qmp=r_before+o.qmp+pending_row.qmp)
+ or not exists(select 1 from private.buklod_mentoring_reward_reversals_v1 where source_key=pending_row.source_key and bp_disposition='PENDING_VOIDED' and debit_bp_ledger_id is null)
+ then raise exception 'PENDING_VOID_ACCOUNTING_MISMATCH';end if;
+ if has_function_privilege('authenticated','private.buklod_apply_timed_mentoring_reversal_v1(text,uuid)','execute')
+ or has_function_privilege('service_role','private.buklod_apply_timed_mentoring_reversal_v1(text,uuid)','execute')
  then raise exception 'REVERSAL_CALL_EXPOSED';end if;
 end $test$;
 rollback;
