@@ -1,3 +1,5 @@
+import { boundedBuklodRead, readBuklodRoomDetails } from '@/lib/buklodReadBudget';
+import { useAuth } from '@/providers/AuthProvider';
 ﻿import { ensureBuklodStreamVideoClient } from '@/lib/buklodStreamVideoClient';
 import {
   buildBuklodScopeCallId,
@@ -73,6 +75,8 @@ BuklodScopeCallLauncher({
   compact = false,
 }: Props) {
   const { theme } = useConnectTheme();
+  const { user } = useAuth();
+  const accountId = user?.id;
   const styles = useMemo(
     () => createCallStyles(theme),
     [theme]
@@ -126,22 +130,14 @@ BuklodScopeCallLauncher({
 
         try {
           const details =
-            await (
-              supabase as any
-            ).rpc(
-              'buklod_connect_room_details',
-              {
-                _scope_id:
-                  scopeId,
-              }
-            );
+            await readBuklodRoomDetails(scopeId, accountId);
 
           // RLS-controlled scope metadata fallback; fresh active membership
           // is revalidated before the SDK rings any users.
           let d=Array.isArray(details.data)?details.data[0]:details.data;
           if(details.error||!d?.scope_type){
-            const fallback=await supabase.from('buklod_scopes')
-              .select('scope_type').eq('id',scopeId).maybeSingle();
+            const fallback=await boundedBuklodRead(supabase.from('buklod_scopes')
+              .select('scope_type').eq('id',scopeId).maybeSingle(), 3500, 'Scope metadata');
             if(fallback.error||!fallback.data?.scope_type)
               throw details.error??fallback.error??new Error('Scope details unavailable.');
             d=fallback.data;
@@ -173,15 +169,9 @@ BuklodScopeCallLauncher({
           }
 
           const members =
-            await (
-              supabase as any
-            ).rpc(
-              'buklod_connect_scope_call_members',
-              {
-                _scope_id:
-                  scopeId,
-              }
-            );
+            await boundedBuklodRead<any>((supabase as any).rpc(
+              'buklod_connect_scope_call_members', { _scope_id: scopeId }
+            ), 5000, 'Call roster');
 
           if (members.error) {
             /*
@@ -249,6 +239,7 @@ BuklodScopeCallLauncher({
       [
         compact,
         scopeId,
+        accountId,
       ]
     );
 

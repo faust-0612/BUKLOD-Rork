@@ -93,6 +93,7 @@ import { subscribeBuklodPublicPostChanges } from '@/lib/buklodPublicCommunityRea
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
 import { keepStableCommunityMedia } from '@/lib/buklodOfflineSync';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
+import { boundedBuklodRead } from '@/lib/buklodReadBudget';
 import {
   BuklodCommunityPhotoCollage,
   communityPhotoCollageItems,
@@ -968,10 +969,17 @@ export default function BuklodExclusiveScopeCommunity({
     user?.id,
   ]);
   const scopeMediaLoadSeqRef = useRef(0);
+  const feedLimitRef = useRef(20);
+  const feedFlightRef = useRef<number | null>(null);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [hasMoreFeed, setHasMoreFeed] = useState(false);
   const load =
     useCallback(
       async () => {
+        if (feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
         const loadSeq = ++scopeMediaLoadSeqRef.current;
+        feedFlightRef.current = loadSeq;
+        setFeedError(null);
         if (!postsRef.current.length) {
           setLoading(true);
         }
@@ -1002,14 +1010,14 @@ export default function BuklodExclusiveScopeCommunity({
             data,
             error,
           } =
-            await withBuklodTimeout<any>(
+            await boundedBuklodRead<any>(
               (supabase as any).rpc(
                 'buklod_scope_social_feed_v1',
                 {
                   p_scope_id:
                     scope.scope_id,
                   p_limit:
-                    120,
+                    feedLimitRef.current,
                 }
               ),
               8000,
@@ -1025,6 +1033,8 @@ export default function BuklodExclusiveScopeCommunity({
           const rows = (data ?? []) as SocialPost[];
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
 
+          setHasMoreFeed(rows.length >= feedLimitRef.current && feedLimitRef.current < 120);
+          setLoading(false);
           // Paint the authorized scope posts immediately. Primary photos have
           // durable paths even when additional photo metadata is still coming.
           // An empty media_items means "still pending", not "deleted".
@@ -1127,38 +1137,17 @@ export default function BuklodExclusiveScopeCommunity({
           error: any
         ) {
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-          const cached =
-            user?.id
-              ? await getOfflineCache<SocialPost[]>(
-                  scopedCommunityOfflineCacheKey,
-                  {
-                    userId: user.id,
-                    allowStale: true,
-                  }
-                )
-              : null;
-
-          if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-          if (
-            cached?.data?.length
-          ) {
-            setPosts(
-              cached.data
-            );
+          const denied = /exclusive to active members|authentication required|permission denied|not authorized|jwt expired/i.test(String(error?.message ?? error));
+          if (denied) {
+            setPosts([]);
+            setHasMoreFeed(false);
           }
-          else {
-            setPosts(
-              []
-            );
-
-            Alert.alert(
-              'Community',
-              error?.message ??
-                'Could not load this community.'
-            );
-          }
+          // Do not replace a successfully painted feed with stale disk data.
+          setFeedError(denied ? 'Community access is unavailable.' : 'Could not refresh community. Check your connection and retry.');
+          console.warn('Scoped community load:', error?.message ?? error);
         }
         finally {
+          if (feedFlightRef.current === loadSeq) feedFlightRef.current = null;
           if (scopeMediaLoadSeqRef.current === loadSeq) setLoading(false);
         }
       },
@@ -1174,6 +1163,8 @@ export default function BuklodExclusiveScopeCommunity({
 
   useEffect(
     () => {
+      feedLimitRef.current = 20;
+      setHasMoreFeed(false);
       void loadRef.current();
       return () => { scopeMediaLoadSeqRef.current += 1; };
     },
@@ -4824,8 +4815,19 @@ return (
         ListHeaderComponent={
           Header
         }
+        ListFooterComponent={
+          feedError || hasMoreFeed ? (
+            <Pressable accessibilityRole="button" onPress={() => {
+              if (feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
+              if (!feedError) feedLimitRef.current = Math.min(120, feedLimitRef.current + 20);
+              void load();
+            }} style={{padding:16, alignItems:'center'}}>
+              <Text style={styles.emptyText}>{feedError ? `${feedError} Tap to retry.` : 'Load more posts'}</Text>
+            </Pressable>
+          ) : null
+        }
         ListEmptyComponent={
-          loading ? (
+          feedError ? null : loading ? (
             <View
               style={
                 styles.empty

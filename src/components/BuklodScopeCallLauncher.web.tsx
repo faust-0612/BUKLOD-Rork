@@ -1,3 +1,5 @@
+import { boundedBuklodRead, readBuklodRoomDetails } from '@/lib/buklodReadBudget';
+import { useAuth } from '@/providers/AuthProvider';
 import React, {
   useCallback,
   useEffect,
@@ -59,6 +61,8 @@ export default function BuklodScopeCallLauncher({
   compact = false,
 }: Props) {
   const { theme } = useConnectTheme();
+  const { user } = useAuth();
+  const accountId = user?.id;
   const videoClient = useStreamVideoClient();
   const [enabled, setEnabled] = useState(false);
   const [scopeType, setScopeType] = useState('');
@@ -86,17 +90,14 @@ export default function BuklodScopeCallLauncher({
 
     setLoading(true);
     try {
-      const details = await (supabase as any).rpc(
-        'buklod_connect_room_details',
-        { _scope_id: scopeId }
-      );
+      const details = await readBuklodRoomDetails(scopeId, accountId);
 
       // Older room details may omit scope_type. RLS limits the fallback
       // and the member roster is rechecked before call.getOrCreate.
       let raw=Array.isArray(details.data)?details.data[0]:details.data;
       if(details.error||!raw?.scope_type){
-        const fallback=await supabase.from('buklod_scopes')
-          .select('scope_type').eq('id',scopeId).maybeSingle();
+        const fallback=await boundedBuklodRead(supabase.from('buklod_scopes')
+          .select('scope_type').eq('id',scopeId).maybeSingle(), 3500, 'Scope metadata');
         if(fallback.error||!fallback.data?.scope_type)
           throw details.error??fallback.error??new Error('Scope details unavailable.');
         raw=fallback.data;
@@ -119,10 +120,9 @@ export default function BuklodScopeCallLauncher({
         return;
       }
 
-      const members = await (supabase as any).rpc(
-        'buklod_connect_scope_call_members',
-        { _scope_id: scopeId }
-      );
+      const members = await boundedBuklodRead<any>((supabase as any).rpc(
+        'buklod_connect_scope_call_members', { _scope_id: scopeId }
+      ), 5000, 'Call roster');
 
       if (members.error) {
         throw members.error;
@@ -143,7 +143,7 @@ export default function BuklodScopeCallLauncher({
     } finally {
       setLoading(false);
     }
-  }, [compact, scopeId]);
+  }, [compact, scopeId, accountId]);
 
   useEffect(() => {
     void load();

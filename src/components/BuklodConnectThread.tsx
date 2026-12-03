@@ -61,6 +61,7 @@ import {
   useStreamVideoClient,
 } from '@/lib/streamVideoSdk';
 import { supabase } from '@/lib/supabase';
+import { boundedBuklodRead, readBuklodRoomDetails } from '@/lib/buklodReadBudget';
 import { notifyConnectRead } from '@/lib/connectReadSync';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
 import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
@@ -1188,15 +1189,7 @@ const [
 
     void (async () => {
       const details =
-        await (
-          supabase as any
-        ).rpc(
-          'buklod_connect_room_details',
-          {
-            _scope_id:
-              effectiveContainerId,
-          }
-        );
+        await readBuklodRoomDetails(effectiveContainerId, profileId).catch(error => ({data:null,error}));
 
       if (!active) {
         return;
@@ -1241,6 +1234,7 @@ const [
   }, [
     effectiveContainerId,
     mode,
+    profileId,
   ]);
 
   const [
@@ -2041,12 +2035,10 @@ const [
         ) {
           const [details, page] =
             await Promise.all([
-              (supabase as any).rpc(
+              boundedBuklodRead<any>((supabase as any).rpc(
                 'buklod_connect_direct_thread_details',
-                {
-                  _thread_id: effectiveContainerId,
-                }
-              ),
+                { _thread_id: effectiveContainerId }
+              ), 6500, 'Direct thread details'),
               fetchDirectConnectHistoryPage(
                 effectiveContainerId
               ),
@@ -2092,12 +2084,7 @@ const [
         else {
           const [details, page] =
             await Promise.all([
-              (supabase as any).rpc(
-                'buklod_connect_room_details',
-                {
-                  _scope_id: effectiveContainerId,
-                }
-              ),
+              readBuklodRoomDetails(effectiveContainerId, profileId),
               fetchScopeConnectHistoryPage(
                 effectiveContainerId
               ),
