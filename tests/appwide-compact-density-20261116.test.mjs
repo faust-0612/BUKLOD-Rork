@@ -19,7 +19,7 @@ test('Connect and Wall leave room for notes and genuine ads',()=>{
   assert.match(quick,/noteZone:\s*\{[\s\S]{0,160}minHeight:\s*44/);
   assert.match(avatar,/row:\s*\{[\s\S]{0,180}alignItems:\s*'flex-end'/);
   assert.match(avatar,/noteZone:\s*\{[\s\S]{0,180}minHeight:\s*44/);
-  assert.ok(connect.includes('BuklodFirstViewAd'));
+  assert.match(connect, /<BuklodAdMobBanner placement="messages"[^>]*requireViewport/);
   assert.ok(wall.includes('BuklodAdMobBanner'));
 });
 test('Daily Bible keeps scroll clearance and text size while reducing card gaps',()=>{

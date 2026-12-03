@@ -10,6 +10,8 @@ test('Navigation and Connect preserve safe scroll geometry and focus behavior',(
   assert.match(layout,/freezeOnBlur:\s*true/);
   assert.match(inbox,/useBuklodScrollBottomInset/);
   assert.match(inbox,/searchDock:\s*\{[\s\S]{0,200}marginTop:\s*4/);
-  assert.ok(inbox.indexOf('<View style={styles.hero}>') < inbox.indexOf('<View style={styles.searchDock}>'));
-  assert.ok(inbox.includes('BuklodFirstViewAd'));
+  const search = inbox.indexOf('<View style={styles.searchDock}>');
+  const tabs = inbox.indexOf('<ConnectInboxTabs', search);
+  assert.ok(search >= 0 && tabs > search);
+  assert.match(inbox, /<BuklodAdMobBanner placement="messages"[^>]*requireViewport/);
 });
