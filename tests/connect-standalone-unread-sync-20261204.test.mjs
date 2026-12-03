@@ -10,7 +10,9 @@ function signals() {
   const readSync = read('src/lib/connectReadSync.ts').replace(/^import .*;$/m,'').replace(/^type Listener = .*;$/m,'')
     .replace(/export /g,'').replace(/new Set<Listener>/g,'new Set').replace(/listener: Listener/g,'listener')
     .replace(/profileId: string/g,'profileId').replace(/\): (void|\(\) => void) \{/g,') {');
-  return runInNewContext(inbox+'\n'+readSync+'\n({connectInboxRevision,subscribeConnectInboxChanged,subscribeConnectRead,notifyConnectRead})');
+  const i = runInNewContext(inbox+'\n({connectInboxRevision,subscribeConnectInboxChanged,notifyConnectInboxChanged})');
+  const r = runInNewContext(readSync+'\n({subscribeConnectRead,notifyConnectRead})', {notifyConnectInboxChanged:i.notifyConnectInboxChanged});
+  return {...i,...r};
 }
 test('confirmed read invalidates inbox even when it is unmounted; accounts isolated',()=>{
   const s=signals(); s.notifyConnectRead('a');
