@@ -10,8 +10,8 @@ test('only production MAIN Android uses scoped cutoff',()=>{
  assert.equal(usesScopedMainPolicy('android',main,'staging'),false);
 });
 test('fallback only for missing RPC, not permission or network errors',()=>{
- for(const code of ['PGRST202','42883']) assert.equal(runtimePolicyMissing({code}),true);
- for(const code of ['42501','57014','PGRST301']) assert.equal(runtimePolicyMissing({code}),false);
+ for(const code of ['PGRST202']) assert.equal(runtimePolicyMissing({code}),true);
+ for(const code of ['42501','57014','PGRST301','42883']) assert.equal(runtimePolicyMissing({code}),false);
  assert.equal(runtimePolicyMissing(null),false);
 });
 test('candidate keeps existing shared policy untouched and disabled',()=>{

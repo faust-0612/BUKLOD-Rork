@@ -4,5 +4,5 @@ export function usesScopedMainPolicy(platform: string, packageName: string | und
   return platform === 'android' && packageName === MAIN_ANDROID_PACKAGE && environment === 'production';
 }
 export function runtimePolicyMissing(error: {code?: string} | null): boolean {
-  return error?.code === 'PGRST202' || error?.code === '42883';
+  return error?.code === 'PGRST202';
 }
