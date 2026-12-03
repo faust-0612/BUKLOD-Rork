@@ -45,16 +45,16 @@ assert.match(directory, /Promise.allSettled\(/);
 assert.doesNotMatch(directory, /supabase\.auth\.onAuthStateChange/);
 assert.match(directory, /padding: 11,/);
 assert.match(directory, /const \[loadError, setLoadError\] = useState\(''\)/);
-// The locked recovery invariant is the *behavior*, not the retired
-// pre-dashboard ActionButton shape. The modern Cluster directory presents
-// the same explicit retry only when online and an RPC read has failed.
-assert.match(directory, /\{Boolean\(loadError\) && online \? \([\s\S]*?<Pressable accessibilityRole="button" onPress=\{\(\) => void load\(query, true\)\}>[\s\S]*?<Text style=\{styles\.retryLink\}>Retry loading<\/Text>/);
-assert.match(directory, /onRefresh=\{\(\) => void load\(query, true\)\}/);
+// Each section keeps an online-only retry for its own failed request.
+assert.match(directory, /\{Boolean\(loadError\) && online && !isOrganizationSection \? \([\s\S]*?<Text style=\{styles\.feedbackText\}>\{loadError\}<\/Text>\s*<Pressable accessibilityRole="button" onPress=\{\(\) => void load\(query, true\)\}>\s*<Text style=\{styles\.retryLink\}>Retry loading<\/Text>/);
+assert.match(directory, /\{online && !!scopesError \? \([\s\S]*?<Text style=\{styles\.feedbackText\}>Could not refresh memberships\.[^<]*<\/Text>\s*<Pressable accessibilityRole="button" onPress=\{\(\) => void refreshOrganizations\(\)\}>\s*<Text style=\{styles\.retryLink\}>Retry loading<\/Text>/);
+assert.match(directory, /onRefresh=\{\(\) => isOrganizationSection \? void refreshOrganizations\(\) : void load\(query, true\)\}/);
 assert.match(directory, /if \(!online\) \{[\s\S]*?setSearching\(false\);[\s\S]*?return;/);
 assert.doesNotMatch(directory, /Tap the cluster to open Home/);
 assert.match(faith, /flexBasis: '30%'/);
 assert.match(faith, /minHeight: compact \? 96 : 72/);
-assert.match(lesson, /backgroundColor: '#5845C5'/);
+assert.match(lesson, /const gc=useGenesisHomeColor\(\)/);
+assert.match(lesson, /backgroundColor: gc\('#5845C5', 'card'\)/);
 assert.match(lesson, /backgroundColor: '#E39B17'/);
 assert.match(shield, /buklod_connect_unread_count: 2_500/);
 assert.match(shield, /buklod_my_clusters: 10_000/);
