@@ -35,3 +35,12 @@ test('duplicate models are never requested twice',async()=>{
  const h=fixture([new Response(null,{status:503})],{SALIKSIK_GEMINI_MODEL:'gemini-3.1-flash-lite'});
  await assert.rejects(h.run(),/model_unavailable/);assert.equal(h.calls.length,1);
 });
+
+test('exhausted calls still use the service-only non-terminal path without settling points',()=>{
+ const handler=s.slice(s.lastIndexOf('}catch(error){'));
+ assert.match(handler,/saliksik_auto_hold_r4/);
+ assert.match(handler,/saliksik_auto_master_hold_r4/);
+ assert.match(handler,/p_terminal:false/);
+ assert.match(handler,/respond\(503,[\s\S]*retryable:true/);
+ assert.doesNotMatch(handler,/settle_r4|auto_store_r4|award|ledger/);
+});
