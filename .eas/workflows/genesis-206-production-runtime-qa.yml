@@ -3,10 +3,10 @@ name: Genesis 206 production-runtime RC QA and Android export (no publish)
 on:
   push:
     branches:
-      - integration/genesis-206-production-runtime-intake-20261202
+      - integration/genesis-206-final-activation-20261203
     paths:
       - '.eas/workflows/genesis-206-production-runtime-qa.yml'
-    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_PROD_RUNTIME_QA_DEC02') }}
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS206_FINAL_ACTIVATION_QA_DEC03') }}
 concurrency:
   group: genesis-206-production-runtime-qa
   cancel_in_progress: false
@@ -16,7 +16,7 @@ jobs:
     environment: production
     runs_on: linux-medium
     image: sdk-57
-    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.ref_name == 'integration/genesis-206-production-runtime-intake-20261202' }}
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.ref_name == 'integration/genesis-206-final-activation-20261203' }}
     env:
       EXPECTED_SHA: ${{ github.sha }}
       EXPO_NO_DOTENV: '1'
@@ -69,7 +69,7 @@ jobs:
       - name: Reconciled critical feature regressions
         run: |
           set -euo pipefail
-          timeout 6m node --experimental-strip-types --test tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-main-home-no-empire-20261124.test.mjs tests/ptt-media-audio-mixing-20261111.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/my-journey-privacy-navigation.test.mjs tests/genesis-faith-monitoring-coverage-20261202.test.mjs tests/dzas-signal-deck-implementation.test.mjs tests/season2-weekly-performance-class-rewards-20261119.test.mjs tests/season2-weekly-performance-profile-navigation-20261119.test.mjs tests/genesis-cinematic-startup-release-identity-20261120.test.mjs tests/genesis-startup-center-ota-safe-20261120.test.mjs tests/community-revenue-member-ui-20261109.test.mjs tests/abaka-endless-draft.test.mjs tests/open-discipleship-framework.test.mjs tests/mentoring-*.test.mjs
+          timeout 6m node --experimental-strip-types --test tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-main-home-no-empire-20261124.test.mjs tests/ptt-media-audio-mixing-20261111.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/my-journey-privacy-navigation.test.mjs tests/genesis-faith-monitoring-coverage-20261202.test.mjs tests/dzas-signal-deck-implementation.test.mjs tests/season2-weekly-performance-class-rewards-20261119.test.mjs tests/season2-weekly-performance-profile-navigation-20261119.test.mjs tests/genesis-cinematic-startup-release-identity-20261120.test.mjs tests/genesis-startup-center-ota-safe-20261120.test.mjs tests/community-revenue-member-ui-20261109.test.mjs tests/abaka-endless-draft.test.mjs tests/open-discipleship-framework.test.mjs tests/mentoring-*.test.mjs tests/academy-auth-navigation-security-20261126.test.mjs tests/main-package-runtime-policy-20261203.test.mjs tests/buklod-academy-*.test.mjs
       - name: Exact approved public pack and local Android export
         run: |
           set -euo pipefail
@@ -86,3 +86,11 @@ jobs:
           test -s /tmp/genesis-prod-runtime-qa/metadata.json
           node -e 'const m=require("/tmp/genesis-prod-runtime-qa/metadata.json");if(!m.fileMetadata?.android?.bundle)throw Error("No Android bundle");console.log("GENESIS_PRODUCTION_RUNTIME_EXPORT_PASS")'
           echo "QA ONLY: no OTA publish, backend migration, mandatory update, Play submission or announcement."
+      - name: Authenticated Expo production read-only release inventory
+        run: |
+          set -euo pipefail
+          timeout 30s eas whoami
+          timeout 60s eas channel:view production --json --non-interactive > /tmp/genesis-prod-channel.json
+          node -e 'const x=require("/tmp/genesis-prod-channel.json"),c=x.currentPage??x,m=typeof c.branchMapping==="string"?JSON.parse(c.branchMapping):c.branchMapping;if(c.isPaused||m.data.length!==1)throw Error("Production channel must be stable");const b=c.updateBranches.find(x=>x.id===m.data[0].branchId);if(!b||b.name.includes("preview")||b.name.includes("staging"))throw Error("Production channel mapping mismatch");require("fs").writeFileSync("/tmp/genesis-prod-branch.txt",b.name);console.log("PRODUCTION_BRANCH_READBACK",b.name)'
+          timeout 60s eas update:list --branch "$(cat /tmp/genesis-prod-branch.txt)" --limit 5 --json --non-interactive
+          echo 'READ ONLY: no publish, no channel edits, no mandatory cutoff.'

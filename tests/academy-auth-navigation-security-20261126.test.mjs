@@ -19,7 +19,11 @@ test('Genesis catalog is available without enabling academic transactions',()=>{
  assert.match(gate,/EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true'/);
  assert.match(gate,/EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW==='true'/);
  assert.ok(gate.indexOf('!user?.id')<gate.indexOf('return <AcademyCatalogPreview'));
- assert.match(gate,/if\(!fullAccess\)return <AcademyCatalogPreview\/>/);
+ assert.match(gate,/if\(!fullAccess\)return <AcademyServerMode key=\{user.id\} accountId=\{user.id\}/);
+ assert.match(gate,/auth.user\?\.id!==accountId/);
+ assert.match(gate,/after.user\?\.id===accountId/);
+ assert.match(gate,/if\(!enabled\)return <AcademyCatalogPreview\/>/);
+ assert.match(gate,/data\?\.enabled===true/);
  assert.doesNotMatch(preview,/\bsupabase\b|\.rpc\(|\.invoke\(|router\.push|Linking\.openURL/);
  assert.match(preview,/prerequisite_credentials/);
  assert.match(preview,/not government-recognized academic degrees/);
@@ -28,3 +32,5 @@ test('Genesis catalog is available without enabling academic transactions',()=>{
  assert.match(learn,/EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true'\|\|process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW==='true'/);
  assert.equal(JSON.parse(read('eas.json')).build['season2-genesis-production-aab'].env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED,'false');
 });
+
+test('Academy verified UC mode does not open held research routes',()=>{const s=read('src/app/academy/index.tsx');assert.match(s,/EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true'\?<Pressable accessibilityRole="button" onPress=\{\(\)=>router.push\('\/academy\/research'/);assert.match(s,/Verified UC is open for Daily Reading, Word and original ABAKA/);});

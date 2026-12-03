@@ -27,9 +27,27 @@ export default function BuklodAcademyDashboard(){
  const fullAccess=process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true';
  const genesisCatalog=process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true'||process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW==='true';
  if(!user?.id||(!fullAccess&&!genesisCatalog))return <View style={{padding:24}}><Text>Academy is not available in this release.</Text></View>;
- // Catalog mode is deliberately isolated from all credit, research and paper RPCs.
- if(!fullAccess)return <AcademyCatalogPreview/>;
+ // Genesis remains catalog-only if the authoritative credit engine is off or unavailable.
+ if(!fullAccess)return <AcademyServerMode key={user.id} accountId={user.id}/>;
  return <AccountScopedAcademyScreen key={user.id}/>;
+}
+function AcademyServerMode({accountId}:{accountId:string}){
+ const [enabled,setEnabled]=useState(false);
+ useEffect(()=>{
+  let current=true;
+  void (async()=>{
+   try{
+    const {data:auth,error:authError}=await supabase.auth.getUser();
+    if(!current||authError||auth.user?.id!==accountId)return;
+    const {data,error}=await (supabase as any).from('buklod_university_config').select('enabled').eq('singleton',true).maybeSingle();
+    const {data:after}=await supabase.auth.getUser();
+    if(current&&!error&&after.user?.id===accountId)setEnabled(data?.enabled===true);
+   }catch{ /* Read-only catalog is the fail-closed offline fallback. */ }
+  })();
+  return()=>{current=false;};
+ },[accountId]);
+ if(!enabled)return <AcademyCatalogPreview/>;
+ return <AccountScopedAcademyScreen key={accountId}/>;
 }
 function AcademyCatalogPreview(){
  const [selected,setSelected]=useState<Tab>('all');
@@ -135,11 +153,11 @@ function AccountScopedAcademyScreen(){
     <View><Text style={s.number}>{summary.awards||0}</Text><Text style={s.subtitle}>Verified completions</Text></View>
    </View>:null}
    {!summary?.enabled&&!busy?<Text style={s.notice}>Academic recognition is in preparation; no credits or credentials will be fabricated.</Text>:null}
-   <Pressable accessibilityRole="button" onPress={()=>router.push('/academy/research' as any)}
+   {process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true'?<Pressable accessibilityRole="button" onPress={()=>router.push('/academy/research' as any)}
      style={{backgroundColor:'#E1EFE6',borderRadius:12,padding:12}}>
     <Text style={{fontWeight:'900',color:'#275D45'}}>SALIKSIK — Theological Research</Text>
     <Text style={{fontSize:11,color:'#607565',marginTop:3}}>Use Scripture to write original papers. Verified research contributes UC without adding lessons.</Text>
-   </Pressable>
+   </Pressable>:<Text style={s.notice}>Verified UC is open for Daily Reading, Word and original ABAKA. Automated research review and additional source modules are being prepared separately.</Text>}
    <Text style={s.section}>Academic completion pathways</Text>
    {!busy&&!error&&summary?.enabled&&!activeAward ? <BuklodDirectoryAd placementId="academy_pathways_banner" /> : null}
    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
