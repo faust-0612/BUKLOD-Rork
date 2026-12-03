@@ -90,7 +90,7 @@ import {
 } from '@/lib/supabase';
 import { acquireSharedRealtimeSubscription } from '@/lib/performance';
 import { subscribeBuklodPublicPostChanges } from '@/lib/buklodPublicCommunityRealtime';
-import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { getOfflineCache, setOfflineCache, removeOfflineCache } from '@/lib/offlineCache';
 import { keepStableCommunityMedia } from '@/lib/buklodOfflineSync';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import { boundedBuklodRead } from '@/lib/buklodReadBudget';
@@ -530,7 +530,13 @@ if (
   return 'Organization';
 }
 
-export default function BuklodExclusiveScopeCommunity({
+export default function BuklodExclusiveScopeCommunity(props: Props) {
+  const { user } = useAuth();
+  // Remount all private data and pending tasks when account or scope changes.
+  return <ScopedCommunitySession key={JSON.stringify([user?.id, props.scope.scope_type, props.scope.scope_id])} {...props} />;
+}
+
+function ScopedCommunitySession({
   scope,
   focusPostId,
   focusComments = false,
@@ -590,6 +596,7 @@ export default function BuklodExclusiveScopeCommunity({
       []
     );
   const postsRef = useRef(posts);
+  const feedAccessDeniedRef = useRef(false);
   postsRef.current = posts;
   const videoRefreshAttemptsRef = useRef(new Map<string, number>());
   const videoRefreshInFlightRef = useRef(new Set<string>());
@@ -920,6 +927,7 @@ export default function BuklodExclusiveScopeCommunity({
       .then(cached => {
         if (
           active &&
+          !feedAccessDeniedRef.current &&
           cached?.data?.length
         ) {
           setPosts(current =>
@@ -942,6 +950,7 @@ export default function BuklodExclusiveScopeCommunity({
   useEffect(() => {
     if (
       !user?.id ||
+      feedAccessDeniedRef.current ||
       posts.length === 0
     ) {
       return;
@@ -949,6 +958,7 @@ export default function BuklodExclusiveScopeCommunity({
 
     const timer =
       setTimeout(() => {
+        if (feedAccessDeniedRef.current) return;
         void setOfflineCache(
           scopedCommunityOfflineCacheKey,
           posts.slice(0, 80),
@@ -1005,7 +1015,7 @@ export default function BuklodExclusiveScopeCommunity({
 
             // Ignore cache read completing after a scope/user switch.
             if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-            if (cached?.data?.length) {
+            if (!feedAccessDeniedRef.current && cached?.data?.length) {
               setPosts(cached.data);
             } else if (!postsRef.current.length) {
               setFeedError('Community is offline. Reconnect to refresh.');
@@ -1041,6 +1051,7 @@ export default function BuklodExclusiveScopeCommunity({
           const rows = (data ?? []) as SocialPost[];
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
 
+          feedAccessDeniedRef.current = false;
           feedRetryUsedRef.current = false;
           setHasMoreFeed(rows.length >= feedLimitRef.current && feedLimitRef.current < 120);
           setLoading(false);
@@ -1148,6 +1159,8 @@ export default function BuklodExclusiveScopeCommunity({
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
           const denied = /exclusive to active members|authentication required|permission denied|not authorized|jwt expired/i.test(String(error?.message ?? error));
           if (denied) {
+            feedAccessDeniedRef.current = true;
+            if (user?.id) void removeOfflineCache(scopedCommunityOfflineCacheKey, user.id).catch(() => undefined);
             setPosts([]);
             setHasMoreFeed(false);
           }

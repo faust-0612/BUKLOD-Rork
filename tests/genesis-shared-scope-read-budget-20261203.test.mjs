@@ -27,3 +27,11 @@ test('progressive feed and retry are bounded and stale call setup is ignored',()
  assert.match(s,/feedQueuedRef.current = true/);
  for(const p of ['src/components/BuklodScopeCallLauncher.tsx','src/components/BuklodScopeCallLauncher.web.tsx']) assert.match(read(p),/setupGenerationRef.current === generation/);
 });
+
+test('account and scope changes remount private Community state; denied cache cannot repaint',()=>{
+ const s=read('src/components/BuklodExclusiveScopeCommunity.tsx');
+ assert.match(s,/key=\{JSON.stringify\(\[user\?\.id, props.scope.scope_type, props.scope.scope_id\]\)\}/);
+ assert.match(s,/feedAccessDeniedRef.current = true/);
+ assert.match(s,/removeOfflineCache\(scopedCommunityOfflineCacheKey, user.id\)/);
+ assert.match(s,/!feedAccessDeniedRef.current &&\s*cached\?\.data\?\.length/);
+});

@@ -137,7 +137,8 @@ if (!characterNavigator.includes('BuklodActiveCharacterArt') ||
 
 // Shared scope reliability applies to every season, not just Genesis.
 const scopeReliabilityTest = fileURLToPath(fileUrl('tests/genesis-shared-scope-read-budget-20261203.test.mjs'));
-const scopeReliability = spawnSync(process.execPath, ['--test', scopeReliabilityTest], { stdio: 'inherit' });
+const scopeReadBehaviorTest = fileURLToPath(fileUrl('tests/connect-scope-release-read-budget-behavior-20261203.test.mjs'));
+const scopeReliability = spawnSync(process.execPath, ['--test', scopeReliabilityTest, scopeReadBehaviorTest], { stdio: 'inherit' });
 if (scopeReliability.status !== 0 || scopeReliability.error) {
   failures.push('Shared scoped Community / Connect read reliability gate failed.');
 }
