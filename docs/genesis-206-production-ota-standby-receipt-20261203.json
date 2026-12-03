@@ -101,7 +101,8 @@
     "Superseding 2026-12-03 update: production writes above succeeded; earlier no-write notes are historical. Bundled migrations are authoritative installation receipts; do not replay original candidate migrations. All Action Tracker RPCs are revoked from public/anon/authenticated/service_role in standby. Grant only reviewed authenticated RPCs after full suite and live access verification. No new OTA or mandatory cutoff.",
     "2026-12-03 Academy: verified isolated source/database QA, nine exact schema candidates applied, first-stage UC engine activated with unverified research intake and service review settlement ACLs revoked. All five new edge functions listed ACTIVE v1, not equivalent to successful worker execution. Consolidated source includes server-gated Academy dashboard and imported free-only helper; final QA could not start due Expo quota. No mandatory cutoff or OTA publication. No new Supabase project or APK built.",
     "2026-12-03 readback: Academy enabled=true, 53 active credentials, 0 UC ledger rows; five Academy/mentoring/ABAKA Edge deployments ACTIVE v1; no matching active or inactive cron jobs; MAIN scoped minimum 2.0.6 remains disabled. Fixed one synthetic tracker fixture SQL delimiter and confirmed GitHub readback. No production changes this pass. Full behavior suite and production release remain held.",
-    "2026-12-03 SALIKSIK: five exact tested migration blobs installed atomically with full standby lockdown, private bucket restrictive policy, all four reward rules inactive; verified 12 RLS tables, 34 RPCs, zero callable by app/service roles and zero ledger records. Three authenticated Edge functions deployed v1 and read back ACTIVE; no live provider invocation or member activation. Catalog gate now requires SALIKSIK and Academy activation; expected HOLD observed. No production OTA or mandatory activation."
+    "2026-12-03 SALIKSIK: five exact tested migration blobs installed atomically with full standby lockdown, private bucket restrictive policy, all four reward rules inactive; verified 12 RLS tables, 34 RPCs, zero callable by app/service roles and zero ledger records. Three authenticated Edge functions deployed v1 and read back ACTIVE; no live provider invocation or member activation. Catalog gate now requires SALIKSIK and Academy activation; expected HOLD observed. No production OTA or mandatory activation.",
+    "2026-12-03: registered four mentoring cron jobs transactionally with active=false; no reminder, reward or penalty processing enabled. Verified five disabled worker responses. Action Tracker scoped activation already applied by parallel work. Strengthened release catalog gate, verified HOLD on production. Mandatory package cutoff unchanged disabled; no OTA published."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -145,14 +146,10 @@
       }
     ],
     "gateRemaining": [
-      "Action Tracker dashboard ACL/standby activation",
-      "Mentee reminder named scheduler",
-      "Mentor accountability scheduler",
-      "Mentor finalization scheduler",
-      "Mentor reward scheduler",
-      "SALIKSIK member activation",
-      "SALIKSIK reward rules",
-      "SALIKSIK member and worker RPC/ACL"
+      "Four mentoring schedulers registered but inactive",
+      "Ten mentoring cutovers disabled",
+      "ABAKA draft worker disabled",
+      "SALIKSIK member activation, rewards, member and worker RPC ACL"
     ],
     "activation": "HELD",
     "publish": "NOT_PERFORMED",
@@ -169,7 +166,28 @@
         "name": "buklod-abaka-auto-v1",
         "version": 1
       }
-    ]
+    ],
+    "mentoringSchedulerRegistration": {
+      "migration": "20261203092112",
+      "name": "buklod_genesis_mentoring_scheduler_inactive_standby_20261203",
+      "registered": 4,
+      "active": 0,
+      "cutoversEnabled": 0,
+      "productionDisabledPathSmoke": {
+        "reminder": "disabled",
+        "accountability": "disabled",
+        "finalization": "disabled",
+        "rewards": "disabled",
+        "abaka": "skipped: disabled"
+      }
+    },
+    "actionTrackerActivation": {
+      "migration": "20261203082633",
+      "authenticatedScopedRpcs": 18,
+      "anonymousAndPrivateAccess": "denied",
+      "catalogGate": "passed",
+      "fullBehaviorSuite": "not independently reverified"
+    }
   },
   "academy": {
     "sourceQa": "22867d2f698ac3f31e17608c490d55e53f695548",
@@ -209,11 +227,11 @@
     "clientReleased": false
   },
   "latestCumulativeSource": {
-    "sha": "b084dbcb5213e14091e2acb201adaa99adc4f88e",
+    "sha": "66f6caff3abcad2705155d05bb16ac5a0a394125",
     "branch": "integration/genesis-206-final-activation-20261203",
-    "qaState": "CATALOG_GATE_UPDATED_AND_HOLD_VERIFIED",
+    "qaState": "CATALOG_HOLD_VERIFIED_INACTIVE_SCHEDULERS_REGISTERED",
     "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
-    "reason": "Prior CI quota and final exact export hold remain. Added SALIKSIK and Academy live activation assertions; production readback confirms SALIKSIK ACL and reward controls intentionally disabled. No app code changed.",
+    "reason": "Final RC QA and publish pending; Vercel build-rate-limit on preceding app source f59ae70c. New source changes only catalog gate. Actual mentoring cutovers and ABAKA worker readiness required.",
     "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
     "publish": false,
     "previousQaSource": "5a2d8a6cf61d2e11620c11b6d31f83169ebf96d9"
