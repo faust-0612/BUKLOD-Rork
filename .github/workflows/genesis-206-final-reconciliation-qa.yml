@@ -93,3 +93,5 @@ jobs:
 # Re-run exact cumulative MAIN RC after restored GitHub Actions access; no production publish.
 
 # Exact rerun: isolate volatile finance RPC from review receipt readback.
+
+# Verify approved mentoring 48-hour pre-credit hold against isolated finance fixture.
