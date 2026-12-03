@@ -48,7 +48,8 @@
   ],
   "acceptanceChecks": [
     "Run complete SALIKSIK Node suite and isolated R4 authorization and role assertions.",
-    "Confirm the exact handler in managed runtime prior to enablement."
+    "Confirm the exact handler in managed runtime prior to enablement.",
+    "Run against the reconciled MAIN integration base after #1211 so existing signed-runtime regression guards remain active."
   ],
   "alternativeApproaches": [
     "Do not retry a failed model without a bound.",
