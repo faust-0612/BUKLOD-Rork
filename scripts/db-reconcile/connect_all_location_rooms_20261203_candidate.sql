@@ -21,7 +21,7 @@ AS $function$
         OR s.scope_type='LOCAL'
       )
   );
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.buklod_connect_community_rooms()
  RETURNS TABLE(scope_id uuid, scope_type text, scope_name text, geo_level text, last_message text, last_message_at timestamp with time zone, unread_count bigint)
@@ -73,7 +73,7 @@ AS $function$
     ORDER BY m.created_at DESC LIMIT 1
   ) lm ON true
   ORDER BY e.ord,e.name;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.buklod_connect_unread_count()
  RETURNS bigint
@@ -114,6 +114,6 @@ AS $function$
   )
   SELECT COALESCE((SELECT value FROM direct_total),0)
        + COALESCE((SELECT value FROM scope_total),0);
-$function$
+$function$;
 
 COMMIT;
