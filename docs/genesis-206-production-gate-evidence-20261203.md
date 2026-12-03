@@ -13,3 +13,9 @@ This verifies readiness inputs against integration base `fa04b0b258a77f1e43ddc94
 SALIKSIK's client uses `EXPO_PUBLIC_SALIKSIK_ENABLED` while the current native AAB profile names the disabled guard `EXPO_PUBLIC_BUKLOD_SALIKSIK_ENABLED`. Neither source fact verifies the actual production OTA bundle. Check the exported environment/bundle before publishing.
 
 Read-only database preflight: `scripts/db-reconcile/saliksik_r4_release_preflight.sql`. Test the church migration from repository root using `BUKLOD_PGLITE_PACKAGE_DIR=<isolated @electric-sql/pglite@0.3.15 package directory> node scripts/db-reconcile/run-open-discipleship-isolated-qa.mjs`. All test records are synthetic. Production, mandatory update and the announcement were unchanged.
+
+## Subsequent isolated QA and exact Android candidate
+
+- The reversible canonical SALIKSIK cutover passed isolated PostgreSQL checks for exact grants, reward drift rollback, anonymous denial, canonical access without a legacy catalog, and standby reversal without ledger changes. The live model/manuscript and controlled identity still need verification.
+- The real ABAKA Edge handler passed a disposable PostgreSQL test with a mocked provider: rejects missing/wrong worker credentials, rejects the wrong project, honors standby, saves one unpublished draft without a reward, and refuses a duplicate daily generation. This does not establish provider credentials or live scheduling.
+- The evidence-branch-only Android CI runs the production environment preflight and exports with the exact Academy and SALIKSIK Metro flags. Its QA-only receipt records the checkout SHA, package, runtime, flags, and bundle SHA-256. The AAB profile is unchanged. A passing receipt by itself neither activates backend features nor overrides the protected production OTA release path.
