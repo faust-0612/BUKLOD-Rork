@@ -848,4 +848,11 @@ BEGIN
     );
 END;
 $function$;
+-- Existing SELECT and INSERT policies remain membership-gated. Close the direct fallback/realtime path too.
+-- LOCAL scopes are visible to authenticated actors under the existing buklod_can_view_scope policy.
+ALTER POLICY buklod_connect_scope_messages_read ON public.buklod_connect_scope_messages
+  USING (public.buklod_connect_can_use_scope_room(scope_id) AND NOT (coalesce(body,'') ~* '^\s*\[\[BUKLOD_SHARED_POST:[0-9a-f-]{36}\]\]' AND EXISTS (SELECT 1 FROM public.buklod_scopes loc WHERE loc.id = buklod_connect_scope_messages.scope_id AND loc.scope_type='LOCAL')));
+ALTER POLICY buklod_connect_scope_messages_insert ON public.buklod_connect_scope_messages
+  WITH CHECK (sender_id = (SELECT auth.uid()) AND public.buklod_connect_can_use_scope_room(scope_id) AND NOT (coalesce(body,'') ~* '^\s*\[\[BUKLOD_SHARED_POST:[0-9a-f-]{36}\]\]' AND EXISTS (SELECT 1 FROM public.buklod_scopes loc WHERE loc.id = buklod_connect_scope_messages.scope_id AND loc.scope_type='LOCAL')));
+
 COMMIT;

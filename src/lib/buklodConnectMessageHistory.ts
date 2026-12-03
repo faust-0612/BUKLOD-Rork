@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import {
   loadPersonDisplayNames,
   resolvePersonDisplayName,
@@ -204,9 +205,11 @@ async function hydrate(
   kind: 'direct' | 'scope',
   rows: any[]
 ) {
-  const names = await loadPersonDisplayNames(
-    rows.map(row => row.sender_id)
-  );
+  const nameRequest = loadPersonDisplayNames(rows.map(row => row.sender_id));
+  // Scope history must not be held hostage by secondary display-name lookup.
+  const names = kind === 'scope'
+    ? await withBuklodTimeout(nameRequest, 2000, 'Connect sender names').catch(() => ({}))
+    : await nameRequest;
 
   return kind === 'direct'
     ? mapDirectRows(rows, names)

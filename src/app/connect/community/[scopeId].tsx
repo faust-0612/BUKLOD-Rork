@@ -47,6 +47,7 @@ export default function CommunityConnectThreadRoute() {
       containerId={scopeId}
       initialTitle={scopeName || undefined}
       initialSubtitle={initialSubtitle}
+      initialScopeType={scopeType || undefined}
       />
     </ConnectRenderBoundary>
   );

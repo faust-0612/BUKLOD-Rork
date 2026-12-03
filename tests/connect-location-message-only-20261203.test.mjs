@@ -22,3 +22,18 @@ test('location hierarchy applies after pin/archive ordering; other inboxes uncha
  assert.match(source,/communityFilter === 'location' \? sortConnectLocationRooms\(organized\) : organized/);
  assert.match(source,/item.scope_type === 'LOCAL' && isLocationWallShare\(item.last_message\)/);
 });
+
+test('location cached history is filtered and secondary lookup is bounded',()=>{
+ const thread=read('src/components/BuklodConnectThread.tsx');
+ assert.match(thread,/isLocationRoom && isLocationWallShare\(item.body\)/);
+ assert.match(thread,/10000, 'Connect room history'/);
+ assert.match(read('src/lib/buklodConnectMessageHistory.ts'),/2000, 'Connect sender names'/);
+ assert.match(read('src/app/connect/community/[scopeId].tsx'),/initialScopeType=\{scopeType \|\| undefined\}/);
+});
+test('backend candidate covers share targets, history RPCs, unread, and direct table access',()=>{
+ const sql=read('scripts/db-reconcile/connect_location_message_only_20261203_candidate.sql');
+ for(const f of ['buklod_internal_share_post_v2','buklod_internal_share_targets_v2','buklod_connect_scope_messages_page_v2','buklod_connect_scope_messages_v1','buklod_connect_community_rooms','buklod_connect_unread_count']) assert.ok(sql.includes('CREATE OR REPLACE FUNCTION public.'+f+'('));
+ assert.match(sql,/ALTER POLICY buklod_connect_scope_messages_read/);
+ assert.match(sql,/ALTER POLICY buklod_connect_scope_messages_insert/);
+ assert.doesNotMatch(sql,/DELETE FROM public\.buklod_connect_scope_messages/i);
+});
