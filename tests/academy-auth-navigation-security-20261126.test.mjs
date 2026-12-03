@@ -11,3 +11,20 @@ test('continuing doctrine does not earn foundation UC and printed title is unemb
  assert.doesNotMatch(read('src/data/university/buklodUniversityCatalog.json'),/Gabut, PhD/);
  assert.doesNotMatch(read('supabase/functions/buklod-academy-paper-v1/index.ts'),/Gabut, PhD/);
 });
+
+test('Genesis catalog is available without enabling academic transactions',()=>{
+ const dashboard=read('src/app/academy/index.tsx');
+ const gate=dashboard.split('export default function BuklodAcademyDashboard(){')[1].split('function AcademyCatalogPreview(){')[0];
+ const preview=dashboard.split('function AcademyCatalogPreview(){')[1].split('function AccountScopedAcademyScreen(){')[0];
+ assert.match(gate,/EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true'/);
+ assert.match(gate,/EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW==='true'/);
+ assert.ok(gate.indexOf('!user?.id')<gate.indexOf('return <AcademyCatalogPreview'));
+ assert.match(gate,/if\(!fullAccess\)return <AcademyCatalogPreview\/>/);
+ assert.doesNotMatch(preview,/\bsupabase\b|\.rpc\(|\.invoke\(|router\.push|Linking\.openURL/);
+ assert.match(preview,/prerequisite_credentials/);
+ assert.match(preview,/not government-recognized academic degrees/);
+ const learn=read('src/app/(tabs)/learn.tsx');
+ assert.equal(learn.split("router.push('/academy'").length-1,1);
+ assert.match(learn,/EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true'\|\|process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW==='true'/);
+ assert.equal(JSON.parse(read('eas.json')).build['season2-genesis-production-aab'].env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED,'false');
+});
