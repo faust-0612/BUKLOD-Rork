@@ -16,7 +16,8 @@
   "acceptanceChecks": [
     "Release candidate remains disabled, no new public data or standalone app changes.",
     "Disposable PostgreSQL fixtures cover handling pending BP, spent BP, immutable closed periods, duplicate submissions, concurrent claims, and concurrent settlement.",
-    "The UI and RPC both require explicit confirmation for a single linked award."
+    "The UI and RPC both require explicit confirmation for a single linked award.",
+    "Re-run the repository's protected release and rollback checks against the reconciled Genesis QA integration base; no production activation or BP/QMP updates."
   ],
   "riskAreas": [
     "app-runtime",
