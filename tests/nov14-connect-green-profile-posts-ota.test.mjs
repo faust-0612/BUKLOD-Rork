@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { buildConnectInboxAdRows, isConnectInboxAdRow } from '../src/lib/connectInboxAdCadence.ts';
 const read = p => readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const me = read('src/app/(tabs)/me.tsx');
 const lib = read('src/lib/buklodMemberProfile.ts');
@@ -26,11 +27,12 @@ test('filtered Marites cannot starve owner post preview and account filters rema
  assert.ok(lib.includes(".eq('user_id', id)"));
  assert.ok(lib.includes("if (rows.length < pageSize) break;"));
 });
-test('dark HIBLA header stays visible with transparent, aligned contact avatars',()=>{
- assert.ok(connect.includes('backgroundColor: HIBLA.pine'));
- assert.ok(connect.includes('color: HIBLA.gold'));
- assert.ok(connect.includes("color: '#FFFFFF',\n      fontSize: buklodVisual.type.title"));
- assert.ok(connect.includes('borderBottomLeftRadius: 25'));
+test('the themed Connect search stays visible above aligned contact avatars',()=>{
+ const search = read('src/components/connect/ConnectInboxSearch.tsx');
+ assert.match(connect, /const \{ theme \} = useConnectTheme\(\)/);
+ assert.match(connect, /<View style=\{styles.searchDock\}>[\s\S]*?<ConnectInboxSearch[\s\S]*?<ConnectThemeSelectorButton/);
+ assert.match(search, /backgroundColor: theme\.surface/);
+ assert.match(search, /color: theme\.textPrimary/);
  assert.match(connect, /searchDock:\s*\{[\s\S]*?marginTop:\s*4/);
  assert.ok(!connect.includes('marginTop: -12'));
  assert.ok(contacts.includes("backgroundColor: 'transparent'"));
@@ -40,14 +42,32 @@ test('dark HIBLA header stays visible with transparent, aligned contact avatars'
  assert.ok(contacts.includes('markConnectStatusNoteSeen'));
  assert.ok(contacts.includes('onSaveSelfNote={persistSelfNote}'));
 });
-test('Connect navigation tabs stay before people and ad inventory',()=>{
+test('Connect renders navigation and contacts before viewport-gated list ads',()=>{
  const tab=connect.indexOf('<ConnectInboxTabs\n');
  const people=connect.indexOf('<ConnectSuggestedContacts\n');
- const ad=connect.indexOf('<BuklodFirstViewAd\n',connect.indexOf('const renderHiblaHeader'));
+ const ad=connect.indexOf('<BuklodAdMobBanner placement="messages"');
  assert.ok(tab>0 && people>tab && ad>people);
  assert.equal(connect.split('<ConnectInboxTabs\n').length-1,1);
- for(const id of ['connect_personal_first_view','connect_community_first_view','connect_personal_inline_4','connect_community_inline_4'])
-  assert.ok(connect.includes(id),id);
- for(const preserved of ['onTabChange={setTab}','openPersonalThread','openCommunityRoom'])
+ assert.match(connect, /ListHeaderComponent=\{renderHiblaHeader\(tab === 'community'\)\}/);
+ assert.match(connect, /data=\{inboxRows\}/);
+ assert.match(connect, /if \(isConnectInboxAdRow\(item\)\)[\s\S]*?maxHeight=\{50\} requireViewport/);
+ assert.match(connect, /enabled: !isSearching && !query.trim\(\) && tab !== 'requests' && inboxFilter === 'all'/);
+ assert.match(connect, /setTab\(next\);setInboxFilter\('all'\)/);
+ for(const preserved of ['openPersonalThread','openCommunityRoom'])
   assert.ok(connect.includes(preserved),preserved);
+});
+
+test('Connect ad cadence preserves organic order and emits no ad when disabled',()=>{
+ const conversations = Array.from({ length: 11 }, (_, index) => ({ id: String(index) }));
+ for (const namespace of ['personal', 'community_cluster', 'community_org']) {
+  const rows = buildConnectInboxAdRows(conversations, { enabled: true, namespace });
+  assert.deepEqual(rows.filter(row => !isConnectInboxAdRow(row)), conversations);
+  assert.deepEqual(rows.flatMap((row, index) => isConnectInboxAdRow(row) ? [index] : []), [5, 11]);
+  assert.deepEqual(rows.filter(isConnectInboxAdRow).map(row => row.id), [
+   `connect_${namespace}_inline_5`,
+   `connect_${namespace}_inline_10`,
+  ]);
+  assert.deepEqual(buildConnectInboxAdRows(conversations.slice(0, 4), { enabled: true, namespace }), conversations.slice(0, 4));
+  assert.deepEqual(buildConnectInboxAdRows(conversations, { enabled: false, namespace }), conversations);
+ }
 });
