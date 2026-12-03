@@ -10,6 +10,7 @@ export default function CommunityConnectThreadRoute() {
     scopeId?: string | string[];
     scopeName?: string | string[];
     scopeType?: string | string[];
+    geoLevel?: string | string[];
     focusMessageId?: string | string[];
   }>();
 
@@ -17,6 +18,7 @@ export default function CommunityConnectThreadRoute() {
   const focusMessageId = firstRouteParam(params.focusMessageId);
   const scopeName = firstRouteParam(params.scopeName);
   const scopeType = firstRouteParam(params.scopeType);
+  const geoLevel = firstRouteParam(params.geoLevel);
 
   if (!scopeId) {
     return (
@@ -33,7 +35,7 @@ export default function CommunityConnectThreadRoute() {
 
   const initialSubtitle = scopeType
     ? scopeType === 'LOCAL'
-      ? 'BARANGAY • AUTOMATIC ROOM'
+      ? `${geoLevel === 'MUNICIPALITY_CITY' ? 'CITY / MUNICIPALITY' : geoLevel || 'LOCATION'} • AUTOMATIC ROOM`
       : `${scopeType} • AUTOMATIC ROOM`
     : undefined;
 

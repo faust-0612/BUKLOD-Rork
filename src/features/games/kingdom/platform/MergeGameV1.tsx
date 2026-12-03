@@ -1,9 +1,10 @@
-import React,{useCallback,useRef,useState} from 'react';
-import {Pressable,StyleSheet,Text,View} from 'react-native';
+import React,{useCallback,useMemo,useRef,useState} from 'react';
+import {PanResponder,Pressable,StyleSheet,Text,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import type {BuklodGameResult} from '@/features/games/types';
 import {useBuklodGameLanguage} from '@/features/games/runtime/BuklodGameLanguage';
 import {playBuklodGameFeedback} from '@/features/games/runtime/BuklodGameFeedback';
+import {kingdomSwipeDirection} from './gestureRules.mjs';
 import {MERGE_LEVELS,createMergeRound,moveMerge,type MergeGameId,type MergeDirection,type MergeRound} from './mergeRules';
 
 type Props={gameId:MergeGameId;onFinish?:(result:BuklodGameResult,sessionId:string)=>void};
@@ -29,10 +30,11 @@ export function MergeGameV1({gameId,onFinish}:Props){
  const [total,setTotal]=useState(0);const totalRef=useRef(0);
  const [attempts,setAttempts]=useState(0);const attemptsRef=useRef(0);
  const [hint,setHint]=useState(false);
+ const variationRef=useRef(0);
  const receipt=useRef('');const finished=useRef(false);
  const phaseSet=(v:typeof phase)=>{phaseRef.current=v;setPhase(v);};
  const levelStart=useCallback((nextLevel:number,keepAttempts=false)=>{
-  const next=createMergeRound(gameId,nextLevel);
+  const next=createMergeRound(gameId,nextLevel,variationRef.current);
   runRef.current=next;setRun(next);setLevel(nextLevel);setHint(false);
   if(!keepAttempts){attemptsRef.current=0;setAttempts(0);}
   phaseSet('playing');void playBuklodGameFeedback('move');
@@ -40,6 +42,7 @@ export function MergeGameV1({gameId,onFinish}:Props){
  const start=useCallback(()=>{
   finished.current=false;totalRef.current=0;setTotal(0);
   receipt.current='mg-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+  variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;
   levelStart(0);
  },[levelStart]);
  const finish=useCallback((status:'won'|'lost',points:number)=>{
@@ -67,13 +70,24 @@ export function MergeGameV1({gameId,onFinish}:Props){
    else phaseSet('retry');
   }
  },[finish,gameId,level]);
+ // Swipe input is a second control path; only canonical moveMerge spends moves.
+ const swipePan=useMemo(()=>PanResponder.create({
+   onStartShouldSetPanResponder:()=>false,
+   onMoveShouldSetPanResponder:(_event,gesture)=>phaseRef.current==='playing'&&
+     Math.max(Math.abs(gesture.dx),Math.abs(gesture.dy))>17,
+   onPanResponderRelease:(_event,gesture)=>{
+     const direction=kingdomSwipeDirection(gesture.dx,gesture.dy);
+     if(direction)move(direction);
+   },
+   onPanResponderTerminationRequest:()=>true,
+ }),[move]);
  const symbol=(value:number)=>theme.items[Math.log2(value)]??'★';
  return <View style={s.shell}>
    <View style={s.header}><View style={s.headerText}><Text style={s.eyebrow}>{theme.character} • KINGDOM STUDIO</Text>
     <Text style={s.title}>{theme.name}</Text><Text style={s.subtitle}>{t(theme.descEn,theme.descTl)}</Text>
    </View><View style={s.scoreBox}><Text style={s.score}>{total+(phase==='playing'||phase==='paused'?run.score:0)}</Text><Text style={s.scoreLabel}>MASTERY</Text></View></View>
    {phase==='ready'?<View style={s.panel}><Text style={s.panelTitle}>{t('Make something wonderful','Lumikha ng kakaiba')}</Text>
-    <Text style={s.body}>{t('Play three increasingly challenging 4×4 merge boards. Tap the arrows to slide ALL tiles. Equal tiles merge once per move and double in value. Create the target tile before the move budget ends. Invalid moves cost nothing. A failed board may be retried twice; game score is local only.','Tatlong 4×4 merge board ang lalaruin. I-tap ang arrows upang igalaw lahat ng tiles. Magkaparehong tiles ay nagsasama at dumodoble. Abutin ang target bago maubos ang moves. Walang bawas sa invalid moves; puwedeng subukan muli ng dalawang beses.')}</Text>
+    <Text style={s.body}>{t('Play three increasingly challenging 4×4 merge boards. Swipe the board to slide ALL tiles; arrows are optional. Equal tiles merge once per move and double in value. Create the target tile before the move budget ends. Invalid moves cost nothing. A failed board may be retried twice; game score is local only.','Tatlong 4×4 merge board ang lalaruin. I-swipe ang board upang igalaw lahat ng tiles; opsyonal ang arrows. Magkaparehong tiles ay nagsasama at dumodoble. Abutin ang target bago maubos ang moves. Walang bawas sa invalid moves; puwedeng subukan muli ng dalawang beses.')}</Text>
     <Pressable style={s.primary} onPress={start}><Text style={s.primaryText}>{t('START MERGE GAME','SIMULAN ANG LARO')}</Text></Pressable>
    </View>:phase==='paused'?<View style={s.panel}><Text style={s.panelTitle}>{t('Paused','Naka-pause')}</Text>
     <Pressable style={s.primary} onPress={()=>phaseSet('playing')}><Text style={s.primaryText}>{t('RESUME','ITULOY')}</Text></Pressable></View>
@@ -89,7 +103,8 @@ export function MergeGameV1({gameId,onFinish}:Props){
      <View style={s.stats}><Text style={s.stat}>{t('LEVEL','LEVEL')} {level+1}/3</Text><Text style={s.stat}>{t('TARGET','TARGET')}: {run.goal}</Text>
       <Text style={s.stat}>{t('MOVES','GALAW')}: {run.maxMoves-run.moves}</Text>
       <Pressable onPress={()=>phaseSet('paused')} style={s.pause}><Text style={s.pauseText}>{t('PAUSE','IHINTO')}</Text></Pressable></View>
-     <View style={s.board}>{run.board.map((line,r)=><View key={r} style={s.row}>{line.map((value,c)=><View key={c} style={[s.tile,value>0&&s.tileFilled]}>
+     <Text style={s.gestureNote}>{t('Swipe board to merge or use arrows.', 'I-swipe ang board o gamitin ang arrows.')}</Text>
+     <View {...swipePan.panHandlers} style={s.board}>{run.board.map((line,r)=><View key={r} style={s.row}>{line.map((value,c)=><View key={c} style={[s.tile,value>0&&s.tileFilled]}>
        <Text style={s.icon}>{value?symbol(value):''}</Text><Text style={s.value}>{value||''}</Text>
      </View>)}</View>)}</View>
      <View style={s.buttons}>{order.map(dir=><Pressable key={dir} accessibilityRole="button" accessibilityLabel={t('Slide','Igalaw')+' '+dir}
@@ -112,7 +127,8 @@ const s=StyleSheet.create({
  final:{color:'#ffe2a3',fontSize:42,fontWeight:'900'},
  stats:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8},
  stat:{color:'#f1e7c7',fontSize:11,fontWeight:'900'},pause:{borderColor:'#b5b89c',borderWidth:1,borderRadius:9,padding:9},
- pauseText:{color:'#e5edda',fontSize:10,fontWeight:'900'},board:{width:'100%',maxWidth:440,alignSelf:'center',gap:5,padding:7,backgroundColor:'#263d47',borderColor:'#b7b292',borderWidth:2,borderRadius:15},
+ pauseText:{color:'#e5edda',fontSize:10,fontWeight:'900'},
+ gestureNote:{color:'#e3e9cf',fontSize:11,textAlign:'center',fontWeight:'700'},board:{width:'100%',maxWidth:440,alignSelf:'center',gap:5,padding:7,backgroundColor:'#263d47',borderColor:'#b7b292',borderWidth:2,borderRadius:15},
  row:{flexDirection:'row',gap:5},tile:{flex:1,aspectRatio:1,backgroundColor:'#435a57',borderRadius:10,justifyContent:'center',alignItems:'center',gap:1},
  tileFilled:{backgroundColor:'#7d9677',borderColor:'#d3dcad',borderWidth:1},icon:{fontSize:26},
  value:{fontSize:12,color:'#fff9e7',fontWeight:'900'},

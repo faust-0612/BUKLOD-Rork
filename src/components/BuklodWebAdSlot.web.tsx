@@ -55,6 +55,7 @@ type Props = {
   showLabel?: boolean;
   placementId?: string;
   requestKey?: string;
+  maxHeight?: number;
 };
 
 const ADSENSE_SCRIPT_ID =
@@ -195,6 +196,7 @@ export default function BuklodWebAdSlot({
   showLabel = true,
   placementId,
   requestKey,
+  maxHeight,
 }: Props) {
   const pathname = usePathname();
   const { ref, eligible } = useBuklodAdViewportGate();
@@ -321,7 +323,8 @@ export default function BuklodWebAdSlot({
     );
   }
 
-  const minHeight =
+  const compactConnect = placement === 'messages' && format === 'inline' && maxHeight === 50;
+  const minHeight = compactConnect ? 50 :
     format === 'mediumRectangle'
       ? 250
       : compact
@@ -356,11 +359,11 @@ export default function BuklodWebAdSlot({
             display: 'block',
             width: '100%',
             minHeight,
+            ...(compactConnect ? { height: 50 } : {}),
           },
           'data-ad-client': ADSENSE_CLIENT,
           'data-ad-slot': slot,
-          'data-ad-format': adFormat,
-          'data-full-width-responsive': 'true',
+          ...(compactConnect ? {} : { 'data-ad-format': adFormat, 'data-full-width-responsive': 'true' }),
         })}
       </View>
     </View>

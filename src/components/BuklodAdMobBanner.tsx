@@ -1,3 +1,4 @@
+import { useBuklodAdCoverage } from '@/lib/buklodAdCoverageTelemetry';
 import React, {
   memo,
   useCallback,
@@ -160,6 +161,9 @@ function BuklodAdMobBanner({
     routeSafe && reservationReady &&
     (shouldRequest || loaded) && !!unitId && !failed;
   const requestKey = `${pathname}:${stablePlacementId}`;
+  useBuklodAdCoverage({ active: true, focused: screenFocused, placementId: stablePlacementId,
+    routeSafe, ready, consent: canRequestAds, online: adNetworkAvailable, hasUnit: !!unitId,
+    visible: viewportReady, coolingDown: !reservationReady && getBuklodPassiveAdRequestWaitMs(stablePlacementId, requestKey) > 0 });
   useEffect(() => {
     // A pending banner is unmounted on blur; don't reuse its old reservation
     // for a new native request before the shared cooldown has expired.

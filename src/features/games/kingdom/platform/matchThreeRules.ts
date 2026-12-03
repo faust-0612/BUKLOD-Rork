@@ -109,10 +109,10 @@ function playableBoard(seed: number): { board: number[][]; seed: number } {
   }
   throw new Error('Could not generate legal match-three board');
 }
-export function createMatch3Round(gameId: MatchGameId, level: number): MatchRound {
+export function createMatch3Round(gameId: MatchGameId, level: number, variation=0): MatchRound {
   const spec = MATCH_LEVELS[gameId]?.[level];
   if (!spec || !Number.isInteger(level)) throw new Error('Invalid match-three game or level');
-  const { board, seed } = playableBoard(spec.seed);
+  const { board, seed } = playableBoard((spec.seed^Math.imul(variation|0,0x9e3779b1))||spec.seed);
   return { gameId, level, board, rngState: seed, collected: [0, 0, 0, 0, 0],
     goals: [...spec.goals], movesLeft: spec.moves, score: 0, cascades: 0,
     reshuffles: 0, status: 'playing' };

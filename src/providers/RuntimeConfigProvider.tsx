@@ -7,6 +7,7 @@ import { appEnvironment } from '@/lib/environment';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
+import { usesScopedMainPolicy, runtimePolicyMissing } from '@/lib/buklodPackageRuntimePolicy';
 
 export type RuntimeConfig = {
   environment: string;
@@ -62,7 +63,10 @@ export function RuntimeConfigProvider({children}:{children:React.ReactNode}){
   const version=Platform.OS === 'web'
     ? '999.999.999'
     : Constants.expoConfig?.version ?? '0.0.0';
-  const cacheKey=user ? `buklod:runtime:${user.id}:${appEnvironment}` : null;
+  const packageName=Constants.expoConfig?.android?.package;
+  const scopedMain=usesScopedMainPolicy(Platform.OS,packageName,appEnvironment);
+  // Prevent a cached cutoff from an older native version or another app from blocking recovery.
+  const cacheKey=user ? `buklod:runtime:v2:${user.id}:${appEnvironment}:${Platform.OS}:${packageName ?? 'unknown'}:${version}` : null;
   const cacheFreshKey=cacheKey ? `${cacheKey}:fetched-at` : null;
 
   const refresh=async(force=true)=>{
@@ -125,11 +129,18 @@ export function RuntimeConfigProvider({children}:{children:React.ReactNode}){
     }
 
     try{
+      const args={p_environment:appEnvironment,p_app_version:version};
       const {data,error}=await withBuklodTimeout(
-        supabase.rpc('get_client_runtime_config',{
-          p_environment:appEnvironment,
-          p_app_version:version,
-        }),
+        (async () => {
+          if (scopedMain) {
+            const scoped=await supabase.rpc('buklod_get_client_runtime_config_v2',{
+              ...args,p_package:packageName,p_platform:Platform.OS,
+            });
+            // During backend-first rollout only a missing RPC permits legacy fallback.
+            if (!runtimePolicyMissing(scoped.error)) return scoped;
+          }
+          return await supabase.rpc('get_client_runtime_config',args);
+        })(),
         RUNTIME_CONFIG_TIMEOUT_MS,
         'BUKLOD runtime config'
       );

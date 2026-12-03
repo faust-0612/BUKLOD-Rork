@@ -1,3 +1,5 @@
+import {useLocalSearchParams} from 'expo-router';
+import {BuklodMentoringIntegrityMemberCard} from '@/components/BuklodMentoringIntegrityCards';
 import React, {
   useCallback,
   useEffect,
@@ -138,6 +140,7 @@ function MentoringAudio({
 
 
 export default function MentoringScreen() {
+  const {integrityCaseId}=useLocalSearchParams<{integrityCaseId?:string}>();
   const [
     rows,
     setRows,
@@ -500,6 +503,7 @@ export default function MentoringScreen() {
       </Text>
 
 
+      <BuklodMentoringIntegrityMemberCard focusId={typeof integrityCaseId==='string'?integrityCaseId:undefined}/>
       <View style={styles.flow}>
         <Text style={styles.flowTitle}>
           LEARNING FLOW

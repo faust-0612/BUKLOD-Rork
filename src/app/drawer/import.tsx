@@ -3,6 +3,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Image,
   Pressable,
   ScrollView,
@@ -11,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as Crypto from 'expo-crypto';
+import { getGenesisNativeFoundation } from '@/features/season2/genesis/genesisNativeFoundation';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +23,8 @@ import {
 } from '@/lib/buklodImagePickerAccess';
 import {
   persistSmartDrawerAsset,
+  deleteSmartDrawerAsset,
+  isSupportedSmartDrawerImport,
 } from '@/lib/smartDrawer/assets';
 import {
   commitSmartDrawerItem,
@@ -27,6 +32,7 @@ import {
 import { useAuth } from '@/providers/AuthProvider';
 
 type Picked = {
+  id: string;
   uri: string;
   fileName?: string | null;
   mimeType?: string | null;
@@ -36,15 +42,19 @@ type Picked = {
 
 export default function SmartDrawerImport() {
   const { user } = useAuth();
+  const ownerRef=React.useRef(user?.id);
+  ownerRef.current=user?.id;
+  React.useEffect(()=>{setItems([]);setNotice('');},[user?.id]);
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const fileProviderAvailable = Platform.OS === 'web' || getGenesisNativeFoundation().documentPicker;
 
   const choose = async () => {
     setNotice('');
 
-    const allowed = await ensureImagePickerLibraryAccess(
+    const allowed = Platform.OS==='web' || await ensureImagePickerLibraryAccess(
       ImagePicker.requestMediaLibraryPermissionsAsync,
     );
 
@@ -55,6 +65,7 @@ export default function SmartDrawerImport() {
       return;
     }
 
+    const owner=user?.id;
     const result =
       await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'] as any,
@@ -63,10 +74,11 @@ export default function SmartDrawerImport() {
         quality: 0.9,
       });
 
-    if (result.canceled) return;
+    if (result.canceled||ownerRef.current!==owner) return;
 
     setItems(
       result.assets.map(asset => ({
+        id: Crypto.randomUUID(),
         uri: asset.uri,
         fileName: asset.fileName,
         mimeType: asset.mimeType,
@@ -74,6 +86,35 @@ export default function SmartDrawerImport() {
         height: asset.height,
       })),
     );
+  };
+
+  /** Browser/native file-provider pick. The authenticated cloud stores confirmed imports. */
+  const chooseFiles = async () => {
+    if (busy || !fileProviderAvailable) return;
+    const owner=user?.id;
+    setNotice('');
+    try {
+      // Lazy import prevents old staging runtimes from loading an unverified native bridge.
+      const DocumentPicker = await import('expo-document-picker');
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled||ownerRef.current!==owner) return;
+      const accepted = result.assets.slice(0, 10)
+        .filter(file => isSupportedSmartDrawerImport(file.mimeType, file.name))
+        .filter(file => !file.size || file.size <= 15 * 1024 * 1024);
+      setItems(accepted.map(file => ({
+        id: Crypto.randomUUID(),
+        uri: file.uri, fileName: file.name, mimeType: file.mimeType,
+      })));
+      setNotice(accepted.length
+        ? 'Selected files will be saved to your private online Drawer.'
+        : 'Select a PDF/image under 15 MB.');
+    } catch {
+      setNotice('File provider is unavailable. Saved Drawer items are unchanged.');
+    }
   };
 
   const save = async () => {
@@ -85,8 +126,10 @@ export default function SmartDrawerImport() {
 
     try {
       for (const picked of items) {
+        if(ownerRef.current!==user.id)throw new Error('Account changed. Import stopped.');
         const asset = await persistSmartDrawerAsset({
           userId: user.id,
+          id: picked.id,
           uri: picked.uri,
           kind: 'IMPORT',
           mimeType: picked.mimeType,
@@ -95,29 +138,38 @@ export default function SmartDrawerImport() {
           originalName: picked.fileName,
         });
 
-        await commitSmartDrawerItem(
-          user.id,
-          {
-            title:
-              picked.fileName?.replace(/\.[^.]+$/, '') ||
-              'Imported Image',
-            body: '',
-            extractedText: '',
-            type: 'DOCUMENT',
-            assets: [asset],
-            status: 'ACTIVE',
-            syncState: 'LOCAL_ONLY',
-          },
-        );
-        saved += 1;
+        try {
+          if(ownerRef.current!==user.id)throw new Error('Account changed. Import stopped.');
+          await commitSmartDrawerItem(
+            user.id,
+            {
+              id: picked.id,
+              revision: 0,
+              title: picked.fileName?.replace(/\.[^.]+$/, '') || 'Imported File',
+              body: '',
+              extractedText: '',
+              type: 'DOCUMENT',
+              assets: [asset],
+              status: 'ACTIVE',
+              syncState: 'LOCAL_ONLY',
+            },
+          );
+          saved += 1;
+          if(ownerRef.current===user.id)setItems(current=>current.filter(file=>file.id!==picked.id));
+          await deleteSmartDrawerAsset(asset);
+        } catch (error) {
+          // The original provider file is untouched. Delete only our orphaned copy.
+          await deleteSmartDrawerAsset(asset);
+          throw error;
+        }
       }
 
       setNotice(
-        `${saved} item${saved === 1 ? '' : 's'} saved. OCR or AI is never required to preserve the original image.`,
+        `${saved} item${saved === 1 ? '' : 's'} saved to your private online Drawer.`,
       );
 
       setTimeout(() => {
-        router.replace('/drawer' as any);
+        if(ownerRef.current===user.id)router.replace('/drawer' as any);
       }, 900);
     } catch (error) {
       setNotice(
@@ -152,10 +204,10 @@ export default function SmartDrawerImport() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>
-            Import from Gallery
+            Import Photos or Files
           </Text>
           <Text style={styles.subtitle}>
-            Select one or multiple images.
+            Use Gallery or your device file provider (Drive when supported).
           </Text>
         </View>
       </View>
@@ -177,6 +229,12 @@ export default function SmartDrawerImport() {
           </Text>
         </Pressable>
 
+        {fileProviderAvailable ? <Pressable onPress={() => void chooseFiles()} disabled={busy}
+          accessibilityRole="button" accessibilityLabel="Choose PDF or images from device files"
+          style={[styles.pickButton, { marginTop: 8 }]}>
+          <MaterialCommunityIcons name="file-document-outline" size={22} color="#0A6EBD" />
+          <Text style={styles.pickText}>Choose Files / Drive Provider</Text>
+        </Pressable> : null}
         {items.length ? (
           <View style={styles.grid}>
             {items.map((item, index) => (
@@ -184,10 +242,14 @@ export default function SmartDrawerImport() {
                 key={`${item.uri}:${index}`}
                 style={styles.thumbWrap}
               >
-                <Image
-                  source={{ uri: item.uri }}
-                  style={styles.thumb}
-                />
+                {item.mimeType === 'application/pdf' || /\.pdf$/i.test(item.fileName ?? '')
+                  ? <View style={[styles.thumb, { alignItems: 'center', justifyContent: 'center' }]}>
+                      <MaterialCommunityIcons name="file-pdf-box" size={36} color="#AE4848" />
+                      <Text numberOfLines={2} style={{ color: '#294D6B', fontSize: 10 }}>
+                        {item.fileName || 'PDF'}
+                      </Text>
+                    </View>
+                  : <Image source={{ uri: item.uri }} style={styles.thumb} />}
                 <View style={styles.selected}>
                   <MaterialCommunityIcons
                     name="check"
@@ -206,7 +268,7 @@ export default function SmartDrawerImport() {
               color="#87A3B9"
             />
             <Text style={styles.emptyTitle}>
-              No images selected
+              No files selected
             </Text>
             <Text style={styles.emptyText}>
               Screenshots, receipts, appointment cards and document photos can all be saved.

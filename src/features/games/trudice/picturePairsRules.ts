@@ -23,10 +23,10 @@ function randSeed(seed: number) {
     return (n >>> 0) / 4294967296;
   };
 }
-export function createPairRound(level: number): PairRound {
+export function createPairRound(level: number, variation=0): PairRound {
   const spec = PAIR_LEVELS[level];
   if (!spec || !Number.isInteger(level)) throw new Error('Invalid memory level');
-  const rng = randSeed(spec.seed);
+  const rng = randSeed((spec.seed^Math.imul(variation|0,0x9e3779b1))||spec.seed);
   const deck = Array.from({ length: spec.pairs * 2 }, (_, i) => ({ id: i, symbol: i % spec.pairs }));
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));

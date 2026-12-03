@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "objective": "Prioritize frequently opened active memberships in My Clusters.",
+  "baseRef": "9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04",
+  "productionBaselineEvidence": "Canonical MAIN contains the recorded KL AI timeout production OTA marker. MAIN and current Genesis consolidation directory sources were inspected. Installed-client and production behavior for this change require separate verification.",
+  "chosenApproach": "Persist successful Cluster directory opens locally by account and rank active memberships before applying search and truncation.",
+  "selectionRationale": "The user can see frequently used clusters immediately, including offline, with no new server dependencies.",
+  "alternativeApproaches": [
+    "Server telemetry and synchronized frequency would add a network dependency and collect unnecessary activity.",
+    "Recency-only ordering is simpler but would let a one-off visit outrank frequently used clusters."
+  ],
+  "riskAreas": [
+    "faith-cluster",
+    "navigation-scroll"
+  ],
+  "acceptanceChecks": [
+    "Frequent active clusters appear ahead of recent one-time opens, ties favor recency, and unvisited entries retain existing order.",
+    "Account switches and storage failures do not prevent Cluster access or leak ordering from another account."
+  ],
+  "preserveBehaviors": [
+    "Count only successful directory opens. Existing membership checks, workspace routes, Manage, ads and non-member sections keep their behavior.",
+    "Keep the server order for unvisited clusters and preserve account isolation. No backend or Expo runtime changes."
+  ],
+  "regressionTests": [
+    "tests/cluster-most-opened-navigation.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/cluster-most-opened-20261201.json",
+    "tests/cluster-most-opened-navigation.test.mjs",
+    "src/app/clusters/index.tsx",
+    "src/lib/buklodClusterOpenHistory.ts"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "My Clusters ordering only",
+      "preservedBehaviors": [
+        "Count only successful directory opens. Existing membership checks, workspace routes, Manage, ads and non-member sections keep their behavior.",
+        "Keep the server order for unvisited clusters and preserve account isolation. No backend or Expo runtime changes."
+      ],
+      "tests": [
+        "tests/cluster-most-opened-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "My Clusters ordering only",
+      "preservedBehaviors": [
+        "Count only successful directory opens. Existing membership checks, workspace routes, Manage, ads and non-member sections keep their behavior.",
+        "Keep the server order for unvisited clusters and preserve account isolation. No backend or Expo runtime changes."
+      ],
+      "tests": [
+        "tests/cluster-most-opened-navigation.test.mjs"
+      ]
+    }
+  ]
+}

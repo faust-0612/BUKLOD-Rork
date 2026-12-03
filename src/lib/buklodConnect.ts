@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 
 export type ConnectPickedFile = {
@@ -10,12 +10,31 @@ export type ConnectPickedFile = {
   name: string;
   mimeType: string;
   size: number;
+  width?: number;
+  /** Already processed once; do not recompress before every retry. */
+  prepared?: boolean;
 };
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const CONNECT_PHOTO_SELECTION_LIMIT = 12;
 const CONNECT_PHOTO_MAX_WIDTH = 1920;
 const CONNECT_PHOTO_JPEG_QUALITY = 0.82;
+
+function pickedFileSize(uri: string, declared?: number | null): number {
+  if (typeof declared === 'number' && Number.isFinite(declared) && declared > 0) return declared;
+  return Platform.OS === 'web' ? 0 : Number(new File(uri).size ?? 0);
+}
+
+async function readConnectPickedBytes(uri: string): Promise<Uint8Array> {
+  if (Platform.OS !== 'web') return new File(uri).bytes();
+  // Only local picker/editor URIs are allowed, never arbitrary remote downloads.
+  if (!/^(blob:|data:)/i.test(uri)) throw new Error('Choose the original local file again.');
+  const response = await fetch(uri);
+  if (!response.ok) throw new Error('Could not read the selected file.');
+  const blob = await response.blob();
+  if (blob.size > MAX_FILE_BYTES) throw new Error('Maximum attachment size is 25 MB.');
+  return new Uint8Array(await blob.arrayBuffer());
+}
 
 async function optimizeConnectImageFile(
   file: ConnectPickedFile
@@ -24,8 +43,8 @@ async function optimizeConnectImageFile(
     file.mimeType.toLowerCase();
 
   if (
-    !mime.startsWith('image/') ||
-    mime === 'image/gif'
+    file.prepared || !mime.startsWith('image/') ||
+    mime === 'image/gif' || (file.width != null && file.width <= CONNECT_PHOTO_MAX_WIDTH && file.size > 0 && file.size <= 1024 * 1024)
   ) {
     return file;
   }
@@ -38,10 +57,10 @@ async function optimizeConnectImageFile(
       file.uri
     );
 
-  context.resize({
-    width: CONNECT_PHOTO_MAX_WIDTH,
-    height: null,
-  });
+  // Known small images must not be upscaled. Unknown dimensions preserve their size.
+  if (file.width != null && file.width > CONNECT_PHOTO_MAX_WIDTH) {
+    context.resize({ width: CONNECT_PHOTO_MAX_WIDTH, height: null });
+  }
 
   const rendered =
     await context.renderAsync();
@@ -58,13 +77,7 @@ async function optimizeConnectImageFile(
           : ImageManipulator.SaveFormat.JPEG,
     });
 
-  const nativeFile =
-    new File(saved.uri);
-
-  const size =
-    Number(
-      nativeFile.size ?? 0
-    );
+  const size = pickedFileSize(saved.uri);
 
   if (
     size > MAX_FILE_BYTES
@@ -90,6 +103,8 @@ async function optimizeConnectImageFile(
         ? 'image/png'
         : 'image/jpeg',
     size,
+    width: file.width == null ? undefined : Math.min(file.width, CONNECT_PHOTO_MAX_WIDTH),
+    prepared: true,
   };
 }
 
@@ -133,8 +148,7 @@ export async function pickConnectFile(): Promise<ConnectPickedFile | null> {
   if (result.canceled || !result.assets?.[0]) return null;
 
   const asset = result.assets[0];
-  const file = new File(asset.uri);
-  const size = Number(asset.size ?? file.size ?? 0);
+  const size = pickedFileSize(asset.uri, asset.size);
 
   if (size > MAX_FILE_BYTES) {
     throw new Error('Maximum attachment size is 25 MB.');
@@ -152,9 +166,9 @@ function connectPhotoFromAsset(asset: {
   fileName?: string | null;
   mimeType?: string | null;
   fileSize?: number | null;
+  width?: number;
 }): ConnectPickedFile {
-  const nativeFile = new File(asset.uri);
-  const size = Number(asset.fileSize ?? nativeFile.size ?? 0);
+  const size = pickedFileSize(asset.uri, asset.fileSize);
 
   if (size > MAX_FILE_BYTES) {
     throw new Error('Maximum attachment size is 25 MB.');
@@ -178,13 +192,14 @@ function connectPhotoFromAsset(asset: {
     name: safeName(asset.fileName ?? `photo-${Date.now()}.${extension}`),
     mimeType,
     size,
+    width: asset.width,
   };
 }
 
 export function isConnectStoragePath(path?: string | null) {
   const value = String(path ?? '').trim();
   if (!value) return false;
-  return !/^(file:|content:|ph:|http:|https:|data:)/i.test(value);
+  return !/^(file:|content:|ph:|http:|https:|data:|blob:)/i.test(value);
 }
 
 export {
@@ -257,15 +272,7 @@ export async function pickConnectGif(): Promise<ConnectPickedFile | null> {
   const asset =
     result.assets[0];
 
-  const nativeFile =
-    new File(asset.uri);
-
-  const size =
-    Number(
-      asset.fileSize ??
-      nativeFile.size ??
-      0
-    );
+  const size = pickedFileSize(asset.uri, asset.fileSize);
 
   if (size > MAX_FILE_BYTES) {
     throw new Error(
@@ -323,9 +330,9 @@ export async function uploadConnectFile(args: {
       args.file
     );
 
-  const nativeFile = new File(prepared.uri);
-  const bytes = await nativeFile.bytes();
+  const bytes = await readConnectPickedBytes(prepared.uri);
 
+  if (!bytes.byteLength) throw new Error('The selected file is empty or unavailable.');
   if (bytes.byteLength > MAX_FILE_BYTES) {
     throw new Error('Maximum attachment size is 25 MB.');
   }

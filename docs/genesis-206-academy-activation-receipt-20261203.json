@@ -1,0 +1,30 @@
+{
+  "source": "22867d2f698ac3f31e17608c490d55e53f695548",
+  "academy": {
+    "schemaMigration": "20261203034156",
+    "ucActivationMigration": "20261203034647",
+    "qa": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a239fb-767c-7deb-99fb-04e1a3448f0c#job-01a239fb-79b2-7162-b518-60c0a0d69649",
+    "catalogCount": 53,
+    "serverUcEnabled": true,
+    "verifiedSourceModules": [
+      "daily_reading",
+      "word",
+      "abaka_foundation"
+    ],
+    "researchIntake": false,
+    "facultyFinalizer": false,
+    "paperWorker": "deployed v1",
+    "authorizedSignaturePresent": false,
+    "facultyWorker": "deployed v1; shared free-only helper recovered; budget RPCs absent; ACL held"
+  },
+  "otherWorkers": {
+    "abaka": "deployed v1; cutover disabled",
+    "mentoringEvidence": "deployed v1; cutover disabled",
+    "mentoringExemption": "deployed v1; entry disabled"
+  },
+  "release": {
+    "otaPublished": false,
+    "mandatoryActivated": false,
+    "requiresFullBackendAndExactRC": true
+  }
+}
