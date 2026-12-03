@@ -10,15 +10,27 @@ concurrency:
 jobs:
   channel-repair:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked Expo config plugin dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate Expo config resolution for Connect production
+        env:
+          BUKLOD_APP_TARGET: connect
+          EXPO_PUBLIC_BUKLOD_APP_TARGET: connect
+          APP_VARIANT: production
+          EXPO_PUBLIC_APP_ENV: production
+          CONNECT_EAS_PROJECT_ID: fbc71093-6abb-43e6-9493-14b2c8117df8
+        run: |
+          npx --no-install expo config --type public --json > /tmp/connect-production-config.json
+          node -e "const a=require('node:assert/strict'),c=require('/tmp/connect-production-config.json');a.equal(c.android.package,'org.mzbministry.buklod.connect');a.equal(c.extra.eas.projectId,process.env.CONNECT_EAS_PROJECT_ID);a.equal(c.extra.appTarget,'connect');a.equal(c.extra.appEnvironment,'production');console.log('CONNECT_EXPO_CONFIG_RESOLUTION_PASS')"
       - name: Authenticated Expo channel and exact RC receipt checks
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           test -n "${EXPO_TOKEN:-}" || { echo EXPO_TOKEN_NOT_CONFIGURED; exit 1; }
           bash scripts/connect-production-channel-repair-20261203.sh
