@@ -1,0 +1,15 @@
+name: Connect exact RC and production manifest readback
+on:
+  push:
+    branches: ['release/connect-conso-20261203-readback']
+defaults:
+  tools:
+    node: 22.16.0
+jobs:
+  readback:
+    name: Verify Connect RC and existing production manifests read-only
+    environment: production
+    steps:
+      - uses: eas/checkout
+      - name: Exact server manifest receipts and rollback baseline
+        run: bash scripts/connect-rc-production-readback-20261203.sh
