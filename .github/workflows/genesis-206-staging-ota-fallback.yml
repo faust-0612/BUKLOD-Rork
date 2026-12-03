@@ -1,0 +1,88 @@
+name: Genesis 206 guarded staging OTA alternate runner
+on:
+  push:
+    branches:
+      - integration/genesis-206-staging-ota-final-20261201
+    paths:
+      - '.github/workflows/genesis-206-staging-ota-fallback.yml'
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-staging-ota-fallback
+  cancel-in-progress: false
+jobs:
+  staging-ota:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && github.ref == 'refs/heads/integration/genesis-206-staging-ota-final-20261201' && startsWith(github.event.head_commit.message, 'GENESIS206_GITHUB_STAGING_FALLBACK_DEC03:')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify exact staging source and authenticate without exposing credential
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git merge-base --is-ancestor eb721d5fc2eec75c24162d0ef0043f54fc737874 HEAD
+          test -n "${EXPO_TOKEN:-}" || { echo 'Existing EXPO_TOKEN not configured'; exit 2; }
+          export PATH="$HOME/.buklod-eas-cli/bin:$PATH"
+          timeout 5m npm install -g --prefix "$HOME/.buklod-eas-cli" eas-cli@27.9.0 --no-audit --no-fund
+          echo "$HOME/.buklod-eas-cli/bin" >> "$GITHUB_PATH"
+          timeout 30s eas whoami
+          source scripts/genesis-206-modern-staging-env.sh
+          node <<'NODE'
+          const a=require('node:assert/strict'),c=require('./app.config.js')({config:{}}),e=require('./eas.json');
+          a.equal(c.extra.eas.projectId,'23dad7d0-389a-406e-8dec-08965dab85d8');
+          a.equal(c.android.package,'org.mzbministry.buklod.staging');
+          a.equal(c.runtimeVersion,'2.0.6-genesis-godot-ota');
+          a.equal(e.build['season2-genesis-godot-ota-native-staging'].channel,'season2-genesis-library-206-preview');
+          a.notEqual(e.build.production.channel,process.env.CHANNEL);
+          NODE
+      - name: Prepare isolated test runner and exact approved native pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 8m bash scripts/restore-genesis-206-approved-ota-pack.sh
+          if [ ! -x /usr/lib/postgresql/17/bin/initdb ]; then
+            sudo apt-get -o Acquire::Retries=2 update -qq
+            if ! apt-cache show postgresql-17 >/dev/null 2>&1; then
+              curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 60 https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/buklod-pgdg.asc
+              sudo install -d -m 0755 /usr/share/postgresql-common/pgdg
+              sudo install -m 0644 /tmp/buklod-pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+              . /etc/os-release
+              printf 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt %s-pgdg main\n' "$VERSION_CODENAME" | sudo tee /etc/apt/sources.list.d/buklod-pgdg.list >/dev/null
+              sudo apt-get -o Acquire::Retries=2 update -qq
+            fi
+            timeout 5m sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=2 install -y --no-install-recommends postgresql-17
+          fi
+          /usr/lib/postgresql/17/bin/psql --version
+          timeout 8m npm ci --no-audit --no-fund
+      - name: Cluster Home and recent staging source checks
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/my-journey-privacy-navigation.test.mjs tests/genesis-light-appearance-20261201.test.mjs
+      - name: Run existing cumulative gates, export, stage-only publish and exact server receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          timeout 40m eas env:exec --environment preview "bash scripts/publish-genesis-206-living-world-staging-20261129.sh $EXPECTED_SHA"
+      - name: Retain non-secret verified release receipt if present
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: genesis-206-staging-verified-receipt
+          path: ~/buklod-release/genesis-206/verified-living-world-release.json
+          if-no-files-found: ignore
+          retention-days: 7
