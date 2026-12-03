@@ -1,11 +1,11 @@
 {
   "contractVersion": 2,
   "scopeManifestPath": ".buklod/scopes/genesis-government-locality-evidence-20261204.json",
-  "objective": "Recognize direct official items whose article or excerpt explicitly identifies Tanay, Rizal without exposing the underlying text in headline snapshots.",
+  "objective": "Allow residents to filter government news by any supported municipality/city or province, not only Tanay/Rizal.",
   "baseRef": "integration/genesis-206-final-activation-20261203",
-  "productionBaselineEvidence": "The installed feed has no verified local snapshot. PIA has a recent article with Tanay, Rizal only in its body, not the title.",
-  "chosenApproach": "Derive a fixed locality marker from current same-host direct PIA/DOST feeds and accept it in the controlled readiness gate only for direct origins.",
-  "selectionRationale": "Preserves the source allowlist, freshness rules and headline-only retention while reducing false negatives.",
+  "productionBaselineEvidence": "The installed feed has no verified local snapshot and the Government panel and PIA discovery are hardcoded to Tanay/Rizal.",
+  "chosenApproach": "Classify explicit government publisher locality pairs from bounded datelines and place clauses and filter available articles by exact normalized place pairs. Remove Tanay-only discovery restriction.",
+  "selectionRationale": "Avoids location permissions, arbitrary upstream queries and claiming coverage for places with no verified articles.",
   "riskAreas": [
     "app-runtime",
     "backend-security"
@@ -14,6 +14,8 @@
     "supabase/functions/buklod-government-updates/core.mjs",
     "scripts/government-feed-release-gate.mjs",
     "tests/genesis-government-updates-20261202.test.mjs",
+    "supabase/functions/buklod-government-updates/index.ts",
+    "src/components/home/BuklodLocalUpdates.tsx",
     ".buklod/scopes/genesis-government-locality-evidence-20261204.json"
   ],
   "regressionTests": [
@@ -21,13 +23,13 @@
   ],
   "lockedFeatureChanges": [],
   "preserveBehaviors": [
-    "No changes to grants, source allowlist, auto-publication, snapshot retention policy or secrets."
+    "Preserve official source allowlist, headline-only retention, authentication, national category filters and emergency source links."
   ],
   "acceptanceChecks": [
-    "Run Government parser fixtures and verifier self-test; verify actual feed separately before marking readiness."
+    "Test multiple provinces and two towns with the same name, location-free national browsing, direct-source verification and user selection. Verify real source availability and controlled app parity before release."
   ],
   "alternativeApproaches": [
-    "Do not mark syndicated links as direct or insert test articles into public feed."
+    "Do not hardcode one community or treat third-party links as direct evidence."
   ],
   "publicationStatus": "DEV_ONLY_NO_OTA",
   "releaseIntent": {
