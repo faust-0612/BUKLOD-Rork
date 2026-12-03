@@ -99,3 +99,18 @@ end; $negative$;
 reset role;
 -- Smoke only: authenticated fixtures/concurrency, grading, ledger reversals and device parity
 -- must still be tested before activation.
+
+-- New session and exemption intake must fail closed before full worker cutover.
+do $standby$
+begin
+ if exists(select 1 from private.buklod_mentoring_entry_cutover_v1 where enabled) then raise exception 'Entry cutover unexpectedly enabled';end if;
+ if has_table_privilege('authenticated','private.buklod_mentoring_entry_cutover_v1','update') or has_table_privilege('anon','private.buklod_mentoring_entry_cutover_v1','select') then raise exception 'Entry cutover ACL';end if;
+ begin
+  perform public.buklod_start_timed_mentoring_v1(null,'canonical',null,array[]::uuid[],'Fixture',null);
+  raise exception 'Session entry enabled';
+ exception when object_not_in_prerequisite_state then null;end;
+ begin
+  perform public.buklod_prepare_mentoring_exemption_v1(null,'Fixture','Fixture','Fixture',0,'Fixture reason for entry test','image/jpeg',true);
+  raise exception 'Exemption entry enabled';
+ exception when object_not_in_prerequisite_state then null;end;
+end $standby$;

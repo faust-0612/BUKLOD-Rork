@@ -1,6 +1,15 @@
 -- DEV CANDIDATE ONLY: reconcile migration history and run SQL integration tests before installing.
 -- Additive commitment workflow; does NOT activate assessment locks or change rewards.
 begin;
+-- Keep new mentoring entry points unavailable until all required workers and
+-- client/backend behavior are verified; legacy mentoring remains unchanged.
+create table private.buklod_mentoring_entry_cutover_v1(
+ singleton boolean primary key default true check(singleton),
+ enabled boolean not null default false
+);
+alter table private.buklod_mentoring_entry_cutover_v1 enable row level security;
+revoke all on private.buklod_mentoring_entry_cutover_v1 from public,anon,authenticated,service_role;
+insert into private.buklod_mentoring_entry_cutover_v1(singleton,enabled) values(true,false);
 create table if not exists private.buklod_mentoring_commitment_v1 (
  user_id uuid not null references auth.users(id) on delete cascade,
  scope_id uuid not null references public.buklod_scopes(id),

@@ -88,6 +88,9 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); roster uuid[]; u uuid; s private.buklod_mentor_timed_sessions_v1;
  version text; stage integer; track uuid; lesson_no integer; ts timestamptz; next_start timestamptz;
 begin
+ if not exists(select 1 from private.buklod_mentoring_entry_cutover_v1 where singleton and enabled) then
+  raise exception 'New mentoring sessions are not yet enabled' using errcode='55000';
+ end if;
  if actor is null or p_request_id is null or p_lesson_id is null or p_kind is null or p_kind not in ('canonical','release') then
   raise exception 'Invalid request' using errcode='22023';
  end if;

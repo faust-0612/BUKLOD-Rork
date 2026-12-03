@@ -72,6 +72,9 @@ create function public.buklod_prepare_mentoring_exemption_v1(p_scope_id uuid,p_r
 returns jsonb language plpgsql security definer set search_path='' as $prepare$
 declare actor uuid:=auth.uid(); a private.buklod_mentoring_exemptions_v1; rev uuid:=gen_random_uuid(); ext text; fullname text;
 begin
+ if not exists(select 1 from private.buklod_mentoring_entry_cutover_v1 where singleton and enabled) then
+  raise exception 'Mentoring exemption intake is not yet enabled' using errcode='55000';
+ end if;
  if not coalesce(private.buklod_exemption_member_v1(actor,p_scope_id),false) or p_consent is distinct from true then raise exception 'Active Cluster membership, commitment and proof processing consent required' using errcode='42501'; end if;
  if length(trim(coalesce(p_role,''))) not between 2 and 120 or length(trim(coalesce(p_ministry,''))) not between 2 and 200 or length(trim(coalesce(p_location,''))) not between 2 and 200 or p_years is null or p_years not between 0 and 100 or length(trim(coalesce(p_purpose,''))) not between 15 and 1500 then raise exception 'Complete the required ministry information'; end if;
  ext:=case p_mime when 'application/pdf' then 'pdf' when 'image/jpeg' then 'jpg' when 'image/png' then 'png' when 'image/webp' then 'webp' else null end;
