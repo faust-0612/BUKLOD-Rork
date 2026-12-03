@@ -75,7 +75,9 @@ const sd=(v?:string|null)=>{if(!v)return'';const d=new Date(v);return Number.isN
 const total=(x?:Record<string,number>|null)=>Object.values(x??{}).reduce((a,b)=>a+Number(b??0),0);
 const localClusterDate=(date=new Date())=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 
-const clusterReads = createClusterReadCache();
+// The transport's 12s abort must settle before the local 10s cache watchdog.
+// Keep the local guard bounded but avoid discarding a valid slow response prematurely.
+const clusterReads = createClusterReadCache(90_000, 14_000);
 async function clusterData(promise: PromiseLike<{data: any; error: any}>) {
  const {data,error}=await promise;
  if(error)throw error;
@@ -141,13 +143,13 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
     const rows=(await clusterData(supabase.from('buklod_cluster_home_notices')
       .select('id,title,body,priority,expires_at,created_at,media_path,media_mime_type')
       .eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(5)))??[];
-    return Promise.all(rows.map(async(x:Notice)=>({...x,media_url:await signedBuklodScopeHomeAsset(x.media_path)})));
+    return rows.map((x:Notice)=>({...x,media_url:null}));
    },
    events:async()=>{
     const rows=(await clusterData(supabase.from('buklod_cluster_events')
       .select('id,title,description,starts_at,location,media_path,media_mime_type')
       .eq('scope_id',scope.scope_id).gte('starts_at',new Date(Date.now()-86400000).toISOString()).order('starts_at').limit(20)))??[];
-    return Promise.all(rows.map(async(x:Event)=>({...x,media_url:await signedBuklodScopeHomeAsset(x.media_path)})));
+    return rows.map((x:Event)=>({...x,media_url:null}));
    },
    rsvps:()=>clusterData(supabase.from('buklod_cluster_event_rsvps').select('event_id,status').eq('user_id',user.id)),
    tasks:()=>clusterData(supabase.from('buklod_cluster_tasks').select('id,title,description,assigned_to,due_at,status').eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(30)),
@@ -164,7 +166,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
     const rows=(await clusterData(supabase.from('buklod_cluster_resources')
       .select('id,title,description,resource_url,storage_path,original_name,mime_type')
       .eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(12)))??[];
-    return Promise.all(rows.map(async(x:Resource)=>({...x,asset_url:await signedBuklodScopeHomeAsset(x.storage_path)})));
+    return rows.map((x:Resource)=>({...x,asset_url:null}));
    },
    recognitions:()=>clusterData(supabase.from('buklod_cluster_recognitions').select('id,title,recipient_name,body').eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(10)),
    settings:()=>clusterData(supabase.from('buklod_cluster_home_settings').select('scope_id,about_text,hidden_widgets').eq('scope_id',scope.scope_id).maybeSingle()),
@@ -188,6 +190,11 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
     const data=await clusterReads.read(cacheKey,loaders[resource],Boolean(options?.background));
     if(!latest())return;
     setters[resource](data??(resource==='settings'?null:[]));
+    if(resource==='notices'||resource==='events'||resource==='resources'){
+     const field=resource==='resources'?'asset_url':'media_url';
+     const pathField=resource==='resources'?'storage_path':'media_path';
+     void Promise.all((data??[]).map(async(row:any)=>({...row,[field]:await signedBuklodScopeHomeAsset(row[pathField]).catch(()=>null)}))).then(rows=>{if(latest())setters[resource](rows);}).catch(()=>undefined);
+    }
     if(resource==='posts'){
      // Text appears immediately; signing media never holds the Home loader.
      void hydratePostMedia(data??[]).then(signed=>{if(latest())setPosts(signed);}).catch(()=>undefined);
