@@ -1,0 +1,50 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-206-ota-prepublish-20261203.json",
+  "objective": "Verify the exact Genesis MAIN Android export and record a protected production handoff without creating a publisher.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "Authenticated Expo run 47134269948 at 7d0c1b7 showed production channel maps to production and the latest 12 groups were 1.3.2. Not final release approval.",
+  "chosenApproach": "Independent source and binary receipt identity, with separate live backend, device and approved production checks.",
+  "selectionRationale": "Preserves the legacy pipeline and avoids using QA artifacts as production authorization.",
+  "riskAreas": [
+    "release-identity",
+    "production-release"
+  ],
+  "allowedPaths": [
+    "scripts/genesis-206-ota-prepublish-gate.mjs",
+    "tests/genesis-206-ota-prepublish-gate.test.mjs",
+    "docs/genesis-206-protected-ota-handoff-20261203.md",
+    ".buklod/scopes/genesis-206-ota-prepublish-20261203.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-ota-prepublish-gate.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Add a Genesis-only negative prepublish check without modifying the legacy publisher.",
+      "preservedBehaviors": [
+        "No QA action can publish or change production route or mandatory update."
+      ],
+      "tests": [
+        "tests/genesis-206-ota-prepublish-gate.test.mjs"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "Legacy release embargo, protected branch and environment review remain enforced."
+  ],
+  "acceptanceChecks": [
+    "Confirm invalid runtime, source, package, flag, path, altered binary or claimed authority fail locally.",
+    "Confirm valid evidence still returns publicationAuthorized=false."
+  ],
+  "alternativeApproaches": [
+    "Do not retarget the legacy 1.3.2 publisher.",
+    "Do not treat an export receipt or Play listing as production deployment approval."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}
