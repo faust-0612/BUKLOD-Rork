@@ -1,3 +1,4 @@
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import React, {
   useCallback,
   useEffect,
@@ -217,7 +218,7 @@ export default function ClusterScopeManageScreen() {
           <Text style={styles.subtitle}>Manage this Cluster only.</Text>
         </View>
 
-        {buttons.map((button) => (
+        {buttons.filter(button => !isBuklodConnectStandalone || ['Edit Cluster','Members / Join Requests','Invitations','Cluster Admins / Roles'].includes(button.title)).map((button) => (
           <Pressable
             key={button.title}
             onPress={button.onPress}

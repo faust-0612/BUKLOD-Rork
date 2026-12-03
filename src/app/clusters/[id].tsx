@@ -23,6 +23,7 @@ import {
   useLocalSearchParams,
 } from 'expo-router';
 
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import { enterScopedWorkspace } from '@/lib/buklodScopeRoute';
 
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
@@ -359,6 +360,7 @@ export default function ClusterDetailScreen() {
   };
 
   const openClusterHome = async () => {
+    if (isBuklodConnectStandalone) { router.push({pathname:'/connect/community/[scopeId]',params:{scopeId}} as any); return; }
     await enterScopedWorkspace(
       selectScope,
       scopeId,
@@ -607,14 +609,14 @@ export default function ClusterDetailScreen() {
         {membership === 'ACTIVE' && (
           <View style={styles.actions}>
             <ActionButton
-              title="OPEN CLUSTER HOME"
+              title={isBuklodConnectStandalone ? 'OPEN CLUSTER CHAT' : 'OPEN CLUSTER HOME'}
               disabled={busy}
               onPress={() =>
                 void openClusterHome()
               }
             />
 
-            <ActionButton
+            {!isBuklodConnectStandalone && <ActionButton
               title="CLUSTER PROGRESS REPORT"
               outline
               disabled={busy}
@@ -624,7 +626,7 @@ export default function ClusterDetailScreen() {
                   params: { id: scopeId },
                 } as any)
               }
-            />
+            />}
 
             <ActionButton
               title="LEAVE CLUSTER"

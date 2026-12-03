@@ -1,4 +1,4 @@
-import { isBuklodConnectStandalone, connectStandaloneNotificationPath } from '@/lib/buklodConnectStandalone';
+import { isBuklodConnectStandalone, connectStandaloneNotificationPath, CONNECT_ALERT_KINDS, isConnectStandaloneAlertKind, isConnectStandaloneTransportKind } from '@/lib/buklodConnectStandalone';
 import {createContext,ReactNode,useCallback,useContext,useEffect,useMemo,useState} from 'react';
 import {Alert,AppState,InteractionManager,Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -32,7 +32,7 @@ let showFaithNotifications = false;
 Notifications.setNotificationHandler({handleNotification:async n=>{
  const kind=String(n.request.content.data?.kind||'');
  // Normal PTT pushes wake receivers but are not social alerts.
- const visible=(showFaithNotifications || !isFaithNotificationKind(kind)) && kind!=='ptt_incoming';
+ const visible=(showFaithNotifications || !isFaithNotificationKind(kind)) && kind!=='ptt_incoming' && (!isBuklodConnectStandalone || isConnectStandaloneTransportKind(kind));
  return {
   shouldShowBanner:visible,
   shouldShowList:visible,
@@ -57,13 +57,15 @@ export function NotificationProvider({children}:{children:ReactNode}){
  const badge=useCallback(async(n:number)=>{try{await Notifications.setBadgeCountAsync(n)}catch(e){console.warn('Notification badge',e)}},[]);
  const refreshUnread=useCallback(async()=>{if(!user?.id){setUnreadCount(0);await badge(0);return}
   let query=supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null).neq('kind','ptt_incoming');
+  if(isBuklodConnectStandalone)query=query.in('kind',[...CONNECT_ALERT_KINDS]);
   if(!faithEnabled){for(const pattern of FAITH_NOTIFICATION_PATTERNS){query=query.not('kind','ilike',pattern)}}
   const {count,error}=await query;
   if(error){console.warn('Notification count',error.message);return}const n=count??0;setUnreadCount(n);await badge(n);
  },[user?.id,badge,faithEnabled]);
- const markAllRead=useCallback(async()=>{if(!user?.id)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null);if(error)throw error;await refreshUnread()},[user?.id,refreshUnread]);
+ const markAllRead=useCallback(async()=>{if(!user?.id)return;let query=supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null);if(isBuklodConnectStandalone)query=query.in('kind',[...CONNECT_ALERT_KINDS]);const {error}=await query;if(error)throw error;await refreshUnread()},[user?.id,refreshUnread]);
 
  const openNotification=useCallback(async(kind:string,data:any)=>{
+  if(isBuklodConnectStandalone && !isConnectStandaloneTransportKind(kind))return;
   if(!faithEnabled && isFaithNotificationKind(kind)){router.replace((isBuklodConnectStandalone ? '/connect' : '/hub') as any);return;}
   if(kind==='community_emergency'&&data?.help_request_id){
    const id = data.help_request_id;
@@ -163,6 +165,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
    // Background PTT wake-up pushes must not inflate the app's unread badge.
    if(kind==='ptt_incoming')return;
    if(!faithEnabled && isFaithNotificationKind(kind))return;
+   if(isBuklodConnectStandalone && !isConnectStandaloneAlertKind(kind))return;
    // Push can announce new threads before known-thread subscriptions exist.
    // Authenticated inbox RPC remains the sole source of conversation data.
    if(isConnectMessageNotification(kind)) notifyConnectInboxChanged(user.id);
@@ -212,6 +215,8 @@ export function NotificationProvider({children}:{children:ReactNode}){
 
    const d:any=
     r.notification.request.content.data||{};
+
+   if(isBuklodConnectStandalone && !isConnectStandaloneTransportKind(String(d.kind||'')))return;
 
    // The PTT bootstrap handles STOP transport action. Authenticated route
    // ownership stays here so duty actions never open the generic inbox.

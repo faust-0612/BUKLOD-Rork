@@ -59,6 +59,16 @@ function ConnectStandaloneNavigator() {
           <Stack.Screen name="account/delete" />
           <Stack.Screen name="privacy/consent" />
           <Stack.Screen name="notifications/index" />
+          <Stack.Screen name="clusters/index" options={{ headerShown: true, title: 'Clusters' }} />
+          <Stack.Screen name="clusters/[id]" options={{ headerShown: true, title: 'Cluster' }} />
+          <Stack.Screen name="clusters/create" options={{ headerShown: true, title: 'Create Cluster' }} />
+          <Stack.Screen name="clusters/scope-manage" options={{ headerShown: true }} />
+          <Stack.Screen name="clusters/settings" options={{ headerShown: true }} />
+          <Stack.Screen name="clusters/members-requests" options={{ headerShown: true }} />
+          <Stack.Screen name="clusters/members" options={{ headerShown: true }} />
+          <Stack.Screen name="clusters/join-requests" options={{ headerShown: true }} />
+          <Stack.Screen name="clusters/invitations" options={{ headerShown: true }} />
+          <Stack.Screen name="clusters/admins" options={{ headerShown: true }} />
           <Stack.Screen name="office/[scopeId]" />
           <Stack.Screen name="post/[id]" />
         </Stack>

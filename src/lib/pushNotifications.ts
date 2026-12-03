@@ -2,13 +2,14 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { isBuklodConnectStandalone, isConnectStandaloneTransportKind } from '@/lib/buklodConnectStandalone';
 
 Notifications.setNotificationHandler({
   handleNotification: async notification => {
     const kind = String(notification.request.content.data?.kind ?? '');
     // Suppress only routine PTT foreground cards. Closed-app PTT receive,
     // Priority and SOS continue through the existing transport pipeline.
-    const show = kind !== 'ptt_incoming';
+    const show = kind !== 'ptt_incoming' && (!isBuklodConnectStandalone || isConnectStandaloneTransportKind(kind));
     return {
       shouldPlaySound: show && ['community_emergency', 'ptt_sos', 'ptt_priority'].includes(kind),
       shouldSetBadge: show,

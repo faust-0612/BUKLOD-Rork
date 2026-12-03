@@ -35,6 +35,7 @@ import {
   joinCluster,
   respondClusterInvite,
 } from '@/lib/buklodClusters';
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import { clusterScopeManageRoute } from '@/lib/buklodCluster';
 import { enterScopedWorkspace } from '@/lib/buklodScopeRoute';
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
@@ -277,7 +278,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
   useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'android') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      router.replace('/(tabs)/buklod' as any);
+      router.replace((isBuklodConnectStandalone ? '/connect' : '/(tabs)/buklod') as any);
       return true;
     });
     return () => listener.remove();
@@ -285,6 +286,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
   const { selectScope, scopes } = useBuklodScope();
   const { online } = useNetwork();
   const openCluster = useCallback((id: string) => {
+    if (isBuklodConnectStandalone) { router.push({pathname:'/clusters/[id]',params:{id}} as any); return; }
     void enterScopedWorkspace(selectScope, id, { section: 'home', navigation: 'replace' }).catch((error) => {
       Alert.alert('Cluster Home', messageOf(error));
     });

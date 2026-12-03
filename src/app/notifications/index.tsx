@@ -1,11 +1,11 @@
-import { connectStandaloneNotificationPath, isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
+import { connectStandaloneNotificationPath, isBuklodConnectStandalone, CONNECT_ALERT_KINDS, isConnectStandaloneAlertKind } from '@/lib/buklodConnectStandalone';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import BuklodPressable from '@/components/BuklodPressable';
 import ClusterNotificationActions from '@/components/ClusterNotificationActions';
 import { buklodInstantPush } from '@/lib/buklodInstantNavigation';
 import { runClusterJoinNotificationAction } from '@/lib/clusterJoinNotificationAction';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {useFocusEffect} from 'expo-router';
+import {router,useFocusEffect} from 'expo-router';
 import {Alert,FlatList,StyleSheet,Text,View} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -41,6 +41,7 @@ export default function NotificationCenter(){
  const lastUnreadCount=useRef(unreadCount);
  const load=useCallback(async()=>{if(!user?.id)return;setLoading(true);
   let query=supabase.from('notifications').select('id,title,body,kind,data,read_at,created_at').eq('user_id',user.id).neq('kind','ptt_incoming');
+  if(isBuklodConnectStandalone)query=query.in('kind',[...CONNECT_ALERT_KINDS]);
   if(!faithEnabled){for(const pattern of FAITH_NOTIFICATION_PATTERNS){query=query.not('kind','ilike',pattern)}}
   const {data,error}=await query.order('created_at',{ascending:false}).limit(150);
   if(error){setLoading(false);return Alert.alert('Notifications',error.message);}
@@ -98,6 +99,7 @@ export default function NotificationCenter(){
  },[unreadCount,load]);
  const open=async(x:any)=>{
   const kind=String(x?.kind??'');
+  if(isBuklodConnectStandalone && !isConnectStandaloneAlertKind(kind))return;
   if(!faithEnabled && isFaithNotificationKind(kind))return;
   const data=(x?.data??null) as Record<string,unknown>|null;
   const mzbCanonicalScopeId=await resolveMzbOrganizationScopeId().catch(()=>null);
@@ -159,8 +161,9 @@ export default function NotificationCenter(){
     ItemSeparatorComponent={()=><View style={s.separator}/>}
     ListHeaderComponent={
      <View style={s.header}>
+      {isBuklodConnectStandalone && <BuklodPressable accessibilityRole="button" accessibilityLabel="Back to Connect" onPress={()=>router.replace('/connect')} style={{padding:8}}><MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary}/></BuklodPressable>}
       <View style={s.heading}>
-       <Text style={[s.headingTitle,{color:theme.textPrimary}]}>Notifications</Text>
+       <Text style={[s.headingTitle,{color:theme.textPrimary}]}>{isBuklodConnectStandalone?'Connect Alerts':'Notifications'}</Text>
        <Text style={[s.headingSub,{color:theme.textMuted}]}>{unreadCount} unread</Text>
       </View>
       {unreadCount>0&&(
@@ -179,7 +182,7 @@ export default function NotificationCenter(){
     }
     ListEmptyComponent={
      <Card style={s.card}>
-      <GenesisEditorialArtwork variant="notifications" />
+      {!isBuklodConnectStandalone && <GenesisEditorialArtwork variant="notifications" />}
       <Text style={[s.body,{color:theme.textSecondary}]}>No notifications yet.</Text>
      </Card>
     }
