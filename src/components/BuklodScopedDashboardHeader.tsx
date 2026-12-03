@@ -112,7 +112,7 @@ BuklodScopedDashboardHeader({
   if (showCommercialHeader) {
     return (
       <View style={[styles.blueShell, genesisPreview && styles.genesisShell, { paddingTop: scopedTopInset }]}>
-        <View style={[styles.blueTopRow, scrollCompact && {minHeight:46,paddingVertical:3}]}>
+        <View style={[styles.blueTopRow, (scrollCompact || section === 'connect') && {minHeight:46,paddingVertical:2}]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back"
             onPress={onBack} hitSlop={BUKLOD_HIT_SLOP_TIGHT} style={styles.blueBack}>
             <MaterialCommunityIcons name="arrow-left" size={23} color="#FFFFFF" />
@@ -120,12 +120,12 @@ BuklodScopedDashboardHeader({
           <View style={styles.blueIdentity}>
             <View style={styles.blueTitleRow}>
               <Text numberOfLines={1} style={styles.blueTitle}>
-                {normalizedType === 'CLUSTER' ? 'Cluster Home' : 'Organization Home'}
+                {section === 'connect' ? scopeName : normalizedType === 'CLUSTER' ? 'Cluster Home' : 'Organization Home'}
               </Text>
               <View style={styles.blueActive}><Text style={styles.blueActiveText}>Active</Text></View>
             </View>
-            {!scrollCompact ? <Text numberOfLines={1} style={styles.blueSubtitle}>{scopeName}</Text> : null}
-            {genesisPreview ? <Text numberOfLines={1} style={styles.genesisSeasonLabel}>{GENESIS_IDENTITY.title}</Text> : null}
+            {!scrollCompact && section !== 'connect' ? <Text numberOfLines={1} style={styles.blueSubtitle}>{scopeName}</Text> : null}
+            {genesisPreview && section !== 'connect' ? <Text numberOfLines={1} style={styles.genesisSeasonLabel}>{GENESIS_IDENTITY.title}</Text> : null}
           </View>
           <View style={styles.blueCustomizer}>
             <BuklodDashboardCustomizer theme={theme} canCustomize={canCustomize} onSave={onThemeChange} />

@@ -43,3 +43,17 @@ test('receipt uses canonical grader transaction time with an independent wall-cl
  assert.match(sql,/clock_timestamp\(\)>\(decision->>'deadline'\)::timestamptz/);
  assert.match(sql,/on conflict on constraint buklod_mentoring_response_bindings_v1_pkey/);
 });
+
+test('upsert records only the persisted response id after row write, before downstream approval',()=>{
+ assert.match(sql,/if tg_when='BEFORE' then\s+new.submitted_at:=server_time;\s+return new;/);
+ assert.match(sql,/aaa_buklod_mentoring_response_binding_v1 after insert or update on public.learning_lesson_responses/);
+ assert.match(sql,/aaa_buklod_mentoring_release_binding_v1 after insert or update on public.mentoring_release_submissions/);
+ assert.match(sql,/zz_buklod_mentoring_release_completion_guard_v1 after insert or update/);
+ assert.match(sql,/new.submitted_at is distinct from server_time/);
+ assert.match(sql,/Assessment identity cannot change/);
+});
+
+test('identity is immutable before scope-category early return',()=>{
+ const guard=sql.slice(sql.indexOf('create function private.buklod_mentoring_response_guard_v1'),sql.indexOf('-- Recheck the accepted response'));
+ assert.ok(guard.indexOf('Assessment identity cannot change')<guard.indexOf("t.stage_code::text in ('101','102','103','104','105')"));
+});

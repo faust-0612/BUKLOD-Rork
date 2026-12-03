@@ -30,3 +30,11 @@ test('session UI requests actor-bound server status after reopen and independent
  assert.match(ui,/Reward credit is separate/);
  assert.match(ui,/n!==seq.current/);
 });
+
+test('learner can explicitly reconfirm revised answers until server deadline; verified participation cannot be replaced',()=>{
+ const ui=read('src/components/BuklodTimedMentoringCard.tsx');
+ assert.match(ui,/Reconfirm revised assessment/);
+ assert.match(ui,/!verifiedStatus\[s.id\]\?\.verified&&<Action/);
+ assert.match(ui,/reconfirm them within the server deadline/);
+ assert.match(ui,/Confirmation is not approval or a reward/);
+});

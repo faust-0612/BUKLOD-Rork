@@ -27,7 +27,11 @@ import {
   ConnectTappableAvatar,
 } from '@/components/connect/ConnectTappableAvatar';
 
+import { ScopedConnectToolbar } from '@/components/connect/ScopedConnectToolbar';
+
 type Props = {
+  onWorkspaceSection?: (section: 'home' | 'community' | 'connect') => void;
+  onOpenScopeFiles?: () => void;
   title: string;
   subtitle?: string;
   showSubtitle?: boolean;
@@ -130,6 +134,8 @@ export function ConnectThreadHeader({
   subtitle,
   showSubtitle = true,
   compactEmbedded = false,
+  onWorkspaceSection,
+  onOpenScopeFiles,
   paddingTop,
   otherUserId,
   showDirectCalls = false,
@@ -148,6 +154,10 @@ export function ConnectThreadHeader({
   );
 
   const callBusy = callStarting !== null;
+
+  if (compactEmbedded && onWorkspaceSection) {
+    return <ScopedConnectToolbar onSection={onWorkspaceSection} onSearch={onOpenLibrary} onFiles={onOpenScopeFiles} callSlot={rightSlot} appearanceSlot={appearanceSlot} />;
+  }
 
   if (compactEmbedded) {
     return (

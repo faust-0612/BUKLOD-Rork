@@ -168,7 +168,9 @@ export default function BuklodTimedMentoringCard({scopeId}:{scopeId:string}){
  </>}
  {s.role==='mentee'&&s.attendance_confirmed_at&&<>
  <Text style={{color:'#294F38'}}>Complete the exact official lesson assessment and reflection, then confirm here within 48 hours.</Text>
- {(confirmation[s.id]||verifiedStatus[s.id]?.confirmed)?<Text style={{color:green}}>{confirmation[s.id]||'Confirmation already received by server.'}</Text>:<Action label="Confirm completed assessment" disabled={busy} onPress={()=>void confirmAssessment(s)}/>}
+ {(confirmation[s.id]||verifiedStatus[s.id]?.confirmed)&&<Text style={{color:green}}>{verifiedStatus[s.id]?.verified?'Verified lesson participation.':confirmation[s.id]||'Confirmation already received by server.'}</Text>}
+ {!verifiedStatus[s.id]?.verified&&<Action label={(confirmation[s.id]||verifiedStatus[s.id]?.confirmed)?'Reconfirm revised assessment':'Confirm submitted assessment'} disabled={busy} onPress={()=>void confirmAssessment(s)}/>}
+ {!verifiedStatus[s.id]?.verified&&<Text style={{fontSize:12,color:'#405E4B'}}>If you revise your official answers, reconfirm them within the server deadline. Confirmation is not approval or a reward.</Text>}
  </>}
  {s.role==='mentor'&&(s.evidence_submitted_at?<Text style={{color:green}}>Private photo received · pending validation.</Text>:<>
  <Pressable accessibilityRole="checkbox" accessibilityState={{checked:!!consent[s.id]}} disabled={busy} onPress={()=>setConsent(p=>({...p,[s.id]:!p[s.id]}))}><Text style={{color:green}}>{consent[s.id]?'☑':'☐'} I have permission to upload private evidence (guardian consent for minors).</Text></Pressable>

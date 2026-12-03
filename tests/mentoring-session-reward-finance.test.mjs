@@ -25,3 +25,12 @@ test('settlement stays open, existing ledgers credited atomically and retries do
  assert.match(sql,/bp_ledger_id=bp_id,qmp_event_id=qmp_id/);
  assert.doesNotMatch(sql,/create or replace function private\.buklod_community_qmp_record_event_v1/i);
 });
+
+test('session lock precedes outbox lock; fresh server accountability required for credit',()=>{
+ assert.ok(sql.indexOf('where id=q.session_id for share')<sql.indexOf('and session_id=s.id for update'));
+ assert.match(sql,/not a.hold_regular_reward/);
+ assert.match(sql,/a.observed_at>=now\(\)-interval '2 hours'/);
+ assert.match(sql,/ACCOUNTABILITY_NOT_VERIFIED/);
+ assert.match(sql,/where p.id=pid for share/);
+ assert.match(sql,/r.scope_id=s.scope_id and r.status='ACTIVE'/);
+});
