@@ -104,7 +104,8 @@
     "2026-12-03 SALIKSIK: five exact tested migration blobs installed atomically with full standby lockdown, private bucket restrictive policy, all four reward rules inactive; verified 12 RLS tables, 34 RPCs, zero callable by app/service roles and zero ledger records. Three authenticated Edge functions deployed v1 and read back ACTIVE; no live provider invocation or member activation. Catalog gate now requires SALIKSIK and Academy activation; expected HOLD observed. No production OTA or mandatory activation.",
     "2026-12-03: registered four mentoring cron jobs transactionally with active=false; no reminder, reward or penalty processing enabled. Verified five disabled worker responses. Action Tracker scoped activation already applied by parallel work. Strengthened release catalog gate, verified HOLD on production. Mandatory package cutoff unchanged disabled; no OTA published.",
     "2026-12-03: confirmed existing SALIKSIK service guard rejected modern JSON JWT role, corrected to auth.role() in incremental production migration with five transactional claim tests; all RPC ACLs and reward/rollout disabled state unchanged. Four mentoring jobs still inactive. Provider invocation and final OTA export remain unverified.",
-    "2026-12-03: Action Tracker authenticated document intake v1 deployed; existing scoped quota and draft ACL verified. Academy shared free-only budget control slice installed transactionally: 20 accepted then denied, provider pause, no member/anon execution, all synthetic changes rolled back; zero reservations and all switches disabled after deployment. No AI provider request, new APK, or OTA publication."
+    "2026-12-03: Action Tracker authenticated document intake v1 deployed; existing scoped quota and draft ACL verified. Academy shared free-only budget control slice installed transactionally: 20 accepted then denied, provider pause, no member/anon execution, all synthetic changes rolled back; zero reservations and all switches disabled after deployment. No AI provider request, new APK, or OTA publication.",
+    "Government snapshot service-only RLS deployed and authenticated worker ACTIVE v1. No approved scheduler secrets or feed runtime proof. SALIKSIK legacy admin review canonical R4 bypass guarded before any settlement writes; ACL unchanged, full E2E not rerun. No release publication or mandatory activation."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -205,6 +206,17 @@
       "source": "9146d5fbe7e676bc90f48d15e7ecbd4405f53f07",
       "scope": "MAIN compatible shared fixes only",
       "fullRuntimeQA": false
+    },
+    "governmentFeed": {
+      "migration": "20261203104551",
+      "edge": "buklod-government-updates",
+      "version": 1,
+      "verifyJwt": true,
+      "privateSnapshot": true,
+      "snapshotRows": 0,
+      "schedulerCredentialsPresent": 0,
+      "scheduled": false,
+      "feedRuntimeVerified": false
     }
   },
   "academy": {
@@ -260,9 +272,9 @@
     }
   },
   "latestCumulativeSource": {
-    "sha": "af1190a9f22063e613476b01a36e83ac1d2c344d",
+    "sha": "199b41ecdc41e509b73eab4b7becda30be622839",
     "branch": "integration/genesis-206-final-activation-20261203",
-    "qaState": "ACADEMY_BUDGET_STANDBY_VERIFIED_ACTION_INTAKE_DEPLOYED_FULL_RC_HELD",
+    "qaState": "SALIKSIK_LEGACY_REVIEW_ISOLATION_AND_GOVERNMENT_DEPLOYMENT_RC_HELD",
     "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
     "reason": "MAIN shared Connect source reconciled in 9146d5fb; subsequent commit adds exact reviewed budget-control slice only. Final source native export and provider activation remain pending. Latest app source GitHub push workflows failed; local execution unavailable (no PostgreSQL, dependencies, network, or Expo auth).",
     "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
@@ -322,6 +334,14 @@
       "activeRewardRules": 0,
       "exposedRpcCount": 0,
       "providerRuntimeVerified": false
+    },
+    "legacyReviewIsolation": {
+      "source": "199b41ecdc41e509b73eab4b7becda30be622839",
+      "migrationName": "buklod_saliksik_r4_legacy_review_isolation_20261203",
+      "canonicalManualBypassBlocked": true,
+      "legacyUploadedReviewPreserved": true,
+      "structuralVerification": true,
+      "fullBehaviorReverified": false
     }
   }
 }
