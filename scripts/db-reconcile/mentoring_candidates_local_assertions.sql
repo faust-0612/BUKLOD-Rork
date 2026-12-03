@@ -55,6 +55,8 @@ begin
  if result->>'state' is distinct from 'disabled' then raise exception 'Share disabled path failed'; end if;
  result:=public.buklod_credit_faithful_mentor_initial_v1(null);
  if result->>'state' is distinct from 'disabled' then raise exception 'Achievement disabled path failed'; end if;
+ if public.buklod_finalize_timed_mentee_v1(null,null) is distinct from false then raise exception 'Direct finalizer disabled path failed'; end if;
+ if not exists(select 1 from pg_trigger where tgrelid='public.learning_lesson_responses'::regclass and tgname='aaa_buklod_mentoring_response_binding_v1' and (tgtype::int & 2)=0) then raise exception 'Persisted-response AFTER binding missing'; end if;
  result:=public.buklod_finalize_mentoring_batch_v1(25);
  if result->>'status' is distinct from 'disabled' then raise exception 'Finalization disabled path failed'; end if;
  result:=public.buklod_dispatch_mentee_reminders_v1(25);
