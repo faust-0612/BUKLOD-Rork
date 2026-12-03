@@ -1,0 +1,21 @@
+import './genesis-206-consolidated-export.test.cjs';
+import '../scripts/db-reconcile/genesis-gemini-release-smoke.test.mjs';
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+
+test('Genesis evidence workflows cannot publish or modify backend',()=>{
+  const files=['genesis-206-final-reconciliation-qa.yml','genesis-206-provider-readiness.yml'];
+  for(const file of files){
+    const text=readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+    assert.doesNotMatch(text,/\beas(?:-cli(?:@\S+)?)?\s+(?:update|submit|build|channel:edit)(?:\s|$)|supabase\s+(?:db\s+push|functions\s+deploy|secrets\s+set)/m);
+    assert.doesNotMatch(text,/pull_request_target\s*:|contents:\s*write/);
+    assert.match(text,/dev\/genesis-consolidated-release-evidence-20261203/);
+  }
+});
+
+test('government release check requires official local proof when requested',()=>{
+  const output=execFileSync(process.execPath,['scripts/government-feed-release-gate.mjs','--self-test'],{encoding:'utf8'});
+  assert.match(output,/GOVERNMENT_FEED_GATE_SELF_TEST_PASS 10\/10/);
+});
