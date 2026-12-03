@@ -9,6 +9,7 @@ declare
  v_guard constant text := 'private.buklod_comment_bp_budget_v1(';
  v_sig text;
  v_oid oid;
+ v_cutover_enabled boolean;
 begin
  if to_regclass('public.buklod_abc_doctrinal_lessons') is null then missing := array_append(missing,'ABAKA lessons'); end if;
  if to_regclass('private.buklod_abc_doctrinal_answers') is null then missing := array_append(missing,'ABAKA private answers'); end if;
@@ -111,6 +112,26 @@ begin
   if not exists(select 1 from cron.job where jobname='buklod-mentor-finalization-v1' and active and schedule='2-59/5 * * * *' and command='select public.buklod_finalize_mentoring_batch_v1(25)') then missing:=array_append(missing,'Mentor finalization scheduler');end if;
   if not exists(select 1 from cron.job where jobname='buklod-mentor-reward-dispatch-v1' and active and schedule='4-59/5 * * * *' and command='select public.buklod_dispatch_mentoring_rewards_v1(25)') then missing:=array_append(missing,'Mentor reward scheduler');end if;
  end if;
+ -- Scheduler registration alone must never count as mentoring activation.
+ foreach v_sig in array array['private.buklod_mentoring_entry_cutover_v1',
+ 'private.buklod_mentoring_assessment_cutover_v1',
+ 'private.buklod_timed_reward_cutover_v1',
+ 'private.buklod_mentor_accountability_cutover_v1',
+ 'private.buklod_mentoring_share_cutover_v1',
+ 'private.buklod_mentoring_extended_reward_cutover_v1',
+ 'private.buklod_mentoring_worker_cutover_v1',
+ 'private.buklod_mentee_reminder_cutover_v1',
+ 'private.buklod_mentoring_dispatch_cutover_v1',
+ 'private.buklod_mentoring_photo_cutover_v1'] loop
+  if to_regclass(v_sig) is null then missing:=array_append(missing,'Mentoring cutover missing: '||v_sig);
+  else
+   execute format('select exists(select 1 from %s where singleton and enabled)',to_regclass(v_sig)) into v_cutover_enabled;
+   if v_cutover_enabled is distinct from true then missing:=array_append(missing,'Mentoring cutover disabled: '||v_sig);end if;
+  end if;
+ end loop;
+ -- Draft generation is independent from publication. Do not silently enable either.
+ if to_regclass('private.buklod_abaka_auto_cutover_v1') is null then missing:=array_append(missing,'ABAKA draft worker cutover missing');
+ elsif not exists(select 1 from private.buklod_abaka_auto_cutover_v1 where singleton and enabled) then missing:=array_append(missing,'ABAKA draft worker disabled');end if;
  -- SALIKSIK R4 and Academy were requested for this release; installed standby is not activation.
  if to_regclass('public.saliksik_rollout') is null then missing:=array_append(missing,'SALIKSIK schema');
  elsif not exists(select 1 from public.saliksik_rollout where id and member_enabled) then missing:=array_append(missing,'SALIKSIK member activation');end if;
