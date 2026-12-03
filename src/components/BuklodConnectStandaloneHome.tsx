@@ -59,12 +59,11 @@ export default function BuklodConnectStandaloneHome() {
       <StatusBar style="dark" />
       <LinearGradient colors={['#90D43A', '#69BA19']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
         <View style={styles.mark}>
-          <MaterialCommunityIcons name="chat-processing" size={26} color={INK} />
+          <MaterialCommunityIcons name="chat-processing" size={22} color={INK} />
         </View>
         <View style={styles.heading}>
-          <Text style={styles.kicker}>BUKLOD</Text>
-          <Text style={styles.title}>Connect</Text>
-          <Text style={styles.subtitle}>Messages · Calls · Push-to-Talk</Text>
+          <Text style={styles.title} numberOfLines={1}>BUKLOD Connect</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>Messages · Calls · Push-to-Talk</Text>
         </View>
         {hasRole('system_admin') && <Pressable accessibilityRole="button" accessibilityLabel="Connect safety reports" onPress={()=>router.push('/admin/content-reports' as any)} style={styles.signOut}><MaterialCommunityIcons name="shield-check-outline" size={22} color={INK}/></Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel={`Connect alerts, ${unreadCount} unread`} onPress={() => router.push('/notifications')} style={styles.signOut}>
@@ -100,13 +99,12 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F3F9E9' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3F9E9' },
   loading: { color: INK, marginTop: 14 },
-  header: { minHeight: 92, paddingHorizontal: 17, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomLeftRadius: 22, borderBottomRightRadius: 22 },
-  mark: { width: 46, height: 46, backgroundColor: '#EDFFD5', borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  heading: { flex: 1 },
-  kicker: { fontSize: 10, letterSpacing: 2.4, color: '#2A6013', fontWeight: '900' },
-  title: { fontSize: 25, color: '#17370B', fontWeight: '900', lineHeight: 29 },
-  subtitle: { fontSize: 11, fontWeight: '700', color: '#295D10', marginTop: 2 },
-  signOut: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#E9FFD2', alignItems: 'center', justifyContent: 'center' },
+  header: { minHeight: 60, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  mark: { width: 34, height: 34, backgroundColor: '#EDFFD5', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  heading: { flex: 1, minWidth: 0 },
+  title: { fontSize: 18, color: '#17370B', fontWeight: '900', lineHeight: 22 },
+  subtitle: { fontSize: 10, lineHeight: 13, fontWeight: '700', color: '#295D10', marginTop: 1 },
+  signOut: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#E9FFD2', alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1E3814' },
   badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '900' },
   inbox: { flex: 1, overflow: 'hidden' },
