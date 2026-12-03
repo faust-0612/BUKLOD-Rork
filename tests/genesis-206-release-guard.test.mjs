@@ -30,3 +30,11 @@ test('tapping the current Public destination clears pending UI without re-naviga
   const output=execFileSync(process.execPath,['scripts/test-bottom-nav-concurrency.cjs'],{encoding:'utf8'});
   assert.match(output,/PASS: native latest request, web latest request, scope ordering/);
 });
+
+test('live readiness changes schedule QA re-export, not publication',()=>{
+ const text=readFileSync(new URL('../.github/workflows/genesis-206-final-reconciliation-qa.yml',import.meta.url),'utf8');
+ const triggers=text.slice(0,text.indexOf('permissions:'));
+ for(const entry of ["src/components/BuklodMentoringIntegrityCards.tsx","scripts/db-reconcile/mentoring_reward_finance_operator_candidate.sql","supabase/functions/saliksik-auto-v1/index.ts"]) assert.ok(triggers.includes("- '"+entry+"'"),entry);
+ assert.match(text,/genesis-206-ci-export.cjs --consolidated-qa/);
+ assert.match(text,/run-mentoring-finance-pglite-qa/);
+});
