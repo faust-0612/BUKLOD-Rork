@@ -28,12 +28,111 @@ function MemberIntegrity({focusId}:{focusId?:string}){const shared=useThemedShar
  return <Card><View style={{gap:8}}><Text style={shared.h2}>Mentoring integrity & appeals</Text><Text style={shared.muted}>Private case review. A report is not a confirmed violation. Your unrelated rewards are not automatically deducted.</Text><Text style={shared.body}>Confirmed violations: {strikes}{suspended?' · Mentoring rewards suspended':''}</Text><Action label="Refresh my cases" disabled={busy} onPress={()=>void run(load)}/>{error&&<Text accessibilityRole="alert" style={{color:theme.danger}}>{error}</Text>}{notice&&<Text style={shared.body}>{notice}</Text>}{rows.map(r=><Pressable key={r.id} disabled={busy} onPress={()=>{setSelected(r.id);setNote('');}} accessibilityRole="button" style={{padding:8,borderWidth:1,borderColor:theme.border,borderRadius:8}}><Text style={shared.body}>{pretty(r.state)} · {fmt(r.opened_at)}{r.finding?' · '+pretty(r.finding):''}</Text></Pressable>)}{c&&<View style={{gap:8}}><CaseDetails c={c}/>{((c.state==='review'&&!c.responded_at)||(c.state==='confirmed'&&!c.appealed_at))&&<><Field busy={busy} max={1000} value={note} onChange={setNote} placeholder={c.state==='review'?'Explain your side (10+ characters)':'Explain your appeal (10+ characters)'}/><Action label={c.state==='review'?'Submit statement':'Submit appeal'} disabled={busy||note.trim().length<10} onPress={()=>submit(c.state==='confirmed')}/></>}</View>}{busy&&<ActivityIndicator color={theme.accent}/>}</View></Card>;
 }
 export function BuklodMentoringIntegrityMemberCard({focusId}:{focusId?:string}){const {user}=useAuth();return user?.id?<MemberIntegrity key={user.id} focusId={focusId}/>:null;}
+type CaseAward = {award_id:string;bp:number;qmp:number;status:'QUEUED'|'FINANCE_REVIEW_PENDING'|'REVERSED'};
+function CaseRewardCorrection({caseId}:{caseId:string}) {
+  const shared=useThemedShared(),{theme}=useBuklodTheme();
+  const {run,busy,error,notice,setNotice}=useRequest();
+  const [awards,setAwards]=useState<CaseAward[]>([]),[enabled,setEnabled]=useState(false);
+  const [loaded,setLoaded]=useState(false),[selected,setSelected]=useState<string|null>(null);
+  const load=async(valid:()=>boolean)=>{
+    const data=await rpc('buklod_admin_mentoring_case_awards_v1',{p_case:caseId});
+    if (!valid()) return;
+    if (!Array.isArray(data?.awards)) throw Error('Linked awards could not load.');
+    setAwards(data.awards);setEnabled(data.operator_enabled===true);setLoaded(true);setSelected(null);
+  };
+  const apply=(a:CaseAward)=>void run(async valid=>{
+    if (!enabled||selected!==a.award_id||a.status!=='QUEUED'||!uuid.test(a.award_id)) return;
+    const result=await rpc('buklod_admin_apply_mentoring_case_award_v1',{p_case:caseId,p_award:a.award_id,p_confirmed:true});
+    if (!valid()) return;
+    const message=result==='REVERSED'||result==='ALREADY_REVERSED' ? 'Correction recorded for this award.'
+      : ['CLOSED_PERIOD_REVIEW','SPENT_BP_REVIEW','FINANCE_REVIEW_PENDING'].includes(result) ? 'Sent to finance review without a balance adjustment.'
+      : result==='DISABLED' ? 'Corrections are not enabled.'
+      : 'No adjustment was made. Review the linked award and case.';
+    setNotice(message);
+    await load(valid);
+  });
+  return <View style={{gap:8}}>
+    <Text style={shared.h2}>Linked award corrections</Text>
+    <Action label="Load linked Mentoring awards" disabled={busy} onPress={()=>void run(load)}/>
+    {loaded&&!enabled&&<Text style={shared.muted}>Corrections are not enabled.</Text>}
+    {loaded&&!awards.length&&<Text style={shared.muted}>No eligible awards are linked to this upheld case.</Text>}
+    {!!error&&<Text accessibilityRole="alert" style={{color:theme.danger}}>{error}</Text>}
+    {!!notice&&<Text style={shared.body}>{notice}</Text>}
+    {awards.map(a=><View key={a.award_id} style={{gap:6,padding:8,borderWidth:1,borderColor:theme.border,borderRadius:8}}>
+      <Text style={shared.body}>{a.bp} BP · {a.qmp} QMP · {pretty(a.status)}</Text>
+      {enabled&&a.status==='QUEUED'&&(selected===a.award_id
+        ? <><Text style={shared.muted}>Confirm this award only. If eligible, its BP and QMP will be corrected. Spent BP or a closed payout will go to finance review without a deduction.</Text>
+        <Action label="Confirm single-award correction" disabled={busy} onPress={()=>apply(a)}/>
+        <Action label="Cancel correction" disabled={busy} onPress={()=>setSelected(null)}/></>
+        : <Action label="Review correction" disabled={busy} onPress={()=>setSelected(a.award_id)}/>)}
+    </View>)}
+  </View>;
+}
 function AdminIntegrity(){const shared=useThemedShared(),{theme}=useBuklodTheme();const {run,busy,error,notice,setNotice}=useRequest();const [rows,setRows]=useState<Case[]>([]),[sessions,setSessions]=useState<Session[]>([]),[search,setSearch]=useState(''),[selected,setSelected]=useState(''),[sessionId,setSessionId]=useState(''),[subject,setSubject]=useState(''),[evidence,setEvidence]=useState(''),[reason,setReason]=useState(''),[finding,setFinding]=useState<string>('');const c=rows.find(r=>r.id===selected),s=sessions.find(r=>r.id===sessionId);
  const load=async(valid:()=>boolean,term=search)=>{const data=await rpc('buklod_admin_mentoring_integrity_dashboard_v1',{p_search:term.trim()||null,p_limit:30});if(!valid())return;if(!Array.isArray(data?.cases)||!Array.isArray(data?.sessions))throw Error('Review queue unavailable');setRows(data.cases);setSessions(data.sessions);};
  const open=()=>void run(async valid=>{if(!s||!subject||evidence.trim().length<10)return;const id=await rpc('buklod_admin_open_mentoring_integrity_v1',{p_session:s.id,p_subject:subject,p_evidence_note:evidence.trim()});if(!valid())return;if(typeof id!=='string'||!uuid.test(id))throw Error('Case not confirmed');setEvidence('');setSearch(id);setSelected(id);setSessionId('');setSubject('');await load(valid,id);if(valid())setNotice('Private review opened; notification queued when available.');});
  const decide=(action:'finding'|'uphold'|'overturn'|'requalify')=>void run(async valid=>{if(!c||reason.trim().length<10)return;const args={p_case:c.id,p_note:reason.trim()};const result=action==='finding'?await rpc('buklod_admin_decide_mentoring_integrity_v1',{...args,p_finding:finding}):action==='requalify'?await rpc('buklod_admin_requalify_mentoring_integrity_v1',args):await rpc('buklod_admin_resolve_mentoring_integrity_appeal_v1',{...args,p_overturn:action==='overturn'});if(!valid())return;if(action==='finding'?!result?.state:result!==true)throw Error('Action not confirmed; refresh the case.');setReason('');setFinding('');await load(valid);if(valid())setNotice('Audited decision recorded.');});
  const choice=(label:string,checked:boolean,onPress:()=>void)=><Pressable key={label} accessibilityRole="radio" accessibilityState={{checked}} disabled={busy} onPress={onPress} style={{padding:8,borderWidth:1,borderColor:checked?theme.accent:theme.border,borderRadius:8}}><Text style={shared.body}>{checked?'✓ ':''}{label}</Text></Pressable>;
- return <Card><View style={{gap:8}}><Text style={shared.h2}>Mentoring integrity reviews</Text><Text style={shared.muted}>Review session-specific evidence before making a finding. For collusion, open a separate evidence-backed case for each confirmed participant. No automatic penalty from an AI flag.</Text><Field value={search} onChange={setSearch} busy={busy} max={100} multiline={false} placeholder="Mentor / participant name, session or case ID"/><Action label="Load review queue & sessions" disabled={busy||search.trim().length===1} onPress={()=>void run(v=>load(v))}/>{error&&<Text accessibilityRole="alert" style={{color:theme.danger}}>{error}</Text>}{notice&&<Text style={shared.body}>{notice}</Text>}<Text style={shared.h2}>Cases</Text>{rows.map(r=>choice((r.subject_name||'Member')+' · '+pretty(r.state)+' · '+fmt(r.opened_at),selected===r.id,()=>{setSelected(r.id);setReason('');setFinding('');}))}{c&&<View style={{gap:8}}><CaseDetails c={c}/>{c.appeal_note&&<Text style={shared.body}>Appeal statement: {c.appeal_note}</Text>}{c.state==='review'&&findings.map(([v,label])=>choice(label,finding===v,()=>setFinding(v)))}<Field busy={busy} value={reason} onChange={setReason} placeholder="Documented decision reason (10+ characters)"/>{c.state==='review'&&<Action label="Record selected finding" disabled={busy||!finding||reason.trim().length<10} onPress={()=>decide('finding')}/>}
+ return <Card><View style={{gap:8}}><Text style={shared.h2}>Mentoring integrity reviews</Text><Text style={shared.muted}>Review session-specific evidence before making a finding. For collusion, open a separate evidence-backed case for each confirmed participant. No automatic penalty from an AI flag.</Text><Field value={search} onChange={setSearch} busy={busy} max={100} multiline={false} placeholder="Mentor / participant name, session or case ID"/><Action label="Load review queue & sessions" disabled={busy||search.trim().length===1} onPress={()=>void run(v=>load(v))}/>{error&&<Text accessibilityRole="alert" style={{color:theme.danger}}>{error}</Text>}{notice&&<Text style={shared.body}>{notice}</Text>}<Text style={shared.h2}>Cases</Text>{rows.map(r=>choice((r.subject_name||'Member')+' · '+pretty(r.state)+' · '+fmt(r.opened_at),selected===r.id,()=>{setSelected(r.id);setReason('');setFinding('');}))}{c&&<View style={{gap:8}}><CaseDetails c={c}/>{c.state==='confirmed'&&c.appeal_result==='upheld'&&<CaseRewardCorrection key={c.id} caseId={c.id}/>}{c.appeal_note&&<Text style={shared.body}>Appeal statement: {c.appeal_note}</Text>}{c.state==='review'&&findings.map(([v,label])=>choice(label,finding===v,()=>setFinding(v)))}<Field busy={busy} value={reason} onChange={setReason} placeholder="Documented decision reason (10+ characters)"/>{c.state==='review'&&<Action label="Record selected finding" disabled={busy||!finding||reason.trim().length<10} onPress={()=>decide('finding')}/>}
  {c.state==='confirmed'&&c.appealed_at&&!c.appeal_result&&<><Action label="Uphold after appeal review" disabled={busy||reason.trim().length<10} onPress={()=>decide('uphold')}/><Action label="Overturn confirmed finding" disabled={busy||reason.trim().length<10} onPress={()=>decide('overturn')}/></>}{c.state==='confirmed'&&c.requires_requalification&&!c.requalified_at&&<Action label="Record verified requalification" disabled={busy||reason.trim().length<10||!c.suspension_until||Date.parse(c.suspension_until)>Date.now()} onPress={()=>decide('requalify')}/>}</View>}<Text style={shared.h2}>Open a new review</Text>{sessions.map(r=>choice(r.mentor_name+' · '+r.lesson_title+' · '+fmt(r.started_at),sessionId===r.id,()=>{setSessionId(r.id);setSubject('');setEvidence('');}))}{s&&<><Text style={shared.muted}>Choose the specific participant under review</Text>{s.participants.map(r=>choice(r.name+' · '+r.role,subject===r.id,()=>setSubject(r.id)))}<Field value={evidence} onChange={setEvidence} busy={busy} placeholder="Specific evidence or discrepancy (10+ characters)"/><Action label="Open private evidence review" disabled={busy||!subject||evidence.trim().length<10} onPress={open}/></>}{busy&&<ActivityIndicator color={theme.accent}/>}</View></Card>;
 }
-export function BuklodMentoringIntegrityAdminCard(){const {user,hasRole}=useAuth();return user?.id&&hasRole('system_admin')?<AdminIntegrity key={user.id}/>:null;}
+type FinanceHold = {
+  entry_id: string;
+  case_id: string;
+  reason: 'CLOSED_PERIOD_REVIEW' | 'SPENT_BP_REVIEW';
+  queued_at: string;
+  period_key: string;
+  period_status: string;
+  case_state: string;
+  bp: number;
+  qmp: number;
+};
+
+function FinanceHolds() {
+  const shared = useThemedShared();
+  const {theme} = useBuklodTheme();
+  const {run,busy,error} = useRequest();
+  const [rows,setRows] = useState<FinanceHold[]>([]);
+  const [nextCursor,setNextCursor] = useState<string|null>(null);
+  const [loaded,setLoaded] = useState(false);
+
+  const load = (after: string | null) => void run(async valid => {
+    const data = await rpc('buklod_admin_mentoring_finance_holds_v1',{p_after:after,p_limit:20})
+      .catch(() => { throw Error('Finance review could not load. Refresh and try again.'); });
+    if (!valid()) return;
+    if (!Array.isArray(data?.holds)) throw Error('Finance review unavailable.');
+    setRows(data.holds);
+    setNextCursor(typeof data.next_cursor === 'string' && uuid.test(data.next_cursor) ? data.next_cursor : null);
+    setLoaded(true);
+  });
+
+  // Do not retain a page of private finance data after leaving the admin screen.
+  useFocusEffect(useCallback(() => () => {
+    setRows([]);
+    setNextCursor(null);
+    setLoaded(false);
+  }, []));
+
+  return <Card><View style={{gap:8}}>
+    <Text style={shared.h2}>Mentoring finance review</Text>
+    <Text style={shared.muted}>A finance hold preserves the original awards and payout. This screen cannot change balances.</Text>
+    <Action label="Load recent finance holds" disabled={busy} onPress={() => load(null)}/>
+    {!!error && <Text accessibilityRole="alert" style={{color:theme.danger}}>{error}</Text>}
+    {loaded && !rows.length && !error && <Text style={shared.muted}>No finance holds on this page.</Text>}
+    {rows.map(row => <View key={row.entry_id} style={{gap:4,padding:10,borderWidth:1,borderColor:theme.border,borderRadius:8}}>
+      <Text style={shared.body}>{row.reason === 'SPENT_BP_REVIEW' ? 'Available BP below the original award' : 'Payout period closed'}</Text>
+      <Text style={shared.muted}>{row.bp} BP · {row.qmp} QMP · {row.period_key} ({pretty(row.period_status)})</Text>
+      <Text style={shared.muted}>Case {pretty(row.case_state)} · Queued {fmt(row.queued_at)}</Text>
+      <Text selectable style={shared.body}>Case ID: {row.case_id}</Text>
+    </View>)}
+    {nextCursor && <Action label="Older finance holds" disabled={busy} onPress={() => load(nextCursor)}/>}
+    {busy && <ActivityIndicator color={theme.accent}/>}
+  </View></Card>;
+}
+
+export function BuklodMentoringIntegrityAdminCard() {
+  const {user,hasRole} = useAuth();
+  return user?.id && hasRole('system_admin')
+    ? <React.Fragment key={user.id}><AdminIntegrity/><FinanceHolds/></React.Fragment>
+    : null;
+}
