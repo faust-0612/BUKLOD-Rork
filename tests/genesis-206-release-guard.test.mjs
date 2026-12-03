@@ -19,3 +19,9 @@ test('government release check requires official local proof when requested',()=
   const output=execFileSync(process.execPath,['scripts/government-feed-release-gate.mjs','--self-test'],{encoding:'utf8'});
   assert.match(output,/GOVERNMENT_FEED_GATE_SELF_TEST_PASS 10\/10/);
 });
+
+test('approved recovery still protects section-specific online retry and account isolation',()=>{
+  const output=execFileSync(process.execPath,['scripts/test-pending-client-reconciliation-20261027.cjs'],{encoding:'utf8'});
+  assert.match(output,/PASS: rollback UI recovery, account-cache isolation/);
+  assert.match(output,/PASS: production security anchors and PR validation are aligned/);
+});
