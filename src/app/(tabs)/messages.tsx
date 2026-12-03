@@ -100,7 +100,6 @@ import {
 import {
   BuklodFocusVisibleRow,
 } from '@/components/HomeMotion';
-import { HIBLA } from '@/lib/connectHibla';
 import ConnectRenderBoundary from '@/components/connect/ConnectRenderBoundary';
 import { partitionConnectInboxThreads } from '@/lib/connectInboxClassification';
 import { matchesConnectInboxSearch } from '@/lib/connectInboxSearch';
@@ -415,7 +414,7 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       paddingTop: 7,
       paddingBottom: 8,
       paddingHorizontal: 14,
-      backgroundColor: isGenesisPreviewBuild() ? 'rgba(16,30,60,.85)' : HIBLA.pine,
+      backgroundColor: theme.headerSurface,
       borderBottomLeftRadius: 25,
       borderBottomRightRadius: 25,
       overflow: 'hidden',
@@ -431,21 +430,21 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       borderColor: 'rgba(237,201,120,0.55)',
     },
     heroEyebrow: {
-      color: HIBLA.gold,
+      color: theme.accent,
       fontSize: 10,
       letterSpacing: 2.1,
       fontWeight: '900',
     },
     heroTitle: {
       marginTop: 2,
-      color: '#FFFFFF',
+      color: theme.textPrimary,
       fontSize: buklodVisual.type.title,
       fontWeight: '900',
       lineHeight: 27,
       fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia' }),
     },
     heroSubtitle: {
-      color: '#DBF3E4',
+      color: theme.textSecondary,
       fontSize: 13,
       marginTop: 1,
     },
@@ -454,11 +453,11 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       marginTop: 3,
       paddingHorizontal: 9,
       paddingVertical: 3,
-      backgroundColor: '#E8F7ED',
+      backgroundColor: theme.accentMuted,
       borderRadius: 14,
     },
     heroCountText: {
-      color: HIBLA.pineDeep,
+      color: theme.textPrimary,
       fontSize: 11,
       fontWeight: '800',
     },
@@ -492,21 +491,21 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       marginBottom: 8,
       padding: 11,
       borderRadius: 20,
-      backgroundColor: '#FFF2CD',
+      backgroundColor: theme.surface,
     },
     priorityLabel: {
-      color: '#705015',
+      color: theme.accent,
       fontWeight: '900',
       fontSize: 12,
       marginBottom: 6,
     },
     priorityName: {
-      color: HIBLA.ink,
+      color: theme.textPrimary,
       fontSize: 15,
       fontWeight: '800',
     },
     priorityPreview: {
-      color: HIBLA.muted,
+      color: theme.textMuted,
       fontSize: 13,
       marginTop: 3,
     },
@@ -1320,6 +1319,7 @@ function ConnectScreenInner({
         scopeId,
         scopeName: item?.scope_name ?? '',
         scopeType: item?.scope_type ?? '',
+        geoLevel: item?.geo_level ?? '',
       },
     } as any);
   };
@@ -1398,7 +1398,7 @@ function ConnectScreenInner({
       {tab !== 'requests' && <View style={{flexDirection:'row',gap:8,paddingHorizontal:12,paddingVertical:6}}>
         {(['all','unread','archived'] as const).map(filter=><Pressable key={filter} accessibilityRole="tab" accessibilityState={{selected:inboxFilter===filter}} onPress={()=>setInboxFilter(filter)} style={{paddingHorizontal:12,minHeight:38,justifyContent:'center',borderRadius:14,backgroundColor:inboxFilter===filter?theme.accentSoft:theme.surface}}><Text style={{color:inboxFilter===filter?theme.accent:theme.textMuted,fontWeight:'700'}}>{filter==='all'?'All':filter==='unread'?'Unread':'Archived'}</Text></Pressable>)}
       </View>}
-      {tab === 'personal' && !community && !isSearching && inboxFilter==='all' && (
+      {((tab === 'personal' && !community) || (tab === 'community' && !forcedScopeId)) && !query.trim() && !isSearching && inboxFilter==='all' && (
         <>
           <ConnectSuggestedContacts
             currentUser={profileId ? {

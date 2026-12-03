@@ -1327,6 +1327,20 @@ const [
 
   const connectScrollOffsetRef =
     useRef(0);
+  const viewportHeightRef = useRef(0);
+  const openAnchorFrameRef = useRef<number | null>(null);
+  const visibleMessageCountRef = useRef(0);
+  visibleMessageCountRef.current = visibleMessages.length;
+  const latestVisibleMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
+  const latestVisibleMessageIdRef = useRef<string | null>(null);
+  latestVisibleMessageIdRef.current = latestVisibleMessageId;
+  const viewableMessageIdsRef = useRef(new Set<string>());
+  const requestOpenAnchorRef = useRef<() => void>(() => {});
+  const latestViewabilityConfig = useRef({ itemVisiblePercentThreshold: 1 }).current;
+  const onLatestViewabilityChanged = useCallback(({ viewableItems }: { viewableItems: Array<{ item: Message; isViewable: boolean }> }) => {
+    viewableMessageIdsRef.current = new Set(viewableItems.filter(row => row.isViewable).map(row => row.item.id));
+    requestOpenAnchorRef.current();
+  }, []);
 
   const nearBottomRef =
     useRef(true);
@@ -1476,6 +1490,11 @@ const [
     messagesLengthRef.current = 0;
     messagesRef.current = [];
     contentHeightRef.current = 0;
+    viewportHeightRef.current = 0;
+    connectScrollOffsetRef.current = 0;
+    viewableMessageIdsRef.current.clear();
+    if (openAnchorFrameRef.current !== null) cancelAnimationFrame(openAnchorFrameRef.current);
+    openAnchorFrameRef.current = null;
     nearBottomRef.current = true;
     attachmentSignedAtRef.current = {};
     attachmentSigningRef.current = new Map();
@@ -1869,43 +1888,62 @@ const [
     })();
   };
 
-  const scheduleInitialAnchor = (
-    markOnReveal = false
-  ) => {
-    const action = connectScrollAction({
-      intent: 'open',
-      nearBottom: nearBottomRef.current,
-      initialSettled: initialLoadSettledRef.current,
-    });
+  // An imperative scroll request is not evidence that Android/Web has reached
+  // the newest row. Keep the list hidden until measured geometry confirms it.
+  const finishInitialAnchor = (markOnReveal: boolean) => {
+    if (!pinLatestOnOpenRef.current || !initialLoadSettledRef.current) return;
+    pinLatestOnOpenRef.current = false;
+    pendingLatestScrollRef.current = false;
+    nearBottomRef.current = true;
+    listAnchoredRef.current = true;
+    setAwayFromLatest(false);
+    setNewWhileAway(0);
+    setListAnchored(true);
+    if (markOnReveal && visibleMessageCountRef.current > 0) markVisibleRoomRead('open');
+  };
 
-    if (action === 'wait') {
-      return;
-    }
-
-    // One post-layout anchor, not two timed jumps that look like an animation.
-    // onContentSizeChange also pins while first layout is still incomplete.
-    requestAnimationFrame(() => {
-      if (!pinLatestOnOpenRef.current) return;
-      if (messagesLengthRef.current < 1) {
-        pinLatestOnOpenRef.current = false;
-        nearBottomRef.current = true;
-        listAnchoredRef.current = true;
-        setListAnchored(true);
-        if (markOnReveal) markVisibleRoomRead('open');
+  const scheduleInitialAnchor = (markOnReveal = true) => {
+    if (!pinLatestOnOpenRef.current || !initialLoadSettledRef.current ||
+        openAnchorFrameRef.current !== null) return;
+    const session = threadSessionKeyValue;
+    openAnchorFrameRef.current = requestAnimationFrame(() => {
+      openAnchorFrameRef.current = null;
+      if (currentLoadSessionRef.current !== session || !pinLatestOnOpenRef.current) return;
+      if (messagesLengthRef.current === 0) {
+        finishInitialAnchor(false);
         return;
       }
-      if (contentHeightRef.current <= 0) return; // content callback owns the first anchor
+      if (!listRef.current || viewportHeightRef.current <= 0 ||
+          contentHeightRef.current <= 0 || visibleMessageCountRef.current === 0) {
+        if (visibleMessageCountRef.current === 0 && messagesRef.current.length > 0 &&
+            messagesRef.current.every(row => hiddenMessageIds.has(row.id))) finishInitialAnchor(false);
+        return;
+      }
+      const remaining = contentHeightRef.current - viewportHeightRef.current -
+        Math.max(0, connectScrollOffsetRef.current);
+      if (remaining <= 2) {
+        const latestId = latestVisibleMessageIdRef.current;
+        // Estimated FlatList content height is not proof that its last row
+        // has mounted. Wait for native viewability to confirm that row.
+        if (latestId && viewableMessageIdsRef.current.has(latestId)) finishInitialAnchor(markOnReveal);
+        return;
+      }
       pendingLatestScrollRef.current = true;
-      listRef.current?.scrollToEnd({ animated: false });
-      pinLatestOnOpenRef.current = false;
-      nearBottomRef.current = true;
-      listAnchoredRef.current = true;
-      setAwayFromLatest(false);
-      setNewWhileAway(0);
-      setListAnchored(true);
-      if (markOnReveal) markVisibleRoomRead('open');
+      listRef.current.scrollToEnd({ animated: false });
+      // onScroll confirms the real position; content/layout changes can
+      // request another non-animated anchor without ever flashing history.
     });
   };
+
+  requestOpenAnchorRef.current = scheduleInitialAnchor;
+  useEffect(() => {
+    if (!listAnchored && initialLoadSettledRef.current) scheduleInitialAnchor();
+  }, [listAnchored, visibleMessages.length, latestVisibleMessageId, threadSessionKeyValue]);
+
+  useEffect(() => () => {
+    if (openAnchorFrameRef.current !== null) cancelAnimationFrame(openAnchorFrameRef.current);
+    openAnchorFrameRef.current = null;
+  }, []);
 
   const applyHistoryPage = (
     page: {
@@ -2094,7 +2132,7 @@ const [
           setSubtitle(
             d?.scope_type ===
             'LOCAL'
-              ? 'BARANGAY ' + String.fromCodePoint(0x2022) + ' AUTOMATIC ROOM'
+              ? `${d?.geo_level === 'MUNICIPALITY_CITY' ? 'CITY / MUNICIPALITY' : d?.geo_level || 'LOCATION'} ${String.fromCodePoint(0x2022)} AUTOMATIC ROOM`
               : `${
                   d?.scope_type ??
                   'COMMUNITY'
@@ -4031,20 +4069,27 @@ const [
         style={{ flex: 1 }}
       >
 <FlatList
+        key={threadSessionKeyValue}
         ref={listRef}
-        onLayout={() => {
+        onLayout={(event) => {
+          viewportHeightRef.current = event.nativeEvent.layout.height;
+          if (pinLatestOnOpenRef.current) {
+            scheduleInitialAnchor();
+            return;
+          }
           if (followingLatest()) {
             requestAnimationFrame(followComposerToLatest);
           }
         }}
         style={{ flex: 1, opacity: listAnchored ? 1 : 0 }}
+        scrollEnabled={listAnchored}
+        viewabilityConfig={latestViewabilityConfig}
+        onViewableItemsChanged={onLatestViewabilityChanged}
         data={visibleMessages}
         keyboardShouldPersistTaps="always"
         keyboardDismissMode="none"
         removeClippedSubviews={false}
-        initialNumToRender={
-          FLATLIST_TUNING.connectThread.initialNumToRender
-        }
+        initialNumToRender={Math.max(24, FLATLIST_TUNING.connectThread.initialNumToRender)}
         maxToRenderPerBatch={
           FLATLIST_TUNING.connectThread.maxToRenderPerBatch
         }
@@ -4145,29 +4190,8 @@ const [
             return;
           }
 
-          if (
-            pinLatestOnOpenRef.current &&
-            initialLoadSettledRef.current &&
-            messagesLengthRef.current > 0
-          ) {
-            pendingLatestScrollRef.current = true;
-            listRef.current?.scrollToEnd({ animated: false });
-            pinLatestOnOpenRef.current = false;
-            nearBottomRef.current = true;
-            listAnchoredRef.current = true;
-            setListAnchored(true);
-            markVisibleRoomRead('open');
-            return;
-          }
-
-          if (
-            pinLatestOnOpenRef.current &&
-            initialLoadSettledRef.current &&
-            messagesLengthRef.current < 1
-          ) {
-            pinLatestOnOpenRef.current = false;
-            listAnchoredRef.current = true;
-            setListAnchored(true);
+          if (pinLatestOnOpenRef.current) {
+            scheduleInitialAnchor();
             return;
           }
 
@@ -4284,6 +4308,18 @@ const [
 
           const previousOffset = connectScrollOffsetRef.current;
           connectScrollOffsetRef.current = contentOffset.y;
+          viewportHeightRef.current = layoutMeasurement.height;
+          if (pinLatestOnOpenRef.current) {
+            if (initialLoadSettledRef.current && contentSize.height > 0 &&
+                latestVisibleMessageIdRef.current !== null &&
+                viewableMessageIdsRef.current.has(latestVisibleMessageIdRef.current) &&
+                contentSize.height - (Math.max(0, contentOffset.y) + layoutMeasurement.height) <= 2) {
+              finishInitialAnchor(true);
+            } else {
+              scheduleInitialAnchor();
+            }
+            return;
+          }
           if (userDraggingRef.current || userMomentumRef.current) {
             if (contentOffset.y < previousOffset - 2) {
               userScrolledUpRef.current = true;
@@ -4854,12 +4890,15 @@ const [
           }
           onPress={() => {
             followOwnSendRef.current = false;
+            userDraggingRef.current = false;
+            userMomentumRef.current = false;
+            userScrolledUpRef.current = false;
             pendingLatestScrollRef.current = true;
             setAwayFromLatest(false);
             setNewWhileAway(0);
             // Only a real onScroll to the bottom can confirm read visibility.
             pendingVisibleReadRef.current = 'returned-to-latest';
-            requestAnimationFrame(followComposerToLatest);
+            listRef.current?.scrollToEnd({ animated: false });
           }}
           style={{
             position: 'absolute',

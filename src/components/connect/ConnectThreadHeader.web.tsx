@@ -106,7 +106,7 @@ function createStyles(theme: ConnectThemeRoles) {
     sub: {
       marginTop: 1,
       ...connectTypography.headerSub,
-      color: theme.accent,
+      color: theme.textSecondary,
     },
     actions: {
       flexDirection: 'row',
@@ -173,7 +173,7 @@ export function ConnectThreadHeader({
       >
         <View style={styles.actions}>
           {onOpenLibrary ? <ConnectPressable accessibilityRole="button" accessibilityLabel="Search and shared media" onPress={onOpenLibrary} style={styles.headerButton}>
-            <MaterialCommunityIcons name="magnify" size={22} color={theme.accent} />
+            <MaterialCommunityIcons name="magnify" size={22} color={theme.textPrimary} />
           </ConnectPressable> : null}
           {appearanceSlot}
           {rightSlot}
@@ -200,7 +200,7 @@ export function ConnectThreadHeader({
         <MaterialCommunityIcons
           name="arrow-left"
           size={23}
-          color={theme.accent}
+          color={theme.textPrimary}
         />
       </ConnectPressable>
 
@@ -224,7 +224,7 @@ export function ConnectThreadHeader({
       </View>
 
       {onOpenLibrary ? <ConnectPressable accessibilityRole="button" accessibilityLabel="Search and shared media" onPress={onOpenLibrary} style={styles.headerButton}>
-            <MaterialCommunityIcons name="magnify" size={22} color={theme.accent} />
+            <MaterialCommunityIcons name="magnify" size={22} color={theme.textPrimary} />
           </ConnectPressable> : null}
       {showDirectCalls ? (
         <View style={styles.actions}>
@@ -248,13 +248,13 @@ export function ConnectThreadHeader({
             {callStarting === 'audio' ? (
               <ActivityIndicator
                 size="small"
-                color={theme.accent}
+                color={theme.textPrimary}
               />
             ) : (
               <MaterialCommunityIcons
                 name="phone"
                 size={23}
-                color={theme.accent}
+                color={theme.textPrimary}
               />
             )}
           </Pressable>
@@ -273,7 +273,7 @@ export function ConnectThreadHeader({
           <MaterialCommunityIcons
             name="link-variant"
             size={21}
-            color={theme.accent}
+            color={theme.textPrimary}
           />
         </View>
       )}
