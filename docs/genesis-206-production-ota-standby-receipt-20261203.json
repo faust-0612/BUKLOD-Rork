@@ -99,7 +99,8 @@
     "Owner reports Play release live. Existing Expo QA success applies only to prior SHA. Latest six mentoring commits reconciled without native/config changes; exact updated source QA and actual backend deployment/verification still required. No activation or publish.",
     "2026-12-03 recheck: owner requested immediate release, but exact-source QA success is not a backend/runtime/Play/policy pass. No new release trigger, no production write, no mandatory cutoff. Expo publishing access not available in current session; no separate active disposable Supabase project. Existing release pin preserved.",
     "Superseding 2026-12-03 update: production writes above succeeded; earlier no-write notes are historical. Bundled migrations are authoritative installation receipts; do not replay original candidate migrations. All Action Tracker RPCs are revoked from public/anon/authenticated/service_role in standby. Grant only reviewed authenticated RPCs after full suite and live access verification. No new OTA or mandatory cutoff.",
-    "2026-12-03 Academy: verified isolated source/database QA, nine exact schema candidates applied, first-stage UC engine activated with unverified research intake and service review settlement ACLs revoked. All five new edge functions listed ACTIVE v1, not equivalent to successful worker execution. Consolidated source includes server-gated Academy dashboard and imported free-only helper; final QA could not start due Expo quota. No mandatory cutoff or OTA publication. No new Supabase project or APK built."
+    "2026-12-03 Academy: verified isolated source/database QA, nine exact schema candidates applied, first-stage UC engine activated with unverified research intake and service review settlement ACLs revoked. All five new edge functions listed ACTIVE v1, not equivalent to successful worker execution. Consolidated source includes server-gated Academy dashboard and imported free-only helper; final QA could not start due Expo quota. No mandatory cutoff or OTA publication. No new Supabase project or APK built.",
+    "2026-12-03 readback: Academy enabled=true, 53 active credentials, 0 UC ledger rows; five Academy/mentoring/ABAKA Edge deployments ACTIVE v1; no matching active or inactive cron jobs; MAIN scoped minimum 2.0.6 remains disabled. Fixed one synthetic tracker fixture SQL delimiter and confirmed GitHub readback. No production changes this pass. Full behavior suite and production release remain held."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -139,7 +140,7 @@
         "jobs": 0,
         "coreQA": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a239d1-1f5a-7e21-b07f-fcbdc1f403eb#job-01a239d1-21b7-7f1a-beca-0cb7ed196d52",
         "fullQA": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a239d8-7551-7ec5-9f6b-d5f1922d926e#job-01a239d8-77b5-73a4-9502-a32bc174ba90",
-        "fullQAStatus": "error; detailed logs unavailable; keep RPCs revoked"
+        "fullQAStatus": "Identified definite fixture parse defect: AS $ instead of AS $$; corrected in cumulative branch 0667cd14006685f68da69b1fb3fb0e308fc38a8e. Regression not rerun; 0/27 tracker RPCs executable by authenticated verified in production."
       }
     ],
     "gateRemaining": [
@@ -204,12 +205,13 @@
     "clientReleased": false
   },
   "latestCumulativeSource": {
-    "sha": "5a2d8a6cf61d2e11620c11b6d31f83169ebf96d9",
+    "sha": "0667cd14006685f68da69b1fb3fb0e308fc38a8e",
     "branch": "integration/genesis-206-final-activation-20261203",
-    "qaState": "NOT_STARTED_QUOTA_EXHAUSTED",
+    "qaState": "FIXTURE_CORRECTED_FULL_QA_NOT_RERUN",
     "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
-    "reason": "Expo Free plan CI/CD and Simulator 60 minute limit reached; status says reset Jan 1 2027. GitHub workflow runs 47030368197 and 47030369815 failed. No new Android export or authenticated EAS readback.",
+    "reason": "Prior exact-source Expo CI quota exhausted; GitHub Actions failed before jobs. New commit changes only malformed SQL delimiter in isolated synthetic Action Tracker fixture; no app runtime files changed. Full behavior and final RC QA pending.",
     "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
-    "publish": false
+    "publish": false,
+    "previousQaSource": "5a2d8a6cf61d2e11620c11b6d31f83169ebf96d9"
   }
 }
