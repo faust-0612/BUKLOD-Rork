@@ -623,7 +623,6 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
         No Pastor or Admin approval is required.
       </Text>
 
-      {process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true' && <Pressable accessibilityRole="button" onPress={() => router.push('/academy' as any)} style={{marginTop:9,marginBottom:4,backgroundColor:'#E6F1E9',borderRadius:11,padding:12}}><Text style={{fontSize:13,fontWeight:'900',color:'#23533C'}}>BUKLOD Academy of Higher Learning</Text><Text style={{fontSize:11,color:'#617D6B'}}>Verified internal non-formal learning records</Text></Pressable>}
       {/* PATCH_185B_PROGRESS_ADMIN_BUTTON */}
       {canManageLearning && (
         <View style={{ marginTop: 12, marginBottom: 4 }}>
@@ -637,6 +636,7 @@ function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' })
       )}
         </>
       ) : null}
+      {(process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true'||process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true'||process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW==='true') && <Pressable accessibilityRole="button" onPress={() => router.push('/academy' as any)} style={{marginTop:9,marginBottom:4,backgroundColor:'#E6F1E9',borderRadius:11,padding:12}}><Text style={{fontSize:13,fontWeight:'900',color:'#23533C'}}>BUKLOD Academy of Higher Learning</Text><Text style={{fontSize:11,color:'#617D6B'}}>{process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true'?'Verified internal non-formal learning records':'Explore learning pathways and requirements'}</Text></Pressable>}
 
       
       {/* PATCH_185B_OFFICIAL_PROGRESS_REMOVED */}
