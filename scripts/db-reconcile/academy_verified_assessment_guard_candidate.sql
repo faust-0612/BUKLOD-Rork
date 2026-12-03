@@ -125,8 +125,8 @@ begin
  foreach k in array array['biblical_grounding','research_method','critical_reasoning','clarity','application'] loop
   if jsonb_typeof(p_rubric->k) is distinct from 'number' or coalesce(p_rubric->>k,'') !~ '^(100|[0-9]{1,2})$' then return null;end if;
   n:=(p_rubric->>k)::integer;
-  if n<case k when 'biblical_grounding' then 78 when 'research_method' then 65 when 'critical_reasoning' then 75 when 'clarity' then 60 else 0 end then return null;end if;
-  total:=total+n*case k when 'biblical_grounding' then 25 when 'research_method' then 20 when 'critical_reasoning' then 25 when 'clarity' then 20 else 10 end;
+  if n < (case k when 'biblical_grounding' then 78 when 'research_method' then 65 when 'critical_reasoning' then 75 when 'clarity' then 60 else 0 end) then return null;end if;
+  total:=total+n*(case k when 'biblical_grounding' then 25 when 'research_method' then 20 when 'critical_reasoning' then 25 when 'clarity' then 20 else 10 end);
  end loop;
  return (total+50)/100;
 end $fn$;
