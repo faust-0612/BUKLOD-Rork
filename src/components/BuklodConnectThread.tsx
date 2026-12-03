@@ -20,6 +20,7 @@ import {
 } from '@/lib/buklodSafeArea';
 import BuklodScopeCallLauncher from '@/components/BuklodScopeCallLauncher';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
+import { isLocationWallShare } from '@/lib/connectLocationRooms';
 import React, {
   useCallback,
   useEffect,
@@ -179,6 +180,7 @@ type Props = {
   focusMessageId?: string | null;
   initialTitle?: string;
   initialSubtitle?: string;
+  initialScopeType?: string;
   initialOtherUserId?: string;
   pendingTargetUserId?: string;
   onBackOverride?: () => void;
@@ -627,6 +629,7 @@ function BuklodConnectThreadInner({
   focusMessageId,
   initialTitle,
   initialSubtitle,
+  initialScopeType,
   initialOtherUserId,
   pendingTargetUserId,
   onBackOverride,
@@ -735,6 +738,8 @@ function BuklodConnectThreadInner({
 
   const [subtitle, setSubtitle] =
     useState(initialSubtitle || '');
+  const [roomScopeType, setRoomScopeType] = useState(initialScopeType || '');
+  const isLocationRoom = mode === 'scope' && roomScopeType === 'LOCAL';
 
   const [
     otherUserId,
@@ -1295,17 +1300,18 @@ const [
           item =>
             !hiddenMessageIds.has(
               item.id
-            )
+            ) && !(isLocationRoom && isLocationWallShare(item.body))
         ),
       [
         hiddenMessageIds,
         messages,
+        isLocationRoom,
       ]
     );
 
-  const hiddenMessageCount =
-    messages.length -
-    visibleMessages.length;
+  const hiddenMessageCount = messages.filter(item =>
+    hiddenMessageIds.has(item.id) && !(isLocationRoom && isLocationWallShare(item.body))
+  ).length;
 
   const messageById =
     useMemo(() => {
@@ -1451,6 +1457,7 @@ const [
 
   if (threadSession !== threadSessionKeyValue) {
     setThreadSession(threadSessionKeyValue);
+    setRoomScopeType(initialScopeType || '');
     setOfflineHydrated(false);
     setLibraryOpen(false);
     setLibraryFocusId(null);
@@ -1943,7 +1950,7 @@ const [
       if (!listRef.current || viewportHeightRef.current <= 0 ||
           contentHeightRef.current <= 0 || visibleMessageCountRef.current === 0) {
         if (visibleMessageCountRef.current === 0 && messagesRef.current.length > 0 &&
-            messagesRef.current.every(row => hiddenMessageIds.has(row.id))) finishInitialAnchor(false);
+            messagesRef.current.every(row => hiddenMessageIds.has(row.id) || (isLocationRoom && isLocationWallShare(row.body)))) finishInitialAnchor(false);
         return;
       }
       const remaining = contentHeightRef.current - viewportHeightRef.current -
@@ -2158,6 +2165,7 @@ const [
               'Community Connect'
           );
 
+          setRoomScopeType(String(d?.scope_type ?? ''));
           setSubtitle(
             d?.scope_type ===
             'LOCAL'
