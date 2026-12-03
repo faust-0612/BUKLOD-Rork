@@ -3,23 +3,25 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read=p=>readFileSync(p,'utf8');
 
-test('Profile and new lightweight Home use one first-view NativeAd opportunity instead of a later duplicate',()=>{
+test('Profile and Home retain one first-view opportunity per layout and distinct mid-content inventory',()=>{
   const profile=read('src/app/(tabs)/me.tsx');
   const home=read('src/app/(tabs)/hub.tsx');
   assert.match(profile,/<BuklodFirstViewAd placement="profile" placementId="profile_first_view"/);
-  assert.doesNotMatch(profile,/BuklodNativeSponsoredCard/);
+  assert.equal((profile.match(/placementId="profile_first_view"/g)||[]).length,1);
+  assert.equal((profile.match(/slotId="profile_mid_native"/g)||[]).length,1);
   assert.match(home,/<BuklodFirstViewAd placement="home" placementId="new_home_first_view"/);
-  assert.doesNotMatch(home,/BuklodNativeSponsoredCard/);
+  assert.equal((home.match(/placementId="new_home_first_view"/g)||[]).length,2);
+  assert.equal((home.match(/slotId="hub_mid_native"/g)||[]).length,2);
   assert.match(home,/focused && foreground/);
 });
 
-test('Connect advertising remains in inbox header, outside active message threads and search',()=>{
+test('Connect advertising remains in inbox rows, outside active message threads and search',()=>{
   const inbox=read('src/app/(tabs)/messages.tsx');
   assert.match(inbox,/placement="messages"/);
-  assert.match(inbox,/connect_personal_first_view/);
-  assert.match(inbox,/connect_community_first_view/);
+  assert.match(inbox,/buildConnectInboxAdRows/);
+  assert.match(inbox,/maxHeight=\{50\}/);
   assert.doesNotMatch(inbox,/BuklodNativeSponsoredCard/);
-  assert.match(inbox,/!isSearching \? \(\s*<BuklodFirstViewAd/);
+  assert.match(inbox,/enabled: !isSearching && !query.trim\(\) && tab !== 'requests'/);
   assert.doesNotMatch(read('src/app/connect/personal/[threadId].tsx'),/BuklodCommunityInlineAd/);
 });
 

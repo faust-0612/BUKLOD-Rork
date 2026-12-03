@@ -1,0 +1,19 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare activation of the four registered mentoring jobs after worker cutovers and provider verification.",
+  "baseRef": "be5a68710276748e1a7cd67859b4a559092e53c9",
+  "productionBaselineEvidence": "Read-only MAIN checks confirmed four inactive registrations with expected commands and schedules, current database, and job-owner execute permissions. The isolated fixtures reproduced all four installed worker fingerprints including the progressive integrity dispatcher.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-mentoring-scheduler-activation-20261203.json",
+    "scripts/db-reconcile/mentoring_enable_registered_schedulers_candidate.sql",
+    "scripts/db-reconcile/test-genesis-full-fixture-local.sh",
+    "tests/fixtures/mentoring_scheduler_registration_pg.sql"
+  ],
+  "acceptanceChecks": [
+    "Reject disabled worker cutovers and changed registrations without enabling any job.",
+    "Require the reviewed worker definitions and service-only execution grants.",
+    "Enable only the four existing jobs in a single transaction without dispatching workers from the activation script."
+  ],
+  "regressionTests": ["scripts/db-reconcile/test-genesis-full-fixture-local.sh", "tests/fixtures/mentoring_scheduler_registration_pg.sql"],
+  "lockedFeatureChanges": []
+}

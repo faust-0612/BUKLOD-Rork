@@ -147,6 +147,11 @@ export default function BuklodNavSafeShell({
 
   const { width } = useWindowDimensions();
   const pathname = normalizeBuklodPathname(usePathname());
+
+  if (pathname === '/games/empire-arena') {
+    return <View style={styles.routedContent}>{children}</View>;
+  }
+
   // Scope desktop chrome is separate from the centered public feed layout.
   const useDesktopScopedShell = shouldUseBuklodDesktopScopedShell(
     pathname,

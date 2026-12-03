@@ -69,6 +69,8 @@ import {
 
 type Props = {
   uri: string;
+  /** Author-selected original video audio level, separate from music. */
+  audioVolume?: number;
   /** Stable post identity across rotations of short-lived signed URLs. */
   playbackKey?: string;
   height?: number;
@@ -77,6 +79,8 @@ type Props = {
   fullscreen?: boolean;
   edgeToEdge?: boolean;
   active?: boolean;
+  /** Preserve an already mounted Expo decoder while a scroll temporarily pauses playback. */
+  retainPaused?: boolean;
   /** Only the next near-viewport clip is prebuffered without autoplay. */
   preload?: boolean;
   /** Native Wall-to-fullscreen player transfer; never used by IMA ad playback. */
@@ -179,11 +183,20 @@ export function CommunityVideo(props: Props) {
     isBuklodImaNativeAvailable() &&
     shouldUseBuklodImaForVideo(props.expectedDurationSeconds);
   const active = props.active !== false;
+  const lastActiveUriRef = useRef<string|null>(null);
+  useEffect(()=>{
+    if(active && !props.suspendedForFullscreen)lastActiveUriRef.current=props.uri;
+    else if(!props.retainPaused || props.suspendedForFullscreen || lastActiveUriRef.current!==props.uri)
+      lastActiveUriRef.current=null;
+  },[active,props.uri,props.retainPaused,props.suspendedForFullscreen]);
+  // The native IMA lifecycle remains untouched: never warm-load or bypass ads.
+  const retainPaused = !active && !imaEligible && props.retainPaused===true &&
+    lastActiveUriRef.current===props.uri && !props.suspendedForFullscreen;
   // Active playback is NEVER budget-gated. Only passive Android preloads
   // and paused 1.4s warm decoders compete for one shared offscreen slot.
   const passiveSlotRef = useRef<object>({});
   const passiveRequested =
-    Platform.OS === 'android' && !active && !imaEligible &&
+    Platform.OS === 'android' && !active && !imaEligible && !retainPaused &&
     (recentlyActive || (props.preload === true && !degraded));
   const passivePriority = recentlyActive ? 'warm' : 'preload';
   const passiveSnapshot = useCallback(
@@ -211,7 +224,7 @@ export function CommunityVideo(props: Props) {
     preload: !imaEligible && !degraded && props.preload === true &&
       (active || Platform.OS !== 'android' || passiveAllowed),
     keepWarm: !imaEligible && recentlyActive &&
-      (active || Platform.OS !== 'android' || passiveAllowed),
+      (active || Platform.OS !== 'android' || passiveAllowed) || retainPaused,
   });
 
   const requestPlay = () => {
@@ -242,6 +255,7 @@ export function CommunityVideo(props: Props) {
   return (
     <ExpoCommunityVideo
       {...props}
+      retainPaused={retainPaused}
       degradedNetwork={degraded}
       posterSource={poster}
     />
@@ -283,6 +297,7 @@ function VideoTapSurface({
 
 function InactiveCommunityVideo({
   height = 380,
+  autoPlay = false,
   poster,
   expectedDurationSeconds,
   fullscreen = false,
@@ -295,6 +310,8 @@ function InactiveCommunityVideo({
 }: Props & { poster?: any }) {
   const knownDuration =
     Number(expectedDurationSeconds ?? 0) || 0;
+  // Fullscreen swipe targets and tappable feed posters aren't manual-play cards.
+  const showManualPlay = !autoPlay && !fullscreen && !onOpenFullscreen;
 
   return (
     <View
@@ -318,13 +335,15 @@ function InactiveCommunityVideo({
             <View style={styles.posterScrim} />
           </>
         ) : null}
-        <MaterialCommunityIcons
-          name={poster ? 'play' : 'play-circle-outline'}
-          size={poster ? 32 : 58}
-          color="#FFFFFF"
-          style={poster ? styles.posterPlayBadge : undefined}
-        />
-        {!poster ? (
+        {showManualPlay ? (
+          <MaterialCommunityIcons
+            name={poster ? 'play' : 'play-circle-outline'}
+            size={poster ? 32 : 58}
+            color="#FFFFFF"
+            style={poster ? styles.posterPlayBadge : undefined}
+          />
+        ) : null}
+        {!poster && showManualPlay ? (
           <>
             <Text style={styles.inactiveLabel}>
               Video · I-tap para i-play
@@ -568,11 +587,11 @@ function useSessionSound() {
 function configureCommunityPlayer(instance: VideoPlayer, fullscreen: boolean) {
   instance.loop = !fullscreen;
   instance.muted = fullscreen ? false : !sessionSoundOn;
-  instance.timeUpdateEventInterval = 0.25;
+  instance.timeUpdateEventInterval = fullscreen ? 0.25 : 1;
   if (Platform.OS === 'android') {
     instance.bufferOptions = {
-      minBufferForPlayback: 1.25,
-      preferredForwardBufferDuration: 18,
+      minBufferForPlayback: 0.75,
+      preferredForwardBufferDuration: 12,
       prioritizeTimeOverSizeThreshold: true,
     };
   }
@@ -614,11 +633,14 @@ function ExpoCommunityVideoPlayback({
   uri,
   playbackKey,
   height = 380,
+  audioVolume = 1,
   autoPlay = false,
   expectedDurationSeconds,
   fullscreen = false,
   edgeToEdge = false,
   active = true,
+  retainPaused = false,
+  preload = false,
   controlsBottomInset = 0,
   onOpenFullscreen,
   onFullscreenSwipe,
@@ -717,6 +739,24 @@ function ExpoCommunityVideoPlayback({
     };
   }, [uri]);
 
+  // The one admitted near-viewport decoder may capture an old video's
+  // first frame before the next swipe. Never launch a second native player.
+  useEffect(() => {
+    if (Platform.OS === 'web' || active || !preload || posterSource || posterUri ||
+        playerStatus !== 'readyToPlay') return;
+    const timer = setTimeout(() => {
+      if (!beginCommunityVideoPosterGeneration(uri)) return;
+      void Promise.resolve()
+        .then(() => player.generateThumbnailsAsync(0.1, { maxWidth: 480, maxHeight: 480 }))
+        .then(thumbnails => {
+          if (thumbnails?.[0]) publishCommunityVideoPoster(uri, thumbnails[0]);
+        })
+        .catch(() => undefined)
+        .finally(() => releaseCommunityVideoPosterGeneration(uri));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [active, preload, uri, posterUri, posterSource, player, playerStatus]);
+
   // Do not show a buffering alert for every ordinary, sub-second startup.
   useEffect(() => {
     if (!active || (playerStatus !== 'loading' && !autoRecovering)) {
@@ -744,8 +784,8 @@ function ExpoCommunityVideoPlayback({
           prioritizeTimeOverSizeThreshold: true,
         }
       : {
-          minBufferForPlayback: 1.25,
-          preferredForwardBufferDuration: 18,
+          minBufferForPlayback: 0.75,
+          preferredForwardBufferDuration: 12,
           prioritizeTimeOverSizeThreshold: true,
         };
   }, [player, degradedNetwork]);
@@ -755,11 +795,12 @@ function ExpoCommunityVideoPlayback({
     try {
       player.loop = !fullscreen;
       player.muted = muted;
+      player.volume = Math.max(0,Math.min(1,Number(audioVolume)));
       player.audioMixingMode = 'mixWithOthers';
     } catch {
       // Player can already be released while the feed row recycles.
     }
-  }, [fullscreen, player, soundOn]);
+  }, [fullscreen, player, soundOn, audioVolume]);
 
   useEffect(() => {
     const subscription = player.addListener(
@@ -953,6 +994,7 @@ function ExpoCommunityVideoPlayback({
     const timeSub = player.addListener(
       'timeUpdate',
       (event: { currentTime?: number }) => {
+        if(!activeRef.current)return;
         const next = Number(event?.currentTime ?? 0);
         playbackTimeByUri.set(playbackIdentity, next);
         // Keep the in-memory resume map bounded even across signed-URL churn.
@@ -988,12 +1030,21 @@ function ExpoCommunityVideoPlayback({
 
   useEffect(() => {
     if (!active) {
-      userPausedRef.current = false;
+      if(!retainPaused)userPausedRef.current = false;
       if (posterTimerRef.current) {
         clearTimeout(posterTimerRef.current);
         posterTimerRef.current = null;
       }
       try {
+        // Store the precise native position even with the slower inline clock.
+        const pausedAt=Number(player.currentTime||0);
+        if(pausedAt>0){
+          playbackTimeByUri.set(playbackIdentity,pausedAt);
+          if(playbackTimeByUri.size>120){
+            const oldest=playbackTimeByUri.keys().next().value;
+            if(oldest)playbackTimeByUri.delete(oldest);
+          }
+        }
         player.pause();
       } catch {
         // Released player.
@@ -1008,7 +1059,7 @@ function ExpoCommunityVideoPlayback({
         // Autoplay can fail before the source is ready.
       }
     }
-  }, [active, autoPlay, player]);
+  }, [active, autoPlay, player, retainPaused, playbackIdentity]);
 
   useEffect(() => {
     return () => {
@@ -1122,8 +1173,10 @@ function ExpoCommunityVideoPlayback({
       ? Math.min(1, Math.max(0, currentTime / knownDuration))
       : 0;
   // Do not confuse automatic initialization with a manual Play state.
-  const centerVisible = playerStatus !== 'error' &&
-    (showCenter || (!playing && (!autoPlay || userPausedRef.current)));
+  // Never display a center play badge over a clip that is still preparing.
+  const centerVisible = firstFrameRendered && playerStatus !== 'error' &&
+    (showCenter || (!playing && (userPausedRef.current ||
+      (!autoPlay && active && !fullscreen && !onOpenFullscreen))));
   const chromeVisible = !fullscreen || !playing || showCenter;
   const frameHeight = !fullscreen && preserveAspectRatio && !fitFrame && videoAspectRatio && measuredWidth > 0
     ? communityVideoFrameHeight(measuredWidth, videoAspectRatio, height)
@@ -1162,6 +1215,12 @@ function ExpoCommunityVideoPlayback({
         }}
         allowsPictureInPicture={false}
       />
+
+      {/* Keep the Android video surface covered until its actual first decoded frame.
+          The poster sits above this fallback; neither exposes a black texture flash. */}
+      {!firstFrameRendered ? (
+        <View pointerEvents="none" style={styles.firstFrameFallback} />
+      ) : null}
 
       {(posterSource || posterUri) && !firstFrameRendered ? (
         <ExpoImage
@@ -1399,10 +1458,14 @@ const styles =
       fontSize: 11,
     },
 
+    firstFrameFallback: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: '#172822',
+    },
     inactiveVideo: {
       width: '100%',
       height: '100%',
-      backgroundColor: '#151515',
+      backgroundColor: '#172822',
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 28,

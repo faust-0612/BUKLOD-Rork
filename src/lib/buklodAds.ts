@@ -59,8 +59,14 @@ export async function getBuklodAdsDiagnostics() {
 let interstitial: InterstitialAd | null = null;
 let interstitialLoaded = false;
 let listenerCleanup: (() => void)[] = [];
+let loadTimer: ReturnType<typeof setTimeout> | null = null;
+let nextLoadAt = 0;
+const INTERSTITIAL_LOAD_TIMEOUT_MS = 20_000;
+const INTERSTITIAL_FAILURE_BACKOFF_MS = 60_000;
 
 function cleanupInterstitialListeners() {
+  if (loadTimer) clearTimeout(loadTimer);
+  loadTimer = null;
   listenerCleanup.forEach(fn => {
     try {
       fn();
@@ -78,9 +84,10 @@ async function prepareInterstitial(
   if (!ready) return;
 
   const unitId = getBuklodInterstitialUnitId();
-  if (!unitId || interstitial) return;
+  if (!unitId || interstitial || Date.now() < nextLoadAt || !canWarmBuklodFullScreenAd(placementId)) return;
 
-  interstitial = InterstitialAd.createForAdRequest(unitId);
+  const ad = InterstitialAd.createForAdRequest(unitId);
+  interstitial = ad;
   const route = getBuklodGlobalAdSafetySnapshot().pathname;
   recordBuklodAdEvent(
     'interstitial',
@@ -91,6 +98,9 @@ async function prepareInterstitial(
 
   listenerCleanup.push(
     interstitial.addAdEventListener(AdEventType.LOADED, () => {
+      if (interstitial !== ad) return;
+      if (loadTimer) clearTimeout(loadTimer);
+      loadTimer = null;
       interstitialLoaded = true;
       recordBuklodAdEvent(
         'interstitial',
@@ -115,6 +125,8 @@ async function prepareInterstitial(
   );
   listenerCleanup.push(
     interstitial.addAdEventListener(AdEventType.ERROR, error => {
+      if (interstitial !== ad) return;
+      nextLoadAt = Date.now() + INTERSTITIAL_FAILURE_BACKOFF_MS;
       recordBuklodAdEvent(
         'interstitial',
         'ad_failed',
@@ -140,7 +152,14 @@ async function prepareInterstitial(
       );
     }),
   );
-  interstitial.load();
+  loadTimer = setTimeout(() => {
+    if (interstitial !== ad || interstitialLoaded) return;
+    nextLoadAt = Date.now() + INTERSTITIAL_FAILURE_BACKOFF_MS;
+    recordBuklodAdEvent('interstitial', 'ad_failed', new Error('INTERSTITIAL_AD_LOAD_TIMEOUT'), { route, adFormat: 'interstitial' });
+    cleanupInterstitialListeners();
+    interstitial = null;
+  }, INTERSTITIAL_LOAD_TIMEOUT_MS);
+  ad.load();
 }
 
 export function warmBuklodInterstitial(
@@ -154,6 +173,7 @@ export function warmBuklodInterstitial(
         route: getBuklodGlobalAdSafetySnapshot().pathname,
         adFormat: 'interstitial',
       });
+      nextLoadAt = Date.now() + INTERSTITIAL_FAILURE_BACKOFF_MS;
       interstitialLoaded = false;
       cleanupInterstitialListeners();
       interstitial = null;
@@ -177,12 +197,22 @@ export async function maybeShowBuklodInterstitial(
   const reserved = await reserveBuklodFullScreenAd(reason, placementId);
   if (!reserved) {
     if (canWarmBuklodFullScreenAd(placementId)) {
-      void prepareInterstitial(placementId);
+      warmBuklodInterstitial(placementId);
     }
     return false;
   }
 
-  await prepareInterstitial(placementId);
+  try {
+    await prepareInterstitial(placementId);
+  } catch (error) {
+    nextLoadAt = Date.now() + INTERSTITIAL_FAILURE_BACKOFF_MS;
+    interstitialLoaded = false;
+    cleanupInterstitialListeners();
+    interstitial = null;
+    await finishBuklodFullScreenAd(false);
+    recordBuklodAdEvent('interstitial', 'ad_failed', error, { route: getBuklodGlobalAdSafetySnapshot().pathname, adFormat: 'interstitial' });
+    return false;
+  }
 
   if (!interstitial || !interstitialLoaded ||
       !canWarmBuklodFullScreenAd(placementId)) {
@@ -193,6 +223,8 @@ export async function maybeShowBuklodInterstitial(
   }
 
   try {
+    // Mark the creative consumed before calling the native bridge.
+    interstitialLoaded = false;
     await interstitial.show();
     await finishBuklodFullScreenAd(true);
     return true;
@@ -204,6 +236,7 @@ export async function maybeShowBuklodInterstitial(
       error,
       { route: getBuklodGlobalAdSafetySnapshot().pathname, adFormat: 'interstitial' },
     );
+    nextLoadAt = Date.now() + INTERSTITIAL_FAILURE_BACKOFF_MS;
     // A consumed/stale SDK instance cannot be reused for another successful
     // action. Clear it, otherwise the app can stay permanently ad-empty.
     interstitialLoaded = false;

@@ -1,6 +1,8 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
+import {isBuklodPttVoiceActive,subscribeBuklodPttVoiceActivity} from '@/lib/buklodAudioFocus';
 
 import {
   getBuklodPttRuntimeState,
@@ -21,6 +23,9 @@ export default function BuklodPttEntryButton() {
     [],
   );
 
+  const [voiceActive,setVoiceActive]=useState(isBuklodPttVoiceActive);
+  useEffect(()=>subscribeBuklodPttVoiceActivity(setVoiceActive),[]);
+  const genesis=isGenesisPreviewBuild();
   return (
     <Pressable
       accessibilityRole="button"
@@ -28,6 +33,7 @@ export default function BuklodPttEntryButton() {
       onPress={() => router.push('/personal-home/ptt' as any)}
       style={({ pressed }) => [
         styles.card,
+        genesis && styles.genesisCard,
         pressed && styles.pressed,
       ]}
     >
@@ -39,7 +45,7 @@ export default function BuklodPttEntryButton() {
         <Text style={styles.eyebrow}>LIVE COMMUNICATION</Text>
         <Text style={styles.title}>BUKLOD PTT</Text>
         <Text style={styles.subtitle}>
-          Push-to-Talk · CH01–CH10 · Organization / Cluster
+          {genesis ? (voiceActive ? 'Voice activity · Push-to-Talk' : live ? 'Monitoring · Mic muted when idle' : 'Offline · Tap to open channels') : 'Push-to-Talk · CH01–CH10 · Organization / Cluster'}
         </Text>
       </View>
       <View style={[styles.liveDot, !live && styles.liveDotOff]} />
@@ -61,6 +67,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#173D4E',
   },
+  genesisCard:{borderRadius:16,backgroundColor:'rgba(12,27,55,.80)',borderColor:'rgba(243,211,153,.35)'},
   pressed: { opacity: 0.86, transform: [{ scale: 0.995 }] },
   icon: { width: 58, height: 58, borderRadius: 14 },
   copy: { flex: 1, paddingHorizontal: 11 },

@@ -87,10 +87,14 @@ export default function BuklodNavSafeShell({
   const publicMinimal =
     !isBuklodScopedWorkspacePath(pathname);
   const immersiveConversation = isHiblaConversationPath(pathname);
+  // Genesis retains the regular bottom navigation except inside immersive routes.
   const navOccupied = immersiveConversation ? 0 : rawNavOccupied;
   const insets = useSafeAreaInsets();
   const immersiveIgpat =
     isImmersiveIgpatPath(pathname);
+  // The Arena owns its landscape HUD, safe areas, exit and controls. Global
+  // navigation, ads and the floating map return must never cover gameplay.
+  const immersiveArena = normalizeBuklodPathname(pathname) === '/games/empire-arena';
   const normalizedPath = normalizeBuklodPathname(pathname);
   const reserveMyBuklodSystemInsets =
     isMyBuklodDoorPath(pathname) ||
@@ -150,13 +154,13 @@ export default function BuklodNavSafeShell({
   }, []);
 
   const contentTopInset =
-    immersiveIgpat
+    immersiveIgpat || immersiveArena
       ? 0
       : reserveMyBuklodSystemInsets
         ? Math.max(insets.top, 0)
         : 0;
   const contentBottomInset =
-    immersiveIgpat || immersiveConversation
+    immersiveIgpat || immersiveArena || immersiveConversation
       ? 0
       : keyboardVisible
         ? 0
@@ -180,10 +184,10 @@ export default function BuklodNavSafeShell({
         <View style={styles.routedContent}>
           {children}
         </View>
-        {!immersiveIgpat ? <BuklodFocusAppAdStrip /> : null}
+        {!immersiveIgpat && !immersiveArena ? <BuklodFocusAppAdStrip /> : null}
       </View>
 
-      {!immersiveIgpat && !immersiveConversation && rawNavOccupied > 0 ? (
+      {!immersiveIgpat && !immersiveConversation && rawNavOccupied > 0 && !immersiveArena ? (
         <View
           pointerEvents="box-none"
           style={styles.navOverlay}

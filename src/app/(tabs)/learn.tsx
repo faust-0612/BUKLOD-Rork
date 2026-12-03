@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -15,10 +16,15 @@ import {
 } from '@/components/UI';
 import { ReadableFaithCard as Card, ReadableFaithSectionTitle as SectionTitle } from '@/components/education/ReadableFaithSurface';
 import { useAuth } from '@/providers/AuthProvider';
+import { useNetwork } from '@/providers/NetworkProvider';
+import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { isSameSignedInAccount, warmFormationTrackLessonsOffline, warmFormationLinkedLessonsOffline } from '@/lib/buklodFaithOfflineWarmup';
 import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import { colors } from '@/lib/theme';
 import { useFormationJourney } from '@/hooks/useFormationJourney';
 import FormationJourneySection from '@/components/formation/FormationJourneySection';
+import BuklodOpenDiscipleshipStatement from '@/components/formation/BuklodOpenDiscipleshipStatement';
+import BuklodOrganizationDiscipleship from '@/components/formation/BuklodOrganizationDiscipleship';
 import FormationAdvancedStageCatalog from '@/components/formation/FormationAdvancedStageCatalog';
 import BuklodScopeLessonLicensesCard from '@/components/BuklodScopeLessonLicensesCard';
 import BuklodClusterMembershipGate from '@/components/BuklodClusterMembershipGate';
@@ -112,8 +118,14 @@ export function BuklodLearningContent({
 }: {
   variant?: 'screen' | 'embedded';
 }) {
+  const { user } = useAuth();
+  return <AccountLearningContent key={user?.id ?? 'signed-out'} variant={variant} />;
+}
+
+function AccountLearningContent({ variant }: { variant: 'screen' | 'embedded' }) {
   const embedded = variant === 'embedded';
   const { user , hasRole} = useAuth();
+  const { online } = useNetwork();
   const { activeScope } = useBuklodScope();
 
   /* PATCH_185B_PROGRESS_ADMIN */
@@ -130,6 +142,8 @@ export function BuklodLearningContent({
     useState(false);
 
   const formationJourney = useFormationJourney(user?.id);
+  const catalogRequest = useRef(0);
+  const advancedRequest = useRef(0);
 
   /*
    * PATCH 153D-1C2
@@ -336,9 +350,17 @@ export function BuklodLearningContent({
 
 
   const load = useCallback(async () => {
+    const request = ++catalogRequest.current;
     if (!user) return;
 
     setLoading(true);
+    const saved = await getOfflineCache<{ stages: StageProgress[]; tracks: any[]; enrollments: any[] }>('formation-learning-catalog-v1', { userId: user.id, allowStale: true });
+    if (request !== catalogRequest.current) return;
+    if (saved && Date.now() - saved.storedAt <= 14 * 86400000) {
+      setStages(saved.data.stages); setTracks(saved.data.tracks); setEnrollments(saved.data.enrollments);
+      setLoading(false);
+    }
+    if (!online) { setLoading(false); return; }
 
     const [
       { data: stageData, error: stageError },
@@ -364,6 +386,7 @@ export function BuklodLearningContent({
         .eq('user_id', user.id),
     ]);
 
+    if (request !== catalogRequest.current) return;
     setLoading(false);
 
     if (stageError) {
@@ -387,18 +410,29 @@ export function BuklodLearningContent({
       );
     }
 
-    setStages((stageData ?? []) as StageProgress[]);
-    setTracks(trackData ?? []);
-    setEnrollments(enrollmentData ?? []);
-  }, [user?.id]);
+    if (stageError || trackError || enrollmentError || !await isSameSignedInAccount(user.id) || request !== catalogRequest.current) return;
+    const snapshot = { stages: (stageData ?? []) as StageProgress[], tracks: trackData ?? [], enrollments: enrollmentData ?? [] };
+    setStages(snapshot.stages);
+    setTracks(snapshot.tracks);
+    setEnrollments(snapshot.enrollments);
+    void setOfflineCache('formation-learning-catalog-v1', snapshot, { userId: user.id, ttlMs: 14 * 86400000 }).catch(() => undefined);
+  }, [user?.id, online]);
 
   const loadAdvancedCatalogs = useCallback(async () => {
+    const request = ++advancedRequest.current;
     if (!user?.id) {
       setAdvancedCatalogs({});
       return;
     }
 
     setAdvancedCatalogLoading(true);
+    const saved = await getOfflineCache<Partial<Record<106 | 107, FormationStageCatalog | null>>>('formation-advanced-catalog-v1', { userId: user.id, allowStale: true });
+    if (request !== advancedRequest.current) return;
+    if (saved && Date.now() - saved.storedAt <= 14 * 86400000) {
+      setAdvancedCatalogs(saved.data);
+      setAdvancedCatalogLoading(false);
+    }
+    if (!online) { setAdvancedCatalogLoading(false); return; }
 
     try {
       const [catalog106, catalog107] = await Promise.all([
@@ -406,24 +440,31 @@ export function BuklodLearningContent({
         loadFormationStageCatalog(107),
       ]);
 
-      setAdvancedCatalogs({
-        106: catalog106,
-        107: catalog107,
-      });
+      if (!await isSameSignedInAccount(user.id) || request !== advancedRequest.current) return;
+      const snapshot = { 106: catalog106, 107: catalog107 };
+      setAdvancedCatalogs(snapshot);
+      void setOfflineCache('formation-advanced-catalog-v1', snapshot, { userId: user.id, ttlMs: 14 * 86400000 }).catch(() => undefined);
+      const candidates = [catalog106, catalog107].flatMap(catalog => catalog?.access_allowed && !catalog.is_locked
+        ? [...catalog.role_tracks.flatMap(track => track.lessons), ...catalog.mission_lessons].filter(lesson => lesson.member_visible) : []);
+      // The warmers perform independent fresh per-lesson authorization.
+      void warmFormationTrackLessonsOffline(user.id, candidates.filter(lesson => !lesson.learning_lesson_id).map(lesson => lesson.track_lesson_id))
+        .then(() => warmFormationLinkedLessonsOffline(user.id, candidates)).catch(() => undefined);
     } catch (error: any) {
       console.warn('Formation advanced catalog:', error?.message ?? error);
-      setAdvancedCatalogs({});
+      // Preserve the last successful account-bound snapshot on transport failure.
     } finally {
-      setAdvancedCatalogLoading(false);
+      if (request === advancedRequest.current) setAdvancedCatalogLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, online]);
 
   useEffect(() => {
     load();
+    return () => { catalogRequest.current += 1; };
   }, [load]);
 
   useEffect(() => {
     void loadAdvancedCatalogs();
+    return () => { advancedRequest.current += 1; };
   }, [loadAdvancedCatalogs]);
 
 
@@ -595,6 +636,7 @@ export function BuklodLearningContent({
       )}
         </>
       ) : null}
+      {(process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true'||process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true'||process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW==='true') && <Pressable accessibilityRole="button" onPress={() => router.push('/academy' as any)} style={{marginTop:9,marginBottom:4,backgroundColor:'#E6F1E9',borderRadius:11,padding:12}}><Text style={{fontSize:13,fontWeight:'900',color:'#23533C'}}>BUKLOD Academy of Higher Learning</Text><Text style={{fontSize:11,color:'#617D6B'}}>{process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true'?'Verified internal non-formal learning records':'Explore learning pathways and requirements'}</Text></Pressable>}
 
       
       {/* PATCH_185B_OFFICIAL_PROGRESS_REMOVED */}
@@ -762,6 +804,13 @@ export function BuklodLearningContent({
       )}
 
 
+      <BuklodOpenDiscipleshipStatement />
+      <Card>
+        <Text style={shared.h2}>Discipleship pathways</Text>
+        <Text style={shared.body}>BUKLOD Official Curriculum: the structured formation journey below.</Text>
+        <Text style={shared.body}>Only official Organizations registered as Church and identity-verified may manage their own curriculum and shared ministry resources. Independent curriculum management is not available to ordinary Clusters.</Text>
+        {activeScope?.scope_type === 'ORGANIZATION' && <BuklodOrganizationDiscipleship key={activeScope.scope_id + ':' + (user?.id ?? '')} scopeId={activeScope.scope_id} />}
+      </Card>
       <SectionTitle>
         FORMATION JOURNEY
       </SectionTitle>
@@ -1080,7 +1129,7 @@ export function BuklodLearningContent({
                   ) && (
                   <>
                     <View style={styles.divider} />
-
+                    <GenesisEditorialArtwork variant="reading" size={54} />
                     <Text
                       style={styles.notAvailable}
                     >

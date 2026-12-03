@@ -1,0 +1,21 @@
+-- Synthetic schema contract. No production data, no remote access.
+create role anon; create role authenticated; create role service_role;
+create schema private; create schema auth;
+grant usage on schema auth,public to authenticated;
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+create table public.profiles(id uuid primary key,full_name text,is_active boolean not null default true,user_deactivated_at timestamptz);
+create table public.buklod_points_ledger(id uuid primary key default gen_random_uuid(),user_id uuid not null references public.profiles(id),direction text not null,points integer not null check(points>0),activity_type text not null,source_key text not null,source_id uuid,description text,awarded_by uuid,created_at timestamptz not null default now(),claim_state text default 'pending',unique(user_id,source_key));
+create table public.buklod_point_rules(activity_type text primary key,base_points integer,max_points_per_event integer,is_active boolean);
+insert into public.buklod_point_rules values('abc_growth_lesson',8,8,true);
+create table public.buklod_abc_growth_progress(user_id uuid not null references public.profiles(id),lesson_id text not null,completed_at timestamptz not null default now(),point_ledger_id uuid references public.buklod_points_ledger(id),source_key text not null,primary key(user_id,lesson_id),unique(user_id,source_key),constraint buklod_abc_growth_progress_lesson_check check(lesson_id in ('prelim-01','prelim-02') or lesson_id ~ '^lesson-(0[1-9]|1[0-9]|2[0-6])$'));
+create function public.buklod_is_system_admin() returns boolean language sql stable as $$select coalesce(auth.uid()='00000000-0000-0000-0000-000000000002'::uuid,false)$$;
+create function private.buklod_is_platform_official_v1(u uuid) returns boolean language sql stable as $$select u in ('00000000-0000-0000-0000-000000000002'::uuid,'00000000-0000-0000-0000-000000000003'::uuid)$$;
+create function public.complete_my_abc_growth_lesson_v1(p_lesson_id text) returns jsonb language sql as $$select jsonb_build_object('completed',false,'fixture_only',true)$$;
+create function public.get_my_abc_growth_progress_v1() returns table(lesson_id text,completed_at timestamptz,points integer,claim_state text,point_ledger_id uuid) language sql stable as $$select p.lesson_id,p.completed_at,coalesce(l.points,5),coalesce(l.claim_state,'legacy'),p.point_ledger_id from public.buklod_abc_growth_progress p left join public.buklod_points_ledger l on l.id=p.point_ledger_id where p.user_id=auth.uid()$$;
+create table public.bible_verses(translation_code text,book_no smallint,chapter_no smallint,verse_no integer,verse_text text);
+create table public.buklod_scopes(id uuid primary key,name text,scope_type text,status text,parent_scope_id uuid,organization_id uuid,metadata jsonb default '{}');
+create table public.buklod_scope_memberships(scope_id uuid,user_id uuid,membership_status text,primary key(scope_id,user_id));
+create table public.buklod_user_preferences(user_id uuid primary key,show_faith_content boolean);
+create table private.fixture_scope_admin(scope_id uuid,user_id uuid,primary key(scope_id,user_id));
+create function public.buklod_is_exact_scope_admin_v1(p_scope_id uuid,p_user_id uuid) returns boolean language sql stable as $$select exists(select 1 from private.fixture_scope_admin a where a.scope_id=p_scope_id and a.user_id=p_user_id)$$;
+create function public.buklod_user_has_scope_roles(p_scope_id uuid,p_user_id uuid,p_roles text[]) returns boolean language sql stable as $$select false$$;

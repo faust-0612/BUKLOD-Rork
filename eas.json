@@ -144,6 +144,153 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "season2-genesis-preview": {
+      "extends": "staging-user",
+      "channel": "season2-genesis-preview",
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "staging",
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW": "true",
+        "EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME": "firebase-video-staging",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL": "true",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://yhanxndaqbmuzbdqlblu.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_RWvrYHzgLMvBousgwn4dTg_QawYzwRS",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "season2-genesis-sos-preview": {
+      "extends": "season2-genesis-preview",
+      "channel": "season2-genesis-preview",
+      "environment": "preview",
+      "distribution": "internal",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "staging",
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW": "true",
+        "EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME": "firebase-video-staging",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL": "true",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://yhanxndaqbmuzbdqlblu.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_RWvrYHzgLMvBousgwn4dTg_QawYzwRS",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "season2-genesis-unified-worlds-staging": {
+      "extends": "staging-user",
+      "channel": "season2-genesis-unified-preview",
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "staging",
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED": "true",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS": "true",
+        "EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
+        "EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME": "firebase-video-staging"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "season2-genesis-library-staging": {
+      "extends": "season2-genesis-unified-worlds-staging",
+      "channel": "season2-genesis-library-preview",
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "season2-genesis-launch-recovery-staging": {
+      "extends": "season2-genesis-library-staging",
+      "channel": "season2-genesis-library-205-preview",
+      "android": {
+        "buildType": "apk",
+        "credentialsSource": "remote"
+      },
+      "env": {
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://yhanxndaqbmuzbdqlblu.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_RWvrYHzgLMvBousgwn4dTg_QawYzwRS",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true"
+      },
+      "autoIncrement": false
+    },
+    "season2-genesis-godot-ota-native-staging": {
+      "extends": "season2-genesis-launch-recovery-staging",
+      "channel": "season2-genesis-library-206-preview",
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": false,
+      "android": {
+        "buildType": "apk",
+        "credentialsSource": "remote"
+      },
+      "env": {
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true"
+      }
+    },
+    "season2-genesis-production-aab": {
+      "extends": "production",
+      "channel": "production",
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": false,
+      "android": {
+        "buildType": "app-bundle",
+        "credentialsSource": "remote"
+      },
+      "env": {
+        "BUKLOD_APP_TARGET": "main",
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME": "firebase-video-production",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC": "true",
+        "EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW": "false",
+        "EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED": "true",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE": "true",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205": "true",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206": "true",
+        "EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL": "false",
+        "EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "false",
+        "EXPO_PUBLIC_POINTS_REWARDED_BONUS_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_SALIKSIK_ENABLED": "false",
+        "EXPO_PUBLIC_CHILDREN_TEACHING_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_WALL_STYLES_ENABLED": "false",
+        "EXPO_PUBLIC_BUKLOD_WALL_AUDIO_MIX_ENABLED": "false",
+        "BUKLOD_GENESIS_PRIVATE_ASSETS": "false",
+        "BUKLOD_GENESIS_PRIVATE_FX": "false",
+        "BUKLOD_GENESIS_PREMIUM_3D": "false"
+      }
     }
   },
   "submit": {

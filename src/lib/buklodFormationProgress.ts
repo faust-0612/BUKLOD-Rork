@@ -431,16 +431,14 @@ export async function loadFormationTrackLessonAccessBatch(
     return map;
   }
 
-  const results = await Promise.all(
-    trackLessonIds.map(async (trackLessonId) => ({
-      trackLessonId,
-      access: await canAccessFormationTrackLesson(trackLessonId),
-    })),
-  );
-
-  for (const { trackLessonId, access } of results) {
-    if (access) {
-      map.set(trackLessonId, access);
+  const unique = [...new Set(trackLessonIds)];
+  // Bound the catalog permission checks; a failing refresh is not a denial.
+  for (let start = 0; start < unique.length; start += 4) {
+    const results = await Promise.all(unique.slice(start, start + 4).map(async trackLessonId => ({
+      trackLessonId, access: await canAccessFormationTrackLesson(trackLessonId),
+    })));
+    for (const { trackLessonId, access } of results) {
+      if (access) map.set(trackLessonId, access);
     }
   }
 

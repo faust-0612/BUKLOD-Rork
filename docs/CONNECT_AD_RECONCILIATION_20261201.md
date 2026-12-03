@@ -1,0 +1,2 @@
+# Connect and Genesis ad reconciliation, 2026-12-01
+Merged source changes from 3b1c6f6d5b4fc6d759f70660a06fa52199ce3f6f without replacing cumulative Living World, theme, DZAS, delivery or Connect cadence work. Three overlapping files were reconciled manually. Compact inbox banner remains after every five conversations, not the prior first-view/native card. Legacy per-placement and global kill switches remain effective; standby v2 coverage uses one fixed aggregate for compact inbox banners. The SQL candidate remains unapplied; no production backend or OTA changes.

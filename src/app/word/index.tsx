@@ -38,6 +38,10 @@ import { warmPublishedWordsOffline } from '@/lib/buklodFaithOfflineWarmup';
 import {
   selectCurrentWeekWord,
   selectPreviousWords,
+  wordPublicationDateKey,
+  wordPublicationWeekStart,
+  nextWordPublicationBoundary,
+  visibleWordOfflineIds,
 } from '@/lib/buklodWordSchedule';
 
 type WordItem = {
@@ -47,65 +51,6 @@ type WordItem = {
   publish_date: string | null;
   sort_order?: number | null;
 };
-
-function toLocalDateKey(
-  value: Date,
-) {
-  const year =
-    value.getFullYear();
-
-  const month =
-    String(
-      value.getMonth() + 1,
-    ).padStart(
-      2,
-      '0',
-    );
-
-  const day =
-    String(
-      value.getDate(),
-    ).padStart(
-      2,
-      '0',
-    );
-
-  return `${year}-${month}-${day}`;
-}
-
-function startOfCurrentWeek() {
-  const today =
-    new Date();
-
-  today.setHours(
-    0,
-    0,
-    0,
-    0,
-  );
-
-  const day =
-    today.getDay();
-
-  /*
-   * Monday = first day of BUKLOD Word week.
-   * Sunday belongs to the week that started six days earlier.
-   */
-  const diff =
-    day === 0
-      ? -6
-      : 1 - day;
-
-  const monday =
-    new Date(today);
-
-  monday.setDate(
-    today.getDate() +
-      diff,
-  );
-
-  return monday;
-}
 
 function humanDate(
   value:
@@ -182,16 +127,16 @@ export default function WordScreen() {
     // next local calendar day so today's newly published Word is discovered.
     if (
       saved.length && cached &&
-      Date.now() - cached.storedAt < 6 * 60 * 60 * 1000 &&
-      toLocalDateKey(new Date(cached.storedAt)) === toLocalDateKey(new Date())
+      Date.now() - cached.storedAt < (saved.some(item => item.publish_date === wordPublicationDateKey(new Date())) ? 6 * 60 * 60 * 1000 : 60 * 1000) &&
+      wordPublicationDateKey(new Date(cached.storedAt)) === wordPublicationDateKey(new Date())
     ) {
-      void warmPublishedWordsOffline(accountId, saved.map(item => item.id))
+      void warmPublishedWordsOffline(accountId, visibleWordOfflineIds(saved, new Date()))
         .catch(() => undefined);
       setLoading(false);
       return;
     }
     try {
-      const todayKey = toLocalDateKey(new Date());
+      const todayKey = wordPublicationDateKey(new Date());
       const { data, error } = await supabase.from('devotionals')
         .select('id,title,bible_passage,publish_date,sort_order')
         .eq('is_published', true).not('publish_date', 'is', null)
@@ -209,7 +154,7 @@ export default function WordScreen() {
       }).catch(() => undefined);
       // Save complete published Word content (current week and recent archive)
       // for later offline use, with at most two requests in flight.
-      void warmPublishedWordsOffline(accountId, next.map(item => item.id))
+      void warmPublishedWordsOffline(accountId, visibleWordOfflineIds(next, new Date()))
         .catch(() => undefined);
     } catch {
       if (current()) setLoadError(saved.length
@@ -228,19 +173,12 @@ export default function WordScreen() {
 
     const scheduleNextDayRefresh = () => {
       const now = new Date();
-      const nextDay = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 1,
-        0,
-        0,
-        2,
-      );
+      const nextDay = nextWordPublicationBoundary(now);
       dailyRefreshTimer = setTimeout(() => {
         if (!active) return;
         void load();
         scheduleNextDayRefresh();
-      }, Math.max(1000, nextDay.getTime() - now.getTime()));
+      }, Math.max(1000, nextDay - now.getTime()));
     };
 
     void load();
@@ -258,8 +196,8 @@ export default function WordScreen() {
     };
   }, [load]));
 
-  const todayKey = toLocalDateKey(new Date());
-  const mondayKey = toLocalDateKey(startOfCurrentWeek());
+  const todayKey = wordPublicationDateKey(new Date());
+  const mondayKey = wordPublicationWeekStart(new Date());
 
   const weeklyWord = useMemo(
     () => selectCurrentWeekWord(visibleItems, mondayKey, todayKey),

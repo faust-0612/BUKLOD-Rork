@@ -185,6 +185,7 @@ export default function ScopeFaithMonitoringReportScreen() {
         </Pressable>
       </View>
 
+      <Pressable accessibilityRole="button" style={{padding:12}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:scope.scope_id,sourceKind:'faith'}})}><Text style={shared.body}>Utos sa BUKLOD · Action Tracker</Text></Pressable>
       <BuklodFaithPeriodReport scopeId={scope.scope_id} scopeName={scope.name} />
 
       {warning ? (

@@ -18,6 +18,7 @@ import {
   runAdminLifecycleAction,
 } from '@/lib/buklodOrgGovernance';
 import { colors } from '@/lib/theme';
+import { supabase } from '@/lib/supabase';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -25,6 +26,10 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 export default function SystemAdminOrgClusterControlScreen() {
+  const [churchGrants,setChurchGrants]=useState<Record<string,{status:string;proof_reference:string;review_note?:string}>>({});
+  const [churchGrantError,setChurchGrantError]=useState('');
+  const [churchGrantBusy,setChurchGrantBusy]=useState(false);
+  const [churchReviewReason,setChurchReviewReason]=useState('');
   const [payload, setPayload] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [reason, setReason] = useState('');
@@ -35,6 +40,9 @@ export default function SystemAdminOrgClusterControlScreen() {
     try {
       const next = await fetchSystemAdminOrgClusterCenter();
       setPayload(asRecord(next));
+      const q=await (supabase as any).from('buklod_church_org_identity_verifications').select('organization_id,status,proof_reference,review_note');
+      if(q.error){setChurchGrants({});setChurchGrantError('Church identity verification records unavailable.');}
+      else {setChurchGrantError('');setChurchGrants(Object.fromEntries((q.data??[]).map((r:any)=>[r.organization_id,{status:r.status,proof_reference:r.proof_reference,review_note:r.review_note}])));}
     } catch (err: any) {
       Alert.alert('Control Center', String(err?.message ?? err));
     } finally {
@@ -66,6 +74,17 @@ export default function SystemAdminOrgClusterControlScreen() {
     () => (Array.isArray(payload?.recent_audit) ? payload.recent_audit : []),
     [payload],
   );
+
+  const reviewChurchIdentity=async(id:string,result:'VERIFIED'|'NEEDS_CORRECTION'|'REVOKED')=>{
+    if(churchGrantBusy||!churchReviewReason.trim())return;
+    setChurchGrantBusy(true);setChurchGrantError('');
+    try{
+      const q=await (supabase as any).rpc('buklod_review_church_org_identity_v1',{p_org:id,p_result:result,p_note:churchReviewReason.trim()});
+      if(q.error)throw q.error;
+      setChurchReviewReason('');await load();
+    }catch{setChurchGrantError('Verification could not be recorded. Check the identity record and permission.');}
+    finally{setChurchGrantBusy(false);}
+  };
 
   const run = async (action: string, kind: 'ORGANIZATION' | 'CLUSTER' | 'USER') => {
     try {
@@ -100,6 +119,10 @@ export default function SystemAdminOrgClusterControlScreen() {
         </Text>
         {loading && !payload ? <ActivityIndicator color={colors.green} /> : null}
 
+        <Text style={styles.section}>CHURCH ORGANIZATION IDENTITY VERIFICATION</Text>
+        <Text style={styles.meta}>Verify church identity evidence only. Once verified, curriculum access opens automatically; no separate curriculum approval.</Text>
+        <TextInput style={styles.input} placeholder="Identity verification / correction reason" value={churchReviewReason} onChangeText={setChurchReviewReason} maxLength={500} />
+        {churchGrantError?<Text style={styles.meta}>{churchGrantError}</Text>:null}
         <Text style={styles.section}>ORGANIZATIONS ({orgs.length})</Text>
         {orgs.slice(0, 40).map((item) => {
           const row = asRecord(item);
@@ -113,6 +136,13 @@ export default function SystemAdminOrgClusterControlScreen() {
                 members {String(row.member_count)}
                 {row.focus_apps_active ? ' · Focus Apps' : ''}
               </Text>
+              {churchGrants[String(row.id)]&&<>
+                <Text style={styles.meta}>Identity: {churchGrants[String(row.id)].status}</Text>
+                <Text selectable style={styles.meta}>Evidence: {churchGrants[String(row.id)].proof_reference}</Text>
+                {churchGrants[String(row.id)].review_note?<Text style={styles.meta}>{churchGrants[String(row.id)].review_note}</Text>:null}
+                {churchGrants[String(row.id)].status==='SUBMITTED'&&(['VERIFIED','NEEDS_CORRECTION'] as const).map(result=><Pressable key={result} accessibilityRole="button" disabled={churchGrantBusy||!churchReviewReason.trim()} onPress={()=>void reviewChurchIdentity(String(row.id),result)} style={styles.secondary}><Text style={styles.secondaryText}>{result==='VERIFIED'?'RECORD VERIFIED CHURCH IDENTITY':'REQUEST CORRECTION'}</Text></Pressable>)}
+                {churchGrants[String(row.id)].status==='VERIFIED'&&<Pressable accessibilityRole="button" disabled={churchGrantBusy||!churchReviewReason.trim()} onPress={()=>void reviewChurchIdentity(String(row.id),'REVOKED')} style={styles.secondary}><Text style={styles.secondaryText}>REVOKE IDENTITY VERIFICATION</Text></Pressable>}
+              </>}
             </View>
           );
         })}

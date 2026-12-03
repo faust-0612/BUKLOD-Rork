@@ -1,0 +1,4 @@
+# Connect delivery integrity (Genesis DEV, 2026-12-01)
+Existing direct/scope UUID primary keys, authenticated INSERT privilege, and membership-based SELECT/INSERT RLS inspected read-only. No database mutation.
+New sends reuse a client UUID on explicit retry; Sent requires an acknowledged insert or exact sender/container/UUID/payload readback. Realtime uses exact UUID matching. GIF uses the file path; thread-switch guards isolate stale results. Cached interrupted sends become retryable rather than permanently pending.
+Existing cache is best-effort, not a fully durable autonomous outbox; expired local file/blob URIs may require re-selection. Pre-UUID legacy retries cannot guarantee idempotency. Full TypeScript, Jest, Android/web two-account and weak-network verification remain release gates.

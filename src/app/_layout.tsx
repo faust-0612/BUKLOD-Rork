@@ -1,6 +1,8 @@
 import BuklodPttGlobalHost from '@/components/BuklodPttGlobalHost';
 import BuklodGlobalEmergencyHost from '@/components/BuklodGlobalEmergencyHost';
 import BuklodNavSafeShell from '@/components/BuklodNavSafeShell';
+import BuklodMicroMotionHost from '@/components/motion/BuklodMicroMotionHost';
+import BuklodAcademyUCToastHost from '@/components/academy/BuklodAcademyUCToastHost';
 import BuklodRootKeyboardAvoidingView from '@/components/BuklodRootKeyboardAvoidingView';
 import BuklodFormationEntryScopeTracker from '@/components/BuklodFormationEntryScopeTracker';
 import BuklodTrustedDeviceGate from '@/components/BuklodTrustedDeviceGate';
@@ -278,6 +280,7 @@ function RootLayout() {
       <NotificationProvider>
             <StreamVideoProvider>
             <BuklodRootKeyboardAvoidingView style={{ flex: 1 }}>
+              {process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true' && <BuklodAcademyUCToastHost />}
               <OfflineBanner/>
               <BuklodPublishBanner />
               <BuklodOtaFreshnessHost />
@@ -298,6 +301,8 @@ function RootLayout() {
                 }}
               >
                 <Stack.Screen name="index" />
+                <Stack.Screen name="buklod-map" />
+                <Stack.Screen name="genesis-kingdom" />
                 <Stack.Screen name="child-safety" />
                 <Stack.Screen name="children-stories/index" />
                 <Stack.Screen name="children-stories/[id]" />
@@ -481,6 +486,7 @@ function RootLayout() {
         </BuklodTrustedDeviceGate>
 </AuthProvider>
       </NetworkProvider>
+      <BuklodMicroMotionHost />
     </GestureHandlerRootView>
     </BuklodI18nProvider>
     </SafeAreaProvider>
