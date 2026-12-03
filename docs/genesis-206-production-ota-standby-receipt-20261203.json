@@ -1,5 +1,5 @@
 {
-  "status": "EXACT_SOURCE_EXPO_QA_PASS_BACKEND_AND_POLICY_HOLD",
+  "status": "PRODUCTION_BACKEND_STANDBY_INSTALLED_RELEASE_HELD",
   "source": "0fce8f8ecf07382977e8503d63e95f231ed68f1d",
   "sourceTree": "755d8388aeb4248947aca698bc8f5c2ccea78b29",
   "sourceBranch": "integration/genesis-206-production-runtime-intake-20261202",
@@ -27,9 +27,9 @@
     "reminderScheduler": "scripts/db-reconcile/mentoring_mentee_reminder_schedule_candidate.sql",
     "deliveryEnabled": false,
     "productionCatalog": {
-      "progressRpc": false,
-      "dispatcherRpc": false,
-      "cutoverTable": false,
+      "progressRpc": true,
+      "dispatcherRpc": true,
+      "cutoverTable": true,
       "activeCron": false
     },
     "incrementalScope": ".buklod/scopes/mentoring-reward-dispatch-20261203.json"
@@ -37,8 +37,8 @@
   "otherBackendCatalog": {
     "faithMonitoringV3": true,
     "wallCommentBudget": true,
-    "abakaDoctrinalLessons": false,
-    "actionTrackerTasks": false
+    "abakaDoctrinalLessons": true,
+    "actionTrackerTasks": true
   },
   "verification": {
     "githubChecks": "Exact source combined statuses: Expo production-runtime QA success; Vercel Classroom status success does not establish MAIN web parity.",
@@ -48,7 +48,7 @@
     "playAvailability": "Owner reports live; production client registry has 3 Android installation records for 2.0.6 / 2.0.6-genesis-production-rc / production, latest 2026-12-02T22:56:58.466002Z; native_build null. Does not prove Play versionCode 32 or full availability.",
     "deviceRuntime": "unverified",
     "fullReconciliation": "unverified",
-    "backendRuntime": "Catalog gate executed against production and failed: ABAKA, Action Tracker, mentoring core, progress/reminder, ACL and schedulers. Existing Faith Monitoring V3, Wall comment/reply settlement and other checked reward ACL requirements did not appear in the reported missing list. No production writes.",
+    "backendRuntime": "Production schema installed and read back. Strengthened catalog gate HOLD: Action Tracker dashboard ACL/standby activation; four mentoring schedulers. Full runtime verification remains required.",
     "productionOtaReceipt": null,
     "priorExpoQa": {
       "sha": "e6cd143791e52672625bf4fd2c3bd3ca09c4dc4d",
@@ -77,7 +77,7 @@
       "latestSeen": "2026-12-02T22:56:58.466002Z",
       "source": "aggregate read-only registry; not new OTA release readback"
     },
-    "mandatoryPolicy": "Production shared floor and recommendation 1.0.0, maintenance=false; Classroom scope isolation unresolved; no cutoff applied."
+    "mandatoryPolicy": "MAIN-only scoped policy installed, disabled; shared minimum/recommended 1.0.0 unchanged. Genesis and legacy client scoped policy isolated QA passed; final OTA adoption not verified."
   },
   "activation": {
     "publishAuthorized": false,
@@ -97,6 +97,58 @@
     "Source pin invalidates on branch change; recheck all required evidence against new SHA.",
     "Existing mandatory-update contract and standalone app separation remain unchanged.",
     "Owner reports Play release live. Existing Expo QA success applies only to prior SHA. Latest six mentoring commits reconciled without native/config changes; exact updated source QA and actual backend deployment/verification still required. No activation or publish.",
-    "2026-12-03 recheck: owner requested immediate release, but exact-source QA success is not a backend/runtime/Play/policy pass. No new release trigger, no production write, no mandatory cutoff. Expo publishing access not available in current session; no separate active disposable Supabase project. Existing release pin preserved."
-  ]
+    "2026-12-03 recheck: owner requested immediate release, but exact-source QA success is not a backend/runtime/Play/policy pass. No new release trigger, no production write, no mandatory cutoff. Expo publishing access not available in current session; no separate active disposable Supabase project. Existing release pin preserved.",
+    "Superseding 2026-12-03 update: production writes above succeeded; earlier no-write notes are historical. Bundled migrations are authoritative installation receipts; do not replay original candidate migrations. All Action Tracker RPCs are revoked from public/anon/authenticated/service_role in standby. Grant only reviewed authenticated RPCs after full suite and live access verification. No new OTA or mandatory cutoff."
+  ],
+  "latestStandby": {
+    "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
+    "source": "ab62b7867492260603031b542d40ea9a96fc95d5",
+    "legacyPolicySource": "24c4f284ee927b836794bcf4753f1b61d8dcf773",
+    "productionMigrations": [
+      {
+        "version": "20261203030137",
+        "name": "buklod_genesis_mentoring_standby_20261203",
+        "testedSource": "0ce306b3d56e45ae291b1d6986816a7458b0f77f",
+        "candidateCount": 16,
+        "cutoversEnabled": 0,
+        "activeNewJobs": 0,
+        "qa": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a239d7-89d3-766c-8a30-fdbc0534afed#job-01a239d7-8c0d-79bb-9460-03b675d10d09",
+        "scope": "Schema, ACL, disabled-path smoke; not full authenticated E2E"
+      },
+      {
+        "version": "20261203030226",
+        "name": "buklod_genesis_abaka_standby_20261203",
+        "testedSource": "732ed1abe9f3167fc92d5badeccd65a0421736d0",
+        "candidateCount": 4,
+        "priorProgressRetained": 169,
+        "priorRewardRowsRetained": 169,
+        "unpublishedDrafts": 4,
+        "workerEnabled": false,
+        "qa": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a239d8-7551-7ec5-9f6b-d5f1922d926e#job-01a239d8-77b5-70b3-8d39-4b1cc2d3618e"
+      },
+      {
+        "version": "20261203030650",
+        "name": "buklod_genesis_action_tracker_standby_20261203",
+        "candidateBlob": "90f2c23ac5a50b978ceff4deb1ccda941300ff55",
+        "rlsTables": 6,
+        "functions": 27,
+        "clientOrServiceExecutableFunctions": 0,
+        "tasks": 0,
+        "events": 0,
+        "jobs": 0,
+        "coreQA": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a239d1-1f5a-7e21-b07f-fcbdc1f403eb#job-01a239d1-21b7-7f1a-beca-0cb7ed196d52",
+        "fullQA": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a239d8-7551-7ec5-9f6b-d5f1922d926e#job-01a239d8-77b5-73a4-9502-a32bc174ba90",
+        "fullQAStatus": "error; detailed logs unavailable; keep RPCs revoked"
+      }
+    ],
+    "gateRemaining": [
+      "Action Tracker dashboard ACL/standby activation",
+      "Mentee reminder named scheduler",
+      "Mentor accountability scheduler",
+      "Mentor finalization scheduler",
+      "Mentor reward scheduler"
+    ],
+    "activation": "HELD",
+    "publish": "NOT_PERFORMED"
+  }
 }
