@@ -1,0 +1,37 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-government-locality-evidence-20261204.json",
+  "objective": "Recognize direct official items whose article or excerpt explicitly identifies Tanay, Rizal without exposing the underlying text in headline snapshots.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "The installed feed has no verified local snapshot. PIA has a recent article with Tanay, Rizal only in its body, not the title.",
+  "chosenApproach": "Derive a fixed locality marker from current same-host direct PIA/DOST feeds and accept it in the controlled readiness gate only for direct origins.",
+  "selectionRationale": "Preserves the source allowlist, freshness rules and headline-only retention while reducing false negatives.",
+  "riskAreas": [
+    "app-runtime",
+    "backend-security"
+  ],
+  "allowedPaths": [
+    "supabase/functions/buklod-government-updates/core.mjs",
+    "scripts/government-feed-release-gate.mjs",
+    "tests/genesis-government-updates-20261202.test.mjs",
+    ".buklod/scopes/genesis-government-locality-evidence-20261204.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-government-updates-20261202.test.mjs"
+  ],
+  "lockedFeatureChanges": [],
+  "preserveBehaviors": [
+    "No changes to grants, source allowlist, auto-publication, snapshot retention policy or secrets."
+  ],
+  "acceptanceChecks": [
+    "Run Government parser fixtures and verifier self-test; verify actual feed separately before marking readiness."
+  ],
+  "alternativeApproaches": [
+    "Do not mark syndicated links as direct or insert test articles into public feed."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}
