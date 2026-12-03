@@ -1,5 +1,5 @@
 {
-  "status": "SOURCE_PINNED_BLOCKED_BEFORE_RELEASE",
+  "status": "EXACT_SOURCE_EXPO_QA_PASS_BACKEND_AND_POLICY_HOLD",
   "source": "0fce8f8ecf07382977e8503d63e95f231ed68f1d",
   "sourceTree": "755d8388aeb4248947aca698bc8f5c2ccea78b29",
   "sourceBranch": "integration/genesis-206-production-runtime-intake-20261202",
@@ -41,14 +41,14 @@
     "actionTrackerTasks": false
   },
   "verification": {
-    "githubChecks": "not independently verified for new SHA",
-    "githubPushWorkflowRuns": "not independently verified for new SHA",
+    "githubChecks": "Exact source combined statuses: Expo production-runtime QA success; Vercel Classroom status success does not establish MAIN web parity.",
+    "githubPushWorkflowRuns": "Four GitHub Actions runs completed failure (46994138447, 46994136205, 46993240685, 46993238690); no passing jobs inferred.",
     "vercelStatus": "failure: build-rate-limit",
-    "expoExport": "new candidate QA trigger committed; no verified success for new SHA",
-    "playAvailability": "owner reports live; exact version code and artifact not independently verified",
+    "expoExport": "Exact pinned source Expo QA success: production-native preflight, production ads environment, release/theme gates, TypeScript, focused regression suite and local Android export per workflow; no OTA publish.",
+    "playAvailability": "Owner reports live; production client registry has 3 Android installation records for 2.0.6 / 2.0.6-genesis-production-rc / production, latest 2026-12-02T22:56:58.466002Z; native_build null. Does not prove Play versionCode 32 or full availability.",
     "deviceRuntime": "unverified",
     "fullReconciliation": "unverified",
-    "backendRuntime": "unverified",
+    "backendRuntime": "Catalog gate executed against production and failed: ABAKA, Action Tracker, mentoring core, progress/reminder, ACL and schedulers. Existing Faith Monitoring V3, Wall comment/reply settlement and other checked reward ACL requirements did not appear in the reported missing list. No production writes.",
     "productionOtaReceipt": null,
     "priorExpoQa": {
       "sha": "e6cd143791e52672625bf4fd2c3bd3ca09c4dc4d",
@@ -63,10 +63,21 @@
       },
       {
         "context": "Genesis 206 production-runtime RC QA and Android export (no publish) / Production-compatible source, regressions and export only (@faust_0612/buklod)",
-        "state": "pending",
+        "state": "success",
         "target_url": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a2390c-8ecd-7fee-b0fc-d266f9807d25#job-01a2390c-9190-746f-be41-44d0a40d9737"
       }
-    ]
+    ],
+    "productionClientRegistry": {
+      "appVersion": "2.0.6",
+      "runtime": "2.0.6-genesis-production-rc",
+      "channel": "production",
+      "observedUpdateId": "bc240043-011e-445b-9d2a-8b19856d7c39",
+      "installationRecords": 3,
+      "nativeBuild": null,
+      "latestSeen": "2026-12-02T22:56:58.466002Z",
+      "source": "aggregate read-only registry; not new OTA release readback"
+    },
+    "mandatoryPolicy": "Production shared floor and recommendation 1.0.0, maintenance=false; Classroom scope isolation unresolved; no cutoff applied."
   },
   "activation": {
     "publishAuthorized": false,
@@ -77,13 +88,15 @@
     "requireExactPlayBinaryAndAvailability": true,
     "requireBackendCatalogAndRuntimePass": true,
     "requireExactSourceExportAndProductionGates": true,
-    "requireProductionReadback": true
+    "requireProductionReadback": true,
+    "ownerReleaseRequested": true
   },
   "notes": [
     "No release or production database write performed.",
     "Source pin is not a verified RC or a release-ready OTA bundle.",
     "Source pin invalidates on branch change; recheck all required evidence against new SHA.",
     "Existing mandatory-update contract and standalone app separation remain unchanged.",
-    "Owner reports Play release live. Existing Expo QA success applies only to prior SHA. Latest six mentoring commits reconciled without native/config changes; exact updated source QA and actual backend deployment/verification still required. No activation or publish."
+    "Owner reports Play release live. Existing Expo QA success applies only to prior SHA. Latest six mentoring commits reconciled without native/config changes; exact updated source QA and actual backend deployment/verification still required. No activation or publish.",
+    "2026-12-03 recheck: owner requested immediate release, but exact-source QA success is not a backend/runtime/Play/policy pass. No new release trigger, no production write, no mandatory cutoff. Expo publishing access not available in current session; no separate active disposable Supabase project. Existing release pin preserved."
   ]
 }
