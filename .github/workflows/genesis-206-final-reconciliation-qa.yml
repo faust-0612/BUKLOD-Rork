@@ -1,0 +1,85 @@
+name: Genesis 206 final reconciliation QA
+on:
+  push:
+    branches: [integration/genesis-206-final-activation-20261203]
+    paths:
+      - '.github/workflows/genesis-206-final-reconciliation-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-final-reconciliation-qa
+  cancel-in-progress: false
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact checkout and isolated PG tooling
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-client
+      - name: Action Tracker complete behavioral suite
+        run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh tracker
+      - name: Mentoring assessment, lifecycle and finance
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.3.15
+          export BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite"
+          for task in run-mentoring-pglite-qa run-mentoring-lifecycle-pglite-qa run-mentoring-finance-pglite-qa; do
+            node "scripts/db-reconcile/$task.mjs"
+          done
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      BUKLOD_APP_TARGET: main
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked install and exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --no-audit --no-fund
+      - name: Critical client and native compatibility
+        run: |
+          set -euo pipefail
+          node scripts/genesis-production-aab-preflight.cjs
+          npm run genesis:theme:gate
+          npm run release:gate
+          npx --no-install tsc --noEmit
+          node --experimental-strip-types --test tests/attendance-theme-safe-area-20261203.test.mjs tests/cluster-bulletin-read-recovery-20261203.test.mjs tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs tests/quiz-central-entry-retired-backend.test.cjs tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/mentoring-*.test.mjs tests/buklod-academy-*.test.mjs tests/saliksik-*.test.mjs
+      - name: Production Expo environment and exact Android export
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx eas-cli@latest whoami --non-interactive
+          node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
+          printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
+          npx eas-cli@latest env:exec production 'node scripts/genesis-production-aab-preflight.cjs --environment && node scripts/verify-production-ads-env.cjs && node scripts/genesis-206-ci-export.cjs'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-206-exact-android-rc-${{ github.sha }}
+          path: rc/
+          retention-days: 3
+          if-no-files-found: error
