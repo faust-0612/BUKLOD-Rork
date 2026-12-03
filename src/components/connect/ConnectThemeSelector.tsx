@@ -1,6 +1,9 @@
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import {canUserSelectTheme} from '@/features/season2/genesis/seasonThemeAuthority';
 import React, {
   useMemo,
+  useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -175,10 +178,12 @@ type SheetTab = 'theme' | 'background';
 
 type Props = {
   threadId?: string | null;
+  hideTrigger?: boolean;
+  openRequest?: number;
 };
 
 export function ConnectThemeSelectorButton({
-  threadId,
+  threadId, hideTrigger = false, openRequest = 0,
 }: Props = {}) {
   const {
     theme,
@@ -206,11 +211,18 @@ export function ConnectThemeSelectorButton({
   };
 
   const activeId = messagesPreference;
+  const handledOpenRequest = useRef(0);
+  useEffect(() => {
+    if (openRequest > 0 && openRequest !== handledOpenRequest.current) {
+      handledOpenRequest.current = openRequest;
+      setTab('theme'); setOpen(true);
+    }
+  }, [openRequest]);
 
-  if (!canUserSelectTheme()) return null;
+  if (!isBuklodConnectStandalone && !canUserSelectTheme()) return null;
   return (
     <>
-      <ConnectPressable
+      {!hideTrigger && <ConnectPressable
         accessibilityRole="button"
         accessibilityLabel="Messages appearance"
         onPress={() => {
@@ -224,7 +236,7 @@ export function ConnectThemeSelectorButton({
           size={21}
           color={theme.accent}
         />
-      </ConnectPressable>
+      </ConnectPressable>}
 
       <Modal
         visible={open}

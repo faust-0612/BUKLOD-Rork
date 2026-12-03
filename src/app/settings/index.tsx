@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { isBuklodConnectStandalone, isBuklodConnectAllowedPath } from '@/lib/buklodConnectStandalone';
 import { buklodVisual } from '@/lib/buklodVisual';
 import { BuklodAppearanceSection } from '@/components/BuklodGlobalThemeSelector';
 import { Pressable, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
@@ -42,7 +43,8 @@ export default function BuklodSettingsHome() {
   const groups = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
     return GROUPS.map(group => ({ ...group, links: group.links.filter(item =>
-      !term || `${group.title} ${item.label} ${item.description}`.toLocaleLowerCase().includes(term))
+      (!isBuklodConnectStandalone || isBuklodConnectAllowedPath(item.route) && item.route !== '/settings/navigation-help') &&
+      (!term || `${group.title} ${item.label} ${item.description}`.toLocaleLowerCase().includes(term)))
     })).filter(group => group.links.length > 0);
   }, [query]);
   const insets = useSafeAreaInsets();
@@ -59,7 +61,7 @@ export default function BuklodSettingsHome() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Back from Settings"
-        onPress={() => router.canGoBack() ? router.back() : router.replace('/me' as any)}
+        onPress={() => router.canGoBack() ? router.back() : router.replace((isBuklodConnectStandalone ? '/connect' : '/me') as any)}
         style={{ alignSelf: 'flex-start', minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 }}
       >
         <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
@@ -76,7 +78,7 @@ export default function BuklodSettingsHome() {
           <MaterialCommunityIcons name="close" size={20} color={theme.textMuted} />
         </Pressable>}
       </View>
-      {(!query || /appearance|theme|display|accessib|font/i.test(query)) && <BuklodAppearanceSection />}
+      {!isBuklodConnectStandalone && (!query || /appearance|theme|display|accessib|font/i.test(query)) && <BuklodAppearanceSection />}
       {groups.length === 0 && <Text allowFontScaling style={{ color: theme.textMuted, padding: 12 }}>No matching setting. Try account, privacy, notifications or help.</Text>}
       {groups.map(group => (
         <View key={group.title} style={{ gap: 5 }}>

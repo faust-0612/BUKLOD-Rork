@@ -110,7 +110,7 @@ export function ConnectThemeProvider({
   children: React.ReactNode;
 }) {
   const colorScheme = useColorScheme();
-  const seasonLocked = !canUserSelectTheme();
+  const seasonLocked = !isBuklodConnectStandalone && !canUserSelectTheme();
   const { preference: globalPreference } =
     useBuklodTheme();
   const [
@@ -158,7 +158,7 @@ export function ConnectThemeProvider({
   const resolved = useMemo(
     () => {
       if (isBuklodConnectStandalone) {
-        return resolveMessagesTheme(messagesPreference === 'followGlobal' || seasonLocked ? 'appleGreen' : messagesPreference, 'appleGreen', colorScheme);
+        return resolveMessagesTheme(messagesPreference, 'appleGreen', colorScheme);
       }
       const base = resolveMessagesTheme(seasonLocked ? 'followGlobal' : messagesPreference, globalPreference, colorScheme);
       if (!seasonLocked) return base;

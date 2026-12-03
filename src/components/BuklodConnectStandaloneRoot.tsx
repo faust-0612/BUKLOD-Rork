@@ -59,6 +59,8 @@ function ConnectStandaloneNavigator() {
           <Stack.Screen name="account/delete" />
           <Stack.Screen name="privacy/consent" />
           <Stack.Screen name="notifications/index" />
+          <Stack.Screen name="settings/index" />
+          <Stack.Screen name="settings/sounds" />
           <Stack.Screen name="clusters/index" options={{ headerShown: true, title: 'Clusters' }} />
           <Stack.Screen name="clusters/[id]" options={{ headerShown: true, title: 'Cluster' }} />
           <Stack.Screen name="clusters/create" options={{ headerShown: true, title: 'Create Cluster' }} />

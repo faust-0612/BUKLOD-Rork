@@ -27,6 +27,7 @@ type Tab = 'personal' | 'community' | 'requests';
 type Props = {
   tab: Tab;
   requestCount: number;
+  hideRequests?: boolean;
   personalUnread: number;
   clusterUnread: number;
   orgUnread: number;
@@ -103,6 +104,7 @@ function createStyles(theme: ConnectThemeRoles) {
 export function ConnectInboxTabs({
   tab,
   requestCount,
+  hideRequests = false,
   personalUnread,
   clusterUnread,
   orgUnread,
@@ -220,7 +222,7 @@ export function ConnectInboxTabs({
         {unreadBadge(orgUnread)}
       </ConnectPressable>
 
-      <ConnectPressable
+      {!hideRequests && <ConnectPressable
         accessibilityRole="button"
         accessibilityLabel={`Message requests, ${requestCount} pending`}
         accessibilityState={{ selected: tab === 'requests' }}
@@ -233,7 +235,7 @@ export function ConnectInboxTabs({
           Requests
         </Text>
         {requestCount > 0 && <View style={styles.requestsDot} />}
-      </ConnectPressable>
+      </ConnectPressable>}
     </View>
     </>
   );

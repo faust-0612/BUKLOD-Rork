@@ -143,8 +143,12 @@ type CommunityRoom = {
 const n = (value: any) =>
   Math.max(0, Number(value ?? 0) || 0);
 
+export type ConnectInboxMenuAction = 'all' | 'unread' | 'archived' | 'requests' | 'theme';
+export type ConnectInboxMenuCommand = { action: ConnectInboxMenuAction; sequence: number };
 type ConnectScreenProps = {
   forcedScopeId?: string;
+  menuCommand?: ConnectInboxMenuCommand | null;
+  onRequestCountChange?: (count: number) => void;
 };
 
 function repairBuklodPreviewText(
@@ -540,7 +544,7 @@ function createInboxStyles(theme: ConnectThemeRoles) {
 }
 
 function ConnectScreenInner({
-  forcedScopeId,
+  forcedScopeId, menuCommand, onRequestCountChange,
 }: ConnectScreenProps = {}) {
   const { theme } = useConnectTheme();
   const scrollBottomInset =
@@ -590,6 +594,18 @@ function ConnectScreenInner({
   const [communityFilter, setCommunityFilter] =
     useState<CommunityFilterKey>('all');
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
+  const usesStandaloneMenu = isBuklodConnectStandalone && !forcedScopeId && menuCommand !== undefined;
+  const lastMenuSequence = useRef(0);
+  const [themeOpenRequest, setThemeOpenRequest] = useState(0);
+  useEffect(() => {
+    if (!usesStandaloneMenu || !menuCommand || menuCommand.sequence === lastMenuSequence.current) return;
+    lastMenuSequence.current = menuCommand.sequence;
+    if (menuCommand.action === 'theme') { setThemeOpenRequest(value => value + 1); return; }
+    setQuery(''); setPeople([]);
+    if (menuCommand.action === 'requests') { setTab('requests'); setInboxFilter('all'); return; }
+    if (tab === 'requests') setTab('personal');
+    setInboxFilter(menuCommand.action);
+  }, [usesStandaloneMenu, menuCommand, tab]);
   const [prefState, setPrefState] = useState<{owner?: string; prefs: InboxPreferences; ready: boolean}>({prefs:{},ready:false});
   const preferences = useMemo<InboxPreferences>(()=>prefState.owner === profileId ? prefState.prefs : {},[prefState,profileId]);
   const prefsReady = prefState.owner === profileId && prefState.ready;
@@ -1343,6 +1359,7 @@ function ConnectScreenInner({
     partitionConnectInboxThreads(sortedPersonal, requestThreadIds),[sortedPersonal,requestThreadIds]);
   // Search stays within the active inbox tab. Other users remain discoverable
   // in Personal, without duplicating existing threads or exposing Requests.
+  useEffect(() => { onRequestCountChange?.(requestThreads.length); }, [onRequestCountChange, requestThreads.length]);
   const currentThreads = tab === 'requests' ? requestThreads : regularThreads;
   const personalListData = useMemo(()=>isSearching
     ? [
@@ -1383,12 +1400,13 @@ function ConnectScreenInner({
             onChangeText={setQuery}
             placeholder="Hanapin ang usapan o miyembro"
           />
-          <ConnectThemeSelectorButton />
+          {!usesStandaloneMenu && <ConnectThemeSelectorButton />}
         </View>
       </View>
       <ConnectInboxTabs
         tab={tab}
         requestCount={requestThreads.length}
+        hideRequests={usesStandaloneMenu}
         personalUnread={regularThreads.reduce((total, item) => total + n(item.unread_count), 0)}
         clusterUnread={clusterUnread}
         orgUnread={orgUnread}
@@ -1396,9 +1414,10 @@ function ConnectScreenInner({
         onTabChange={next=>{setTab(next);setInboxFilter('all');}}
         onCommunityFilterChange={next=>{setCommunityFilter(next);setInboxFilter('all');}}
       />
-      {tab !== 'requests' && <View style={{flexDirection:'row',gap:8,paddingHorizontal:12,paddingVertical:6}}>
+      {!usesStandaloneMenu && tab !== 'requests' && <View style={{flexDirection:'row',gap:8,paddingHorizontal:12,paddingVertical:6}}>
         {(['all','unread','archived'] as const).map(filter=><Pressable key={filter} accessibilityRole="tab" accessibilityState={{selected:inboxFilter===filter}} onPress={()=>setInboxFilter(filter)} style={{paddingHorizontal:12,minHeight:38,justifyContent:'center',borderRadius:14,backgroundColor:inboxFilter===filter?theme.accentSoft:theme.surface}}><Text style={{color:inboxFilter===filter?theme.accent:theme.textMuted,fontWeight:'700'}}>{filter==='all'?'All':filter==='unread'?'Unread':'Archived'}</Text></Pressable>)}
       </View>}
+      {usesStandaloneMenu && tab !== 'requests' && inboxFilter !== 'all' && <Pressable accessibilityRole="button" accessibilityLabel="Clear conversation filter" onPress={()=>setInboxFilter('all')} style={{flexDirection:'row',alignItems:'center',alignSelf:'flex-start',gap:6,marginHorizontal:12,marginVertical:4,paddingHorizontal:10,minHeight:36,borderRadius:12,backgroundColor:theme.accentSoft}}><Text style={{color:theme.textPrimary,fontWeight:'700'}}>{inboxFilter==='unread'?'Unread':'Archived'}</Text><MaterialCommunityIcons name="close" size={16} color={theme.textPrimary}/></Pressable>}
       {/* Standalone Connect keeps the suggested photo rail available on
           Personal, Cluster and Org inboxes. Search/filter results stay scoped
           to the selected tab; Requests and embedded scope screens are unchanged. */}
@@ -1444,6 +1463,7 @@ function ConnectScreenInner({
   return (
     <ConnectThreadBackground style={styles.screen} genesisInbox>
       <View style={styles.body}>
+        {usesStandaloneMenu && <ConnectThemeSelectorButton hideTrigger openRequest={themeOpenRequest} />}
         <FlatList
           onScroll={event => reportBuklodDashboardScroll('connect', event.nativeEvent.contentOffset.y)}
           scrollEventThrottle={64}
