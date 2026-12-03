@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "objective": "Keep the Notifications heading and unread count readable on narrow phones.",
+  "baseRef": "9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04",
+  "productionBaselineEvidence": "Screenshot supplied by the user shows the failure. GitHub main inspected for source comparison. Installed build and live OTA source have not been independently verified.",
+  "chosenApproach": "Stack the full-width heading above header actions and keep the bulk action aligned to the end.",
+  "selectionRationale": "The heading keeps the available width regardless of whether actions appear or text scaling increases.",
+  "alternativeApproaches": [
+    "Keep the title and actions on one row with a fixed viewport breakpoint, which can fail with dynamic text sizing.",
+    "Force the title to stay on one line in the existing row, which can clip the title or push controls outside the viewport."
+  ],
+  "acceptanceChecks": [
+    "On a narrow Android screen with unread items, the heading and count appear above the action.",
+    "At zero unread, the heading still appears and the bulk action is omitted.",
+    "At increased font size, the bulk action stays inside the list gutter."
+  ],
+  "preserveBehaviors": [
+    "Unread count and mark-all flow",
+    "Notification card navigation, refresh, and theme",
+    "Accessible bulk action and busy state"
+  ],
+  "riskAreas": [
+    "notification-header-layout"
+  ],
+  "regressionTests": [
+    "tests/notifications-dark-contrast-executive-20261115.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/notifications/index.tsx",
+    "tests/notifications-dark-contrast-executive-20261115.test.mjs",
+    ".buklod/scopes/notifications-mobile-header.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Notification header layout only",
+      "preservedBehaviors": [
+        "Unread count and mark-all flow",
+        "Notification card navigation, refresh, and theme",
+        "Accessible bulk action and busy state"
+      ],
+      "tests": [
+        "tests/notifications-dark-contrast-executive-20261115.test.mjs"
+      ]
+    }
+  ]
+}
