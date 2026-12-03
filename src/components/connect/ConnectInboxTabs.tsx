@@ -28,6 +28,7 @@ type Props = {
   tab: Tab;
   requestCount: number;
   hideRequests?: boolean;
+  locationUnread?: number;
   personalUnread: number;
   clusterUnread: number;
   orgUnread: number;
@@ -61,6 +62,9 @@ function createStyles(theme: ConnectThemeRoles) {
       borderRadius: 999,
       backgroundColor: theme.surface,
     },
+    compactTab: { flexDirection: 'column', gap: 2, minWidth: 0, paddingHorizontal: 2 },
+    compactOrgTab: { flex: 1.35 },
+    compactLabel: { fontSize: 11, textAlign: 'center' },
     tabActive: {
       backgroundColor: theme.accentSoft,
     },
@@ -105,6 +109,7 @@ export function ConnectInboxTabs({
   tab,
   requestCount,
   hideRequests = false,
+  locationUnread = 0,
   personalUnread,
   clusterUnread,
   orgUnread,
@@ -124,6 +129,7 @@ export function ConnectInboxTabs({
 
   const clusterSelected = tab === 'community' && communityFilter === 'cluster';
   const orgSelected = tab === 'community' && communityFilter === 'organization';
+  const locationSelected = tab === 'community' && communityFilter === 'location';
   const unreadBadge = (count: number) =>
     count > 0 ? (
       <View pointerEvents="none" style={styles.unreadBadge}>
@@ -147,6 +153,7 @@ export function ConnectInboxTabs({
         onPress={() => onTabChange('personal')}
         style={[
           styles.tab,
+          hideRequests && styles.compactTab,
           tab === 'personal' && styles.tabActive,
         ]}
       >
@@ -162,6 +169,7 @@ export function ConnectInboxTabs({
         <Text
           style={[
             styles.label,
+            hideRequests && styles.compactLabel,
             tab === 'personal' && styles.labelActive,
           ]}
         >
@@ -181,6 +189,7 @@ export function ConnectInboxTabs({
         onPress={() => selectCommunity('cluster')}
         style={[
           styles.tab,
+          hideRequests && styles.compactTab,
           clusterSelected && styles.tabActive,
         ]}
       >
@@ -196,6 +205,7 @@ export function ConnectInboxTabs({
         <Text
           style={[
             styles.label,
+            hideRequests && styles.compactLabel,
             clusterSelected && styles.labelActive,
           ]}
         >
@@ -211,17 +221,30 @@ export function ConnectInboxTabs({
         instant
         nested={false}
         onPress={() => selectCommunity('organization')}
-        style={[styles.tab, orgSelected && styles.tabActive]}
+        style={[styles.tab, hideRequests && styles.compactTab, hideRequests && styles.compactOrgTab, orgSelected && styles.tabActive]}
       >
         <MaterialCommunityIcons
           name="account-multiple-outline"
           size={15}
           color={orgSelected ? theme.accent : theme.textMuted}
         />
-        <Text style={[styles.label, orgSelected && styles.labelActive]}>Org</Text>
+        <Text style={[styles.label, hideRequests && styles.compactLabel, orgSelected && styles.labelActive]}>{hideRequests ? 'Organization' : 'Org'}</Text>
         {unreadBadge(orgUnread)}
       </ConnectPressable>
 
+      {hideRequests && <ConnectPressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: locationSelected }}
+        accessibilityLabel={`Location, ${locationUnread} unread messages`}
+        instant
+        nested={false}
+        onPress={() => selectCommunity('location')}
+        style={[styles.tab, styles.compactTab, locationSelected && styles.tabActive]}
+      >
+        <MaterialCommunityIcons name="map-marker-radius-outline" size={15} color={locationSelected ? theme.accent : theme.textMuted} />
+        <Text style={[styles.label, styles.compactLabel, locationSelected && styles.labelActive]}>Location</Text>
+        {unreadBadge(locationUnread)}
+      </ConnectPressable>}
       {!hideRequests && <ConnectPressable
         accessibilityRole="button"
         accessibilityLabel={`Message requests, ${requestCount} pending`}

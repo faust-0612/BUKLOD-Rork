@@ -319,7 +319,8 @@ function iconFor(type: CommunityRoom['scope_type']) {
 
 function matchesCommunityFilter(
   room: CommunityRoom,
-  filter: CommunityFilterKey
+  filter: CommunityFilterKey,
+  includeSubOrganizations = false
 ) {
   if (filter === 'all') {
     return true;
@@ -331,7 +332,7 @@ function matchesCommunityFilter(
   if (filter === 'organization') {
     return (
       type === 'ORGANIZATION' &&
-      !geo.includes('SUB')
+      (includeSubOrganizations || !geo.includes('SUB'))
     );
   }
 
@@ -1344,10 +1345,10 @@ function ConnectScreenInner({
   const filteredRooms = useMemo(
     () => sortConnectInboxByActivity(rooms.filter(room =>
       (!forcedScopeId || room.scope_id === forcedScopeId) &&
-      matchesCommunityFilter(room, communityFilter) &&
+      matchesCommunityFilter(room, communityFilter, usesStandaloneMenu) &&
       matchesConnectInboxSearch(room, query)
     )),
-    [rooms, forcedScopeId, communityFilter, query],
+    [rooms, forcedScopeId, communityFilter, query, usesStandaloneMenu],
   );
 
   const sortedPersonal = useMemo(
@@ -1385,6 +1386,7 @@ function ConnectScreenInner({
 
   const { cluster: clusterUnread, org: orgUnread } =
     communityUnreadTabCounts(rooms);
+  const locationUnread = rooms.reduce((total, room) => total + (matchesCommunityFilter(room, 'location') ? n(room.unread_count) : 0), 0);
 
   const sectionLabel =
     communitySectionLabel(communityFilter);
@@ -1410,6 +1412,7 @@ function ConnectScreenInner({
         personalUnread={regularThreads.reduce((total, item) => total + n(item.unread_count), 0)}
         clusterUnread={clusterUnread}
         orgUnread={orgUnread}
+        locationUnread={locationUnread}
         communityFilter={communityFilter}
         onTabChange={next=>{setTab(next);setInboxFilter('all');}}
         onCommunityFilterChange={next=>{setCommunityFilter(next);setInboxFilter('all');}}
@@ -1438,7 +1441,7 @@ function ConnectScreenInner({
           />
         </>
       )}
-      {community && !forcedScopeId && (
+      {community && !forcedScopeId && !usesStandaloneMenu && (
         <ConnectCommunityFilters active={communityFilter} onChange={setCommunityFilter} />
       )}
       {community && !!sectionLabel && (
