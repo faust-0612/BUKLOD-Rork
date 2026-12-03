@@ -1,0 +1,108 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json",
+  "objective": "Eliminate scoped Community and Connect loading stalls and prevent cross-season recurrence without relaxing authorization or releasing unverified artifacts.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "GitHub main 9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04 and Genesis integration 9146d5fbe7e676bc90f48d15e7ecbd4405f53f07 inspected; aggregate production DB latency measured read-only; installed runtime/OTA fingerprint not verified.",
+  "chosenApproach": "Shared bounded read budget, account-scoped in-flight coalescing, progressive Community reads and isolated source gate; SQL candidate stays review-only.",
+  "selectionRationale": "Existing SQL measurements isolate slow feed from quick message and room RPCs; client stalls also require bounded requests and stale response handling.",
+  "alternativeApproaches": [
+    "Extend all timeouts without reducing work (rejected).",
+    "Replace shared architecture per season (rejected)."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "connect",
+    "faith-cluster",
+    "release-identity",
+    "ads-finance-points"
+  ],
+  "allowedPaths": [
+    "docs/BUKLOD_SEASON_SHARED_SCOPE_RELIABILITY_GATE_20261203.md",
+    "docs/sql/buklod_scope_social_feed_candidate_20261203.sql",
+    "scripts/release-gate.mjs",
+    "src/components/BuklodConnectThread.tsx",
+    "src/components/BuklodExclusiveScopeCommunity.tsx",
+    "src/components/BuklodScopeCallLauncher.tsx",
+    "src/components/BuklodScopeCallLauncher.web.tsx",
+    "src/lib/buklodConnectMessageHistory.ts",
+    "src/lib/buklodReadBudget.ts",
+    "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+    "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
+    ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json",
+    "tests/scope-community-ads-feed-retention-20261203.test.mjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+    "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
+    "tests/scope-community-ads-feed-retention-20261203.test.mjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Bound read requests and preserve cache and scope integrity",
+      "preservedBehaviors": [
+        "No write retry or mutation authorization changes; account-scoped cache only."
+      ],
+      "tests": [
+        "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+        "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Bound Connect history and group call setup reads",
+      "preservedBehaviors": [
+        "Authoritative call roster remains checked at ring time; existing message paging and receipt code retained."
+      ],
+      "tests": [
+        "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Progressively load exact scope Community and handle failed reads",
+      "preservedBehaviors": [
+        "Existing scope membership checks, media hydration and public sync filtering remain authoritative."
+      ],
+      "tests": [
+        "tests/genesis-shared-scope-read-budget-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Run shared scoped reliability tests inside existing release gate",
+      "preservedBehaviors": [
+        "Existing release gates remain mandatory; no OTA or DB activation granted.",
+        "Historical 1.3.2 production marker and exact 2.0.6 Genesis native production RC remain isolated; executable config matrix checks actual package/runtime and unsafe flags."
+      ],
+      "tests": [
+        "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
+        "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Progressive scoped Community feed can affect when inline ad inventory becomes visible; preserve slot generation, placement and viewability.",
+      "preservedBehaviors": [
+        "Keep existing shared ad cadence, stable slot identities, cluster and organization inventory and eligibility; no finance or reward changes."
+      ],
+      "tests": [
+        "tests/scope-community-ads-feed-retention-20261203.test.mjs"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "Membership authorization and privacy checks remain intact.",
+    "No changes to rewards, messages sent, roster authorization, ad placement or deployed runtime."
+  ],
+  "acceptanceChecks": [
+    "Run source and asynchronous tests plus existing protected-feature and engineering gates.",
+    "Separate device and SQL security/equivalence verification before release."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseMode": "dev-staging-candidate-no-ota",
+  "physicalDeviceVerification": "NOT_PERFORMED"
+}
