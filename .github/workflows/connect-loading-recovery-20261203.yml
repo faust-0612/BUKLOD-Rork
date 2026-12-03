@@ -1,0 +1,35 @@
+name: Connect loading recovery RC validation
+on:
+  push:
+    branches: ['release/connect-loading-recovery-20261203-ci']
+permissions:
+  contents: read
+concurrency:
+  group: connect-loading-recovery-20261203
+  cancel-in-progress: false
+jobs:
+  rc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BUKLOD_APP_TARGET: connect
+      EXPO_PUBLIC_BUKLOD_APP_TARGET: connect
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      CONNECT_EAS_PROJECT_ID: fbc71093-6abb-43e6-9493-14b2c8117df8
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Regression tests and branding
+        run: bash scripts/publish-connect-production-rc-20261203.sh source
+      - name: TypeScript compilation
+        run: bash scripts/publish-connect-production-rc-20261203.sh compile
+      - name: Android exports for both runtime versions
+        run: bash scripts/publish-connect-production-rc-20261203.sh export
+      - name: Publish isolated RC only and verify exact update groups
+        run: bash scripts/publish-connect-production-rc-20261203.sh publish
