@@ -56,10 +56,26 @@ case "${1:?specify abaka, tracker, mentoring, or mentoring-scheduler}" in
    fi
    grep -F 'Mentoring scheduler requires its verified worker cutover' "$tmp/rejection.log"
    qa_sql -Atc 'select count(*) from cron.job where active' | grep -Fx 0
-   qa_sql -c 'update private.buklod_mentee_reminder_cutover_v1 set enabled=true where singleton;
-             update private.buklod_mentor_accountability_cutover_v1 set enabled=true, activated_at=now() where singleton;
-             update private.buklod_mentoring_worker_cutover_v1 set enabled=true where singleton;
-             update private.buklod_mentoring_dispatch_cutover_v1 set enabled=true where singleton;'
+   cutovers=scripts/db-reconcile/mentoring_initial_worker_cutovers_candidate.sql
+   qa_sql -c 'update cron.job set active=true where jobid=4'
+   if qa_sql -f "$cutovers" >"$tmp/rejection.log" 2>&1; then
+    echo 'Expected active job to reject initial mentoring cutover' >&2
+    exit 1
+   fi
+   grep -F 'Mentoring cutover requires four registered, paused jobs' "$tmp/rejection.log"
+   qa_sql -c 'update cron.job set active=false where jobid=4;
+             update private.buklod_mentoring_extended_reward_cutover_v1 set activated_at=now() where singleton;'
+   if qa_sql -f "$cutovers" >"$tmp/rejection.log" 2>&1; then
+    echo 'Expected prior activation history to reject initial mentoring cutover' >&2
+    exit 1
+   fi
+   grep -F 'Mentoring cutover is not in initial standby' "$tmp/rejection.log"
+   qa_sql -Atc 'select not enabled from private.buklod_mentoring_entry_cutover_v1 where singleton' | grep -Fx t
+   qa_sql -c 'update private.buklod_mentoring_extended_reward_cutover_v1 set activated_at=null where singleton'
+   qa_sql -f "$cutovers"
+   qa_sql -Atc 'select count(*) from cron.job where active' | grep -Fx 0
+   qa_sql -Atc 'select (select activated_at from private.buklod_mentoring_assessment_cutover_v1 where singleton) =
+                       (select activated_at from private.buklod_timed_reward_cutover_v1 where singleton)' | grep -Fx t
    qa_sql -c "update cron.job set schedule='* * * * *' where jobname='buklod-mentor-reward-dispatch-v1'"
    if qa_sql -f "$candidate" >"$tmp/rejection.log" 2>&1; then
     echo 'Expected registration drift to reject scheduler activation' >&2
