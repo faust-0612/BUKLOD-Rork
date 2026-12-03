@@ -85,6 +85,7 @@ BuklodScopeCallLauncher({
     setEnabled,
   ] =
     useState(false);
+  const [unsupportedScope, setUnsupportedScope] = useState(false);
 
   const [
     scopeType,
@@ -123,6 +124,7 @@ BuklodScopeCallLauncher({
         }
 
         setLoading(true);
+        setUnsupportedScope(false);
 
         try {
           const details =
@@ -158,6 +160,7 @@ BuklodScopeCallLauncher({
 
           setScopeType(type);
           setEnabled(canCall);
+          setUnsupportedScope(!canCall);
 
           if (!canCall) {
             setRoster([]);
@@ -520,6 +523,8 @@ BuklodScopeCallLauncher({
         videoClient,
       ]
     );
+
+  if (unsupportedScope) return null;
 
   if (!enabled) {
     return <Pressable accessibilityRole="button" accessibilityLabel="Retry group call setup"

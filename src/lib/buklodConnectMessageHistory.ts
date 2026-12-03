@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import {
   loadPersonDisplayNames,
   resolvePersonDisplayName,
@@ -204,9 +205,10 @@ async function hydrate(
   kind: 'direct' | 'scope',
   rows: any[]
 ) {
-  const names = await loadPersonDisplayNames(
+  // Display names are enrichment, not a condition for showing history.
+  const names = await withBuklodTimeout(loadPersonDisplayNames(
     rows.map(row => row.sender_id)
-  );
+  ), 1200, 'Connect sender display names').catch(() => ({} as Record<string, string>));
 
   return kind === 'direct'
     ? mapDirectRows(rows, names)

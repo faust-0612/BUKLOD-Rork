@@ -19,6 +19,7 @@ import {
   useBuklodPersistentNavOccupiedHeight,
 } from '@/lib/buklodSafeArea';
 import BuklodScopeCallLauncher from '@/components/BuklodScopeCallLauncher';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import React, {
   useCallback,
   useEffect,
@@ -1335,6 +1336,7 @@ const [
     useRef(0);
   const viewportHeightRef = useRef(0);
   const openAnchorFrameRef = useRef<number | null>(null);
+  const openAnchorDeadlineRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const visibleMessageCountRef = useRef(0);
   visibleMessageCountRef.current = visibleMessages.length;
   const latestVisibleMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
@@ -1499,6 +1501,8 @@ const [
     viewportHeightRef.current = 0;
     connectScrollOffsetRef.current = 0;
     viewableMessageIdsRef.current.clear();
+    if (openAnchorDeadlineRef.current !== null) clearTimeout(openAnchorDeadlineRef.current);
+    openAnchorDeadlineRef.current = null;
     if (openAnchorFrameRef.current !== null) cancelAnimationFrame(openAnchorFrameRef.current);
     openAnchorFrameRef.current = null;
     nearBottomRef.current = true;
@@ -1898,6 +1902,8 @@ const [
   // the newest row. Keep the list hidden until measured geometry confirms it.
   const finishInitialAnchor = (markOnReveal: boolean) => {
     if (!pinLatestOnOpenRef.current || !initialLoadSettledRef.current) return;
+    if (openAnchorDeadlineRef.current !== null) clearTimeout(openAnchorDeadlineRef.current);
+    openAnchorDeadlineRef.current = null;
     pinLatestOnOpenRef.current = false;
     pendingLatestScrollRef.current = false;
     nearBottomRef.current = true;
@@ -1912,6 +1918,27 @@ const [
     if (!pinLatestOnOpenRef.current || !initialLoadSettledRef.current ||
         openAnchorFrameRef.current !== null) return;
     const session = threadSessionKeyValue;
+    // The native viewability/scroll event can be absent, especially for a
+    // short list or a cached room. Do not keep the entire chat invisible.
+    if (openAnchorDeadlineRef.current === null) {
+      openAnchorDeadlineRef.current = setTimeout(() => {
+        openAnchorDeadlineRef.current = null;
+        if (currentLoadSessionRef.current !== session || !pinLatestOnOpenRef.current) return;
+        if (visibleMessageCountRef.current === 0) {
+          finishInitialAnchor(false);
+          return;
+        }
+        listRef.current?.scrollToEnd({ animated: false });
+        // Reveal usable history, but never advance unread based on an
+        // unconfirmed scroll. The normal scroll path can confirm it later.
+        pinLatestOnOpenRef.current = false;
+        pendingLatestScrollRef.current = false;
+        nearBottomRef.current = false;
+        listAnchoredRef.current = true;
+        setListAnchored(true);
+        setAwayFromLatest(true);
+      }, 1800);
+    }
     openAnchorFrameRef.current = requestAnimationFrame(() => {
       openAnchorFrameRef.current = null;
       if (currentLoadSessionRef.current !== session || !pinLatestOnOpenRef.current) return;
@@ -1949,6 +1976,8 @@ const [
   useEffect(() => () => {
     if (openAnchorFrameRef.current !== null) cancelAnimationFrame(openAnchorFrameRef.current);
     openAnchorFrameRef.current = null;
+    if (openAnchorDeadlineRef.current !== null) clearTimeout(openAnchorDeadlineRef.current);
+    openAnchorDeadlineRef.current = null;
   }, []);
 
   const applyHistoryPage = (
@@ -2046,7 +2075,7 @@ const [
           mode === 'direct'
         ) {
           const [details, page] =
-            await Promise.all([
+            await withBuklodTimeout(Promise.all([
               (supabase as any).rpc(
                 'buklod_connect_direct_thread_details',
                 {
@@ -2056,7 +2085,7 @@ const [
               fetchDirectConnectHistoryPage(
                 effectiveContainerId
               ),
-            ]);
+            ]), 8000, 'Connect direct history');
           
           if (currentLoadSessionRef.current !== requestSession) {
             return;
@@ -2097,7 +2126,7 @@ const [
         }
         else {
           const [details, page] =
-            await Promise.all([
+            await withBuklodTimeout(Promise.all([
               (supabase as any).rpc(
                 'buklod_connect_room_details',
                 {
@@ -2107,7 +2136,7 @@ const [
               fetchScopeConnectHistoryPage(
                 effectiveContainerId
               ),
-            ]);
+            ]), 8000, 'Connect scope history');
 
           if (currentLoadSessionRef.current !== requestSession) {
             return;
@@ -2179,8 +2208,8 @@ const [
           initialLoadSettledRef.current;
         initialLoadSettledRef.current = true;
 
-        if (!reloading) {
-          scheduleInitialAnchor(true);
+        if (!reloading || pinLatestOnOpenRef.current) {
+          requestOpenAnchorRef.current();
         } else if (
           nearBottomRef.current &&
           listAnchoredRef.current &&
@@ -2207,6 +2236,7 @@ const [
         setHistoryLoadError('Messages could not be refreshed. Check your connection and retry.');
 
         initialLoadSettledRef.current = true;
+        // Latest callback uses current layout state; never mark read on a failed refresh.
         scheduleInitialAnchor(false);
 
       } finally {
@@ -4056,7 +4086,7 @@ const [
       {/* PATCH_172I_CLUSTER_NO_CALL_CARD */}
       {!managedCompactScope && (
         mode === 'scope' &&
-      !organizationScope ? (
+      !organizationScope && officeEnabled ? (
         <BuklodScopeCallLauncher
           scopeId={effectiveContainerId}
           title={title}
