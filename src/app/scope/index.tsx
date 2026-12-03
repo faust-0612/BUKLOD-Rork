@@ -471,7 +471,7 @@ return (
         <></>
       )}
 
-      <View
+      {!(blueWorkspaceTabs && section === 'connect') && <View
         style={[[
           styles.tabs,
           {
@@ -505,13 +505,13 @@ return (
               >
                 <MaterialCommunityIcons
                   name={item.icon}
-                  size={blueWorkspaceTabs ? 16 : 18}
+                  size={blueWorkspaceTabs ? 23 : 18}
                   color={blueWorkspaceTabs
                     ? (canUserSelectTheme() ? (active ? '#0874DE' : '#486E9E') : (active ? '#FFE8B6' : '#D2E0F7'))
                     : (active ? colors.greenDark : colors.muted)}
                 />
 
-                <Text
+                {!blueWorkspaceTabs && <Text
                   style={[
                     styles.tabText,
                     active &&
@@ -520,13 +520,13 @@ return (
                   ]}
                 >
                   {item.label}
-                </Text>
+                </Text>}
               </Pressable>
             );
           }
         )}
 
-      </View>
+      </View>}
 
       {section === 'home' && workspaceScope ? (
         <View style={{ flex: 1, minHeight: 0 }}>
@@ -570,6 +570,7 @@ return (
                 <OrganizationCommunityConnect
                   scope={workspaceScope}
                   onBack={() => openSection('home')}
+                  onWorkspaceSection={openSection}
                   focusMessageId={params.focusMessageId}
                 />
               )
@@ -1046,10 +1047,12 @@ function LegacyScopeCommunity({
 function OrganizationCommunityConnect({
   scope,
   onBack,
+  onWorkspaceSection,
   focusMessageId,
 }: {
   scope: BuklodScope;
   onBack?: () => void;
+  onWorkspaceSection: (section: Section) => void;
   focusMessageId?: string;
 }) {
   if (
@@ -1067,6 +1070,7 @@ function OrganizationCommunityConnect({
         mode="scope"
         containerId={scope.scope_id}
         onBackOverride={onBack}
+        onWorkspaceSection={onWorkspaceSection}
         focusMessageId={focusMessageId}
       />
     </View>

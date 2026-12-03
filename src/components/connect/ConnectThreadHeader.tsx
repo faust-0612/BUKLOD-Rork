@@ -29,7 +29,11 @@ import {
 import { HIBLA } from '@/lib/connectHibla';
 import {useBuklodScopePhoto} from '@/hooks/useBuklodScopePhoto';
 
+import { ScopedConnectToolbar } from '@/components/connect/ScopedConnectToolbar';
+
 type Props = {
+  onWorkspaceSection?: (section: 'home' | 'community' | 'connect') => void;
+  onOpenScopeFiles?: () => void;
   title: string;
   subtitle?: string;
   showSubtitle?: boolean;
@@ -160,6 +164,8 @@ export function ConnectThreadHeader({
   subtitle,
   showSubtitle = true,
   compactEmbedded = false,
+  onWorkspaceSection,
+  onOpenScopeFiles,
   paddingTop,
   otherUserId,
   scopeId,
@@ -181,6 +187,10 @@ export function ConnectThreadHeader({
   const scopePhoto=useBuklodScopePhoto(scopeId);
 
   const callBusy = callStarting !== null;
+
+  if (compactEmbedded && onWorkspaceSection) {
+    return <ScopedConnectToolbar onSection={onWorkspaceSection} onSearch={onOpenLibrary} onFiles={onOpenScopeFiles} callSlot={rightSlot} appearanceSlot={appearanceSlot} />;
+  }
 
   if (compactEmbedded) {
     return (
