@@ -9,6 +9,8 @@ test('thread reveals initial nonempty list only on measured latest geometry', ()
  assert.match(open,/scrollToEnd\(\{ animated: false \}\)/);
  assert.doesNotMatch(open,/scrollToEnd[^\n]+\n\s*finishInitialAnchor/);
  assert.match(s,/contentSize.height - \(Math.max\(0, contentOffset.y\) \+ layoutMeasurement.height\) <= 2/);
+ assert.match(s,/viewableMessageIdsRef\.current\.has\(latestId\)/);
+ assert.match(s,/onViewableItemsChanged=\{onLatestViewabilityChanged\}/);
  assert.match(s,/key=\{threadSessionKeyValue\}/);
  assert.match(s,/scrollEnabled=\{listAnchored\}/);
 });

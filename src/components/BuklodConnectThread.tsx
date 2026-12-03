@@ -1337,6 +1337,16 @@ const [
   const openAnchorFrameRef = useRef<number | null>(null);
   const visibleMessageCountRef = useRef(0);
   visibleMessageCountRef.current = visibleMessages.length;
+  const latestVisibleMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
+  const latestVisibleMessageIdRef = useRef<string | null>(null);
+  latestVisibleMessageIdRef.current = latestVisibleMessageId;
+  const viewableMessageIdsRef = useRef(new Set<string>());
+  const requestOpenAnchorRef = useRef<() => void>(() => {});
+  const latestViewabilityConfig = useRef({ itemVisiblePercentThreshold: 1 }).current;
+  const onLatestViewabilityChanged = useCallback(({ viewableItems }: { viewableItems: Array<{ item: Message; isViewable: boolean }> }) => {
+    viewableMessageIdsRef.current = new Set(viewableItems.filter(row => row.isViewable).map(row => row.item.id));
+    requestOpenAnchorRef.current();
+  }, []);
 
   const nearBottomRef =
     useRef(true);
@@ -1488,6 +1498,7 @@ const [
     contentHeightRef.current = 0;
     viewportHeightRef.current = 0;
     connectScrollOffsetRef.current = 0;
+    viewableMessageIdsRef.current.clear();
     if (openAnchorFrameRef.current !== null) cancelAnimationFrame(openAnchorFrameRef.current);
     openAnchorFrameRef.current = null;
     nearBottomRef.current = true;
@@ -1917,7 +1928,10 @@ const [
       const remaining = contentHeightRef.current - viewportHeightRef.current -
         Math.max(0, connectScrollOffsetRef.current);
       if (remaining <= 2) {
-        finishInitialAnchor(markOnReveal);
+        const latestId = latestVisibleMessageIdRef.current;
+        // Estimated FlatList content height is not proof that its last row
+        // has mounted. Wait for native viewability to confirm that row.
+        if (latestId && viewableMessageIdsRef.current.has(latestId)) finishInitialAnchor(markOnReveal);
         return;
       }
       pendingLatestScrollRef.current = true;
@@ -1927,9 +1941,10 @@ const [
     });
   };
 
+  requestOpenAnchorRef.current = scheduleInitialAnchor;
   useEffect(() => {
     if (!listAnchored && initialLoadSettledRef.current) scheduleInitialAnchor();
-  }, [listAnchored, visibleMessages.length, threadSessionKeyValue]);
+  }, [listAnchored, visibleMessages.length, latestVisibleMessageId, threadSessionKeyValue]);
 
   useEffect(() => () => {
     if (openAnchorFrameRef.current !== null) cancelAnimationFrame(openAnchorFrameRef.current);
@@ -4070,6 +4085,8 @@ const [
         }}
         style={{ flex: 1, opacity: listAnchored ? 1 : 0 }}
         scrollEnabled={listAnchored}
+        viewabilityConfig={latestViewabilityConfig}
+        onViewableItemsChanged={onLatestViewabilityChanged}
         data={visibleMessages}
         keyboardShouldPersistTaps="always"
         keyboardDismissMode="none"
@@ -4296,7 +4313,8 @@ const [
           viewportHeightRef.current = layoutMeasurement.height;
           if (pinLatestOnOpenRef.current) {
             if (initialLoadSettledRef.current && contentSize.height > 0 &&
-                visibleMessageCountRef.current > 0 &&
+                latestVisibleMessageIdRef.current !== null &&
+                viewableMessageIdsRef.current.has(latestVisibleMessageIdRef.current) &&
                 contentSize.height - (Math.max(0, contentOffset.y) + layoutMeasurement.height) <= 2) {
               finishInitialAnchor(true);
             } else {
