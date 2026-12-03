@@ -2,6 +2,7 @@
 BEGIN;
 DO $test$
 DECLARE t text;
+DECLARE hold_signature text;
 BEGIN
  FOR t IN SELECT unnest(ARRAY[
  'saliksik_auto_requests','saliksik_auto_review_jobs',
@@ -34,6 +35,15 @@ BEGIN
  OR NOT has_function_privilege('authenticated',
   'public.saliksik_research_request_r4(uuid,text,text,text)','EXECUTE')
  THEN RAISE EXCEPTION 'R4 expected service or member function grant missing'; END IF;
+ -- Exhausted provider attempts use these two service-only, non-terminal paths.
+ FOREACH hold_signature IN ARRAY ARRAY['public.saliksik_auto_hold_r4(uuid,uuid,text,boolean)',
+  'public.saliksik_auto_master_hold_r4(uuid,uuid,text,boolean)']
+ LOOP
+  IF has_function_privilege('anon',hold_signature,'EXECUTE')
+   OR has_function_privilege('authenticated',hold_signature,'EXECUTE')
+   OR NOT has_function_privilege('service_role',hold_signature,'EXECUTE')
+  THEN RAISE EXCEPTION 'R4 transient hold must be service-only: %',hold_signature; END IF;
+ END LOOP;
  IF has_function_privilege('anon',
   'public.saliksik_academic_evidence_receipt_r4(uuid)','EXECUTE')
  THEN RAISE EXCEPTION 'Anonymous academic evidence leak'; END IF;
