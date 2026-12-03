@@ -1,5 +1,5 @@
 {
-  "status": "PRODUCTION_BACKEND_STANDBY_INSTALLED_RELEASE_HELD",
+  "status": "ACADEMY_VERIFIED_UC_BACKEND_ACTIVE_CONSOLIDATED_RELEASE_HELD",
   "source": "0fce8f8ecf07382977e8503d63e95f231ed68f1d",
   "sourceTree": "755d8388aeb4248947aca698bc8f5c2ccea78b29",
   "sourceBranch": "integration/genesis-206-production-runtime-intake-20261202",
@@ -77,7 +77,7 @@
       "latestSeen": "2026-12-02T22:56:58.466002Z",
       "source": "aggregate read-only registry; not new OTA release readback"
     },
-    "mandatoryPolicy": "MAIN-only scoped policy installed, disabled; shared minimum/recommended 1.0.0 unchanged. Genesis and legacy client scoped policy isolated QA passed; final OTA adoption not verified."
+    "mandatoryPolicy": "MAIN-only cutoff remains disabled; shared floor 1.0.0; production 2.0.6 has 3 registry installation records without native_build; no new OTA group or exact build32 confirmation."
   },
   "activation": {
     "publishAuthorized": false,
@@ -98,7 +98,8 @@
     "Existing mandatory-update contract and standalone app separation remain unchanged.",
     "Owner reports Play release live. Existing Expo QA success applies only to prior SHA. Latest six mentoring commits reconciled without native/config changes; exact updated source QA and actual backend deployment/verification still required. No activation or publish.",
     "2026-12-03 recheck: owner requested immediate release, but exact-source QA success is not a backend/runtime/Play/policy pass. No new release trigger, no production write, no mandatory cutoff. Expo publishing access not available in current session; no separate active disposable Supabase project. Existing release pin preserved.",
-    "Superseding 2026-12-03 update: production writes above succeeded; earlier no-write notes are historical. Bundled migrations are authoritative installation receipts; do not replay original candidate migrations. All Action Tracker RPCs are revoked from public/anon/authenticated/service_role in standby. Grant only reviewed authenticated RPCs after full suite and live access verification. No new OTA or mandatory cutoff."
+    "Superseding 2026-12-03 update: production writes above succeeded; earlier no-write notes are historical. Bundled migrations are authoritative installation receipts; do not replay original candidate migrations. All Action Tracker RPCs are revoked from public/anon/authenticated/service_role in standby. Grant only reviewed authenticated RPCs after full suite and live access verification. No new OTA or mandatory cutoff.",
+    "2026-12-03 Academy: verified isolated source/database QA, nine exact schema candidates applied, first-stage UC engine activated with unverified research intake and service review settlement ACLs revoked. All five new edge functions listed ACTIVE v1, not equivalent to successful worker execution. Consolidated source includes server-gated Academy dashboard and imported free-only helper; final QA could not start due Expo quota. No mandatory cutoff or OTA publication. No new Supabase project or APK built."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -149,6 +150,66 @@
       "Mentor reward scheduler"
     ],
     "activation": "HELD",
-    "publish": "NOT_PERFORMED"
+    "publish": "NOT_PERFORMED",
+    "deployedEdgeWorkers": [
+      {
+        "name": "buklod-mentoring-exemption-review",
+        "version": 1
+      },
+      {
+        "name": "buklod-mentoring-evidence-worker",
+        "version": 1
+      },
+      {
+        "name": "buklod-abaka-auto-v1",
+        "version": 1
+      }
+    ]
+  },
+  "academy": {
+    "sourceQa": "22867d2f698ac3f31e17608c490d55e53f695548",
+    "qaState": "success",
+    "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a239fb-767c-7deb-99fb-04e1a3448f0c#job-01a239fb-79b2-7162-b518-60c0a0d69649",
+    "schemaMigration": "20261203034156",
+    "activationMigration": "20261203034647",
+    "credentialCatalogCount": 53,
+    "privateBuckets": 2,
+    "enabled": true,
+    "verifiedSourceModules": [
+      "daily_reading",
+      "word",
+      "abaka_foundation"
+    ],
+    "observedHistoricalSourceCounts": {
+      "daily_reading": 412,
+      "word": 394,
+      "abaka": 169
+    },
+    "observedUcRecords": 0,
+    "observedAwards": 0,
+    "researchIntakeEnabled": false,
+    "facultyFinalizeEnabled": false,
+    "authorizedSignaturePresent": false,
+    "providerBudgetRpcPresent": false,
+    "edgeFunctions": [
+      {
+        "name": "buklod-academy-paper-v1",
+        "version": 1
+      },
+      {
+        "name": "buklod-academy-research-ai-v2",
+        "version": 1
+      }
+    ],
+    "clientReleased": false
+  },
+  "latestCumulativeSource": {
+    "sha": "5a2d8a6cf61d2e11620c11b6d31f83169ebf96d9",
+    "branch": "integration/genesis-206-final-activation-20261203",
+    "qaState": "NOT_STARTED_QUOTA_EXHAUSTED",
+    "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
+    "reason": "Expo Free plan CI/CD and Simulator 60 minute limit reached; status says reset Jan 1 2027. GitHub workflow runs 47030368197 and 47030369815 failed. No new Android export or authenticated EAS readback.",
+    "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
+    "publish": false
   }
 }
