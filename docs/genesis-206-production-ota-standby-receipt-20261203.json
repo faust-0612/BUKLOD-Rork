@@ -102,7 +102,8 @@
     "2026-12-03 Academy: verified isolated source/database QA, nine exact schema candidates applied, first-stage UC engine activated with unverified research intake and service review settlement ACLs revoked. All five new edge functions listed ACTIVE v1, not equivalent to successful worker execution. Consolidated source includes server-gated Academy dashboard and imported free-only helper; final QA could not start due Expo quota. No mandatory cutoff or OTA publication. No new Supabase project or APK built.",
     "2026-12-03 readback: Academy enabled=true, 53 active credentials, 0 UC ledger rows; five Academy/mentoring/ABAKA Edge deployments ACTIVE v1; no matching active or inactive cron jobs; MAIN scoped minimum 2.0.6 remains disabled. Fixed one synthetic tracker fixture SQL delimiter and confirmed GitHub readback. No production changes this pass. Full behavior suite and production release remain held.",
     "2026-12-03 SALIKSIK: five exact tested migration blobs installed atomically with full standby lockdown, private bucket restrictive policy, all four reward rules inactive; verified 12 RLS tables, 34 RPCs, zero callable by app/service roles and zero ledger records. Three authenticated Edge functions deployed v1 and read back ACTIVE; no live provider invocation or member activation. Catalog gate now requires SALIKSIK and Academy activation; expected HOLD observed. No production OTA or mandatory activation.",
-    "2026-12-03: registered four mentoring cron jobs transactionally with active=false; no reminder, reward or penalty processing enabled. Verified five disabled worker responses. Action Tracker scoped activation already applied by parallel work. Strengthened release catalog gate, verified HOLD on production. Mandatory package cutoff unchanged disabled; no OTA published."
+    "2026-12-03: registered four mentoring cron jobs transactionally with active=false; no reminder, reward or penalty processing enabled. Verified five disabled worker responses. Action Tracker scoped activation already applied by parallel work. Strengthened release catalog gate, verified HOLD on production. Mandatory package cutoff unchanged disabled; no OTA published.",
+    "2026-12-03: confirmed existing SALIKSIK service guard rejected modern JSON JWT role, corrected to auth.role() in incremental production migration with five transactional claim tests; all RPC ACLs and reward/rollout disabled state unchanged. Four mentoring jobs still inactive. Provider invocation and final OTA export remain unverified."
   ],
   "latestStandby": {
     "sourceBranch": "dev/genesis-main-package-update-isolation-20261203",
@@ -227,9 +228,9 @@
     "clientReleased": false
   },
   "latestCumulativeSource": {
-    "sha": "66f6caff3abcad2705155d05bb16ac5a0a394125",
+    "sha": "a88a6ad768b8a01a4a6f2a14193040d81ff09118",
     "branch": "integration/genesis-206-final-activation-20261203",
-    "qaState": "CATALOG_HOLD_VERIFIED_INACTIVE_SCHEDULERS_REGISTERED",
+    "qaState": "SALIKSIK_SERVICE_CLAIM_COMPATIBILITY_VERIFIED_FULL_RELEASE_HELD",
     "qaUrl": "https://expo.dev/accounts/faust_0612/projects/buklod/workflows/01a23a03-ef81-7499-9f28-4729b53a5d07#job-01a23a03-f168-7ce3-9280-d14495de8e12",
     "reason": "Final RC QA and publish pending; Vercel build-rate-limit on preceding app source f59ae70c. New source changes only catalog gate. Actual mentoring cutovers and ABAKA worker readiness required.",
     "productionCompatibleRuntime": "2.0.6-genesis-production-rc",
@@ -274,6 +275,21 @@
     ],
     "providerRuntimeVerified": false,
     "clientReleased": false,
-    "activation": "HELD"
+    "activation": "HELD",
+    "serviceClaimCompatibility": {
+      "migration": "20261203092707",
+      "commit": "a88a6ad768b8a01a4a6f2a14193040d81ff09118",
+      "tests": [
+        "modern service claim accepted",
+        "legacy service claim accepted",
+        "authenticated claim denied",
+        "anonymous claim denied",
+        "missing claim denied"
+      ],
+      "memberEnabled": false,
+      "activeRewardRules": 0,
+      "exposedRpcCount": 0,
+      "providerRuntimeVerified": false
+    }
   }
 }
