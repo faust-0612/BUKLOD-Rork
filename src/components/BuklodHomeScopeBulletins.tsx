@@ -1,7 +1,7 @@
 import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, {
   useCallback,
-  useEffect,
+  useRef,
   useMemo,
   useState,
 } from 'react';
@@ -40,6 +40,7 @@ import BuklodBulletinVideo
   from '@/components/BuklodBulletinVideo';
 
 import SquareMediaCard from '@/components/SquareMediaCard';
+import { useAuth } from '@/providers/AuthProvider';
 
 type MyScope = {
   scope_id: string;
@@ -233,8 +234,8 @@ export default function BuklodHomeScopeBulletins() {
     activeScope,
   } = useBuklodScope();
 
-  const [cards, setCards] =
-    useState<BulletinCard[]>([]);
+  const { user } = useAuth();
+  const [cardState, setCardState] = useState<{ key: string; cards: BulletinCard[] }>({ key: '', cards: [] });
 
   const [loading, setLoading] =
     useState(false);
@@ -263,8 +264,9 @@ export default function BuklodHomeScopeBulletins() {
     );
 
   const activeKey =
-    active
+    active && user?.id
       ? [
+          user.id,
           active.scope_type,
           active.scope_id,
           showFaithContent
@@ -273,10 +275,17 @@ export default function BuklodHomeScopeBulletins() {
         ].join(':')
       : '';
 
+  const currentKey = useRef(activeKey);
+  currentKey.current = activeKey;
+  const generation = useRef(0);
+  const cards = cardState.key === activeKey ? cardState.cards : [];
   const load =
     useCallback(
       async () => {
-        if (!active) {
+        const request = ++generation.current;
+        const isCurrent = () => currentKey.current === activeKey && generation.current === request;
+        const setCards = (next: BulletinCard[]) => { if (isCurrent()) setCardState({ key: activeKey, cards: next }); };
+        if (!active || !activeKey) {
           setCards([]);
           return;
         }
@@ -328,23 +337,17 @@ export default function BuklodHomeScopeBulletins() {
         setLoading(false);
 
         try {
-          const {
-            data: scopeRows,
-            error: scopeError,
-          } = await (
-            supabase as any
-          ).rpc(
-            'buklod_my_scopes'
-          );
-
-          if (scopeError) {
-            throw scopeError;
+          // A Cluster already selected by the scope provider needs only its own
+          // read; the bulletin table's RLS remains the authority for content.
+          let scopes: MyScope[];
+          if (active.scope_type === 'CLUSTER' && isActiveMember(active)) {
+            scopes = [active];
+          } else {
+            const { data: scopeRows, error: scopeError } = await (supabase as any).rpc('buklod_my_scopes');
+            if (scopeError) throw scopeError;
+            scopes = (scopeRows ?? []) as MyScope[];
           }
-
-          const scopes =
-            (
-              scopeRows ?? []
-            ) as MyScope[];
+          if (!isCurrent()) return;
 
           const targets =
             scopes
@@ -430,6 +433,7 @@ export default function BuklodHomeScopeBulletins() {
             throw bulletinError;
           }
 
+          if (!isCurrent()) return;
           const rows =
             (
               bulletinRows ?? []
@@ -465,6 +469,9 @@ export default function BuklodHomeScopeBulletins() {
             }
           }
 
+          // Publish text immediately; optional signed media must not hold up the section.
+          const textCards = targets.map(scope => ({ scope, bulletin: firstByScope.get(scope.scope_id) ?? null }));
+          setCards(textCards);
           const withMedia =
             await Promise.all(
               targets.map(
@@ -484,19 +491,12 @@ export default function BuklodHomeScopeBulletins() {
                     };
                   }
 
-                  const {
-                    data: signed,
-                  } = await (
-                    supabase as any
-                  )
-                    .storage
-                    .from(
-                      'scope-bulletin-media'
-                    )
-                    .createSignedUrl(
-                      bulletin.media_path,
-                      3600
-                    );
+                  const signed = await (async () => {
+                    try {
+                      const { data } = await supabase.storage.from('scope-bulletin-media').createSignedUrl(bulletin.media_path!, 3600);
+                      return data;
+                    } catch { return null; }
+                  })();
 
                   return {
                     scope,
@@ -512,6 +512,7 @@ export default function BuklodHomeScopeBulletins() {
               )
             );
 
+          if (!isCurrent()) return;
           setCards(
             withMedia
           );
@@ -539,18 +540,19 @@ export default function BuklodHomeScopeBulletins() {
             setCards([]);
           }
         } finally {
-          setLoading(false);
+          if (isCurrent()) setLoading(false);
         }
       },
       [
         activeKey,
+        active?.name,
+        active?.is_admin,
+        active?.membership_status,
         showFaithContent,
       ]
     );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Focus is the sole loading trigger: mounting also focuses the route.
   /*
    * PATCH_170C_BULLETIN_FOCUS_REFRESH
    *
@@ -562,13 +564,13 @@ export default function BuklodHomeScopeBulletins() {
     useCallback(() => {
       void load();
 
-      return undefined;
+      return () => { generation.current += 1; };
     }, [load])
   );
 
 
   if (
-    !active ||
+    !active || !activeKey ||
     ![
       'PUBLIC',
       'CLUSTER',
