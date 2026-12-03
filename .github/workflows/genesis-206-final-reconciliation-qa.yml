@@ -95,3 +95,5 @@ jobs:
 # Exact rerun: isolate volatile finance RPC from review receipt readback.
 
 # Verify approved mentoring 48-hour pre-credit hold against isolated finance fixture.
+
+# Progressive integrity case policy and canonical timed consumer parity test.
