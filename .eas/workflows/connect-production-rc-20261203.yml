@@ -1,0 +1,26 @@
+name: Connect production-configured isolated RC 2026-12-03
+on:
+  push:
+    branches: ['release/connect-conso-20261203-production-rc']
+defaults:
+  tools:
+    node: 22.16.0
+jobs:
+  connect_prod_rc:
+    name: Verify and publish isolated production-configured Connect RC
+    environment: production
+    env:
+      BUKLOD_APP_TARGET: connect
+      EXPO_PUBLIC_BUKLOD_APP_TARGET: connect
+      CONNECT_EAS_PROJECT_ID: fbc71093-6abb-43e6-9493-14b2c8117df8
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Source contracts and branding
+        run: bash scripts/publish-connect-production-rc-20261203.sh source
+      - name: TypeScript compile
+        run: bash scripts/publish-connect-production-rc-20261203.sh compile
+      - name: Verify production config and export both Android runtimes
+        run: bash scripts/publish-connect-production-rc-20261203.sh export
+      - name: Publish isolated RC groups and verify server receipts
+        run: bash scripts/publish-connect-production-rc-20261203.sh publish
