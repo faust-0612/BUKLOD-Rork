@@ -18,7 +18,32 @@ for attempt in 1 2; do
 done
 sql -Atc "select count(*) from public.saliksik_rollout where id and not member_enabled" | grep -Fx 1
 sql -f supabase/tests/saliksik_auto_research_security_r4.sql
-sql -c "update public.saliksik_rollout set member_enabled=true where id"
+activation=scripts/db-reconcile/saliksik_r4_member_activation_candidate.sql
+sql -c "update public.buklod_point_rules set is_active=false where activity_type in ('saliksik_discover','saliksik_investigate','saliksik_master','saliksik_series')"
+if sql -f "$activation" >/tmp/role.log 2>&1; then
+ echo 'Expected activation without an administrator to fail' >&2
+ exit 1
+fi
+grep -F 'SALIKSIK activation requires a system administrator' /tmp/role.log
+admin="set request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'"
+if sql -c "$admin" -f "$activation" >/tmp/publication.log 2>&1; then
+ echo 'Expected activation without a published collection to fail' >&2
+ exit 1
+fi
+grep -F 'no_verified_published_collection' /tmp/publication.log
+sql -Atc "select count(*) from public.buklod_point_rules where activity_type in ('saliksik_discover','saliksik_investigate','saliksik_master','saliksik_series') and not is_active" | grep -Fx 4
+sql -Atc "select not member_enabled from public.saliksik_rollout where id" | grep -Fx t
+sql <<'SQL'
+INSERT INTO public.saliksik_sources(id,uploaded_by,title,file_name,mime_type,storage_path,size_bytes,content_sha256)
+VALUES('dddddddd-dddd-dddd-dddd-dddddddddddd','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+       'Synthetic review collection','review.txt','text/plain','originals/review.txt',100,repeat('a',64));
+INSERT INTO public.saliksik_collections(source_id,title,status,published_at)
+VALUES('dddddddd-dddd-dddd-dddd-dddddddddddd','Synthetic review collection','published',now());
+SQL
+sql -c "$admin" -f "$activation"
+sql -Atc "select member_enabled from public.saliksik_rollout where id" | grep -Fx t
+sql -Atc "select count(*) from public.buklod_point_rules where activity_type in ('saliksik_discover','saliksik_investigate','saliksik_master','saliksik_series') and is_active" | grep -Fx 4
+sql -Atc "select count(*) from public.buklod_points_ledger" | grep -Fx 0
 if sql -f scripts/db-reconcile/saliksik_r4_standby_acl_candidate.sql >/tmp/rejection.log 2>&1; then
  echo 'Expected active rollout to reject standby ACL change' >&2
  exit 1
