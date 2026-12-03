@@ -64,7 +64,12 @@ test('fullscreen chrome and comment actions do not obscure the video and status 
   assert.match(view, /videoViewerShowHint/);
   assert.match(view, /Reconnecting video…/);
   assert.match(engagement, /showCommentPreview = true/);
-  assert.match(engagement, /showCommentPreview && commentPreview/);
+  assert.match(engagement, /\{showCommentPreview && \(commentPreview \|\| totalComments > 0\) \? \(/);
+  const previewSlot = engagement.slice(
+    engagement.indexOf('<View style={styles.commentPreviewSlot}>'),
+    engagement.indexOf('const styles ='),
+  );
+  assert.match(previewSlot, /\{commentPreview \? \(\s*<BuklodCommunityCommentPreview/);
   assert.doesNotMatch(engagement, /Recent comment/);
   assert.match(component, /viewerSafeInsets\.top \+ 16/);
 });
