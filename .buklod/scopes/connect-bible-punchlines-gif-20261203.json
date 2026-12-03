@@ -2,7 +2,7 @@
   "contractVersion": 2,
   "objective": "Add 24 original Filipino Bible Character Punchlines GIFs to the Genesis MAIN reaction catalog.",
   "baseRef": "fa04b0b258a77f1e43ddc94acaecd04bd58491ff",
-  "productionBaselineEvidence": "Genesis integration source pinned at fa04b0b. Canonical main source observed at 9aed7d6. Production runtime containing this category has not been verified.",
+  "productionBaselineEvidence": "Genesis integration source pinned at fa04b0b. Canonical main source observed at 9aed7d6. Production runtime containing this category has not been verified. The pre-existing legacy runtime regex fails on the integration baseline because it predates the explicit Genesis RC branch. The release marker assertions remain in force.",
   "chosenApproach": "Use the existing shared GIF catalog and commit-pinned HTTPS URLs for the original pack.",
   "selectionRationale": "Existing native and web consumers use HTTPS media URLs and the original pack can load on demand without increasing the Expo OTA download.",
   "alternativeApproaches": [
@@ -12,7 +12,8 @@
   "acceptanceChecks": [
     "Dedicated category returns all 24 GIFs and no GIPHY results.",
     "Search the original captions with paging and use normal GIF send.",
-    "Confirm animated preview and send in a verified Android and web RC."
+    "Confirm animated preview and send in a verified Android and web RC.",
+    "Run the Expo config under normal production, staging, Classroom and authorized Genesis RC environments, including rejected RC flag combinations."
   ],
   "preserveBehaviors": [
     "Existing GIF categories, GIPHY search and fallback behavior.",
@@ -20,10 +21,12 @@
     "Existing Wall comment media flow and Expo runtime."
   ],
   "riskAreas": [
-    "connect"
+    "connect",
+    "release-identity"
   ],
   "regressionTests": [
-    "tests/connect-bible-punchlines-gif.test.mjs"
+    "tests/connect-bible-punchlines-gif.test.mjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
   ],
   "allowedPaths": [
     "src/lib/buklodConnectGifCatalog.ts",
@@ -51,7 +54,8 @@
     "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Peter.gif",
     "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Peter-Kanto.gif",
     "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth.gif",
-    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth-Kanto.gif"
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth-Kanto.gif",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
