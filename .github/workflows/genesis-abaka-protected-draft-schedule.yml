@@ -1,0 +1,34 @@
+name: Genesis ABAKA protected daily draft
+on:
+  schedule:
+    # 05:30 Asia/Manila, following day relative to UTC.
+    - cron: '30 21 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: buklod-main-abaka-protected-draft
+  cancel-in-progress: false
+jobs:
+  draft-only:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && github.ref == 'refs/heads/main' && vars.ABAKA_EXTERNAL_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    environment: abaka-draft-worker
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check source and draft-only contract
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --test tests/genesis-abaka-protected-draft-schedule.test.mjs
+      - name: Invoke authenticated MAIN draft worker without a database HTTP queue
+        env:
+          ABAKA_EXTERNAL_SCHEDULE_ENABLED: ${{ vars.ABAKA_EXTERNAL_SCHEDULE_ENABLED }}
+          ABAKA_AUTO_CRON_SECRET: ${{ secrets.ABAKA_AUTO_CRON_SECRET }}
+        run: node scripts/run-abaka-secure-draft-schedule.mjs
