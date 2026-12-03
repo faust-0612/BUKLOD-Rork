@@ -45,7 +45,8 @@ async function generateJSON(apiKey:string,prompt:string,maxTokens:number,tempera
     body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],
      generationConfig:{temperature,responseMimeType:'application/json',maxOutputTokens:maxTokens}}),
    });
-   if(response.status===404){err='model_unavailable';continue;}
+   // Try each configured model once for model absence or transient upstream failure.
+   if([404,500,502,503,504].includes(response.status)){err='model_unavailable';continue;}
    if(response.status===429)throw new Error('generation_quota_limited');
    if(!response.ok)throw new Error('generation_http_'+response.status);
    const value=await response.json();
