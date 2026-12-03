@@ -1,0 +1,20 @@
+name: Connect consolidated QA OTA 2026-12-03
+on:
+  push:
+    branches: ['release/connect-conso-20261203-qa']
+defaults:
+  tools:
+    node: 22.16.0
+jobs:
+  connect_qa:
+    name: Verify and publish both existing Connect Android QA runtimes
+    environment: preview
+    env:
+      BUKLOD_APP_TARGET: connect
+      EXPO_PUBLIC_BUKLOD_APP_TARGET: connect
+      CONNECT_EAS_PROJECT_ID: fbc71093-6abb-43e6-9493-14b2c8117df8
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Exact source gates, Android exports and QA OTA
+        run: bash scripts/publish-connect-conso-qa-20261203.sh
