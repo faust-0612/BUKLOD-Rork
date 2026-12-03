@@ -15,8 +15,10 @@ test('batch requires both cutovers, reads durable timely receipts, binds same me
  assert.match(sql,/grant execute on function public\.buklod_finalize_mentoring_batch_v1\(integer\) to service_role/);
  assert.doesNotMatch(sql,/insert into public\.buklod_points_ledger|insert into public\.community_posts/i);
 });
-test('direct finalizer also rejects unbound mentoring response when assessment enforcement is enabled',()=>{
+test('direct finalizer requires both enabled cutovers and an exact bound mentoring response',()=>{
  const sql=read('scripts/db-reconcile/mentoring_assessment_verification_candidate.sql');
  assert.match(sql,/private\.buklod_timed_receipt_binding_ok_v1\(s.id,p_mentee_id\)/);
  assert.match(sql,/buklod_mentoring_assessment_cutover_v1/);
+ assert.match(sql,/buklod_mentoring_worker_cutover_v1/);
+ assert.match(sql,/if not coalesce\(private.buklod_timed_receipt_binding_ok_v1/);
 });

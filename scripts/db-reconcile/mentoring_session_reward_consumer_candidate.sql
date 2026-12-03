@@ -30,14 +30,19 @@ declare q private.buklod_timed_reward_outbox_v1;
  cutover private.buklod_timed_reward_cutover_v1;
  period private.buklod_community_settlement_periods;
  rule private.buklod_community_qmp_rule_versions;
- bp_id uuid; qmp_id uuid; inserted_event uuid; expected_type text; expected_bp int; expected_qmp int;
+ pid uuid; bp_id uuid; qmp_id uuid; inserted_event uuid; expected_type text; expected_bp int; expected_qmp int;
 begin
  select * into cutover from private.buklod_timed_reward_cutover_v1 where singleton=true for share;
  if not found or not cutover.enabled or cutover.activated_at is null then return jsonb_build_object('state','disabled'); end if;
- select * into q from private.buklod_timed_reward_outbox_v1 where source_key=p_source_key for update;
+ select * into q from private.buklod_timed_reward_outbox_v1 where source_key=p_source_key;
  if not found then return jsonb_build_object('state','unavailable'); end if;
  if q.state='credited' then return jsonb_build_object('state','credited','bp_ledger_id',q.bp_ledger_id,'qmp_event_id',q.qmp_event_id); end if;
+ -- Lock session before outbox: finalization holds the same session before inserting receipts.
  select * into s from private.buklod_mentor_timed_sessions_v1 where id=q.session_id for share;
+ if not found then return jsonb_build_object('state','unavailable'); end if;
+ select * into q from private.buklod_timed_reward_outbox_v1 where source_key=p_source_key and session_id=s.id for update;
+ if not found then return jsonb_build_object('state','unavailable'); end if;
+ if q.state='credited' then return jsonb_build_object('state','credited','bp_ledger_id',q.bp_ledger_id,'qmp_event_id',q.qmp_event_id); end if;
  if not found or s.state<>'ended_pending_evidence' or s.started_at<cutover.activated_at or q.mentor_id<>s.mentor_id
  or not exists(select 1 from private.buklod_timed_evidence_validation_v1 e where e.session_id=s.id and e.evidence_path=s.evidence_path)
  then return jsonb_build_object('state','held','reason','SESSION_OR_EVIDENCE_INVALID'); end if;
@@ -45,10 +50,16 @@ begin
  if not exists(select 1 from public.profiles p where p.id=s.mentor_id and p.is_active=true and p.user_deactivated_at is null and p.role::text<>'system_admin')
  or exists(select 1 from public.user_roles r where r.user_id=s.mentor_id and r.role='system_admin' and r.is_active)
  or exists(select 1 from public.buklod_foundation_protected_principals p where p.user_id=s.mentor_id and p.protected)
- or private.buklod_is_platform_official_v1(s.mentor_id)
- or not public.buklod_user_is_active_scope_member(s.scope_id,s.mentor_id)
+ or coalesce(private.buklod_is_platform_official_v1(s.mentor_id),true)
+ or exists(select 1 from public.buklod_scope_role_assignments r join public.buklod_scopes sc on sc.id=r.scope_id where r.user_id=s.mentor_id and r.status='ACTIVE' and r.role_key='SYSTEM_ADMIN' and sc.scope_type='SYSTEM' and sc.status='ACTIVE')
+ or not exists(select 1 from public.buklod_scope_role_assignments r where r.user_id=s.mentor_id and r.scope_id=s.scope_id and r.status='ACTIVE' and r.role_key in ('ADMIN','CLUSTER_ADMIN'))
+ or not coalesce(public.buklod_user_is_active_scope_member(s.scope_id,s.mentor_id),false)
  or not coalesce(public.has_capability(s.mentor_id,'mentor'),false)
  then return jsonb_build_object('state','held','reason','MENTOR_INELIGIBLE'); end if;
+ -- Recovery is recorded by the verified-learner trigger before the outbox is consumed.
+ if not exists(select 1 from private.buklod_mentor_accountability_cutover_v1 c where c.singleton and c.enabled)
+ or not exists(select 1 from private.buklod_mentor_accountability_v1 a where a.mentor_id=s.mentor_id and a.observed_at>=now()-interval '2 hours' and not a.hold_regular_reward)
+ then return jsonb_build_object('state','held','reason','ACCOUNTABILITY_NOT_VERIFIED'); end if;
  if q.mentee_id is null then
   expected_bp:=50;expected_qmp:=12;expected_type:='VERIFIED_MENTOR_SESSION';
   if q.source_key<>'mentor_session:'||s.id::text or not exists(select 1 from private.buklod_timed_verified_mentee_v1 v where v.session_id=s.id) then return jsonb_build_object('state','held','reason','NO_VERIFIED_LEARNER'); end if;
@@ -61,8 +72,8 @@ begin
  if q.bp<>expected_bp or q.qmp<>expected_qmp then raise exception 'Unexpected mentoring reward rate'; end if;
  -- Serialize credits for this mentor. No changes to other financial functions.
  perform pg_advisory_xact_lock(hashtextextended('buklod:mentor-reward:'||q.mentor_id::text,0));
- period:=private.buklod_community_qmp_ensure_period_v1();
- select * into period from private.buklod_community_settlement_periods p where p.id=period.id for share;
+ period:=private.buklod_community_qmp_ensure_period_v1();pid:=period.id;
+ select * into period from private.buklod_community_settlement_periods p where p.id=pid for share;
  if period.id is null or period.status<>'OPEN' or q.created_at<period.starts_at or q.created_at>=period.ends_at
  then return jsonb_build_object('state','held','reason','SETTLEMENT_RECONCILIATION_REQUIRED'); end if;
  select * into rule from private.buklod_community_qmp_rule_versions r where r.rule_version=period.rule_version;

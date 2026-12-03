@@ -84,12 +84,18 @@ begin
  if not exists(select 1 from private.buklod_mentoring_assessment_cutover_v1 c where c.singleton and c.enabled) then return new; end if;
  if tg_table_name='learning_lesson_responses' then
   kind:='canonical';lesson:=new.lesson_id;
+  if tg_op='UPDATE' then
+   if old.id is distinct from new.id or old.user_id is distinct from new.user_id or old.lesson_id is distinct from new.lesson_id then raise exception 'Assessment identity cannot change' using errcode='42501'; end if;
+  end if;
   if not exists(select 1 from public.learning_lessons l join public.learning_tracks t on t.id=l.track_id where l.id=lesson and t.stage_code::text in ('101','102','103','104','105')) then return new; end if;
   if tg_op='UPDATE' then
    if old.user_id is not distinct from new.user_id and old.lesson_id is not distinct from new.lesson_id and old.enrollment_id is not distinct from new.enrollment_id and old.question_answers is not distinct from new.question_answers and old.reflection_text is not distinct from new.reflection_text and old.submitted_at is not distinct from new.submitted_at then return new; end if;
   end if;
  elsif tg_table_name='mentoring_release_submissions' then
   kind:='release';lesson:=new.release_id;
+  if tg_op='UPDATE' then
+   if old.id is distinct from new.id or old.user_id is distinct from new.user_id or old.release_id is distinct from new.release_id then raise exception 'Assessment identity cannot change' using errcode='42501'; end if;
+  end if;
   if not exists(select 1 from public.mentoring_lesson_releases r where r.id=lesson and r.stage_code in (106,107)) then return new; end if;
   if tg_op='UPDATE' then
    if old.user_id is not distinct from new.user_id and old.release_id is not distinct from new.release_id and old.question_answers is not distinct from new.question_answers and old.reflection_text is not distinct from new.reflection_text and old.response_text is not distinct from new.response_text and old.submitted_at is not distinct from new.submitted_at then return new; end if;
@@ -109,10 +115,15 @@ begin
  if new.id is null then raise exception 'Response identifier required'; end if;
  -- Keep canonical grader's transaction timestamps comparable; separately enforce wall-clock deadline.
  server_time:=now();
- if decision->>'mode'='mentored' and clock_timestamp()>(decision->>'deadline')::timestamptz then raise exception 'Mentoring assessment window expired'; end if;
+ if tg_when='BEFORE' and decision->>'mode'='mentored' and clock_timestamp()>(decision->>'deadline')::timestamptz then raise exception 'Mentoring assessment window expired'; end if;
  version:=private.buklod_timed_lesson_version_v1(kind,lesson);
- -- Never trust the submitted_at value supplied by an old client or direct table write.
- new.submitted_at:=server_time;
+  -- BEFORE validates and server-stamps; AFTER binds the actual persisted identity.
+ -- ON CONFLICT DO UPDATE may discard the proposed INSERT id entirely.
+ if tg_when='BEFORE' then
+  new.submitted_at:=server_time;
+  return new;
+ end if;
+ if new.submitted_at is distinct from server_time then raise exception 'Assessment timestamp not server-stamped' using errcode='42501'; end if;
  insert into private.buklod_mentoring_response_bindings_v1(kind,source_id,user_id,lesson_id,scope_id,lesson_version,mode,session_id,response_digest,bound_at,deadline)
  values(kind,new.id,actor,lesson,scope_id,version,decision->>'mode',(decision->>'session_id')::uuid,
  private.buklod_timed_response_digest_v1(new.id,new.question_answers,new.reflection_text,new.submitted_at),server_time,(decision->>'deadline')::timestamptz)
@@ -124,6 +135,9 @@ end; $responseguard$;
 revoke all on function private.buklod_mentoring_response_guard_v1() from public,anon,authenticated;
 create trigger buklod_mentoring_response_guard_v1 before insert or update on public.learning_lesson_responses for each row execute function private.buklod_mentoring_response_guard_v1();
 create trigger buklod_mentoring_release_response_guard_v1 before insert or update on public.mentoring_release_submissions for each row execute function private.buklod_mentoring_response_guard_v1();
+-- Persist the receipt before existing cluster approval enqueue and the release completion guard.
+create trigger aaa_buklod_mentoring_response_binding_v1 after insert or update on public.learning_lesson_responses for each row execute function private.buklod_mentoring_response_guard_v1();
+create trigger aaa_buklod_mentoring_release_binding_v1 after insert or update on public.mentoring_release_submissions for each row execute function private.buklod_mentoring_response_guard_v1();
 
 -- Recheck the accepted response, not an arbitrary caller-supplied approval timestamp.
 -- A pending legacy response without a binding is intentionally not grandfathered by timestamp:
@@ -187,6 +201,6 @@ revoke all on function private.buklod_mentoring_completion_guard_v1() from publi
 create trigger buklod_mentoring_progress_guard_v1 before insert or update on public.lesson_progress for each row execute function private.buklod_mentoring_completion_guard_v1();
 create trigger buklod_mentoring_attempt_guard_v1 before insert or update on public.member_lesson_attempts for each row execute function private.buklod_mentoring_completion_guard_v1();
 -- Alphabetic order: existing response guard must record receipt before release approval guard.
-create trigger zz_buklod_mentoring_release_completion_guard_v1 before insert or update on public.mentoring_release_submissions for each row execute function private.buklod_mentoring_completion_guard_v1();
+create trigger zz_buklod_mentoring_release_completion_guard_v1 after insert or update on public.mentoring_release_submissions for each row execute function private.buklod_mentoring_completion_guard_v1();
 
 commit;
