@@ -699,6 +699,7 @@ function BuklodConnectThreadInner({
 
   const {
     profile,
+    user,
   } =
     useAuth();
 
@@ -1189,7 +1190,7 @@ const [
 
     void (async () => {
       const details =
-        await readBuklodRoomDetails(effectiveContainerId, profileId).catch(error => ({data:null,error}));
+        await readBuklodRoomDetails(effectiveContainerId, user?.id).catch(error => ({data:null,error}));
 
       if (!active) {
         return;
@@ -1234,7 +1235,7 @@ const [
   }, [
     effectiveContainerId,
     mode,
-    profileId,
+    user?.id,
   ]);
 
   const [
@@ -1761,6 +1762,7 @@ const [
         effectiveContainerId,
         mode,
         profileId,
+        user?.id,
         threadSessionKeyValue,
       ]
     );
@@ -2084,7 +2086,7 @@ const [
         else {
           const [details, page] =
             await Promise.all([
-              readBuklodRoomDetails(effectiveContainerId, profileId),
+              readBuklodRoomDetails(effectiveContainerId, user?.id),
               fetchScopeConnectHistoryPage(
                 effectiveContainerId
               ),

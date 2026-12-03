@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -63,6 +64,10 @@ export default function BuklodScopeCallLauncher({
   const { theme } = useConnectTheme();
   const { user } = useAuth();
   const accountId = user?.id;
+  const setupKey = JSON.stringify([accountId, scopeId]);
+  const currentSetupKeyRef = useRef(setupKey);
+  currentSetupKeyRef.current = setupKey;
+  const setupGenerationRef = useRef(0);
   const videoClient = useStreamVideoClient();
   const [enabled, setEnabled] = useState(false);
   const [scopeType, setScopeType] = useState('');
@@ -82,7 +87,9 @@ export default function BuklodScopeCallLauncher({
   }, [scopeType]);
 
   const load = useCallback(async () => {
-    if (!scopeId) {
+    const generation = ++setupGenerationRef.current;
+    const current = () => currentSetupKeyRef.current === setupKey && setupGenerationRef.current === generation;
+    if (!scopeId || !accountId) {
       setEnabled(false);
       setRoster([]);
       return;
@@ -94,10 +101,12 @@ export default function BuklodScopeCallLauncher({
 
       // Older room details may omit scope_type. RLS limits the fallback
       // and the member roster is rechecked before call.getOrCreate.
+      if (!current()) return;
       let raw=Array.isArray(details.data)?details.data[0]:details.data;
       if(details.error||!raw?.scope_type){
         const fallback=await boundedBuklodRead(supabase.from('buklod_scopes')
           .select('scope_type').eq('id',scopeId).maybeSingle(), 3500, 'Scope metadata');
+        if (!current()) return;
         if(fallback.error||!fallback.data?.scope_type)
           throw details.error??fallback.error??new Error('Scope details unavailable.');
         raw=fallback.data;
@@ -124,6 +133,7 @@ export default function BuklodScopeCallLauncher({
         'buklod_connect_scope_call_members', { _scope_id: scopeId }
       ), 5000, 'Call roster');
 
+      if (!current()) return;
       if (members.error) {
         throw members.error;
       }
@@ -137,16 +147,20 @@ export default function BuklodScopeCallLauncher({
           }))
       );
     } catch (error: any) {
+      if (!current()) return;
       console.warn('Web scope call setup:', error?.message ?? error);
       setEnabled(false);
       setRoster([]);
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [compact, scopeId, accountId]);
+  }, [compact, scopeId, accountId, setupKey]);
 
   useEffect(() => {
+    setEnabled(false);
+    setRoster([]);
     void load();
+    return () => { setupGenerationRef.current += 1; };
   }, [load]);
 
   const startCall = useCallback(async (mode: CallMode) => {

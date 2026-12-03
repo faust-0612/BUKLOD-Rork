@@ -971,12 +971,18 @@ export default function BuklodExclusiveScopeCommunity({
   const scopeMediaLoadSeqRef = useRef(0);
   const feedLimitRef = useRef(20);
   const feedFlightRef = useRef<number | null>(null);
+  const feedQueuedRef = useRef(false);
+  const feedRetryUsedRef = useRef(false);
+  const feedUserScrolledRef = useRef(false);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [hasMoreFeed, setHasMoreFeed] = useState(false);
   const load =
     useCallback(
       async () => {
-        if (feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
+        if (feedFlightRef.current === scopeMediaLoadSeqRef.current) {
+          feedQueuedRef.current = true;
+          return;
+        }
         const loadSeq = ++scopeMediaLoadSeqRef.current;
         feedFlightRef.current = loadSeq;
         setFeedError(null);
@@ -1001,6 +1007,8 @@ export default function BuklodExclusiveScopeCommunity({
             if (scopeMediaLoadSeqRef.current !== loadSeq) return;
             if (cached?.data?.length) {
               setPosts(cached.data);
+            } else if (!postsRef.current.length) {
+              setFeedError('Community is offline. Reconnect to refresh.');
             }
 
             return;
@@ -1033,6 +1041,7 @@ export default function BuklodExclusiveScopeCommunity({
           const rows = (data ?? []) as SocialPost[];
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
 
+          feedRetryUsedRef.current = false;
           setHasMoreFeed(rows.length >= feedLimitRef.current && feedLimitRef.current < 120);
           setLoading(false);
           // Paint the authorized scope posts immediately. Primary photos have
@@ -1148,7 +1157,13 @@ export default function BuklodExclusiveScopeCommunity({
         }
         finally {
           if (feedFlightRef.current === loadSeq) feedFlightRef.current = null;
-          if (scopeMediaLoadSeqRef.current === loadSeq) setLoading(false);
+          if (scopeMediaLoadSeqRef.current === loadSeq) {
+            setLoading(false);
+            if (feedQueuedRef.current) {
+              feedQueuedRef.current = false;
+              void load();
+            }
+          }
         }
       },
       [
@@ -1164,12 +1179,28 @@ export default function BuklodExclusiveScopeCommunity({
   useEffect(
     () => {
       feedLimitRef.current = 20;
+      feedQueuedRef.current = false;
+      feedRetryUsedRef.current = false;
+      feedUserScrolledRef.current = false;
       setHasMoreFeed(false);
       void loadRef.current();
       return () => { scopeMediaLoadSeqRef.current += 1; };
     },
     [scope.scope_id, user?.id]
   );
+
+  useEffect(() => {
+    if (!scopedOnline || !feedError?.startsWith('Could not refresh') || feedRetryUsedRef.current) return;
+    const timer = setTimeout(() => {
+      feedRetryUsedRef.current = true;
+      void loadRef.current();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [feedError, scopedOnline, scope.scope_id, user?.id]);
+
+  useEffect(() => {
+    if (scopedOnline && feedError?.startsWith('Community is offline')) void loadRef.current();
+  }, [scopedOnline, feedError]);
 
   useEffect(
     () => {
@@ -4755,6 +4786,14 @@ return (
         style={isGenesisPreviewBuild() && mode === 'wall' ? { backgroundColor: 'transparent' } : undefined}
         onScroll={event => { reportBuklodDashboardScroll('scope', event.nativeEvent.contentOffset.y); noteBuklodVideoScroll(); }}
         scrollEventThrottle={64}
+        onScrollBeginDrag={() => { feedUserScrolledRef.current = true; }}
+        onEndReachedThreshold={0.25}
+        onEndReached={() => {
+          if (!feedUserScrolledRef.current || !hasMoreFeed || feedError || feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
+          feedUserScrolledRef.current = false;
+          feedLimitRef.current = Math.min(120, feedLimitRef.current + 20);
+          void load();
+        }}
         data={
           listData
         }
@@ -4819,6 +4858,7 @@ return (
           feedError || hasMoreFeed ? (
             <Pressable accessibilityRole="button" onPress={() => {
               if (feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
+              feedRetryUsedRef.current = false;
               if (!feedError) feedLimitRef.current = Math.min(120, feedLimitRef.current + 20);
               void load();
             }} style={{padding:16, alignItems:'center'}}>

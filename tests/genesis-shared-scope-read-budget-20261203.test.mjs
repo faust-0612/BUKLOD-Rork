@@ -19,3 +19,11 @@ test('room and history reads are bounded across native and web',()=>{
  for(const p of ['src/components/BuklodConnectThread.tsx','src/components/BuklodScopeCallLauncher.tsx','src/components/BuklodScopeCallLauncher.web.tsx']) assert.match(read(p),/readBuklodRoomDetails\(/);
  assert.match(read('src/lib/buklodConnectMessageHistory.ts'),/6500, 'Message history'/);
 });
+
+test('progressive feed and retry are bounded and stale call setup is ignored',()=>{
+ const s=read('src/components/BuklodExclusiveScopeCommunity.tsx');
+ assert.match(s,/onEndReachedThreshold=\{0.25\}/);
+ assert.match(s,/feedRetryUsedRef.current = true/);
+ assert.match(s,/feedQueuedRef.current = true/);
+ for(const p of ['src/components/BuklodScopeCallLauncher.tsx','src/components/BuklodScopeCallLauncher.web.tsx']) assert.match(read(p),/setupGenerationRef.current === generation/);
+});
