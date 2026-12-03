@@ -55,7 +55,8 @@
     "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Peter-Kanto.gif",
     "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth.gif",
     "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth-Kanto.gif",
-    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
+    ".buklod/scopes/connect-bible-punchlines-gif-20261203.json"
   ],
   "lockedFeatureChanges": [
     {
