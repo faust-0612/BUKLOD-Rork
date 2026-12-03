@@ -81,13 +81,13 @@ jobs:
           npx eas-cli@latest whoami --non-interactive
           node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
           printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
-          if [ "$GITHUB_REF_NAME" = 'dev/genesis-consolidated-release-evidence-20261203' ]; then
-            node --test tests/genesis-206-consolidated-export.test.cjs
-            npx eas-cli@latest env:exec production 'node scripts/genesis-production-aab-preflight.cjs --environment && node scripts/verify-production-ads-env.cjs && node scripts/genesis-206-ci-export.cjs --consolidated-qa'
-            test -s rc/genesis-consolidated-export.json
-          else
-            npx eas-cli@latest env:exec production 'node scripts/genesis-production-aab-preflight.cjs --environment && node scripts/verify-production-ads-env.cjs && node scripts/genesis-206-ci-export.cjs'
-          fi
+          case "$GITHUB_REF_NAME" in
+            integration/genesis-206-final-activation-20261203|dev/genesis-consolidated-release-evidence-20261203) ;;
+            *) echo 'Wrong branch for MAIN consolidated export'; exit 1 ;;
+          esac
+          node --test tests/genesis-206-release-guard.test.mjs
+          npx eas-cli@latest env:exec production 'node scripts/genesis-production-aab-preflight.cjs --environment && node scripts/verify-production-ads-env.cjs && node scripts/genesis-206-ci-export.cjs --consolidated-qa'
+          test -s rc/genesis-consolidated-export.json
       - uses: actions/upload-artifact@v4
         with:
           name: genesis-206-exact-android-rc-${{ github.sha }}
