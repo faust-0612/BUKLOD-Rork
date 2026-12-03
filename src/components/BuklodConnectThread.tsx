@@ -58,9 +58,6 @@ import {
   Image as ExpoImage,
 } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
-import {
-  useStreamVideoClient,
-} from '@/lib/streamVideoSdk';
 import { supabase } from '@/lib/supabase';
 import { notifyConnectRead } from '@/lib/connectReadSync';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
@@ -751,8 +748,6 @@ function BuklodConnectThreadInner({
   const [reportTarget,setReportTarget] = useState<{type:string;id:string}|null>(null);
 
     /* PATCH_171E_DIRECT_CALLS_NO_LEGACY_ROUTE */
-  const directVideoClient =
-    useStreamVideoClient();
 
   const [
     directCallStarting,
@@ -938,7 +933,6 @@ function BuklodConnectThreadInner({
       [
         effectiveContainerId,
         directCallStarting,
-        directVideoClient,
         mode,
         otherUserId,
         profileId,

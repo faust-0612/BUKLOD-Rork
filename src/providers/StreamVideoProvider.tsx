@@ -5,6 +5,7 @@ import {
   subscribeBuklodStreamVideoClient,
 } from '@/lib/buklodStreamVideoClient';
 import { installBuklodCallLifecycle } from '@/lib/buklodCallLifecycle';
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import { resolvePersonDisplayName } from '@/lib/buklodPersonDisplay';
 import {
   rememberStreamPushUser,
@@ -174,6 +175,18 @@ export function StreamVideoProvider({
       client,
     ]
   );
+
+  // Connect's navigator must have the same parent before and after the
+  // asynchronous Stream connection. SDK registration and ringing retain
+  // their full provider, but must not remount the message/navigation tree.
+  if (isBuklodConnectStandalone) {
+    return (
+      <>
+        {children}
+        {client ? <StreamVideo client={client}><RingingCalls /></StreamVideo> : null}
+      </>
+    );
+  }
 
   if (!client) {
     return (

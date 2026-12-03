@@ -26,9 +26,6 @@ import {
   MaterialCommunityIcons,
 } from '@expo/vector-icons';
 
-import {
-  useStreamVideoClient,
-} from '@/lib/streamVideoSdk';
 
 import {
   supabase,
@@ -77,8 +74,6 @@ BuklodScopeCallLauncher({
     () => createCallStyles(theme),
     [theme]
   );
-  const videoClient =
-    useStreamVideoClient();
 
   const [
     enabled,
@@ -320,9 +315,9 @@ BuklodScopeCallLauncher({
 
         try {
           /* PATCH_175A_R2_SCOPE_CALL_CLIENT_READY */
-          const callClient =
-            videoClient ??
-            await ensureBuklodStreamVideoClient();
+          // Resolve the authenticated cached singleton at call time, not a
+          // potentially stale client inherited from a remounting UI provider.
+          const callClient = await ensureBuklodStreamVideoClient();
 
           if (
             restoreActiveNonPttCallIfAny(
@@ -520,7 +515,6 @@ BuklodScopeCallLauncher({
         scopeType,
         starting,
         title,
-        videoClient,
       ]
     );
 

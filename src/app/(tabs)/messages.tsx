@@ -626,7 +626,10 @@ function ConnectScreenInner({
 
   useEffect(() => {
     // Do not show the previous account or previous scoped room after a switch.
-    if(previousConnectContextRef.current!==connectContext){setQuery('');previousConnectContextRef.current=connectContext;}
+    // Only an actual identity/scope change may clear the current inbox.
+    if (previousConnectContextRef.current === connectContext) return;
+    setQuery('');
+    previousConnectContextRef.current = connectContext;
     setPersonal([]);
     setRequestThreadIds([]);
     setRooms([]);
