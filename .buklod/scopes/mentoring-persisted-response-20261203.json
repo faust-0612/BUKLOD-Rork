@@ -11,7 +11,8 @@
     "No receipt for discarded insert id; release completion guard runs after binding; confirmation is not official approval; direct finalizer fails closed when either cutover disabled; actual SQL/RC verification mandatory.",
     "Learner UI can explicitly reconfirm a revised submitted assessment; server deadline and verified state remain authoritative.",
     "Independent EAS cloud actual PostgreSQL-WASM fixture test, no live DB, exact PR receipt, pinned temporary test-only dependency; does not replace full Supabase integration/RC gate.",
-    "Separate actual embedded PostgreSQL lifecycle integration across seven mentoring candidates with synthetic dependencies, independent checkpoints, lease enforcement, revised receipt, delayed grade, one base and two mentee outbox receipts, consent withdrawal. No repeated prior assessment test, no production DB or publish."
+    "Separate actual embedded PostgreSQL lifecycle integration across seven mentoring candidates with synthetic dependencies, independent checkpoints, lease enforcement, revised receipt, delayed grade, one base and two mentee outbox receipts, consent withdrawal. No repeated prior assessment test, no production DB or publish.",
+    "Separate Expo actual PostgreSQL finance QA using catalog-derived canonical BP/QMP helper definitions and synthetic constraints, atomic rollback, reward retries, activity source recheck, three-session achievement, accounting holds and immutable settlement. Session lock order and current accountability guard corrected. No activation."
   ],
   "regressionTests": [
     "tests/mentoring-assessment-gate-security.test.mjs",
@@ -19,7 +20,9 @@
     "tests/mentoring-finalization-worker.test.mjs",
     "tests/mentoring-checkpoints-recovery.test.mjs",
     "tests/mentoring-cloud-sql-qa.test.mjs",
-    "tests/mentoring-lifecycle-cloud-qa.test.mjs"
+    "tests/mentoring-lifecycle-cloud-qa.test.mjs",
+    "tests/mentoring-session-reward-finance.test.mjs",
+    "tests/mentoring-finance-cloud-qa.test.mjs"
   ],
   "allowedPaths": [
     "scripts/db-reconcile/mentoring_assessment_gate_candidate.sql",
@@ -40,7 +43,14 @@
     "scripts/db-reconcile/run-mentoring-lifecycle-pglite-qa.mjs",
     "tests/fixtures/mentoring-lifecycle-pglite-fixture.sql",
     "tests/fixtures/mentoring-lifecycle-pglite-assertions.sql",
-    "tests/mentoring-lifecycle-cloud-qa.test.mjs"
+    "tests/mentoring-lifecycle-cloud-qa.test.mjs",
+    "scripts/db-reconcile/mentoring_session_reward_consumer_candidate.sql",
+    "tests/mentoring-session-reward-finance.test.mjs",
+    "tests/fixtures/mentoring-finance-pglite-fixture.sql",
+    "tests/fixtures/mentoring-finance-pglite-assertions.sql",
+    "scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs",
+    ".eas/workflows/genesis-206-mentoring-finance-qa.yml",
+    "tests/mentoring-finance-cloud-qa.test.mjs"
   ],
   "lockedFeatureChanges": [
     {

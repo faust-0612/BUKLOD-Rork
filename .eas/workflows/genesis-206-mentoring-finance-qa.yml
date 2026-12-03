@@ -1,0 +1,43 @@
+name: Genesis 206 isolated PostgreSQL mentoring finance QA (no publish)
+on:
+  pull_request:
+    branches:
+      - integration/genesis-206-production-runtime-intake-20261202
+    types: [synchronize]
+    paths:
+      - '.eas/workflows/genesis-206-mentoring-finance-qa.yml'
+      - 'scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs'
+      - 'tests/fixtures/mentoring-finance-pglite-*.sql'
+      - 'scripts/db-reconcile/mentoring_session_reward_consumer_candidate.sql'
+concurrency:
+  group: genesis-206-mentoring-finance-qa
+  cancel_in_progress: true
+jobs:
+  isolated_sql:
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.event.pull_request.number == 1204 }}
+    name: Actual embedded PostgreSQL, synthetic fixtures only
+    runs_on: linux-medium
+    image: sdk-57
+    environment: preview
+    steps:
+      - uses: eas/checkout
+      - name: Run isolated PostgreSQL without app dependencies or live database
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          node --test tests/mentoring-session-reward-finance.test.mjs tests/mentoring-finance-cloud-qa.test.mjs
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          # Pinned standalone dependency, no lifecycle scripts, no modification to app lockfiles.
+          timeout 4m npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.3.15
+          test "$(node -p "require('$work/node_modules/@electric-sql/pglite/package.json').version")" = 0.3.15
+          BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite" timeout 4m node scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs
+  receipt:
+    after: [isolated_sql]
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.event.pull_request.number == 1204 }}
+    type: github-comment
+    params:
+      payload: |
+        **Genesis isolated PostgreSQL mentoring finance QA:** ${{ after.isolated_sql.status }}
+        Source revision: ${{ github.sha }}
+        Actual PostgreSQL reward-consumer and ledger fixture tests with synthetic data. No production settlement or OTA approval. No production database write or update publication.
