@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseExpoResponse,classifyExpoResponse} from '../scripts/connect-expo-protocol-20261203.mjs';
+const manifest={id:'fixture-id',runtimeVersion:'connect-1.0.2',launchAsset:{key:'fixture'}};
+const multipart=(parts)=>parts.map(([name,value])=>'--expo-boundary\r\nContent-Disposition: form-data; name="'+name+'"\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(value)+'\r\n').join('')+'--expo-boundary--\r\n';
+const type='multipart/mixed; boundary="expo-boundary"';
+test('JSON manifest',()=>assert.deepEqual(parseExpoResponse('application/expo+json',JSON.stringify(manifest)),{manifest}));
+test('multipart manifest with extensions',()=>assert.deepEqual(parseExpoResponse(type,multipart([['extensions',{}],['manifest',manifest]])),{manifest}));
+test('no update directive',()=>assert.equal(classifyExpoResponse('connect-production',200,type,multipart([['directive',{type:'noUpdateAvailable'}]])).status,'no-update'));
+test('rollback directive remains distinct',()=>assert.equal(classifyExpoResponse('connect-production',200,type,multipart([['directive',{type:'rollBackToEmbedded'}]])).status,'rollback-to-embedded'));
+test('no content',()=>assert.equal(classifyExpoResponse('connect-production',204,'','').status,'no-update'));
+test('HTTP 406 never passes',()=>assert.throws(()=>classifyExpoResponse('connect-production',406,'',''),/406/));
+test('truncated multipart fails',()=>assert.throws(()=>parseExpoResponse(type,multipart([['manifest',manifest]]).replace('--expo-boundary--','')),/Unterminated/));
+test('manifest and directive ambiguity fails',()=>assert.throws(()=>parseExpoResponse(type,multipart([['manifest',manifest],['directive',{type:'noUpdateAvailable'}]])),/Ambiguous/));
