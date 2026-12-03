@@ -24,6 +24,7 @@
     "scripts/db-reconcile/saliksik_r4_release_preflight.sql",
     "scripts/genesis-206-ci-export.cjs",
     "scripts/government-feed-release-gate.mjs",
+    "scripts/test-pending-client-reconciliation-20261027.cjs",
     "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
     "tests/genesis-206-consolidated-export.test.cjs",
     "tests/genesis-206-release-guard.test.mjs"
@@ -52,7 +53,8 @@
   "acceptanceChecks": [
     "Run the repository protected feature and exact scope regression gates.",
     "Verify the released backend and exact final artifact separately before handoff.",
-    "Replace retired runtime regex with behavioral checks of legacy production, Genesis RC and standalone isolation; keep marker-only publisher assertions."
+    "Replace retired runtime regex with behavioral checks of legacy production, Genesis RC and standalone isolation; keep marker-only publisher assertions.",
+    "Verify separate online-only Cluster and Organization retry handlers and retain production security checks."
   ],
   "alternativeApproaches": [
     "Do not infer release readiness from Play Store availability.",
