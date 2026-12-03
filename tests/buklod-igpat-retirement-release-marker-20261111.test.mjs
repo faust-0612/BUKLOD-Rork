@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 const read = file => readFileSync(file, 'utf8');
 const marker = JSON.parse(read('.buklod/scopes/nov11-igpat-retirement-production-marker.json'));
@@ -32,10 +33,22 @@ test('Android OTA and Expo Web production publishing are review-marker only', ()
   assert.equal(marker.target.androidVersionCode, 30);
   assert.equal(marker.target.androidPackage, 'org.mzbministry.buklod');
   assert.equal(marker.target.easProjectId, '23dad7d0-389a-406e-8dec-08965dab85d8');
-  // Preserve the exact production runtime while allowing a separate signed Genesis native preview.
-  const appConfig = read('app.config.js');
-  assert.match(appConfig, /const genesisNativePreview =\s*!isClassroom &&\s*isStaging &&\s*process\.env\.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true'/);
-  assert.match(appConfig, /runtimeVersion: isClassroom \? '1\.3\.0' : \(genesisNativePreview \? '2\.0\.0-genesis-preview' : '1\.3\.2'\)/);
+  // A Genesis staging flag alone must never retarget legacy production.
+  const code = 'const config=require("./app.config.js")({config:{}}); console.log(JSON.stringify({package:config.android.package,versionCode:config.android.versionCode,runtime:config.runtimeVersion,project:config.extra.eas.projectId}));';
+  const legacy = JSON.parse(execFileSync(process.execPath, ['-e', code], {
+    encoding:'utf8',
+    env:{APP_VARIANT:'production',EXPO_PUBLIC_APP_ENV:'production',BUKLOD_APP_TARGET:'main',
+      EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW:'true'},
+  }));
+  assert.deepEqual(legacy,{
+    package:marker.target.androidPackage,versionCode:marker.target.androidVersionCode,
+    runtime:marker.target.runtimeVersion,project:marker.target.easProjectId,
+  });
+  // A separately configured signed Genesis RC must retain its own MAIN runtime;
+  // neither this fixture nor the signed RC config grants permission to publish.
+  assert.match(execFileSync(process.execPath,['scripts/genesis-production-aab-preflight.cjs'],{
+    encoding:'utf8',env:{},
+  }),/GENESIS_PRODUCTION_AAB_CONFIG_PASS/);
 });
 
 test('IGPAT is retired but Marites, Wall and Kingdom content remains in the release source', () => {
