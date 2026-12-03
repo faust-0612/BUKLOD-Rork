@@ -1,0 +1,43 @@
+name: Activate exact verified Connect RC on production
+on:
+  push:
+    branches: ['release/connect-production-activation-20261203']
+permissions:
+  contents: read
+concurrency:
+  group: connect-production-activation
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BUKLOD_APP_TARGET: connect
+      EXPO_PUBLIC_BUKLOD_APP_TARGET: connect
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      CONNECT_EAS_PROJECT_ID: fbc71093-6abb-43e6-9493-14b2c8117df8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify protocol and channel parsers
+        run: node --test tests/connect-expo-protocol-20261203.test.mjs tests/connect-channel-view-parser-20261203.test.mjs
+      - name: Install locked Expo configuration dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate standalone production identity
+        run: npx --no-install expo config --type public --json > /tmp/connect-production-config.json
+      - name: Activate exact RC and verify production manifest delivery
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN"
+          node scripts/connect-production-activation-20261203.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: connect-production-activation-receipt
+          path: connect-production-activation-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
