@@ -24,12 +24,15 @@ async function generate(claim:any,key:string){
  throw Error('model_unavailable');
 }
 Deno.serve(async(req)=>{
- if(req.method!=='POST')return respond(405,{ok:false});
+ if(req.method!=='POST'&&req.method!=='HEAD')return respond(405,{ok:false});
  const secret=Deno.env.get('ABAKA_AUTO_CRON_SECRET')||'',provided=req.headers.get('x-abaka-cron-secret')||'';
  if(secret.length<32||!provided||!await equalSecret(provided,secret))return respond(401,{ok:false});
  const url=Deno.env.get('SUPABASE_URL')||'',service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'',key=Deno.env.get('GEMINI_API_KEY')||'';
  const project=Deno.env.get('ABAKA_AUTO_PROJECT_REF')||'';
  if(!service||!key||!project||url!=='https://'+project+'.supabase.co')return respond(503,{ok:false,reason:'configuration_incomplete'});
+ // GitHub can attest the credential while the scheduler and database cutover stay off.
+ // Never construct a client or enter claim/generation for this path.
+ if(req.method==='HEAD')return new Response(null,{status:204,headers:{'Cache-Control':'no-store','X-Buklod-Abaka-Auth':'standby-v1'}});
  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  let claim:any;
  try{
