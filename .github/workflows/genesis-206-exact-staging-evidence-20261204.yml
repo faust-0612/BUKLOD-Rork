@@ -33,15 +33,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked Expo config plugins
+        run: npm ci --no-audit --no-fund
       - name: Read staging binary compatibility and freeze the production channel identity
         shell: bash
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN"
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
-          npm exec --yes --package=eas-cli@27.9.0 -- eas channel:view "$STAGING_CHANNEL" --json --non-interactive > "$RUNNER_TEMP/stage.json"
-          npm exec --yes --package=eas-cli@27.9.0 -- eas channel:view production --json --non-interactive > "$RUNNER_TEMP/prod.json"
-          npm exec --yes --package=eas-cli@27.9.0 -- eas build:list --platform android --status finished --distribution internal --build-profile season2-genesis-godot-ota-native-staging --channel "$STAGING_CHANNEL" --runtime-version "$STAGING_RUNTIME" --limit 12 --json --non-interactive > "$RUNNER_TEMP/apks.json"
+          npm exec --yes --package=eas-cli@latest -- eas channel:view "$STAGING_CHANNEL" --json --non-interactive > "$RUNNER_TEMP/stage.json"
+          npm exec --yes --package=eas-cli@latest -- eas channel:view production --json --non-interactive > "$RUNNER_TEMP/prod.json"
+          npm exec --yes --package=eas-cli@latest -- eas build:list --platform android --status finished --distribution internal --build-profile season2-genesis-godot-ota-native-staging --channel "$STAGING_CHANNEL" --runtime-version "$STAGING_RUNTIME" --limit 12 --json --non-interactive > "$RUNNER_TEMP/apks.json"
           node - <<'NODE'
           const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process');
           const read=k=>JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/'+k+'.json','utf8'));
@@ -65,5 +67,5 @@ jobs:
               passed.push({buildId:row.id,sourceSha:row.gitCommitHash,changedNativeInputs:paths?paths.split('\n').length:0});
             }catch{passed.push({buildId:row.id,sourceSha:row.gitCommitHash,changedNativeInputs:null});}
           }
-          console.log('GENESIS_EXACT_STAGE_INVENTORY',JSON.stringify({candidate:process.env.CANDIDATE,stage:process.env.STAGING_CHANNEL,runtime:process.env.STAGING_RUNTIME,productionMappingDistinct:true,filteredRows:rows.length,foundSigned:passed.length,eligible:passed.filter(x=>x.changedNativeInputs===0),review:passed.filter(x=>x.changedNativeInputs!==0),published:false}));
+          console.log('GENESIS_EXACT_STAGE_INVENTORY',JSON.stringify({candidate:process.env.CANDIDATE,stage:process.env.STAGING_CHANNEL,runtime:process.env.STAGING_RUNTIME,stageBranch:s.name,productionMappingDistinct:true,filteredRows:rows.length,foundSigned:passed.length,eligible:passed.filter(x=>x.changedNativeInputs===0),review:passed.filter(x=>x.changedNativeInputs!==0),published:false}));
           NODE
