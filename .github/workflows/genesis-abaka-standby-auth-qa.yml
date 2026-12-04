@@ -1,0 +1,39 @@
+name: Genesis ABAKA standby authentication QA
+on: workflow_dispatch
+permissions: {}
+jobs:
+  verify-no-write:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && github.ref == 'refs/heads/main' && vars.ABAKA_EXTERNAL_SCHEDULE_ENABLED != 'true'
+    environment: abaka-draft-worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check credential only; refuse redirects and any non-204 response
+        env:
+          ABAKA_AUTO_CRON_SECRET: ${{ secrets.ABAKA_AUTO_CRON_SECRET }}
+        run: |
+          node --input-type=module <<'NODE'
+          const token = process.env.ABAKA_AUTO_CRON_SECRET;
+          if (!/^[0-9a-f]{64}$/.test(token ?? '')) {
+            console.error('ABAKA_STANDBY_SECRET_MISSING_OR_INVALID');
+            process.exit(1);
+          }
+          let reply;
+          try {
+            reply = await fetch('https://yhanxndaqbmuzbdqlblu.supabase.co/functions/v1/buklod-abaka-auto-v1', {
+              method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(12000),
+              headers: { 'x-abaka-cron-secret': token },
+            });
+          } catch {
+            console.error('ABAKA_STANDBY_NETWORK_ERROR');
+            process.exit(1);
+          }
+          if (reply.status !== 204 || reply.headers.get('x-buklod-abaka-auth') !== 'standby-v1') {
+            console.error('ABAKA_STANDBY_HTTP_' + reply.status);
+            process.exit(1);
+          }
+          console.log('ABAKA_STANDBY_AUTH_OK');
+          NODE
