@@ -31,5 +31,16 @@
     ".buklod/scopes/genesis-206-manual-device-waiver-20261204.json",
     "docs/genesis-206-manual-device-waiver.md"
   ],
-  "lockedFeatureChanges": []
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Support the owner’s explicit decision to skip manual Android phone checks only, without representing them as passed.",
+      "preservedBehaviors": [
+        "Default device proofs, exact SHA and runtime binding, protected production workflow, standard approval and staging proof, backend readiness, rollback and early-release approval."
+      ],
+      "tests": [
+        "tests/genesis-206-early-production-release-gate.test.cjs"
+      ]
+    }
+  ]
 }
