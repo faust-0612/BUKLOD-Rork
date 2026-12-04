@@ -1,0 +1,43 @@
+{
+  "contractVersion": 2,
+  "objective": "Honor an explicit early Genesis release decision without bypassing normal protected production checks.",
+  "baseRef": "9908fe518c7328d5904e5953d40bad16b8e6ead2",
+  "productionBaselineEvidence": "The main production workflow calls the Season 2 date and approval guard twice. Current Genesis Android artifact passed exact composition QA but does not authorize release.",
+  "chosenApproach": "Allow a reviewed 2.0.6 early-release decision bound to the same source SHA and owner authorization as the complete approval record.",
+  "selectionRationale": "The default date lock and all known approval and release proofs stay intact unless a reviewed early decision for the exact target exists.",
+  "alternativeApproaches": [
+    "Remove the date for all Season 2 packages.",
+    "Use direct EAS publishing outside the protected build and evidence path."
+  ],
+  "acceptanceChecks": [
+    "Full reviewed early evidence can pass the date policy for the exact 2.0.6 source.",
+    "Missing, mismatched or unrelated records continue to block.",
+    "Normal after-date, staging, and independent fixes retain behavior."
+  ],
+  "preserveBehaviors": [
+    "Existing signed source guard, review evidence, platform, runtime, and release workflow checks."
+  ],
+  "riskAreas": [
+    "protected-production-release-policy"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-early-production-release-gate.test.cjs"
+  ],
+  "allowedPaths": [
+    "scripts/buklod-season2-production-embargo.cjs",
+    "tests/genesis-206-early-production-release-gate.test.cjs",
+    ".buklod/scopes/genesis-206-early-production-release-20261204.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Honor a narrow date exception without modifying production workflow or release authorization requirements.",
+      "preservedBehaviors": [
+        "Exact commit evidence, ordinary release approval, explicit owner proof, and protected production workflow."
+      ],
+      "tests": [
+        "tests/genesis-206-early-production-release-gate.test.cjs"
+      ]
+    }
+  ]
+}
