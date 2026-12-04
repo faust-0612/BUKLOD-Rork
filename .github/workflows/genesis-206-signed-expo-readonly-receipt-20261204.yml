@@ -1,0 +1,55 @@
+name: Genesis 206 signed Play build read-only receipt
+on:
+  push:
+    branches: [dev/genesis-206-signed-expo-receipt-20261204]
+    paths: ['.github/workflows/genesis-206-signed-expo-readonly-receipt-20261204.yml']
+permissions:
+  contents: read
+jobs:
+  read-signed-metadata:
+    if: github.ref == 'refs/heads/dev/genesis-206-signed-expo-receipt-20261204'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CI: 'true'
+      BUILD_ID: 0869e600-ab7b-4d18-b32e-4cda28e5e909
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read a single existing Expo build without deploying or downloading it
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx --yes eas-cli@latest build:view "$BUILD_ID" --json > "$RUNNER_TEMP/genesis-signed-build.json"
+      - name: Emit least-data sanitized release receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const build = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/genesis-signed-build.json','utf8'));
+          const safe = x => ['string','number'].includes(typeof x) && String(x).length <= 128 && /^[a-z0-9._:@/-]+$/i.test(String(x)) ? String(x) : null;
+          assert.equal(build.id, process.env.BUILD_ID);
+          const receipt = {
+            id: safe(build.id), platform: safe(build.platform), status: safe(build.status),
+            application: safe(build.appIdentifier ?? build.applicationIdentifier ?? build.android?.applicationId),
+            distribution: safe(build.distribution), appVersion: safe(build.appVersion), versionCode: safe(build.appBuildVersion),
+            channel: safe(build.channel?.name ?? build.channel),
+            runtimeVersion: safe(build.runtimeVersion), gitCommitHash: safe(build.gitCommitHash),
+            buildProfile: safe(build.buildProfile), fingerprint: safe(build.fingerprint?.hash ?? build.fingerprintHash),
+          };
+          console.log('GENESIS_SIGNED_EXPO_METADATA ' + JSON.stringify(receipt));
+          console.log('GENESIS_SIGNED_MATCH ' + JSON.stringify({
+            sameAndroidTarget: receipt.platform?.toUpperCase() === 'ANDROID' &&
+              receipt.application === 'org.mzbministry.buklod' &&
+              receipt.channel === 'production' && receipt.runtimeVersion === '2.0.6-genesis-production-rc',
+            finishedStoreBuild: receipt.status?.toUpperCase() === 'FINISHED' && receipt.distribution?.toUpperCase() === 'STORE',
+            verifiedInstalledOnPhone: false,
+            publicationAuthorized: false,
+          }));
+          NODE
