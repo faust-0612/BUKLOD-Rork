@@ -45,6 +45,8 @@ jobs:
           cache: npm
 
       - name: Check Season 2 production embargo before build
+        env:
+          BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
         run: node scripts/buklod-season2-production-embargo.cjs --production
 
       - name: Install dependencies
@@ -287,6 +289,7 @@ jobs:
         id: deploy
         shell: bash
         env:
+          BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
           NODE_ENV: production
           EXPO_PUBLIC_APP_ENV: production
         run: |
@@ -296,6 +299,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" || { echo 'STOP: main advanced after web RC'; exit 1; }
           node scripts/buklod-season2-production-embargo.cjs --production
+          unset BUKLOD_SEASON2_RELEASE_APPROVAL_JSON
           sha256sum -c web-rc-sha256.txt >/dev/null
           npx eas-cli@latest deploy --prod --export-dir dist --environment production --non-interactive 2>&1 | tee deploy-output.txt
 
