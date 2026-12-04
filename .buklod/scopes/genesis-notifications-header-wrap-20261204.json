@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "objective": "Keep Notifications heading and unread count readable across narrow phones and text sizes.",
+  "baseRef": "a63dc54a6dfe143f12519e2cf39a8062c96daef9",
+  "productionBaselineEvidence": "Owner-supplied Android screenshot shows a fragmented title and count. The current integration route and version 2.0.6 Android source use a horizontal row for the header. No live state was changed.",
+  "chosenApproach": "Put title and unread count on their own full-width block above an independently wrapping row of actions.",
+  "selectionRationale": "The title cannot compete with action widths. Actions keep readable text and a 44 point touch area.",
+  "alternativeApproaches": [
+    "Truncate the title on one line, hiding content.",
+    "Keep actions next to the heading behind a screen-width breakpoint; text-size settings can still squeeze the heading."
+  ],
+  "acceptanceChecks": [
+    "Title and unread count are outside the wrapping action row.",
+    "Action Tracker and mark-all retain route, condition and busy state.",
+    "Buttons have a minimum touch height and cannot exceed available width."
+  ],
+  "preserveBehaviors": [
+    "Unread count and mark-all read busy and disabled states",
+    "Action Tracker route and notification card taps",
+    "Notification theme, refresh, list and decision handlers"
+  ],
+  "riskAreas": [
+    "notification-header-layout"
+  ],
+  "regressionTests": [
+    "tests/notifications-dark-contrast-executive-20261115.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/notifications/index.tsx",
+    "tests/notifications-dark-contrast-executive-20261115.test.mjs",
+    ".buklod/scopes/genesis-notifications-header-wrap-20261204.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Layout-only change to Notifications",
+      "preservedBehaviors": [
+        "Unread count and mark-all read busy and disabled states",
+        "Action Tracker route and notification card taps",
+        "Notification theme, refresh, list and decision handlers"
+      ],
+      "tests": [
+        "tests/notifications-dark-contrast-executive-20261115.test.mjs"
+      ]
+    }
+  ]
+}
