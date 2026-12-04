@@ -1,0 +1,39 @@
+name: Genesis mentoring session entry QA (no publish)
+on:
+  push:
+    branches: ['fix/genesis-mentoring-session-entry-20261204']
+  pull_request:
+    branches: ['integration/genesis-206-final-activation-20261203']
+    paths:
+      - '.github/workflows/genesis-mentoring-session-entry-qa.yml'
+      - 'scripts/db-reconcile/mentoring_session_entry_candidate.sql'
+      - 'tests/mentoring-session-entry-flow.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: genesis-mentoring-session-entry-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mentoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Type check and notification routes
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install tsc --noEmit
+          node --test tests/mentoring-timed-session-security.test.mjs tests/mentoring-session-entry-flow.test.mjs
+      - name: Disposable PostgreSQL lifecycle and notification queue
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --ignore-scripts --no-audit --no-fund --save-exact @electric-sql/pglite@0.3.15
+          BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite" node scripts/db-reconcile/run-mentoring-lifecycle-pglite-qa.mjs

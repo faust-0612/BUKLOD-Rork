@@ -131,6 +131,13 @@ export function resolveBuklodNotificationTarget(
     }
   }
 
+  if (['mentoring_session_invited','mentoring_lesson_ready','mentoring_session_verified'].includes(normalizedKind)) {
+    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const scopeId=clean(payload.scope_id), sessionId=clean(payload.session_id ?? payload.sessionId);
+    if(!uuid.test(scopeId)||!uuid.test(sessionId))return {path:'/notifications'};
+    return {path:'/scope/buklod-lesson?scopeId='+encodeURIComponent(scopeId)+'&mentoringSessionId='+encodeURIComponent(sessionId)};
+  }
+
   // Private integrity case ID is only a focus hint; the server enforces ownership.
   if(normalizedKind==='mentoring_integrity'){
     const id=clean(payload.case_id);

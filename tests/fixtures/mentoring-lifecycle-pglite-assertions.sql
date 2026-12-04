@@ -22,11 +22,13 @@ begin
  exception when object_not_in_prerequisite_state then null;end;
  -- Enable only the disposable synthetic fixture; production remains unchanged.
  update private.buklod_mentoring_entry_cutover_v1 set enabled=true where singleton;
+ update private.buklod_mentoring_session_notice_cutover_v1 set enabled=true where singleton;
  update private.buklod_mentoring_assessment_cutover_v1 set enabled=true,activated_at=now()-interval '2 hours';
  update private.buklod_mentoring_worker_cutover_v1 set enabled=true;
  update private.buklod_mentoring_photo_cutover_v1 set enabled=true;
  j:=public.buklod_start_timed_mentoring_v1(sc,'canonical',lesson,array[a,b],'Synthetic venue',req);sid:=(j->>'session_id')::uuid;code:=(j->>'join_code')::uuid;
  if sid is null or code is null then raise exception 'Session start failed';end if;
+ if (select count(*) from private.fixture_mentoring_notice where kind='mentoring_session_invited')<>2 then raise exception 'Expected exactly two private invites';end if;
  if (public.buklod_start_timed_mentoring_v1(sc,'canonical',lesson,array[b,a],'Synthetic venue',req)->>'session_id')::uuid is distinct from sid then raise exception 'Start retry not idempotent';end if;
  begin
   perform public.buklod_start_timed_mentoring_v1(sc,'canonical',lesson,array[a],'Synthetic venue',gen_random_uuid());
@@ -38,12 +40,21 @@ begin
  exception when raise_exception then null;end;
  perform set_config('request.jwt.claim.sub',outsider::text,false);
  begin
-  perform public.buklod_timed_mentee_check_in_v1(sid,code);
+  perform public.buklod_enter_mentoring_session_v1(sc,code);
   raise exception 'Outsider check-in accepted';
  exception when insufficient_privilege then null;end;
  foreach u in array array[a,b] loop
   perform set_config('request.jwt.claim.sub',u::text,false);
-  perform public.buklod_timed_mentee_check_in_v1(sid,code);
+  j:=public.buklod_my_timed_mentoring_context_v2(sc)->'sessions'->0;
+  if j ? 'lesson_id' or j->>'lesson_title' is distinct from 'Mentoring invitation' or j->>'join_code' is not null then raise exception 'Lesson or code disclosed before check-in';end if;
+  insert into public.track_enrollments values(gen_random_uuid(),(select track_id from public.learning_lessons where id=lesson),u);
+  begin
+   perform public.buklod_enter_mentoring_session_v1(sc,gen_random_uuid());
+   raise exception 'Wrong code was accepted';
+  exception when insufficient_privilege then null;end;
+  perform public.buklod_enter_mentoring_session_v1(sc,code);
+  j:=public.buklod_my_timed_mentoring_context_v2(sc)->'sessions'->0;
+  if j->>'lesson_id' is distinct from lesson::text or j->>'enrollment_id' is null or j->>'join_code' is not null then raise exception 'Member could not open exact lesson safely';end if;
   if public.buklod_my_timed_mentoring_context_v1(sc)->'sessions'->0->>'join_code' is not null then raise exception 'Join code leaked';end if;
   begin
    perform public.buklod_timed_mentoring_checkpoint_v1(sid);
@@ -65,6 +76,7 @@ begin
  end loop;
  perform set_config('request.jwt.claim.sub',m::text,false);
  perform public.buklod_end_timed_mentoring_v1(sid,'Synthetic teaching summary more than twenty characters');
+ if (select count(*) from private.fixture_mentoring_notice where kind='mentoring_lesson_ready')<>2 then raise exception 'Missing lesson-ready notification';end if;
  -- Shift completed test session 1 minute into the past so transaction time is not an obstacle.
  update private.buklod_mentor_timed_attendees_v1 set checked_in_at=checked_in_at-interval '1 minute',checkpoint_at=checkpoint_at-interval '1 minute',attendance_confirmed_at=attendance_confirmed_at-interval '1 minute' where session_id=sid;
  update private.buklod_mentor_timed_sessions_v1 set started_at=started_at-interval '1 minute',mentor_checkpoint_at=mentor_checkpoint_at-interval '1 minute',ended_at=ended_at-interval '1 minute' where id=sid;
@@ -97,6 +109,9 @@ begin
  end loop;
  j:=public.buklod_finalize_mentoring_batch_v1(25);
  if (j->>'verified')::int<>2 then raise exception 'Finalization batch failed: %',j;end if;
+ if (select count(*) from private.fixture_mentoring_notice where kind='mentoring_session_verified')<>4 then raise exception 'Missing scoped verified notices';end if;
+ if exists(select from private.fixture_mentoring_notice n where n.payload<>jsonb_build_object('scope_id',sc,'session_id',sid) or n.recipient=outsider) then raise exception 'Notice leaked private fields or recipients';end if;
+ if has_function_privilege('anon','public.buklod_enter_mentoring_session_v1(uuid,uuid)','EXECUTE') or has_function_privilege('anon','public.buklod_my_timed_mentoring_context_v2(uuid)','EXECUTE') then raise exception 'Unexpected anonymous execution';end if;
  if not public.buklod_finalize_timed_mentee_v1(sid,a) then raise exception 'Finalization retry failed';end if;
  if (select count(*) from private.buklod_timed_reward_outbox_v1 where session_id=sid)<>3 or (select sum(bp) from private.buklod_timed_reward_outbox_v1 where session_id=sid)<>60 or (select sum(qmp) from private.buklod_timed_reward_outbox_v1 where session_id=sid)<>14 then raise exception 'Reward queue group count/rates mismatch';end if;
  if (select state from private.buklod_mentoring_publication_queue_v1 where session_id=sid)<>'awaiting_consent' then raise exception 'Publication consent default failed';end if;

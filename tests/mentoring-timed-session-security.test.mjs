@@ -33,7 +33,9 @@ test('authenticated role-specific session context and mobile/web controls',()=>{
  assert.match(sql,/s.mentor_id=actor or a.user_id=actor/);
  const ui=readFileSync(new URL('../src/components/BuklodTimedMentoringCard.tsx',import.meta.url),'utf8');
  assert.match(ui,/buklod_start_timed_mentoring_v1/);
- assert.match(ui,/buklod_timed_mentee_check_in_v1/);
+ assert.match(ui,/buklod_enter_mentoring_session_v1/);
+ assert.match(ui,/buklod_my_timed_mentoring_context_v2/);
+ assert.match(ui,/Start session and get ID/);
  assert.match(ui,/buklod_timed_mentee_attendance_v1/);
  assert.match(ui,/buklod_end_timed_mentoring_v1/);
  assert.match(ui,/buklod_cancel_timed_mentoring_v1/);
