@@ -32,3 +32,22 @@ test('standard on-time reviews, staging, and unrelated fixes retain their curren
  assert.equal(run(null,{target:'staging'}).allowed,true);
  assert.equal(run(null,{season2Files:[]}).reason,'INDEPENDENT_NON_SEASON2_FIX_REQUIRES_NORMAL_GATES');
 });
+
+test('explicit device-only waiver uses three substitute proofs without inventing device results',()=>{
+ const {adMobAndroidDeviceEvidenceId,navigationAndroidDeviceEvidenceId,...noDevice}=record;
+ const w={authorized:true,scope:'android-manual-device-test-only',targetRuntime:'2.0.6-genesis-production-rc',sourceSha,ownerAuthorizationId:record.ownerAuthorizationId,explicitDecisionId:'fixture-device-decision',exactBuildAutomatedQaId:'fixture-automated-qa',productionBackendReadinessId:'fixture-backend-ready',rollbackReadinessId:'fixture-rollback-ready'};
+ const waivable={...noDevice,earlyRelease,manualAndroidDeviceWaiver:w};
+ assert.equal(run(waivable).allowed,true);
+ assert.equal(run({...waivable,earlyRelease:undefined}).allowed,false);
+ for(const key of Object.keys(w)){
+  assert.equal(run({...waivable,manualAndroidDeviceWaiver:{...w,[key]:undefined}}).allowed,false,key);
+ }
+ for(const key of ['stagingRcVerifiedUpdateId','characterAndFinanceReconciliationId','season1SignedFinalResultsId','season2PublishedScheduleId','ownerAuthorizationId']){
+  assert.equal(run({...waivable,[key]:undefined}).allowed,false,key);
+ }
+ assert.equal(run({...waivable,manualAndroidDeviceWaiver:{...w,sourceSha:'b'.repeat(40)}}).allowed,false);
+ assert.equal(run({...waivable,manualAndroidDeviceWaiver:{...w,scope:'all-checks'}}).allowed,false);
+ assert.equal(run({...waivable,manualAndroidDeviceWaiver:{...w,explicitDecisionId:record.ownerAuthorizationId}}).allowed,false);
+ assert.equal(run({...waivable,adMobAndroidDeviceEvidenceId}).allowed,false);
+ assert.equal(run({...waivable,navigationAndroidDeviceEvidenceId}).allowed,false);
+});

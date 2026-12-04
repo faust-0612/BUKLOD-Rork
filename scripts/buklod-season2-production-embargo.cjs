@@ -66,11 +66,28 @@ function runtimeEvidence(root=REPO){
   traverse(src);
   return [...new Map(evidence.map(e=>[e.file,e])).values()];
 }
+const MANUAL_DEVICE_EVIDENCE=Object.freeze(['adMobAndroidDeviceEvidenceId','navigationAndroidDeviceEvidenceId']);
+function hasEvidenceId(v){return typeof v==='string'&&v.trim().length>=12;}
+function approvedManualAndroidDeviceWaiver(record,sha){
+  const w=record?.manualAndroidDeviceWaiver;
+  return Boolean(w&&w.authorized===true&&w.scope==='android-manual-device-test-only'&&
+    w.targetRuntime==='2.0.6-genesis-production-rc'&&/^[0-9a-f]{40}$/.test(sha)&&
+    w.sourceSha===sha&&w.ownerAuthorizationId===record.ownerAuthorizationId&&
+    hasEvidenceId(w.explicitDecisionId)&&w.explicitDecisionId!==record.ownerAuthorizationId&&
+    hasEvidenceId(w.exactBuildAutomatedQaId)&&hasEvidenceId(w.productionBackendReadinessId)&&
+    hasEvidenceId(w.rollbackReadinessId));
+}
 function approvedRecord(record,sha){
   if(!record||record.version!==1||record.authorized!==true||
     record.sourceSha!==sha||record.productionScope!=='season2')return false;
-  return REQUIRED_APPROVAL_EVIDENCE.every(k=>typeof record[k]==='string'&&
-    record[k].trim().length>=12);
+  const hasManual=MANUAL_DEVICE_EVIDENCE.every(k=>hasEvidenceId(record[k]));
+  const hasOther=REQUIRED_APPROVAL_EVIDENCE.filter(k=>!MANUAL_DEVICE_EVIDENCE.includes(k)).every(k=>hasEvidenceId(record[k]));
+  if(!hasOther)return false;
+  // Never mix an exception with fake/partial device evidence.
+  if(record.manualAndroidDeviceWaiver!==undefined){
+    return MANUAL_DEVICE_EVIDENCE.every(k=>record[k]===undefined)&&approvedManualAndroidDeviceWaiver(record,sha);
+  }
+  return hasManual;
 }
 function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null}){
   if(target==='staging')return {allowed:true,reason:'STAGING_NOT_EMBARGOED'};
@@ -114,6 +131,7 @@ function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRe
   if(!r.allowed)throw Error('BUKLOD SEASON2 PRODUCTION BLOCK: '+r.reason+
     '; file evidence: '+files.map(x=>x.file).join(','));
   return {reason:r.reason,sourceSha:sha,season2FileCount:files.length,
+    manualAndroidDeviceWaiverUsed:Boolean(approval&&approvedManualAndroidDeviceWaiver(approval,sha)),
     season2ProductionAutomaticallyAuthorized:false};
 }
 if(require.main===module){

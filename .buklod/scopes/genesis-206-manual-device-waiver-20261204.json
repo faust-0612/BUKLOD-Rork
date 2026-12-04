@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "objective": "Represent an explicit release-owner manual Android-only exception without inventing device evidence.",
+  "baseRef": "62ff91452ca16d3ed771287312557731867e952a",
+  "productionBaselineEvidence": "Genesis full QA and staging export passed; physical Android ad/navigation evidence has not been obtained.",
+  "chosenApproach": "Add exact-SHA and runtime-bound manual waiver to reviewed release record, require automated QA, backend and rollback proofs.",
+  "selectionRationale": "Preserve production review while honoring an explicit manual Android-only choice.",
+  "alternativeApproaches": [
+    "Mark unperformed tests as passed",
+    "Remove the Android production guard globally"
+  ],
+  "acceptanceChecks": [
+    "Default device proofs still required",
+    "Missing or broad waiver fails closed",
+    "Waiver cannot bypass early release or other canonical proofs"
+  ],
+  "preserveBehaviors": [
+    "No release or configuration activation",
+    "Staging unchanged",
+    "No invented IDs or records"
+  ],
+  "riskAreas": [
+    "release-guard",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-early-production-release-gate.test.cjs"
+  ],
+  "allowedPaths": [
+    "scripts/buklod-season2-production-embargo.cjs",
+    "tests/genesis-206-early-production-release-gate.test.cjs",
+    ".buklod/scopes/genesis-206-manual-device-waiver-20261204.json",
+    "docs/genesis-206-manual-device-waiver.md"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Support the owner’s explicit decision to skip manual Android phone checks only, without representing them as passed.",
+      "preservedBehaviors": [
+        "Default device proofs, exact SHA and runtime binding, protected production workflow, standard approval and staging proof, backend readiness, rollback and early-release approval."
+      ],
+      "tests": [
+        "tests/genesis-206-early-production-release-gate.test.cjs"
+      ]
+    }
+  ]
+}
