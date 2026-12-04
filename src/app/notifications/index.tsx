@@ -158,12 +158,18 @@ export default function NotificationCenter(){
     ItemSeparatorComponent={()=><View style={s.separator}/>}
     ListHeaderComponent={
      <View style={s.header}>
-      <BuklodPressable accessibilityRole="button" onPress={()=>buklodInstantPush('/scope/action-tracker?scopeId=mine' as any)}><Text style={{fontWeight:'700',color:'#0F766E'}}>Mga Dapat Kong Tapusin</Text></BuklodPressable>
       <View style={s.heading}>
        <Text style={[s.headingTitle,{color:theme.textPrimary}]}>Notifications</Text>
        <Text style={[s.headingSub,{color:theme.textMuted}]}>{unreadCount} unread</Text>
       </View>
-      {unreadCount>0&&(
+      <View style={s.headerActions}>
+       <BuklodPressable
+        accessibilityRole="button"
+        onPress={()=>buklodInstantPush('/scope/action-tracker?scopeId=mine' as any)}
+        style={[s.trackerAction,{backgroundColor:theme.accentSoft,borderColor:theme.border}]}>
+        <Text style={[s.actionText,{color:theme.textPrimary}]}>Mga Dapat Kong Tapusin</Text>
+       </BuklodPressable>
+       {unreadCount>0&&(
        <BuklodPressable
         accessibilityRole="button"
         accessibilityLabel="Mark all notifications as read"
@@ -172,9 +178,10 @@ export default function NotificationCenter(){
         onPress={()=>void markAll()}
         style={[s.markRead,{backgroundColor:theme.accentSoft,borderColor:theme.border},markingAll&&s.disabled]}>
         <MaterialCommunityIcons name="check-all" size={20} color={theme.textPrimary}/>
-        <Text style={[s.markReadText,{color:theme.textPrimary}]}>{markingAll?'Updating…':'Mark all read'}</Text>
+        <Text style={[s.actionText,{color:theme.textPrimary}]}>{markingAll?'Updating…':'Mark all read'}</Text>
        </BuklodPressable>
-      )}
+       )}
+      </View>
      </View>
     }
     ListEmptyComponent={
@@ -206,12 +213,14 @@ export default function NotificationCenter(){
 }
 const s=StyleSheet.create({
  content:{paddingHorizontal:16,paddingTop:10},
- header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12},
- heading:{flex:1,minWidth:0},
+ header:{gap:8,marginBottom:12},
+ heading:{minWidth:0},
+ headerActions:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},
  headingTitle:{fontSize:24,lineHeight:29,fontWeight:'900'},
  headingSub:{fontSize:13,lineHeight:19,marginTop:1},
- markRead:{minHeight:44,paddingHorizontal:12,borderRadius:11,borderWidth:1,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6},
- markReadText:{fontSize:12,fontWeight:'800'},
+ trackerAction:{minHeight:44,maxWidth:'100%',paddingHorizontal:12,borderRadius:11,borderWidth:1,justifyContent:'center'},
+ markRead:{minHeight:44,maxWidth:'100%',paddingHorizontal:12,borderRadius:11,borderWidth:1,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6},
+ actionText:{fontSize:12,fontWeight:'800',flexShrink:1},
  separator:{height:8},
  card:{borderRadius:14,paddingHorizontal:13,paddingVertical:11},
  notificationPress:{minHeight:44,justifyContent:'center'},
