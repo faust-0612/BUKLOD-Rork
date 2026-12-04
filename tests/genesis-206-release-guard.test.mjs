@@ -17,7 +17,7 @@ test('Genesis evidence workflows cannot publish or modify backend',()=>{
 
 test('government release check requires official local proof when requested',()=>{
   const output=execFileSync(process.execPath,['scripts/government-feed-release-gate.mjs','--self-test'],{encoding:'utf8'});
-  assert.match(output,/GOVERNMENT_FEED_GATE_SELF_TEST_PASS 10\/10/);
+  assert.match(output,/GOVERNMENT_FEED_GATE_SELF_TEST_PASS 14\/14/);
 });
 
 test('approved recovery still protects section-specific online retry and account isolation',()=>{
@@ -37,4 +37,13 @@ test('live readiness changes schedule QA re-export, not publication',()=>{
  for(const entry of ["src/components/BuklodMentoringIntegrityCards.tsx","scripts/db-reconcile/mentoring_reward_finance_operator_candidate.sql","supabase/functions/saliksik-auto-v1/index.ts"]) assert.ok(triggers.includes("- '"+entry+"'"),entry);
  assert.match(text,/genesis-206-ci-export.cjs --consolidated-qa/);
  assert.match(text,/run-mentoring-finance-pglite-qa/);
+});
+
+test('the exact Genesis export workflow includes controlled Government locality and snapshot QA',()=>{
+  const source=readFileSync(new URL('../.github/workflows/genesis-206-final-reconciliation-qa.yml',import.meta.url),'utf8');
+  assert.ok(source.includes('supabase/functions/buklod-government-updates/**'));
+  assert.ok(source.includes('src/components/home/BuklodLocalUpdates.tsx'));
+  assert.ok(source.includes('tests/genesis-government-feed-security-release.test.mjs'));
+  assert.match(source,/pg_virtualenv/);
+  assert.ok(source.includes('supabase/tests/genesis_government_locality_snapshot_security.sql'));
 });
