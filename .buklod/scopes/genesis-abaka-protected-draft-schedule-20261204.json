@@ -1,0 +1,39 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-abaka-protected-draft-schedule-20261204.json",
+  "objective": "Run the approved ABAKA daily draft worker through a protected direct call without an exposed database HTTP queue.",
+  "baseRef": "1ea1b4bceb1195dbe8f683a153072ec645ca5623",
+  "productionBaselineEvidence": "MAIN ABAKA Edge responded skipped/disabled with correct authentication. Supabase pg_net exposes queued headers by default; MAIN SQL guard blocks sending the token through it.",
+  "chosenApproach": "Use a main-only, opt-in scheduler and a scoped environment secret to make one direct call; accept only an explicit unpublished receipt.",
+  "selectionRationale": "Avoids sending stored credentials through the shared queue or granting CI publishing access.",
+  "riskAreas": [
+    "backend-security",
+    "app-runtime"
+  ],
+  "allowedPaths": [
+    "scripts/run-abaka-secure-draft-schedule.mjs",
+    "tests/genesis-abaka-protected-draft-schedule.test.mjs",
+    ".github/workflows/genesis-abaka-protected-draft-schedule.yml",
+    ".buklod/scopes/genesis-abaka-protected-draft-schedule-20261204.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-abaka-protected-draft-schedule.test.mjs"
+  ],
+  "lockedFeatureChanges": [],
+  "preserveBehaviors": [
+    "Existing Supabase standby JOB remains inactive. ABAKA DB limits and manual review remain. Nothing is activated by this PR.",
+    "No configuration variable or worker flag changes in this PR."
+  ],
+  "acceptanceChecks": [
+    "Verify the protected environment, one expected invocation, draft-only receipt and no public content before activating."
+  ],
+  "alternativeApproaches": [
+    "Do not put Vault credentials in pg_net headers.",
+    "Do not grant scheduler any publication, database or EAS token."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}
