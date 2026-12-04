@@ -52,11 +52,21 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
           test -n "$EXPO_TOKEN"
           git merge-base --is-ancestor "$SIGNED_APK_SOURCE" "$CANDIDATE"
-          git diff --exit-code "$SIGNED_APK_SOURCE" "$CANDIDATE" -- package.json package-lock.json eas.json app.json android ios plugins patches google-services.json google-services.staging.json
+          git diff --exit-code "$SIGNED_APK_SOURCE" "$CANDIDATE" -- package.json package-lock.json app.json android ios plugins patches google-services.json google-services.staging.json ':(exclude)plugins/withBuklodGodotArenaPack.js'
           git show "$SIGNED_APK_SOURCE":app.config.js > .signed-stage-config.cjs
-          trap 'rm -f .signed-stage-config.cjs' EXIT
+          git show "$SIGNED_APK_SOURCE":eas.json > .signed-stage-eas.json
+          git show "$SIGNED_APK_SOURCE":plugins/withBuklodGodotArenaPack.js > .signed-stage-plugin.cjs
+          trap 'rm -f .signed-stage-config.cjs .signed-stage-eas.json .signed-stage-plugin.cjs' EXIT
           node - <<'NODE'
-          const a=require('node:assert/strict');
+          const a=require('node:assert/strict'),fs=require('node:fs');
+          const before=fs.readFileSync('.signed-stage-plugin.cjs','utf8');
+          const after=fs.readFileSync('plugins/withBuklodGodotArenaPack.js','utf8');
+          const normalize=x=>x.replace(/      const staging = process\.env\.APP_VARIANT === 'staging' &&[\s\S]*?      if \(\(!staging && !productionRc\) \|\|/,"      if (process.env.APP_VARIANT !== 'staging' ||\n          process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW !== 'true' ||").replace("Godot pack requires authorized isolated Genesis MAIN staging or production RC","BUKLOD Godot Arena pack plugin is only allowed in isolated Genesis MAIN staging");
+          a.equal(normalize(after),before,'Native Godot output logic or staging gate changed');
+          const oldBuild=require('./.signed-stage-eas.json').build, nextBuild=require('./eas.json').build;
+          let name='season2-genesis-godot-ota-native-staging';
+          for(let i=0;name&&i<20;i++){a.deepEqual(nextBuild[name],oldBuild[name],'Signed staging build profile changed: '+name);name=oldBuild[name]?.extends;}
+          a.equal(name,undefined);
           const c=require('./app.config.js')({config:{}}),b=require('./.signed-stage-config.cjs')({config:{}});
           a.deepEqual(c,b,'Evaluated staging config differs from the signed build');
           a.equal(c.android.package,'org.mzbministry.buklod.staging');
