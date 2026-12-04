@@ -58,3 +58,11 @@ test('probe workflow is main only, manual, disabled during scheduled operation, 
  assert.match(y,/reply\.status !== 204/);
  assert.doesNotMatch(y,/method: 'POST'|checkout@|pg_net|contents: write|eas (update|deploy)/);
 });
+
+test('exact Genesis Android QA reruns and tests ABAKA changes without publishing',()=>{
+ const y=readFileSync(new URL('../.github/workflows/genesis-206-final-reconciliation-qa.yml',import.meta.url),'utf8');
+ assert.match(y,/branches: \[integration\/genesis-206-final-activation-20261203,[^\]]+\]/);
+ assert.match(y,/'supabase\/functions\/buklod-abaka-auto-v1\/\*\*'/);
+ assert.match(y,/run: node --test tests\/genesis-abaka-standby-auth-security\.test\.mjs/);
+ assert.doesNotMatch(y,/eas(?:-cli@[^ ]+)?\s+(?:update|deploy)(?!:list)\b|supabase functions deploy/);
+});
