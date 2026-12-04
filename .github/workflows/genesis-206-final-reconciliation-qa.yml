@@ -12,7 +12,6 @@ on:
       - 'supabase/functions/buklod-government-updates/**'
       - 'src/components/home/BuklodLocalUpdates.tsx'
       - 'scripts/government-feed-release-gate.mjs'
-      - 'scripts/genesis-206-validate-release-evidence.mjs'
 permissions:
   contents: read
 concurrency:
