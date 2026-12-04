@@ -1,0 +1,42 @@
+{
+  "contractVersion": 2,
+  "objective": "Consolidate Genesis theme readability across scoped workspaces, Action Tracker family, notebook, mentoring portal and shared header; inventory all TSX sources",
+  "baseRef": "23ab2bb23df1f8d05abbb563a57487bbe99a17c0",
+  "productionBaselineEvidence": "Production main inspected at 1ea1b4bceb1195dbe8f683a153072ec645ca5623; live OTA fingerprint not independently confirmed; source only.",
+  "chosenApproach": "Reactive semantic roles, explicit foreground/surface pairs and shared source inventory",
+  "selectionRationale": "Preserves seasonal artwork and behavior; avoids blanket replacement of intentional fixed surfaces",
+  "alternativeApproaches": [
+    "Individual screenshot fixes only",
+    "Global indiscriminate color substitution"
+  ],
+  "riskAreas": [
+    "faith-cluster",
+    "theme-contrast"
+  ],
+  "preserveBehaviors": [
+    "All existing RPC calls, scope authorization, ad placement, navigation, notebook privacy and mentoring behavior"
+  ],
+  "acceptanceChecks": [
+    "Contrast >=4.5:1 for tested normal text pairs in both Genesis modes",
+    "Full source audit inventory",
+    "Exact CI, Android/web visual QA before production"
+  ],
+  "regressionTests": [
+    "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/scope/index.tsx",
+    "src/components/BuklodScopedDashboardHeader.tsx",
+    "src/app/scope/action-tracker.tsx",
+    "src/app/scope/action-intake.tsx",
+    "src/app/scope/action-memory.tsx",
+    "src/app/profile/my-journey.tsx",
+    "src/app/scope/buklod-lesson/index.tsx",
+    "src/app/scope/formation-approvals.tsx",
+    ".github/workflows/engineering-accountability.yml",
+    "scripts/buklod-theme-appwide-audit.mjs",
+    "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs",
+    ".buklod/scopes/genesis-appwide-theme-readability-20261204.json"
+  ],
+  "productionMutation": false
+}
