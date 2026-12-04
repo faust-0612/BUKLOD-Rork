@@ -1,5 +1,15 @@
 -- No real data. Privileged fixture setup advances recorded timestamps instead of sleeping 20 minutes.
 -- Candidate RPCs, triggers, leases, hashes, outboxes, and constraints are not mocked.
+-- Lifecycle-only enrollment and notification fixture. Finance uses its own queue sink.
+create table public.track_enrollments(id uuid primary key,track_id uuid,user_id uuid);
+create table private.fixture_mentoring_notice(recipient uuid,kind text,payload jsonb,dedupe text primary key);
+create function public.buklod_queue_notification_once_v1(u uuid,t text,b text,k text,d jsonb,s text)
+returns uuid language plpgsql as $
+begin
+ insert into private.fixture_mentoring_notice values(u,k,d,s) on conflict do nothing;
+ return gen_random_uuid();
+end $;
+
 do $flow$
 declare
  m uuid:='00000000-0000-4000-8000-000000000001'; a uuid:='00000000-0000-4000-8000-000000000002'; b uuid:='00000000-0000-4000-8000-000000000003'; outsider uuid:='00000000-0000-4000-8000-000000000004';
