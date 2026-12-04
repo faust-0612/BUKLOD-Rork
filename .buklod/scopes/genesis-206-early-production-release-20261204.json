@@ -18,7 +18,8 @@
     "Existing signed source guard, review evidence, platform, runtime, and release workflow checks."
   ],
   "riskAreas": [
-    "protected-production-release-policy"
+    "protected-production-release-policy",
+    "release-identity"
   ],
   "regressionTests": [
     "tests/genesis-206-early-production-release-gate.test.cjs"
