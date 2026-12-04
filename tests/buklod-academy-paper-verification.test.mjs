@@ -51,3 +51,40 @@ test("fixed HTTPS domain with fragment only and no query or arbitrary destinatio
   assert.equal(link.hash, "#" + proof);
   assert.throws(() => academyPaperVerificationLink("https://example.org/" + proof));
 });
+
+test("web page sends only the proof in the POST body and renders status text", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { runInNewContext } = await import("node:vm");
+  const client = await readFile(new URL("../public/verify-academy-certificate.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../public/verify-academy-certificate.html", import.meta.url), "utf8");
+  assert.match(html, /no-referrer/);
+  assert.match(html, /does not check the contents/);
+  assert.doesNotMatch(html, /<script[^>]+src=['"]https?:/);
+  const proof = await createAcademyPaperProof(a, key);
+  const link = new URL(academyPaperVerificationLink(proof));
+
+  for (const [status, expected] of [
+    ["issued", "Issuance record confirmed."],
+    ["revoked", "This certificate has been revoked."],
+    ["not_verified", "Issuance could not be confirmed."],
+    ["error", "Verification is temporarily unavailable. Try again shortly."],
+  ]) {
+    const output = { textContent: "" };
+    await runInNewContext(client, {
+      document: { getElementById: () => output },
+      location: link,
+      AbortSignal,
+      fetch: async (url, opts) => {
+        assert.equal(new URL(url).search, "");
+        assert.ok(!url.includes(proof));
+        assert.equal(opts.method, "POST");
+        assert.equal(opts.credentials, "omit");
+        assert.equal(opts.cache, "no-store");
+        assert.equal(opts.referrerPolicy, "no-referrer");
+        assert.deepEqual(JSON.parse(opts.body), { proof });
+        return { ok: status !== "error", json: async () => ({ status, extra: "ignored" }) };
+      },
+    });
+    assert.equal(output.textContent, expected);
+  }
+});
