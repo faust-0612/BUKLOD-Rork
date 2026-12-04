@@ -137,7 +137,7 @@ Deno.serve(async(req)=>{
   }
 
   const bytes=await pdf.save();
-  let digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
+  let digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(bytes))));
   const put=await admin.storage.from('buklod-university-papers').upload(objectPath,bytes,{contentType:'application/pdf',upsert:false});
   if(put.error) {
    if(!/already exists|duplicate|conflict/i.test(put.error.message))
