@@ -20,11 +20,13 @@
     "docs/genesis-academy-qr-release-gate-20261204.md",
     ".buklod/scopes/genesis-academy-qr-20261204.json",
     "supabase/functions/buklod-academy-paper-v1/index.ts",
-    "tests/buklod-academy-paper-verification-security.test.mjs"
+    "tests/buklod-academy-paper-verification-security.test.mjs",
+    "supabase/tests/academy_paper_verification_security.sql"
   ],
   "regressionTests": [
     "tests/buklod-academy-paper-verification.test.mjs",
-    "tests/buklod-academy-paper-verification-security.test.mjs"
+    "tests/buklod-academy-paper-verification-security.test.mjs",
+    "supabase/tests/academy_paper_verification_security.sql"
   ],
   "lockedFeatureChanges": [
     {
@@ -45,7 +47,8 @@
       ],
       "tests": [
         "tests/buklod-academy-paper-verification.test.mjs",
-        "tests/buklod-academy-paper-verification-security.test.mjs"
+        "tests/buklod-academy-paper-verification-security.test.mjs",
+        "supabase/tests/academy_paper_verification_security.sql"
       ]
     }
   ],
@@ -56,7 +59,8 @@
     "Synthetic opaque proof, browser status response, tamper rejection and rasterized QR decode; staging web and phone scan required before release."
   ],
   "alternativeApproaches": [
-    "Reject searchable certificate IDs and public PDF retrieval."
+    "Plain award UUID lookup was rejected because identifiers would become a public lookup capability.",
+    "A persisted random-token registry would allow per-token invalidation but adds another sensitive table and transactional synchronization to immutable issuance. The selected design relies on existing award revocation and retains old keys by version."
   ],
   "publicationStatus": "DEV_ONLY_NO_OTA",
   "releaseIntent": {
