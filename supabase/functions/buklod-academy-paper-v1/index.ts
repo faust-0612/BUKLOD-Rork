@@ -6,6 +6,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.112.2';
 import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
+import { academyCertificateNumber, embedAcademyLogo, fitAcademyImage } from './presentation.mjs';
 
 const cors = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Content-Type':'application/json; charset=utf-8'};
 const respond=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:cors});
@@ -28,7 +29,8 @@ Deno.serve(async(req)=>{
   if(authError||!auth.user)return respond(401,{error:'Authenticated member required'});
   const body=await req.json().catch(()=>({}));
   const awardId=typeof body?.award_id==='string'?body.award_id:'';
-  if(!/^[a-f0-9-]{36}$/i.test(awardId))return respond(400,{error:'Invalid award ID'});
+  let certificateNumber:string;
+  try {certificateNumber=academyCertificateNumber(awardId);} catch {return respond(400,{error:'Invalid award ID'});}
   const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:cfg,error:configError}=await admin.from('buklod_university_config').select('enabled').eq('singleton',true).maybeSingle();
   if(configError||cfg?.enabled!==true)return respond(503,{error:'Academy completion issuance is not enabled'});
@@ -62,7 +64,12 @@ Deno.serve(async(req)=>{
   const signatureBytes=new Uint8Array(await sig.data.arrayBuffer());
   if(signatureBytes.byteLength<200||signatureBytes.byteLength>2_000_000)return respond(503,{error:'Signature asset failed validation'});
 
+  // Fixed, approved private object; never accept artwork paths from the caller.
+  const logo=await admin.storage.from('buklod-university-issuer').download('BUKLOD LOGO.png');
+  if(logo.error||!logo.data||logo.data.size>2_000_000)return respond(503,{error:'Official Academy logo is unavailable'});
   const pdf=await PDFDocument.create();
+  const logoImage=await embedAcademyLogo(pdf,new Uint8Array(await logo.data.arrayBuffer()));
+  if(!logoImage)return respond(503,{error:'Official Academy logo failed validation'});
   const page=pdf.addPage([842,595]);
   const regular=await pdf.embedFont(StandardFonts.Helvetica);
   const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -78,7 +85,8 @@ Deno.serve(async(req)=>{
    const fitSize=measured>W-110?size*(W-110)/measured:size;
    page.drawText(text,{x:Math.max(44,(W-font.widthOfTextAtSize(text,fitSize))/2),y,size:fitSize,font,color});
   };
-  drawCentered('MZB MINISTRY INC.',525,14,bold);
+  page.drawImage(logoImage,fitAcademyImage(logoImage,{x:W/2-25,y:530,width:50,height:30}));
+  drawCentered('MZB MINISTRY INC.',510,14,bold);
   drawCentered('BUKLOD ACADEMY OF HIGHER LEARNING',492,22,bold);
   drawCentered('INDEPENDENT LEARNING AND FORMATION PROGRAM',471,10,regular,colors.muted);
   page.drawLine({start:{x:158,y:449},end:{x:684,y:449},thickness:2,color:colors.gold});
@@ -95,7 +103,7 @@ Deno.serve(async(req)=>{
   drawCentered('including the applicable University Credits and prerequisite evidence.',266,11);
   page.drawText('UC at issuance: '+String(award.qualifying_uc),{x:95,y:213,font:bold,size:11,color:colors.green});
   page.drawText('Issued: '+new Date(award.issued_at).toISOString().slice(0,10),{x:95,y:195,font:regular,size:10,color:colors.muted});
-  page.drawText('Award ID: '+asText(awardId,50),{x:95,y:177,font:regular,size:9,color:colors.muted});
+  page.drawText('Certificate No.: '+certificateNumber,{x:95,y:177,font:regular,size:9,color:colors.muted});
   // Use the real approved signature image only inside protected issuance service.
   const dims=sigImage.scale(1);
   const scale=Math.min(180/dims.width,65/dims.height);
