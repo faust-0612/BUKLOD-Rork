@@ -6,7 +6,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.112.2';
 import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
-import { academyCertificateNumber, embedAcademyLogo, fitAcademyImage } from './presentation.mjs';
+import { academyCertificateNumber, academyIssuerLogoBoxes, embedAcademyLogo, fitAcademyImage } from './presentation.mjs';
 
 const cors = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Content-Type':'application/json; charset=utf-8'};
 const respond=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:cors});
@@ -65,11 +65,19 @@ Deno.serve(async(req)=>{
   if(signatureBytes.byteLength<200||signatureBytes.byteLength>2_000_000)return respond(503,{error:'Signature asset failed validation'});
 
   // Fixed, approved private object; never accept artwork paths from the caller.
-  const logo=await admin.storage.from('buklod-university-issuer').download('BUKLOD LOGO.png');
-  if(logo.error||!logo.data||logo.data.size>2_000_000)return respond(503,{error:'Official Academy logo is unavailable'});
+  const issuer=admin.storage.from('buklod-university-issuer');
+  const [buklodLogo,mzbLogo]=await Promise.all([
+   issuer.download('BUKLOD LOGO.png'),
+   issuer.download('file_00000000fb0481fa8f7f5aff15d0fbe3.png'), // Owner-confirmed MZB Ministry artwork.
+  ]);
+  if(buklodLogo.error||mzbLogo.error||!buklodLogo.data||!mzbLogo.data||
+     buklodLogo.data.size>2_000_000||mzbLogo.data.size>2_000_000)return respond(503,{error:'Official Academy artwork is unavailable'});
   const pdf=await PDFDocument.create();
-  const logoImage=await embedAcademyLogo(pdf,new Uint8Array(await logo.data.arrayBuffer()));
-  if(!logoImage)return respond(503,{error:'Official Academy logo failed validation'});
+  const [buklodImage,mzbImage]=await Promise.all([
+   embedAcademyLogo(pdf,new Uint8Array(await buklodLogo.data.arrayBuffer())),
+   embedAcademyLogo(pdf,new Uint8Array(await mzbLogo.data.arrayBuffer())),
+  ]);
+  if(!buklodImage||!mzbImage)return respond(503,{error:'Official Academy artwork failed validation'});
   const page=pdf.addPage([842,595]);
   const regular=await pdf.embedFont(StandardFonts.Helvetica);
   const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -85,7 +93,9 @@ Deno.serve(async(req)=>{
    const fitSize=measured>W-110?size*(W-110)/measured:size;
    page.drawText(text,{x:Math.max(44,(W-font.widthOfTextAtSize(text,fitSize))/2),y,size:fitSize,font,color});
   };
-  page.drawImage(logoImage,fitAcademyImage(logoImage,{x:W/2-25,y:530,width:50,height:30}));
+  const logoBoxes=academyIssuerLogoBoxes(W);
+  page.drawImage(mzbImage,fitAcademyImage(mzbImage,logoBoxes.mzb));
+  page.drawImage(buklodImage,fitAcademyImage(buklodImage,logoBoxes.buklod));
   drawCentered('MZB MINISTRY INC.',510,14,bold);
   drawCentered('BUKLOD ACADEMY OF HIGHER LEARNING',492,22,bold);
   drawCentered('INDEPENDENT LEARNING AND FORMATION PROGRAM',471,10,regular,colors.muted);
