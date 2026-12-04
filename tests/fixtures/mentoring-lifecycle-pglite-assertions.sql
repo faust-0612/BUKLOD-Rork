@@ -4,11 +4,11 @@
 create table public.track_enrollments(id uuid primary key,track_id uuid,user_id uuid);
 create table private.fixture_mentoring_notice(recipient uuid,kind text,payload jsonb,dedupe text primary key);
 create function public.buklod_queue_notification_once_v1(u uuid,t text,b text,k text,d jsonb,s text)
-returns uuid language plpgsql as $
+returns uuid language plpgsql as $fixture_queue$
 begin
  insert into private.fixture_mentoring_notice values(u,k,d,s) on conflict do nothing;
  return gen_random_uuid();
-end $;
+end $fixture_queue$;
 
 do $flow$
 declare
