@@ -18,18 +18,7 @@
   "regressionTests": [
     "tests/genesis-206-release-guard.test.mjs"
   ],
-  "lockedFeatureChanges": [
-    {
-      "id": "production-release",
-      "reason": "Extend exact-source export QA to include Government Updates tests without opening publication access.",
-      "preservedBehaviors": [
-        "The existing integration QA workflow cannot publish and does not deploy the backend."
-      ],
-      "tests": [
-        "tests/genesis-206-release-guard.test.mjs"
-      ]
-    }
-  ],
+  "lockedFeatureChanges": [],
   "preserveBehaviors": [
     "Keep the existing MAIN app identity, client flags, read-only Expo inventory and legacy release protection."
   ],
