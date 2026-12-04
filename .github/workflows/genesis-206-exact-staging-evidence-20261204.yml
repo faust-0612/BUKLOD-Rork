@@ -58,12 +58,12 @@ jobs:
           assert.ok(Array.isArray(rows),'Unrecognized signed staging inventory');
           const passed=[];
           for(const row of rows){
-            if(!/^[0-9a-f-]{36}$/.test(row.id??'')||row.status!=='FINISHED'||row.distribution!=='INTERNAL'||row.runtimeVersion!==process.env.STAGING_RUNTIME||row.channel!==process.env.STAGING_CHANNEL||row.appIdentifier!==process.env.STAGING_PACKAGE||!/^[0-9a-f]{40}$/.test(row.gitCommitHash??''))continue;
+            if(!/^[0-9a-f-]{36}$/.test(row.id??'')||row.status!=='FINISHED'||row.distribution!=='INTERNAL'||(row.runtime?.version??row.runtimeVersion)!==process.env.STAGING_RUNTIME||(row.updateChannel?.name??row.channel)!==process.env.STAGING_CHANNEL||row.appIdentifier!==process.env.STAGING_PACKAGE||!/^[0-9a-f]{40}$/.test(row.gitCommitHash??''))continue;
             try{
               cp.execFileSync('git',['cat-file','-e',row.gitCommitHash+'^{commit}'],{stdio:'ignore'});
               const paths=cp.execFileSync('git',['diff','--name-only',row.gitCommitHash,process.env.CANDIDATE,'--','package.json','package-lock.json','app.config.js','app.json','eas.json','android','ios','plugins','patches','google-services.production.json','google-services.staging.json'],{encoding:'utf8'}).trim();
               passed.push({buildId:row.id,sourceSha:row.gitCommitHash,changedNativeInputs:paths?paths.split('\n').length:0});
             }catch{passed.push({buildId:row.id,sourceSha:row.gitCommitHash,changedNativeInputs:null});}
           }
-          console.log('GENESIS_EXACT_STAGE_INVENTORY',JSON.stringify({candidate:process.env.CANDIDATE,stage:process.env.STAGING_CHANNEL,runtime:process.env.STAGING_RUNTIME,productionMappingDistinct:true,foundSigned:passed.length,eligible:passed.filter(x=>x.changedNativeInputs===0),review:passed.filter(x=>x.changedNativeInputs!==0),published:false}));
+          console.log('GENESIS_EXACT_STAGE_INVENTORY',JSON.stringify({candidate:process.env.CANDIDATE,stage:process.env.STAGING_CHANNEL,runtime:process.env.STAGING_RUNTIME,productionMappingDistinct:true,filteredRows:rows.length,foundSigned:passed.length,eligible:passed.filter(x=>x.changedNativeInputs===0),review:passed.filter(x=>x.changedNativeInputs!==0),published:false}));
           NODE
