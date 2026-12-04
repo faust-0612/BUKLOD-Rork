@@ -9,6 +9,13 @@ on:
       - 'scripts/db-reconcile/mentoring_reward_finance_operator_candidate.sql'
       - 'tests/mentoring-finance-cloud-qa.test.mjs'
       - 'supabase/functions/saliksik-auto-v1/index.ts'
+      - 'supabase/functions/buklod-academy-paper-v1/**'
+      - 'supabase/functions/buklod-academy-verify-paper-v1/**'
+      - 'supabase/functions/_shared/academy-paper-verification.mjs'
+      - 'supabase/tests/academy_paper*security.sql'
+      - 'tests/buklod-academy-paper-*.test.mjs'
+      - 'public/verify-academy-certificate.*'
+      - 'tests/genesis-206-academy-exact-qa.test.mjs'
       - 'supabase/functions/buklod-government-updates/**'
       - 'src/components/home/BuklodLocalUpdates.tsx'
       - 'scripts/government-feed-release-gate.mjs'
@@ -91,6 +98,8 @@ jobs:
           npm run release:gate
           npx --no-install tsc --noEmit
           node --experimental-strip-types --test tests/attendance-theme-safe-area-20261203.test.mjs tests/cluster-bulletin-read-recovery-20261203.test.mjs tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs tests/quiz-central-entry-retired-backend.test.cjs tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-connect-shared-reconciliation-20261203.test.mjs tests/scoped-connect-toolbar-20261203.test.mjs tests/mentoring-*.test.mjs tests/buklod-academy-*.test.mjs tests/saliksik-*.test.mjs
+      - name: Confirm non-publishing Academy workflow coverage
+        run: node --test tests/genesis-206-academy-exact-qa.test.mjs
       - name: Production Expo environment and exact Android export
         run: |
           set -euo pipefail
