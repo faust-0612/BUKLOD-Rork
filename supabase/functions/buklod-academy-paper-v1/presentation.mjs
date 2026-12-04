@@ -16,3 +16,8 @@ export async function embedAcademyLogo(pdf, bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length>2_000_000) return null;
   try {return await pdf.embedPng(bytes);} catch {return null;}
 }
+
+export function academyIssuerLogoBoxes(pageWidth) {
+  if (!Number.isFinite(pageWidth) || pageWidth < 256) throw new Error('Invalid Academy paper width');
+  return {mzb:{x:pageWidth/2-79,y:530,width:56,height:30},buklod:{x:pageWidth/2+23,y:530,width:56,height:30}};
+}
