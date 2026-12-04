@@ -3,7 +3,7 @@
   "scopeManifestPath": ".buklod/scopes/abaka-main-auth-only-qa-20261204.json",
   "baseRef": "main",
   "objective": "Prepare an isolated manual main-only ABAKA credential receipt without copying any Genesis app or backend changes.",
-  "productionBaselineEvidence": "Default main does not include either ABAKA workflow. Protected abaka-draft-worker environment is main-only and contains the secret by name. Production currently lacks the no-write Edge marker.",
+  "productionBaselineEvidence": "verified: Production Supabase read-only SQL reported the buklod-abaka-draft-worker-v1 cron inactive; the prior authenticated standby POST returned skipped/disabled. GitHub showed abaka-draft-worker restricted to main and the credential present by name, not by value. GitHub main is a source base, not evidence of live deploy; neither ABAKA workflow is present in that base, and live HEAD connectivity is not verified.",
   "chosenApproach": "Backport only the exact green QA workflow, with a standalone guard test and scope. Leave both PRs unmerged until standby scope and marker proof are reviewed.",
   "selectionRationale": "Avoids broadening the trusted branch or promotion of the divergent Genesis integration branch.",
   "riskAreas": [
