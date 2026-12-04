@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-abaka-standby-auth-20261204.json",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "objective": "Verify the configured protected ABAKA GitHub credential without enabling schedules, contacting AI or writing drafts.",
+  "productionBaselineEvidence": "Existing POST accepted owner’s authenticated disabled standby check; GitHub environment and secret name confirmed main-only. Real cross-service proof not yet observed.",
+  "chosenApproach": "Use an authorized HEAD path for one fixed acknowledgement after configuration checks, with no DB client and no provider request; separate main-only protected manual workflow.",
+  "selectionRationale": "Proves connectivity without allowing a real POST to enter draft logic or transfer the secret out of the environment.",
+  "riskAreas": [
+    "app-runtime",
+    "backend-security"
+  ],
+  "allowedPaths": [
+    "supabase/functions/buklod-abaka-auto-v1/index.ts",
+    ".github/workflows/genesis-abaka-standby-auth-qa.yml",
+    "tests/genesis-abaka-standby-auth-security.test.mjs",
+    "supabase/tests/abaka_standby_auth_security.sql",
+    ".buklod/scopes/genesis-abaka-standby-auth-20261204.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-abaka-standby-auth-security.test.mjs",
+    "supabase/tests/abaka_standby_auth_security.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Adds a read-only credential check using existing worker credentials.",
+      "tests": [
+        "tests/genesis-abaka-standby-auth-security.test.mjs"
+      ],
+      "preservedBehaviors": [
+        "POST draft path unchanged."
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "No authentication bypass, no DB direct access, restricted GitHub environment.",
+      "tests": [
+        "tests/genesis-abaka-standby-auth-security.test.mjs",
+        "supabase/tests/abaka_standby_auth_security.sql"
+      ],
+      "preservedBehaviors": [
+        "Role ACL, encrypted environment secret, no secret output."
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "Scheduler stays off and no new public data or provider access."
+  ],
+  "acceptanceChecks": [
+    "Missing/invalid credentials rejected, matching credentials yield only static 204, mismatched project rejected, zero DB or AI invocation, existing isolated draft restrictions pass."
+  ],
+  "alternativeApproaches": [
+    "Using POST risks entering draft processing if the cutover changes; rejected.",
+    "Allowing a dev branch to use the protected production secret weakens the main-only boundary; rejected."
+  ]
+}
