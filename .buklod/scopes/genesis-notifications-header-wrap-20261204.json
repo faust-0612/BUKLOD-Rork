@@ -12,7 +12,8 @@
   "acceptanceChecks": [
     "Title and unread count are outside the wrapping action row.",
     "Action Tracker and mark-all retain route, condition and busy state.",
-    "Buttons have a minimum touch height and cannot exceed available width."
+    "Buttons have a minimum touch height and cannot exceed available width.",
+    "Run the notification regression in exact consolidated Android QA when the route or test changes; no publish step."
   ],
   "preserveBehaviors": [
     "Unread count and mark-all read busy and disabled states",
@@ -28,7 +29,8 @@
   "allowedPaths": [
     "src/app/notifications/index.tsx",
     "tests/notifications-dark-contrast-executive-20261115.test.mjs",
-    ".buklod/scopes/genesis-notifications-header-wrap-20261204.json"
+    ".buklod/scopes/genesis-notifications-header-wrap-20261204.json",
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml"
   ],
   "lockedFeatureChanges": [
     {
