@@ -1,0 +1,69 @@
+name: Genesis exact staging release evidence (no publish)
+on:
+  push:
+    branches: [release-evidence/genesis-206-staging-identity-20261204]
+    paths: ['.github/workflows/genesis-206-exact-staging-evidence-20261204.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.repository == 'faust-0612/BUKLOD-Rork'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      APP_VARIANT: staging
+      EXPO_PUBLIC_APP_ENV: staging
+      EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW: 'true'
+      EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206: 'true'
+      EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW: 'true'
+      BUKLOD_APP_TARGET: main
+      CANDIDATE: '23ab2bb23df1f8d05abbb563a57487bbe99a17c0'
+      STAGING_CHANNEL: season2-genesis-library-206-preview
+      STAGING_RUNTIME: 2.0.6-genesis-godot-ota
+      STAGING_PACKAGE: org.mzbministry.buklod.staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read staging binary compatibility and freeze the production channel identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          npm exec --yes --package=eas-cli@27.9.0 -- eas channel:view "$STAGING_CHANNEL" --json --non-interactive > "$RUNNER_TEMP/stage.json"
+          npm exec --yes --package=eas-cli@27.9.0 -- eas channel:view production --json --non-interactive > "$RUNNER_TEMP/prod.json"
+          npm exec --yes --package=eas-cli@27.9.0 -- eas build:list --platform android --status finished --distribution internal --build-profile season2-genesis-godot-ota-native-staging --channel "$STAGING_CHANNEL" --runtime-version "$STAGING_RUNTIME" --limit 12 --json --non-interactive > "$RUNNER_TEMP/apks.json"
+          node - <<'NODE'
+          const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process');
+          const read=k=>JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/'+k+'.json','utf8'));
+          function branch(obj){
+            const c=obj.currentPage??obj,m=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
+            assert.equal(m?.data?.length,1,'Expected exactly one branch');
+            const b=c.updateBranches?.find(x=>x.id===m.data[0].branchId);
+            assert.ok(b?.id&&b?.name,'Mapped branch not present');
+            return b;
+          }
+          const s=branch(read('stage')),p=branch(read('prod'));
+          assert.notEqual(s.id,p.id);assert.notEqual(s.name,p.name);assert.notEqual(s.name,'production');
+          const rows=read('apks');
+          assert.ok(Array.isArray(rows),'Unrecognized signed staging inventory');
+          const passed=[];
+          for(const row of rows){
+            if(!/^[0-9a-f-]{36}$/.test(row.id??'')||row.status!=='FINISHED'||row.distribution!=='INTERNAL'||row.runtimeVersion!==process.env.STAGING_RUNTIME||row.channel!==process.env.STAGING_CHANNEL||row.appIdentifier!==process.env.STAGING_PACKAGE||!/^[0-9a-f]{40}$/.test(row.gitCommitHash??''))continue;
+            try{
+              cp.execFileSync('git',['cat-file','-e',row.gitCommitHash+'^{commit}'],{stdio:'ignore'});
+              const paths=cp.execFileSync('git',['diff','--name-only',row.gitCommitHash,process.env.CANDIDATE,'--','package.json','package-lock.json','app.config.js','app.json','eas.json','android','ios','plugins','patches','google-services.production.json','google-services.staging.json'],{encoding:'utf8'}).trim();
+              passed.push({buildId:row.id,sourceSha:row.gitCommitHash,changedNativeInputs:paths?paths.split('\n').length:0});
+            }catch{passed.push({buildId:row.id,sourceSha:row.gitCommitHash,changedNativeInputs:null});}
+          }
+          console.log('GENESIS_EXACT_STAGE_INVENTORY',JSON.stringify({candidate:process.env.CANDIDATE,stage:process.env.STAGING_CHANNEL,runtime:process.env.STAGING_RUNTIME,productionMappingDistinct:true,foundSigned:passed.length,eligible:passed.filter(x=>x.changedNativeInputs===0),review:passed.filter(x=>x.changedNativeInputs!==0),published:false}));
+          NODE
