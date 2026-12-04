@@ -1,0 +1,70 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-academy-qr-20261204.json",
+  "objective": "Add opt-in, status-only certificate QR verification with a standalone public web page.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "Approved Genesis integration certificate presentation is merged; QR ingress, web hosting and device checks remain release gates, not assumptions.",
+  "chosenApproach": "Randomized authenticated proof and status-only server response; keep QR issuance and verification off until staged evidence is reviewed.",
+  "selectionRationale": "Separates public verification from private document retrieval and protects underlying award identifiers.",
+  "riskAreas": [
+    "app-runtime",
+    "backend-security"
+  ],
+  "allowedPaths": [
+    "supabase/functions/_shared/academy-paper-verification.mjs",
+    "supabase/functions/buklod-academy-verify-paper-v1/index.ts",
+    "public/verify-academy-certificate.html",
+    "public/verify-academy-certificate.js",
+    "public/verify-academy-certificate.css",
+    "tests/buklod-academy-paper-verification.test.mjs",
+    "docs/genesis-academy-qr-release-gate-20261204.md",
+    ".buklod/scopes/genesis-academy-qr-20261204.json",
+    "supabase/functions/buklod-academy-paper-v1/index.ts",
+    "tests/buklod-academy-paper-verification-security.test.mjs",
+    "supabase/tests/academy_paper_verification_security.sql"
+  ],
+  "regressionTests": [
+    "tests/buklod-academy-paper-verification.test.mjs",
+    "tests/buklod-academy-paper-verification-security.test.mjs",
+    "supabase/tests/academy_paper_verification_security.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add reviewed opt-in Academy proof verification only.",
+      "preservedBehaviors": [
+        "Owner-only PDF delivery and immutable existing papers remain unchanged."
+      ],
+      "tests": [
+        "tests/buklod-academy-paper-verification.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Add reviewed opt-in Academy proof verification only.",
+      "preservedBehaviors": [
+        "Owner-only PDF delivery and immutable existing papers remain unchanged."
+      ],
+      "tests": [
+        "tests/buklod-academy-paper-verification.test.mjs",
+        "tests/buklod-academy-paper-verification-security.test.mjs",
+        "supabase/tests/academy_paper_verification_security.sql"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "No production activation, secret values, personally identifying data, or signed PDF URLs."
+  ],
+  "acceptanceChecks": [
+    "Synthetic opaque proof, browser status response, tamper rejection and rasterized QR decode; staging web and phone scan required before release."
+  ],
+  "alternativeApproaches": [
+    "Plain award UUID lookup was rejected because identifiers would become a public lookup capability.",
+    "A persisted random-token registry would allow per-token invalidation but adds another sensitive table and transactional synchronization to immutable issuance. The selected design relies on existing award revocation and retains old keys by version."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}

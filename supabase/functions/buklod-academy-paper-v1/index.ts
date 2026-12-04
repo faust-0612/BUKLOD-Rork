@@ -5,6 +5,8 @@
  * No signature file or service key ships with the Android or web app.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.112.2';
+import QRCode from 'npm:qrcode@1.5.4';
+import { academyPaperVerificationLink, createAcademyPaperProof } from '../_shared/academy-paper-verification.mjs';
 import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
 import { academyCertificateNumber, academyIssuerLogoBoxes, embedAcademyLogo, fitAcademyImage } from './presentation.mjs';
 
@@ -124,8 +126,18 @@ Deno.serve(async(req)=>{
   page.drawText('Authorized Signatory, MZB Ministry Inc.',{x:W-281,y:124,font:regular,size:9,color:colors.muted});
   drawCentered('Internal non-formal religious-learning completion credential. Not a government-recognized academic degree.',61,8,regular,colors.muted);
 
+  // Default OFF. Enable issuer only after the public verifier has independently passed QA.
+  if(Deno.env.get('BUKLOD_ACADEMY_QR_ISSUANCE_ENABLED')==='true'){
+   const key=Deno.env.get('BUKLOD_ACADEMY_QR_KEY_V1')||'';
+   const proof=await createAcademyPaperProof(award.id,key);
+   const qr=await QRCode.toBuffer(academyPaperVerificationLink(proof),{width:352,margin:4,errorCorrectionLevel:'M'});
+   const qrImage=await pdf.embedPng(qr);
+   page.drawImage(qrImage,{x:(W-88)/2,y:91,width:88,height:88});
+   drawCentered('Scan to verify issuance',79,8,regular,colors.muted);
+  }
+
   const bytes=await pdf.save();
-  let digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
+  let digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(bytes))));
   const put=await admin.storage.from('buklod-university-papers').upload(objectPath,bytes,{contentType:'application/pdf',upsert:false});
   if(put.error) {
    if(!/already exists|duplicate|conflict/i.test(put.error.message))
