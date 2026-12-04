@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "objective": "Permit a detached exact-SHA Genesis approval without weakening the production release guard.",
+  "baseRef": "073ab383f08ec9560acb4e5d8174559fd53b1a73",
+  "productionBaselineEvidence": "Genesis staging exact candidate verified; current gate requires a reviewed exact SHA record and does not receive a detached one.",
+  "chosenApproach": "Pass the repository Actions secret only into existing embargo checks, reject collisions, validate exact source using same gate.",
+  "selectionRationale": "No self-referential tracked commit hash or unreviewed release path.",
+  "alternativeApproaches": [
+    "Commit a placeholder authorization file",
+    "Bypass guarded release workflow"
+  ],
+  "acceptanceChecks": [
+    "Missing, malformed, stale and conflicting approvals fail closed",
+    "Same existing marker still controls production publish",
+    "Secret remains outside deployment CLI"
+  ],
+  "preserveBehaviors": [
+    "Default and manual-waiver rules unchanged",
+    "Exact checkout, frozen bundle, automatic QA and rollout safeguards retained",
+    "No production authorization or application changes"
+  ],
+  "riskAreas": [
+    "release-identity",
+    "release-guard"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-early-production-release-gate.test.cjs"
+  ],
+  "allowedPaths": [
+    "scripts/buklod-season2-production-embargo.cjs",
+    "tests/genesis-206-early-production-release-gate.test.cjs",
+    ".github/workflows/production_android_ota.yml",
+    ".github/workflows/production_web_deploy.yml",
+    "docs/genesis-206-detached-release-approval.md",
+    ".buklod/scopes/genesis-206-detached-release-approval-20261204.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Provide a reviewed release record independently of the build hash without changing which requests can release.",
+      "preservedBehaviors": [
+        "Exact committed source, existing safeguards, protected production workflows and verified build hashes."
+      ],
+      "tests": [
+        "tests/genesis-206-early-production-release-gate.test.cjs"
+      ]
+    }
+  ]
+}
