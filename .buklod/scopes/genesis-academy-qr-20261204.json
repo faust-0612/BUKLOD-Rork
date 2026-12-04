@@ -19,10 +19,12 @@
     "tests/buklod-academy-paper-verification.test.mjs",
     "docs/genesis-academy-qr-release-gate-20261204.md",
     ".buklod/scopes/genesis-academy-qr-20261204.json",
-    "supabase/functions/buklod-academy-paper-v1/index.ts"
+    "supabase/functions/buklod-academy-paper-v1/index.ts",
+    "tests/buklod-academy-paper-verification-security.test.mjs"
   ],
   "regressionTests": [
-    "tests/buklod-academy-paper-verification.test.mjs"
+    "tests/buklod-academy-paper-verification.test.mjs",
+    "tests/buklod-academy-paper-verification-security.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -42,7 +44,8 @@
         "Owner-only PDF delivery and immutable existing papers remain unchanged."
       ],
       "tests": [
-        "tests/buklod-academy-paper-verification.test.mjs"
+        "tests/buklod-academy-paper-verification.test.mjs",
+        "tests/buklod-academy-paper-verification-security.test.mjs"
       ]
     }
   ],
