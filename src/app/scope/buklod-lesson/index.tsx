@@ -35,6 +35,7 @@ function ScopeBuklodLessonPortalScreenContent() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     scopeId?: string | string[];
+    mentoringSessionId?: string | string[];
   }>();
   const routeScopeId = readScopeId(params.scopeId);
   const { activeScope } = useBuklodScope();
@@ -87,7 +88,7 @@ function ScopeBuklodLessonPortalScreenContent() {
 
         <BuklodMentoringCommitmentCard scopeId={scopeId} />
         <BuklodMentoringExemptionCard scopeId={scopeId} />
-        <BuklodTimedMentoringCard scopeId={scopeId} />
+        <BuklodTimedMentoringCard scopeId={scopeId} focusSessionId={readScopeId(params.mentoringSessionId)} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Assigned mentors: report taught BUKLOD lessons with photo evidence"

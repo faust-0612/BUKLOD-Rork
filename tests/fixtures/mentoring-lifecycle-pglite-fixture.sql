@@ -70,3 +70,13 @@ insert into public.mentor_assignments values('00000000-0000-4000-8000-0000000000
 insert into public.learning_tracks(id,stage_code,status,title) values('00000000-0000-4000-8000-000000000020',101,'published','Synthetic track');
 insert into public.learning_lessons(id,track_id,lesson_number,is_required,content_ready,title,content) values('00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000020',1,true,true,'Synthetic lesson','Synthetic official content');
 insert into public.member_lesson_attempts(user_id,lesson_id,enrollment_id,review_status,is_active_attempt,admin_reviewed_at) values('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000050','approved',true,now());
+
+-- Synthetic enrollment and queue; no service or actual push delivery.
+create table public.track_enrollments(id uuid primary key,track_id uuid,user_id uuid);
+create table private.fixture_mentoring_notice(recipient uuid,kind text,payload jsonb,dedupe text primary key);
+create function public.buklod_queue_notification_once_v1(u uuid,t text,b text,k text,d jsonb,s text)
+returns uuid language plpgsql as $$
+begin
+ insert into private.fixture_mentoring_notice values(u,k,d,s) on conflict do nothing;
+ return gen_random_uuid();
+end $$;

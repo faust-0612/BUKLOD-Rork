@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "objective": "Connect mentor and mentee session entry, exact lessons and authenticated lifecycle notifications in Genesis MAIN.",
+  "baseRef": "23ab2bb23df1f8d05abbb563a57487bbe99a17c0",
+  "productionBaselineEvidence": "Current timed session and confirmation RPCs exist. Exact entry and lifecycle notification overlay not installed.",
+  "chosenApproach": "Reuse timed attendance, exact assessment receipt and notification queue with an additive disabled-notification promotion candidate.",
+  "selectionRationale": "Preserves approval and rewards while connecting the existing stages.",
+  "alternativeApproaches": [
+    "Create a second reward or assessment path",
+    "Disclose session codes in notifications"
+  ],
+  "acceptanceChecks": [
+    "Authorized mentor receives Session ID and opens exact official lesson",
+    "Only assigned mentee with matching code and scope can check in",
+    "Official submission saved before confirmation",
+    "Private notification payload routes to exact scoped session"
+  ],
+  "preserveBehaviors": [
+    "20 minute minimum",
+    "48 hour assessment window",
+    "Existing mentor reminder and reward policies",
+    "No production writes in QA"
+  ],
+  "riskAreas": [
+    "mentoring",
+    "notifications",
+    "database"
+  ],
+  "regressionTests": [
+    "tests/mentoring-session-entry-flow.test.mjs",
+    "tests/mentoring-timed-session-security.test.mjs",
+    "tests/fixtures/mentoring-lifecycle-pglite-assertions.sql"
+  ],
+  "allowedPaths": [
+    "src/components/BuklodTimedMentoringCard.tsx",
+    "src/app/scope/buklod-lesson/index.tsx",
+    "src/lib/buklodNotificationNavigation.ts",
+    "src/lib/buklodMentoringSubmission.ts",
+    "src/app/mentoring/index.tsx",
+    "src/app/learn/lesson.tsx",
+    "scripts/db-reconcile/mentoring_session_entry_candidate.sql",
+    "tests/fixtures/mentoring-lifecycle-pglite-fixture.sql",
+    "tests/fixtures/mentoring-lifecycle-pglite-assertions.sql",
+    "scripts/db-reconcile/run-mentoring-lifecycle-pglite-qa.mjs",
+    "tests/mentoring-timed-session-security.test.mjs",
+    "tests/mentoring-session-entry-flow.test.mjs",
+    ".github/workflows/genesis-mentoring-session-entry-qa.yml",
+    ".buklod/scopes/genesis-mentoring-session-entry-20261204.json"
+  ],
+  "lockedFeatureChanges": []
+}

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import {confirmSavedMentoringResponse} from '@/lib/buklodMentoringSubmission';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import { getOfflineCache, removeOfflineCache, setOfflineCache } from '@/lib/offlineCache';
@@ -50,11 +51,12 @@ function isTransientLessonReadError(error: unknown): boolean {
 }
 
 export default function LessonDetail() {
-  const { lessonId, enrollmentId, trackLessonId } =
+  const { lessonId, enrollmentId, trackLessonId, mentoringSessionId } =
     useLocalSearchParams<{
       lessonId: string;
       enrollmentId: string;
       trackLessonId: string;
+      mentoringSessionId?: string;
     }>();
 
   const { user } = useAuth();
@@ -747,7 +749,11 @@ export default function LessonDetail() {
           <LearningQuestionResponse
             lesson={lesson}
             enrollmentId={enrollmentId}
-            onSubmitted={load}
+            onSubmitted={async()=>{
+              const confirmation=await confirmSavedMentoringResponse(mentoringSessionId);
+              if(confirmation)Alert.alert('Mentoring session',confirmation);
+              await load();
+            }}
           />
         )}
 
