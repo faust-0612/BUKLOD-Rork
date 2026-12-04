@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const {REQUIRED_APPROVAL_EVIDENCE,evaluateRelease}=require('../scripts/buklod-season2-production-embargo.cjs');
+const {REQUIRED_APPROVAL_EVIDENCE,evaluateRelease,verifyProductionCheckout,APPROVAL_PATH}=require('../scripts/buklod-season2-production-embargo.cjs');
 const sourceSha='a'.repeat(40);
 const earlyTime=new Date('2026-12-04T08:00:00Z');
 const regularTime=new Date('2026-12-05T16:00:01Z');
@@ -50,4 +50,32 @@ test('explicit device-only waiver uses three substitute proofs without inventing
  assert.equal(run({...waivable,manualAndroidDeviceWaiver:{...w,explicitDecisionId:record.ownerAuthorizationId}}).allowed,false);
  assert.equal(run({...waivable,adMobAndroidDeviceEvidenceId}).allowed,false);
  assert.equal(run({...waivable,navigationAndroidDeviceEvidenceId}).allowed,false);
+});
+
+test('detached authorization is exact-SHA bound, bounded and fails on ambiguity',()=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'genesis-approval-'));
+ try{
+  fs.mkdirSync(path.join(root,'src/app/season2'),{recursive:true});
+  const opts={root,gitRef:'refs/heads/main',now:earlyTime,sourceSha};
+  const exact=JSON.stringify({...record,earlyRelease});
+  assert.match(verifyProductionCheckout({...opts,detachedApprovalJson:exact}).reason,/EARLY_RECORD_VALID/);
+  assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:''}),/EMBARGO/);
+  assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:JSON.stringify({...record,sourceSha:'b'.repeat(40),earlyRelease})}),/EMBARGO/);
+  assert.throws(()=>verifyProductionCheckout({...opts,gitRef:'refs/heads/staging',detachedApprovalJson:exact}),/must be main/);
+  assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:'bad-private-proof'}),/^Error: Invalid detached Season2 approval JSON; fail closed$/);
+  assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:'x'.repeat(16385)}),/size limit/);
+  fs.mkdirSync(path.dirname(path.join(root,APPROVAL_PATH)),{recursive:true});
+  fs.writeFileSync(path.join(root,APPROVAL_PATH),exact);
+  assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:exact}),/Ambiguous/);
+  assert.match(verifyProductionCheckout({...opts,detachedApprovalJson:''}).reason,/EARLY_RECORD_VALID/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Android and web production scope approval only to the gate, not Expo',()=>{
+ const fs=require('node:fs');
+ for(const file of ['production_android_ota.yml','production_web_deploy.yml']){
+  const y=fs.readFileSync(new URL('../.github/workflows/'+file,'file://'+__filename),'utf8');
+  assert.equal(y.split('secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON').length,3);
+  assert.match(y,/node scripts\/buklod-season2-production-embargo\.cjs --production\s+unset BUKLOD_SEASON2_RELEASE_APPROVAL_JSON/);
+ }
 });
