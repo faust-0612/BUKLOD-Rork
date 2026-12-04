@@ -1,0 +1,48 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-government-final-qa-20261204.json",
+  "objective": "Run the Government locality and snapshot checks as part of the exact Genesis MAIN QA export.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "The last verified Android export did not include the merged Government Updates locality change; deployment and Android runtime validation remain separate.",
+  "chosenApproach": "Run bounded local fixtures and isolated PostgreSQL in existing integration QA, without calling production services for the new tests.",
+  "selectionRationale": "PR checks alone cannot validate the merged export. Existing publication restrictions remain unchanged.",
+  "riskAreas": [
+    "release-identity",
+    "production-release"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml",
+    "tests/genesis-206-release-guard.test.mjs",
+    ".buklod/scopes/genesis-government-final-qa-20261204.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-release-guard.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Extend exact-source export QA to include Government Updates tests without opening publication access.",
+      "preservedBehaviors": [
+        "The existing integration QA workflow cannot publish and does not deploy the backend."
+      ],
+      "tests": [
+        "tests/genesis-206-release-guard.test.mjs"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "Keep the existing MAIN app identity, client flags, read-only Expo inventory and legacy release protection."
+  ],
+  "acceptanceChecks": [
+    "Run scoped PR checks and validate the exact integrated export before release."
+  ],
+  "alternativeApproaches": [
+    "Do not reuse an older green Android export.",
+    "Do not validate a production feed using an actual user's token."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}
