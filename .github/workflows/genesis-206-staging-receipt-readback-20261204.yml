@@ -1,0 +1,55 @@
+name: Genesis staging update receipt readback
+on:
+  push:
+    branches: ['release-evidence/genesis-206-staging-rehearsal-20261204']
+    paths: ['.github/workflows/genesis-206-staging-receipt-readback-20261204.yml']
+permissions:
+  contents: read
+jobs:
+  receipt:
+    if: github.repository == 'faust-0612/BUKLOD-Rork'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      APP_VARIANT: staging
+      EXPO_PUBLIC_APP_ENV: staging
+      BUKLOD_APP_TARGET: main
+      CI: '1'
+      GENESIS_CANDIDATE: 96f221b773eb359af26d84499fbba3448e778d23
+      UPDATE_GROUP: 844ba4e7-ac62-4ee1-83b1-cbd4bb28aa6c
+      UPDATE_ID: 01a2412b-ce09-7937-a6f9-7f1b3951120f
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GENESIS_CANDIDATE }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact Expo update message and Android manifest identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GENESIS_CANDIDATE"
+          test -n "$EXPO_TOKEN"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx eas-cli@latest update:view "$UPDATE_GROUP" --json > "$RUNNER_TEMP/exact-staging-view.json"
+          node - <<'NODE'
+          const a=require('node:assert/strict'),fs=require('node:fs');
+          const doc=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/exact-staging-view.json'));
+          const w=(x,p=[],d=0)=>{if(!x||typeof x!=='object'||d>12)return null; if(x.id===process.env.UPDATE_ID&&x.platform==='android')return {x,p}; for(const y of Object.values(x)){const m=w(y,[x,...p],d+1);if(m)return m;} return null;};
+          const m=w(doc);a.ok(m,'Missing exact Android update');
+          const entries=[m.x,...m.p];
+          const get=(keys)=>entries.flatMap(o=>keys.map(k=>o[k])).find(v=>typeof v==='string');
+          const message=entries.flatMap(o=>[o.message,o.manifest?.metadata?.message]).find(v=>typeof v==='string'&&v.startsWith('GENESIS_206_STAGING_REHEARSAL_'));
+          const group=get(['group','groupId','updateGroup']);
+          const branch=entries.flatMap(o=>[o.branchName,typeof o.branch==='string'?o.branch:o.branch?.name]).find(v=>typeof v==='string');
+          a.equal(get(['runtimeVersion']),'2.0.6-genesis-godot-ota');
+          if(group)a.equal(group,process.env.UPDATE_GROUP);
+          if(branch)a.equal(branch,'season2-genesis-library-206-preview');
+          a.equal(message,'GENESIS_206_STAGING_REHEARSAL_'+process.env.GENESIS_CANDIDATE);
+          console.log('GENESIS_EXACT_STAGING_READBACK_OK',JSON.stringify({id:m.x.id,group:process.env.UPDATE_GROUP,sourceSha:process.env.GENESIS_CANDIDATE,branch:branch??null}));
+          NODE
