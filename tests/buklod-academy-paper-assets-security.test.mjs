@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {academyCertificateNumber,embedAcademyLogo,fitAcademyImage} from '../supabase/functions/buklod-academy-paper-v1/presentation.mjs';
+import {academyCertificateNumber,academyIssuerLogoBoxes,embedAcademyLogo,fitAcademyImage} from '../supabase/functions/buklod-academy-paper-v1/presentation.mjs';
 const source=readFileSync(new URL('../supabase/functions/buklod-academy-paper-v1/index.ts',import.meta.url),'utf8');
 test('certificate number is stable, unique per award and not a user ID',()=>{
  const award='d53c58fa-97cf-4195-90bf-49b6497ce395';
@@ -25,9 +25,19 @@ test('PNG embedding refuses missing, oversized or malformed approved assets',asy
 });
 test('issuer assets stay fixed and existing owner-only immutable papers are not replaced',()=>{
  assert.match(source,/storage\.from\('buklod-university-issuer'\)\.download\('academy\/signatory\.png'\)/);
- assert.match(source,/storage\.from\('buklod-university-issuer'\)\.download\('BUKLOD LOGO\.png'\)/);
+ assert.match(source,/issuer\.download\('BUKLOD LOGO\.png'\)/);
+ assert.match(source,/issuer\.download\('file_00000000fb0481fa8f7f5aff15d0fbe3\.png'\)/);
  assert.match(source,/\.eq\('id',awardId\)\.eq\('user_id',auth\.user\.id\)/);
  assert.match(source,/upsert:false/);
  assert.doesNotMatch(source,/getPublicUrl|createSignedUrl\('academy\/signatory/);
  assert.ok(source.indexOf("if(award.paper_status==='READY'")<source.indexOf("download('BUKLOD LOGO.png')"));
+});
+
+test('MZB and BUKLOD logos have fixed separated spaces above the title',()=>{
+ const {mzb,buklod}=academyIssuerLogoBoxes(842);
+ assert.ok(mzb.x+mzb.width<buklod.x);
+ assert.equal(mzb.y,buklod.y);
+ assert.ok(mzb.y>510);
+ assert.equal(842-mzb.x-mzb.width,buklod.x);
+ assert.throws(()=>academyIssuerLogoBoxes(0));
 });
