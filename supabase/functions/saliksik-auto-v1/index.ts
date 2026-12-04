@@ -38,23 +38,40 @@ async function generateJSON(apiKey:string,prompt:string,maxTokens:number,tempera
  for(const model of modelList()){
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),35000);
   try{
-   const response=await fetch(
+   let response:Response;
+   try{
+    response=await fetch(
     'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
     method:'POST',signal:controller.signal,
     headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
     body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],
      generationConfig:{temperature,responseMimeType:'application/json',maxOutputTokens:maxTokens}}),
    });
+   }catch(error){
+    // A transport failure before receiving an HTTP response may try one fallback.
+    // Never surface an upstream URL, headers or the original error message.
+    if(error instanceof TypeError || controller.signal.aborted){
+     err='model_unavailable';continue;
+    }
+    throw new Error('generation_transport_failed');
+   }
    // Try each configured model once for model absence or transient upstream failure.
    if([404,500,502,503,504].includes(response.status)){err='model_unavailable';continue;}
    if(response.status===429)throw new Error('generation_quota_limited');
    if(!response.ok)throw new Error('generation_http_'+response.status);
-   const value=await response.json();
+   let value:any;
+   try{value=await response.json();}catch{
+    // Avoid retaining any response fragments in logs.
+    throw new Error('generation_response_invalid_json');
+   }
    const text=(value?.candidates??[]).flatMap((c:any)=>c.content?.parts??[])
     .map((p:any)=>String(p?.text??'')).join('').trim();
    if(!text||text.length>80000)throw new Error('model_output_missing_or_oversized');
-   return {data:JSON.parse(text),model};
+   try{return {data:JSON.parse(text),model};}
+   catch{throw new Error('model_output_invalid_json');}
   }catch(e){
+   // A timed-out response body is also a transport failure, not invalid content.
+   if(controller.signal.aborted){err='model_unavailable';continue;}
    err=safeError(e);
    if(err!=='model_unavailable')throw e;
   }finally{clearTimeout(timeout);}
