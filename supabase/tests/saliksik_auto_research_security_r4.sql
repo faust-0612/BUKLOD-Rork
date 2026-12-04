@@ -15,6 +15,14 @@ BEGIN
    OR has_table_privilege('authenticated','public.'||t,'SELECT')
    OR has_table_privilege('authenticated','public.'||t,'INSERT')
    OR has_table_privilege('authenticated','public.'||t,'UPDATE')
+   OR has_table_privilege('authenticated','public.'||t,'DELETE')
+   OR has_table_privilege('anon','public.'||t,'INSERT')
+   OR has_table_privilege('anon','public.'||t,'UPDATE')
+   OR has_table_privilege('anon','public.'||t,'DELETE')
+   OR EXISTS(SELECT 1 FROM pg_attribute a
+     WHERE a.attrelid=to_regclass('public.'||t) AND a.attnum>0 AND NOT a.attisdropped
+     AND (has_column_privilege('anon',a.attrelid,a.attnum,'SELECT,INSERT,UPDATE')
+       OR has_column_privilege('authenticated',a.attrelid,a.attnum,'SELECT,INSERT,UPDATE')))
   THEN RAISE EXCEPTION 'R4 sensitive table directly accessible: %',t; END IF;
  END LOOP;
  IF has_function_privilege('authenticated',
