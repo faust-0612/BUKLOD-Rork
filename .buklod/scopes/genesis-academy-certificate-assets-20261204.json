@@ -1,9 +1,9 @@
 {
   "contractVersion": 2,
   "scopeManifestPath": ".buklod/scopes/genesis-academy-certificate-assets-20261204.json",
-  "objective": "Use the owner-approved BUKLOD artwork on newly generated Academy certificates and print a stable unique certificate number.",
+  "objective": "Use the owner-approved MZB and BUKLOD artwork on newly generated Academy certificates and print a stable unique certificate number.",
   "baseRef": "integration/genesis-206-final-activation-20261203",
-  "productionBaselineEvidence": "Issuer bucket and papers bucket private. Approved signature is at canonical path and official BUKLOD artwork is present. Existing PDF issuance uses a private signed URL and an immutable PDF.",
+  "productionBaselineEvidence": "Issuer bucket and papers bucket private. Approved signature is at canonical path and owner-confirmed BUKLOD and MZB PNGs are present. Existing PDF issuance uses a private signed URL and an immutable PDF.",
   "chosenApproach": "Read fixed approved assets server-side, validate before issuing, and format the existing canonical award identifier as a certificate number.",
   "selectionRationale": "Keeps member identity and artwork out of public responses; does not renumber or reissue existing papers.",
   "riskAreas": [
@@ -34,7 +34,7 @@
     },
     {
       "id": "backend-security",
-      "reason": "Allow only the existing fixed approved private BUKLOD asset path; do not grant storage access.",
+      "reason": "Allow only two fixed owner-confirmed private logo paths; do not grant storage access.",
       "preservedBehaviors": [
         "Keep ownership, private signature and 90-second paper delivery restrictions."
       ],
