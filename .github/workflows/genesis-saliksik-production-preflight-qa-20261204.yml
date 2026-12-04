@@ -1,0 +1,28 @@
+name: Genesis SALIKSIK isolated production preflight
+on:
+  push:
+    branches: ['release-evidence/genesis-206-staging-rehearsal-20261204']
+    paths: ['.github/workflows/genesis-saliksik-production-preflight-qa-20261204.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: github.repository == 'faust-0612/BUKLOD-Rork'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 96f221b773eb359af26d84499fbba3448e778d23
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate synthetic request through manuscript and rollback
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "96f221b773eb359af26d84499fbba3448e778d23"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.3.15
+          BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite" node scripts/db-reconcile/run-saliksik-canonical-cutover-qa.mjs
