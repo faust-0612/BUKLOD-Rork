@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/genesis-206-verified-staging-rehearsal-20261204.yml']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: genesis-206-staging-rehearsal
   cancel-in-progress: false
@@ -18,7 +19,7 @@ jobs:
       EXPO_NO_DOTENV: '1'
       EXPO_NO_TELEMETRY: '1'
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      CANDIDATE: '23ab2bb23df1f8d05abbb563a57487bbe99a17c0'
+      CANDIDATE: '96f221b773eb359af26d84499fbba3448e778d23'
       SIGNED_APK_SOURCE: 'f1bca8319113402caffe99bd78c7ed0e963f963f'
       UPDATE_TARGET: season2-genesis-library-206-preview
       APP_VARIANT: staging
@@ -37,6 +38,24 @@ jobs:
       EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW: 'true'
       EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME: firebase-video-staging
     steps:
+      - name: Require successful consolidated checks for the exact source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..30}; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/47338368729" > "$RUNNER_TEMP/exact-qa.json"
+            jq -e --arg ref "$CANDIDATE" '.head_sha == $ref and .head_branch == "integration/genesis-206-final-activation-20261203" and .name == "Genesis 206 final reconciliation QA"' "$RUNNER_TEMP/exact-qa.json" >/dev/null
+            if jq -e '.status == "completed"' "$RUNNER_TEMP/exact-qa.json" >/dev/null; then
+              jq -e '.conclusion == "success"' "$RUNNER_TEMP/exact-qa.json" >/dev/null
+              gh api "repos/$GITHUB_REPOSITORY/branches/integration/genesis-206-final-activation-20261203" --jq .commit.sha | grep -Fx "$CANDIDATE"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Exact consolidated QA is not complete; no staging publish."
+          exit 1
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.CANDIDATE }}
