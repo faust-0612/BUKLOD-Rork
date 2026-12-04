@@ -80,9 +80,18 @@ function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null}
   if(!Array.isArray(season2Files))return {allowed:false,reason:'INVALID_SOURCE_SCAN'};
   if(season2Files.length===0)
     return {allowed:true,reason:'INDEPENDENT_NON_SEASON2_FIX_REQUIRES_NORMAL_GATES'};
-  if(now.getTime()<Date.parse(NOT_BEFORE_UTC))
-    return {allowed:false,reason:'SEASON2_PRODUCTION_EMBARGO_BEFORE_DEC_6'};
-  if(!approvedRecord(approval,sourceSha))
+  const approved=approvedRecord(approval,sourceSha);
+  if(now.getTime()<Date.parse(NOT_BEFORE_UTC)){
+    // An explicit early decision applies only to a complete, exact-SHA review
+    // record. A schedule change cannot waive any of the normal release proofs.
+    const early=approval?.earlyRelease;
+    if(!approved||early?.authorized!==true||early.target!=='2.0.6-genesis-production-rc'||
+       early.sourceSha!==sourceSha||early.ownerAuthorizationId!==approval.ownerAuthorizationId||
+       !/^[0-9a-f]{40}$/.test(sourceSha))
+      return {allowed:false,reason:'SEASON2_PRODUCTION_EMBARGO_BEFORE_DEC_6'};
+    return {allowed:true,reason:'SEASON2_EARLY_RECORD_VALID_NORMAL_RELEASE_GATES_STILL_REQUIRED'};
+  }
+  if(!approved)
     return {allowed:false,reason:'SEASON2_RELEASE_UNAUTHORIZED_EXACT_SHA_PROOFS_REQUIRED'};
   return {allowed:true,reason:'SEASON2_RECORD_VALID_NORMAL_RELEASE_GATES_STILL_REQUIRED'};
 }
