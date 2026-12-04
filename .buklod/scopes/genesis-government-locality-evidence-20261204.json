@@ -1,0 +1,79 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-government-locality-evidence-20261204.json",
+  "objective": "Allow residents to filter government news by any supported municipality/city or province, not only Tanay/Rizal.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "The installed feed has no verified local snapshot and the Government panel and PIA discovery are hardcoded to Tanay/Rizal.",
+  "chosenApproach": "Classify explicit government publisher locality pairs from bounded datelines and place clauses and filter available articles by exact normalized place pairs. Remove Tanay-only discovery restriction.",
+  "selectionRationale": "Avoids location permissions, arbitrary upstream queries and claiming coverage for places with no verified articles.",
+  "riskAreas": [
+    "app-runtime",
+    "backend-security",
+    "production-release",
+    "release-identity"
+  ],
+  "allowedPaths": [
+    "supabase/functions/buklod-government-updates/core.mjs",
+    "scripts/government-feed-release-gate.mjs",
+    "tests/genesis-government-updates-20261202.test.mjs",
+    "supabase/functions/buklod-government-updates/index.ts",
+    "src/components/home/BuklodLocalUpdates.tsx",
+    ".buklod/scopes/genesis-government-locality-evidence-20261204.json",
+    "tests/genesis-government-feed-security-release.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql"
+  ],
+  "regressionTests": [
+    "tests/genesis-government-updates-20261202.test.mjs",
+    "tests/genesis-government-feed-security-release.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Replace one-place browsing with user-selected municipality and province over the same feed.",
+      "preservedBehaviors": [
+        "National and safety categories remain available with no locality selected."
+      ],
+      "tests": [
+        "tests/genesis-government-updates-20261202.test.mjs",
+        "tests/genesis-government-feed-security-release.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Derive locality metadata only after approved source ownership checks without persisting unapproved articles.",
+      "preservedBehaviors": [
+        "Cross-host direct articles are still rejected and unapproved body text never enters headline snapshots."
+      ],
+      "tests": [
+        "tests/genesis-government-feed-security-release.test.mjs",
+        "supabase/tests/genesis_government_locality_snapshot_security.sql"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Make the read-only check validate the requested locality, including same-name towns in distinct provinces.",
+      "preservedBehaviors": [
+        "The check requires an authenticated, fresh direct official response and cannot publish or activate anything."
+      ],
+      "tests": [
+        "tests/genesis-government-feed-security-release.test.mjs"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "Preserve official source allowlist, headline-only retention, authentication, national category filters and emergency source links."
+  ],
+  "acceptanceChecks": [
+    "Test multiple provinces and two towns with the same name, location-free national browsing, direct-source verification and user selection. Verify real source availability and controlled app parity before release."
+  ],
+  "alternativeApproaches": [
+    "Do not hardcode one community or treat third-party links as direct evidence.",
+    "Avoid passing user-specified locality into external search; filter the bounded snapshot locally."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}

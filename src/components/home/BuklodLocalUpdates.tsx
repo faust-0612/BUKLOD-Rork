@@ -6,7 +6,8 @@ import * as WebBrowser from 'expo-web-browser';
 import {supabase} from '@/lib/supabase';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 
-type Item={id:string;sourceId:string;source:string;category:string;title:string;body:string|null;photo?:string|null;mode:'full'|'headline';origin?:string;url:string;publishedAt:string};
+type Locality={municipality:string;province:string};
+type Item={localities?:Locality[];id:string;sourceId:string;source:string;category:string;title:string;body:string|null;photo?:string|null;mode:'full'|'headline';origin?:string;url:string;publishedAt:string};
 type Source={id:string;name:string;category:string;url:string};
 type Portal={id:string;source:string;title:string;url:string};
 type SourceHealth={id:string;state:'available'|'partial'|'empty'|'unavailable';count:number};
@@ -30,6 +31,7 @@ async function load(force=false):Promise<Feed>{
  return pending;
 }
 async function openSource(value:string){try{const url=new URL(value);if(url.protocol==='https:'&&!url.username&&!url.password)await WebBrowser.openBrowserAsync(url.href);}catch{/* no unsafe navigation */}}
+const locationKey=(value:string)=>value.trim().normalize('NFC').toLowerCase().replace(/\s+/g,' ');
 const CATEGORIES=['All','Local','Safety','Science','Education','Health','Services'];
 
 const FALLBACK_PORTALS:Portal[]=[
@@ -159,6 +161,7 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  const {theme}=useBuklodTheme();
  const [open,setOpen]=useState(false),[feed,setFeed]=useState<Feed|null>(current),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const [category,setCategory]=useState('All'),[search,setSearch]=useState(''),[expanded,setExpanded]=useState<string|null>(null),[limit,setLimit]=useState(8),[directory,setDirectory]=useState(false);
+ const [municipality,setMunicipality]=useState(''),[province,setProvince]=useState('');
  const alive=useRef(true),serial=useRef(0);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const refresh=async(force=false)=>{
@@ -170,7 +173,12 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  finally{if(alive.current&&id===serial.current)setBusy(false);}
  };
  useEffect(()=>{if(!open||!active)return;void refresh();const timer=setInterval(()=>void refresh(),TTL);return()=>clearInterval(timer);},[open,active]);
- const filtered=(feed?.items??[]).filter(x=>(category==='All'||category===x.category)&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
+ const townKey=locationKey(municipality),provinceKey=locationKey(province);
+ const locationFiltered=!!(townKey||provinceKey);
+ const matchesLocation=(item:Item)=>!locationFiltered||(Array.isArray(item.localities)&&item.localities.some(place=>
+   (!townKey||typeof place?.municipality==='string'&&locationKey(place.municipality)===townKey)&&
+   (!provinceKey||typeof place?.province==='string'&&locationKey(place.province)===provinceKey)));
+ const filtered=(feed?.items??[]).filter(x=>matchesLocation(x)&&(category==='All'||category===x.category)&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
  const sourceDirectory=(feed?.sources?.length?feed.sources:FALLBACK_SOURCES).filter(s=>(category==='All'||category===s.category)&&(!search.trim()||(s.name+' '+s.url).toLowerCase().includes(search.trim().toLowerCase())));
  const muted={color:theme.textMuted,fontSize:12};
  const body={color:theme.textPrimary,fontSize:15,lineHeight:23};
@@ -178,12 +186,18 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  return <View style={{backgroundColor:theme.surface,borderColor:theme.border,borderWidth:1,borderRadius:16,padding:12,gap:10}}>
  <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={{flexDirection:'row',alignItems:'center',gap:10}}>
  <MaterialCommunityIcons name="newspaper-variant-outline" size={28} color={theme.accent}/>
- <View style={{flex:1}}><Text style={{color:theme.textPrimary,fontWeight:'800',fontSize:18}}>Local News & Government Updates</Text><Text style={muted}>Tanay · Rizal · CALABARZON · Philippines</Text></View>
+ <View style={{flex:1}}><Text style={{color:theme.textPrimary,fontWeight:'800',fontSize:18}}>Local News & Government Updates</Text><Text style={muted}>{[municipality.trim(),province.trim()].filter(Boolean).join(' · ')||'Philippines'}</Text></View>
  <MaterialCommunityIcons name={open?'chevron-up':'chevron-down'} size={24} color={theme.accent}/>
  </Pressable>
  {open&&<>
  <Text style={muted}>Government websites and RSS work without Facebook. Full content appears only when authorized. For emergencies, consult the official bulletin; this is not an emergency warning service.</Text>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{CATEGORIES.map(c=><Pressable key={c} accessibilityRole="button" accessibilityState={{selected:c===category}} style={[button,c===category&&{backgroundColor:theme.accentSoft}]} onPress={()=>{setCategory(c);setLimit(8);}}><Text style={{color:theme.textPrimary}}>{c}</Text></Pressable>)}</View>
+ <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+ <TextInput accessibilityLabel="Filter by city or municipality" placeholder="City or municipality" maxLength={70} placeholderTextColor={theme.textMuted} value={municipality} onChangeText={s=>{setMunicipality(s);setLimit(8);}} style={[button,{color:theme.textPrimary,flexGrow:1}]}/>
+ <TextInput accessibilityLabel="Filter by province or NCR area" placeholder="Province or NCR" maxLength={70} placeholderTextColor={theme.textMuted} value={province} onChangeText={s=>{setProvince(s);setLimit(8);}} style={[button,{color:theme.textPrimary,flexGrow:1}]}/>
+ {locationFiltered&&<Pressable accessibilityRole="button" style={button} onPress={()=>{setMunicipality('');setProvince('');setLimit(8);}}><Text style={{color:theme.accent}}>Clear location</Text></Pressable>}
+ </View>
+ {locationFiltered&&<Text style={muted}>Showing articles with a matching place from the available official feeds. Not all areas have current items.</Text>}
  <TextInput accessibilityLabel="Search government updates" placeholder="Search barangay, town, agency or topic" placeholderTextColor={theme.textMuted} value={search} onChangeText={s=>{setSearch(s);setLimit(8);}} style={[button,{color:theme.textPrimary}]}/>
  <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}><Pressable disabled={busy} accessibilityRole="button" onPress={()=>void refresh(true)} style={button}><Text style={{color:theme.accent}}>Refresh</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setDirectory(!directory)} style={button}><Text style={{color:theme.accent}}>Sources</Text></Pressable>{busy&&<ActivityIndicator color={theme.accent}/>}</View>
  {feed&&<Text style={muted}>Last synchronized: {new Date(feed.generatedAt).toLocaleString()}{error||feed.stale||Date.now()-Date.parse(feed.generatedAt)>TTL?' · Cached / may be outdated':''}{feed.partial?' · Some sources unavailable':''}</Text>}

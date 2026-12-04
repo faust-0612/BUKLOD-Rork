@@ -19,12 +19,12 @@ async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pag
  if(direct)tasks.push(requestText(new URL(direct),{'Accept':'application/rss+xml, application/xml, text/xml'}).then(xml=>directRss(xml,source,rssFull.has(source.id))));
  // Discovery is clearly marked as a headline, not official full content.
  const rss=new URL('https://news.google.com/rss/search');
- rss.search=new URLSearchParams({q:'site:'+source.host+(source.id==='pia'?' (Rizal OR Tanay OR CALABARZON)':'')+' when:14d',hl:'en-PH',gl:'PH',ceid:'PH:en'}).toString();
+ rss.search=new URLSearchParams({q:'site:'+source.host+' when:14d',hl:'en-PH',gl:'PH',ceid:'PH:en'}).toString();
  tasks.push(requestText(rss).then(xml=>discovery(xml,source)));
  // Enable only after confirming the official endpoint and republication rights.
  if(approved.has(source.id)){
  const url=new URL('https://'+source.host+'/wp-json/wp/v2/posts');
- url.search=new URLSearchParams({per_page:'5',_fields:'id,link,title,content,date_gmt'}).toString();
+ url.search=new URLSearchParams({per_page:'5',_fields:'id,link,title,excerpt,content,date_gmt'}).toString();
  tasks.push(requestText(url).then(raw=>officialPosts(JSON.parse(raw),source)));
  }
  const page=pages[source.id];

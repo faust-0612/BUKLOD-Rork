@@ -48,12 +48,38 @@ export function discovery(xml,source) {
  return [{id:'discovery:'+url.href,sourceId:source.id,source:source.name,category:source.category,title,body:null,mode:'headline',url:url.href,publishedAt}];
  });
 }
+// Retain a bounded locality label rather than copying descriptions/articles into headlines.
+const PLACE = "[\\p{L}][\\p{L}\\p{M}.’'-]*(?:[ \t]+[\\p{L}][\\p{L}\\p{M}.’'-]*){0,5}?";
+function directLocalities(...fields) {
+ const localities=[];
+ const pair="("+PLACE+")\\s*,\\s*("+PLACE+")";
+ const patterns=[
+  new RegExp("\\b(?:held in|took place in|located in|ginanap sa|matatagpuan sa)\\s+"+pair+"(?=[.!?;,:–—(]|\\s+(?:with the theme|during the|on Monday|on Tuesday|on Wednesday|on Thursday|on Friday|on Saturday|on Sunday)\\b|$)", "gimu"),
+  new RegExp("^"+pair+"(?=\\s*(?:\\(PIA\\)\\s*)?[–—])","gimu"),
+ ];
+ for(const raw of fields){
+  const value=textOnly(String(raw??'').slice(0,60000));
+  for(const pattern of patterns)for(const [,municipality,province] of value.matchAll(pattern)){
+   if(localities.length===5)break;
+   const clean=s=>s.trim().replace(/[.’]+$/u,'').normalize('NFC');
+   const place={municipality:clean(municipality),province:clean(province)};
+   if(!localities.some(x=>x.municipality.toLowerCase()===place.municipality.toLowerCase()&&x.province.toLowerCase()===place.province.toLowerCase()))localities.push(place);
+  }
+ }
+ return localities.length?{localities}:{};
+}
+export function matchesLocality(item, location) {
+ const key=value=>typeof value==='string'?value.trim().normalize('NFC').toLowerCase().replace(/\s+/g,' '):'';
+ const town=key(location?.municipality),province=key(location?.province);
+ return !!(town||province)&&Array.isArray(item?.localities)&&item.localities.some(place=>
+  (!town||key(place?.municipality)===town)&&(!province||key(place?.province)===province));
+}
 export function officialPosts(rows,source) {
  if(!Array.isArray(rows))throw Error('Unexpected official feed');
  return rows.slice(0,5).flatMap(row=>{
  const url=ownedUrl(row?.link,source.host),title=textOnly(row?.title?.rendered),body=textOnly(row?.content?.rendered),publishedAt=dateIso(row?.date_gmt?row.date_gmt+'Z':null);
  if(!url||!title||!body||!publishedAt||row?.content?.protected||body.length>60000)return [];
- return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title,body,mode:'full',url,publishedAt}];
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title,body,mode:'full',origin:'direct-wp',...directLocalities(row?.excerpt?.rendered,row?.content?.rendered),url,publishedAt}];
  });
 }
 export function approvedFacebookPhoto(value) {
@@ -101,7 +127,7 @@ export function directRss(xml,source,allowFull=false,now=Date.now()){
  // Descriptions are frequently excerpts. Never call one a complete article.
  const content=allowFull?textOnly(tag(block,'content:encoded')):'';
  const full=content.length>0&&content.length<=60000;
- return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',url,publishedAt}];
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...directLocalities(tag(block,'description'),tag(block,'content:encoded')),url,publishedAt}];
  }).slice(0,8);
 }
 

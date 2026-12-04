@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SOURCES,ownedUrl,textOnly,discovery,officialPosts,facebookPosts,mergeItems,directRss,OFFICIAL_PORTALS,DIRECT_RSS,sourceHealth,durableSnapshot,snapshotResponse} from '../supabase/functions/buklod-government-updates/core.mjs';
+import {SOURCES,ownedUrl,textOnly,discovery,officialPosts,facebookPosts,mergeItems,directRss,OFFICIAL_PORTALS,DIRECT_RSS,sourceHealth,durableSnapshot,snapshotResponse,matchesLocality} from '../supabase/functions/buklod-government-updates/core.mjs';
 const source=SOURCES.find(x=>x.id==='pia');
 test('source boundaries reject impostor and unsafe URLs',()=>{assert.equal(ownedUrl('https://pia.gov.ph.evil.test/a','pia.gov.ph'),null);assert.equal(ownedUrl('javascript:alert(1)','pia.gov.ph'),null);assert.ok(ownedUrl('https://www.pia.gov.ph/a','pia.gov.ph'));});
 test('full content is plain text, no executable HTML',()=>{assert.equal(textOnly('<p>First &amp; second</p><script>bad()</script><p>Next</p>'),'First & second\nNext');});
@@ -23,3 +23,33 @@ test('invalid indexed response does not appear as successful empty feed',()=>{as
 test('distinct hyphenated advisories are preserved',()=>{const common={sourceId:'pia',mode:'headline',publishedAt:'2026-12-02T01:00:00Z'};assert.equal(mergeItems([{...common,id:'a',title:'Advisory - Tanay'},{...common,id:'b',title:'Advisory - Antipolo'}]).length,2);});
 test('scheduled storage keeps headlines, drops unapproved full text and Facebook material',()=>{const base={sourceId:'deped',mode:'full',origin:'direct-rss',id:'official:1',title:'A',body:'private retention test',photo:'https://example.test/photo'};const feed={generatedAt:'2026-12-02T02:00:00Z',items:[base,{...base,id:'facebook:1'}]};const snapshot=durableSnapshot(feed);assert.equal(snapshot.items.length,1);assert.equal(snapshot.items[0].body,null);assert.equal(snapshot.items[0].mode,'headline');assert.equal(durableSnapshot(feed,new Set(['deped'])).items[0].body,base.body);});
 test('stale snapshot strips full posts and expires after one day',()=>{const feed={generatedAt:new Date(now).toISOString(),items:[{mode:'full'},{mode:'headline'}]};assert.equal(snapshotResponse(feed,now+60000).items.length,2);assert.equal(snapshotResponse(feed,now+16*60000).items.length,1);assert.equal(snapshotResponse(feed,now+86400000),null);assert.equal(snapshotResponse(null,now),null);});
+
+test('official RSS can identify Tanay, Rizal from body-only metadata without publishing the text',()=>{
+ const xml=directFixture.replace('www.deped.gov.ph','pia.gov.ph').replace('Complete body','Meeting held in Tanay, Rizal.');
+ const [item]=directRss(xml,source,false,now);
+ assert.deepEqual(item.localities,[{municipality:'Tanay',province:'Rizal'}]);
+ assert.equal(item.body,null);
+ assert.deepEqual(durableSnapshot({items:[item]}).items[0].localities,item.localities);
+ assert.equal(directRss(xml.replace('Tanay, Rizal','Rizal Avenue'),source,false,now)[0].localities,undefined);
+ assert.equal(directRss(xml.replace('Meeting held in Tanay, Rizal.','<script>Tanay, Rizal</script>'),source,false,now)[0].localities,undefined);
+ assert.deepEqual(directRss(xml.replace('https://pia.gov.ph/','https://elsewhere.example/'),source,false,now),[]);
+});
+
+test('direct official WordPress article labels body-only locality but snapshot does not expose the body',()=>{
+ const row={link:'https://pia.gov.ph/story',title:{rendered:'Agriculture update'},content:{rendered:'<p>Held in Tanay, Rizal.</p>'},date_gmt:'2026-12-02T01:00:00'};
+ const [item]=officialPosts([row],source);
+ assert.equal(item.origin,'direct-wp');
+ const [snapshot]=durableSnapshot({items:[item]},new Set(['pia'])).items;
+ assert.deepEqual(snapshot.localities,[{municipality:'Tanay',province:'Rizal'}]);
+ assert.equal(snapshot.body,null);
+ assert.equal(snapshot.mode,'headline');
+});
+
+test('the same classifier supports other municipalities and provinces without confusing exact pairs',()=>{
+ for(const [municipality,province] of [['Daanbantayan','Cebu'],['San Jose','Occidental Mindoro'],['San Jose','Antique'],['Piñan','Zamboanga del Norte']]){
+  const [item]=directRss(directFixture.replace('www.deped.gov.ph','pia.gov.ph').replace('Complete body',`Activity held in ${municipality}, ${province}.`),source,false,now);
+  assert.equal(matchesLocality(item,{municipality,province}),true);
+  assert.equal(matchesLocality(item,{province:province.toUpperCase()}),true);
+  assert.equal(matchesLocality(item,{municipality,province:'Rizal'}),false);
+ }
+});
