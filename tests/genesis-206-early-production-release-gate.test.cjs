@@ -55,7 +55,9 @@ test('explicit device-only waiver uses three substitute proofs without inventing
 test('detached authorization is exact-SHA bound, bounded and fails on ambiguity',()=>{
  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'genesis-approval-'));
+ const outerWorkflowSha=process.env.GITHUB_SHA;
  try{
+  process.env.GITHUB_SHA=sourceSha;
   fs.mkdirSync(path.join(root,'src/app/season2'),{recursive:true});
   const opts={root,gitRef:'refs/heads/main',now:earlyTime,sourceSha};
   const exact=JSON.stringify({...record,earlyRelease});
@@ -63,13 +65,20 @@ test('detached authorization is exact-SHA bound, bounded and fails on ambiguity'
   assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:''}),/EMBARGO/);
   assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:JSON.stringify({...record,sourceSha:'b'.repeat(40),earlyRelease})}),/EMBARGO/);
   assert.throws(()=>verifyProductionCheckout({...opts,gitRef:'refs/heads/staging',detachedApprovalJson:exact}),/must be main/);
+  process.env.GITHUB_SHA='b'.repeat(40);
+  assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:exact}),/Workflow and local checkout SHA mismatch/);
+  process.env.GITHUB_SHA=sourceSha;
   assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:'bad-private-proof'}),/^Error: Invalid detached Season2 approval JSON; fail closed$/);
   assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:'x'.repeat(16385)}),/size limit/);
   fs.mkdirSync(path.dirname(path.join(root,APPROVAL_PATH)),{recursive:true});
   fs.writeFileSync(path.join(root,APPROVAL_PATH),exact);
   assert.throws(()=>verifyProductionCheckout({...opts,detachedApprovalJson:exact}),/Ambiguous/);
   assert.match(verifyProductionCheckout({...opts,detachedApprovalJson:''}).reason,/EARLY_RECORD_VALID/);
- }finally{fs.rmSync(root,{recursive:true,force:true});}
+ }finally{
+  if(outerWorkflowSha===undefined)delete process.env.GITHUB_SHA;
+  else process.env.GITHUB_SHA=outerWorkflowSha;
+  fs.rmSync(root,{recursive:true,force:true});
+ }
 });
 test('Android and web production scope approval only to the gate, not Expo',()=>{
  const fs=require('node:fs');
