@@ -1,6 +1,7 @@
 // All external content is data, never executable markup.
 export const SOURCES = [
  ['tanay','Municipality of Tanay','Local','tanay.gov.ph'],
+ ['quezon-city','Quezon City Government','Local','quezoncity.gov.ph'],
  ['rizal','Rizal Provincial Government','Local','rizalprovince.ph'],
  ['dost4a','DOST CALABARZON','Science','region4a.dost.gov.ph'],
  ['dost','DOST','Science','dost.gov.ph'],
@@ -109,6 +110,7 @@ export const DIRECT_RSS = Object.freeze({
  deped:'https://www.deped.gov.ph/feed/',
  dost4a:'https://region4a.dost.gov.ph/feed/',
  pia:'https://pia.gov.ph/feed/',
+ 'quezon-city':'https://quezoncity.gov.ph/feed/',
 });
 export const OFFICIAL_PORTALS = Object.freeze([
  {id:'pagasa-cyclone',source:'DOST-PAGASA',title:'Tropical cyclone bulletin',url:'https://www.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin'},
@@ -127,7 +129,12 @@ export function directRss(xml,source,allowFull=false,now=Date.now()){
  // Descriptions are frequently excerpts. Never call one a complete article.
  const content=allowFull?textOnly(tag(block,'content:encoded')):'';
  const full=content.length>0&&content.length<=60000;
- return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...directLocalities(tag(block,'description'),tag(block,'content:encoded')),url,publishedAt}];
+ const places=directLocalities(tag(block,'description'),tag(block,'content:encoded'));
+ // A direct bulletin from the exact allowlisted LGU is local to its issuer
+ // if it has no explicit dateline. A dateline for another locality wins.
+ const cityBulletin=!places.localities && source.id==='quezon-city' &&
+  source.host==='quezoncity.gov.ph' && ownedUrl(url,'quezoncity.gov.ph');
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...(cityBulletin?{localities:[{municipality:'Quezon City',province:'NCR'}]}:places),url,publishedAt}];
  }).slice(0,8);
 }
 
