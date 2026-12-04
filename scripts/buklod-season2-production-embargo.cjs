@@ -112,7 +112,7 @@ function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null}
     return {allowed:false,reason:'SEASON2_RELEASE_UNAUTHORIZED_EXACT_SHA_PROOFS_REQUIRED'};
   return {allowed:true,reason:'SEASON2_RECORD_VALID_NORMAL_RELEASE_GATES_STILL_REQUIRED'};
 }
-function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRef=process.env.GITHUB_REF}={}){
+function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRef=process.env.GITHUB_REF,detachedApprovalJson=process.env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON}={}){
   if(gitRef&&gitRef!=='refs/heads/main')throw Error('Production checkout must be main');
   const sha=sourceSha||execFileSync('git',['rev-parse','HEAD'],{
     cwd:root,encoding:'utf8',timeout:10000}).trim();
@@ -122,9 +122,18 @@ function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRe
   const files=runtimeEvidence(root);
   const authFile=path.join(root,APPROVAL_PATH);
   let approval=null;
-  if(files.length&&fs.existsSync(authFile)){
-    try{approval=JSON.parse(fs.readFileSync(authFile,'utf8'));}
-    catch {throw Error('Invalid Season2 approval JSON; fail closed');}
+  if(files.length){
+    const hasFile=fs.existsSync(authFile);
+    const hasDetached=typeof detachedApprovalJson==='string'&&detachedApprovalJson.length>0;
+    if(hasFile&&hasDetached)throw Error('Ambiguous Season2 approval sources; fail closed');
+    if(hasDetached){
+      if(detachedApprovalJson.length>16384)throw Error('Season2 approval exceeds size limit; fail closed');
+      try{approval=JSON.parse(detachedApprovalJson);}
+      catch {throw Error('Invalid detached Season2 approval JSON; fail closed');}
+    }else if(hasFile){
+      try{approval=JSON.parse(fs.readFileSync(authFile,'utf8'));}
+      catch {throw Error('Invalid Season2 approval JSON; fail closed');}
+    }
   }
   const r=evaluateRelease({target:'production',now,sourceSha:sha,
     season2Files:files,approval});
