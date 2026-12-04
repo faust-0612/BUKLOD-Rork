@@ -1,0 +1,109 @@
+name: Genesis 2.0.6 exact staging rehearsal
+on:
+  push:
+    branches: ['release-evidence/genesis-206-staging-rehearsal-20261204']
+    paths: ['.github/workflows/genesis-206-verified-staging-rehearsal-20261204.yml']
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-staging-rehearsal
+  cancel-in-progress: false
+jobs:
+  staging-only:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.event.head_commit.message, 'GENESIS 206 STAGING ONLY:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      CANDIDATE: '23ab2bb23df1f8d05abbb563a57487bbe99a17c0'
+      SIGNED_APK_SOURCE: 'f1bca8319113402caffe99bd78c7ed0e963f963f'
+      UPDATE_TARGET: season2-genesis-library-206-preview
+      APP_VARIANT: staging
+      EXPO_PUBLIC_APP_ENV: staging
+      BUKLOD_APP_TARGET: main
+      EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW: 'true'
+      EXPO_PUBLIC_SOS_NATIVE_R3: 'true'
+      EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3: 'true'
+      EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED: 'true'
+      EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS: 'true'
+      EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE: 'true'
+      EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205: 'true'
+      EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206: 'true'
+      EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL: 'true'
+      EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED: 'false'
+      EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW: 'true'
+      EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME: firebase-video-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare native inputs to verified signed staging APK from run 45168699649
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test -n "$EXPO_TOKEN"
+          git merge-base --is-ancestor "$SIGNED_APK_SOURCE" "$CANDIDATE"
+          git diff --exit-code "$SIGNED_APK_SOURCE" "$CANDIDATE" -- package.json package-lock.json eas.json app.json android ios plugins patches google-services.json google-services.staging.json
+          git show "$SIGNED_APK_SOURCE":app.config.js > .signed-stage-config.cjs
+          trap 'rm -f .signed-stage-config.cjs' EXIT
+          node - <<'NODE'
+          const a=require('node:assert/strict');
+          const c=require('./app.config.js')({config:{}}),b=require('./.signed-stage-config.cjs')({config:{}});
+          a.deepEqual(c,b,'Evaluated staging config differs from the signed build');
+          a.equal(c.android.package,'org.mzbministry.buklod.staging');
+          a.equal(c.android.versionCode,18);
+          a.equal(c.runtimeVersion,'2.0.6-genesis-godot-ota');
+          a.equal(c.extra.eas.projectId,'23dad7d0-389a-406e-8dec-08965dab85d8');
+          const p=require('./eas.json').build['season2-genesis-godot-ota-native-staging'];
+          a.equal(p.channel,process.env.UPDATE_TARGET);
+          a.equal(p.environment,'preview');
+          NODE
+      - name: Install locked dependencies and restore the required pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
+          printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
+      - name: Freeze both channel mappings and export only the exact staging variant
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx eas-cli@latest channel:view "$UPDATE_TARGET" --json --non-interactive > "$RUNNER_TEMP/stage.json"
+          npx eas-cli@latest channel:view production --json --non-interactive > "$RUNNER_TEMP/prod.json"
+          node - <<'NODE'
+          const a=require('node:assert/strict'),fs=require('node:fs');
+          const channel=f=>{const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/'+f+'.json'));return d.currentPage??d;};
+          function mapped(c){a.notEqual(c.isPaused,true);const m=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;a.equal(m?.data?.length,1);return c.updateBranches?.find(b=>b.id===m.data[0].branchId);}
+          const s=mapped(channel('stage')),p=mapped(channel('prod'));
+          a.equal(s?.name,process.env.UPDATE_TARGET);a.notEqual(s?.id,p?.id);a.equal(p?.name,'production');
+          NODE
+          npx eas-cli@latest env:exec preview 'node -e "require(\"node:assert/strict\").equal(process.env.EXPO_PUBLIC_SUPABASE_URL,\"https://yhanxndaqbmuzbdqlblu.supabase.co\")" && npx expo export --platform android --output-dir rc-stage'
+          node - <<'NODE'
+          const m=require('./rc-stage/metadata.json');
+          require('node:assert/strict').deepEqual(Object.keys(m.fileMetadata),['android']);
+          NODE
+      - name: Publish to the existing Genesis staging branch only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$UPDATE_TARGET" = season2-genesis-library-206-preview
+          npx eas-cli@latest update --branch "$UPDATE_TARGET" --platform android --environment preview --input-dir rc-stage --skip-bundler --message "GENESIS_206_STAGING_REHEARSAL_$CANDIDATE" --non-interactive --json > "$RUNNER_TEMP/stage-update.json"
+          node - <<'NODE'
+          const a=require('node:assert/strict'),fs=require('node:fs');
+          const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/stage-update.json','utf8'));
+          a.ok(Array.isArray(d)&&d.length===1,'Expected exactly one Android update receipt');
+          const x=d[0];
+          a.equal(x.platform,'android');a.equal(x.runtimeVersion,'2.0.6-genesis-godot-ota');
+          a.equal(x.branch,process.env.UPDATE_TARGET);a.ok(x.id&&x.group);
+          console.log('GENESIS_206_STAGING_REHEARSAL_RECEIPT',JSON.stringify({id:x.id,group:x.group,runtime:x.runtimeVersion,branch:x.branch,sourceSha:process.env.CANDIDATE,productionPublished:false}));
+          NODE
