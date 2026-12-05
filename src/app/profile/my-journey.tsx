@@ -11,10 +11,10 @@ import {Card,useThemedShared} from '@/components/UI';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 const PAGE=50;
 const projection='id,kind,title,body,occurred_at,source_key';
-const input={borderWidth:1,borderColor:'#64748b',borderRadius:10,padding:12,marginVertical:5} as const;
+const input={borderWidth:1,borderRadius:10,padding:12,marginVertical:5} as const;
 function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){
  const shared=useThemedShared(); const {theme}=useBuklodTheme();
- return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:12,borderWidth:1,borderColor:theme.border,borderRadius:10,marginVertical:4,opacity:disabled?0.45:1}}><Text style={shared.body}>{label}</Text></Pressable>;
+ return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:12,borderWidth:1,borderColor:theme.border,borderRadius:10,marginVertical:4,backgroundColor:theme.surface,opacity:disabled?0.72:1}}><Text style={shared.body}>{label}</Text></Pressable>;
 }
 function message(e:unknown){const code=typeof e==='object'&&e!==null&&'code' in e?String(e.code):'';if(code==='PGRST202'||code==='PGRST205'||code==='42P01')return 'Notebook service is temporarily unavailable. Your saved entries are safe. Please retry.';if(!code&&e instanceof Error&&(/^(An earlier version was already saved\.|Select a smaller date range)/).test(e.message))return e.message;return 'Unable to complete the notebook request. Check your connection and retry.';}
 function Journal({userId}:{userId:string}){
@@ -84,13 +84,13 @@ function Journal({userId}:{userId:string}){
    <Text style={shared.muted}>Private cloud diary across seasons. Imported entries are preserved copies; original activity records are unchanged. No spiritual ranking.</Text>
    <Card><Text style={shared.h2}>Write a new entry</Text>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{manualKinds.map(k=><Action key={k} label={(kind===k?'✓ ':'')+k} disabled={busy} onPress={()=>setKind(k)}/>)}</View>
-   <TextInput accessibilityLabel="Entry title" value={title} onChangeText={setTitle} editable={!busy} maxLength={240} placeholder="Title" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border},shared.body]}/>
-   <TextInput accessibilityLabel="Entry body" value={body} onChangeText={setBody} editable={!busy} maxLength={20000} multiline placeholder="What did you learn, experience or hope for?" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border},shared.body,{minHeight:140,textAlignVertical:'top'}]}/>
+   <TextInput accessibilityLabel="Entry title" value={title} onChangeText={setTitle} editable={!busy} maxLength={240} placeholder="Title" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border,backgroundColor:theme.inputSurface},shared.body]}/>
+   <TextInput accessibilityLabel="Entry body" value={body} onChangeText={setBody} editable={!busy} maxLength={20000} multiline placeholder="What did you learn, experience or hope for?" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border,backgroundColor:theme.inputSurface},shared.body,{minHeight:140,textAlignVertical:'top'}]}/>
    <Action label="Save online" onPress={save} disabled={busy||!title.trim()||!body.trim()}/></Card>
    <Card><Text style={shared.h2}>Life progress suggestions</Text><Text style={shared.muted}>Optional prompts based on the entries currently visible, not an assessment of your character or faith.</Text>
    {suggestions(rows).map(s=><Text key={s} style={shared.body}>• {s}</Text>)}</Card>
    <Card><Text style={shared.h2}>Timeline & compilation</Text>
-   <TextInput accessibilityLabel="Filter by year" value={year} onChangeText={setYear} maxLength={4} editable={!busy} keyboardType="number-pad" placeholder="Year (blank = lifetime)" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border},shared.body]}/>
+   <TextInput accessibilityLabel="Filter by year" value={year} onChangeText={setYear} maxLength={4} editable={!busy} keyboardType="number-pad" placeholder="Year (blank = lifetime)" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border,backgroundColor:theme.inputSurface},shared.body]}/>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{['all',...manualKinds,'bible','kl','teaching','attendance'].map(k=><Action key={k} label={(k===filter?'✓ ':'')+k} disabled={busy} onPress={()=>setFilter(k)}/>)}</View>
    <Action label={syncing?'Syncing activity history…':'Sync activity history'} disabled={busy||syncing} onPress={()=>void run(async()=>{await capture();await load();})}/>
    <Text style={shared.muted}>Exports include every matching saved entry, not only the visible page. Files are private; share only intentionally.</Text>
@@ -103,4 +103,4 @@ function Journal({userId}:{userId:string}){
    {more?<Action label="Load older entries" disabled={busy} onPress={next}/>:null}
  </ScrollView></View>;
 }
-export default function MyJourney(){const {user}=useAuth();return user?.id?<Journal key={user.id} userId={user.id}/>:<View><Text>Sign in to open your private notebook.</Text><Action label="Back" onPress={()=>router.back()}/></View>;}
+export default function MyJourney(){const shared=useThemedShared();const {user}=useAuth();return user?.id?<Journal key={user.id} userId={user.id}/>:<View style={shared.screen}><Text style={shared.body}>Sign in to open your private notebook.</Text><Action label="Back" onPress={()=>router.back()}/></View>;}
