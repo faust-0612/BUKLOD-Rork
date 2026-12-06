@@ -1,7 +1,7 @@
 name: Genesis 206 final reconciliation QA
 on:
   push:
-    branches: [integration/genesis-206-final-activation-20261203, dev/genesis-consolidated-release-evidence-20261203]
+    branches: [integration/genesis-206-final-activation-20261203, dev/genesis-consolidated-release-evidence-20261203, qa/genesis-206-rc-20261206]
     paths:
       - '.github/workflows/genesis-206-final-reconciliation-qa.yml'
       - 'supabase/functions/buklod-abaka-auto-v1/**'
@@ -112,6 +112,9 @@ jobs:
           npm run release:gate
           npx --no-install tsc --noEmit
           node --experimental-strip-types --test tests/attendance-theme-safe-area-20261203.test.mjs tests/cluster-bulletin-read-recovery-20261203.test.mjs tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs tests/quiz-central-entry-retired-backend.test.cjs tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-connect-shared-reconciliation-20261203.test.mjs tests/scoped-connect-toolbar-20261203.test.mjs tests/mentoring-*.test.mjs tests/buklod-academy-*.test.mjs tests/saliksik-*.test.mjs
+      - name: Reconciled Genesis theme and artifact regression
+        if: github.ref_name == 'qa/genesis-206-rc-20261206'
+        run: node --test tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs tests/genesis-global-ad-coverage-recovery-20261129.test.mjs tests/genesis-android-ota-artifact-gate.test.cjs
       - name: Verify ABAKA credential-only behavior
         run: node --test tests/genesis-abaka-standby-auth-security.test.mjs
       - name: Verify narrow-screen Notifications and protected controls
@@ -126,7 +129,7 @@ jobs:
           node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
           printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
           case "$GITHUB_REF_NAME" in
-            integration/genesis-206-final-activation-20261203|dev/genesis-consolidated-release-evidence-20261203) ;;
+            integration/genesis-206-final-activation-20261203|dev/genesis-consolidated-release-evidence-20261203|qa/genesis-206-rc-20261206) ;;
             *) echo 'Wrong branch for MAIN consolidated export'; exit 1 ;;
           esac
           node --test tests/genesis-206-release-guard.test.mjs

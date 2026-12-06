@@ -131,3 +131,10 @@ test('coverage telemetry has separate v2 contract, fixed inventory and bounded q
  assert.match(sql,/enable row level security/);
  for(const path of ['src/components/BuklodAdMobBanner.tsx','src/components/BuklodCommunityInlineAd.android.tsx']) assert.match(read(path),/useBuklodAdCoverage\(\{/);
 });
+
+test('scoped theme changes cannot remove or move the sponsored ad into the header', () => {
+  const scope = read('src/app/scope/index.tsx');
+  const header = read('src/components/BuklodScopedDashboardHeader.tsx');
+  assert.ok(scope.includes('<BuklodCommunitySponsoredAd audience="scope" />'));
+  assert.doesNotMatch(header, /BuklodCommunitySponsoredAd/);
+});

@@ -1363,8 +1363,8 @@ const [
   // A touch/kinetic scroll owns the viewport; content reflow cannot steal it.
   const userDraggingRef = useRef(false);
   const userMomentumRef = useRef(false);
-  // Older pages are requested only after a real upward user gesture.
-  // Programmatic 0px during initial FlatList measurement is not scrolling.
+  // Only an actual upward user gesture may request older pages. The list
+  // starts at offset zero before its first latest-message anchor on Android.
   const userScrolledUpRef = useRef(false);
   // Focus opts into newest-message following, an actual user swipe opts out.
   const composerFollowsLatestRef = useRef(false);
@@ -1559,8 +1559,8 @@ const [
           // Render locally saved messages immediately while the network
           // refresh and secondary user/reaction lookups continue.
           if (!initialLoadSettledRef.current) {
-            // Wait for the actual measured FlatList content resize to pin.
-            // The fixed 64ms timer raced Android layout and opened at top.
+            // Let the first measured FlatList layout anchor to newest.
+            // A fixed 64ms timer raced Android's layout and opened at top.
             initialLoadSettledRef.current = true;
           }
         }
@@ -4355,6 +4355,9 @@ const [
           }
 
           if (nearBottom) {
+            if (!userDraggingRef.current && !userMomentumRef.current) {
+              userScrolledUpRef.current = false;
+            }
             if (awayFromLatest || newWhileAway > 0) {
               setAwayFromLatest(false);
               setNewWhileAway(0);
@@ -4371,6 +4374,8 @@ const [
             !pinLatestOnOpenRef.current &&
             userScrolledUpRef.current
           ) {
+            // Do not prepend old history on the programmatic initial 0px
+            // position or while returning to latest after a room switch.
             userScrolledUpRef.current = false;
             void loadOlder();
           }

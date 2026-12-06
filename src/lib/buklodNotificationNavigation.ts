@@ -167,8 +167,8 @@ export function resolveBuklodNotificationTarget(
     return {path:'/messages'};
   }
 
-  // A registration push contains no personal data, only an opaque member ID.
-  // The server-side detail RPC and AdminGate independently enforce System Admin.
+  // Registration push contains no PII, only an opaque ID. AdminGate and
+  // the server-side detail RPC independently enforce System Admin access.
   if (normalizedKind === 'admin_new_user') {
     const id = clean(payload.user_id);
     return {

@@ -139,3 +139,11 @@ test('unified Godot staging multi-scope gate is exact-base and never authorizes 
   const production=readFileSync(new URL('../.github/workflows/production_android_ota.yml',import.meta.url),'utf8');
   assert.doesNotMatch(production,/BUKLOD_UNIFIED_GODOT_QA/);
 });
+
+test('Genesis contrast workflow addition preserves existing mandatory guards', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/engineering-accountability.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /node scripts\/buklod-theme-appwide-audit\.mjs/);
+  assert.match(workflow, /node --test tests\/genesis-scope-faith-theme-navigation-appwide-20261204\.test\.mjs/);
+  assert.match(workflow, /node scripts\/protected-feature-lock\.mjs/);
+  assert.match(workflow, /node scripts\/engineering-accountability-gate\.mjs/);
+});

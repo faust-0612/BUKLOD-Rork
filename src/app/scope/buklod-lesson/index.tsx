@@ -1,3 +1,4 @@
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 import BuklodMentoringExemptionCard from '@/components/BuklodMentoringExemptionCard';
 import BuklodTimedMentoringCard from '@/components/BuklodTimedMentoringCard';
 import BuklodMentoringCommitmentCard from '@/components/BuklodMentoringCommitmentCard';
@@ -22,7 +23,7 @@ import { BuklodLearningContent } from '@/app/(tabs)/learn';
 import BuklodScopeLessonLicensesCard from '@/components/BuklodScopeLessonLicensesCard';
 import BuklodPortalScrollView from '@/components/BuklodPortalScrollView';
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
-import { colors } from '@/lib/theme';
+import type {BuklodThemeRoles} from '@/lib/buklodTheme';
 
 function readScopeId(
   value: string | string[] | undefined,
@@ -32,6 +33,8 @@ function readScopeId(
 }
 
 function ScopeBuklodLessonPortalScreenContent() {
+  const {theme}=useBuklodTheme();
+  const styles=React.useMemo(()=>createStyles(theme),[theme]);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     scopeId?: string | string[];
@@ -67,7 +70,7 @@ function ScopeBuklodLessonPortalScreenContent() {
           <MaterialCommunityIcons
             name="arrow-left"
             size={22}
-            color={colors.greenDark}
+            color={theme.accent}
           />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -94,19 +97,19 @@ function ScopeBuklodLessonPortalScreenContent() {
           accessibilityLabel="Assigned mentors: report taught BUKLOD lessons with photo evidence"
           onPress={() => router.push('/faith/mentor-evidence' as any)}
           style={{
-            backgroundColor:'#EDF7EF',borderRadius:14,padding:14,
-            borderWidth:1,borderColor:'#CFE4D2',flexDirection:'row',
+            backgroundColor:theme.accentSoft,borderRadius:14,padding:14,
+            borderWidth:1,borderColor:theme.border,flexDirection:'row',
             alignItems:'center',gap:10,
           }}
         >
-          <MaterialCommunityIcons name="account-supervisor-circle-outline" size={27} color="#1E7544"/>
+          <MaterialCommunityIcons name="account-supervisor-circle-outline" size={27} color={theme.accent}/>
           <View style={{flex:1}}>
-            <Text style={{fontWeight:'900',color:'#185D38',fontSize:13}}>Mentor Teaching & Photo Evidence</Text>
-            <Text style={{fontSize:11,color:'#5F7565',marginTop:3}}>
+            <Text style={{fontWeight:'900',color:theme.accent,fontSize:13}}>Mentor Teaching & Photo Evidence</Text>
+            <Text style={{fontSize:11,color:theme.textMuted,marginTop:3}}>
               Assigned mentors: report the actual lesson, attendees, teaching venue and summary with a consented photo. Track System Admin review and verified +15 BP.
             </Text>
           </View>
-          <MaterialCommunityIcons name="chevron-right" size={20} color="#1E7544"/>
+          <MaterialCommunityIcons name="chevron-right" size={20} color={theme.accent}/>
         </Pressable>
         <BuklodLearningContent variant="embedded" />
       </BuklodPortalScrollView>
@@ -114,39 +117,39 @@ function ScopeBuklodLessonPortalScreenContent() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme:BuklodThemeRoles) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
     paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.headerSurface,
     borderBottomWidth: 1,
-    borderBottomColor: '#E8EFEA',
+    borderBottomColor: theme.border,
   },
   backButton: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#F4F7F5',
+    backgroundColor: theme.inputSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerEyebrow: {
-    color: colors.greenDark,
+    color: theme.accent,
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.6,
   },
   headerTitle: {
-    color: '#173B2F',
+    color: theme.textPrimary,
     fontSize: 18,
     fontWeight: '900',
   },
   headerSubtitle: {
     marginTop: 2,
-    color: colors.muted,
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: '700',
   },

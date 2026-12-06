@@ -1,4 +1,5 @@
-import {canUserSelectTheme,GENESIS_GLOBAL_ROLES} from '@/features/season2/genesis/seasonThemeAuthority';
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
+import {canUserSelectTheme} from '@/features/season2/genesis/seasonThemeAuthority';
 import {GenesisCosmosBackground} from '@/features/season2/genesis/GenesisVisuals';
 import BuklodCommunitySponsoredAd from '@/components/BuklodCommunitySponsoredAd';
 import * as ReactDashboardTheme from 'react';
@@ -125,6 +126,8 @@ const SECTIONS: Array<{
 
 export default function
 ScopeWorkspaceScreen() {
+  const {theme:activeTheme}=useBuklodTheme();
+  const genesis=!canUserSelectTheme();
   const {
     isAdmin: canCustomizeDashboard,
   } = useBuklodAccess();
@@ -414,11 +417,11 @@ if (
     );
   }
 const displayDashboardTheme: DashboardTheme = canUserSelectTheme() ? dashboardTheme : {
-  backgroundColor: GENESIS_GLOBAL_ROLES.canvas,
+  backgroundColor: activeTheme.canvas,
   backgroundImage: null,
-  cardColor: GENESIS_GLOBAL_ROLES.cardSurface,
-  accentColor: GENESIS_GLOBAL_ROLES.accent,
-  textColor: GENESIS_GLOBAL_ROLES.textPrimary,
+  cardColor: activeTheme.cardSurface,
+  accentColor: activeTheme.accent,
+  textColor: activeTheme.textPrimary,
 };
 return (
     <View
@@ -478,7 +481,7 @@ return (
             backgroundColor:
               displayDashboardTheme.cardColor,
           },
-        ], blueWorkspaceTabs && { minHeight: 54, paddingVertical: 3, borderBottomColor: canUserSelectTheme() ? '#D4E7FA' : '#52658A', backgroundColor: canUserSelectTheme() ? '#F4F9FF' : 'rgba(15,32,59,.94)' }, (/* PATCH_172I_CLUSTER_CONNECT_FLUSH */ (workspaceScope.scope_type === 'ORGANIZATION' || workspaceScope.scope_type === 'CLUSTER') && section === 'connect') && { /* PATCH_172H_TOP_NAV_FLUSH */ marginBottom: 0 }]}
+        ], blueWorkspaceTabs && { minHeight: 54, paddingVertical: 3, borderBottomColor: canUserSelectTheme() ? '#D4E7FA' : activeTheme.border, backgroundColor: canUserSelectTheme() ? '#F4F9FF' : activeTheme.headerSurface }, (/* PATCH_172I_CLUSTER_CONNECT_FLUSH */ (workspaceScope.scope_type === 'ORGANIZATION' || workspaceScope.scope_type === 'CLUSTER') && section === 'connect') && { /* PATCH_172H_TOP_NAV_FLUSH */ marginBottom: 0 }]}
       >
         {visibleSections.map(
           (item) => {
@@ -500,15 +503,16 @@ return (
                   styles.tab,
                   active &&
                     styles.tabOn,
-                  blueWorkspaceTabs && { minHeight: 48, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: active ? 3 : 0, borderBottomColor: canUserSelectTheme() ? '#0874DE' : '#F3D399' },
+                  genesis && active && {backgroundColor:activeTheme.accentSoft},
+                  blueWorkspaceTabs && { minHeight: 48, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: active ? 3 : 0, borderBottomColor: canUserSelectTheme() ? '#0874DE' : activeTheme.navActiveIndicator },
                 ]}
               >
                 <MaterialCommunityIcons
                   name={item.icon}
                   size={blueWorkspaceTabs ? 23 : 18}
                   color={blueWorkspaceTabs
-                    ? (canUserSelectTheme() ? (active ? '#0874DE' : '#486E9E') : (active ? '#FFE8B6' : '#D2E0F7'))
-                    : (active ? colors.greenDark : colors.muted)}
+                    ? (canUserSelectTheme() ? (active ? '#0874DE' : '#486E9E') : (active ? activeTheme.navLabelActive : activeTheme.textSecondary))
+                    : (genesis ? (active ? activeTheme.accent : activeTheme.textMuted) : (active ? colors.greenDark : colors.muted))}
                 />
 
                 {!blueWorkspaceTabs && <Text
@@ -516,7 +520,8 @@ return (
                     styles.tabText,
                     active &&
                       styles.tabTextOn,
-                    blueWorkspaceTabs && { color: canUserSelectTheme() ? (active ? '#0874DE' : '#486E9E') : (active ? '#FFE8B6' : '#D2E0F7'), fontSize: 13 },
+                    genesis && {color:active ? activeTheme.accent : activeTheme.textMuted},
+                    blueWorkspaceTabs && { color: canUserSelectTheme() ? (active ? '#0874DE' : '#486E9E') : (active ? activeTheme.navLabelActive : activeTheme.textSecondary), fontSize: 13 },
                   ]}
                 >
                   {item.label}
@@ -531,8 +536,8 @@ return (
       {section === 'home' && workspaceScope ? (
         <View style={{ flex: 1, minHeight: 0 }}>
         {['ORGANIZATION','CLUSTER'].includes(workspaceScope.scope_type) ? (
-          <Pressable accessibilityRole="button" style={{padding:10}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id}})}>
-            <Text style={{fontWeight:'700',color:colors.greenDark}}>Utos sa BUKLOD · Action Tracker</Text>
+          <Pressable accessibilityRole="button" style={{padding:10,marginHorizontal:10,marginTop:8,borderRadius:12,backgroundColor:activeTheme.cardSurface,borderWidth:1,borderColor:activeTheme.border}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id}})}>
+            <Text style={{fontWeight:'700',color:activeTheme.accent}}>Utos sa BUKLOD · Action Tracker</Text>
           </Pressable>
         ):null}
         <ScopeHome

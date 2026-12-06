@@ -1,0 +1,32 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/abaka-main-auth-only-qa-20261204.json",
+  "baseRef": "main",
+  "objective": "Prepare an isolated manual main-only ABAKA credential receipt without copying any Genesis app or backend changes.",
+  "productionBaselineEvidence": "verified: Production Supabase read-only SQL reported the buklod-abaka-draft-worker-v1 cron inactive; the prior authenticated standby POST returned skipped/disabled. GitHub showed abaka-draft-worker restricted to main and the credential present by name, not by value. GitHub main is a source base, not evidence of live deploy; neither ABAKA workflow is present in that base, and live HEAD connectivity is not verified.",
+  "chosenApproach": "Backport only the exact green QA workflow, with a standalone guard test and scope. Leave both PRs unmerged until standby scope and marker proof are reviewed.",
+  "selectionRationale": "Avoids broadening the trusted branch or promotion of the divergent Genesis integration branch.",
+  "riskAreas": [
+    "release-quality",
+    "backend-security"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-abaka-standby-auth-qa.yml",
+    "tests/abaka-main-auth-only-qa.test.mjs",
+    ".buklod/scopes/abaka-main-auth-only-qa-20261204.json"
+  ],
+  "regressionTests": [
+    "tests/abaka-main-auth-only-qa.test.mjs"
+  ],
+  "lockedFeatureChanges": [],
+  "preserveBehaviors": [
+    "No secrets read in PR workflows, no publish, no SQL, no provider call, no scheduler or production code. Only owner-controlled manual dispatch once explicitly deployed and verified."
+  ],
+  "acceptanceChecks": [
+    "Verify HEAD-only with static endpoint, explicit marker, main branch, protected environment and no checkout."
+  ],
+  "alternativeApproaches": [
+    "Merging Genesis integration into main just to fetch a QA receipt would carry unrelated production code.",
+    "Opening access to a development branch risks the production environment secret and violates the main-only rule."
+  ]
+}

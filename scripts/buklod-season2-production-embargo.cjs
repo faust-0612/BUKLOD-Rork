@@ -75,11 +75,28 @@ function runtimeEvidence(root=REPO){
   traverse(src);
   return [...new Map(evidence.map(e=>[e.file,e])).values()];
 }
+const MANUAL_DEVICE_EVIDENCE=Object.freeze(['adMobAndroidDeviceEvidenceId','navigationAndroidDeviceEvidenceId']);
+function hasEvidenceId(v){return typeof v==='string'&&v.trim().length>=12;}
+function approvedManualAndroidDeviceWaiver(record,sha){
+  const w=record?.manualAndroidDeviceWaiver;
+  return Boolean(w&&w.authorized===true&&w.scope==='android-manual-device-test-only'&&
+    w.targetRuntime==='2.0.6-genesis-production-rc'&&/^[0-9a-f]{40}$/.test(sha)&&
+    w.sourceSha===sha&&w.ownerAuthorizationId===record.ownerAuthorizationId&&
+    hasEvidenceId(w.explicitDecisionId)&&w.explicitDecisionId!==record.ownerAuthorizationId&&
+    hasEvidenceId(w.exactBuildAutomatedQaId)&&hasEvidenceId(w.productionBackendReadinessId)&&
+    hasEvidenceId(w.rollbackReadinessId));
+}
 function approvedRecord(record,sha){
   if(!record||record.version!==1||record.authorized!==true||
     record.sourceSha!==sha||record.productionScope!=='season2')return false;
-  return REQUIRED_APPROVAL_EVIDENCE.every(k=>typeof record[k]==='string'&&
-    record[k].trim().length>=12);
+  const hasManual=MANUAL_DEVICE_EVIDENCE.every(k=>hasEvidenceId(record[k]));
+  const hasOther=REQUIRED_APPROVAL_EVIDENCE.filter(k=>!MANUAL_DEVICE_EVIDENCE.includes(k)).every(k=>hasEvidenceId(record[k]));
+  if(!hasOther)return false;
+  // Never mix an exception with fake/partial device evidence.
+  if(record.manualAndroidDeviceWaiver!==undefined){
+    return MANUAL_DEVICE_EVIDENCE.every(k=>record[k]===undefined)&&approvedManualAndroidDeviceWaiver(record,sha);
+  }
+  return hasManual;
 }
 function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null}){
   if(target==='staging')return {allowed:true,reason:'STAGING_NOT_EMBARGOED'};
@@ -89,13 +106,22 @@ function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null}
   if(!Array.isArray(season2Files))return {allowed:false,reason:'INVALID_SOURCE_SCAN'};
   if(season2Files.length===0)
     return {allowed:true,reason:'INDEPENDENT_NON_SEASON2_FIX_REQUIRES_NORMAL_GATES'};
-  // Owner directive 2026-11-22: Season 2 is STAGING ONLY. The prior
-  // December date and stored authorization proofs cannot auto-lift this hold.
-  // Any future production inclusion requires a new explicit owner instruction
-  // and separately reviewed production release code, not this staging branch.
-  return {allowed:false,reason:'SEASON2_PRODUCTION_EXPLICIT_OWNER_HOLD'};
+  const approved=approvedRecord(approval,sourceSha);
+  if(now.getTime()<Date.parse(NOT_BEFORE_UTC)){
+    // An explicit early decision applies only to a complete, exact-SHA review
+    // record. A schedule change cannot waive any of the normal release proofs.
+    const early=approval?.earlyRelease;
+    if(!approved||early?.authorized!==true||early.target!=='2.0.6-genesis-production-rc'||
+       early.sourceSha!==sourceSha||early.ownerAuthorizationId!==approval.ownerAuthorizationId||
+       !/^[0-9a-f]{40}$/.test(sourceSha))
+      return {allowed:false,reason:'SEASON2_PRODUCTION_EMBARGO_BEFORE_DEC_6'};
+    return {allowed:true,reason:'SEASON2_EARLY_RECORD_VALID_NORMAL_RELEASE_GATES_STILL_REQUIRED'};
+  }
+  if(!approved)
+    return {allowed:false,reason:'SEASON2_RELEASE_UNAUTHORIZED_EXACT_SHA_PROOFS_REQUIRED'};
+  return {allowed:true,reason:'SEASON2_RECORD_VALID_NORMAL_RELEASE_GATES_STILL_REQUIRED'};
 }
-function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRef=process.env.GITHUB_REF}={}){
+function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRef=process.env.GITHUB_REF,detachedApprovalJson=process.env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON}={}){
   if(gitRef&&gitRef!=='refs/heads/main')throw Error('Production checkout must be main');
   const sha=sourceSha||execFileSync('git',['rev-parse','HEAD'],{
     cwd:root,encoding:'utf8',timeout:10000}).trim();
@@ -105,15 +131,25 @@ function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRe
   const files=runtimeEvidence(root);
   const authFile=path.join(root,APPROVAL_PATH);
   let approval=null;
-  if(files.length&&fs.existsSync(authFile)){
-    try{approval=JSON.parse(fs.readFileSync(authFile,'utf8'));}
-    catch {throw Error('Invalid Season2 approval JSON; fail closed');}
+  if(files.length){
+    const hasFile=fs.existsSync(authFile);
+    const hasDetached=typeof detachedApprovalJson==='string'&&detachedApprovalJson.length>0;
+    if(hasFile&&hasDetached)throw Error('Ambiguous Season2 approval sources; fail closed');
+    if(hasDetached){
+      if(detachedApprovalJson.length>16384)throw Error('Season2 approval exceeds size limit; fail closed');
+      try{approval=JSON.parse(detachedApprovalJson);}
+      catch {throw Error('Invalid detached Season2 approval JSON; fail closed');}
+    }else if(hasFile){
+      try{approval=JSON.parse(fs.readFileSync(authFile,'utf8'));}
+      catch {throw Error('Invalid Season2 approval JSON; fail closed');}
+    }
   }
   const r=evaluateRelease({target:'production',now,sourceSha:sha,
     season2Files:files,approval});
   if(!r.allowed)throw Error('BUKLOD SEASON2 PRODUCTION BLOCK: '+r.reason+
     '; file evidence: '+files.map(x=>x.file).join(','));
   return {reason:r.reason,sourceSha:sha,season2FileCount:files.length,
+    manualAndroidDeviceWaiverUsed:Boolean(approval&&approvedManualAndroidDeviceWaiver(approval,sha)),
     season2ProductionAutomaticallyAuthorized:false};
 }
 if(require.main===module){
