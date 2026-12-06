@@ -33,7 +33,9 @@ declare
     'buklod_mentoring_session_notice_cutover_v1','buklod_mentoring_photo_cutover_v1',
     'buklod_mentoring_worker_cutover_v1','buklod_mentee_reminder_cutover_v1',
     'buklod_timed_reward_cutover_v1','buklod_mentoring_dispatch_cutover_v1',
-    'buklod_mentor_accountability_cutover_v1','buklod_abaka_auto_cutover_v1'
+    'buklod_mentor_accountability_cutover_v1','buklod_abaka_auto_cutover_v1',
+    'buklod_mentoring_share_cutover_v1','buklod_mentoring_extended_reward_cutover_v1',
+    'buklod_mentoring_finance_operator_cutover_v1'
   ];
   wall_rpcs constant text[] := array[
     'public.get_buklod_public_community_feed_v8_page(uuid,text,integer,integer,timestamptz,uuid)',
@@ -52,10 +54,10 @@ begin
     or p_release->'legacyCutoffDisabled' is distinct from 'true'::jsonb
     or jsonb_typeof(p_release->'proofs') is distinct from 'object'
     or p_release - array['releaseSha','artifactSourceSha','bundleSha256','runtime','legacyManifestId','legacyCutoffDisabled','proofs'] <> '{}'::jsonb
-    or (p_release->'proofs') - array['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','GovernmentUpdates','Notifications','Rollback'] <> '{}'::jsonb
+    or (p_release->'proofs') - array['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','GovernmentUpdates','Notifications','MentoringFinance','MentoringExtendedReversal','Rollback'] <> '{}'::jsonb
   then raise exception 'Incomplete exact coordinated release receipt'; end if;
   foreach feature in array array['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA',
-      'Journal','Utos','Reporting','GovernmentUpdates','Notifications','Rollback'] loop
+      'Journal','Utos','Reporting','GovernmentUpdates','Notifications','MentoringFinance','MentoringExtendedReversal','Rollback'] loop
     if coalesce(p_release->'proofs'->>feature,'') !~ '^[a-zA-Z0-9_.:/-]{12,160}$' then
       raise exception 'Missing authenticated cutover evidence for %',feature;
     end if;
@@ -120,8 +122,11 @@ begin
       execute 'revoke execute on function '||def_id||' from authenticated';
     end if;
   end loop;
-  -- Lock, read and change fixed singleton tables only. Keep releases that
-  -- need a separate, reviewed legacy/extended finance decision out of here.
+  -- The dispatcher requires both share and extended flags. Coordinate them
+  -- with the timed reward and operator flags, but only after independent
+  -- authenticated finance and extended reversal proofs have been bound to
+  -- this exact release. This does not implement or authorize reversal.
+  -- No legacy finance flag is changed here.
   foreach feature in array all_flags loop
     if to_regclass('private.'||feature) is null then raise exception 'Missing expected Genesis standby flag %',feature; end if;
     select exists(select 1 from pg_attribute a where a.attrelid=to_regclass('private.'||feature)

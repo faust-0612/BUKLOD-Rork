@@ -21,7 +21,13 @@ identifiers, or outcomes authorize production.
    draft switch. Keep the ABAKA pg_net scheduler inactive: its private
    authentication must use the already-prepared protected external
    GitHub schedule, and that schedule must be proven separately. Leave
-   existing reporting jobs and unapproved extended/legacy finances alone.
+   existing reporting jobs and legacy finances alone. The current reward
+   dispatcher also requires the share and extended reward flags. Include
+   these and the finance operator only with independently authenticated
+   MentoringFinance and MentoringExtendedReversal evidence bound to the
+   exact release. **Extended invalidation/reversal implementation and
+   proof remain mandatory blockers**; fixture proof strings are not real
+   authorization. Never execute a production prepare/enable without them.
 3. **Rollback** after restoring and independently verifying the client
    baseline. Use a single transaction for SALIKSIK standby, Wall v8 ACL
    reversal, previous Mentoring/worker flags and prior grace timestamps.
