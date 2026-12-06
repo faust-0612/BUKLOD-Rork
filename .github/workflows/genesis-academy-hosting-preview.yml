@@ -25,7 +25,7 @@ jobs:
       - name: Reject any unreviewed preview payload
         run: |
           set -euo pipefail
-          dist="$RUNNER_TEMP/academy-static"
+          dist=".academy-static"
           mkdir -p "$dist"
           printf '%s\n' '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>BUKLOD QA only</title>Static file verification only. No member data.' > "$dist/index.html"
           for ext in html js css; do
@@ -46,11 +46,11 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN"
-          npx --yes eas-cli@21.1.0 deploy --non-interactive --environment preview --id "qr$GITHUB_RUN_ID" --export-dir "$RUNNER_TEMP/academy-static"
+          npx --yes eas-cli@21.1.0 deploy --non-interactive --environment preview --id "qr$GITHUB_RUN_ID" --export-dir ".academy-static"
       - name: Verify the immutable preview serves exact assets and production was not repointed
         run: |
           set -euo pipefail
-          dist="$RUNNER_TEMP/academy-static"
+          dist=".academy-static"
           host="https://buklod--qr$GITHUB_RUN_ID.expo.app"
           for ext in html js css; do
             name="verify-academy-certificate.$ext"
