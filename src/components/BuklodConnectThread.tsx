@@ -63,6 +63,8 @@ import {
 import { supabase } from '@/lib/supabase';
 import { boundedBuklodRead, readBuklodRoomDetails } from '@/lib/buklodReadBudget';
 import { notifyConnectRead } from '@/lib/connectReadSync';
+import { latestVisibleConnectReadReceipt } from '@/lib/connectReadReceiptIdentity.mjs';
+import { requestConnectReadReceipt,queueConnectReadReceipt } from '@/lib/connectReadReceipt';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
 import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
@@ -1826,6 +1828,7 @@ const [
       ]
     );
 
+  const lastReadIntentRef=useRef<{session:string;messageId:string}|null>(null);
   const markVisibleRoomRead = (
     reason: ConnectReadCursorReason
   ) => {
@@ -1843,37 +1846,37 @@ const [
       return;
     }
 
+    const receipt=latestVisibleConnectReadReceipt({userId:profileId,mode,containerId:effectiveContainerId},messagesRef.current,viewableMessageIdsRef.current);
+    if(!receipt)return;
+    const readSession=threadSessionKeyValue;
+    if(lastReadIntentRef.current?.session===readSession&&lastReadIntentRef.current.messageId===receipt.messageId)return;
+    lastReadIntentRef.current={session:readSession,messageId:receipt.messageId};
     pendingVisibleReadRef.current = null;
 
     const containerId = effectiveContainerId;
     const readMode = mode;
-
+    const persist=()=>queueConnectReadReceipt(receipt).catch(()=>{
+      if(lastReadIntentRef.current?.session===readSession&&lastReadIntentRef.current.messageId===receipt.messageId)lastReadIntentRef.current=null;
+      console.warn('Connect read receipt could not be saved');
+    });
+    if(!onlineRef.current){void persist();return;}
     void (async () => {
-      const result = await (supabase as any).rpc(
-        readMode === 'direct'
-          ? 'buklod_connect_mark_direct_read'
-          : 'buklod_connect_mark_scope_read',
-        readMode === 'direct'
-          ? { _thread_id: containerId }
-          : { _scope_id: containerId }
-      );
-
+      const result = await requestConnectReadReceipt(receipt);
       if (result.error) {
-        console.warn(
-          'Connect mark read:',
-          result.error.message
-        );
+        await persist();
         return;
       }
+      if(result.data?.status!=='confirmed')return;
 
       // Only a confirmed database cursor update may clear unread UI.
       notifyConnectRead(profileId);
+      if(currentLoadSessionRef.current!==readSession)return;
 
       if (readMode === 'scope') {
         const readers = await fetchScopeConnectReaders(
           containerId
         );
-        if (readers) {
+        if (readers && currentLoadSessionRef.current===readSession) {
           setScopeReaders(readers);
           setScopeReadersAvailable(true);
         }
@@ -2190,7 +2193,8 @@ const [
         setHistoryLoadError('Messages could not be refreshed. Check your connection and retry.');
 
         initialLoadSettledRef.current = true;
-        scheduleInitialAnchor(false);
+        // A measured cached message is safe for the exact-ID receipt, even on refresh failure.
+        scheduleInitialAnchor(true);
 
       } finally {
         if (currentLoadSessionRef.current === requestSession) {
