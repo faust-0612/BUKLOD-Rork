@@ -50,6 +50,7 @@ import {
   loadCommunityPostMediaByPostIds,
 } from '@/lib/buklodCommunityPostMedia';
 import { enqueueCommunityPublish } from '@/lib/buklodCommunityPublishQueue';
+import { readWallPublishCheckpoint, beginWallPublishCheckpoint, clearWallPublishCheckpoint, acknowledgeWallPublishCheckpoint, finishWallPublishCheckpoint } from '@/lib/buklodWallPublishFenceStore';
 import {
   BUKLOD_WALL_VIDEO_MAX_DURATION_SECONDS,
   BUKLOD_WALL_VIDEO_TOO_LONG_MESSAGE,
@@ -3166,6 +3167,28 @@ const load=useCallback(async(options?:{
    }
 
  postingSubmissionRef.current=true;
+ const submitOwner=user.id;
+ try{
+  const pending=await readWallPublishCheckpoint(submitOwner);
+  if(commentAccountIdRef.current!==submitOwner){postingSubmissionRef.current=false;return;}
+  if(pending){
+   postingSubmissionRef.current=false;
+   Alert.alert('Check previous posting status','A previous post may already have been saved. Check your feed first. Only clear this warning after you have checked; this will not resend or delete any post.',[
+    {text:'Cancel',style:'cancel'},
+    {text:'I checked the feed',onPress:()=>{
+     if(commentAccountIdRef.current!==submitOwner)return;
+     void acknowledgeWallPublishCheckpoint(submitOwner,pending.operationId).then(cleared=>{
+      if(cleared&&commentAccountIdRef.current===submitOwner)setPostFeedback('Previous status warning cleared. You can submit your draft when ready.');
+     }).catch(()=>{if(commentAccountIdRef.current===submitOwner)Alert.alert('Posting status','Could not clear the status warning. Try again.');});
+    }},
+   ]);
+   return;
+  }
+ }catch{
+  postingSubmissionRef.current=false;
+  if(commentAccountIdRef.current===submitOwner)Alert.alert('Posting status unavailable','Your draft has not been cleared. Try again when secure device storage is available.');
+  return;
+ }
  const snapshot={
    wallStyle:wallStyles.enabled?authorizeWallPostStyle(draftWallStyle,wallStyles.rankName,!!(photos.length||wallVideo186O||communityGif),wallStyles.redeemedBonusKeys):DEFAULT_WALL_POST_STYLE,
    body:
@@ -3253,6 +3276,8 @@ const load=useCallback(async(options?:{
    null;
   let optionalCreativeFailed = false;
   let publishStage = 'preparing';
+  let checkpointId:string|null=null;
+  let checkpointClearFailed=false;
   const assertPublishOwner=()=>{
    if(commentAccountIdRef.current!==snapshot.userId)throw new Error('Account changed during posting.');
   };
@@ -3477,6 +3502,12 @@ const load=useCallback(async(options?:{
    const {data:publishAuth}=await supabase.auth.getSession();
    assertPublishOwner();
    if(publishAuth.session?.user.id!==snapshot.userId)throw new Error('Sign in again before posting.');
+   // Persist uncertainty before any canonical write; never replay from this marker.
+   checkpointId=await beginWallPublishCheckpoint(snapshot.userId);
+   assertPublishOwner();
+   const {data:checkedAuth}=await supabase.auth.getSession();
+   assertPublishOwner();
+   if(checkedAuth.session?.user.id!==snapshot.userId)throw new Error('Sign in again before posting.');
    publishStage = 'create_post';
    await createPost(uploaded[0]??null);
    assertPublishOwner();
@@ -3492,6 +3523,11 @@ const load=useCallback(async(options?:{
     assertPublishOwner();
    }
 
+   if(createdPostId&&checkpointId){
+    try{await clearWallPublishCheckpoint(snapshot.userId,checkpointId);}
+    catch{checkpointClearFailed=true;}
+   }
+   assertPublishOwner();
    if(createdPostId && !isDefaultWallPostStyle(snapshot.wallStyle)){
     try{await persistWallPostStyle(createdPostId,snapshot.userId,snapshot.wallStyle);wallStyles.remember(createdPostId,snapshot.wallStyle);}
     catch{optionalCreativeFailed=true;}
@@ -3543,7 +3579,7 @@ const load=useCallback(async(options?:{
 
    // A feed refresh error must not roll back a successfully published post.
    void load().catch(()=>undefined);
-   setPostFeedback(optionalCreativeFailed ? 'Posted, but an optional design, music or motion was not saved.' : 'Posted to Community');
+   setPostFeedback(checkpointClearFailed?'Posted. Check the previous posting status before your next submission.':optionalCreativeFailed ? 'Posted, but an optional design, music or motion was not saved.' : 'Posted to Community');
   }
   catch(e:any){
    // A lost create/attach acknowledgment is not proof of rollback. Preserve
@@ -3603,6 +3639,7 @@ const load=useCallback(async(options?:{
    throw new Error(failureNotice);
   }
   finally{
+   if(checkpointId)finishWallPublishCheckpoint(snapshot.userId,checkpointId);
    postingSubmissionRef.current=false;
    if(commentAccountIdRef.current===snapshot.userId){
     setBusy(false);
