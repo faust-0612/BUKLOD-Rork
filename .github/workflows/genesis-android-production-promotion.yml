@@ -1,0 +1,41 @@
+name: BUKLOD Genesis Android production promotion
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: buklod-production-android-ota
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: production
+    env:
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC: 'true'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      BUKLOD_APP_TARGET: main
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Require genuine exact-source release approval
+        env:
+          BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
+        run: node scripts/buklod-season2-production-embargo.cjs --production
+      - name: Install locked Expo config plugins
+        run: npm ci --ignore-scripts
+      - name: Promote only the approved Genesis Android update group
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
+          BUKLOD_GENESIS_BACKEND_CUTOVER_JSON: ${{ secrets.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON }}
+        run: node scripts/promote-protected-genesis-android.cjs
