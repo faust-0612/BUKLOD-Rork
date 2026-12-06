@@ -15,7 +15,8 @@
     "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
     "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
     "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads.",
-    "No live Supabase in Node QA, no skipped test suites, no changes to deployment triggers or runtime identity."
+    "No live Supabase in Node QA, no skipped test suites, no changes to deployment triggers or runtime identity.",
+    "Existing Standalone outbox, PTT, calls and independent runtimes preserved. Same Public destination only clears pending, never navigates."
   ],
   "riskAreas": [
     "connect",
@@ -30,7 +31,8 @@
     "TypeScript and exact native export, backend review and activation, and independent RC before production",
     "Legacy IGPAT production-marker assertions require explicit independent Connect runtimes and Genesis exclusion; no app config or publisher changes.",
     "Reconcile exact approved MAIN ad cadence with Standalone gate; preserve all unrelated ad tests and target isolation.",
-    "Restore actual execution of the five original Connect unit suites using isolated pinned Jest 29 and TypeScript transform, without Expo preset or production dependency changes; both Android exports remain mandatory."
+    "Restore actual execution of the five original Connect unit suites using isolated pinned Jest 29 and TypeScript transform, without Expo preset or production dependency changes; both Android exports remain mandatory.",
+    "Forward-port exact offline message receipt client from Genesis #1272, with Standalone foreground recovery; shared backend candidate must be activated before either release."
   ],
   "allowedPaths": [
     "src/providers/NotificationProvider.tsx",
@@ -50,7 +52,15 @@
     "scripts/connect-qa/async-storage-mock.cjs",
     "scripts/connect-qa/supabase-mock.cjs",
     "tests/connect-offline-executable-qa-20261206.test.mjs",
-    "__tests__/connectChatWindow.test.ts"
+    "__tests__/connectChatWindow.test.ts",
+    "src/components/BuklodConnectThread.tsx",
+    "src/components/BuklodConnectStandaloneRoot.tsx",
+    "scripts/test-bottom-nav-concurrency.cjs",
+    "src/lib/connectReadReceiptIdentity.mjs",
+    "src/lib/connectReadReceiptIdentity.d.mts",
+    "src/lib/connectReadReceipt.ts",
+    "src/components/connect/ConnectReadReceiptRecovery.tsx",
+    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
   ],
   "regressionTests": [
     "tests/connect-notification-alert-sync-20261206.test.mjs",
@@ -58,7 +68,8 @@
     "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
     "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
     "tests/connect-offline-executable-qa-20261206.test.mjs",
-    "__tests__/connectChatWindow.test.ts"
+    "__tests__/connectChatWindow.test.ts",
+    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -72,7 +83,8 @@
       "tests": [
         "tests/connect-notification-alert-sync-20261206.test.mjs",
         "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
-        "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
+        "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
       ]
     },
     {
@@ -84,7 +96,8 @@
         "Standalone package, EAS runtime and production channel unchanged; no migration applied."
       ],
       "tests": [
-        "tests/connect-notification-alert-sync-20261206.test.mjs"
+        "tests/connect-notification-alert-sync-20261206.test.mjs",
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
       ]
     },
     {
@@ -99,6 +112,21 @@
       "tests": [
         "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
         "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Persist exact offline seen-message identities and replay only under the original authorized account while keeping call transport unchanged.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
+        "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads.",
+        "No live Supabase in Node QA, no skipped test suites, no changes to deployment triggers or runtime identity.",
+        "Existing Standalone outbox, PTT, calls and independent runtimes preserved. Same Public destination only clears pending, never navigates."
+      ],
+      "tests": [
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
       ]
     }
   ]

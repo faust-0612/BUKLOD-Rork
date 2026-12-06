@@ -7,6 +7,10 @@ on:
       - '.github/workflows/connect-standalone-alert-sync-qa.yml'
       - 'src/providers/NotificationProvider*'
       - 'src/app/notifications/index.tsx'
+      - 'src/lib/connectReadReceipt*'
+      - 'src/components/connect/ConnectReadReceiptRecovery.tsx'
+      - 'src/components/BuklodConnectThread.tsx'
+      - 'tests/connect-offline-notification-navigation-ads-20261206.test.mjs'
       - 'scripts/connect-qa/**'
       - 'tests/connect-offline-executable-qa-20261206.test.mjs'
       - '.github/workflows/connect-offline-r2-native-export-20261206.yml'
@@ -23,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/connect-notification-alert-sync-20261206.test.mjs tests/connect-alerts-cluster-navigation-20261203.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-offline-retry-photo-20261206.test.mjs
+      - run: node --test tests/connect-offline-notification-navigation-ads-20261206.test.mjs tests/connect-notification-alert-sync-20261206.test.mjs tests/connect-alerts-cluster-navigation-20261203.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-offline-retry-photo-20261206.test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx --no-install tsc --noEmit
       - name: Execute the five existing Connect behavior suites in an isolated Node harness
