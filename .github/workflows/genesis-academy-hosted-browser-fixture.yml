@@ -27,5 +27,5 @@ jobs:
       - name: Fetch Deno dependencies, then test with only loopback runtime permission
         run: |
           set -euo pipefail
-          deno cache --no-lock supabase/functions/buklod-academy-verify-paper-v1/index.ts
+          deno cache --no-lock --node-modules-dir=none supabase/functions/buklod-academy-verify-paper-v1/index.ts
           node tests/genesis-academy-hosted-browser-fixture.mjs

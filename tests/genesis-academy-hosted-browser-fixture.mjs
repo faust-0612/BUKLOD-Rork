@@ -27,7 +27,7 @@ const stub = createServer(async (req, res) => {
 });
 stub.listen(0, '127.0.0.1');
 await once(stub,'listening');
-const worker = spawn('deno', ['run', '--allow-env', '--allow-net=127.0.0.1,0.0.0.0:8000', '--no-lock', '--cached-only', 'supabase/functions/buklod-academy-verify-paper-v1/index.ts'], {
+const worker = spawn('deno', ['run', '--allow-env', '--allow-net=127.0.0.1,0.0.0.0:8000', '--no-lock', '--cached-only', '--node-modules-dir=none', 'supabase/functions/buklod-academy-verify-paper-v1/index.ts'], {
   env: {...process.env, SUPABASE_URL:'http://127.0.0.1:'+stub.address().port,
     SUPABASE_SERVICE_ROLE_KEY:'fixture-only', BUKLOD_ACADEMY_QR_ENABLED:'true', BUKLOD_ACADEMY_QR_KEY_V1:key},
   stdio:['ignore','inherit','inherit'],
