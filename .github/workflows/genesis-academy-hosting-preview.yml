@@ -40,6 +40,8 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --max-time 20 https://buklod.expo.app/verify-academy-certificate.html -o "$RUNNER_TEMP/academy-prod-before"
+      - name: Install locked dependencies for Expo config plugins
+        run: npm ci --ignore-scripts
       - name: Deploy only the isolated static preview, no alias
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
