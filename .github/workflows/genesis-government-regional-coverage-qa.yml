@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/genesis-government-updates-20261202.test.mjs tests/genesis-government-feed-security-release.test.mjs
+      - run: node --test tests/genesis-government-updates-20261202.test.mjs tests/genesis-government-feed-security-release.test.mjs tests/genesis-government-snapshot-refresh-security.test.mjs
       - run: node scripts/government-feed-release-gate.mjs --self-test
       - name: Isolated Postgres snapshot, locality and privileges
         run: |

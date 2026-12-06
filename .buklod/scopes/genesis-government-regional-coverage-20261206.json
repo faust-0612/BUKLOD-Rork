@@ -19,7 +19,8 @@
   ],
   "regressionTests": [
     "tests/genesis-government-updates-20261202.test.mjs",
-    "supabase/tests/genesis_government_locality_snapshot_security.sql"
+    "supabase/tests/genesis_government_locality_snapshot_security.sql",
+    "tests/genesis-government-snapshot-refresh-security.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/scopes/genesis-government-regional-coverage-20261206.json",
@@ -29,12 +30,16 @@
     "supabase/functions/buklod-government-updates/core.mjs",
     "supabase/functions/buklod-government-updates/index.ts",
     "tests/genesis-government-updates-20261202.test.mjs",
-    "supabase/tests/genesis_government_locality_snapshot_security.sql"
+    "supabase/tests/genesis_government_locality_snapshot_security.sql",
+    ".github/workflows/genesis-government-snapshot-refresh.yml",
+    "scripts/run-government-snapshot-refresh.mjs",
+    "tests/genesis-government-snapshot-refresh-security.test.mjs"
   ],
   "acceptanceChecks": [
     "City-only PIA proof cannot match a province it did not publish.",
     "Empty and unavailable locality sources stay separate; stale snapshot is explicit.",
-    "Private Postgres snapshot ACL stays unchanged; no production action from QA."
+    "Private Postgres snapshot ACL stays unchanged; no production action from QA.",
+    "Protected GitHub Actions scheduler rejects branch, service-role JWT and unverified responses; real snapshot cadence stays off until cutover."
   ],
   "lockedFeatureChanges": [
     {
@@ -55,7 +60,8 @@
         "No browser or member gets direct write or read access to the private raw snapshot."
       ],
       "tests": [
-        "supabase/tests/genesis_government_locality_snapshot_security.sql"
+        "supabase/tests/genesis_government_locality_snapshot_security.sql",
+        "tests/genesis-government-snapshot-refresh-security.test.mjs"
       ]
     }
   ]
