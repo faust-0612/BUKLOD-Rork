@@ -70,17 +70,6 @@ export function NotificationProvider({children}:{children:ReactNode}){
   if(sequence!==countSequence.current||accountKeyRef.current!==accountKey)return;
   if(error){console.warn('Notification count',error.message);return}const n=count??0;setUnreadSnapshot({key:accountKey,count:n});await badge(n);
  },[user?.id,badge,faithEnabled,accountKey]);
- useEffect(()=>{
-  if(!user?.id)return;
-  let timer:ReturnType<typeof setTimeout>|undefined;
-  const off=subscribeConnectRead(id=>{
-   if(id!==user.id||accountKeyRef.current!==accountKey)return;
-   ++countSequence.current;
-   if(timer)clearTimeout(timer);
-   timer=setTimeout(()=>{void refreshUnread();},150);
-  });
-  return()=>{off();if(timer)clearTimeout(timer);};
- },[user?.id,accountKey,refreshUnread]);
  const markAllRead=useCallback(async()=>{if(!user?.id)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null);if(error)throw error;await refreshUnread()},[user?.id,refreshUnread]);
 
  const openNotification=useCallback(async(kind:string,data:any)=>{
@@ -167,11 +156,22 @@ export function NotificationProvider({children}:{children:ReactNode}){
   * Remote push is already the user-visible notification source, so keeping
   * one Postgres Changes subscription open for every signed-in member was
   * unnecessary database pressure. Refresh the authoritative unread count
-  * on foreground, and update the local badge immediately when a push arrives.
+  * on foreground, and coalesce confirmed reads and pushes into authoritative counts.
   */
  useEffect(()=>{
   if(!user?.id)return;
 
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const scheduleUnread=()=>{
+   if(accountKeyRef.current!==accountKey)return;
+   ++countSequence.current;
+   if(timer)return;
+   timer=setTimeout(()=>{timer=undefined;void refreshUnread();},150);
+  };
+  const offRead=subscribeConnectRead(id=>{
+   if(id!==user.id)return;
+   scheduleUnread();
+  });
   const appStateSub=AppState.addEventListener('change',state=>{
    if(state==='active')void refreshUnread();
   });
@@ -187,7 +187,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
    if(isConnectMessageNotification(kind)) notifyConnectInboxChanged(user.id);
    // Push delivery can be duplicated or delayed until after the room was read.
    // Only an authoritative count may change the alert badge.
-   void refreshUnread();
+   scheduleUnread();
    if(['community_emergency','ptt_sos','ptt_priority','ptt_incoming'].includes(kind)) return;
    const cue=classifyBuklodNotificationSound(kind);
    const threadId=String(data.conversation_id||data.thread_id||data.scope_id||'');
@@ -197,10 +197,12 @@ export function NotificationProvider({children}:{children:ReactNode}){
   });
 
   return()=>{
+   offRead();
+   if(timer)clearTimeout(timer);
    appStateSub.remove();
    receivedSub.remove();
   };
- },[user?.id,refreshUnread,badge,faithEnabled]);
+ },[user?.id,refreshUnread,badge,faithEnabled,accountKey]);
 
  /* PATCH_171B_COLD_START_NOTIFICATION_RESPONSE */
  useEffect(()=>{

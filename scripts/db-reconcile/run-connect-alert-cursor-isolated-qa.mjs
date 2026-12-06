@@ -3,14 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {join} from 'node:path';
-const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('native and web subscribe to confirmed account read; native count never increments on duplicated push',()=>{
- const native=read('src/providers/NotificationProvider.tsx'),web=read('src/providers/NotificationProvider.web.tsx');
- for(const s of [native,web]){assert.match(s,/subscribeConnectRead\(id=>\{/);assert.match(s,/id!==user\.id/);assert.match(s,/clearTimeout\(timer\)/);}
- assert.match(native,/sequence!==countSequence\.current\|\|accountKeyRef\.current!==accountKey/);
- assert.doesNotMatch(native,/const next=current\+1/);
- assert.match(read('src/app/notifications/index.tsx'),/resolved==='DUPLICATE'/);
-});
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 test('isolated PostgreSQL: direct and room read, delayed alert, recipient isolation, duplicates, future messages',async()=>{
  const dir=process.env.BUKLOD_PGLITE_PACKAGE_DIR;
  assert.ok(dir,'isolated PostgreSQL engine required');

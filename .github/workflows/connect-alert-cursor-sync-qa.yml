@@ -4,7 +4,8 @@ on:
     branches: [qa/genesis-206-coordinated-final-20261206, dev/connect-standalone-read-inbox-sync-20261204]
     paths:
       - 'scripts/db-reconcile/connect_alert_read_sync_v1_candidate.sql'
-      - 'tests/connect-alert-cursor-sync-20261206.test.mjs'
+      - 'tests/connect-notification-alert-sync-20261206.test.mjs'
+      - 'scripts/db-reconcile/run-connect-alert-cursor-isolated-qa.mjs'
       - 'tests/fixtures/connect-alert-cursor-sync-postgres17.sql'
       - '.github/workflows/connect-alert-cursor-sync-qa.yml'
       - 'src/providers/NotificationProvider*'
@@ -23,4 +24,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix "$RUNNER_TEMP/connect-alert-qa" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.3.15
-      - run: BUKLOD_PGLITE_PACKAGE_DIR="$RUNNER_TEMP/connect-alert-qa/node_modules/@electric-sql/pglite" node --test tests/connect-alert-cursor-sync-20261206.test.mjs tests/notifications-read-actions-regression-20261115.test.mjs tests/buklod-notification-latency-20261109.test.mjs
+      - run: BUKLOD_PGLITE_PACKAGE_DIR="$RUNNER_TEMP/connect-alert-qa/node_modules/@electric-sql/pglite" node --test tests/connect-notification-alert-sync-20261206.test.mjs scripts/db-reconcile/run-connect-alert-cursor-isolated-qa.mjs tests/notifications-read-actions-regression-20261115.test.mjs tests/buklod-notification-latency-20261109.test.mjs
