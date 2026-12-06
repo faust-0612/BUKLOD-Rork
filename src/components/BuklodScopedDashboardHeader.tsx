@@ -1,3 +1,4 @@
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 import React from 'react';
 import { GENESIS_IDENTITY, GENESIS_PALETTE, isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { isBuklodDashboardScrollCompact, subscribeBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
@@ -79,6 +80,12 @@ BuklodScopedDashboardHeader({
   onThemeChange,
 }: Props) {
   const genesisPreview = isGenesisPreviewBuild();
+  const {theme:activeTheme,paletteId}=useBuklodTheme();
+  const light=genesisPreview && paletteId==='cloudWhite';
+  const headerSurface=light?{backgroundColor:activeTheme.headerSurface,borderBottomColor:activeTheme.border}:undefined;
+  const headerInk=light?{color:activeTheme.textPrimary}:undefined;
+  const headerMuted=light?{color:activeTheme.textMuted}:undefined;
+  const seasonInk=light?{color:activeTheme.warning}:undefined;
   const insets = useSafeAreaInsets();
   const [scrollCompact, setScrollCompact] = React.useState(() => isBuklodDashboardScrollCompact('scope'));
   React.useEffect(() => subscribeBuklodDashboardScroll((route, compact) => {
@@ -111,21 +118,21 @@ BuklodScopedDashboardHeader({
   /* BUKLOD_V28_BLUE_SCOPE_LAYOUT_R1: stay BELOW the phone status bar. */
   if (showCommercialHeader) {
     return (
-      <View style={[styles.blueShell, genesisPreview && styles.genesisShell, { paddingTop: scopedTopInset }]}>
+      <View style={[styles.blueShell, genesisPreview && styles.genesisShell, headerSurface, { paddingTop: scopedTopInset }]}>
         <View style={[styles.blueTopRow, (scrollCompact || section === 'connect') && {minHeight:46,paddingVertical:2}]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back"
             onPress={onBack} hitSlop={BUKLOD_HIT_SLOP_TIGHT} style={styles.blueBack}>
-            <MaterialCommunityIcons name="arrow-left" size={23} color="#FFFFFF" />
+            <MaterialCommunityIcons name="arrow-left" size={23} color={light?activeTheme.textPrimary:"#FFFFFF"} />
           </Pressable>
           <View style={styles.blueIdentity}>
             <View style={styles.blueTitleRow}>
-              <Text numberOfLines={1} style={styles.blueTitle}>
+              <Text numberOfLines={1} style={[styles.blueTitle,headerInk]}>
                 {section === 'connect' ? scopeName : normalizedType === 'CLUSTER' ? 'Cluster Home' : 'Organization Home'}
               </Text>
               <View style={styles.blueActive}><Text style={styles.blueActiveText}>Active</Text></View>
             </View>
-            {!scrollCompact && section !== 'connect' ? <Text numberOfLines={1} style={styles.blueSubtitle}>{scopeName}</Text> : null}
-            {genesisPreview && section !== 'connect' ? <Text numberOfLines={1} style={styles.genesisSeasonLabel}>{GENESIS_IDENTITY.title}</Text> : null}
+            {!scrollCompact && section !== 'connect' ? <Text numberOfLines={1} style={[styles.blueSubtitle,headerMuted]}>{scopeName}</Text> : null}
+            {genesisPreview && section !== 'connect' ? <Text numberOfLines={1} style={[styles.genesisSeasonLabel,seasonInk]}>{GENESIS_IDENTITY.title}</Text> : null}
           </View>
           <View style={styles.blueCustomizer}>
             <BuklodDashboardCustomizer theme={theme} canCustomize={canCustomize} onSave={onThemeChange} />
@@ -139,13 +146,13 @@ BuklodScopedDashboardHeader({
     <View
       style={[
         styles.shell,
-        genesisPreview && styles.genesisShell,
+        genesisPreview && styles.genesisShell, headerSurface,
         {
           paddingTop: scopedTopInset,
         },
       ]}
     >
-      <View style={[styles.titleBar, genesisPreview && styles.genesisShell, scrollCompact && {minHeight:48,paddingVertical:3}]}>
+      <View style={[styles.titleBar, genesisPreview && styles.genesisShell, headerSurface, scrollCompact && {minHeight:48,paddingVertical:3}]}>
         <View style={styles.identityPane}>
           <Pressable
             accessibilityRole="button"
@@ -157,25 +164,25 @@ BuklodScopedDashboardHeader({
             <MaterialCommunityIcons
               name="arrow-left"
               size={22}
-              color={colors.white}
+              color={light?activeTheme.textPrimary:colors.white}
             />
           </Pressable>
 
           <View style={styles.titleCopy}>
             {!scrollCompact && <Text
-              style={styles.headerEyebrow}
+              style={[styles.headerEyebrow,headerMuted]}
               numberOfLines={1}
             >
               {typeLabel.toUpperCase()}
             </Text>}
 
             <Text
-              style={styles.headerTitle}
+              style={[styles.headerTitle,headerInk]}
               numberOfLines={1}
             >
               {scopeName}
             </Text>
-            {genesisPreview ? <Text numberOfLines={1} style={styles.genesisSeasonLabel}>{GENESIS_IDENTITY.title}</Text> : null}
+            {genesisPreview ? <Text numberOfLines={1} style={[styles.genesisSeasonLabel,seasonInk]}>{GENESIS_IDENTITY.title}</Text> : null}
           </View>
 
           <BuklodDashboardCustomizer
