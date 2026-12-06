@@ -77,3 +77,23 @@ test('profile crops, camera evidence and video limits remain intact', () => {
   assert.match(ad, /videoMaxDuration:\s*30/);
   assert.match(ad, /s\s*>\s*30\.05/);
 });
+
+test('faith evidence and classroom retain their explicit selection contracts', () => {
+  const bible = readFileSync('src/app/bible/index.tsx','utf8');
+  assert.match(bible, /launchResilientMediaLibrary\(\{\s*mediaTypes:\s*\['images'\],\s*allowsEditing:\s*false,\s*allowsMultipleSelection:\s*false,\s*quality:\s*1/);
+  const work = readFileSync('src/app/profile/buklod-classroom-work.tsx','utf8');
+  assert.match(work, /launchResilientMediaLibrary\(\{\s*mediaTypes:\s*\['images',\s*'videos'\],\s*quality:\s*1/);
+  assert.match(work, /if \(picked\.canceled \|\| !picked\.assets\[0\]\) return/);
+  const materials = readFileSync('src/app/profile/buklod-classroom-materials.tsx','utf8');
+  assert.match(materials, /ImagePicker\.launchCameraAsync/);
+  assert.match(materials, /launchResilientMediaLibrary\(\{\s*mediaTypes:\s*\['images','videos'\],\s*quality:\s*1/);
+});
+test('advertising proof and user-controlled profile crop remain separate', () => {
+  const ad = readFileSync('src/app/advertise/index.tsx','utf8');
+  assert.match(ad, /if\(r\.canceled\|\|!r\.assets\?\.length\)return; setProof\(r\.assets\[0\]\)/);
+  assert.match(ad, /if\(!user\?\.id\)throw new Error/);
+  const profile = readFileSync('src/app/(tabs)/me.tsx','utf8');
+  assert.match(profile, /ensureImagePickerLibraryAccess/);
+  assert.match(profile, /allowsEditing:\s*true,\s*aspect:\s*\[1,\s*1\]/);
+  assert.match(profile, /allowsEditing:\s*true,\s*aspect:\s*\[16,\s*9\]/);
+});

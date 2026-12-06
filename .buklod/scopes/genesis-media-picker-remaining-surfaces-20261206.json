@@ -13,13 +13,12 @@
     "app-runtime",
     "navigation-auth",
     "wall-media",
-    "connect-ptt-calls",
     "ads-finance-points",
     "cluster-faith",
     "quiz-classroom"
   ],
   "regressionTests": [
-    "tests/remaining-media-picker-surfaces-20261206.test.mjs",
+    "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs",
     "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs"
   ],
   "allowedPaths": [
@@ -36,7 +35,7 @@
     "src/app/profile/buklod-faculty-grade-scanner.tsx",
     "src/components/connect/ConnectChatBackgroundEditor.tsx",
     "src/components/kabihasnang-ligaw/KlAdminMediaUpload.tsx",
-    "tests/remaining-media-picker-surfaces-20261206.test.mjs",
+    "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs",
     ".buklod/scopes/genesis-media-picker-remaining-surfaces-20261206.json"
   ],
   "acceptanceChecks": [
@@ -61,7 +60,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-surfaces-20261206.test.mjs"
+        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
       ]
     },
     {
@@ -74,7 +73,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-surfaces-20261206.test.mjs"
+        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
       ]
     },
     {
@@ -87,20 +86,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-surfaces-20261206.test.mjs"
-      ]
-    },
-    {
-      "id": "connect-ptt-calls",
-      "reason": "Reuse existing shared Android media picker without altering feature validation.",
-      "preservedBehaviors": [
-        "Existing selection options and permission checks, camera paths, profile cropping, evidence submission and anti-farming",
-        "Existing upload limits, account isolation, storage paths, video duration checks and native metadata",
-        "Existing web/iOS direct picker behavior; no new native dependencies",
-        "No standalone Focus App or production deployment; existing Main-side integration routes only"
-      ],
-      "tests": [
-        "tests/remaining-media-picker-surfaces-20261206.test.mjs"
+        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
       ]
     },
     {
@@ -113,7 +99,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-surfaces-20261206.test.mjs"
+        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
       ]
     },
     {
@@ -126,7 +112,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-surfaces-20261206.test.mjs"
+        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
       ]
     },
     {
@@ -139,7 +125,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-surfaces-20261206.test.mjs"
+        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
       ]
     }
   ]
