@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-02",
+  "candidateParent": "54b14dd4248d5feb05e86263620bdd95c04b44cd",
+  "scope": "Genesis 206 MAIN staging Android OTA only",
+  "runtime": "2.0.6-genesis-godot-ota",
+  "channel": "season2-genesis-library-206-preview",
+  "sourceReconciliation": {
+    "faithOfflineAndWord": "20-commit fast-forward e389b3ed; 14/16 exact blobs against MAIN-derived fix, with Genesis learning artwork and scope retained",
+    "incomingCall": "4/4 exact source blobs",
+    "bibleActs16": "2/2 exact migration blobs; no database deployment here",
+    "videoScroll": "3/3 exact source blobs",
+    "clusterPriority": "3/4 exact, candidate cluster page includes open-history ranking",
+    "attendance": "3/4 exact; report reconciled with Action Tracker",
+    "nov30ConnectRadioComposer": "all three branch tips ancestors",
+    "productionBaseline": "9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04; 50/72 changed src/supabase/tests paths exact, 14 differ, 8 absent production-specific tests/fixtures; runtime production additions inspected and preserved, not a full behavioral proof",
+    "drawerJourneyNewsActionTracker": "intake present; candidate has subsequent account isolation, capture identity and bounded export fixes; not all differing files behaviorally verified"
+  },
+  "compatibility": {
+    "nativeBaseline": "f1bca8319113402caffe99bd78c7ed0e963f963f",
+    "godotPackBaseline": "4fc59d467716bb78bdc6f95950bfebcd1cc01f58",
+    "nativeBoundaryChangedPaths": [],
+    "godotBoundaryChangedPaths": [],
+    "method": "untruncated Git tree blob comparison"
+  },
+  "separateArtifacts": [
+    "Standalone Connect APK and EAS project registration",
+    "Genesis native staging AAB",
+    "Empire Unity APK"
+  ],
+  "additionalSourceGateTests": [
+    "tests/faith-offline-auth-20261202.test.mjs",
+    "tests/faith-offline-word-continuity-20261202.test.mjs",
+    "tests/kingdom-modern-controls-20261201.test.mjs"
+  ],
+  "release": {
+    "physicalDeviceVerification": "SKIPPED_BY_OWNER_REQUEST",
+    "sourceTests": "NOT_RUN_IN_THIS_SESSION",
+    "gitHubSmokeRun": 46764980596,
+    "gitHubSmokeResult": "FAILED_BEFORE_TEST_STEPS; job logs unavailable",
+    "export": "NOT_EXECUTED",
+    "stagingPublication": "NOT_EXECUTED",
+    "productionMutation": false,
+    "backendMutation": false,
+    "requiredBeforePublish": [
+      "existing source and release gates",
+      "authenticated EAS preview environment and compatible staging baseline",
+      "export integrity and channel isolation",
+      "server readback"
+    ],
+    "heldBackend": "Do not enable held feature flags or deploy shared database candidates without their existing permission and release gates."
+  }
+}

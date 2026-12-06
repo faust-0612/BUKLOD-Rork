@@ -1,0 +1,64 @@
+name: Genesis Academy isolated engine QA (no publish)
+on:
+  push:
+    branches:
+      - qa/genesis-academy-isolated-engine-20261203
+    paths:
+      - '.eas/workflows/genesis-academy-isolated-engine-qa.yml'
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'ACADEMY_ISOLATED_ENGINE_QA_DEC03') }}
+concurrency:
+  group: genesis-academy-isolated-engine-qa
+  cancel_in_progress: false
+jobs:
+  qa:
+    name: Actual Academy source tests and synthetic PostgreSQL fixture
+    runs_on: linux-medium
+    image: sdk-57
+    environment: preview
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.ref_name == 'qa/genesis-academy-isolated-engine-20261203' }}
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: eas/checkout
+      - name: Exact checkout and focused Academy tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node --experimental-strip-types --test tests/academy-auth-navigation-security-20261126.test.mjs tests/buklod-academy-automated-oversight.test.mjs tests/buklod-academy-genesis-isolation.test.mjs tests/buklod-academy-iso21001-evidence-gate.test.mjs tests/buklod-academy-iso21001-quality-pack.test.mjs tests/buklod-academy-owner-quality-overview.test.mjs tests/buklod-academy-rework-pdf-recovery.test.mjs tests/buklod-academy-staging-contract.test.mjs tests/buklod-university-completion-motion.test.mjs
+      - name: Execute Academy migrations and assertions in an isolated local PostgreSQL engine
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          timeout 4m npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.3.15
+          test "$(node -p "require('$work/node_modules/@electric-sql/pglite/package.json').version")" = 0.3.15
+          BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite" timeout 5m node --input-type=module <<'NODE'
+          import {readFile} from 'node:fs/promises';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          const {PGlite}=await import(pathToFileURL(resolve(process.env.BUKLOD_PGLITE_PACKAGE_DIR,'dist','index.js')).href);
+          const db=new PGlite();
+          const files=[
+            'tests/fixtures/faith-accomplishment-postgres17-20261125.sql',
+            'tests/fixtures/children_teaching_postgres17_20261126.sql',
+            'tests/fixtures/academy_postgres17_20261126.sql',
+            'supabase/migrations/20261124020000_buklod_university_internal_academic_r1.sql',
+            'supabase/migrations/20261124021000_buklod_academy_saliksik_research_bridge.sql',
+            'supabase/migrations/20261124022000_buklod_academy_private_signature_policy.sql',
+            'supabase/migrations/20261124023000_buklod_academy_verified_uc_events_r1.sql',
+            'supabase/migrations/20261124024000_buklod_academy_completion_on_uc_r1.sql',
+            'supabase/migrations/20261124025000_buklod_academy_uc_realtime_r1.sql',
+            'supabase/migrations/20261124030000_buklod_academy_source_validator_registry.sql',
+            'supabase/migrations/20261124033000_buklod_academy_automatic_research_faculty_v2.sql',
+            'supabase/migrations/20261124034000_buklod_academy_quality_overview_v1.sql',
+            'supabase/tests/academy_verified_uc_isolated_20261126.sql',
+          ];
+          try {
+            const v=(await db.query('show server_version')).rows[0].server_version;
+            if(!/^17\./.test(v))throw Error('Expected PostgreSQL 17; got '+v);
+            console.log('ISOLATED_POSTGRES_VERSION',v);
+            for(const p of files){console.log('EXECUTING',p);await db.exec(await readFile(p,'utf8'));}
+            console.log('ACADEMY_ISOLATED_ENGINE_FIXTURE_PASS');
+          } finally {await db.close();}
+          NODE
+          echo 'Synthetic fixture QA only. No live DB access, APK, OTA or credential activation.'

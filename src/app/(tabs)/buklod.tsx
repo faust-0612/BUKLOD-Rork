@@ -1,3 +1,8 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
+import { GenesisFirstLightScene } from '@/features/season2/genesis/GenesisFirstLightScene';
+import { wallAudioMixEnabled } from '@/lib/buklodWallAudioReleaseFlags';
+import { WallPostStyleEditor } from '@/components/BuklodWallPostDesignPicker';
+import { useWallPostStyles, authorizeWallPostStyle, DEFAULT_WALL_POST_STYLE, persistWallPostStyle, isDefaultWallPostStyle, type WallPostStyle } from '@/lib/buklodWallPostStylePersistence';
 import { buklodVisual } from '@/lib/buklodVisual';
 import { BuklodExpandableWallCaption } from '@/components/BuklodExpandableWallCaption';
 import BuklodCommunityWallPostCard from '@/components/BuklodCommunityWallPostCard';
@@ -105,6 +110,8 @@ import BuklodWallQuickLinks from '@/components/BuklodWallQuickLinks';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import {noteBuklodVideoScroll, subscribeBuklodVideoScroll} from '@/lib/buklodVideoScrollSignal';
 import BuklodCommunitySponsoredAd from '@/components/BuklodCommunitySponsoredAd';
+import BuklodSeason2ProverbsDailyVerse from '@/components/BuklodSeason2ProverbsDailyVerse';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import BuklodVideoCompanionAd from '@/components/BuklodVideoCompanionAd';
 import {
   buildCommunityFeedWithInlineAds,
@@ -122,6 +129,7 @@ import BuklodLivingGreetingsBanner from '@/components/BuklodLivingGreetingsBanne
 import BuklodLifeWallCard from '@/components/BuklodLifeWallCard';
 import KabihasnangLigawWallCard from '@/components/KabihasnangLigawWallCard';
 import BuklodCommunityWallProfileBubbles from '@/components/BuklodCommunityWallProfileBubbles';
+import GenesisSuggestedProfiles from '@/components/GenesisSuggestedProfiles';
 import {
   type BuklodCommunityComposerIntent,
 } from '@/components/BuklodCommunityWallEngagementLayer';
@@ -166,6 +174,7 @@ import { shouldReportCommunityFeedFailure } from '@/lib/communityFeedTelemetry';
 import { SCALE_LIMITS } from '@/lib/performanceScale';
 import {
   hydratePersonNamesOnRows,
+  needsPersonNameHydration,
   resolvePersonDisplayName,
 } from '@/lib/buklodPersonDisplay';
 import BuklodCommunityCommentThread from '@/components/BuklodCommunityCommentThread';
@@ -175,6 +184,8 @@ import {
   encodeBuklodCommentMediaBody,
   buklodCommentHasSendableContent,
 } from '@/lib/buklodCommentMediaBody';
+import { uploadBuklodCommentVideo } from '@/lib/buklodCommentVideo';
+import { stopBuklodCommentVideos } from '@/lib/buklodCommentVideoPlaybackSignal';
 import {
   type BuklodCommunityReactionKey,
   type CommunityReactionDetailsTarget,
@@ -531,6 +542,7 @@ function LegacyPublicBuklodScreen(){
   shared,
   paletteId,
  }=useBuklodPresentation();
+ const genesisWallLight = isGenesisPreviewBuild() && paletteId === 'cloudWhite';
  const wallComposerTone = getBuklodCardTone('peach', isBuklodDarkPaletteId(paletteId));
  const wallGalleryTone = getBuklodCardTone('sky', isBuklodDarkPaletteId(paletteId));
  const { showFeedback }=useBuklodFeedback();
@@ -1136,7 +1148,7 @@ function LegacyPublicBuklodScreen(){
    setWallAudioError('');
    try{
      await setIsAudioActiveAsync(true);
-     await setAudioModeAsync({playsInSilentMode:true,shouldRouteThroughEarpiece:false});
+     await setAudioModeAsync({playsInSilentMode:true,shouldRouteThroughEarpiece:false,...(wallAudioMixEnabled()?{interruptionMode:'mixWithOthers' as const}:{})});
      const player=ensureWallAudioPlayer();
      if(wallLoadedTrackIdRef.current!==track.id||!player.isLoaded){
        pauseWallAudio();
@@ -1174,7 +1186,10 @@ function LegacyPublicBuklodScreen(){
      wallClipLoopingRef.current=false;
      player.loop=false;
      requestBuklodAudioFocus('wall-post');
-     player.volume=1;
+     player.volume=wallAudioMixEnabled()
+       ?Math.max(0,Math.min(1,ownerKey==='composer'
+         ?composerMusicVolume:(postCreatives[ownerKey]?.music_volume??1)))
+       :1;
      player.play();
      setWallAudioPlaying(true);
      wallAudioOwnerRef.current=ownerKey;
@@ -1302,6 +1317,8 @@ function LegacyPublicBuklodScreen(){
  const [composerMusicTrack,setComposerMusicTrack]=useState<BuklodPostMusicTrack|null>(null);
  const [composerClipStartSeconds,setComposerClipStartSeconds]=useState(0);
  const [composerClipDurationSeconds,setComposerClipDurationSeconds]=useState(30);
+ const [composerMusicVolume,setComposerMusicVolume]=useState(0.7);
+ const [composerVideoVolume,setComposerVideoVolume]=useState(1);
  const [composerMotionPreset,setComposerMotionPreset]=useState<BuklodPostMotionPreset>('none');
  const [composerMotionDrawerOpen,setComposerMotionDrawerOpen]=useState(false);
 
@@ -1371,6 +1388,8 @@ function LegacyPublicBuklodScreen(){
  const commentAccountIdRef=useRef(String(user?.id??''));
  commentAccountIdRef.current=String(user?.id??'');
  const commentLoadSeqRef=useRef(0);
+ const commentWarmCacheRef=useRef(new Map<string,{savedAt:number;rows:any[]}>());
+ const commentReactionChangeSeqRef=useRef(0);
  const commentSendInFlightRef=useRef(false);
  const draftOwnerRef=useRef<string|null>(null);
  // Persist ONLY small plain text through SecureStore (not attachments, mentions,
@@ -1397,6 +1416,8 @@ function LegacyPublicBuklodScreen(){
   draftOwnerRef.current=null;
   ++commentLoadSeqRef.current;
   commentDraftsRef.current.clear();
+  commentWarmCacheRef.current.clear();
+  ++commentReactionChangeSeqRef.current;
   setCommentOpen(false);
   setCommentPost(null);
   setComments([]);
@@ -1633,6 +1654,9 @@ function LegacyPublicBuklodScreen(){
  },[videoViewerPosts,videoViewerAdsEnabled]);
  const videoViewerActiveRow=videoViewerFeedRows[videoViewerIndex];
  const videoViewerActiveIsAd=isReelsFeedInlineAdRow(videoViewerActiveRow);
+ const fullscreenAudioPostIdRef=useRef('');
+ fullscreenAudioPostIdRef.current=wallAudioMixEnabled()&&videoViewerOpen&&!videoViewerActiveIsAd?
+   String(videoViewerActiveRow?.id??''):'';
  // Native player tap area and metadata footer must both page the same list.
  const swipeVideoViewer=useCallback((direction:FullscreenVideoSwipeDirection)=>{
   if(!videoViewerOpen || videoViewerActiveIsAd)return;
@@ -1787,8 +1811,9 @@ function LegacyPublicBuklodScreen(){
 // Prevent revoked posts from returning via stale cached or in-flight feed rows.
 const privacyRevokedPostIdsRef=useRef(new Set<string>());
 useEffect(()=>{ privacyRevokedPostIdsRef.current.clear(); },[user?.id]);
- const postReactBusyRef=useRef(false);
- const commentReactBusyRef=useRef(false);
+ const postReactBusyRef=useRef(new Set<string>());
+ const commentReactBusyRef=useRef(new Set<string>());
+ const photoReactBusyRef=useRef(new Set<string>());
 /* PATCH_173H_R4_PUBLIC_LOCATION_STATE */
 const [
   publicLocationScopeId,
@@ -2553,9 +2578,8 @@ const load=useCallback(async(options?:{
       cluster_name:
         clusterMap[p.user_id] ??
         null,
-      author_rank_name:
-        rankMap.get(p.user_id) ??
-        'Circle Starter V',
+      // A missed RPC must not masquerade as a genuine Starter rank.
+      author_rank_name: rankMap.get(p.user_id) ?? null,
       comment_preview:
         p.comment_preview ?? null,
     }));
@@ -3059,6 +3083,7 @@ const load=useCallback(async(options?:{
 
  postingSubmissionRef.current=true;
  const snapshot={
+   wallStyle:wallStyles.enabled?authorizeWallPostStyle(draftWallStyle,wallStyles.rankName,!!(photos.length||wallVideo186O||communityGif),wallStyles.redeemedBonusKeys):DEFAULT_WALL_POST_STYLE,
    body:
     body.trim(),
    photos:
@@ -3067,6 +3092,8 @@ const load=useCallback(async(options?:{
    musicTrack:composerMusicTrack,
    clipStartSeconds:composerClipStartSeconds,
    clipDurationSeconds:composerClipDurationSeconds,
+   musicVolume:composerMusicVolume,
+   videoVolume:composerVideoVolume,
    motionPreset:wallVideo186O?'none' as BuklodPostMotionPreset:composerMotionPreset,
    wallVideo:
     wallVideo186O as {
@@ -3096,7 +3123,10 @@ const load=useCallback(async(options?:{
  setComposerMusicTrack(null);
  setComposerClipStartSeconds(0);
  setComposerClipDurationSeconds(30);
+ setComposerMusicVolume(0.7);
+ setComposerVideoVolume(1);
  setComposerMotionPreset('none');
+ setDraftWallStyle(DEFAULT_WALL_POST_STYLE);
  setComposerMotionDrawerOpen(false);
  setComposerMusicPickerOpen(false);
  if(wallAudioOwnerRef.current==='composer' || wallAudioPendingOwnerRef.current==='composer'){
@@ -3369,6 +3399,10 @@ const load=useCallback(async(options?:{
     );
    }
 
+   if(createdPostId && !isDefaultWallPostStyle(snapshot.wallStyle)){
+    try{await persistWallPostStyle(createdPostId,snapshot.userId,snapshot.wallStyle);wallStyles.remember(createdPostId,snapshot.wallStyle);}
+    catch{optionalCreativeFailed=true;}
+   }
    if(createdPostId){
     try{
      await saveBuklodPostCreative({
@@ -3376,6 +3410,8 @@ const load=useCallback(async(options?:{
        musicTrackId:snapshot.musicTrack?.id??null,
        clipStartSeconds:snapshot.musicTrack?snapshot.clipStartSeconds:null,
        clipDurationSeconds:snapshot.musicTrack?snapshot.clipDurationSeconds:null,
+       musicVolume:snapshot.musicTrack?snapshot.musicVolume:null,
+       videoVolume:snapshot.musicTrack?snapshot.videoVolume:null,
        motionPreset:snapshot.motionPreset,
      });
      setPostCreatives(previous=>({
@@ -3386,6 +3422,8 @@ const load=useCallback(async(options?:{
          motion_preset:snapshot.motionPreset,
          music_clip_start_seconds:snapshot.musicTrack?snapshot.clipStartSeconds:null,
          music_clip_duration_seconds:snapshot.musicTrack?snapshot.clipDurationSeconds:null,
+         music_volume:snapshot.musicTrack?snapshot.musicVolume:null,
+         video_volume:snapshot.musicTrack?snapshot.videoVolume:null,
          music:snapshot.musicTrack,
        },
      }));
@@ -3412,7 +3450,7 @@ const load=useCallback(async(options?:{
 
    // A feed refresh error must not roll back a successfully published post.
    void load().catch(()=>undefined);
-   setPostFeedback(optionalCreativeFailed ? 'Posted, but optional music/motion was not saved.' : 'Posted to Community');
+   setPostFeedback(optionalCreativeFailed ? 'Posted, but an optional design, music or motion was not saved.' : 'Posted to Community');
   }
   catch(e:any){
    await discardIncompleteCommunityPost({
@@ -3430,7 +3468,10 @@ const load=useCallback(async(options?:{
    setComposerMusicTrack(current=>current??snapshot.musicTrack);
    setComposerClipStartSeconds(snapshot.clipStartSeconds);
    setComposerClipDurationSeconds(snapshot.clipDurationSeconds);
+   setComposerMusicVolume(snapshot.musicVolume);
+   setComposerVideoVolume(snapshot.videoVolume);
    setComposerMotionPreset(snapshot.motionPreset);
+   setDraftWallStyle(current=>isDefaultWallPostStyle(current)?snapshot.wallStyle:current);
    setCommunityComposerOpen(true);
    setPostFeedback('Post failed — your draft was restored');
 
@@ -3482,7 +3523,7 @@ const load=useCallback(async(options?:{
      !targetId||
      viewerId===targetId
     ){
-     return;
+     return false;
     }
 
     const previousFollowing=
@@ -3522,7 +3563,7 @@ const load=useCallback(async(options?:{
     const {error}=
      await request;
 
-    if(error){
+    if(error && !(nextFollowing && error.code==='23505')){
      setPosts(current=>
       current.map((post:any)=>
        String(post.user_id)===targetId
@@ -3541,7 +3582,7 @@ const load=useCallback(async(options?:{
       "BUKLOD couldn't update this follow right now.",
       'community_follow_failed',
      );
-     return;
+     return false;
     }
 
     if(
@@ -3555,6 +3596,7 @@ const load=useCallback(async(options?:{
       )
      );
     }
+    return true;
    },
    [
     communityFeedMode,
@@ -3568,11 +3610,11 @@ const load=useCallback(async(options?:{
   postId:string,
   reaction:Reaction
 )=>{
-  if(postReactBusyRef.current){
-    return;
-  }
-
-  postReactBusyRef.current=true;
+  const accountId=String(user?.id??'');
+  const lockKey=JSON.stringify([accountId,postId]);
+  if(!accountId || postReactBusyRef.current.has(lockKey))return;
+  postReactBusyRef.current.add(lockKey);
+  try{
 
   /* PATCH_154N_OPTIMISTIC_COMMUNITY_REACTION */
 
@@ -3688,13 +3730,13 @@ const load=useCallback(async(options?:{
       }
     );
 
-  if(error){
+  if(error && commentAccountIdRef.current===accountId){
     /* DB rejected: restore count */
     setPosts(
       currentPosts=>
         currentPosts.map(
           p=>
-            p.id===postId
+            p.id===postId && (p.my_reaction??null)===nextReaction
               ? changeReaction(
                   p,
                   nextReaction,
@@ -3704,7 +3746,7 @@ const load=useCallback(async(options?:{
         )
     );
     setFocusedPost((currentPost:any)=>
-      currentPost?.id===postId
+      currentPost?.id===postId && (currentPost.my_reaction??null)===nextReaction
         ? changeReaction(currentPost,nextReaction,previous)
         : currentPost
     );
@@ -3717,7 +3759,9 @@ const load=useCallback(async(options?:{
     );
   }
 
-  postReactBusyRef.current=false;
+  }finally{
+   postReactBusyRef.current.delete(lockKey);
+  }
 };
 
 
@@ -3740,45 +3784,98 @@ const load=useCallback(async(options?:{
      activeCommentPostIdRef.current===targetId &&
      commentAccountIdRef.current===requestAccountId
     );
-    if(!options?.silent)setCommentLoading(true);
+    const cacheKey=requestAccountId+':'+targetId;
+    const cached=options?.silent?undefined:commentWarmCacheRef.current.get(cacheKey);
+    const hasWarmCopy=!!cached && Date.now()-cached.savedAt<15000;
+    if(hasWarmCopy && cached)setComments(cached.rows);
+    if(!options?.silent)setCommentLoading(!hasWarmCopy);
     setCommentLoadError(null);
     try{
-     const [commentsResult,reactionsResult]=await Promise.all([
-      communityReadRpc('get_buklod_post_comments_v4',{p_post_id:targetId}),
-      communityReadRpc('get_buklod_comment_reactions_v1',{p_post_id:targetId}),
-     ]);
+     // Text is authoritative and paints FIRST. Optional metadata is not a gate.
+     const commentsResult=await communityReadRpc(
+      'get_buklod_post_comments_v4',{p_post_id:targetId},10000
+     );
      if(!isCurrent())return;
      if(commentsResult.error)throw commentsResult.error;
      const rows=(commentsResult.data??[]) as any[];
-     // Independent enrichments run together, with bounded fallbacks.
-     const [hydratedRows,clusterMap]=await Promise.all([
-      withBuklodTimeout(
-       hydratePersonNamesOnRows(rows,'user_id','commenter_name'),
-       5000,'Community comment names'
-      ).catch(()=>rows),
+     const baseRows=rows.map((row:any)=>({
+      ...row,
+      cluster_name:null,
+      is_owner:row.user_id===user?.id,
+      reaction_counts:{},
+      my_reaction:null,
+     }));
+     setComments(baseRows);
+     // In-memory only, account-scoped, short expiry and bounded capacity.
+     commentWarmCacheRef.current.set(cacheKey,{savedAt:Date.now(),rows:baseRows});
+     if(commentWarmCacheRef.current.size>6){
+      const oldest=commentWarmCacheRef.current.keys().next().value;
+      if(oldest)commentWarmCacheRef.current.delete(oldest);
+     }
+     if(!options?.silent)setCommentLoading(false);
+     if(!rows.length)return;
+
+     // Start the reaction read AFTER first paint. Its failure is nonfatal.
+     const reactionChangeAtStart=commentReactionChangeSeqRef.current;
+     void communityReadRpc(
+      'get_buklod_comment_reactions_v1',{p_post_id:targetId},7000
+     ).then(result=>{
+      if(!isCurrent() || result.error ||
+         reactionChangeAtStart!==commentReactionChangeSeqRef.current)return;
+      const reactionMap=new Map<string,any>();
+      for(const row of (result.data??[])){
+       reactionMap.set(String(row.comment_id),row);
+      }
+      setComments(current=>current.map((row:any)=>{
+       const reaction=reactionMap.get(String(row.id));
+       return reaction?{
+        ...row,
+        reaction_counts:reaction.reaction_counts??{},
+        my_reaction:reaction.my_reaction??null,
+       }:row;
+      }));
+     }).catch(()=>undefined);
+
+     // The comments RPC already carries names; only hydrate missing names.
+     // Background metadata must preserve body edits and optimistic reactions.
+     const missingNames=rows.some((row:any)=>
+      needsPersonNameHydration(row.commenter_name)
+     );
+     void Promise.all([
+      missingNames
+       ? withBuklodTimeout(
+          hydratePersonNamesOnRows(rows,'user_id','commenter_name'),
+          5000,'Community comment names'
+         ).catch(()=>rows)
+       : Promise.resolve(rows),
       withBuklodTimeout(
        getClusterLabels(rows.map((row:any)=>row.user_id)),
        5000,'Community comment clusters'
       ).catch(()=>({} as Record<string,string>)),
-     ]);
-     if(!isCurrent())return;
-     const reactionMap=new Map<string,any>();
-     for(const row of (reactionsResult.data??[])){
-      reactionMap.set(String(row.comment_id),row);
-     }
-     setComments(hydratedRows.map((row:any)=>{
-      const reaction=reactionMap.get(String(row.id));
-      return {
+     ]).then(([hydratedRows,clusterMap])=>{
+      if(!isCurrent())return;
+      const names=new Map<string,string>();
+      for(const row of hydratedRows){
+       names.set(String(row.id),String(row.commenter_name??''));
+      }
+      setComments(current=>current.map((row:any)=>({
        ...row,
-       cluster_name:clusterMap[row.user_id]??null,
-       is_owner:row.user_id===user?.id,
-       reaction_counts:reaction?.reaction_counts??{},
-       my_reaction:reaction?.my_reaction??null,
-      };
-     }));
+       commenter_name:names.get(String(row.id))||row.commenter_name,
+       cluster_name:clusterMap[row.user_id]??row.cluster_name??null,
+      })));
+     }).catch(()=>undefined);
     }catch(error:any){
      if(!isCurrent())return;
      const category=buildBuklodUserFeedback(error).category;
+     // Do not keep previously permitted content visible after explicit denial.
+     const accessRevoked=category==='AUTH_ERROR'||
+      /post is not visible|permission denied|not authorized|forbidden/i.test(
+       String(error?.message??'')
+      );
+     if(accessRevoked){
+      commentWarmCacheRef.current.delete(cacheKey);
+      setComments([]);
+     }
      setCommentLoadError(
       wallNetworkStatus==='offline'
        ? 'No internet connection. Check your signal and tap Retry.'
@@ -3946,7 +4043,16 @@ const load=useCallback(async(options?:{
      await uploadCommunityGifFile({path,uri:initialMedia.ref});
      mediaForBody={kind:'gif',ref:path};
     }
-    const body=encodeBuklodCommentMediaBody(mediaForBody,finalBody);
+    if(initialMedia?.kind==='video'){
+      if(!user?.id)throw new Error('Please sign in to post a short video.');
+      if(isLocalMediaUri(initialMedia.ref)){
+       mediaForBody=await uploadBuklodCommentVideo(
+        initialMedia,
+        user.id+'/comment-video-'+Date.now()+'-'+Math.random().toString(36).slice(2),
+       );
+      }
+     }
+     const body=encodeBuklodCommentMediaBody(mediaForBody,finalBody);
     const {error}=await communityRpc('add_buklod_post_comment_v4',{
      p_post_id:postId,
      p_body:body,
@@ -3981,6 +4087,7 @@ const load=useCallback(async(options?:{
        .catch(error=>console.warn('Community new comment preview:',error?.message??error));
     }
     commentDraftsRef.current.delete(authorId+':'+postId);
+    commentWarmCacheRef.current.delete(authorId+':'+postId);
     if(authorId)void clearWallCommentTextDraft(authorId,postId).catch(()=>undefined);
     if(
      activeCommentPostIdRef.current===postId &&
@@ -4024,14 +4131,14 @@ const load=useCallback(async(options?:{
    target:any,
    reaction:Reaction
   )=>{
-   if(!target?.id || commentReactBusyRef.current){
-    return;
-   }
-
-   commentReactBusyRef.current=true;
-
-   const targetId=
-    String(target.id);
+   if(!target?.id)return;
+   const targetId=String(target.id);
+   const accountId=String(user?.id??'');
+   const targetPostId=activeCommentPostIdRef.current;
+   const lockKey=JSON.stringify([accountId,targetId]);
+   if(!accountId || !targetPostId || commentReactBusyRef.current.has(lockKey))return;
+   commentReactBusyRef.current.add(lockKey);
+   try{
 
    const previous=
     (
@@ -4045,6 +4152,7 @@ const load=useCallback(async(options?:{
      ? null
      : reaction;
 
+   ++commentReactionChangeSeqRef.current;
    setComments(
     current=>
      current.map(
@@ -4103,7 +4211,7 @@ const load=useCallback(async(options?:{
      }
     );
 
-   if(error){
+   if(error && commentAccountIdRef.current===accountId && activeCommentPostIdRef.current===targetPostId){
     reportCommunityFailure(
      error,
      'Reaction not saved',
@@ -4111,14 +4219,19 @@ const load=useCallback(async(options?:{
      'comment_reaction_failed',
     );
 
-    if(commentPost?.id){
-     await loadComments(
-      commentPost.id
-     );
-    }
+    // Roll back only the affected comment; never overwrite another pending reaction.
+    setComments(current=>current.map(item=>{
+     if(String(item.id)!==targetId || (item.my_reaction??null)!==nextReaction)return item;
+     const counts={...(item.reaction_counts??{})};
+     if(nextReaction)counts[nextReaction]=Math.max(0,Number(counts[nextReaction]??0)-1);
+     if(previous)counts[previous]=Number(counts[previous]??0)+1;
+     return {...item,my_reaction:previous,reaction_counts:counts};
+    }));
    }
 
-   commentReactBusyRef.current=false;
+   }finally{
+    commentReactBusyRef.current.delete(lockKey);
+   }
   };
 
  const updateCommentBody=
@@ -4139,6 +4252,7 @@ const load=useCallback(async(options?:{
    }
 
    if(commentPost?.id){
+    commentWarmCacheRef.current.delete(String(user?.id??'')+':'+String(commentPost.id));
     await loadComments(commentPost.id);
    }
   };
@@ -4157,6 +4271,7 @@ const load=useCallback(async(options?:{
    }
 
    if(commentPost?.id){
+    commentWarmCacheRef.current.delete(String(user?.id??'')+':'+String(commentPost.id));
     await Promise.all([
      loadComments(commentPost.id),
      load()
@@ -4211,144 +4326,45 @@ const load=useCallback(async(options?:{
    }
 
 
-   const previous=
-    (
-     photo?.my_reaction??
-     null
-    ) as Reaction|null;
-
-
-   const {
-    data,
-    error
-   }=
-    await communityRpc('set_buklod_photo_reaction_v1',
-     {
-      p_post_id:
-       postId,
-
-      p_media_position:
-       mediaPosition,
-
-      p_reaction:
-       reaction
-     }
-    );
-
-
-   if(error){
-    reportCommunityFailure(
-     error,
-     'Photo reaction not saved',
-     "BUKLOD couldn't save your photo reaction right now.",
-     'photo_reaction_failed',
-    );
-    return;
-   }
-
-
-   const nextReaction=
-    (
-     data??
-     null
-    ) as Reaction|null;
-
-
-   const updatePhoto=
-    (item:any)=>{
-
-     if(
-      String(
-       item?.post_id??
-       ''
-      )!==postId
-      ||
-      Number(
-       item?.media_position??
-       0
-      )!==mediaPosition
-     ){
-      return item;
-     }
-
-
-     const counts={
-      ...(
-       item?.reaction_counts??
-       {}
-      )
+   const accountId=String(user?.id??'');
+   const lockKey=JSON.stringify([accountId,postId,mediaPosition]);
+   if(!accountId || photoReactBusyRef.current.has(lockKey))return;
+   photoReactBusyRef.current.add(lockKey);
+   try{
+    const previous=(photo?.my_reaction??null) as Reaction|null;
+    const nextReaction=previous===reaction?null:reaction;
+    const applyPhotoReaction=(desired:Reaction|null,expected:Reaction|null)=>{
+     if(commentAccountIdRef.current!==accountId)return;
+     const updatePhoto=(item:any)=>{
+      if(String(item?.post_id??'')!==postId || Number(item?.media_position??0)!==mediaPosition)return item;
+      const from=(item.my_reaction??null) as Reaction|null;
+      if(from!==expected || from===desired)return item;
+      const counts={...(item.reaction_counts??{})};
+      if(from)counts[from]=Math.max(0,Number(counts[from]??0)-1);
+      if(desired)counts[desired]=Number(counts[desired]??0)+1;
+      return {...item,reaction_counts:counts,my_reaction:desired};
      };
-
-
-     if(previous){
-      counts[previous]=
-       Math.max(
-        0,
-        Number(
-         counts[previous]??
-         0
-        )-1
-       );
-     }
-
-
-     if(nextReaction){
-      counts[nextReaction]=
-       Number(
-        counts[nextReaction]??
-        0
-       )+1;
-     }
-
-
-     return {
-      ...item,
-
-      reaction_counts:
-       counts,
-
-      my_reaction:
-       nextReaction
-     };
+     setViewerItems(current=>current.map(updatePhoto));
+     setPosts(current=>current.map(post=>{
+      if(String(post.id)!==postId || !Array.isArray(post.media_items))return post;
+      const media_items=post.media_items.map(updatePhoto);
+      return media_items.every((item:any,index:number)=>item===post.media_items[index])?post:{...post,media_items};
+     }));
     };
-
-
-   setViewerItems(
-    current=>
-     current.map(
-      updatePhoto
-     )
-   );
-
-
-   setPosts(
-    current=>
-     current.map(
-      post=>{
-
-       if(
-        String(post.id)!==
-        postId
-       ){
-        return post;
-       }
-
-       return {
-        ...post,
-
-        media_items:
-         Array.isArray(
-          post.media_items
-         )
-          ? post.media_items
-             .map(
-              updatePhoto
-             )
-          : []
-       };
-      }
-     )
-   );
+    applyPhotoReaction(nextReaction,previous);
+    const {data,error}=await communityRpc('set_buklod_photo_reaction_v1',{
+     p_post_id:postId,p_media_position:mediaPosition,p_reaction:reaction
+    });
+    if(commentAccountIdRef.current!==accountId)return;
+    if(error){
+     applyPhotoReaction(previous,nextReaction);
+     reportCommunityFailure(error,'Photo reaction not saved',"BUKLOD couldn't save your photo reaction right now.",'photo_reaction_failed');
+     return;
+    }
+    applyPhotoReaction((data??null) as Reaction|null,nextReaction);
+   }finally{
+    photoReactBusyRef.current.delete(lockKey);
+   }
   };
 
 
@@ -4509,7 +4525,7 @@ const load=useCallback(async(options?:{
         showSummary={false}
         counts={counts}
         mine={photo.my_reaction}
-        onSelect={key=>{void reactToCommunityPhoto(photo,key as Reaction);}}
+        onSelect={key=>reactToCommunityPhoto(photo,key as Reaction)}
        />
        {total>0&&(
         <Pressable
@@ -4956,6 +4972,7 @@ const load=useCallback(async(options?:{
               }
               uri={wallUri}
               playbackKey={postId}
+               audioVolume={postCreatives[postId]?.video_volume??1}
                posterUri={wallVideo.media?.preview_url ?? null}
                onPosterGenerated={thumbnail => {
                  if (!user?.id || String(wallVideo.post?.user_id ?? '') !== String(user.id)) return;
@@ -4986,6 +5003,7 @@ const load=useCallback(async(options?:{
                 visibleVideoPostId===postId &&
                 videoPriority.wallVideoEligible
               }
+              retainPaused={visibleVideoPostId===null && retainedVideoPostId===postId && videoPriority.wallVideoEligible}
               preload={
                 preloadVideoPostId===postId &&
                 videoPriority.wallVideoEligible
@@ -5017,6 +5035,7 @@ const load=useCallback(async(options?:{
             <View style={{marginHorizontal:-8,marginTop:8}}>
              <BuklodCommunityPhotoCollage
               showLayoutPicker
+              stableFeedFrame
               items={communityPhotoCollageItems(
                item?.media_items,
                null
@@ -5060,6 +5079,7 @@ const load=useCallback(async(options?:{
     <View style={{marginHorizontal:-8}}>
      <BuklodCommunityPhotoCollage
       showLayoutPicker
+      stableFeedFrame
       items={media}
       contentFit="cover"
       preserveSinglePhotoAspectRatio
@@ -5412,6 +5432,7 @@ const communityFeedRows =
   extraData: communityAdExtraData,
 
   visibleVideoPostId,
+  retainedVideoPostId,
   preloadVideoPostId,
   preloadAdId,
   registerVideoFrame,
@@ -5445,8 +5466,8 @@ const communityFeedRows =
      setVisibleCreativePostIds(nextIds);
    }
    const owner=wallAudioOwnerRef.current||wallAudioPendingOwnerRef.current;
-   if(owner&&owner!=='composer'&&
-     !event.viewableItems.some(row=>String(row.item?.id??'')===owner)){
+   if(owner&&owner!=='composer'&&owner!==fullscreenAudioPostIdRef.current&&
+      !event.viewableItems.some(row=>String(row.item?.id??'')===owner)){
      wallAudioRequestEpochRef.current++;
      wallAudioPendingOwnerRef.current='';
      wallAudioForVisibility.current();
@@ -5476,6 +5497,9 @@ const communityFeedRows =
 
  const maritesVisibilityRefreshRef = useRef<(() => void) | null>(null);
  const [communityComposerOpen, setCommunityComposerOpen] = useState(false);
+ const [draftWallStyle,setDraftWallStyle]=useState<WallPostStyle>(DEFAULT_WALL_POST_STYLE);
+ const wallStyles=useWallPostStyles(user?.id,posts,communityComposerOpen);
+ useEffect(()=>{setDraftWallStyle(DEFAULT_WALL_POST_STYLE);},[user?.id]);
  // Re-arm autoplay after a previously played card leaves the viewport,
  // without retrying failures continually while the same card stays visible.
  useEffect(()=>{
@@ -5489,11 +5513,14 @@ const communityFeedRows =
  // player; no hidden-card downloads or repeated auto-retries on failures.
  useEffect(()=>{
    if(!wallScreenFocused||Platform.OS==='web'||!user?.id||
-     communityComposerOpen||maritesViewerOpen||visibleVideoPostId||peekDzasPlaying())return;
+     communityComposerOpen||maritesViewerOpen||
+     (wallAudioMixEnabled()?videoViewerOpen:!!visibleVideoPostId)||
+     peekDzasPlaying())return;
    if(wallAudioOwnerRef.current&&
       visibleCreativeIdsRef.current.includes(wallAudioOwnerRef.current))return;
    const candidate=visibleCreativePostIds.map(id=>({id,creative:postCreatives[id]}))
-     .find(row=>row.creative?.music&&!wallAutoMusicSuppressedRef.current.has(row.id));
+     .find(row=>(!visibleVideoPostId||row.id===visibleVideoPostId)&&
+        row.creative?.music&&!wallAutoMusicSuppressedRef.current.has(row.id));
    if(!candidate?.creative?.music)return;
    const track=candidate.creative.music;
    const key=candidate.id+':'+track.id;
@@ -5514,11 +5541,43 @@ const communityFeedRows =
        candidate.creative!.music_clip_duration_seconds??undefined);
    },200);
    return ()=>clearTimeout(timer);
- },[wallScreenFocused,user?.id,communityComposerOpen,maritesViewerOpen,visibleVideoPostId,
+ },[wallScreenFocused,user?.id,communityComposerOpen,maritesViewerOpen,videoViewerOpen,visibleVideoPostId,
     visibleCreativePostIds,postCreatives,wallAudioSettledTick]);
+ // Fullscreen soundtrack always follows the active video and stops on ad slides.
+ useEffect(()=>{
+   if(!wallAudioMixEnabled()||!videoViewerOpen||!wallScreenFocused||wallAudioOwnerRef.current==='composer')return;
+   const postId=fullscreenAudioPostIdRef.current;
+   const creative=postId?postCreatives[postId]:null;
+   const canPlay=!!creative?.music&&!peekDzasPlaying()&&!maritesViewerOpen;
+   const owner=wallAudioOwnerRef.current;
+   const pendingOwner=wallAudioPendingOwnerRef.current;
+   if(pendingOwner && pendingOwner!=='composer' &&
+      (!canPlay || pendingOwner!==postId)){
+     wallAudioRequestEpochRef.current++;
+     wallAudioPendingOwnerRef.current='';
+     pauseWallAudio();
+   }
+   if(!canPlay){
+     if(owner&&owner!=='composer'){
+       wallAudioRequestEpochRef.current++;wallAudioPendingOwnerRef.current='';
+       pauseWallAudio();wallAudioOwnerRef.current='';setWallAudioOwner('');
+     }
+     return;
+   }
+   if(owner===postId&&wallAudioPlaying)return;
+   if(wallAudioBusyRef.current)return;
+   if(owner&&owner!=='composer'){
+     wallAudioRequestEpochRef.current++;wallAudioPendingOwnerRef.current='';
+     pauseWallAudio();wallAudioOwnerRef.current='';setWallAudioOwner('');
+   }
+   void toggleWallMusic(creative!.music!,postId,
+     creative!.music_clip_start_seconds??0,
+     creative!.music_clip_duration_seconds??undefined);
+ },[videoViewerOpen,videoViewerIndex,videoViewerActiveIsAd,postCreatives,wallScreenFocused,
+    wallAudioSettledTick,maritesViewerOpen]);
  const communityCreativeExtraData=useMemo(
-   ()=>[communityAdExtraData,visibleCreativePostIds],
-   [communityAdExtraData,visibleCreativePostIds]
+   ()=>[communityAdExtraData,visibleCreativePostIds,wallStyles.styles,wallScreenFocused,communityComposerOpen,commentOpen,maritesViewerOpen,videoViewerOpen],
+   [communityAdExtraData,visibleCreativePostIds,wallStyles.styles,wallScreenFocused,communityComposerOpen,commentOpen,maritesViewerOpen,videoViewerOpen]
  );
  const largeComposerText = !photos.length && !wallVideo186O && !communityGif &&
    Array.from(body.trim()).length > 0 && Array.from(body.trim()).length <= 80;
@@ -5531,6 +5590,8 @@ const communityFeedRows =
  }, [communityComposerOpen]);
  if(!featureEnabled('community_feed'))return <FeatureUnavailable title="Community"/>;
  return <>
+ <View style={{flex:1}}>
+ {genesisWallLight ? <View pointerEvents="none" style={{position:'absolute',top:0,right:0,bottom:0,left:0,overflow:'hidden'}}><GenesisFirstLightScene /></View> : null}
  <FlashList
     maintainVisibleContentPosition={{ disabled: true }}
     ref={communityFeedRefBackR2}
@@ -5549,7 +5610,7 @@ const communityFeedRows =
   onEndReached={() => {
     void loadMoreCommunity186L();
   }}
-      style={shared.screen} contentContainerStyle={s.content} data={
+      style={genesisWallLight ? {...shared.screen,backgroundColor:'transparent'} : shared.screen} contentContainerStyle={s.content} data={
       communityFeedRows
     } keyExtractor={(i: any)=>i.id} extraData={communityCreativeExtraData} viewabilityConfigCallbackPairs={communityViewabilityPairs} /* PATCH_186L_R3_PULL_REFRESH_PAGE_ZERO */
     refreshing={busy}
@@ -5580,6 +5641,17 @@ const communityFeedRows =
       : 'Opening the selected post in Wall…'}
    </Text>
   )}
+{/* Today's Best: top Wall story rail, before search and profile notes. */}
+   <BuklodMaritesBoard
+    playbackBlocked={videoPriority.maritesBlocked}
+    onViewerVisibilityChange={setMaritesViewerOpen}
+    visibilityRefreshRef={maritesVisibilityRefreshRef}
+    onOpenComments={(postId, story) => void openComments({ id: postId, author_name: story.author_name, user_id: story.user_id, body: story.body, avatar_url: story.avatar_url })}
+    locationScopeId={
+     publicLocationScopeId
+    }
+   />
+
 {/* PATCH_161A_COMMUNITY_COMPACT */}
     {Platform.OS !== 'web' ? (
       <BuklodCommunityWallProfileBubbles />
@@ -5594,6 +5666,8 @@ const communityFeedRows =
     placementId="public_wall_entry"
    />
 
+   {isGenesisPreviewBuild() ? <BuklodSeason2ProverbsDailyVerse /> : null}
+
    {/* BUKLOD_LIVING_COMMUNITY_GREETING_R1: compact celebration banner, ads remain first. */}
    <BuklodLivingGreetingsBanner />
 
@@ -5607,17 +5681,9 @@ const communityFeedRows =
 
    {/* Home-only BUKLOD Today; story remains a Community Wall post card. */}
    <KabihasnangLigawWallCard />
+   {isGenesisPreviewBuild() && user?.id ? <GenesisSuggestedProfiles key={user.id} viewerId={user.id} onFollow={toggleAuthorFollow}/> : null}
 
 
-   <BuklodMaritesBoard
-    playbackBlocked={videoPriority.maritesBlocked}
-    onViewerVisibilityChange={setMaritesViewerOpen}
-    visibilityRefreshRef={maritesVisibilityRefreshRef}
-    onOpenComments={(postId, story) => void openComments({ id: postId, author_name: story.author_name, user_id: story.user_id, body: story.body, avatar_url: story.avatar_url })}
-    locationScopeId={
-     publicLocationScopeId
-    }
-   />
 
       {/* PATCH_173H_R4_PUBLIC_LOCATION_CHIPS_MOUNT */}
       <BuklodPublicLocationChips
@@ -5692,13 +5758,15 @@ const communityFeedRows =
      ? 'Ano ang maitutulong o maibabahagi mo?'
      : 'Share with your Community...'
  }
- style={[s.area, largeComposerText && { fontSize:25, lineHeight:33, fontWeight:'800', minHeight:96 }]}
+ placeholderTextColor={colors.muted}
+ style={[s.area, { color: colors.text }, largeComposerText && { fontSize:25, lineHeight:33, fontWeight:'800', minHeight:96 }]}
  />
  {!!body.trim() && (
   <Text style={[shared.muted,{fontSize:12,marginTop:3}]}>
    {largeComposerText ? 'Large text · this post will appear in big letters' : 'Regular caption'}
   </Text>
  )}
+ {wallStyles.enabled && !photos.length && !wallVideo186O && !communityGif && body.trim() ? <WallPostStyleEditor rankName={wallStyles.rankName} value={draftWallStyle} onChange={setDraftWallStyle} previewText={body} redeemedBonusKeys={wallStyles.redeemedBonusKeys} disabled={busy} />:null}
     <View
       /* PATCH_154L_COMPOSER_SPACING */
       style={[
@@ -5721,11 +5789,30 @@ const communityFeedRows =
         : 'Gallery'}
       </Text>
      </Pressable>
+     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Browse GIF library for Community post"
+      disabled={busy || videoBusy186O}
+      style={({ pressed }) => [s.tool, pressed && { opacity: 0.8 }]}
+      onPress={() => setCommunityGifPickerOpen(true)}
+     >
+      <MaterialCommunityIcons name="file-gif-box" size={18} color={colors.greenDark}/>
+      <Text style={s.toolText}>GIFs</Text>
+     </Pressable>
 </View>
     <BuklodPostMusicPicker visible={composerMusicPickerOpen}
       selectedTrack={composerMusicTrack}
       clipStartSeconds={composerClipStartSeconds}
       clipDurationSeconds={composerClipDurationSeconds}
+      musicVolume={composerMusicVolume}
+      videoVolume={composerVideoVolume}
+      videoPreviewUri={wallVideo186O?.uri??null}
+      onVolumeChange={wallAudioMixEnabled()?(music,video)=>{
+        setComposerMusicVolume(music);setComposerVideoVolume(video);
+        if(wallAudioOwnerRef.current==='composer'&&wallAudioPlayerRef.current){
+          try{wallAudioPlayerRef.current.volume=music;}catch{/* released */}
+        }
+      }:undefined}
       onClipChange={(start,duration)=>{
          setComposerClipStartSeconds(start);setComposerClipDurationSeconds(30);
        }}
@@ -6036,6 +6123,7 @@ const communityFeedRows =
   </View></BuklodFocusFadeUp>}
   ListEmptyComponent={
    <Card>
+    <GenesisEditorialArtwork variant="wall" />
     <Text style={shared.muted}>
      {communityFeedMode==='following'
        ? 'No posts from people you follow yet.'
@@ -6077,6 +6165,7 @@ const communityFeedRows =
      <BuklodTappableAvatar
        userId={item.user_id}
        name={resolvePersonDisplayName(item.author_name,item.user_id)}
+       rankName={item.author_rank_name}
        size={42}
      />
      <View style={{flex:1,minWidth:0}}>
@@ -6092,7 +6181,7 @@ const communityFeedRows =
            </BuklodTappablePersonName>
            <ProfileAvatarNoteChip userId={item.user_id} />
            <Text style={s.meta} numberOfLines={1}>
-             {item.author_rank_name||'Circle Starter V'}
+             {item.author_rank_name || 'Rank updating'}
              {item.cluster_name ? ` | ${item.cluster_name}` : ''}
              {' | '}
              {String(item.audience||'group').toUpperCase()}
@@ -6119,6 +6208,7 @@ const communityFeedRows =
       iconColor={colors.muted}
       style={{minWidth:32,minHeight:30,alignItems:'center',justifyContent:'center'}}
       allowPhotoEdit={!communityPostIsVideo(item)}
+      maxChars={12000}
       maxPhotos={COMMUNITY_MAX_PHOTOS}
       photos={communityPostEditPhotos(item)}
       onEdit={async (nextBody, nextPhotos) => {
@@ -6126,7 +6216,7 @@ const communityFeedRows =
         postId: item.id,
         userId: String(user?.id ?? ''),
         body: nextBody,
-        photos: nextPhotos ?? [],
+        photos: nextPhotos,
        });
        setPosts(current =>
         current.map(post =>
@@ -6236,6 +6326,11 @@ const communityFeedRows =
     active={wallScreenFocused&&visibleCreativePostIds.includes(String(item.id))}>
    <BuklodExpandableWallCaption
     key={String(item.id)}
+    designId={wallStyles.styles[String(item.id)]?.designId}
+    fontId={wallStyles.styles[String(item.id)]?.fontId}
+    bonusKey={wallStyles.styles[String(item.id)]?.bonusKey}
+    alignment={wallStyles.styles[String(item.id)]?.alignment}
+    animationActive={wallScreenFocused && !communityComposerOpen && !commentOpen && !maritesViewerOpen && !videoViewerOpen && visibleCreativePostIds.find(id=>wallStyles.styles[id]?.animated)===String(item.id)}
     text={String(repairMojibakeText(item.body) ?? '').replace(
      /^Shared from [^\r\n]+(?:\r?\n\s*|$)+/i,
      ''
@@ -6322,9 +6417,7 @@ const communityFeedRows =
        key
       )
      }
-     onReact={key=>{
-      void react(item.id, key as Reaction);
-     }}
+     onReact={key=>react(item.id, key as Reaction)}
      onOpenComments={() =>
       openComments(item)
      }
@@ -6341,6 +6434,7 @@ const communityFeedRows =
   </BuklodCommunityWallPostCard>
       </BuklodFocusVisibleRow>
     );}}/>
+ </View>
 {/* BUKLOD_COMMUNITY_VIDEO_FULLSCREEN_SWIPE_R4 */}
  <Modal
   visible={videoViewerOpen}
@@ -6550,7 +6644,8 @@ const communityFeedRows =
           fullscreenUri
          }
          playbackKey={postId}
-         posterUri={descriptor.media?.preview_url ?? null}
+          audioVolume={postCreatives[postId]?.video_volume??1}
+          posterUri={descriptor.media?.preview_url ?? null}
          onPosterGenerated={thumbnail => {
           if (!user?.id || String(descriptor.post?.user_id ?? '') !== String(user.id)) return;
           void persistCommunityVideoPoster({
@@ -6566,6 +6661,7 @@ const communityFeedRows =
          onFullscreenSwipe={swipeVideoViewer}
          handoffEnabled
          active={index===videoViewerIndex && !videoViewerScrollPaused}
+         retainPaused={index===videoViewerIndex && videoViewerScrollPaused}
          preload={index===videoViewerNextVideoIndex}
          autoPlay={index===videoViewerIndex && !videoViewerScrollPaused}
          controlsBottomInset={
@@ -6733,10 +6829,7 @@ const communityFeedRows =
         }
         onReact={key=>{
          if(activePost.my_reaction!==key)showVideoViewerFlyingReaction(String(activePost.id),key);
-         void react(
-          activePost.id,
-          key as Reaction
-         );
+         return react(activePost.id,key as Reaction);
         }}
         onOpenComments={()=>
          openComments(
@@ -7011,7 +7104,7 @@ const communityFeedRows =
           commentPost.user_id,
          )}
          {' · '}
-         {commentLoading&&!comments.length?'…':comments.length}
+         {commentLoading&&!comments.length?'…':commentLoadError&&!comments.length?'—':comments.length}
          {' '}
          {comments.length===1
           ? 'comment'
@@ -7036,6 +7129,7 @@ const communityFeedRows =
      <ScrollView
       style={{flex:1}}
       keyboardShouldPersistTaps="handled"
+      onScrollBeginDrag={stopBuklodCommentVideos}
       contentContainerStyle={s.communityCommentList}
      >
       {!!commentLoadError&&(
@@ -7097,10 +7191,7 @@ const communityFeedRows =
         ]);
        }}
        onReact={(c,key)=>
-        void reactToComment(
-         c,
-         key as Reaction
-        )
+        reactToComment(c,key as Reaction)
        }
        onReactionSummaryPress={(c,key)=>
         openCommentReactionDetails(

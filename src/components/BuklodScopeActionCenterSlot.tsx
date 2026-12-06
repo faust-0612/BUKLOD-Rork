@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '@/lib/theme';
 
@@ -26,6 +27,8 @@ export default function BuklodScopeActionCenterSlot({
   items,
   emptyLabel,
 }: Props) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   if (!items.length) {
     if (!emptyLabel) return null;
 
@@ -40,17 +43,18 @@ export default function BuklodScopeActionCenterSlot({
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{title}</Text>
-      {items.map((item) => (
-        <View key={item.id} style={styles.row}>
+      {items.map((item) => {
+        const body = <>
+
           <MaterialCommunityIcons
             name="alert-circle-outline"
             size={18}
             color={
               item.tone === 'critical'
-                ? '#B42318'
+                ? gc('#B42318','critical')
                 : item.tone === 'warning'
-                  ? '#B45309'
-                  : colors.greenDark
+                  ? gc('#B45309','warning')
+                  : gc(colors.greenDark,'accent')
             }
           />
           <View style={styles.copy}>
@@ -59,29 +63,35 @@ export default function BuklodScopeActionCenterSlot({
               <Text style={styles.itemSubtitle}>{item.subtitle}</Text>
             ) : null}
           </View>
-        </View>
-      ))}
+        {item.onPress ? <MaterialCommunityIcons name="chevron-right" size={22} color={gc(colors.greenDark,'accent')} /> : null}
+        </>;
+        return item.onPress ? (
+          <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.title}
+            accessibilityHint={item.subtitle || 'Open related action'} onPress={item.onPress}
+            style={({pressed}) => [styles.row, styles.actionable, pressed && styles.pressed]}>{body}</Pressable>
+        ) : <View key={item.id} style={styles.row}>{body}</View>;
+      })}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#DCE5E0',
-    backgroundColor: '#FFFFFF',
+    borderColor: gc('#DCE5E0', 'border'),
+    backgroundColor: gc('#FFFFFF', 'card'),
     padding: 14,
     gap: 10,
   },
   title: {
-    color: '#173B2F',
+    color: gc('#173B2F', 'ink'),
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.6,
   },
   empty: {
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
     fontSize: 12,
     lineHeight: 18,
   },
@@ -90,17 +100,19 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
   },
+  actionable: { minHeight: 48, paddingVertical: 8, alignItems: 'center' },
+  pressed: { opacity: 0.72 },
   copy: {
     flex: 1,
     gap: 2,
   },
   itemTitle: {
-    color: '#173B2F',
+    color: gc('#173B2F', 'ink'),
     fontSize: 13,
     fontWeight: '700',
   },
   itemSubtitle: {
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
     fontSize: 11,
     lineHeight: 16,
   },

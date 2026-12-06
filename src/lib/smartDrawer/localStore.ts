@@ -1,824 +1,277 @@
+// Compatibility API. Cloud is authoritative; legacy device records are
+// retained only for additive migration. No silent local-only save.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
+import * as FileSystem from 'expo-file-system/legacy';
+import { decode, encode } from 'base64-arraybuffer';
 import { Platform } from 'react-native';
+import { supabase } from '@/lib/supabase';
+import * as legacy from './legacyStore';
+import type { SmartDrawerAsset, SmartDrawerDraft, SmartDrawerItem, SmartDrawerItemStatus, SmartDrawerQuery, SmartDrawerSummary } from './types';
 
-import {
-  isSmartDrawerOverdue,
-} from './classify';
-import type {
-  SmartDrawerDraft,
-  SmartDrawerItem,
-  SmartDrawerItemStatus,
-  SmartDrawerItemType,
-  SmartDrawerQuery,
-  SmartDrawerSummary,
-  SmartDrawerSyncState,
-} from './types';
-
-const WEB_PREFIX = '@buklod/smart-drawer/v1/';
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
-
-let dbPromise: Promise<any> | null = null;
-
-function webKey(userId: string) {
-  return `${WEB_PREFIX}${userId}`;
+const TABLE='buklod_smart_drawer_items', BUCKET='buklod-personal-drawer', MAX_FILE=15*1024*1024;
+type Row={user_id:string;id:string;revision:number;updated_at:string;item:SmartDrawerItem|null};
+const migrationJobs=new Map<string,Promise<void>>();
+const migrationWarnings=new Map<string,string>();
+const lastAttempt=new Map<string,number>();
+const pendingReads=new Map<string,Promise<SmartDrawerItem[]>>();
+const reminderKey=(uid:string,id:string)=>'@buklod/drawer-device-reminders/'+uid+'/'+id;
+const storage=()=>supabase.storage.from(BUCKET);
+function segment(s:string){if(!/^[a-zA-Z0-9_-]{1,128}$/.test(s))throw new Error('Invalid Drawer identifier.');return s;}
+async function assertAccount(uid:string){
+ const {data,error}=await supabase.auth.getSession();
+ if(error||!uid||data.session?.user.id!==uid)throw new Error('Sign in to your Drawer account again.');
 }
-
-function cleanText(value: unknown) {
-  return String(value ?? '').trim();
+function fail(error:unknown):never{
+ const code=(error as {code?:string})?.code;
+ throw new Error(code==='42P01'||code==='PGRST205'?'Online Drawer is not available yet. Existing local files have not been removed.':'Could not connect to your online Drawer. Check your connection and retry.');
 }
-
-function parseJson<T>(value: unknown, fallback: T): T {
-  try {
-    if (typeof value !== 'string') return fallback;
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
+async function readRow(uid:string,id:string):Promise<Row|null>{
+ const {data,error}=await supabase.from(TABLE).select('user_id,id,revision,updated_at,item').eq('user_id',uid).eq('id',id).maybeSingle();
+ if(error)fail(error);return data as Row|null;
 }
-
-function tokenize(item: Pick<
-  SmartDrawerItem,
-  'title' | 'body' | 'extractedText' | 'location' | 'type' | 'listItems'
->) {
-  const text = [
-    item.title,
-    item.body,
-    item.extractedText,
-    item.location,
-    item.type,
-    ...item.listItems.map(entry => entry.text),
-  ]
-    .join(' ')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9À-ÿ]+/gi, ' ');
-
-  return Array.from(
-    new Set(
-      text
-        .split(/\s+/)
-        .map(value => value.trim())
-        .filter(value => value.length >= 2)
-        .slice(0, 350),
-    ),
-  );
+async function readAll(uid:string):Promise<Row[]>{
+ const out:Row[]=[];let after='';
+ for(;;){
+  let q=supabase.from(TABLE).select('user_id,id,revision,updated_at,item').eq('user_id',uid).not('item','is',null).order('id').limit(100);
+  if(after)q=q.gt('id',after);
+  const {data,error}=await q;if(error)fail(error);
+  const rows=(data??[]) as Row[];out.push(...rows);if(rows.length<100)return out;after=rows[rows.length-1].id;
+ }
 }
-
-function rowToItem(row: any): SmartDrawerItem {
-  return {
-    id: String(row.id),
-    userId: String(row.user_id),
-    type: row.type,
-    title: String(row.title ?? ''),
-    body: String(row.body ?? ''),
-    extractedText: String(row.extracted_text ?? ''),
-    location: String(row.location ?? ''),
-    dueAt: row.due_at ?? null,
-    eventAt: row.event_at ?? null,
-    status: row.status,
-    keepOnTop: Number(row.keep_on_top ?? 0) === 1,
-    reminderMuted: Number(row.reminder_muted ?? 0) === 1,
-    reminderIds: parseJson<string[]>(row.reminder_ids_json, []),
-    listItems: parseJson(row.list_items_json, []),
-    assets: parseJson(row.assets_json, []),
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at),
-    deletedAt: row.deleted_at ?? null,
-    revision: Number(row.revision ?? 1),
-    syncState: row.sync_state,
-  };
+function fromRow(row:Row):SmartDrawerItem|null{
+ return row.item?{...row.item,id:row.id,userId:row.user_id,revision:row.revision,updatedAt:row.updated_at,syncState:'SYNCED',reminderIds:[]}:null;
 }
-
-function normalizeItem(
-  userId: string,
-  draft: SmartDrawerDraft,
-  previous?: SmartDrawerItem | null,
-): SmartDrawerItem {
-  const now = new Date().toISOString();
-  return {
-    id: draft.id ?? previous?.id ?? Crypto.randomUUID(),
-    userId,
-    type:
-      (draft.type ?? previous?.type ?? 'QUICK_NOTE') as SmartDrawerItemType,
-    title: cleanText(draft.title ?? previous?.title ?? 'Untitled'),
-    body: String(draft.body ?? previous?.body ?? ''),
-    extractedText: String(
-      draft.extractedText ?? previous?.extractedText ?? '',
-    ),
-    location: cleanText(draft.location ?? previous?.location ?? ''),
-    dueAt: draft.dueAt !== undefined ? draft.dueAt : previous?.dueAt ?? null,
-    eventAt:
-      draft.eventAt !== undefined ? draft.eventAt : previous?.eventAt ?? null,
-    status:
-      (draft.status ?? previous?.status ?? 'ACTIVE') as SmartDrawerItemStatus,
-    keepOnTop: Boolean(draft.keepOnTop ?? previous?.keepOnTop ?? false),
-    reminderMuted: Boolean(
-      draft.reminderMuted ?? previous?.reminderMuted ?? false,
-    ),
-    reminderIds:
-      draft.reminderIds ?? previous?.reminderIds ?? [],
-    listItems: draft.listItems ?? previous?.listItems ?? [],
-    assets: draft.assets ?? previous?.assets ?? [],
-    createdAt: previous?.createdAt ?? now,
-    updatedAt: now,
-    deletedAt:
-      draft.deletedAt !== undefined
-        ? draft.deletedAt
-        : previous?.deletedAt ?? null,
-    revision: (previous?.revision ?? 0) + 1,
-    syncState:
-      (draft.syncState ?? previous?.syncState ?? 'LOCAL_ONLY') as SmartDrawerSyncState,
-  };
+async function bytesFor(a:SmartDrawerAsset):Promise<ArrayBuffer>{
+ if(Platform.OS!=='web'&&a.uri.startsWith('file://')){
+  const info=await FileSystem.getInfoAsync(a.uri);
+  if(!info.exists||('size' in info&&info.size>MAX_FILE))throw new Error('Missing or oversized original attachment.');
+  return decode(await FileSystem.readAsStringAsync(a.uri,{encoding:FileSystem.EncodingType.Base64}));
+ }
+ if(!/^(blob:|data:|file:|content:)/i.test(a.uri))throw new Error('Original attachment is unavailable on this device.');
+ const response=await fetch(a.uri);if(!response.ok)throw new Error('Original attachment is unavailable.');
+ return response.arrayBuffer();
 }
-
-async function nativeDb() {
-  if (Platform.OS === 'web') return null;
-  if (!dbPromise) {
-    dbPromise = (async () => {
-      const SQLite = await import('expo-sqlite');
-      const db = await SQLite.openDatabaseAsync('buklod-smart-drawer.db');
-      await db.execAsync(`
-        PRAGMA journal_mode = WAL;
-        PRAGMA foreign_keys = ON;
-
-        CREATE TABLE IF NOT EXISTS drawer_items (
-          id TEXT PRIMARY KEY NOT NULL,
-          user_id TEXT NOT NULL,
-          type TEXT NOT NULL,
-          title TEXT NOT NULL DEFAULT '',
-          body TEXT NOT NULL DEFAULT '',
-          extracted_text TEXT NOT NULL DEFAULT '',
-          location TEXT NOT NULL DEFAULT '',
-          due_at TEXT,
-          event_at TEXT,
-          status TEXT NOT NULL DEFAULT 'ACTIVE',
-          keep_on_top INTEGER NOT NULL DEFAULT 0,
-          reminder_muted INTEGER NOT NULL DEFAULT 0,
-          reminder_ids_json TEXT NOT NULL DEFAULT '[]',
-          list_items_json TEXT NOT NULL DEFAULT '[]',
-          assets_json TEXT NOT NULL DEFAULT '[]',
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL,
-          deleted_at TEXT,
-          revision INTEGER NOT NULL DEFAULT 1,
-          sync_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY'
-        );
-
-        CREATE INDEX IF NOT EXISTS drawer_items_user_status_updated_idx
-          ON drawer_items(user_id, status, updated_at DESC);
-        CREATE INDEX IF NOT EXISTS drawer_items_user_due_idx
-          ON drawer_items(user_id, due_at);
-        CREATE INDEX IF NOT EXISTS drawer_items_user_type_idx
-          ON drawer_items(user_id, type, updated_at DESC);
-
-        CREATE TABLE IF NOT EXISTS drawer_search_tokens (
-          user_id TEXT NOT NULL,
-          item_id TEXT NOT NULL,
-          token TEXT NOT NULL,
-          PRIMARY KEY(user_id, item_id, token),
-          FOREIGN KEY(item_id) REFERENCES drawer_items(id) ON DELETE CASCADE
-        );
-
-        CREATE INDEX IF NOT EXISTS drawer_search_token_idx
-          ON drawer_search_tokens(user_id, token);
-      `);
-      return db;
-    })();
-  }
-  return dbPromise;
+async function upload(uid:string,id:string,a:SmartDrawerAsset):Promise<SmartDrawerAsset>{
+ await assertAccount(uid);
+ const path=segment(uid)+'/'+segment(id)+'/'+segment(a.id);
+ if(a.cloudPath){if(a.cloudPath!==path)throw new Error('Invalid cloud attachment reference.');return {...a,uri:'',cloudPath:path,recoveryPending:false};}
+ if(a.recoveryPending&&!a.uri)return {...a,uri:'',cloudPath:null};
+ const bytes=await bytesFor(a);if(!bytes.byteLength||bytes.byteLength>MAX_FILE)throw new Error('Drawer attachment must be between 1 byte and 15 MB.');
+ const {error}=await storage().upload(path,bytes,{contentType:a.mimeType||'application/octet-stream',upsert:false});
+ if(error){
+  const status=String((error as any).statusCode??(error as any).status??'');
+  if(status!=='409'&&!/already exists|duplicate/i.test(error.message))fail(error);
+  const check=await storage().createSignedUrl(path,60);if(check.error||!check.data?.signedUrl)fail(error);
+ }
+ return {...a,uri:'',cloudPath:path,recoveryPending:false};
 }
-
-async function readWeb(userId: string): Promise<SmartDrawerItem[]> {
-  const raw = await AsyncStorage.getItem(webKey(userId));
-  const rows = parseJson<SmartDrawerItem[]>(raw, []);
-  return rows.filter(row => row.userId === userId);
+async function payload(uid:string,item:SmartDrawerItem):Promise<SmartDrawerItem>{
+ const assets:SmartDrawerAsset[]=[];for(const a of item.assets)assets.push(await upload(uid,item.id,a));
+ return {...item,userId:uid,assets,reminderIds:[],syncState:'SYNCED'};
 }
-
-async function writeWeb(
-  userId: string,
-  rows: SmartDrawerItem[],
-) {
-  await AsyncStorage.setItem(webKey(userId), JSON.stringify(rows));
+async function hydrate(item:SmartDrawerItem):Promise<SmartDrawerItem>{
+ let reminderIds:string[]=[];
+ try{const raw=await AsyncStorage.getItem(reminderKey(item.userId,item.id));const parsed=JSON.parse(raw??'[]');if(Array.isArray(parsed))reminderIds=parsed.filter(x=>typeof x==='string');}catch{}
+ const assets:SmartDrawerAsset[]=[];
+ for(const a of item.assets){
+  if(a.recoveryPending&&!a.cloudPath){assets.push({...a,uri:''});continue;}
+  if(!a.cloudPath||a.cloudPath!==item.userId+'/'+item.id+'/'+a.id){assets.push({...a,uri:''});continue;}
+  const {data,error}=await storage().createSignedUrl(a.cloudPath,900);
+  assets.push({...a,uri:error?'':data?.signedUrl??''});
+ }
+ return {...item,assets,reminderIds};
 }
-
-export async function initializeSmartDrawerStore() {
-  if (Platform.OS === 'web') return;
-  await nativeDb();
-}
-
-export async function getSmartDrawerItem(
-  userId: string,
-  itemId: string,
-): Promise<SmartDrawerItem | null> {
-  if (!userId || !itemId) return null;
-
-  if (Platform.OS === 'web') {
-    return (
-      (await readWeb(userId)).find(
-        row => row.id === itemId && row.userId === userId,
-      ) ?? null
-    );
-  }
-
-  const db = await nativeDb();
-  const row = await db.getFirstAsync(
-    'SELECT * FROM drawer_items WHERE id = ? AND user_id = ? LIMIT 1',
-    itemId,
-    userId,
-  );
-  return row ? rowToItem(row) : null;
-}
-
-export async function saveSmartDrawerItem(
-  userId: string,
-  draft: SmartDrawerDraft,
-): Promise<SmartDrawerItem> {
-  if (!userId) {
-    throw new Error('Sign in again before saving to Smart Drawer.');
-  }
-
-  const previous = draft.id
-    ? await getSmartDrawerItem(userId, draft.id)
-    : null;
-  const item = normalizeItem(userId, draft, previous);
-
-  if (Platform.OS === 'web') {
-    const rows = await readWeb(userId);
-    const index = rows.findIndex(row => row.id === item.id);
-    if (index >= 0) rows[index] = item;
-    else rows.unshift(item);
-    await writeWeb(userId, rows.slice(0, 10_000));
-    return item;
-  }
-
-  const db = await nativeDb();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      `INSERT INTO drawer_items(
-        id,user_id,type,title,body,extracted_text,location,due_at,event_at,
-        status,keep_on_top,reminder_muted,reminder_ids_json,list_items_json,
-        assets_json,created_at,updated_at,deleted_at,revision,sync_state
-      ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET
-        type=excluded.type,
-        title=excluded.title,
-        body=excluded.body,
-        extracted_text=excluded.extracted_text,
-        location=excluded.location,
-        due_at=excluded.due_at,
-        event_at=excluded.event_at,
-        status=excluded.status,
-        keep_on_top=excluded.keep_on_top,
-        reminder_muted=excluded.reminder_muted,
-        reminder_ids_json=excluded.reminder_ids_json,
-        list_items_json=excluded.list_items_json,
-        assets_json=excluded.assets_json,
-        updated_at=excluded.updated_at,
-        deleted_at=excluded.deleted_at,
-        revision=excluded.revision,
-        sync_state=excluded.sync_state
-      WHERE drawer_items.user_id=excluded.user_id`,
-      item.id,
-      item.userId,
-      item.type,
-      item.title,
-      item.body,
-      item.extractedText,
-      item.location,
-      item.dueAt,
-      item.eventAt,
-      item.status,
-      item.keepOnTop ? 1 : 0,
-      item.reminderMuted ? 1 : 0,
-      JSON.stringify(item.reminderIds),
-      JSON.stringify(item.listItems),
-      JSON.stringify(item.assets),
-      item.createdAt,
-      item.updatedAt,
-      item.deletedAt,
-      item.revision,
-      item.syncState,
-    );
-
-    await db.runAsync(
-      'DELETE FROM drawer_search_tokens WHERE user_id = ? AND item_id = ?',
-      userId,
-      item.id,
-    );
-
-    for (const token of tokenize(item)) {
-      await db.runAsync(
-        `INSERT OR IGNORE INTO drawer_search_tokens(user_id,item_id,token)
-         VALUES(?,?,?)`,
-        userId,
-        item.id,
-        token,
-      );
+async function migrate(uid:string){
+ await assertAccount(uid);
+ const existing=migrationJobs.get(uid);if(existing)return existing;
+ if(Date.now()-(lastAttempt.get(uid)??0)<60000)return;
+ lastAttempt.set(uid,Date.now());
+ const job=(async()=>{
+  let failed=0;
+  try{
+   await legacy.initializeSmartDrawerStore();
+   for(const view of ['for-you','archive','recently-removed']){
+    for(let offset=0;;offset+=100){
+     const page=await legacy.querySmartDrawerItems(uid,{view,limit:100,offset});
+     for(const item of page){
+      try{
+       await assertAccount(uid);
+       const existing=await readRow(uid,item.id);
+       if(existing){
+        // Tombstones and intentionally removed attachments are never resurrected.
+        if(!existing.item)continue;
+        const assets=[...existing.item.assets];let changed=false;
+        for(let j=0;j<assets.length;j++){
+         const pending=assets[j];if(!pending.recoveryPending||pending.cloudPath)continue;
+         const original=item.assets.find(a=>a.id===pending.id);
+         if(!original){failed++;continue;}
+         try{assets[j]=await upload(uid,item.id,original);changed=true;}catch{failed++;}
+        }
+        if(changed){
+         const revision=existing.revision+1,updated_at=new Date().toISOString();
+         const next={...existing.item,assets,revision,updatedAt:updated_at,reminderIds:[]};
+         const {data,error}=await supabase.from(TABLE).update({item:next,revision,updated_at}).eq('user_id',uid).eq('id',item.id).eq('revision',existing.revision).select('id').maybeSingle();
+         if(error||!data)failed++;
+        }
+        continue;
+       }
+       // Even if a browser has lost its old blob, preserve the note metadata.
+       // Never upload a stale local URI or pretend the missing file was saved.
+       const assets:SmartDrawerAsset[]=[];
+       for(const asset of item.assets){
+        try{assets.push(await upload(uid,item.id,asset));}
+        catch{failed++;assets.push({...asset,uri:'',cloudPath:null,recoveryPending:true});}
+       }
+       const data={...item,assets,reminderIds:[],syncState:'SYNCED'};
+       await assertAccount(uid);
+       const {error}=await supabase.from(TABLE).insert({user_id:uid,id:item.id,revision:1,item:data});
+       if(error&&error.code!=='23505')throw error;
+       if(item.reminderIds.length)await AsyncStorage.setItem(reminderKey(uid,item.id),JSON.stringify(item.reminderIds));
+      }catch{failed++;}
+     }
+     if(page.length<100)break;
     }
-  });
-
-  return item;
+   }
+  }catch{failed++;}
+  if(failed)migrationWarnings.set(uid,'Some older notes or attachments still need recovery. Keep your original browser/device data; open Drawer there again or restore an encrypted backup.');
+  else migrationWarnings.delete(uid);
+ })();
+ migrationJobs.set(uid,job);await job;
+ if(migrationWarnings.has(uid))migrationJobs.delete(uid);
 }
-
-function itemMatchesSearch(item: SmartDrawerItem, query: string) {
-  const terms = query
-    .toLowerCase()
-    .split(/\s+/)
-    .map(term => term.trim())
-    .filter(Boolean);
-  if (!terms.length) return true;
-
-  const haystack = [
-    item.title,
-    item.body,
-    item.extractedText,
-    item.location,
-    item.type,
-    ...item.listItems.map(entry => entry.text),
-  ]
-    .join(' ')
-    .toLowerCase();
-
-  return terms.every(term => haystack.includes(term));
+export const getSmartDrawerMigrationWarning=(uid:string)=>migrationWarnings.get(uid)??'';
+export async function initializeSmartDrawerStore(){/* Checked per authenticated account. */}
+export async function getSmartDrawerItem(uid:string,id:string):Promise<SmartDrawerItem|null>{
+ if(!uid||!id)return null;await migrate(uid);const row=await readRow(uid,id);const item=row&&fromRow(row);return item?hydrate(item):null;
 }
-
-function itemMatchesView(item: SmartDrawerItem, view: string) {
-  const now = Date.now();
-  const due = item.dueAt ? Date.parse(item.dueAt) : NaN;
-  const active = item.status === 'ACTIVE';
-
-  switch (view.toLowerCase()) {
-    case 'due-soon':
-      return (
-        active &&
-        Number.isFinite(due) &&
-        due >= now &&
-        due <= now + 7 * 24 * 60 * 60 * 1000
-      );
-    case 'overdue':
-      return isSmartDrawerOverdue(item.dueAt, item.status, now);
-    case 'lists':
-      return active && ['SHOPPING_LIST', 'CHECKLIST'].includes(item.type);
-    case 'writing':
-      return active && ['WRITING', 'POEM'].includes(item.type);
-    case 'programs':
-      return active && item.type === 'PROGRAM';
-    case 'ideas':
-      return active && item.type === 'IDEA';
-    case 'documents':
-      return (
-        active &&
-        ['DOCUMENT', 'RECEIPT', 'NOTICE', 'REFERENCE'].includes(item.type)
-      );
-    case 'appointments':
-      return active && item.type === 'APPOINTMENT';
-    case 'events':
-      return active && ['EVENT', 'PROGRAM'].includes(item.type);
-    case 'tasks':
-      return active && ['TASK', 'DUE_TASK'].includes(item.type);
-    case 'reference':
-      return active && item.type === 'REFERENCE';
-    case 'archive':
-      return (
-        item.status === 'ARCHIVED' ||
-        item.status === 'DONE'
-      );
-    case 'recently-removed':
-      return item.status === 'RECENTLY_REMOVED';
-    default:
-      return active;
-  }
+export async function saveSmartDrawerItem(uid:string,draft:SmartDrawerDraft):Promise<SmartDrawerItem>{
+ await migrate(uid);const id=segment(draft.id??Crypto.randomUUID());const row=await readRow(uid,id);
+ if(row&&!row.item)throw new Error('This item was permanently removed.');
+ if(row&&draft.revision!==undefined&&draft.revision!==row.revision)throw new Error('This note changed on another device. Reopen it before saving.');
+ const previous=row&&fromRow(row),now=new Date().toISOString(),revision=(row?.revision??0)+1;
+ const item:SmartDrawerItem={id,userId:uid,type:'QUICK_NOTE',title:'Untitled',body:'',extractedText:'',location:'',dueAt:null,eventAt:null,status:'ACTIVE',keepOnTop:false,reminderMuted:false,reminderIds:[],listItems:[],assets:[],createdAt:now,deletedAt:null,...previous,...draft,updatedAt:now,revision,syncState:'SYNCED'};
+ item.id=id;item.userId=uid;item.createdAt=previous?.createdAt??draft.createdAt??now;
+ const data=await payload(uid,item);
+ await assertAccount(uid);
+ const values={user_id:uid,id,revision,updated_at:now,item:data};
+ const result=row?await supabase.from(TABLE).update(values).eq('user_id',uid).eq('id',id).eq('revision',row.revision).select('user_id,id,revision,updated_at,item').maybeSingle():await supabase.from(TABLE).insert(values).select('user_id,id,revision,updated_at,item').single();
+ if(result.error)fail(result.error);if(!result.data)throw new Error('This note changed on another device. Reopen before saving.');
+ pendingReads.delete(uid);
+ if(draft.reminderIds!==undefined)await AsyncStorage.setItem(reminderKey(uid,id),JSON.stringify(draft.reminderIds)).catch(()=>undefined);
+ const committed=fromRow(result.data as Row)!;
+ return hydrate(committed).catch(()=>({...committed,assets:committed.assets.map(a=>({...a,uri:item.assets.find(x=>x.id===a.id)?.uri??''}))}));
 }
-
-function nativeViewWhere(view: string) {
-  const normalized = view.toLowerCase();
-  const nowIso = new Date().toISOString();
-  const soonIso = new Date(
-    Date.now() + 7 * 24 * 60 * 60 * 1000,
-  ).toISOString();
-
-  switch (normalized) {
-    case 'due-soon':
-      return {
-        sql: "i.status='ACTIVE' AND i.due_at IS NOT NULL AND i.due_at>=? AND i.due_at<=?",
-        params: [nowIso, soonIso],
-      };
-    case 'overdue':
-      return {
-        sql: "i.status='ACTIVE' AND i.due_at IS NOT NULL AND i.due_at<?",
-        params: [nowIso],
-      };
-    case 'lists':
-      return {
-        sql: "i.status='ACTIVE' AND i.type IN ('SHOPPING_LIST','CHECKLIST')",
-        params: [],
-      };
-    case 'writing':
-      return {
-        sql: "i.status='ACTIVE' AND i.type IN ('WRITING','POEM')",
-        params: [],
-      };
-    case 'programs':
-      return {
-        sql: "i.status='ACTIVE' AND i.type='PROGRAM'",
-        params: [],
-      };
-    case 'ideas':
-      return {
-        sql: "i.status='ACTIVE' AND i.type='IDEA'",
-        params: [],
-      };
-    case 'documents':
-      return {
-        sql: "i.status='ACTIVE' AND i.type IN ('DOCUMENT','RECEIPT','NOTICE','REFERENCE')",
-        params: [],
-      };
-    case 'appointments':
-      return {
-        sql: "i.status='ACTIVE' AND i.type='APPOINTMENT'",
-        params: [],
-      };
-    case 'events':
-      return {
-        sql: "i.status='ACTIVE' AND i.type IN ('EVENT','PROGRAM')",
-        params: [],
-      };
-    case 'tasks':
-      return {
-        sql: "i.status='ACTIVE' AND i.type IN ('TASK','DUE_TASK')",
-        params: [],
-      };
-    case 'reference':
-      return {
-        sql: "i.status='ACTIVE' AND i.type='REFERENCE'",
-        params: [],
-      };
-    case 'archive':
-      return {
-        sql: "i.status IN ('ARCHIVED','DONE')",
-        params: [],
-      };
-    case 'recently-removed':
-      return {
-        sql: "i.status='RECENTLY_REMOVED'",
-        params: [],
-      };
-    default:
-      return {
-        sql: "i.status='ACTIVE'",
-        params: [],
-      };
-  }
+async function allItems(uid:string):Promise<SmartDrawerItem[]>{
+ await migrate(uid);const existing=pendingReads.get(uid);if(existing)return existing;
+ const job=readAll(uid).then(rows=>rows.map(fromRow).filter((x):x is SmartDrawerItem=>x!==null));
+ pendingReads.set(uid,job);try{return await job;}finally{if(pendingReads.get(uid)===job)pendingReads.delete(uid);}
 }
-
-function nativeOrderBy(view: string) {
-  if (view.toLowerCase() === 'for-you') {
-    const now = Date.now();
-    return {
-      sql: `ORDER BY
-        i.keep_on_top DESC,
-        CASE
-          WHEN i.due_at IS NOT NULL AND i.due_at < ? THEN 4
-          WHEN i.due_at IS NOT NULL AND i.due_at <= ? THEN 3
-          WHEN i.due_at IS NOT NULL AND i.due_at <= ? THEN 2
-          WHEN i.type IN ('SHOPPING_LIST','CHECKLIST') THEN 1
-          ELSE 0
-        END DESC,
-        i.updated_at DESC`,
-      params: [
-        new Date(now).toISOString(),
-        new Date(now + 24 * 60 * 60 * 1000).toISOString(),
-        new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      ],
-    };
-  }
-
-  return {
-    sql: 'ORDER BY i.keep_on_top DESC, i.updated_at DESC',
-    params: [],
-  };
+/** Backup must include every cloud record, not repeated offset slices of a moving list.
+ * Stop rather than advertise a complete archive when legacy recovery has failed. */
+export async function getSmartDrawerBackupSnapshot(uid:string):Promise<SmartDrawerItem[]>{
+ await assertAccount(uid);
+ await migrate(uid);
+ if(getSmartDrawerMigrationWarning(uid))throw new Error('Older local files are not fully recovered. Keep this device and retry before exporting a complete backup.');
+ const rows=await readAll(uid);
+ await assertAccount(uid);
+ if(rows.some(r=>r.item?.assets.some(a=>a.recoveryPending||!a.cloudPath)))throw new Error('Some cloud attachments still require recovery. A complete backup cannot be created yet.');
+ return rows.map(fromRow).filter((x):x is SmartDrawerItem=>x!==null);
 }
-
-function searchTerms(value: string) {
-  return value
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9À-ÿ]+/gi, ' ')
-    .split(/\s+/)
-    .map(term => term.trim())
-    .filter(term => term.length >= 2)
-    .slice(0, 8);
+export const assertSmartDrawerBackupAccount = assertAccount;
+/** Includes deletion tombstones, so an old archive cannot resurrect removed records. */
+export async function hasSmartDrawerRecord(uid:string,id:string):Promise<boolean>{
+ await migrate(uid);
+ return !!(await readRow(uid,segment(id)));
 }
-
-function relevanceScore(item: SmartDrawerItem) {
-  let score = item.keepOnTop ? 10_000 : 0;
-  const now = Date.now();
-  const due = item.dueAt ? Date.parse(item.dueAt) : NaN;
-
-  if (Number.isFinite(due)) {
-    if (due < now) score += 9_000;
-    else if (due - now <= 24 * 60 * 60 * 1000) score += 8_000;
-    else if (due - now <= 7 * 24 * 60 * 60 * 1000) score += 6_000;
-  }
-
-  if (
-    ['SHOPPING_LIST', 'CHECKLIST'].includes(item.type) &&
-    item.listItems.some(entry => !entry.done)
-  ) {
-    score += 4_000;
-  }
-
-  score += Math.max(
-    0,
-    3_000 - Math.floor((now - Date.parse(item.updatedAt)) / 60_000),
-  );
-  return score;
+/** Repair only the exact missing object named in existing cloud metadata.
+ * Never update the note, guess from a filename, overwrite a live file or resurrect a tombstone. */
+export async function recoverSmartDrawerBackupAsset(uid:string,id:string,assetId:string,kind:SmartDrawerAsset['kind'],name:string|null,mimeType:string|null,contentBase64:string):Promise<boolean>{
+ await assertAccount(uid);
+ await migrate(uid);
+ const row=await readRow(uid,segment(id));
+ if(!row?.item)return false;
+ const a=row.item.assets.find(x=>x.id===assetId);
+ const path=segment(uid)+'/'+segment(id)+'/'+segment(assetId);
+ if(!a||a.cloudPath!==path||a.kind!==kind||(a.originalName??null)!==name||(a.mimeType??null)!==mimeType)return false;
+ if(contentBase64.length>Math.ceil(MAX_FILE/3)*4)throw new Error('Backup attachment exceeds the Drawer limit.');
+ const bytes=decode(contentBase64);
+ if(!bytes.byteLength||bytes.byteLength>MAX_FILE)throw new Error('Invalid backup attachment size.');
+ await assertAccount(uid);
+ // Avoid uploading already-present originals. Insert-only is still the atomic
+ // race guard if a second device restores the same object concurrently.
+ const listing=await storage().list(segment(uid)+'/'+segment(id),{limit:100,search:assetId});
+ if(listing.error)fail(listing.error);
+ if(listing.data?.some(x=>x.name===assetId))return false;
+ await assertAccount(uid);
+ const {error}=await storage().upload(path,bytes,{contentType:a.mimeType||'application/octet-stream',upsert:false});
+ if(error){
+  const status=String((error as any).statusCode??(error as any).status??'');
+  if(status==='409'||/already exists|duplicate/i.test(error.message))return false;
+  fail(error);
+ }
+ await assertAccount(uid);
+ const latest=await readRow(uid,id);
+ // A concurrent note edit or tombstone wins; an unreferenced object is left
+ // for the existing guarded garbage-collection process, not attached to another note.
+ return !!latest?.item?.assets.some(x=>x.id===assetId&&x.cloudPath===path);
 }
-
-export async function querySmartDrawerItems(
-  userId: string,
-  query: SmartDrawerQuery = {},
-): Promise<SmartDrawerItem[]> {
-  if (!userId) return [];
-
-  const search = cleanText(query.search);
-  const view = cleanText(query.view || 'for-you');
-  const limit = Math.max(
-    1,
-    Math.min(MAX_LIMIT, query.limit ?? DEFAULT_LIMIT),
-  );
-  const offset = Math.max(0, query.offset ?? 0);
-
-  if (Platform.OS === 'web') {
-    const rows = await readWeb(userId);
-    const filtered = rows
-      .filter(item => item.userId === userId)
-      .filter(item => itemMatchesView(item, view))
-      .filter(item => !search || itemMatchesSearch(item, search));
-
-    if (view === 'for-you') {
-      filtered.sort((a, b) => relevanceScore(b) - relevanceScore(a));
-    } else {
-      filtered.sort(
-        (a, b) =>
-          Number(b.keepOnTop) - Number(a.keepOnTop) ||
-          Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-      );
-    }
-
-    return filtered.slice(offset, offset + limit);
-  }
-
-  const db = await nativeDb();
-  const where = nativeViewWhere(view);
-  const terms = searchTerms(search);
-  const searchClauses = terms.map(
-    () =>
-      `EXISTS (
-        SELECT 1
-        FROM drawer_search_tokens t
-        WHERE t.user_id=i.user_id
-          AND t.item_id=i.id
-          AND t.token LIKE ?
-      )`,
-  );
-
-  const order = nativeOrderBy(view);
-  const sql = `
-    SELECT i.*
-    FROM drawer_items i
-    WHERE i.user_id=?
-      AND ${where.sql}
-      ${searchClauses.length ? `AND ${searchClauses.join(' AND ')}` : ''}
-    ${order.sql}
-    LIMIT ? OFFSET ?
-  `;
-
-  const raw = await db.getAllAsync(
-    sql,
-    userId,
-    ...where.params,
-    ...terms.map(term => `${term}%`),
-    ...order.params,
-    limit,
-    offset,
-  );
-
-  return raw.map(rowToItem);
+/** Download from the authenticated private bucket; never trust a persisted arbitrary URL. */
+export async function readSmartDrawerBackupAsset(uid:string,id:string,a:SmartDrawerAsset):Promise<string>{
+ await assertAccount(uid);
+ const path=segment(uid)+'/'+segment(id)+'/'+segment(a.id);
+ if(a.cloudPath!==path)throw new Error('Invalid or missing cloud attachment reference.');
+ const {data,error}=await storage().createSignedUrl(path,120);
+ if(error||!data?.signedUrl)fail(error);
+ if(Platform.OS==='web'){
+  const response=await fetch(data.signedUrl,{cache:'no-store'});
+  if(!response.ok)throw new Error('Could not download original Drawer attachment.');
+  const bytes=await response.arrayBuffer();
+  if(!bytes.byteLength||bytes.byteLength>MAX_FILE)throw new Error('Missing or oversized Drawer attachment.');
+  await assertAccount(uid);
+  return encode(bytes);
+ }
+ if(!FileSystem.cacheDirectory)throw new Error('Temporary attachment storage is unavailable.');
+ const temp=FileSystem.cacheDirectory+'drawer-backup-'+Crypto.randomUUID();
+ try{
+  const result=await FileSystem.downloadAsync(data.signedUrl,temp);
+  if(result.status!==200)throw new Error('Could not download original Drawer attachment.');
+  const info=await FileSystem.getInfoAsync(temp);
+  if(!info.exists||!('size' in info)||!info.size||info.size>MAX_FILE)throw new Error('Missing or oversized Drawer attachment.');
+  const encoded=await FileSystem.readAsStringAsync(temp,{encoding:FileSystem.EncodingType.Base64});
+  await assertAccount(uid);
+  return encoded;
+ }finally{await FileSystem.deleteAsync(temp,{idempotent:true}).catch(()=>undefined);}
 }
-
-async function countSmartDrawerView(
-  userId: string,
-  view: string,
-): Promise<number> {
-  if (Platform.OS === 'web') {
-    const rows = await readWeb(userId);
-    return rows.filter(
-      item =>
-        item.userId === userId &&
-        itemMatchesView(item, view),
-    ).length;
-  }
-
-  const db = await nativeDb();
-  const where = nativeViewWhere(view);
-  const row = await db.getFirstAsync(
-    `SELECT COUNT(*) AS count
-     FROM drawer_items i
-     WHERE i.user_id=? AND ${where.sql}`,
-    userId,
-    ...where.params,
-  );
-  return Number(row?.count ?? 0);
+function filtered(items:SmartDrawerItem[],q:SmartDrawerQuery){
+ const view=q.view||'for-you';
+ return items.filter(i=>legacy.itemMatchesView(i,view)).filter(i=>!q.search||legacy.itemMatchesSearch(i,q.search)).sort((a,b)=>view==='for-you'?legacy.relevanceScore(b)-legacy.relevanceScore(a):Number(b.keepOnTop)-Number(a.keepOnTop)||Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
 }
-
-export async function getSmartDrawerSummary(
-  userId: string,
-): Promise<SmartDrawerSummary> {
-  const [
-    forYou,
-    dueSoon,
-    overdue,
-    activeLists,
-    totalActive,
-  ] = await Promise.all([
-    querySmartDrawerItems(userId, {
-      view: 'for-you',
-      limit: 4,
-    }),
-    countSmartDrawerView(userId, 'due-soon'),
-    countSmartDrawerView(userId, 'overdue'),
-    countSmartDrawerView(userId, 'lists'),
-    countSmartDrawerView(userId, 'for-you'),
-  ]);
-
-  return {
-    forYou,
-    dueSoon,
-    overdue,
-    activeLists,
-    totalActive,
-  };
+export async function querySmartDrawerItems(uid:string,q:SmartDrawerQuery={}):Promise<SmartDrawerItem[]>{
+ if(!uid)return [];const offset=Math.max(0,q.offset??0),limit=Math.max(1,Math.min(100,q.limit??50));return filtered(await allItems(uid),q).slice(offset,offset+limit);
 }
-
-export async function setSmartDrawerStatus(
-  userId: string,
-  itemId: string,
-  status: SmartDrawerItemStatus,
-) {
-  const item = await getSmartDrawerItem(userId, itemId);
-  if (!item) throw new Error('Drawer item not found.');
-
-  return saveSmartDrawerItem(userId, {
-    ...item,
-    id: item.id,
-    status,
-    deletedAt:
-      status === 'RECENTLY_REMOVED'
-        ? new Date().toISOString()
-        : status === 'ACTIVE'
-          ? null
-          : item.deletedAt,
-    syncState: item.syncState === 'SYNCED' ? 'LOCAL_ONLY' : item.syncState,
-  });
+export async function getSmartDrawerSummary(uid:string):Promise<SmartDrawerSummary>{
+ if(!uid)return {forYou:[],dueSoon:0,overdue:0,activeLists:0,totalActive:0};
+ const items=await allItems(uid),count=(view:string)=>items.filter(i=>legacy.itemMatchesView(i,view)).length;
+ return {forYou:filtered(items,{view:'for-you'}).slice(0,4),dueSoon:count('due-soon'),overdue:count('overdue'),activeLists:count('lists'),totalActive:count('for-you')};
 }
-
-export async function setSmartDrawerKeepOnTop(
-  userId: string,
-  itemId: string,
-  keepOnTop: boolean,
-) {
-  const item = await getSmartDrawerItem(userId, itemId);
-  if (!item) throw new Error('Drawer item not found.');
-  return saveSmartDrawerItem(userId, {
-    ...item,
-    id: item.id,
-    keepOnTop,
-    syncState: item.syncState === 'SYNCED' ? 'LOCAL_ONLY' : item.syncState,
-  });
+async function change(uid:string,id:string,patch:(i:SmartDrawerItem)=>SmartDrawerDraft){
+ const item=await getSmartDrawerItem(uid,id);if(!item)throw new Error('Drawer item not found.');
+ return saveSmartDrawerItem(uid,{...patch(item),id,revision:item.revision});
 }
-
-export async function setSmartDrawerReminderMuted(
-  userId: string,
-  itemId: string,
-  reminderMuted: boolean,
-) {
-  const item = await getSmartDrawerItem(userId, itemId);
-  if (!item) throw new Error('Drawer item not found.');
-  return saveSmartDrawerItem(userId, {
-    ...item,
-    id: item.id,
-    reminderMuted,
-    syncState: item.syncState === 'SYNCED' ? 'LOCAL_ONLY' : item.syncState,
-  });
-}
-
-export async function setSmartDrawerReminderIds(
-  userId: string,
-  itemId: string,
-  reminderIds: string[],
-) {
-  const item = await getSmartDrawerItem(userId, itemId);
-  if (!item) throw new Error('Drawer item not found.');
-  return saveSmartDrawerItem(userId, {
-    ...item,
-    id: item.id,
-    reminderIds,
-    syncState: item.syncState,
-  });
-}
-
-export async function toggleSmartDrawerListEntry(
-  userId: string,
-  itemId: string,
-  listId: string,
-) {
-  const item = await getSmartDrawerItem(userId, itemId);
-  if (!item) throw new Error('Drawer item not found.');
-
-  return saveSmartDrawerItem(userId, {
-    ...item,
-    id: item.id,
-    listItems: item.listItems.map(entry =>
-      entry.id === listId
-        ? { ...entry, done: !entry.done }
-        : entry,
-    ),
-    syncState: item.syncState === 'SYNCED' ? 'LOCAL_ONLY' : item.syncState,
-  });
-}
-
-export async function listSmartDrawerPendingSync(
-  userId: string,
-  limit = 100,
-) {
-  if (Platform.OS === 'web') {
-    return (await readWeb(userId))
-      .filter(item => item.syncState !== 'SYNCED')
-      .slice(0, limit);
-  }
-
-  const db = await nativeDb();
-  const rows = await db.getAllAsync(
-    `SELECT * FROM drawer_items
-     WHERE user_id=? AND sync_state IN ('PENDING','SYNC_ERROR','LOCAL_ONLY')
-     ORDER BY updated_at ASC
-     LIMIT ?`,
-    userId,
-    limit,
-  );
-  return rows.map(rowToItem);
-}
-
-export async function markSmartDrawerSynced(
-  userId: string,
-  itemId: string,
-  _cloudUpdatedAt?: string | null,
-) {
-  const item = await getSmartDrawerItem(userId, itemId);
-  if (!item) return null;
-  return saveSmartDrawerItem(userId, {
-    ...item,
-    id: item.id,
-    syncState: 'SYNCED',
-  });
-}
-
-export async function permanentlyDeleteSmartDrawerItem(
-  userId: string,
-  itemId: string,
-) {
-  if (!userId || !itemId) return false;
-
-  if (Platform.OS === 'web') {
-    const rows = await readWeb(userId);
-    const next = rows.filter(
-      item => item.userId === userId && item.id !== itemId,
-    );
-    await writeWeb(userId, next);
-    return next.length !== rows.length;
-  }
-
-  const db = await nativeDb();
-  const result = await db.runAsync(
-    'DELETE FROM drawer_items WHERE user_id=? AND id=?',
-    userId,
-    itemId,
-  );
-  return Number(result?.changes ?? 0) > 0;
-}
-
-export async function markSmartDrawerSyncError(
-  userId: string,
-  itemId: string,
-) {
-  const item = await getSmartDrawerItem(userId, itemId);
-  if (!item) return null;
-  return saveSmartDrawerItem(userId, {
-    ...item,
-    id: item.id,
-    syncState: 'SYNC_ERROR',
-  });
+export const setSmartDrawerStatus=(uid:string,id:string,status:SmartDrawerItemStatus)=>change(uid,id,i=>({status,deletedAt:status==='RECENTLY_REMOVED'?new Date().toISOString():status==='ACTIVE'?null:i.deletedAt}));
+export const setSmartDrawerKeepOnTop=(uid:string,id:string,keepOnTop:boolean)=>change(uid,id,()=>({keepOnTop}));
+export const setSmartDrawerReminderMuted=(uid:string,id:string,reminderMuted:boolean)=>change(uid,id,()=>({reminderMuted}));
+export const toggleSmartDrawerListEntry=(uid:string,id:string,listId:string)=>change(uid,id,i=>({listItems:i.listItems.map(e=>e.id===listId?{...e,done:!e.done}:e)}));
+export async function setSmartDrawerReminderIds(uid:string,id:string,reminderIds:string[]){await assertAccount(uid);await AsyncStorage.setItem(reminderKey(uid,id),JSON.stringify(reminderIds));return getSmartDrawerItem(uid,id);}
+export const listSmartDrawerPendingSync=(uid:string,limit=100)=>legacy.listSmartDrawerPendingSync(uid,limit);
+export async function markSmartDrawerSynced(uid:string,id:string,_cloudUpdatedAt?:string|null){return getSmartDrawerItem(uid,id);}
+export async function markSmartDrawerSyncError(uid:string,id:string){return getSmartDrawerItem(uid,id);}
+export async function permanentlyDeleteSmartDrawerItem(uid:string,id:string){
+ await migrate(uid);const row=await readRow(uid,id);if(!row?.item||row.item.status!=='RECENTLY_REMOVED')return false;
+ const {data,error}=await supabase.from(TABLE).update({item:null,revision:row.revision+1,updated_at:new Date().toISOString()}).eq('user_id',uid).eq('id',id).eq('revision',row.revision).select('id').maybeSingle();
+ if(error)fail(error);if(!data)return false;pendingReads.delete(uid);
+ const keys=row.item.assets.map(a=>a.cloudPath).filter((p):p is string=>!!p&&p.startsWith(uid+'/'+id+'/'));
+ if(keys.length)await storage().remove(keys).catch(()=>undefined);
+ return true;
 }

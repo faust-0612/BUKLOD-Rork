@@ -5,6 +5,8 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Linking,
+  Platform,
   Alert,
   Image,
   Modal,
@@ -16,6 +18,8 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   router,
   useFocusEffect,
@@ -26,9 +30,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   detectSmartDrawerDate,
 } from '@/lib/smartDrawer/classify';
-import {
-  deleteSmartDrawerAsset,
-} from '@/lib/smartDrawer/assets';
 import {
   getSmartDrawerItem,
   setSmartDrawerKeepOnTop,
@@ -341,12 +342,6 @@ export default function SmartDrawerItemScreen() {
             setActionsOpen(false);
             void (async () => {
               try {
-                await Promise.all(
-                  item.assets.map(asset =>
-                    deleteSmartDrawerAsset(asset),
-                  ),
-                );
-
                 const result =
                   await commitSmartDrawerItem(
                     user.id,
@@ -405,7 +400,7 @@ export default function SmartDrawerItemScreen() {
     );
   }
 
-  if (!item) {
+  if (!item || item.userId !== user?.id) {
     return (
       <View style={styles.center}>
         <MaterialCommunityIcons
@@ -417,7 +412,7 @@ export default function SmartDrawerItemScreen() {
           This Drawer item is not available.
         </Text>
         <Text style={styles.centerText}>
-          It may belong to another signed-in account or may already have been permanently removed.
+          {notice || 'It may belong to another account, have been removed, or the online connection is unavailable.'}
         </Text>
         <Pressable
           onPress={() =>
@@ -617,14 +612,36 @@ export default function SmartDrawerItemScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.assets}
               >
-                {item.assets.map(asset => (
-                  <Image
-                    key={asset.id}
-                    source={{ uri: asset.uri }}
-                    style={styles.asset}
-                    resizeMode="cover"
-                  />
-                ))}
+                {item.assets.map(asset =>
+                  !asset.uri ? <View key={asset.id} style={[styles.asset,{alignItems:'center',justifyContent:'center',backgroundColor:'#EAF4FC'}]}>
+                    <MaterialCommunityIcons name="file-alert-outline" color="#AE4848" size={32}/>
+                    <Text numberOfLines={3} style={{color:'#294D6B',fontSize:11,textAlign:'center'}}>{asset.originalName || 'Attachment'}: {asset.recoveryPending?'Original needs recovery':'Unavailable — reopen to retry'}</Text>
+                  </View> : asset.mimeType === 'application/pdf' || /\.pdf$/i.test(asset.originalName ?? '')
+                    ? <Pressable key={asset.id} accessibilityRole="button"
+                        accessibilityLabel={'Open or share ' + (asset.originalName ?? 'PDF')}
+                        style={[styles.asset, { backgroundColor: '#EAF4FC', alignItems: 'center', justifyContent: 'center' }]}
+                        onPress={() => { void (async () => {
+                          try {
+                            if (!user?.id) throw new Error('Unavailable');
+                            const current=await getSmartDrawerItem(user.id,item.id);
+                            const fresh=current?.assets.find(a=>a.id===asset.id);
+                            if(!fresh?.uri) throw new Error('Unavailable');
+                            if(Platform.OS==='web'){await Linking.openURL(fresh.uri);return;}
+                            if(!await Sharing.isAvailableAsync()||!FileSystem.cacheDirectory)throw new Error('Unavailable');
+                            const temp=FileSystem.cacheDirectory+'drawer-'+asset.id+'.pdf';
+                            try{await FileSystem.downloadAsync(fresh.uri,temp);await Sharing.shareAsync(temp,{mimeType:'application/pdf'});}finally{await FileSystem.deleteAsync(temp,{idempotent:true}).catch(()=>undefined);}
+                          } catch {
+                            Alert.alert('Document unavailable', 'Could not open this saved PDF on this device.');
+                          }
+                        })(); }}>
+                        <MaterialCommunityIcons name="file-pdf-box" color="#AE4848" size={38} />
+                        <Text numberOfLines={2} style={{ color: '#294D6B', fontSize: 10, textAlign: 'center' }}>
+                          {asset.originalName ?? 'PDF'}
+                        </Text>
+                      </Pressable>
+                    : <Image key={asset.id} source={{ uri: asset.uri }}
+                        style={styles.asset} resizeMode="cover" />
+                )}
               </ScrollView>
             )}
 

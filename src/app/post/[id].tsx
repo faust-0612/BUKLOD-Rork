@@ -1,3 +1,5 @@
+import { BuklodExpandableWallCaption } from '@/components/BuklodExpandableWallCaption';
+import { useWallPostStyles } from '@/lib/buklodWallPostStylePersistence';
 /* PATCH_161A_COMMENT_REPLIES */
 /* PATCH_160_POST_AVATARS_TIME */
 import { formatSpecificDateTime, formatCompactWallDateTime } from '@/lib/dateTime';
@@ -86,6 +88,11 @@ export default function PostDetail(){
   reportSheet,
  } = useBuklodContentReport();
  const [post,setPost]=useState<any>(null),[comments,setComments]=useState<any[]>([]),[requests,setRequests]=useState<any[]>([]);
+ const postStyleRows=useMemo(()=>post?[post]:[],[post]);
+ const detailStyles=useWallPostStyles(user?.id,postStyleRows,false,'detail');
+ const [detailFocused,setDetailFocused]=useState(false);
+ const [detailNearTop,setDetailNearTop]=useState(true);
+ useFocusEffect(useCallback(()=>{setDetailFocused(true);return()=>setDetailFocused(false);},[]));
  const [comment,setComment]=useState(''),[busy,setBusy]=useState(false);
  const commentSendInFlightRef=useRef(false);
  const [replyTo,setReplyTo]=useState<any>(null);
@@ -194,7 +201,7 @@ export default function PostDetail(){
    cluster_name:
     clusterMap[row.user_id]??null,
    author_rank_name:
-    authorRank??'Circle Starter V'
+    authorRank??null
   });
   setComments(commentRows.map((x:any)=>({...x,cluster_name:clusterMap[x.user_id]??null})));
   if(user?.id===row.user_id){const {data:r}=await (supabase as any).rpc('get_post_share_requests_for_author_v2',{p_post_id:id});setRequests(r??[])}else setRequests([]);
@@ -349,16 +356,13 @@ export default function PostDetail(){
         : current
   );
 
-  const {error}=
-    await(
-      supabase as any
-    ).rpc(
+  const {error}=await (supabase as any).rpc(
       'set_buklod_post_reaction_v3',
       {
         p_post_id:id,
         p_reaction:r
       }
-    );
+    ).catch((error:any)=>({error}));
 
   if(error){
     setMyReaction(
@@ -415,7 +419,7 @@ export default function PostDetail(){
   : Math.max(0,Number(post.total_reactions??0)||0);
 
  return <>
- <ScrollView ref={detailScrollRef} style={shared.screen} contentContainerStyle={s.content}>
+ <ScrollView ref={detailScrollRef} style={shared.screen} contentContainerStyle={s.content} scrollEventThrottle={64} onScroll={detailStyles.enabled?event=>setDetailNearTop(event.nativeEvent.contentOffset.y<120):undefined}>
   <Text style={s.eyebrow}>BUKLOD POST</Text><Card><View
    style={{
      flexDirection:
@@ -449,6 +453,7 @@ export default function PostDetail(){
       authorOnly={!!post.author_only}
       iconColor={theme.textMuted}
       allowPhotoEdit={!communityPostIsVideo(post)}
+      maxChars={12000}
       maxPhotos={COMMUNITY_MAX_PHOTOS}
       photos={communityPostEditPhotos(post)}
       onEdit={async (nextBody, nextPhotos) => {
@@ -456,7 +461,7 @@ export default function PostDetail(){
         postId: post.id,
         userId: String(user?.id ?? ''),
         body: nextBody,
-        photos: nextPhotos ?? [],
+        photos: nextPhotos,
        });
        setPost((current: any) =>
         current
@@ -502,7 +507,7 @@ export default function PostDetail(){
     {post.author_rank_name}
    </Text>
   }<Text style={s.meta} numberOfLines={1}>{String(post.audience).toUpperCase()} | {formatCompactWallDateTime(post.created_at)}</Text>
-   <Text style={s.body}>{post.body}</Text>{!!mentions.length&&<Text style={s.mentions}>{mentions.map((x:any)=>`@${x.full_name}`).join(' ')}</Text>}{/* PATCH_155C_POST_VIDEO */}
+   {detailStyles.enabled && !(post.media_url||post.media_path||post.media_mime_type||(Array.isArray(post.media_items)&&post.media_items.length)) ? <BuklodExpandableWallCaption text={String(post.body??'')} style={s.body} designId={detailStyles.styles[String(post.id)]?.designId} fontId={detailStyles.styles[String(post.id)]?.fontId} bonusKey={detailStyles.styles[String(post.id)]?.bonusKey} alignment={detailStyles.styles[String(post.id)]?.alignment} animationActive={detailFocused&&detailNearTop&&detailStyles.styles[String(post.id)]?.animated===true}/>:<Text style={s.body}>{post.body}</Text>}{!!mentions.length&&<Text style={s.mentions}>{mentions.map((x:any)=>`@${x.full_name}`).join(' ')}</Text>}{/* PATCH_155C_POST_VIDEO */}
   {!!(post.media_url || post.media_path || (Array.isArray(post.media_items) && post.media_items.length)) &&
    !String(post.media_mime_type||'').startsWith('video/') &&
    <BuklodCommunityPhotoCollage
@@ -529,9 +534,7 @@ export default function PostDetail(){
     options={BUKLOD_PUBLIC_COMMUNITY_REACTIONS}
     counts={counts}
     mine={myReaction}
-    onSelect={key=>
-     void react(key as Reaction)
-    }
+    onSelect={key=>react(key as Reaction)}
    />
    <View style={s.stats}><Text style={s.stat}>{totalReactions} {totalReactions===1?'reaction':'reactions'}</Text><Text style={s.stat}>{Number(post.comment_count??comments.length)} comments</Text></View>
    <BuklodPostInternalShare

@@ -1,0 +1,65 @@
+{
+  "contractVersion": 2,
+  "objective": "Show actionable attendance follow-up counts in organization and sub-organization reports.",
+  "baseRef": "d021131120b099134fcab4ba41590c6abb13669f",
+  "productionBaselineEvidence": "Genesis cumulative integration source inspected. Installed runtime and OTA artifact for this change have not been verified.",
+  "chosenApproach": "Classify existing verified and unverified event records inside the authorized attendance report.",
+  "selectionRationale": "Existing scoped report data supports evidence-based triage without inferring absence from missing records.",
+  "alternativeApproaches": [
+    "Treat missing rows as absences, which would require a verified required-attendee roster.",
+    "Add a second report endpoint, which would duplicate existing record authorization and filters."
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/org-attendance-follow-up-20261201.json",
+    "tests/scope-attendance-follow-up.test.mjs",
+    "src/lib/attendance/followUp.ts",
+    "src/app/scope/attendance/report.tsx"
+  ],
+  "preserveBehaviors": [
+    "Existing scope authorization, attendance log, filters, charts and exports retain their behavior."
+  ],
+  "riskAreas": [
+    "attendance reporting",
+    "scope isolation"
+  ],
+  "regressionTests": [
+    "tests/scope-attendance-follow-up.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Same-session duplicate rows count once; verified conflicts and unverified records are routed to review.",
+    "Verified excuses do not count as absences; session and scope identifiers prevent cross-session and cross-scope deduplication.",
+    "Verify organization and sub-organization screens in RC before publishing."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add evidence-based follow-up counts to the scoped attendance report.",
+      "preservedBehaviors": [
+        "Existing scope authorization, attendance log, filters, charts and exports retain their behavior."
+      ],
+      "tests": [
+        "tests/scope-attendance-follow-up.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Add evidence-based follow-up counts to the scoped attendance report.",
+      "preservedBehaviors": [
+        "Existing scope authorization, attendance log, filters, charts and exports retain their behavior."
+      ],
+      "tests": [
+        "tests/scope-attendance-follow-up.test.mjs"
+      ]
+    },
+    {
+      "id": "quiz-classroom",
+      "reason": "Add evidence-based follow-up counts to the scoped attendance report.",
+      "preservedBehaviors": [
+        "Existing scope authorization, attendance log, filters, charts and exports retain their behavior."
+      ],
+      "tests": [
+        "tests/scope-attendance-follow-up.test.mjs"
+      ]
+    }
+  ]
+}

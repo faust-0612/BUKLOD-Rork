@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { runInNewContext } from 'node:vm';
 
 const file = p => new URL('../' + p, import.meta.url);
 const read = p => readFileSync(file(p), 'utf8');
@@ -27,10 +28,15 @@ test('PWA icon is the byte-identical 512px canonical BUKLOD PNG', () => {
 });
 
 test('web favicon canonical, Android icon remains untouched', () => {
-  const app=read('app.config.js');
-  assert.match(app,/favicon: isClassroom[\s\S]{0,150}buklod-main-canonical\.png/);
-  assert.match(app,/icon: isClassroom[\s\S]{0,150}assets\/release\/app-icon\.png/);
-  assert.match(app,/foregroundImage: isClassroom[\s\S]{0,220}assets\/release\/app-icon\.png/);
+  const module = { exports: {} };
+  runInNewContext(read('app.config.js'), {
+    module,
+    process: { env: { BUKLOD_APP_TARGET: 'main', EXPO_PUBLIC_APP_ENV: 'production' } },
+  });
+  const app = module.exports({ config: {} });
+  assert.equal(app.web.favicon, './assets/release/buklod-main-canonical.png');
+  assert.equal(app.icon, './assets/release/app-icon.png');
+  assert.equal(app.android.adaptiveIcon.foregroundImage, './assets/release/app-icon.png');
   for(const p of ['public/index.html','src/app/+html.tsx']) {
     const s=read(p);
     assert.ok(s.includes('/buklod-brand-r2-512.png'),p);

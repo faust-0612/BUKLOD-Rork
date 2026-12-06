@@ -17,6 +17,7 @@ const receipt=()=> 'mu-'+Date.now().toString(36)+'-'+Math.random().toString(36).
 
 function MelodyMemoryGameV1({onFinish}:Props){
  const {t}=useBuklodGameLanguage();
+ const variationRef=useRef(0);
  const [phase,setPhase]=useState<Phase>('ready');const phaseRef=useRef<Phase>('ready');
  const [level,setLevel]=useState(0);
  const [run,setRun]=useState<MelodyRound>(()=>createMelodyRound(0));const ref=useRef(run);
@@ -29,12 +30,12 @@ function MelodyMemoryGameV1({onFinish}:Props){
  const cancel=useCallback(()=>{playbackId.current++;if(timer.current)clearTimeout(timer.current);timer.current=null;setLit(null);},[]);
  useEffect(()=>()=>{playbackId.current++;if(timer.current)clearTimeout(timer.current);},[]);
  const begin=useCallback((next:number)=>{
-  cancel();const fresh=createMelodyRound(next);ref.current=fresh;setRun(fresh);setLevel(next);
+  cancel();const fresh=createMelodyRound(next,variationRef.current);ref.current=fresh;setRun(fresh);setLevel(next);
   setMessage(t('Watch the phrase before entering the notes.','Panoorin ang phrase bago ilagay ang notes.'));
   change('preview-ready');
  },[cancel,t]);
  const start=useCallback(()=>{
-  finished.current=false;totalRef.current=0;setTotal(0);id.current=receipt();begin(0);
+  finished.current=false;totalRef.current=0;setTotal(0);id.current=receipt();variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;begin(0);
  },[begin]);
  const finish=useCallback((status:'won'|'lost',score:number)=>{
   if(finished.current)return;finished.current=true;cancel();change(status);
@@ -118,6 +119,7 @@ function MelodyMemoryGameV1({onFinish}:Props){
 
 function BeatComposerGameV1({onFinish}:Props){
  const {t}=useBuklodGameLanguage();
+ const variationRef=useRef(0);
  const [phase,setPhase]=useState<Phase>('ready');const phaseRef=useRef<Phase>('ready');
  const [level,setLevel]=useState(0);
  const [run,setRun]=useState<BeatRound>(()=>createBeatRound(0));const ref=useRef(run);
@@ -129,11 +131,11 @@ function BeatComposerGameV1({onFinish}:Props){
  const cancel=useCallback(()=>{playbackId.current++;if(timer.current)clearTimeout(timer.current);timer.current=null;setLit(null);},[]);
  useEffect(()=>()=>{playbackId.current++;if(timer.current)clearTimeout(timer.current);},[]);
  const begin=useCallback((next:number)=>{
-  cancel();const fresh=createBeatRound(next);ref.current=fresh;setRun(fresh);setLevel(next);
+  cancel();const fresh=createBeatRound(next,variationRef.current);ref.current=fresh;setRun(fresh);setLevel(next);
   setMessage(t('Watch the 8-step rhythm, then place your own beats.','Panoorin ang 8-step rhythm, saka ilagay ang mga beat.'));
   change('preview-ready');
  },[cancel,t]);
- const start=useCallback(()=>{finished.current=false;totalRef.current=0;setTotal(0);id.current=receipt();begin(0);},[begin]);
+ const start=useCallback(()=>{finished.current=false;totalRef.current=0;setTotal(0);id.current=receipt();variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;begin(0);},[begin]);
  const finish=useCallback((status:'won'|'lost',score:number)=>{
   if(finished.current)return;finished.current=true;cancel();change(status);
   const stars:0|1|2|3=status==='lost'?0:score>=2700?3:score>=2300?2:1;

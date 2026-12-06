@@ -12,7 +12,13 @@ test('admob native next-slot preload never mounts offscreen native ad views',()=
  assert.ok(ad.includes('reserveBuklodPassiveAdRequest'));
  assert.ok(banner.includes('requireViewport'));
  assert.ok(read('src/app/(tabs)/buklod.tsx').includes('prefetch={preloadAdId===item.id}'));
- assert.ok(read('src/app/(tabs)/messages.tsx').includes('connect_personal_inline_4" prefetch'));
+ const inbox=read('src/app/(tabs)/messages.tsx');
+ const cadence=read('src/lib/connectInboxAdCadence.ts');
+ assert.match(inbox, /<BuklodAdMobBanner placement="messages" placementId=\{item.id\} format="inline" maxHeight=\{50\} requireViewport showLabel/);
+ assert.match(inbox, /enabled: !isSearching && !query.trim\(\) && tab !== 'requests' && inboxFilter === 'all'/);
+ assert.match(cadence, /CONNECT_INBOX_AD_INTERVAL = 5/);
+ assert.match(cadence, /\(index \+ 1\) % CONNECT_INBOX_AD_INTERVAL === 0/);
+ assert.doesNotMatch(inbox, /<BuklodNativeSponsoredCard|<BuklodFirstViewAd/);
 });
 
 test('SDK native creative stays warmed until its virtualized row is recycled',()=>{

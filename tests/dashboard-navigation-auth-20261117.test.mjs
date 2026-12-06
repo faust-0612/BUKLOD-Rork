@@ -40,7 +40,13 @@ test('five native bottom destinations remain global and release-only, without au
   for (const route of ['/hub', '/clusters', '/buklod', '/messages', '/me']) {
     assert.ok(nav.includes("route: '" + route + "'"), route);
   }
-  assert.match(nav, /onPressIn=\{\(\) => \{/);
+  const press=read('src/components/BuklodPressable.tsx');
+  assert.match(nav, /<BuklodPressable/);
+  assert.doesNotMatch(nav, /onPressIn=\{/);
+  assert.match(press, /onPressIn=\{event => \{/);
+  assert.match(press, /onPress=\{event => \{/);
+  assert.match(press, /trackMovement\(event\)/);
+  assert.match(press, /cancelled\.current/);
   assert.match(nav, /onPress=\{\(\) => \{/);
   assert.match(nav, /void openGlobalDestination\(item\.route\)/);
   assert.match(tabs, /<Tabs.Screen name="hub"/);

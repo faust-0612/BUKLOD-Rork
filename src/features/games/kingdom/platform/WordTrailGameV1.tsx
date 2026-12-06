@@ -1,6 +1,8 @@
-import React,{useCallback,useRef,useState} from 'react';
-import {Pressable,StyleSheet,Text,View} from 'react-native';
+import React,{useCallback,useMemo,useRef,useState} from 'react';
+import {PanResponder,Pressable,StyleSheet,Text,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
+import Svg,{Path,Circle} from 'react-native-svg';
+import {kingdomTraceCells} from './gestureRules.mjs';
 import type {BuklodGameResult} from '@/features/games/types';
 import {useBuklodGameLanguage} from '@/features/games/runtime/BuklodGameLanguage';
 import {playBuklodGameFeedback} from '@/features/games/runtime/BuklodGameFeedback';
@@ -19,16 +21,18 @@ export function WordTrailGameV1({gameId,onFinish}:Props){
  const [total,setTotal]=useState(0);const totalRef=useRef(0);
  const [hint,setHint]=useState(false);
  const [notice,setNotice]=useState('');
+ const variationRef=useRef(0);
  const receipt=useRef('');const finished=useRef(false);
  const changePhase=(v:typeof phase)=>{phaseRef.current=v;setPhase(v);};
  const levelStart=useCallback((nextLevel:number)=>{
-  const fresh=createWordRound(gameId,nextLevel);ref.current=fresh;setRun(fresh);setLevel(nextLevel);
-  setHint(false);setNotice(t('Tap neighboring letters in order, then submit your word.','I-tap ang magkakatabing letra nang sunod, saka isumite ang salita.'));
+  const fresh=createWordRound(gameId,nextLevel,variationRef.current);ref.current=fresh;setRun(fresh);setLevel(nextLevel);
+  setHint(false);setNotice(t('Trace across neighboring letters and release, or tap and submit.','I-trace ang magkakatabing letra at bitawan, o i-tap at isumite.'));
   changePhase('playing');void playBuklodGameFeedback('move');
  },[gameId,t]);
  const start=useCallback(()=>{
   totalRef.current=0;setTotal(0);finished.current=false;
   receipt.current='wd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,13);
+  variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;
   levelStart(0);
  },[levelStart]);
  const pick=useCallback((row:number,col:number)=>{
@@ -66,6 +70,40 @@ export function WordTrailGameV1({gameId,onFinish}:Props){
   if(phaseRef.current!=='playing')return;
   const next=clearWordPath(ref.current);ref.current=next;setRun(next);void playBuklodGameFeedback('move');
  },[]);
+ const boardRef=useRef<View>(null);
+ const traceRef=useRef<{start:{row:number;col:number;x:number;y:number};rect:{x:number;y:number;width:number;height:number}|null;point:{x:number;y:number};last:string;session:string;released:boolean;invalid:boolean}|null>(null);
+ const armed=useRef<{row:number;col:number;x:number;y:number}|null>(null);
+ const actions=useRef({pick,clear,submit});actions.current={pick,clear,submit};
+ const tracePan=useMemo(()=>{
+  const visit=(point:{x:number;y:number})=>{
+   const trace=traceRef.current;if(!trace||trace.invalid||!trace.rect||phaseRef.current!=='playing'||trace.session!==receipt.current)return;
+   for(const cell of kingdomTraceCells(trace.point,point,trace.rect,4,10,6)){
+    const key=cell.row+':'+cell.col;if(key===trace.last)continue;trace.last=key;actions.current.pick(cell.row,cell.col);
+   }
+   trace.point=point;
+  };
+  return PanResponder.create({
+   onStartShouldSetPanResponder:()=>false,
+   onMoveShouldSetPanResponderCapture:(_e,g)=>phaseRef.current==='playing'&&!!armed.current&&g.numberActiveTouches===1&&Math.hypot(g.dx,g.dy)>8,
+   onPanResponderGrant:()=>{
+    const start=armed.current;armed.current=null;if(!start)return;
+    const trace={start,rect:null as {x:number;y:number;width:number;height:number}|null,point:{x:start.x,y:start.y},last:start.row+':'+start.col,session:receipt.current,released:false,invalid:false};
+    traceRef.current=trace;actions.current.clear();actions.current.pick(start.row,start.col);
+    boardRef.current?.measure((_x,_y,width,height,x,y)=>{if(traceRef.current===trace&&!trace.released)trace.rect={x,y,width,height};});
+   },
+   onPanResponderMove:(_e,g)=>{const trace=traceRef.current;if(!trace)return;if(g.numberActiveTouches>1){trace.invalid=true;return;}visit({x:g.moveX,y:g.moveY});},
+   onPanResponderRelease:(e,g)=>{
+    const trace=traceRef.current;if(!trace)return;
+    if(g.numberActiveTouches>1)trace.invalid=true;
+    if(!trace.invalid)visit({x:Number.isFinite(e.nativeEvent.pageX)?e.nativeEvent.pageX:g.moveX,y:Number.isFinite(e.nativeEvent.pageY)?e.nativeEvent.pageY:g.moveY});
+    trace.released=true;traceRef.current=null;
+    if(trace.session!==receipt.current||phaseRef.current!=='playing')return;
+    if(trace.invalid||!trace.rect)actions.current.clear();else if(ref.current.path.length>=3)actions.current.submit();
+   },
+   onPanResponderTerminate:()=>{const trace=traceRef.current;traceRef.current=null;armed.current=null;if(trace?.session===receipt.current&&phaseRef.current==='playing')actions.current.clear();},
+   onPanResponderTerminationRequest:()=>true,
+  });
+ },[]);
  const selected=new Set(run.path.map(c=>c.row+':'+c.col));
  return <View style={s.root}>
   <View style={s.head}><View style={s.headText}>
@@ -97,13 +135,22 @@ export function WordTrailGameV1({gameId,onFinish}:Props){
     <MaterialCommunityIcons name={run.found.includes(w)?'check-circle':'leaf'} size={14} color="#e2e4bc"/>
     <Text style={s.wordText}>{w}</Text>
    </View>)}</View>
-   <View style={s.board}>{run.board.map((line,r)=><View key={r} style={s.boardRow}>
+   <View ref={boardRef} collapsable={false} {...tracePan.panHandlers} onTouchEnd={()=>{armed.current=null;}} onTouchCancel={()=>{armed.current=null;}} style={s.board}>{run.board.map((line,r)=><View key={r} style={s.boardRow}>
     {line.map((letter,c)=><Pressable key={c} accessibilityRole="button"
      accessibilityLabel={t('Letter','Letra')+' '+letter+' '+(r+1)+'-'+(c+1)}
      accessibilityState={{selected:selected.has(r+':'+c)}}
-     onPress={()=>pick(r,c)} style={[s.letter,selected.has(r+':'+c)&&s.letterSelected]}>
+     onTouchStart={e=>{armed.current={row:r,col:c,x:e.nativeEvent.pageX,y:e.nativeEvent.pageY};}} onPress={()=>pick(r,c)} style={[s.letter,selected.has(r+':'+c)&&s.letterSelected]}>
       <Text style={s.letterText}>{letter}</Text>
-     </Pressable>)}</View>)}</View>
+     </Pressable>)}</View>)}
+    {run.path.length>0?<Svg pointerEvents="none" style={StyleSheet.absoluteFillObject}
+      viewBox="0 0 400 400" preserveAspectRatio="none">
+      <Path d={run.path.map((cell,i)=>(i===0?'M':'L')+
+        (50+100*cell.col)+' '+(50+100*cell.row)).join(' ')}
+        fill="none" stroke="#ffe3a1" strokeWidth={7} opacity={.52}
+        strokeLinejoin="round" strokeLinecap="round"/>
+      {run.path.map((cell,i)=><Circle key={i} cx={50+100*cell.col}
+        cy={50+100*cell.row} r={9} fill="#fff3cd" opacity={.72}/>)}
+    </Svg>:null}</View>
    <View style={s.current}><Text style={s.currentLabel}>{t('CURRENT WORD','KASALUKUYANG SALITA')}</Text>
      <Text style={s.currentWord}>{currentWord(run)||'· · ·'}</Text></View>
    <View style={s.actions}>
@@ -133,7 +180,7 @@ const s=StyleSheet.create({
  bank:{flexDirection:'row',justifyContent:'center',flexWrap:'wrap',gap:7},
  wordChip:{flexDirection:'row',gap:5,alignItems:'center',borderRadius:9,padding:8,backgroundColor:'#345c4f',borderColor:'#b2c5a0',borderWidth:1},
  wordFound:{backgroundColor:'#397c64'},wordText:{color:'#f5ebcc',fontWeight:'900',fontSize:12},
- board:{alignSelf:'center',width:'100%',maxWidth:420,gap:6,padding:8,borderRadius:16,borderWidth:2,borderColor:'#b5c69f',backgroundColor:'#24463f'},
+ board:{alignSelf:'center',width:'100%',maxWidth:420,gap:6,padding:8,position:'relative',borderRadius:16,borderWidth:2,borderColor:'#b5c69f',backgroundColor:'#24463f'},
  boardRow:{flexDirection:'row',gap:6},
  letter:{flex:1,aspectRatio:1,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:'#77a17b',borderWidth:1,borderColor:'#b8d19e'},
  letterSelected:{backgroundColor:'#e4cb87',borderColor:'#fff9e5',borderWidth:3},

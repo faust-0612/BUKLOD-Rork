@@ -24,10 +24,10 @@ function seeded(seed: number): () => number {
   };
 }
 
-export function makeCodeSecret(level: number): number[] {
+export function makeCodeSecret(level: number, variation=0): number[] {
   const config = CODE_LEVELS[level];
   if (!config || !Number.isInteger(level)) throw new Error('Invalid code level');
-  const rand = seeded(config.seed);
+  const rand = seeded((config.seed^Math.imul(variation|0,0x9e3779b1))||config.seed);
   const items = Array.from({ length: config.palette }, (_, i) => i + 1);
   for (let index = items.length - 1; index > 0; index--) {
     const candidate = Math.floor(rand() * (index + 1));
@@ -53,8 +53,8 @@ export function evaluateCodeGuess(secret: readonly number[], guess: readonly num
   return { exact, displaced: shared - exact };
 }
 
-export function createCodeRound(level: number): CodeRound {
-  return { level, secret: makeCodeSecret(level), history: [], hintedIndex: null, status: 'playing', score: 0 };
+export function createCodeRound(level: number, variation=0): CodeRound {
+  return { level, secret: makeCodeSecret(level,variation), history: [], hintedIndex: null, status: 'playing', score: 0 };
 }
 
 export function applyCodeGuess(round: CodeRound, guess: readonly number[]): CodeRound {

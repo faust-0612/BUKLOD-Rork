@@ -1,0 +1,10 @@
+'use strict';
+const {spawnSync}=require('node:child_process');
+const fs=require('node:fs');
+const profile=require('../eas.json').build['season2-genesis-production-aab'];
+const env={...process.env,...profile.env,EXPO_NO_DOTENV:'1'};
+const r=spawnSync('npx',['--no-install','expo','export','--platform','android','--output-dir','rc'],{env,stdio:'inherit'});
+if(r.status!==0)process.exit(r.status||1);
+const m=JSON.parse(fs.readFileSync('rc/metadata.json','utf8'));
+if(!m.fileMetadata?.android?.bundle)throw Error('Android bundle absent');
+console.log('EXACT_ANDROID_EXPORT_PASS',process.env.GITHUB_SHA);

@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "objective": "Keep Arena immersive on Genesis web and provide an exit for direct links.",
+  "baseRef": "821a810a50555fbc83298d9cc2de34f0e795e81a",
+  "productionBaselineEvidence": "Prior draft export and live bundle fingerprint were verified separately. The draft is the development comparison only. Live Arena has not been verified.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-arena-web-navigation-20261203.json",
+    "src/app/games/empire-arena.tsx",
+    "src/components/BuklodNavSafeShell.web.tsx",
+    "tests/season2-arena-responsive-navigation-20261121.test.mjs",
+    "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
+    "tests/empire-arena-v2-inapp-visual-baseline-20261121.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Arena omits web chrome at both narrow and wide viewports.",
+    "In-app back navigation is preserved and direct links return to Kingdom.",
+    "Arena stays behind the existing Genesis and account guards."
+  ],
+  "regressionTests": [
+    "tests/season2-arena-responsive-navigation-20261121.test.mjs",
+    "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
+    "tests/empire-arena-v2-inapp-visual-baseline-20261121.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Render Arena without the surrounding responsive web shell.",
+      "preservedBehaviors": [
+        "Other routes still use the responsive web shell."
+      ],
+      "tests": [
+        "tests/season2-arena-responsive-navigation-20261121.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Use Arena navigation controls in the immersive layout.",
+      "preservedBehaviors": [
+        "Web session recovery and Arena account guards still run."
+      ],
+      "tests": [
+        "tests/season2-arena-responsive-navigation-20261121.test.mjs"
+      ]
+    },
+    {
+      "id": "kingdom-character",
+      "reason": "Give directly opened Arena routes a Kingdom exit.",
+      "preservedBehaviors": [
+        "The games directory still links to Arena separately from the character stations."
+      ],
+      "tests": [
+        "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
+        "tests/season2-arena-responsive-navigation-20261121.test.mjs"
+      ]
+    }
+  ]
+}

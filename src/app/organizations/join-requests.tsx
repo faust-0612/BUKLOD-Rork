@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 
 import BuklodPortalScrollView from '@/components/BuklodPortalScrollView';
+import OrganizationManageGate from '@/components/OrganizationManageGate';
 
 import {
   MaterialCommunityIcons,
@@ -74,6 +75,12 @@ export default function OrganizationJoinRequestsScreen() {
     params as Record<string, unknown>,
   );
 
+  return <OrganizationManageGate key={scopeId} scopeId={scopeId} title="Join Requests">
+    <OrganizationJoinRequestsPanel key={scopeId} scopeId={scopeId} />
+  </OrganizationManageGate>;
+}
+
+function OrganizationJoinRequestsPanel({scopeId}:{scopeId:string}) {
   const [
     rows,
     setRows,
