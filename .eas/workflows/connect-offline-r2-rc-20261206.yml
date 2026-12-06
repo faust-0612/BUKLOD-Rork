@@ -1,0 +1,26 @@
+name: Connect consolidated offline R2 isolated RC 2026-12-06
+on:
+  push:
+    branches: ['release/connect-conso-offline-r2-20261206-rc']
+defaults:
+  tools:
+    node: 22.16.0
+jobs:
+  connect_offline_rc:
+    name: Verify and publish both isolated Connect RC runtimes
+    environment: production
+    env:
+      BUKLOD_APP_TARGET: connect
+      EXPO_PUBLIC_BUKLOD_APP_TARGET: connect
+      CONNECT_EAS_PROJECT_ID: fbc71093-6abb-43e6-9493-14b2c8117df8
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Source contracts
+        run: bash scripts/publish-connect-offline-r2-rc-20261206.sh source
+      - name: Compiler and offline tests
+        run: bash scripts/publish-connect-offline-r2-rc-20261206.sh compile
+      - name: Verify isolated RC and export both production-configured Android runtimes
+        run: bash scripts/publish-connect-offline-r2-rc-20261206.sh export
+      - name: Publish isolated RC only and verify receipts
+        run: bash scripts/publish-connect-offline-r2-rc-20261206.sh publish

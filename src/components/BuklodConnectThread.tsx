@@ -3403,6 +3403,10 @@ const [
     const context = outboxContext;
     const session = threadSessionKeyValue;
     const isCurrent = () => currentLoadSessionRef.current === session && roomReadFocusedRef.current;
+    const canDrain = () => {
+      const state = AppState.currentState;
+      return isCurrent() && onlineRef.current && localAuthIdRef.current === context.userId && state !== 'background' && state !== 'inactive';
+    };
     const scheduleRetry=(delay:number)=>{
       if(!isCurrent() || !onlineRef.current)return;
       const due=Date.now()+Math.max(350,delay);
@@ -3433,11 +3437,11 @@ const [
           if (isBuklodConnectStandalone && connectOutboxRetryDelay(latest)>0) {scheduleRetry(connectOutboxRetryDelay(latest));continue;}
           const auth = await supabase.auth.getSession();
           if (auth.error || auth.data.session?.user.id !== context.userId || !isCurrent() || !onlineRef.current) break;
-          const receipt = await sendConnectQueuedMessage(context, latest, () => isCurrent() && onlineRef.current && localAuthIdRef.current===context.userId && AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+          const receipt = await sendConnectQueuedMessage(context, latest, canDrain);
           await removeConnectQueuedMessage(context, row.id).catch(() => undefined);
           if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt, receipt.message);
         } catch (error) {
-          if (isCurrent() && onlineRef.current && localAuthIdRef.current===context.userId && AppState.currentState !== 'background' && AppState.currentState !== 'inactive') {
+          if (canDrain()) {
             const stillQueued = await getConnectTextOutboxRow(context, row.id).catch(() => null);
             if (stillQueued && currentLoadSessionRef.current === session) {
               const next=isBuklodConnectStandalone?connectOutboxFailure(stillQueued,error):{...row,state: 'failed' as const};

@@ -1,0 +1,33 @@
+{
+  "target": "connect-standalone",
+  "release": "connect-conso-offline-r2-20261206",
+  "priorLiveSource": "adced6c5b28a94a67ae92acb7d7c8cd19eb1a433",
+  "includedDevThrough": "40b3ca885e88c428927b11be5fd6642cae9bc3ab",
+  "requiredRuntimes": [
+    "connect-1.0.1",
+    "connect-1.0.2"
+  ],
+  "rcBranch": "release/connect-conso-offline-r2-20261206-rc",
+  "rcChannel": "connect-rc-offline-r2-20261206",
+  "productionChannel": "connect-production",
+  "productionPromotion": false,
+  "requiredGates": [
+    "source-contract",
+    "typescript",
+    "storage-regression",
+    "both-android-exports",
+    "isolated-channel-mapping",
+    "exact-server-receipts",
+    "physical-device-acceptance-before-promotion"
+  ],
+  "unfinished": [
+    "offline read cursor replay",
+    "voice recording",
+    "download retention",
+    "full offline indexing"
+  ],
+  "exclude": [
+    "MAIN Genesis",
+    "native build"
+  ]
+}
