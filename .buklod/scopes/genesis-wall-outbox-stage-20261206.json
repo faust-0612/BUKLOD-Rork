@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "objective": "Provide private native durable Wall draft/media staging with safe lifecycle and restart recovery without activating replay.",
+  "baseRef": "1e5f5f76d671d30fd03243b47cb9b5b5c7ec691b",
+  "productionBaselineEvidence": "Current MAIN composer uses transient media closures and separate canonical create/attach. Existing Expo SecureStore, Crypto and legacy file-system are installed. Existing media policy retires new Wall GIFs, allows one video up to 1GiB and ten photos.",
+  "chosenApproach": "Single owner-scoped encrypted journal, bounded private document copies, deterministic local paths and fail-closed state transitions before any future server dispatch.",
+  "selectionRationale": "Separates verified local staging from ungranted atomic server receipt and avoids blind legacy replay, source URI exposure, or new native dependencies.",
+  "preserveBehaviors": [
+    "No changes to current composer, legacy API, rewards, uploads, Connect or standalone deployment.",
+    "Only local generated paths are cleaned; uncertain server commits are never restored or discarded automatically."
+  ],
+  "alternativeApproaches": [
+    "Plaintext AsyncStorage or original provider URIs cannot safely preserve private draft metadata.",
+    "Automatic retry of legacy write may duplicate rewards."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "auth-privacy"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-outbox-media-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/lib/buklodWallOutboxStage.ts",
+    "src/lib/buklodWallOutboxNative.ts",
+    "tests/genesis-wall-outbox-media-security.test.mjs",
+    ".buklod/scopes/genesis-wall-outbox-stage-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Executable synthetic storage/files tests cover journal-first ordering, restart, per-owner concurrency and cleanup, corruption, quotas, missing files, retired GIF, and uncertain state.",
+    "Standby only: adapter is not wired to composer, real device filesystem/backups and creative/mention metadata fidelity require integration; no automatic resumption or live grants."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add a bounded native local staging foundation with no runtime caller or release activation.",
+      "preservedBehaviors": [
+        "Existing MAIN composer and uploads remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-wall-outbox-media-security.test.mjs"
+      ]
+    }
+  ]
+}
