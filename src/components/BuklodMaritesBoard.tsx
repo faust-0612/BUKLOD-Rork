@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { buklodVisual } from '@/lib/buklodVisual';
 import { Image as ExpoImage } from 'expo-image';
 import React, {
@@ -1825,7 +1826,7 @@ export default function BuklodMaritesBoard({
       const P = await import('expo-image-picker');
       const permission = await P.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) { Alert.alert('Quick Video', 'Allow video library access first.'); return; }
-      const result = await P.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: 30, allowsEditing: false });
+      const result = await launchResilientMediaLibrary({ mediaTypes: ['videos'], videoMaxDuration: 30, allowsEditing: false });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
       const rawDuration = Number(asset.duration ?? 0);

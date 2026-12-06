@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
@@ -196,7 +197,7 @@ export default function BuklodClassroomWorkScreen() {
   };
 
   const chooseMedia = async (assignmentId: string) => {
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 1 });
+    const picked = await launchResilientMediaLibrary({ mediaTypes: ['images', 'videos'], quality: 1 });
     if (picked.canceled || !picked.assets[0]) return;
     const asset = picked.assets[0];
     const file = normalizePickedFile({

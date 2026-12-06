@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import {canUserSelectTheme,canSelectGlobalAppearance} from '@/features/season2/genesis/seasonThemeAuthority';
 import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import {GenesisCosmosBackground} from '@/features/season2/genesis/GenesisVisuals';
@@ -705,8 +706,7 @@ export default function MeScreen() {
 
 
         const result =
-          await ImagePicker
-            .launchImageLibraryAsync(
+          await launchResilientMediaLibrary(
               {
                 mediaTypes:
                   [
@@ -986,8 +986,7 @@ export default function MeScreen() {
         }
 
         const picked =
-          await ImagePicker
-            .launchImageLibraryAsync({
+          await launchResilientMediaLibrary({
               mediaTypes:
                 ['images'],
               allowsEditing:
