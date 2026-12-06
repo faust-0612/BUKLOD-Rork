@@ -26,3 +26,9 @@ test('Test-only harness cannot access production or alter app dependencies',asyn
  await store.clear();assert.deepEqual(await store.getAllKeys(),[]);
  assert.match(read('scripts/test-pending-client-reconciliation-20261027.cjs'),/backgroundColor: gc/);
 });
+
+test('current applied migration contracts replace only the missing historical draft fixture',()=>{
+ const s=read('__tests__/connectChatWindow.test.ts');
+ for(const migration of ['20261027130045_connect_scope_readers_member_gated_v1.sql','20261027130103_connect_scope_messages_page_keyset_v2.sql','20261027130113_connect_direct_messages_page_keyset_v2.sql'])assert.ok(s.includes(migration));
+ assert.match(read('scripts/connect-qa/typescript-transform.cjs'),/filename\.replace/);
+});

@@ -16,7 +16,7 @@ function hoistMockFactories(context) {
   };
 }
 module.exports={process(source,filename){
- const result=ts.transpileModule(source,{fileName:filename,compilerOptions:{
+ const result=ts.transpileModule(source,{fileName:filename.replace(/\.mjs$/,'.js'),compilerOptions:{
    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true,
    sourceMap:true,allowJs:true
  },transformers:{before:[hoistMockFactories]}});

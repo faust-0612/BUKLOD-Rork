@@ -49,14 +49,16 @@
     "scripts/connect-qa/typescript-transform.cjs",
     "scripts/connect-qa/async-storage-mock.cjs",
     "scripts/connect-qa/supabase-mock.cjs",
-    "tests/connect-offline-executable-qa-20261206.test.mjs"
+    "tests/connect-offline-executable-qa-20261206.test.mjs",
+    "__tests__/connectChatWindow.test.ts"
   ],
   "regressionTests": [
     "tests/connect-notification-alert-sync-20261206.test.mjs",
     "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
     "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
     "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
-    "tests/connect-offline-executable-qa-20261206.test.mjs"
+    "tests/connect-offline-executable-qa-20261206.test.mjs",
+    "__tests__/connectChatWindow.test.ts"
   ],
   "lockedFeatureChanges": [
     {
@@ -97,20 +99,6 @@
       "tests": [
         "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
         "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
-      ]
-    },
-    {
-      "id": "production-release",
-      "reason": "Repair missing Jest preset in exact Standalone export QA, without removing any test suites or artifact gates.",
-      "preservedBehaviors": [
-        "Standalone allowlist and notification routing, existing PTT and call transport.",
-        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
-        "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
-        "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads.",
-        "No live Supabase in Node QA, no skipped test suites, no changes to deployment triggers or runtime identity."
-      ],
-      "tests": [
-        "tests/connect-offline-executable-qa-20261206.test.mjs"
       ]
     }
   ]
