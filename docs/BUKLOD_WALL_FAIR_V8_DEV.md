@@ -7,3 +7,5 @@ Release blockers:
 - Server-side impression/anti-farming design, genuine engagement validation and author diversity fairness testing. Add global expired-session cleanup and account-wide refresh rate limiting; bound candidate eligibility scan using measured indexes.
 - Reconcile public Wall row fields/metadata and ads, user refresh races, Android/Web TS/RC with R2; verify full v7 fallback and old clients.
 - No production SQL, schema, migration, or OTA applied.
+
+Isolated PostgreSQL 17 fixture and source CI are included. The fixture is a minimal schema contract test, not a full production schema replay. Actual Supabase migration generation, real-schema security/performance tests and production release remain gated.
