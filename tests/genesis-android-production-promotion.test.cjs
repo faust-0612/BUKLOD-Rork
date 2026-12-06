@@ -58,3 +58,37 @@ test('Expo permalink read can decode multipart framing when the MIME label is JS
  const body='--eas123\r\nContent-Disposition: form-data; name="manifest"\r\n\r\n'+JSON.stringify(payload)+'\r\n--eas123--\r\n';
  assert.deepEqual(await decodeManifest(new Response(body,{headers:{'content-type':'application/expo+json'}})),payload);
 });
+
+
+test('protected Actions artifact evidence binds exact repo, compiler, branch, hash and workflow',()=>{
+ const {identity,verifyGitHubIdentity,assertDiff,isArchiveHost}=require('../scripts/read-genesis-protected-android-artifact.cjs');
+ const ota={sourceSha:'a'.repeat(40),releaseSha:'b'.repeat(40),workflowRunId:100,artifactId:200,archiveSha256:'1'.repeat(64),bundleSha256:'2'.repeat(64)};
+ const repo={full_name:'faust-0612/BUKLOD-Rork'};
+ const run={id:100,repository:repo,head_repository:repo,head_sha:ota.sourceSha,head_branch:'qa/genesis-206-coordinated-final-20261206',
+   path:'.github/workflows/genesis-206-coordinated-final-export-qa.yml',conclusion:'success'};
+ const artifact={id:200,workflow_run:{id:100,head_sha:ota.sourceSha},name:'genesis-206-exact-android-rc-'+ota.sourceSha,
+   digest:'sha256:'+ota.archiveSha256,expired:false};
+ assert.ok(identity(ota));
+ verifyGitHubIdentity(ota,run,artifact);
+ assert.throws(()=>verifyGitHubIdentity(ota,{...run,conclusion:'skipped'},artifact));
+ assert.throws(()=>verifyGitHubIdentity(ota,{...run,head_sha:ota.releaseSha},artifact));
+ assert.throws(()=>verifyGitHubIdentity(ota,run,{...artifact,digest:'sha256:'+ota.bundleSha256}));
+ assert.doesNotThrow(()=>assertDiff(['.github/workflows/genesis-android-production-promotion.yml']));
+ assert.throws(()=>assertDiff(['src/app/_layout.tsx']),/differs/);
+ assert.throws(()=>assertDiff(['package-lock.json']),/differs/);
+ assert.ok(isArchiveHost('https://fixture.blob.core.windows.net/artifact'));
+ assert.ok(!isArchiveHost('https://fixture.blob.core.windows.net.example.test/artifact'));
+ assert.ok(!isArchiveHost('https://test@fixture.blob.core.windows.net/artifact'));
+});
+
+test('direct production path never stages or republishes an Expo group',()=>{
+ const source=fs.readFileSync('scripts/promote-protected-genesis-android.cjs','utf8').split('async function run() {')[1];
+ assert.match(source,/downloadArtifact\(ota,scratch,env.GITHUB_TOKEN\)/);
+ assert.match(source,/cli\('update','--branch',channel,'--platform','android','--environment','production',\s*'--skip-bundler'/);
+ assert.doesNotMatch(source,/update:republish|channel:edit/);
+ assert.match(source,/verifyBytes\(live,ota.bundleSha256\)/);
+ assert.match(source,/mandatoryUpdateChanged:false/);
+ const workflow=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+ const rehearsal=workflow.split('\n  direct-artifact-qa:')[1].split('\n  promote:')[0];
+ assert.doesNotMatch(rehearsal,/EXPO_TOKEN|BUKLOD_GENESIS_BACKEND_CUTOVER_JSON|environment: production/);
+});
