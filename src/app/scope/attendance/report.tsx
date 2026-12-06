@@ -73,6 +73,7 @@ const METHOD_OPTIONS: Array<AttendanceMethod | 'all'> = [
   'device_biometric',
   'manual',
   'cluster_self',
+  'home_checkin',
 ];
 
 function firstString(value: unknown) {
