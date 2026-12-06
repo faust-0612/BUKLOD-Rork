@@ -1,0 +1,63 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
+import {Redirect,router} from 'expo-router';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import * as Crypto from 'expo-crypto';
+import {supabase} from '@/lib/supabase';
+import {useAuth} from '@/providers/AuthProvider';
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
+import {useBuklodScope} from '@/providers/BuklodScopeProvider';
+
+type Item={id:string;territory?:string;status?:string;category?:string;statement?:string;message?:string;decision_note?:string;resolution?:string;applicant?:string;owner_id?:string;expires_at?:string};
+type Hub={admin:boolean;applications:Item[];appointments:Item[];cases:Item[];review_applications:Item[];review_cases:Item[]};
+const categories=['WELFARE','PROTECTION','LEAVE','SUPPORT','APPEAL','RESIGNATION'];
+export default function CoordinatorScreen(){
+ const {session,loading}=useAuth(); const {theme}=useBuklodTheme();
+ if(loading&&!session)return <ActivityIndicator color={theme.accent}/>;
+ if(!session)return <Redirect href="/(auth)/login"/>;
+ return <CoordinatorHub key={session.user.id}/>;
+}
+function CoordinatorHub(){
+ const {theme}=useBuklodTheme();const insets=useSafeAreaInsets();const {scopes}=useBuklodScope();
+ const [hub,setHub]=useState<Hub|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[territory,setTerritory]=useState(''),[statement,setStatement]=useState(''),[appointment,setAppointment]=useState(''),[category,setCategory]=useState('SUPPORT'),[message,setMessage]=useState(''),[note,setNote]=useState('');
+ const active=useRef(true),locked=useRef(false),appKey=useRef(''),caseKey=useRef('');
+ async function load(){const {data,error:e}=await supabase.rpc('buklod_ccs_home_v1');if(!active.current)return;if(e){setHub(null);setError('Coordinator service unavailable. Retry when connected.');}else{setHub(data as Hub);setError('');}}
+ useEffect(()=>{active.current=true;void load();return()=>{active.current=false;}},[]);
+ async function submit(name:string,args:Record<string,unknown>,done:()=>void){
+  if(locked.current)return;locked.current=true;setBusy(true);setError('');
+  try{const {error:e}=await supabase.rpc(name,args);if(e)throw e;if(!active.current)return;done();await load();}
+  catch{if(active.current)setError('Request not confirmed. Refresh to check its status, or retry the same request.');}
+  finally{locked.current=false;if(active.current)setBusy(false);}
+ }
+ const txt=(s:string)=> <Text style={{color:theme.textPrimary,fontSize:16}}>{s}</Text>;
+ const heading=(s:string)=><Text style={{color:theme.textPrimary,fontSize:20,fontWeight:'700',marginTop:12}}>{s}</Text>;
+ const button=(label:string,fn:()=>void,disabled=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={fn} style={{padding:12,borderWidth:1,borderColor:theme.accent,borderRadius:8,opacity:(busy||disabled)?0.5:1}}>{txt(label)}</Pressable>;
+ const field=(value:string,change:(s:string)=>void,placeholder:string,maxLength=2000)=><TextInput editable={!busy} value={value} onChangeText={change} placeholder={placeholder} placeholderTextColor={theme.textMuted} multiline maxLength={maxLength} style={{minHeight:64,color:theme.textPrimary,borderWidth:1,borderColor:theme.textMuted,padding:10,borderRadius:8}}/>;
+ const local=scopes.filter(s=>s.scope_type==='LOCAL'&&['BARANGAY','MUNICIPALITY_CITY','PROVINCE','REGION'].includes(s.geo_level??'')&&(!s.membership_status||s.membership_status==='ACTIVE'));
+ return <ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,paddingTop:Math.max(16,insets.top),paddingBottom:insets.bottom+24,gap:10}}>
+ {button('Back',()=>router.canGoBack()?router.back():router.replace('/hub' as any))}
+ {heading('BUKLOD Coordinator Hub')}{txt('Lead. Serve. Grow. • BUKLOD appointment only, not a government credential.')}
+ {button('Refresh',()=>void load())}{busy&&<ActivityIndicator color={theme.accent}/>}
+ {!!error&&<Text accessibilityRole="alert" style={{color:theme.textPrimary}}>{error}</Text>}
+ {hub&&<>
+ {heading('Apply to serve')}{local.length===0&&txt('No eligible local membership found. Set up your location first.')}
+ {local.map(s=><View key={s.scope_id}>{button((territory===s.scope_id?'Selected: ':'')+s.name,()=>{setTerritory(s.scope_id);appKey.current='';})}</View>)}
+ {field(statement,s=>{setStatement(s);appKey.current='';},'Why do you want to serve?')}
+ {button('Submit application',()=>{appKey.current ||= Crypto.randomUUID();void submit('buklod_ccs_apply_v1',{p_id:appKey.current,p_scope:territory,p_statement:statement},()=>{setStatement('');appKey.current='';});},!territory||statement.trim().length<10)}
+ {hub.applications.map(x=><View key={x.id}>{txt((x.territory??'')+' — '+x.status)}{!!x.decision_note&&txt(x.decision_note)}</View>)}
+ {heading('My appointments')}{hub.appointments.length===0&&txt('No appointment yet.')}
+ {hub.appointments.map(x=><View key={x.id}>{button((appointment===x.id?'Selected: ':'')+(x.territory??'')+' — '+x.status,()=>{setAppointment(x.id);caseKey.current='';})}{txt('Term ends '+(x.expires_at??'').slice(0,10))}</View>)}
+ {heading('Welfare & protection')}{txt('Confidential request to central administration. No guaranteed financial assistance. No emergency dispatch; contact local emergency services if immediate danger.')}
+ {hub.appointments.length>0&&<>{categories.map(c=><View key={c}>{button((c===category?'Selected: ':'')+c,()=>{setCategory(c);caseKey.current='';})}</View>)}
+ {field(message,s=>{setMessage(s);caseKey.current='';},'Describe the concern. Share only necessary information.',4000)}
+ {button('Submit confidential request',()=>{caseKey.current ||= Crypto.randomUUID();void submit('buklod_ccs_case_v1',{p_id:caseKey.current,p_appointment:appointment,p_category:category,p_message:message},()=>{setMessage('');caseKey.current='';});},!appointment||message.trim().length<10)}</>}
+ {hub.cases.map(x=><View key={x.id}>{txt(x.category+' — '+x.status)}{!!x.resolution&&txt(x.resolution)}</View>)}
+ {heading('Your rights')}{txt('Dignity, fair evaluation, privacy, reasonable workload, leave, voluntary resignation, protection against retaliation and fair review.')}
+ {hub.admin&&<>{heading('Central review queue')}{field(note,setNote,'Required decision or resolution reason')}
+ {[...hub.review_applications,...hub.review_cases].map(x=>{const isCase=!!x.category;return <View key={x.id} style={{gap:8,padding:10,borderWidth:1,borderColor:theme.textMuted,borderRadius:8}}>{txt((x.territory??x.category??'')+' • '+(x.applicant??x.owner_id??''))}{txt(x.statement??x.message??'')}
+ {button('Approve / resolve',()=>void submit(isCase?'buklod_ccs_resolve_v1':'buklod_ccs_decide_v1',{p_id:x.id,[isCase?'p_accept':'p_approve']:true,p_note:note},()=>setNote('')),note.trim().length<5)}
+ {button('Decline with reason',()=>void submit(isCase?'buklod_ccs_resolve_v1':'buklod_ccs_decide_v1',{p_id:x.id,[isCase?'p_accept':'p_approve']:false,p_note:note},()=>setNote('')),note.trim().length<5)}
+ </View>})}</>}
+ </>}
+ </ScrollView>;
+}

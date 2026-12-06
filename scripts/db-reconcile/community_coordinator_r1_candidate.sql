@@ -1,0 +1,120 @@
+-- CCS R1 candidate; intentionally outside auto-applied migrations.
+begin;
+create schema if not exists buklod_ccs_private;
+revoke all on schema buklod_ccs_private from public, anon, authenticated;
+create table buklod_ccs_private.applications (
+ id uuid primary key, applicant uuid not null references auth.users(id),
+ scope_id uuid not null references public.buklod_scopes(id),
+ statement text not null check (char_length(statement) between 10 and 2000),
+ status text not null default 'PENDING' check(status in ('PENDING','APPROVED','DECLINED','WITHDRAWN')),
+ created_at timestamptz not null default now(), decided_at timestamptz, decided_by uuid,
+ decision_note text
+);
+create unique index ccs_one_pending_application on buklod_ccs_private.applications(applicant,scope_id) where status='PENDING';
+create table buklod_ccs_private.appointments (
+ id uuid primary key default gen_random_uuid(), application_id uuid unique not null references buklod_ccs_private.applications(id),
+ holder uuid not null references auth.users(id), scope_id uuid not null references public.buklod_scopes(id),
+ status text not null default 'ACTIVE' check(status in ('ACTIVE','LEAVE','RESIGNED','EXPIRED','REVOKED')),
+ appointed_at timestamptz not null default now(), expires_at timestamptz not null,
+ appointed_by uuid not null, check(expires_at>appointed_at)
+);
+create unique index ccs_one_seat on buklod_ccs_private.appointments(scope_id) where status in ('ACTIVE','LEAVE');
+create unique index ccs_one_holder on buklod_ccs_private.appointments(holder) where status in ('ACTIVE','LEAVE');
+create table buklod_ccs_private.cases (
+ id uuid primary key, appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ owner_id uuid not null references auth.users(id),
+ category text not null check(category in ('WELFARE','PROTECTION','LEAVE','SUPPORT','APPEAL','RESIGNATION')),
+ message text not null check(char_length(message) between 10 and 4000),
+ status text not null default 'OPEN' check(status in ('OPEN','RESOLVED','DECLINED')),
+ created_at timestamptz not null default now(), reviewed_by uuid, reviewed_at timestamptz, resolution text
+);
+create index ccs_case_owner on buklod_ccs_private.cases(owner_id,created_at desc);
+create index ccs_application_owner on buklod_ccs_private.applications(applicant,created_at desc);
+create table buklod_ccs_private.audit (
+ id bigint generated always as identity primary key, actor uuid not null, action text not null, record_id uuid not null, happened_at timestamptz not null default now()
+);
+alter table buklod_ccs_private.applications enable row level security;
+alter table buklod_ccs_private.appointments enable row level security;
+alter table buklod_ccs_private.cases enable row level security;
+alter table buklod_ccs_private.audit enable row level security;
+revoke all on all tables in schema buklod_ccs_private from public, anon, authenticated;
+create function public.buklod_ccs_apply_v1(p_id uuid,p_scope uuid,p_statement text) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); s text:=btrim(p_statement); existing buklod_ccs_private.applications%rowtype;
+begin
+ if u is null or p_id is null or s is null or char_length(s) not between 10 and 2000 then raise exception 'Invalid application' using errcode='22023'; end if;
+ if not exists(select 1 from public.buklod_scopes where id=p_scope and scope_type='LOCAL' and geo_level in ('BARANGAY','MUNICIPALITY_CITY','PROVINCE','REGION')) then raise exception 'Invalid geographic scope' using errcode='22023'; end if;
+ select * into existing from buklod_ccs_private.applications where id=p_id;
+ if found then
+  if existing.applicant=u and existing.scope_id=p_scope and existing.statement=s then return p_id; end if;
+  raise exception 'Request conflict' using errcode='23505';
+ end if;
+ insert into buklod_ccs_private.applications(id,applicant,scope_id,statement) values(p_id,u,p_scope,s);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'APPLY',p_id);
+ return p_id;
+end $$;
+create function public.buklod_ccs_decide_v1(p_id uuid,p_approve boolean,p_note text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); a buklod_ccs_private.applications%rowtype; n text:=btrim(p_note);
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501'; end if;
+ if p_approve is null or n is null or char_length(n) not between 5 and 2000 then raise exception 'Decision reason required'; end if;
+ select * into a from buklod_ccs_private.applications where id=p_id for update;
+ if not found or a.applicant=u then raise exception 'Forbidden' using errcode='42501'; end if;
+ if a.status<>'PENDING' then raise exception 'Already decided'; end if;
+ if p_approve then
+  if not exists(select 1 from public.buklod_scopes where id=a.scope_id and scope_type='LOCAL' and geo_level in ('BARANGAY','MUNICIPALITY_CITY','PROVINCE','REGION')) then raise exception 'Invalid geographic scope'; end if;
+  update buklod_ccs_private.appointments set status='EXPIRED' where (holder=a.applicant or scope_id=a.scope_id) and status in ('ACTIVE','LEAVE') and expires_at<=now();
+  insert into buklod_ccs_private.appointments(application_id,holder,scope_id,expires_at,appointed_by) values(a.id,a.applicant,a.scope_id,now()+interval '1 year',u);
+ end if;
+ update buklod_ccs_private.applications set status=case when p_approve then 'APPROVED' else 'DECLINED' end,decided_at=now(),decided_by=u,decision_note=n where id=a.id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,case when p_approve then 'APPROVE' else 'DECLINE' end,p_id);
+end $$;
+create function public.buklod_ccs_case_v1(p_id uuid,p_appointment uuid,p_category text,p_message text) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); m text:=btrim(p_message); c buklod_ccs_private.cases%rowtype;
+begin
+ if u is null or p_id is null or m is null or char_length(m) not between 10 and 4000 or p_category is null or p_category not in ('WELFARE','PROTECTION','LEAVE','SUPPORT','APPEAL','RESIGNATION') then raise exception 'Invalid request'; end if;
+ if not exists(select 1 from buklod_ccs_private.appointments a where a.id=p_appointment and a.holder=u and (p_category in ('APPEAL','PROTECTION','SUPPORT') or (a.status in ('ACTIVE','LEAVE') and a.expires_at>now()))) then raise exception 'Forbidden' using errcode='42501'; end if;
+ select * into c from buklod_ccs_private.cases where id=p_id;
+ if found then
+  if c.owner_id=u and c.appointment_id=p_appointment and c.category=p_category and c.message=m then return p_id; end if;
+  raise exception 'Request conflict' using errcode='23505';
+ end if;
+ if (select count(*) from buklod_ccs_private.cases where owner_id=u and created_at>now()-interval '1 day')>=10 then raise exception 'Daily request limit'; end if;
+ insert into buklod_ccs_private.cases(id,appointment_id,owner_id,category,message) values(p_id,p_appointment,u,p_category,m);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'CASE_OPEN',p_id);
+ return p_id;
+end $$;
+create function public.buklod_ccs_resolve_v1(p_id uuid,p_accept boolean,p_note text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.cases%rowtype; n text:=btrim(p_note);
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501'; end if;
+ if p_accept is null or n is null or char_length(n) not between 5 and 2000 then raise exception 'Resolution required'; end if;
+ select * into c from buklod_ccs_private.cases where id=p_id for update;
+ if not found or c.owner_id=u then raise exception 'Forbidden' using errcode='42501'; end if;
+ if c.status<>'OPEN' then raise exception 'Already reviewed'; end if;
+ if p_accept and c.category in ('LEAVE','RESIGNATION') then
+  update buklod_ccs_private.appointments set status=case when c.category='LEAVE' then 'LEAVE' else 'RESIGNED' end where id=c.appointment_id and holder=c.owner_id and status in ('ACTIVE','LEAVE') and expires_at>now();
+  if not found then raise exception 'Appointment no longer active'; end if;
+ end if;
+ update buklod_ccs_private.cases set status=case when p_accept then 'RESOLVED' else 'DECLINED' end,reviewed_by=u,reviewed_at=now(),resolution=n where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,case when p_accept then 'CASE_RESOLVED' else 'CASE_DECLINED' end,p_id);
+end $$;
+create function public.buklod_ccs_home_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); admin boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ admin:=coalesce(public.buklod_is_system_admin(),false);
+ return jsonb_build_object('admin',admin,
+ 'applications',coalesce((select jsonb_agg(to_jsonb(x)) from (select a.id,a.scope_id,s.name as territory,a.status,a.created_at,a.decision_note,a.statement from buklod_ccs_private.applications a join public.buklod_scopes s on s.id=a.scope_id where a.applicant=u order by a.created_at desc limit 50)x),'[]'::jsonb),
+ 'appointments',coalesce((select jsonb_agg(to_jsonb(x)) from (select a.id,s.name as territory,s.geo_level,case when a.expires_at<=now() and a.status in ('ACTIVE','LEAVE') then 'EXPIRED' else a.status end as status,a.expires_at from buklod_ccs_private.appointments a join public.buklod_scopes s on s.id=a.scope_id where a.holder=u order by a.appointed_at desc limit 50)x),'[]'::jsonb),
+ 'cases',coalesce((select jsonb_agg(to_jsonb(x)) from (select id,category,status,created_at,resolution from buklod_ccs_private.cases where owner_id=u order by created_at desc limit 50)x),'[]'::jsonb),
+ 'review_applications',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select a.id,a.applicant,a.statement,s.name as territory,a.created_at from buklod_ccs_private.applications a join public.buklod_scopes s on s.id=a.scope_id where a.status='PENDING' and a.applicant<>u order by a.created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end,
+ 'review_cases',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select id,owner_id,category,message,created_at from buklod_ccs_private.cases where status='OPEN' and owner_id<>u order by created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end);
+end $$;
+revoke all on function public.buklod_ccs_apply_v1(uuid,uuid,text),public.buklod_ccs_decide_v1(uuid,boolean,text),public.buklod_ccs_case_v1(uuid,uuid,text,text),public.buklod_ccs_resolve_v1(uuid,boolean,text),public.buklod_ccs_home_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_apply_v1(uuid,uuid,text),public.buklod_ccs_decide_v1(uuid,boolean,text),public.buklod_ccs_case_v1(uuid,uuid,text,text),public.buklod_ccs_resolve_v1(uuid,boolean,text),public.buklod_ccs_home_v1() to authenticated;
+commit;
