@@ -130,9 +130,57 @@ function FinanceHolds() {
   </View></Card>;
 }
 
+type ShareAward={source_key:string;award_id:string;source_kind:'daily_bible'|'devotional'|'abc_growth_lesson';bp:number;qmp:number;status:string};
+const shareLabels={daily_bible:'Daily Reading',devotional:'Word',abc_growth_lesson:'ABAKA'} as const;
+function ShareReversalReview({ownerId}:{ownerId:string}){
+ const shared=useThemedShared(),{theme}=useBuklodTheme();
+ const {run,busy,error,notice,setNotice}=useRequest();
+ const [rows,setRows]=useState<ShareAward[]>([]),[next,setNext]=useState<string|null>(null),[current,setCurrent]=useState<string|null>(null);
+ const [enabled,setEnabled]=useState(false),[loaded,setLoaded]=useState(false),[selected,setSelected]=useState<string|null>(null),[note,setNote]=useState('');
+ const reset=useCallback(()=>{setRows([]);setNext(null);setCurrent(null);setEnabled(false);setLoaded(false);setSelected(null);setNote('');},[]);
+ useFocusEffect(useCallback(()=>()=>reset(),[reset]));
+ const checkOwner=async(valid:()=>boolean)=>{
+  const {data,error}=await supabase.auth.getUser();
+  if(error||!valid()||data.user?.id!==ownerId)throw Error('Review session changed. Reload this screen.');
+ };
+ const load=async(valid:()=>boolean,after:string|null)=>{
+  await checkOwner(valid);if(!valid())return;
+  const data=await rpc('buklod_admin_mentoring_share_reversal_page_v1',{p_after:after,p_limit:20}).catch(()=>{throw Error('Share review is unavailable. Refresh after backend activation.');});
+  if(!valid())return;
+  if(!Array.isArray(data?.awards)||data.awards.length>20)throw Error('Share review unavailable.');
+  const safe=data.awards.filter((a:ShareAward)=>a&&uuid.test(a.award_id)&&typeof a.source_key==='string'&&Object.prototype.hasOwnProperty.call(shareLabels,a.source_kind)&&Number.isSafeInteger(a.bp)&&a.bp>0&&Number.isSafeInteger(a.qmp)&&a.qmp>0);
+  setRows(safe);setEnabled(data.operator_enabled===true);setLoaded(true);setCurrent(after);
+  setNext(typeof data.next_cursor==='string'&&data.next_cursor!==after?data.next_cursor:null);setSelected(null);setNote('');
+ };
+ const apply=(a:ShareAward)=>void run(async valid=>{
+  if(!enabled||selected!==a.award_id||a.status!=='INVALID'||note.trim().length<10||!uuid.test(a.award_id))return;
+  await checkOwner(valid);if(!valid())return;
+  const result=await rpc('buklod_admin_apply_mentoring_share_reversal_v1',{p_award:a.award_id,p_note:note.trim(),p_confirmed:true}).catch(()=>{throw Error('Correction could not be confirmed. Reload the review before retrying.');});
+  if(!valid())return;
+  const message=result==='REVERSED'||result==='ALREADY_REVERSED'?'Correction recorded for the mentor share only.':['CLOSED_PERIOD_REVIEW','SPENT_BP_REVIEW','FINANCE_REVIEW_PENDING'].includes(result)?'Preserved original award; routed to finance review without deduction.':'No adjustment confirmed. Review the current source status.';
+  await load(valid,current);if(valid())setNotice(message);
+ });
+ return <Card><View style={{gap:8}}>
+  <Text style={shared.h2}>Mentor activity-share review</Text>
+  <Text style={shared.muted}>Review credited Daily Reading, Word and ABAKA shares. Only a confirmed invalid source can be corrected; the learner's original reward is not adjusted here.</Text>
+  <Action label="Load share review" disabled={busy} onPress={()=>void run(v=>load(v,null))}/>
+  {loaded&&!enabled&&<Text style={shared.muted}>Share corrections are not enabled.</Text>}
+  {loaded&&!rows.length&&<Text style={shared.muted}>No visible awards on this page.</Text>}
+  {!!error&&<Text accessibilityRole="alert" style={{color:theme.danger}}>{error}</Text>}
+  {!!notice&&<Text style={shared.body}>{notice}</Text>}
+  {rows.map(a=><View key={a.award_id} style={{gap:6,padding:8,borderWidth:1,borderColor:theme.border,borderRadius:8}}>
+   <Text style={shared.body}>{shareLabels[a.source_kind]} · {a.bp} BP · {a.qmp} QMP · {pretty(a.status)}</Text>
+   <Text selectable style={shared.muted}>Award ID: {a.award_id}</Text>
+   {enabled&&a.status==='INVALID'&&(selected===a.award_id?<><Field value={note} onChange={setNote} busy={busy} placeholder="Documented source review (10+ characters)"/><Text style={shared.muted}>Confirm this exact mentor award only. Spent BP or closed periods are held for finance review.</Text><Action label="Confirm single share correction" disabled={busy||note.trim().length<10} onPress={()=>apply(a)}/><Action label="Cancel correction" disabled={busy} onPress={()=>{setSelected(null);setNote('');}}/></>:<Action label="Review invalid share" disabled={busy} onPress={()=>{setSelected(a.award_id);setNote('');}}/>)}
+  </View>)}
+  {next&&<Action label="Next share review page" disabled={busy} onPress={()=>void run(v=>load(v,next))}/>}
+  {busy&&<ActivityIndicator color={theme.accent}/>}
+ </View></Card>;
+}
+
 export function BuklodMentoringIntegrityAdminCard() {
   const {user,hasRole} = useAuth();
   return user?.id && hasRole('system_admin')
-    ? <React.Fragment key={user.id}><AdminIntegrity/><FinanceHolds/></React.Fragment>
+    ? <React.Fragment key={user.id}><AdminIntegrity/><FinanceHolds/><ShareReversalReview ownerId={user.id}/></React.Fragment>
     : null;
 }
