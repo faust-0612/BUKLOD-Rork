@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createWallOutboxStage} from '../src/lib/buklodWallOutboxStage.ts';
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',X='11111111-1111-4111-8111-111111111111';
+test('saved job exclusive lease and explicit uncertain acknowledgement',async()=>{
+ const m=new Map();
+ const outbox=createWallOutboxStage({read:async k=>m.get(k)??null,write:async(k,v)=>{m.set(k,v)},remove:async k=>{m.delete(k)}},{stat:async()=>null,mkdir:async()=>{},copy:async()=>{},removeTree:async()=>{}},'file:///private/');
+ await outbox.stage(A,X,{body:'test',category:'reflection',mentionIds:[]},[]);
+ await outbox.acquire(A,X);
+ await assert.rejects(outbox.acquire(A,X),/already active/);
+ await assert.rejects(outbox.discardIdle(A,X),/active/);
+ await outbox.markUncertain(A,X);
+ await assert.rejects(outbox.acknowledgeUncertain(A,X),/active/);
+ outbox.release(A,X);
+ await assert.rejects(outbox.discardIdle(A,X),/Resolve server status/);
+ await outbox.acknowledgeUncertain(A,X);
+ assert.equal(await outbox.inspect(A),null);
+});
+test('eligible native draft staged before composer clears and uncertain state before write',()=>{
+ const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
+ const p=wall.slice(wall.indexOf('const publish=async('),wall.indexOf('/* BUKLOD_COMMUNITY_AUTHOR_FOLLOW_ALL_R2 */'));
+ assert.ok(p.indexOf('await outbox.stage(')<p.indexOf("setBody('')"));
+ assert.ok(p.indexOf('await getNativeWallOutbox().markUncertain')<p.indexOf('await createPost(uploaded[0]??null)'));
+ assert.match(p,/snapshot.audience==='public'&&!snapshot.wallVideo/);
+ assert.match(p,/existing.phase!=='ready'/);
+ assert.match(p,/post-\$\{stagedOperationId\}-\$\{uploadAttemptId\}-\$\{index\}/);
+ assert.match(wall,/RETRY SAVED PUBLIC POST/);
+ assert.match(wall,/Alert.alert\('Retry saved public post'/);
+});
+
+test('explicit retry never assumes a prior non-overwriting storage object is complete',()=>{
+ const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
+ assert.match(wall,/const uploadAttemptId=stagedOperationId\?WallOutboxCrypto.randomUUID\(\):null/);
+ assert.match(wall,/createdPostId&&checkpointId&&!checkpointClearFailed/);
+});
+
+test('staging cannot clear a newer draft or retry a saved job after account switch',()=>{
+ const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
+ const p=wall.slice(wall.indexOf('const publish=async()=>'),wall.indexOf('/* BUKLOD_COMMUNITY_AUTHOR_FOLLOW_ALL_R2 */'));
+ assert.match(p,/const submittedDraftRevision=wallDraftRevisionRef.current/);
+ assert.ok(p.indexOf('wallDraftRevisionRef.current!==submittedDraftRevision')<p.indexOf("setBody('')"));
+ assert.match(wall,/if\(commentAccountIdRef.current===job.owner\)void publishSavedWallDraft\(job.operationId\)/);
+ assert.ok(p.indexOf('finalPublishAuth.session?.user.id!==snapshot.userId')<p.indexOf('await createPost(uploaded[0]??null)'));
+});

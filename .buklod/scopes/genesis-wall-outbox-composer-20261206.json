@@ -1,0 +1,58 @@
+{
+  "contractVersion": 2,
+  "objective": "Wire native durable staging to basic public text/photo Wall posts with explicit retry and no automatic ambiguous replay.",
+  "baseRef": "c3a26fa7d22f2673b5a69a49bada57849f09c44e",
+  "productionBaselineEvidence": "MAIN composer has an owner checkpoint and existing private outbox stage foundation but no caller; public audience fixed. New Wall GIFs disabled. Video and creative metadata cannot yet be restored exactly.",
+  "chosenApproach": "Stage eligible basic native drafts before clearing, lease the exact operation, mark uncertain before canonical create, confirm and clean local copies after attachment, offer explicit retry/discard/check-feed UI. Use fresh non-overwriting object paths per explicit attempt; stable remote resume is deferred.",
+  "selectionRationale": "Preserves legacy API and existing complex composer paths while providing actual restart recovery for supported basic drafts.",
+  "preserveBehaviors": [
+    "Web and complex video/creative/mention posts retain current publishing path.",
+    "No automatic legacy create replay, no public filesystem paths, no production grants.",
+    "Existing media policies and reward logic unchanged."
+  ],
+  "alternativeApproaches": [
+    "Blind replay after server timeout risks duplicate awards.",
+    "Restoring incomplete video or creative metadata risks semantic regressions."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "auth-privacy"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/buklod.tsx",
+    "src/lib/buklodWallOutboxStage.ts",
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs",
+    ".buklod/scopes/genesis-wall-outbox-composer-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Executable lease/uncertain acknowledgement test and source ordering checks.",
+    "Exact Main QA; remaining full video/creative/Connect staging and real idempotent receipt integration not claimed.",
+    "Retry never overwrites or assumes completeness of an earlier storage object; remote offset resume and orphan cleanup remain unresolved."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Connect the native staging foundation to basic public composer recovery.",
+      "preservedBehaviors": [
+        "Keep existing canonical create and media attachment APIs and complex composer paths."
+      ],
+      "tests": [
+        "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Retain exact account-owned saved upload and explicit review before retry.",
+      "preservedBehaviors": [
+        "Public Wall navigation and original account guard remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+      ]
+    }
+  ]
+}
