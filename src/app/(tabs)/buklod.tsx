@@ -3247,35 +3247,46 @@ const load=useCallback(async(options?:{
     user.id
  };
 
- // Native basic public drafts only: retain creative, video and mention flows unchanged.
+ // Native basic public drafts only: one validated Wall video and/or photos, no creative or mention replay.
  // A saved job is never replayed automatically, and never changes its public audience.
  if(Platform.OS!=='web'){
   try{
    const outbox=getNativeWallOutbox();
    const existing=await outbox.inspect(submitOwner);
    if(commentAccountIdRef.current!==submitOwner)throw Error('Account changed.');
-   const eligible=snapshot.audience==='public'&&!snapshot.wallVideo&&!snapshot.communityGif&&!snapshot.musicTrack&&snapshot.motionPreset==='none'&&isDefaultWallPostStyle(snapshot.wallStyle)&&snapshot.mentions.length===0&&snapshot.collageLayout==='grid'&&snapshot.photos.every(photo=>!!photo.mimeType);
+   const eligible=snapshot.audience==='public'&&(!snapshot.wallVideo||(['video/mp4','video/quicktime'].includes(snapshot.wallVideo.mimeType)&&Number.isSafeInteger(snapshot.wallVideo.durationSeconds)&&snapshot.wallVideo.durationSeconds>0&&snapshot.wallVideo.durationSeconds<=BUKLOD_WALL_VIDEO_MAX_DURATION_SECONDS))&&!snapshot.communityGif&&!snapshot.musicTrack&&snapshot.motionPreset==='none'&&isDefaultWallPostStyle(snapshot.wallStyle)&&snapshot.mentions.length===0&&snapshot.collageLayout==='grid'&&snapshot.photos.every(photo=>!!photo.mimeType);
    if(existing){
     if(!recovering||existing.operationId!==recoveryId||existing.phase!=='ready')throw Error('A saved upload requires attention.');
     if(body.trim()||photos.length||wallVideo186O||communityGif||composerMusicTrack||composerMotionPreset!=='none'||!isDefaultWallPostStyle(draftWallStyle))throw Error('Finish or clear your current draft before recovering a saved upload.');
     await outbox.acquire(submitOwner,existing.operationId);
     stagedOperationId=existing.operationId;stagedActive=true;
     const recovered=await outbox.restore(submitOwner,existing.operationId);
-    if(recovered.draft.mentionIds.length||recovered.assets.some(asset=>!asset.mimeType.startsWith('image/'))||!['reflection','testimony','encouragement','discussion'].includes(recovered.draft.category))throw Error('Saved upload needs manual review.');
+    if(recovered.draft.mentionIds.length||!['reflection','testimony','encouragement','discussion'].includes(recovered.draft.category))throw Error('Saved upload needs manual review.');
     snapshot.body=recovered.draft.body;
     snapshot.category=recovered.draft.category as typeof snapshot.category;
-    snapshot.photos=recovered.assets.map((asset,index)=>({id:existing.operationId+'-'+index,uri:asset.uri,mimeType:asset.mimeType,sizeBytes:asset.sizeBytes}));
+    const savedVideo=recovered.assets.find(asset=>asset.mimeType.startsWith('video/'));
+    if(savedVideo){
+     const durationSeconds=recovered.draft.videoDurationSeconds??0;
+     if(!durationSeconds||validateCommunityVideoUpload({durationSeconds,sizeBytes:savedVideo.sizeBytes,isReel:false}))throw Error('Saved video no longer meets Wall limits.');
+     snapshot.wallVideo={uri:savedVideo.uri,mimeType:savedVideo.mimeType,sizeBytes:savedVideo.sizeBytes,durationSeconds};
+    }
+    snapshot.photos=recovered.assets.filter(asset=>asset.mimeType.startsWith('image/')).map((asset,index)=>({id:existing.operationId+'-'+index,uri:asset.uri,mimeType:asset.mimeType,sizeBytes:asset.sizeBytes}));
     snapshot.collageLayout='grid';
    }else if(recovering){throw Error('Saved upload no longer exists.');}
    else if(eligible){
     setBusy(true);
     setPublishNotice('Saving private upload draft…');
     const operationId=WallOutboxCrypto.randomUUID();
-    await outbox.stage(submitOwner,operationId,{body:snapshot.body,category:snapshot.category,mentionIds:[]},snapshot.photos.map(photo=>({uri:photo.uri,mimeType:photo.mimeType!})));
+    await outbox.stage(submitOwner,operationId,{body:snapshot.body,category:snapshot.category,mentionIds:[],...(snapshot.wallVideo?{videoDurationSeconds:snapshot.wallVideo.durationSeconds}:{})},[...snapshot.photos.map(photo=>({uri:photo.uri,mimeType:photo.mimeType!})),...(snapshot.wallVideo?[{uri:snapshot.wallVideo.uri,mimeType:snapshot.wallVideo.mimeType}]:[])]);
     await outbox.acquire(submitOwner,operationId);
     stagedOperationId=operationId;stagedActive=true;
     const saved=await outbox.restore(submitOwner,operationId);
     snapshot.photos=snapshot.photos.map((photo,index)=>({...photo,uri:saved.assets[index].uri,sizeBytes:saved.assets[index].sizeBytes}));
+    if(snapshot.wallVideo){
+     const stagedVideo=saved.assets.find(asset=>asset.mimeType.startsWith('video/'));
+     if(!stagedVideo)throw Error('Saved video is missing.');
+     snapshot.wallVideo={...snapshot.wallVideo,uri:stagedVideo.uri,sizeBytes:stagedVideo.sizeBytes};
+    }
    }
    if(commentAccountIdRef.current!==submitOwner)throw Error('Account changed.');
    if(wallDraftRevisionRef.current!==submittedDraftRevision)throw Error('Your draft changed during preparation. Your current draft was kept.');
@@ -3468,6 +3479,14 @@ const load=useCallback(async(options?:{
    }
 
    if(snapshot.wallVideo){
+    await assertLivePublishOwner();
+    if(stagedOperationId){
+     const validation=validateCommunityVideoUpload({durationSeconds:snapshot.wallVideo.durationSeconds,sizeBytes:snapshot.wallVideo.sizeBytes,isReel:false});
+     if(validation)throw Error(validation);
+     const quota=await assertCommunityVideoQuotaAvailable(snapshot.wallVideo.sizeBytes);
+     await assertLivePublishOwner();
+     if(!quota.allowed)throw Error('Monthly video allowance is unavailable or exhausted.');
+    }
     publishStage = 'upload_video';
     const lowerMime=
      snapshot.wallVideo
@@ -3485,8 +3504,9 @@ const load=useCallback(async(options?:{
       ? 'mov'
       : 'mp4';
 
-    const videoPath=
-     `${snapshot.userId}/post-video-${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+    const videoPath=stagedOperationId
+     ? `${snapshot.userId}/post-video-${stagedOperationId}-${uploadAttemptId}.${extension}`
+     : `${snapshot.userId}/post-video-${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
 
     setVideoUploadPercent186O(0);
     setNotice(
@@ -6234,7 +6254,7 @@ const communityFeedRows =
      <Text style={{color:colors.greenDark,fontWeight:'700'}}>Saved upload · {savedWallUpload.phase}</Text>
      {savedWallUpload.phase==='ready'&&<Button title="RETRY SAVED PUBLIC POST" onPress={()=>{
       const job=savedWallUpload;
-      Alert.alert('Retry saved public post','This will upload and publish the saved text/photos publicly. It will not publish any current composer draft.',[
+      Alert.alert('Retry saved public post','This will upload and publish the saved text and media publicly. It will not publish any current composer draft.',[
        {text:'Cancel',style:'cancel'},{text:'Retry',onPress:()=>{if(commentAccountIdRef.current===job.owner)void publishSavedWallDraft(job.operationId);}},
       ]);
      }}/>}
