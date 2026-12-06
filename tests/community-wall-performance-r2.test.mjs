@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const wall = readFileSync('src/app/(tabs)/buklod.tsx', 'utf8');
+const load = wall.slice(wall.indexOf('const load=useCallback(async(options?'), wall.indexOf('/* PATCH_166H_INITIAL_LOAD */'));
+test('group and follow-back do not block feed critical path', () => {
+  assert.match(load, /if \(!appendPage186L\) void withBuklodTimeout/);
+  assert.match(load, /const rpcResult = await withBuklodTimeout/);
+  assert.match(load, /const followBackPromise =/);
+  assert.doesNotMatch(load, /followsViewerResult/);
+  assert.ok(load.indexOf('const rankAndClusterPromise') < load.indexOf('const [\n    hydratedFeedRows'));
+  assert.match(load, /communityLoadSeq !== communityLoadSeqRef.current \|\| result\?\.error/);
+});
+test('offline and failed append preserve existing feed and retryability', () => {
+  assert.match(load, /if\(appendPage186L\) return -1/);
+  assert.match(load, /!cachedPosts\?\.length \|\| authoritativeFeedReceived/);
+  assert.match(load, /setPosts\(previous => previous.length \? previous : onlyVisiblePosts/);
+  assert.match(load, /return Array.isArray\(data\) \? data.length/);
+});
+test('weak connection page limit used for both refresh and append', () => {
+  assert.equal((wall.match(/const pageLimit = communityFirstPageLimit\(classifyNetworkQuality\(\)\);/g) || []).length, 2);
+  assert.match(wall, /Number\(count\)<pageLimit/);
+  assert.match(wall, /Number\(count\)>=pageLimit/);
+});
+test('reaction state remains on the authoritative path and ads remain intact', () => {
+  assert.match(load, /myReactionResult/);
+  assert.match(wall, /set_buklod_post_reaction_v3/);
+  assert.match(wall, /buildCommunityFeedWithInlineAds/);
+  assert.match(wall, /<BuklodCommunityInlineAd/);
+});

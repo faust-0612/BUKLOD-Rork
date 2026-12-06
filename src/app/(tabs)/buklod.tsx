@@ -170,7 +170,7 @@ import {
   classifyNetworkQuality,
   communityFirstPageLimit,
 } from '@/lib/buklodNetworkQuality';
-import { shouldReportCommunityFeedFailure } from '@/lib/communityFeedTelemetry';
+import { recordCommunityFeedMetric, shouldReportCommunityFeedFailure } from '@/lib/communityFeedTelemetry';
 import { SCALE_LIMITS } from '@/lib/performanceScale';
 import {
   hydratePersonNamesOnRows,
@@ -1880,6 +1880,7 @@ const load=useCallback(async(options?:{
       )
     );
   const communityLoadSeq=++communityLoadSeqRef.current;
+  let authoritativeFeedReceived = false;
   const communityBaseCacheKey=
     user
       ? communityFeedCacheKey(
@@ -1930,7 +1931,7 @@ const load=useCallback(async(options?:{
     void cachedPostsPromise
       .then(cachedPosts=>{
         if(
-          !cachedPosts?.length ||
+          !cachedPosts?.length || authoritativeFeedReceived ||
           communityLoadSeq!==
             communityLoadSeqRef.current
         ){
@@ -1968,7 +1969,8 @@ const load=useCallback(async(options?:{
       return onlyVisiblePosts(cachedPosts??[]).length;
     }
   } else if (!communityOnlineRef.current) {
-    return 0;
+    // Offline append is retryable, not proof of the end of the feed.
+    return -1;
   }
 
   /*
@@ -1978,11 +1980,9 @@ const load=useCallback(async(options?:{
    * feed RPC. Fetch both together so the feed no longer waits for an
    * unrelated round-trip first.
    */
-  const [
-    groupResult,
-    rpcResult,
-  ] = await Promise.all([
-    withBuklodTimeout<any>(
+  // WALL_PERFORMANCE_R2: group context is not part of the feed contract.
+  // Do not request it for every subsequent page or block the feed on it.
+  if (!appendPage186L) void withBuklodTimeout<any>(
       supabase
         .from('group_members')
         .select(
@@ -1994,11 +1994,13 @@ const load=useCallback(async(options?:{
         .maybeSingle(),
       5000,
       'Community group'
-    ).catch(() => ({
-      data: null,
-      error: null,
-    })),
-    withBuklodTimeout<{data:any,error:any}>(
+    ).then(result => {
+      if (communityLoadSeq === communityLoadSeqRef.current && !result?.error) {
+        setGroup(result?.data?.buklod_groups ?? null);
+      }
+    }).catch(() => undefined);
+  const feedStartedAt = Date.now();
+  const rpcResult = await withBuklodTimeout<{data:any,error:any}>(
       (supabase as any).rpc(
         'get_buklod_public_community_feed_v7_page',
         {
@@ -2021,34 +2023,31 @@ const load=useCallback(async(options?:{
           'Community timed out.'
         )
       }
-    })),
-  ]);
+    }));
+  recordCommunityFeedMetric({
+    stage: 'feed_rpc', elapsedMs: Date.now() - feedStartedAt,
+    status: rpcResult?.error ? 'error' : 'ok',
+    rowCount: Array.isArray(rpcResult?.data) ? rpcResult.data.length : 0,
+    quality: classifyNetworkQuality(),
+  });
 
-  if(
-    communityLoadSeq !==
-    communityLoadSeqRef.current
-  ){
-    return -1;
-  }
-
-  const m =
-    groupResult?.data;
-  const g:any =
-    m?.buklod_groups ?? null;
-  setGroup(g);
+  if(communityLoadSeq !== communityLoadSeqRef.current) return -1;
 
   const data=rpcResult?.data;
   const error=rpcResult?.error;
   if(error){
+    // Never replace a longer, visible feed with a cached first page on append failure.
+    if(appendPage186L) return -1;
     if(communityCacheKey){
       const cachedPosts=
         await readOfflineCache<any[]>(
           communityCacheKey
         );
 
+      if(communityLoadSeq !== communityLoadSeqRef.current) return -1;
       if(cachedPosts?.length){
-        setPosts(onlyVisiblePosts(cachedPosts));
-        return onlyVisiblePosts(cachedPosts).length;
+        setPosts(previous => previous.length ? previous : onlyVisiblePosts(cachedPosts));
+        return -1;
       }
     }
 
@@ -2063,6 +2062,7 @@ const load=useCallback(async(options?:{
 
     return -1;
   }
+  authoritativeFeedReceived = true;
   /* PATCH_154N_COMMUNITY_FEED_ROWS */
   let feedRows=
     onlyVisiblePosts((data??[]) as any[]);
@@ -2109,11 +2109,68 @@ const load=useCallback(async(options?:{
         .filter(Boolean)
     )];
 
+  // Start independent rank and cluster requests alongside other enrichment.
+// COMMUNITY_AUTHOR_CIRCLE_RANK
+  const authorIds = Array.from(
+    new Set(
+      feedRows
+        .map((p: any) => p.user_id)
+        .filter(Boolean)
+    )
+  );
+
+  const rankAndClusterPromise = Promise.all([
+    authorIds.length
+      ? withBuklodTimeout<{data:any}>(
+          (supabase as any).rpc(
+            'get_member_circle_ranks_v1',
+            {
+              p_user_ids: authorIds,
+            }
+          ),
+          4000,
+          'Community ranks'
+        ).catch(() => ({
+          data: null as any
+        }))
+      : Promise.resolve({
+          data: null as any
+        }),
+    withBuklodTimeout(
+      getClusterLabels(
+        authorIds as string[]
+      ),
+      4000,
+      'Community clusters'
+    ).catch(() => (
+      {} as Record<string, string>
+    )),
+  ]);
+
+
+  // Follow-back is display-only; it must not delay posts or reaction state.
+  const followBackPromise = followBackAuthorIds.length
+      ? withBuklodTimeout<any>(
+          supabase
+            .from('buklod_user_follows')
+            .select('follower_id')
+            .eq('followed_user_id', user.id)
+            .in('follower_id', followBackAuthorIds),
+          5000,
+          'Community follow back'
+        ).catch(() => ({
+          data: [] as any[],
+          error: true,
+        }))
+      : Promise.resolve({
+          data: [] as any[],
+          error: null,
+        });
+
   const [
     hydratedFeedRows,
     myReactionResult,
     mediaResult,
-    followsViewerResult,
   ] = await Promise.all([
     hydratePersonNamesOnRows(
       feedRows,
@@ -2156,23 +2213,7 @@ const load=useCallback(async(options?:{
       data: [] as any[],
       error: null,
     })),
-    followBackAuthorIds.length
-      ? withBuklodTimeout<any>(
-          supabase
-            .from('buklod_user_follows')
-            .select('follower_id')
-            .eq('followed_user_id', user.id)
-            .in('follower_id', followBackAuthorIds),
-          5000,
-          'Community follow back'
-        ).catch(() => ({
-          data: [] as any[],
-          error: null,
-        }))
-      : Promise.resolve({
-          data: [] as any[],
-          error: null,
-        }),
+
   ]);
 
   if(
@@ -2193,12 +2234,6 @@ const load=useCallback(async(options?:{
   const myReactionError =
     myReactionResult?.error;
 
-  const followsViewer=
-    new Set(
-      (followsViewerResult?.data??[])
-        .map((row:any)=>String(row.follower_id??'').trim())
-        .filter(Boolean)
-    );
 
   if(!myReactionError){
     for(
@@ -2225,8 +2260,6 @@ const load=useCallback(async(options?:{
       (p:any)=>{
         return{
           ...p,
-          author_follows_viewer:
-            followsViewer.has(String(p.user_id??'').trim()),
           my_reaction:
             myReactionByPost[p.id]??null,
           media_url:
@@ -2237,6 +2270,25 @@ const load=useCallback(async(options?:{
         };
       }
     );
+
+  const applyFollowBack = () => {
+    void followBackPromise.then(result => {
+      if (communityLoadSeq !== communityLoadSeqRef.current || result?.error) return;
+      const follows = new Set((result?.data ?? []).map((row:any) => String(row.follower_id ?? '').trim()));
+      const requested = new Set(postIds.map(String));
+      setPosts(current => {
+        let changed = false;
+        const updated = current.map(post => {
+          if (!requested.has(String(post.id))) return post;
+          const value = follows.has(String(post.user_id ?? '').trim());
+          if (post.author_follows_viewer === value) return post;
+          changed = true;
+          return { ...post, author_follows_viewer: value };
+        });
+        return changed ? updated : current;
+      });
+    }).catch(() => undefined);
+  };
 
   // PATCH_161H_MEDIA_LOAD
   const mediaMap:
@@ -2382,6 +2434,8 @@ const load=useCallback(async(options?:{
       return merged;
     });
 
+    applyFollowBack();
+
     /*
      * BUKLOD_FB_LIKE_COMMUNITY_MEDIA_R1_BACKGROUND
      *
@@ -2513,45 +2567,7 @@ const load=useCallback(async(options?:{
     }
   }
 
-// COMMUNITY_AUTHOR_CIRCLE_RANK
-  const authorIds = Array.from(
-    new Set(
-      next
-        .map((p: any) => p.user_id)
-        .filter(Boolean)
-    )
-  );
-
-  const [
-    rankResult,
-    clusterMap,
-  ] = await Promise.all([
-    authorIds.length
-      ? withBuklodTimeout<{data:any}>(
-          (supabase as any).rpc(
-            'get_member_circle_ranks_v1',
-            {
-              p_user_ids: authorIds,
-            }
-          ),
-          4000,
-          'Community ranks'
-        ).catch(() => ({
-          data: null as any
-        }))
-      : Promise.resolve({
-          data: null as any
-        }),
-    withBuklodTimeout(
-      getClusterLabels(
-        authorIds as string[]
-      ),
-      4000,
-      'Community clusters'
-    ).catch(() => (
-      {} as Record<string, string>
-    )),
-  ]);
+  const [rankResult, clusterMap] = await rankAndClusterPromise;
 
   if(
     communityLoadSeq !==
@@ -2625,6 +2641,8 @@ const load=useCallback(async(options?:{
     });
   }
 
+  if (appendPage186L) applyFollowBack();
+
   // Hydrate real author + comment content independently from ranks and
   // media. A late result updates only its own posts; stale loads/account
   // switches cannot overwrite another feed's rows or comments.
@@ -2658,7 +2676,8 @@ const load=useCallback(async(options?:{
       .catch(error => console.warn('Community older-page media:', error?.message ?? error));
   }
 
-  return preparedPosts186L.length;
+  // Pagination exhaustion reflects server page length, not locally revoked rows.
+  return Array.isArray(data) ? data.length : preparedPosts186L.length;
  },[
   user?.id,
   publicLocationScopeId,
@@ -5294,11 +5313,12 @@ const loadMoreCommunity186L=
         true;
 
       try{
+        const pageLimit = communityFirstPageLimit(classifyNetworkQuality());
         const count=
           await load({
             append:true,
             offset:posts.length,
-            limit:40
+            limit:pageLimit
           });
 
         if(
@@ -5308,7 +5328,7 @@ const loadMoreCommunity186L=
         }
 
         if(
-          Number(count)<40
+          Number(count)<pageLimit
         ){
           setCommunityHasMore186L(
             false
@@ -5340,18 +5360,19 @@ const refreshCommunity186L=
         true;
 
       try{
+        const pageLimit = communityFirstPageLimit(classifyNetworkQuality());
         const count=
           await load({
             append:false,
             offset:0,
-            limit:40
+            limit:pageLimit
           });
 
         if(
           Number(count)>=0
         ){
           setCommunityHasMore186L(
-            Number(count)>=40
+            Number(count)>=pageLimit
           );
         }
       }
