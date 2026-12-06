@@ -64,13 +64,14 @@ try {
  assert.deepEqual(await counts(),{posts:1,awards:2,receipts:2});
  const gifOp='aa000000-0000-0000-0000-000000000003';
  const gifItem={media_path:gif,media_mime_type:'image/gif',media_size_bytes:321};
- await assert.rejects(publish(A,gifOp,[gifItem,image()],''),/GIF must be the only media item/);
+ await assert.rejects(publish(A,gifOp,[gifItem,image()],''),/New Wall GIF posting is disabled/);
+ await assert.rejects(publish(A,gifOp,[gifItem],''),/New Wall GIF posting is disabled/);
  assert.deepEqual(await counts(),{posts:1,awards:2,receipts:2});
  await login(A);
- const gifId=await publish(A,gifOp,[gifItem],'');
- assert.equal(await publish(A,gifOp,[gifItem],''),gifId);
+ const textId=await publish(A,gifOp,[],'');
+ assert.equal(await publish(A,gifOp,[],''),textId);
  await db.exec('reset role');
- assert.equal((await rows('select body from public.fixture_posts where id=$1',[gifId]))[0].body,'Shared a GIF.');
+ assert.equal((await rows('select body from public.fixture_posts where id=$1',[textId]))[0].body,'Shared an update.');
  assert.deepEqual(await counts(),{posts:2,awards:3,receipts:3});
  await db.exec("update public.profiles set is_active=false where id='"+A+"'");
  await login(A);
