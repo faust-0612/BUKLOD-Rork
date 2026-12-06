@@ -1,0 +1,36 @@
+name: Genesis ABAKA provider to unpublished draft QA
+on:
+  push:
+    branches: [qa/genesis-abaka-provider-draft-20261206]
+permissions:
+  contents: read
+jobs:
+  synth:
+    if: github.ref == 'refs/heads/qa/genesis-abaka-provider-draft-20261206'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare ephemeral database
+        run: npm install --prefix "$RUNNER_TEMP/abaka-fixture" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.3.15
+      - name: Check exact worker and migration locally
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          export PGLITE_ENTRY="$RUNNER_TEMP/abaka-fixture/node_modules/@electric-sql/pglite/dist/index.js"
+          node tests/genesis-abaka-provider-draft-fixture.mjs
+      - name: Generate one fixture draft via Gemini and confirm that it remains unpublished
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ABAKA_GEMINI_MODEL: ${{ vars.ABAKA_GEMINI_MODEL }}
+          PROBE_REAL_PROVIDER: '1'
+        run: |
+          set -euo pipefail
+          export PGLITE_ENTRY="$RUNNER_TEMP/abaka-fixture/node_modules/@electric-sql/pglite/dist/index.js"
+          node tests/genesis-abaka-provider-draft-fixture.mjs
