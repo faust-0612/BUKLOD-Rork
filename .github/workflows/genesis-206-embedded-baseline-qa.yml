@@ -1,0 +1,70 @@
+name: Genesis build 32 embedded baseline audit
+on:
+  push:
+    branches: [qa/genesis-206-embedded-20261206]
+    paths:
+      - '.github/workflows/genesis-206-embedded-baseline-qa.yml'
+permissions:
+  contents: read
+jobs:
+  embedded:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && github.ref == 'refs/heads/qa/genesis-206-embedded-20261206'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      BUKLOD_APP_TARGET: main
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Read the signed Android build and verify its embedded bundle
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          test -n "$EXPO_TOKEN"
+          npx eas-cli@latest build:view 0869e600-ab7b-4d18-b32e-4cda28e5e909 --json > "$work/build.json"
+          python - "$work/build.json" "$work/store.aab" <<'PY'
+          import hashlib,json,pathlib,sys,urllib.parse,urllib.request,zipfile
+          b=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          runtime=(b.get('runtime') or {}).get('version') or b.get('runtimeVersion')
+          assert b.get('id')=='0869e600-ab7b-4d18-b32e-4cda28e5e909'
+          for k,v in {'status':'FINISHED','platform':'ANDROID','distribution':'STORE','appVersion':'2.0.6','channel':'production','gitCommitHash':'4c311efb1d51906cb128259ad6efbca066ae70e6'}.items():
+            assert b.get(k)==v, f'Signed build mismatch: {k}'
+          assert str(b.get('appBuildVersion'))=='32'
+          assert runtime=='2.0.6-genesis-production-rc'
+          def allow(u):
+            p=urllib.parse.urlsplit(u)
+            return p.scheme=='https' and p.username is None and p.password is None and (p.hostname in ('expo.dev','storage.googleapis.com') or (p.hostname or '').endswith('.expo.dev'))
+          class SignedRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+              if not allow(newurl): raise ValueError('Unexpected artifact redirect host')
+              return super().redirect_request(req,fp,code,msg,headers,newurl)
+          u=(b.get('artifacts') or {}).get('buildUrl')
+          assert isinstance(u,str) and allow(u), 'No trusted artifact URL'
+          target=pathlib.Path(sys.argv[2])
+          try:
+            with urllib.request.build_opener(SignedRedirect()).open(u,timeout=90) as res,target.open('wb') as f:
+              total=0
+              while chunk:=res.read(1024*1024):
+                total+=len(chunk)
+                if total>512*1024*1024: raise ValueError('Signed artifact exceeds expected size')
+                f.write(chunk)
+          except Exception:
+            raise SystemExit('Could not fetch the signed build artifact')
+          with zipfile.ZipFile(target) as z:
+            assert 'base/manifest/AndroidManifest.xml' in z.namelist()
+            matches=[n for n in z.namelist() if n.startswith('base/assets/') and n.endswith('index.android.bundle')]
+            assert len(matches)==1,'No unique embedded Android JS bundle'
+            data=z.read(matches[0]);assert len(data)>1000000
+            assert any(n.upper().startswith('META-INF/') and n.upper().endswith(('.RSA','.EC','.DSA')) for n in z.namelist())
+          print('GENESIS_EMBEDDED_BASELINE '+json.dumps({'build':32,'runtime':runtime,'embeddedBundleSha256':hashlib.sha256(data).hexdigest(),'embeddedBundleBytes':len(data),'rollbackApplied':False,'publicationAuthorized':False}))
+          PY
