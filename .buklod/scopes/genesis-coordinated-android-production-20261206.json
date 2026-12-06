@@ -13,7 +13,8 @@
     "supabase/migrations/20261206011800_academy_public_qr_lookup_budget.sql",
     "tests/academy-qr-database-budget.test.mjs",
     "tests/genesis-android-production-promotion.test.cjs",
-    "supabase/tests/academy_qr_lookup_budget_access.sql"
+    "supabase/tests/academy_qr_lookup_budget_access.sql",
+    "scripts/db-reconcile/run-academy-qr-database-budget-fixture.mjs"
   ],
   "acceptanceChecks": [
     "Readback confirms existing Android artifact bytes, not a new export or publish.",

@@ -14,9 +14,21 @@ function parse(raw,label) {
   try{return JSON.parse(raw);}catch{throw Error(label+' is invalid');}
 }
 const strip=x=>x.currentPage??x.updates??x;
-const cli=(...args)=>JSON.parse(execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json',...(args[0]==='update:view'?[]:['--non-interactive'])],{encoding:'utf8',timeout:120000,stdio:['ignore','pipe','pipe']}));
+const cli=(...args)=>parseToolJson(execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json',...(args[0]==='update:view'?[]:['--non-interactive'])],{encoding:'utf8',timeout:120000,stdio:['ignore','pipe','pipe']}),'EAS '+args[0]);
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:10000}).trim();
 const genericAssert=(ok,error)=>{if(!ok)throw Error(error);};
+function parseToolJson(raw,label) {
+  // The pinned Expo commands can prefix the JSON with progress lines. Only
+  // accept one structured payload extending through the end of stdout.
+  const lines=raw.trim().split(/\r?\n/);
+  const start=lines.findIndex(line=>/^[\[{]/.test(line));
+  if(start<0)throw Error(label+' did not return JSON');
+  try {
+    const data=JSON.parse(lines.slice(start).join('\n'));
+    if(!data||typeof data!=='object')throw Error('not structured');
+    return data;
+  } catch {throw Error(label+' returned invalid JSON');}
+}
 function selectExactPlayProfile() {
   const profile=require('../eas.json').build?.['season2-genesis-production-aab'];
   const flags=profile?.env;
@@ -25,7 +37,7 @@ function selectExactPlayProfile() {
     genericAssert(/^(?:APP_VARIANT|BUKLOD_APP_TARGET|BUKLOD_GENESIS_PRIVATE_ASSETS|BUKLOD_GENESIS_PRIVATE_FX|BUKLOD_GENESIS_PREMIUM_3D|EXPO_PUBLIC_[A-Z0-9_]+)$/.test(key)&&typeof value==='string'&&/^[A-Za-z0-9_-]+$/.test(value),'Unexpected Genesis profile environment');
     env[key]=value;
   }
-  const result=JSON.parse(execFileSync('npx',['--no-install','expo','config','--type','public','--json'],{encoding:'utf8',timeout:25000,stdio:['ignore','pipe','pipe']}));
+  const result=parseToolJson(execFileSync('npx',['--no-install','expo','config','--type','public','--json'],{encoding:'utf8',timeout:25000,stdio:['ignore','pipe','pipe']}),'Expo config');
   genericAssert(result.runtimeVersion===runtime&&result.android?.package===app&&result.extra?.eas?.projectId===project,'Expo config diverged from signed Genesis Play profile');
 }
 function approved() {
@@ -43,7 +55,7 @@ function approved() {
     genericAssert(backend.season1RankingsUnchanged===true&&backend.season1PayoutsUnchanged===true,
       'App-only exception requires untouched Season 1 rankings and payouts');
   }
-  const checks=['SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','Notifications','GovernmentUpdates'];
+  const checks=['SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','Notifications','GovernmentUpdates','Wall'];
   genericAssert(checks.every(k=>typeof backend.evidence?.[k]==='string'&&backend.evidence[k].trim().length>=12),'Incomplete coordinated backend evidence');
   const age=Date.now()-Date.parse(backend.verifiedAt);
   genericAssert(Number.isFinite(age)&&age>=0&&age<=3600000,'Backend receipt expired');
@@ -64,15 +76,18 @@ function expoUrl(raw,originOnly=false) {
 }
 async function decodeManifest(response) {
   const type=response.headers.get('content-type')||'';
-  if (/^multipart\/mixed(?:;|$)/i.test(type)) {
-    const data=await new Response(response.body,{headers:{
-      'content-type':type.replace(/^multipart\/mixed/i,'multipart/form-data')
-    }}).formData();
+  const body=await response.text();
+  const inferred=body.match(/^--([0-9A-Za-z_-]{1,70})\r?\n/);
+  if (/^multipart\/(?:mixed|form-data)(?:;|$)/i.test(type)||inferred) {
+    const multipart=/^multipart\/(?:mixed|form-data)(?:;|$)/i.test(type)
+      ? type.replace(/^multipart\/mixed/i,'multipart/form-data')
+      : 'multipart/form-data; boundary='+inferred[1];
+    const data=await new Response(body,{headers:{'content-type':multipart}}).formData();
     const parts=data.getAll('manifest');
     genericAssert(parts.length===1,'Expo response must contain exactly one manifest');
-    return JSON.parse(typeof parts[0]==='string'?parts[0]:await parts[0].text());
+    return parseToolJson(typeof parts[0]==='string'?parts[0]:await parts[0].text(),'Expo manifest part');
   }
-  return response.json();
+  return parseToolJson(body,'Expo manifest');
 }
 async function manifest(rt) {
   const response=await fetch('https://u.expo.dev/'+project,{headers:{
@@ -151,6 +166,6 @@ async function run() {
   assert.deepEqual(productionBranch(),map);
   console.log('VERIFIED_GENESIS_PRODUCTION_OTA',JSON.stringify({runtime,id:live.id,sourceSha:ota.sourceSha,bundleSha256:ota.bundleSha256,cliOk,mandatoryUpdateChanged:false}));
 }
-module.exports={decodeManifest,manifest,verifySource};
+module.exports={parseToolJson,decodeManifest,manifest,verifySource};
 if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
 

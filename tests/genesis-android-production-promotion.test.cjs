@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {spawnSync}=require('node:child_process');
 const fs=require('node:fs');
 const {REQUIRED_APPROVAL_EVIDENCE,evaluateRelease}=require('../scripts/buklod-season2-production-embargo.cjs');
-const {decodeManifest}=require('../scripts/promote-protected-genesis-android.cjs');
+const {decodeManifest,parseToolJson}=require('../scripts/promote-protected-genesis-android.cjs');
 
 test('closure exception affects only the scoped Genesis Android publisher',()=>{
   const sha='a'.repeat(40), scope='genesis-main-android-ota-only';
@@ -46,4 +46,15 @@ test('publisher rejects push events before any command, and readback rejects mai
   assert.doesNotMatch(readJob,/BUKLOD_SEASON2_RELEASE_APPROVAL_JSON|BUKLOD_GENESIS_BACKEND_CUTOVER_JSON|--destination/);
   assert.match(readJob,/--read-existing-receipt/);
   assert.match(workflow,/promote:\s+if: github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/main'/);
+});
+
+test('pinned CLI accepts progress before one JSON payload but rejects ambiguous output',()=>{
+ assert.deepEqual(parseToolJson('- Loading\n[{"id":"fixture"}]\n','mock'),[{id:'fixture'}]);
+ assert.throws(()=>parseToolJson('[]\n{}','mock'),/invalid JSON/);
+ assert.throws(()=>parseToolJson('- error only','mock'),/did not return JSON/);
+});
+test('Expo permalink read can decode multipart framing when the MIME label is JSON',async()=>{
+ const payload={id:'fixture'};
+ const body='--eas123\r\nContent-Disposition: form-data; name="manifest"\r\n\r\n'+JSON.stringify(payload)+'\r\n--eas123--\r\n';
+ assert.deepEqual(await decodeManifest(new Response(body,{headers:{'content-type':'application/expo+json'}})),payload);
 });
