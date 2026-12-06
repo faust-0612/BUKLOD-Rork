@@ -1,3 +1,5 @@
+import {canUserSelectTheme,GENESIS_GLOBAL_ROLES} from '@/features/season2/genesis/seasonThemeAuthority';
+import {GenesisCosmosBackground} from '@/features/season2/genesis/GenesisVisuals';
 import BuklodCommunitySponsoredAd from '@/components/BuklodCommunitySponsoredAd';
 import * as ReactDashboardTheme from 'react';
 import {
@@ -411,17 +413,25 @@ if (
       </View>
     );
   }
+const displayDashboardTheme: DashboardTheme = canUserSelectTheme() ? dashboardTheme : {
+  backgroundColor: GENESIS_GLOBAL_ROLES.canvas,
+  backgroundImage: null,
+  cardColor: GENESIS_GLOBAL_ROLES.cardSurface,
+  accentColor: GENESIS_GLOBAL_ROLES.accent,
+  textColor: GENESIS_GLOBAL_ROLES.textPrimary,
+};
 return (
     <View
       style={[[[
         styles.screen,
         {
           backgroundColor:
-            dashboardTheme.backgroundColor,
+            displayDashboardTheme.backgroundColor,
         },
       ], (/* PATCH_172I_CLUSTER_CONNECT_FLUSH */ (workspaceScope.scope_type === 'ORGANIZATION' || workspaceScope.scope_type === 'CLUSTER') && section === 'connect') && { /* PATCH_172H_CONTENT_WRAPPER_FLUSH */ marginTop: 0, paddingTop: 0 }], (/* PATCH_172I_CLUSTER_CONNECT_FLUSH */ (workspaceScope.scope_type === 'ORGANIZATION' || workspaceScope.scope_type === 'CLUSTER') && section === 'connect') && { /* PATCH_172H_WORKSPACE_GAP_ZERO */ gap: 0 }]}
     >
-      {!!dashboardTheme.backgroundImage && (
+      {!canUserSelectTheme() ? <GenesisCosmosBackground active={section === 'home' || section === 'community'}/> : null}
+      {canUserSelectTheme() && !!dashboardTheme.backgroundImage && (
         <DashboardImageBackground
           source={{
             uri: dashboardTheme.backgroundImage,
@@ -436,9 +446,10 @@ return (
         geoLevel={workspaceScope.geo_level}
         section={section}
         onBack={handleWorkspaceBack}
-        theme={dashboardTheme}
-        canCustomize={canCustomizeDashboard}
+        theme={displayDashboardTheme}
+        canCustomize={canCustomizeDashboard && canUserSelectTheme()}
         onThemeChange={async nextTheme => {
+          if (!canUserSelectTheme()) return;
           await saveScopeDashboardTheme(
             workspaceScope.scope_id,
             nextTheme
@@ -460,14 +471,14 @@ return (
         <></>
       )}
 
-      <View
+      {!(blueWorkspaceTabs && section === 'connect') && <View
         style={[[
           styles.tabs,
           {
             backgroundColor:
-              dashboardTheme.cardColor,
+              displayDashboardTheme.cardColor,
           },
-        ], blueWorkspaceTabs && { minHeight: 54, paddingVertical: 3, borderBottomColor: '#D4E7FA', backgroundColor: '#F4F9FF' }, (/* PATCH_172I_CLUSTER_CONNECT_FLUSH */ (workspaceScope.scope_type === 'ORGANIZATION' || workspaceScope.scope_type === 'CLUSTER') && section === 'connect') && { /* PATCH_172H_TOP_NAV_FLUSH */ marginBottom: 0 }]}
+        ], blueWorkspaceTabs && { minHeight: 54, paddingVertical: 3, borderBottomColor: canUserSelectTheme() ? '#D4E7FA' : '#52658A', backgroundColor: canUserSelectTheme() ? '#F4F9FF' : 'rgba(15,32,59,.94)' }, (/* PATCH_172I_CLUSTER_CONNECT_FLUSH */ (workspaceScope.scope_type === 'ORGANIZATION' || workspaceScope.scope_type === 'CLUSTER') && section === 'connect') && { /* PATCH_172H_TOP_NAV_FLUSH */ marginBottom: 0 }]}
       >
         {visibleSections.map(
           (item) => {
@@ -489,39 +500,44 @@ return (
                   styles.tab,
                   active &&
                     styles.tabOn,
-                  blueWorkspaceTabs && { minHeight: 48, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: active ? 3 : 0, borderBottomColor: '#0874DE' },
+                  blueWorkspaceTabs && { minHeight: 48, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: active ? 3 : 0, borderBottomColor: canUserSelectTheme() ? '#0874DE' : '#F3D399' },
                 ]}
               >
                 <MaterialCommunityIcons
                   name={item.icon}
-                  size={blueWorkspaceTabs ? 16 : 18}
+                  size={blueWorkspaceTabs ? 23 : 18}
                   color={blueWorkspaceTabs
-                    ? (active ? '#0874DE' : '#486E9E')
+                    ? (canUserSelectTheme() ? (active ? '#0874DE' : '#486E9E') : (active ? '#FFE8B6' : '#D2E0F7'))
                     : (active ? colors.greenDark : colors.muted)}
                 />
 
-                <Text
+                {!blueWorkspaceTabs && <Text
                   style={[
                     styles.tabText,
                     active &&
                       styles.tabTextOn,
-                    blueWorkspaceTabs && { color: active ? '#0874DE' : '#486E9E', fontSize: 13 },
+                    blueWorkspaceTabs && { color: canUserSelectTheme() ? (active ? '#0874DE' : '#486E9E') : (active ? '#FFE8B6' : '#D2E0F7'), fontSize: 13 },
                   ]}
                 >
                   {item.label}
-                </Text>
+                </Text>}
               </Pressable>
             );
           }
         )}
 
-      </View>
+      </View>}
 
       {section === 'home' && workspaceScope ? (
         <View style={{ flex: 1, minHeight: 0 }}>
+        {['ORGANIZATION','CLUSTER'].includes(workspaceScope.scope_type) ? (
+          <Pressable accessibilityRole="button" style={{padding:10}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id}})}>
+            <Text style={{fontWeight:'700',color:colors.greenDark}}>Utos sa BUKLOD · Action Tracker</Text>
+          </Pressable>
+        ):null}
         <ScopeHome
           scope={workspaceScope}
-          theme={dashboardTheme}
+          theme={displayDashboardTheme}
           onOpenCommunity={() =>
             openSection('community')
           }
@@ -554,6 +570,7 @@ return (
                 <OrganizationCommunityConnect
                   scope={workspaceScope}
                   onBack={() => openSection('home')}
+                  onWorkspaceSection={openSection}
                   focusMessageId={params.focusMessageId}
                 />
               )
@@ -1030,10 +1047,12 @@ function LegacyScopeCommunity({
 function OrganizationCommunityConnect({
   scope,
   onBack,
+  onWorkspaceSection,
   focusMessageId,
 }: {
   scope: BuklodScope;
   onBack?: () => void;
+  onWorkspaceSection: (section: Section) => void;
   focusMessageId?: string;
 }) {
   if (
@@ -1048,9 +1067,11 @@ function OrganizationCommunityConnect({
   return (
     <View style={styles.scopeConnectHost}>
       <BuklodConnectThread
+        key={scope.scope_id}
         mode="scope"
         containerId={scope.scope_id}
         onBackOverride={onBack}
+        onWorkspaceSection={onWorkspaceSection}
         focusMessageId={focusMessageId}
       />
     </View>

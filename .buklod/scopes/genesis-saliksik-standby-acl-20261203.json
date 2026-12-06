@@ -1,0 +1,18 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare the four reviewed SALIKSIK R4 function grants with member rollout disabled.",
+  "baseRef": "019252421c0b06aef2efb8fd563241bcd61e6b2d",
+  "productionBaselineEvidence": "Read-only MAIN catalog observed four installed definitions and no execute grants for anon, authenticated or service_role. The PostgreSQL 17 fixture reproduced all four definitions after applying the quota serialization candidate.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-saliksik-standby-acl-20261203.json",
+    "scripts/db-reconcile/saliksik_r4_standby_acl_candidate.sql",
+    "tests/fixtures/saliksik_r4_standby_acl_pg.sh"
+  ],
+  "acceptanceChecks": [
+    "Reject unexpected installed function definitions or active member rollout.",
+    "Restore the separate member and worker grants without making the originals bucket public.",
+    "Pass repeated execution and existing SALIKSIK role and RLS assertions in isolated PostgreSQL."
+  ],
+  "regressionTests": ["tests/fixtures/saliksik_r4_standby_acl_pg.sh"],
+  "lockedFeatureChanges": []
+}

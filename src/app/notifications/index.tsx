@@ -1,3 +1,4 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import BuklodPressable from '@/components/BuklodPressable';
 import ClusterNotificationActions from '@/components/ClusterNotificationActions';
 import { buklodInstantPush } from '@/lib/buklodInstantNavigation';
@@ -157,6 +158,7 @@ export default function NotificationCenter(){
     ItemSeparatorComponent={()=><View style={s.separator}/>}
     ListHeaderComponent={
      <View style={s.header}>
+      <BuklodPressable accessibilityRole="button" onPress={()=>buklodInstantPush('/scope/action-tracker?scopeId=mine' as any)}><Text style={{fontWeight:'700',color:'#0F766E'}}>Mga Dapat Kong Tapusin</Text></BuklodPressable>
       <View style={s.heading}>
        <Text style={[s.headingTitle,{color:theme.textPrimary}]}>Notifications</Text>
        <Text style={[s.headingSub,{color:theme.textMuted}]}>{unreadCount} unread</Text>
@@ -177,6 +179,7 @@ export default function NotificationCenter(){
     }
     ListEmptyComponent={
      <Card style={s.card}>
+      <GenesisEditorialArtwork variant="notifications" />
       <Text style={[s.body,{color:theme.textSecondary}]}>No notifications yet.</Text>
      </Card>
     }

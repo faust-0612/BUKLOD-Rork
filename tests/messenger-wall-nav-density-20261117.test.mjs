@@ -22,7 +22,7 @@ test('Connect retains navigation, unread badges, search, and actual AdMob placem
   assert.match(inbox, /openCommunityRoom\(/);
   assert.match(inbox, /ConnectInboxTabs/);
   assert.match(inbox, /personalUnread=\{regularThreads\.reduce/);
-  assert.match(inbox, /BuklodFirstViewAd/);
-  assert.match(inbox, /BuklodNativeSponsoredCard/);
+  assert.match(inbox, /<BuklodAdMobBanner placement="messages"[^>]*requireViewport/);
+  assert.match(inbox, /if \(isConnectInboxAdRow\(item\)\)/);
   assert.doesNotMatch(inbox, /<View style=\{styles\.hero\}>/);
 });

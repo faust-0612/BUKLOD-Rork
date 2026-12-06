@@ -1,0 +1,17 @@
+{
+  "contractVersion": 2,
+  "objective": "Verify the canonical MAIN Quiz bridge already used by the Genesis draft.",
+  "baseRef": "79dd635be67366d65d249ac2ebe3c0619a03b7f6",
+  "productionBaselineEvidence": "GitHub main 9aed7d6ad8b6d0ad80aa71daaf66962e9d49de04 was confirmed separately from the Genesis draft. Signed-in production Quiz has not been verified.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-web-quiz-ci-20261203.json",
+    ".github/workflows/my_classroom_pr_qa.yml",
+    ".github/workflows/quiz_sso_pr_qa.yml"
+  ],
+  "acceptanceChecks": [
+    "Both CI jobs verify the canonical MAIN bridge and run the existing five-caller entry regression.",
+    "Caller checks still prohibit a bare external launch and legacy access or refresh token handoffs."
+  ],
+  "regressionTests": ["tests/quiz-central-entry-retired-backend.test.cjs"],
+  "lockedFeatureChanges": []
+}

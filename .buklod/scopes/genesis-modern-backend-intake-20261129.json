@@ -1,0 +1,16 @@
+{
+  "baseline": "33ef8c2ecd7b5769eedc2068e8a1ddd94ce9aedb",
+  "firstBatch": "3d158d82d8faa2190593bf3d94dc4875d4e0b6c4",
+  "rankDraftSource": "a136fd4ab8c2ed0d759b8f096298a6f11122ecb8",
+  "revenueDraftSource": "2953500a274cbbd58eacf167c83b4d43ab6d4e91",
+  "draftActivation": "held; no live migration, scheduler, worker or reward activation",
+  "pending": [
+    "isolated schema and worker validation",
+    "rank redemption UI reconciliation",
+    "points V4 conflict reconciliation with children completion and teaching",
+    "native Android PTT audio route device acceptance",
+    "full dashboard render QA",
+    "staging OTA server verification"
+  ],
+  "productionMutation": false
+}

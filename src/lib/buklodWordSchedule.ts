@@ -72,3 +72,26 @@ export function selectPreviousWords(
     })
     .slice(0, Math.max(0, limit));
 }
+
+/** Philippine publication calendar, independent of device timezone. */
+export function wordPublicationDateKey(value: Date): string {
+  return new Date(value.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function wordPublicationWeekStart(value: Date): string {
+  const phDate = new Date(value.getTime() + 8 * 60 * 60 * 1000);
+  const day = phDate.getUTCDay();
+  phDate.setUTCDate(phDate.getUTCDate() + (day === 0 ? -6 : 1 - day));
+  return phDate.toISOString().slice(0, 10);
+}
+
+export function nextWordPublicationBoundary(value: Date): number {
+  const phDate = new Date(value.getTime() + 8 * 60 * 60 * 1000);
+  return Date.UTC(phDate.getUTCFullYear(), phDate.getUTCMonth(), phDate.getUTCDate() + 1, 0, 0, 2) - 8 * 60 * 60 * 1000;
+}
+
+export function visibleWordOfflineIds(items: ScheduledWordSummary[], value: Date): string[] {
+  const today = wordPublicationDateKey(value);
+  const featured = selectCurrentWeekWord(items, wordPublicationWeekStart(value), today);
+  return [...(featured ? [featured] : []), ...selectPreviousWords(items, featured, today, 12)].map(item => item.id);
+}

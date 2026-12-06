@@ -1,0 +1,270 @@
+{
+  "status": "DEV_SOURCE_INTAKE_ONLY",
+  "base": "f6d76479412498131246b1ecc72ce5a6829d340a",
+  "productionNativeBaseline": "4c311efb1d51906cb128259ad6efbca066ae70e6",
+  "runtime": "2.0.6-genesis-production-rc",
+  "channel": "production",
+  "playVersionCode": 32,
+  "files": [
+    {
+      "path": ".buklod/scopes/genesis-206-weekly-performance-reconciliation-20261202.json",
+      "sha": "18a69082a042c09c655966fc1273c5237319bb52",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "docs/season2/BUKLOD_WEEKLY_PERFORMANCE_R1_20261119.md",
+      "sha": "c582ba556d03465a6405f00736bcc9618bada78d",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "docs/season2/sql/BUKLOD_S2_WEEKLY_PERFORMANCE_READONLY_STAGING_CANDIDATE.sql",
+      "sha": "8d5b406822fb04df268704d8a3b4d583965b992f",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/app/(tabs)/_layout.tsx",
+      "sha": "6b6088db563c969bc398fcf2924a1e034bb8687b",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/app/(tabs)/buklod.tsx",
+      "sha": "766ccc78ec514774f861ba65a6baa0bcfc319e12",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/app/(tabs)/me.tsx",
+      "sha": "531678d7a82dd0f745722bf03c0f078f3dbf26ff",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/app/profile/my-journey.tsx",
+      "sha": "fa4bdc89705586ff96e64c2968e26ac24a8809e6",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/components/BuklodCommunityWallProfileBubbles.tsx",
+      "sha": "05be95836bc38fc59662b15ee78082c754259106",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/components/ProfileAvatar.tsx",
+      "sha": "b90487a723f21b954feff12e57181b647a4072aa",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/components/season2/BuklodWeeklyPerformanceCard.tsx",
+      "sha": "18ef2af5d1d6c845c467f330115fe6d2be2c55b4",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/lib/season2/buklodWeeklyPerformanceClientR1.ts",
+      "sha": "e91c2ced77dcb33b02a49cd1664c063077b7124c",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/lib/season2/buklodWeeklyPerformanceRewardR1.ts",
+      "sha": "2b9eb4366ceb064d54a5184bfe2437647b8f893d",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/lib/season2/buklodWeeklyPerformanceRulesR1.ts",
+      "sha": "279e4001262eb9d02a3a36800e9bbc45fbed2a6d",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "tests/genesis-avatar-attachment-reconciliation-20261120.test.mjs",
+      "sha": "a573301ab796dc4cb18916f0c05009b7fa4ec1d2",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "tests/genesis-notebook-wall-light-20261202.test.mjs",
+      "sha": "fb412b9c48689e493b71ed488626b76046e1873f",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "tests/season2-weekly-performance-class-rewards-20261119.test.mjs",
+      "sha": "a53268ec530ae2d6215b549072e91dac091e66dd",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "tests/season2-weekly-performance-local-postgres-20261119.sql",
+      "sha": "845dce89ca42ca88fa6b34762978a21b73ce409a",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "tests/season2-weekly-performance-profile-navigation-20261119.test.mjs",
+      "sha": "d7b95e353aa365628e7ec2daa3e418bb51ffc0cf",
+      "source": "9e2ffb21ca4fd399fdd677dcee6af88c6da2161c"
+    },
+    {
+      "path": "src/components/BuklodCommunityInlineAd.android.tsx",
+      "sha": "282ddfb71b7fb4681ff8a9ac6ba88febdcead61f",
+      "source": "168eadd51090e6cafcdc325a5b8c668a7dac8b4e"
+    },
+    {
+      "path": "src/components/BuklodDashboardAdWarmup.android.tsx",
+      "sha": "839284f180e0af828567014ae2c50e01095e911f",
+      "source": "168eadd51090e6cafcdc325a5b8c668a7dac8b4e"
+    },
+    {
+      "path": "src/lib/buklodAds.ts",
+      "sha": "f9cc16144b984a059147443b17c1c74d802417c2",
+      "source": "168eadd51090e6cafcdc325a5b8c668a7dac8b4e"
+    },
+    {
+      "path": "src/lib/buklodRewardedAds.ts",
+      "sha": "4987db7cb72c769283cdbbaacc10f2008c00090a",
+      "source": "168eadd51090e6cafcdc325a5b8c668a7dac8b4e"
+    },
+    {
+      "path": "docs/genesis-living-world-promotion-and-ota.md",
+      "sha": "502a7cc1e78bacfe7d64fbc814dbad39a6329a8f",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "src/app/(tabs)/hub.tsx",
+      "sha": "3375fc6d477863842aa1af8230c84299574d7c1c",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "src/app/games/_layout.tsx",
+      "sha": "a21808e6d31b142a651d61963ed06be8740e918b",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "src/app/genesis-kingdom.tsx",
+      "sha": "719b41699f3b0380e85bbfd09a0446b44e094f53",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "src/components/BuklodNavigationSideMenu.tsx",
+      "sha": "e8a1cfeae5f3071d284382031f3b6306c4c1cd91",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "src/features/games/kingdom/kingdomRoutePolicy.ts",
+      "sha": "0dd9feb7b061dfc3a74f0b0aaf4a1bcc535bec05",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "src/features/season2/genesis/GenesisKingdomPortal.tsx",
+      "sha": "4f5996b8d1e5265d86983029ff09e0a3294520e5",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "src/lib/buklodNavigationV2.ts",
+      "sha": "0c5edb5210d53a0efa1e40a81705c3c0b0b8c488",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "tests/genesis-living-world-20261129.test.mjs",
+      "sha": "8825929e23cf2b4ff36412a0e626b66e320cce32",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "tests/genesis-main-home-no-empire-20261124.test.mjs",
+      "sha": "3d4f193c2a26ba3b234757f7713e8014660750d8",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "tests/genesis-navigation-auth-kingdom-retirement-20261124.test.mjs",
+      "sha": "23e3eae597adfe52f09ae050335662360d5f216c",
+      "source": "9dd5e3bb4bf1162043ed872f1ccf77ff54b471a8"
+    },
+    {
+      "path": "src/app/scope/faith-monitoring/index.tsx",
+      "sha": "fa257ac42893cc655d501b6ead2ba2f2c8afe9e5",
+      "source": "2358f1c3b21f6c02dc31f05e58c14d6a68dbd698"
+    },
+    {
+      "path": "src/components/BuklodFaithMonitoringExtended.tsx",
+      "sha": "43ca95ab0323c0fa539955f7db536d111bc1f40f",
+      "source": "2358f1c3b21f6c02dc31f05e58c14d6a68dbd698"
+    },
+    {
+      "path": "src/components/BuklodFaithPeriodReport.tsx",
+      "sha": "68e5662d476853fe6b6275b38fe718eb25e17ae4",
+      "source": "2358f1c3b21f6c02dc31f05e58c14d6a68dbd698"
+    },
+    {
+      "path": "src/components/BuklodScopeFaithMonitoringSummary.tsx",
+      "sha": "0f94209ef29083ea78661273d2fb2329ffb78b22",
+      "source": "2358f1c3b21f6c02dc31f05e58c14d6a68dbd698"
+    },
+    {
+      "path": "tests/genesis-faith-monitoring-coverage-20261202.test.mjs",
+      "sha": "feb15ecedae94dd80008f849554fdd8df9bbe391",
+      "source": "2358f1c3b21f6c02dc31f05e58c14d6a68dbd698"
+    },
+    {
+      "path": "scripts/government-feed-release-gate.mjs",
+      "sha": "1bfe838ecaa6f1f7cae40f985cae042782c131fd",
+      "source": "23d8c62fa591992f13eaa36486b2b341602ad890"
+    },
+    {
+      "path": "src/components/home/BuklodLocalUpdates.tsx",
+      "sha": "fb3be64dc8b323aaf5f8bf1f1c2054e3edd6e37e",
+      "source": "23d8c62fa591992f13eaa36486b2b341602ad890"
+    },
+    {
+      "path": "src/app/clusters/index.tsx",
+      "sha": "1ecc09605e01acb0877731f0e6b6049d50aa4395",
+      "source": "d033fec626071d040332c0e2e5ada88a9768a59d"
+    },
+    {
+      "path": "src/app/personal-home/radio.tsx",
+      "sha": "b10c6ad051e75d49deb2666bbb2cbccdcf273571",
+      "source": "3d6a6fca612c65642c4dec1e07643e783321e5f4"
+    },
+    {
+      "path": "src/components/dzas/DzasSignalDeck.tsx",
+      "sha": "e64ae21976c9239f934b15269d0fa84c84d978ab",
+      "source": "3d6a6fca612c65642c4dec1e07643e783321e5f4"
+    },
+    {
+      "path": "src/lib/buklodDzasRadio.ts",
+      "sha": "9d3e21315ffd081a46123049c6f742816e2b62d4",
+      "source": "3d6a6fca612c65642c4dec1e07643e783321e5f4"
+    },
+    {
+      "path": "tests/dzas-signal-deck-implementation.test.mjs",
+      "sha": "ef6a265ed9326485674cfdaea07b78fe018389f8",
+      "source": "3d6a6fca612c65642c4dec1e07643e783321e5f4"
+    },
+    {
+      "path": ".buklod/scopes/genesis-home-available-revenue-20261202.json",
+      "sha": "acd401705782f0e91719eda12c8a2027b493a7e6",
+      "source": "9ba7603618c740d6772981145356490f698a0edd"
+    },
+    {
+      "path": "src/components/BuklodCommunityContributionCard.tsx",
+      "sha": "a5c499f6e6021e62c74e90d0149785c29e75cca8",
+      "source": "9ba7603618c740d6772981145356490f698a0edd"
+    },
+    {
+      "path": "tests/community-revenue-member-ui-20261109.test.mjs",
+      "sha": "b20c9830ce4ff6a2cdf8657289b2d9dc5e9d0a5e",
+      "source": "9ba7603618c740d6772981145356490f698a0edd"
+    },
+    {
+      "path": "src/features/season2/genesis/GenesisCinematicStartup.tsx",
+      "sha": "e46e9856c518c015664cbf8f016c85f23626f5fe",
+      "source": "bc19d043d539c6d10e80e81a5b4648cb44e617bc"
+    },
+    {
+      "path": "tests/genesis-cinematic-startup-release-identity-20261120.test.mjs",
+      "sha": "4d0d9122d719302c9f97a7002f6c27a7aced78d4",
+      "source": "bc19d043d539c6d10e80e81a5b4648cb44e617bc"
+    },
+    {
+      "path": "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
+      "sha": "f9ed0bbe20e8da091f117ef28e9599326ffad1a1",
+      "source": "bc19d043d539c6d10e80e81a5b4648cb44e617bc"
+    }
+  ],
+  "hold": [
+    "No native config or staging deployment workflow changed.",
+    "No live backend/OTA/mandatory change.",
+    "Not full reconciliation: legacy diverged scopes, provider QA, backend catalog, policy isolation, production build verification and required tests remain."
+  ]
+}

@@ -1,3 +1,4 @@
+import {useGenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 /*
  * PATCH_178H_R2_PREMIUM_SHOW_FAITH_HUB
  *
@@ -127,6 +128,7 @@ function FaithAction({
   locked = false,
   compact = false,
 }: FaithActionProps) {
+  const gc=useGenesisHomeColor();
   const { colors } = useBuklodPresentation();
   const reduceMotion = useBuklodReduceMotion();
   const scale =
@@ -187,8 +189,8 @@ function FaithAction({
           styles.card,
           compact && styles.compactCard,
           {
-            backgroundColor: compact ? compactColor : styleTone.surface,
-            borderColor: compact ? compactColor : `${styleTone.accent}22`,
+            backgroundColor: gc(compact ? compactColor : styleTone.surface,'inset'),
+            borderColor: gc(compact ? compactColor : `${styleTone.accent}22`,'border'),
             minHeight: compact ? 96 : 72,
           },
           pressed && {
@@ -218,7 +220,7 @@ function FaithAction({
             <MaterialCommunityIcons
               name={icon}
               size={compact ? 26 : 19}
-              color={compact ? '#FFFFFF' : styleTone.accent}
+              color={gc(compact ? '#FFFFFF' : styleTone.accent,'accent')}
             />
           </View>
 
@@ -235,7 +237,7 @@ function FaithAction({
           style={[
             styles.eyebrow,
             {
-              color: compact ? '#FFFFFF' : styleTone.accent,
+              color: gc(compact ? '#FFFFFF' : styleTone.accent,'ink'),
             },
             compact && styles.compactEyebrow,
           ]}
@@ -247,7 +249,7 @@ function FaithAction({
           <View style={styles.loadingBox}>
             <ActivityIndicator
               size="small"
-              color={compact ? '#FFFFFF' : styleTone.accent}
+              color={gc(compact ? '#FFFFFF' : styleTone.accent,'accent')}
             />
           </View>
         ) : (
@@ -257,7 +259,7 @@ function FaithAction({
               style={[
                 styles.cardTitle,
                 compact && { display: 'none' },
-                { color: colors.text },
+                { color: gc(colors.text, 'ink') },
               ]}
             >
               {title}
@@ -268,7 +270,7 @@ function FaithAction({
               style={[
                 styles.meta,
                 compact && { display: 'none' },
-                { color: colors.muted },
+                { color: gc(colors.muted, 'muted') },
               ]}
             >
               {meta}
@@ -287,6 +289,7 @@ export default function BuklodHomeFaithPanel({
   scopeId?: string;
   compact?: boolean;
 } = {}) {
+  const gc=useGenesisHomeColor();
   const { colors } = useBuklodPresentation();
   const reduceMotion = useBuklodReduceMotion();
   const { user } = useAuth();
@@ -519,8 +522,8 @@ export default function BuklodHomeFaithPanel({
         styles.section,
         compact && styles.compactSection,
         {
-          backgroundColor: colors.white,
-          borderColor: colors.line,
+          backgroundColor: gc(colors.white, 'card'),
+          borderColor: gc(colors.line, 'border'),
           shadowColor: colors.text,
           opacity,
           transform: [
@@ -535,22 +538,22 @@ export default function BuklodHomeFaithPanel({
         <View
           style={[
             styles.headerIcon,
-            { backgroundColor: colors.greenSoft },
+            { backgroundColor: gc(colors.greenSoft, 'inset') },
           ]}
         >
           <MaterialCommunityIcons
             name="heart-outline"
             size={20}
-            color={colors.greenDark}
+            color={gc(colors.greenDark, 'accent')}
           />
         </View>
 
         <View style={styles.headerCopy}>
-          <Text style={[styles.sectionTitle, { color: colors.greenDark }]}>
+          <Text style={[styles.sectionTitle, { color: gc(colors.greenDark, 'accent') }]}>
             SHOW FAITH
           </Text>
 
-          <Text style={[styles.sectionSubtitle, { color: colors.muted }]}>
+          <Text style={[styles.sectionSubtitle, { color: gc(colors.muted, 'muted') }]}>
             Scripture, devotion, prayer, ABAKA, and hymns.
           </Text>
         </View>
@@ -558,10 +561,10 @@ export default function BuklodHomeFaithPanel({
         <View
           style={[
             styles.todayPill,
-            { backgroundColor: colors.greenSoft },
+            { backgroundColor: gc(colors.greenSoft, 'inset') },
           ]}
         >
-          <Text style={[styles.todayText, { color: colors.greenDark }]}>
+          <Text style={[styles.todayText, { color: gc(colors.greenDark, 'accent') }]}>
             {todayLabel}
           </Text>
         </View>
@@ -572,15 +575,15 @@ export default function BuklodHomeFaithPanel({
         accessibilityLabel="Play Daily Bible Quiz"
         onPress={() => router.push('/faith/bible-quiz' as any)}
         style={{marginHorizontal:12,marginBottom:10,padding:12,borderRadius:14,
-          backgroundColor:'#EAF5EA',borderWidth:1,borderColor:'#B8D8BD',
+          backgroundColor:gc('#EAF5EA', 'inset'),borderWidth:1,borderColor:gc('#B8D8BD', 'border'),
           flexDirection:'row',alignItems:'center',gap:10}}
       >
-        <MaterialCommunityIcons name="help-circle-outline" size={24} color="#236842" />
+        <MaterialCommunityIcons name="help-circle-outline" size={24} color={gc('#236842', 'accent')} />
         <View style={{flex:1}}>
-          <Text style={{fontSize:13,fontWeight:'900',color:'#195C37'}}>Daily Bible Quiz</Text>
-          <Text style={{fontSize:11,color:'#486B55'}}>Easy +3 · Medium +6 · Hard +12 BP · 5 auto questions daily</Text>
+          <Text style={{fontSize:13,fontWeight:'900',color:gc('#195C37', 'ink')}}>Daily Bible Quiz</Text>
+          <Text style={{fontSize:11,color:gc('#486B55', 'muted')}}>Easy +3 · Medium +6 · Hard +12 BP · 5 auto questions daily</Text>
         </View>
-        <MaterialCommunityIcons name="chevron-right" size={22} color="#236842"/>
+        <MaterialCommunityIcons name="chevron-right" size={22} color={gc('#236842', 'accent')}/>
       </Pressable>
       <BuklodHomeCheckinToday />
 

@@ -1,0 +1,32 @@
+name: Genesis 206 cumulative candidate source smoke
+on:
+  push:
+    branches:
+      - integration/genesis-206-staging-ota-final-20261201
+    paths:
+      - '.github/workflows/genesis-206-dec02-candidate-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-dec02-candidate-smoke
+  cancel-in-progress: true
+jobs:
+  source-smoke:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && github.ref == 'refs/heads/integration/genesis-206-staging-ota-final-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact checkout and latest Faith offline continuity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --experimental-strip-types --test tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs
+          echo 'GENESIS_206_DEC02_SOURCE_SMOKE_PASS (NOT a full QA or publish approval)'

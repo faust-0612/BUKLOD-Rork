@@ -1,0 +1,18 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare atomic SALIKSIK member rollout and existing reward rule activation for production review.",
+  "baseRef": "8dbde112580977a83632aab73ad564ded65c9885",
+  "productionBaselineEvidence": "Read-only MAIN catalog found the disabled singleton rollout, four disabled reward rules at 10, 20, 35 and 50 points, and no registered source or published collection.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-saliksik-member-activation-20261203.json",
+    "scripts/db-reconcile/saliksik_r4_member_activation_candidate.sql",
+    "tests/fixtures/saliksik_r4_standby_acl_pg.sh"
+  ],
+  "acceptanceChecks": [
+    "Reject an unauthorized caller and reject a missing published collection without enabling any reward rule.",
+    "Validate the reviewed function definitions, role grants, private bucket, and exact existing reward amounts before activation.",
+    "Enable member rollout and the four reward rules in one transaction without creating ledger entries."
+  ],
+  "regressionTests": ["tests/fixtures/saliksik_r4_standby_acl_pg.sh"],
+  "lockedFeatureChanges": []
+}

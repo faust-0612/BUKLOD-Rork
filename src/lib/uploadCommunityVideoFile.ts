@@ -27,6 +27,30 @@ import {
   uploadCommunityFileResumableTus,
 } from '@/lib/uploadCommunityResumableTus';
 
+// Only the story photo path opts into these deadlines. A timed-out signing
+// or preparation operation cannot start a PUT after the caller has failed.
+async function withStoryPhotoDeadline<T>(
+  operation: PromiseLike<T>,
+  timeoutMs: number,
+  label: string,
+  cancel?: () => void,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(operation),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(label + ' timed out. Please try again.'));
+          cancel?.();
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export type CommunityVideoUploadProgress = {
   sentBytes: number;
   totalBytes: number;
@@ -267,7 +291,7 @@ async function convertWebPhotoToJpegBlob(source: Blob): Promise<Blob | null> {
 export async function prepareCommunityJpegUri(
   uri: string,
   webFile?: Blob | null,
-  hint?: {mimeType?: string; width?: number; height?: number},
+  hint?: {mimeType?: string; width?: number; height?: number; profile?: 'story'},
 ): Promise<{ uri: string; sizeBytes: number; webBlob?: Blob }> {
   // Expo's web picker provides a File. Keep the actual bytes instead of
   // loading a large base64 URI again in the iOS Messenger browser.
@@ -277,18 +301,22 @@ export async function prepareCommunityJpegUri(
   const existingBytes = webSelectedBlob
     ? Number(webSelectedBlob.size ?? 0)
     : await readBinarySizeBytes(uri).catch(() => 0);
+  const storyOptimized = hint?.profile === 'story';
+  const passthroughMaxBytes = storyOptimized ? 384 * 1024 : 2 * 1024 * 1024;
+  const longEdge = storyOptimized ? 1280 : 1440;
+  const jpegQuality = storyOptimized ? 0.78 : 0.82;
   const actualMime = String(webSelectedBlob?.type || hint?.mimeType || '').trim().toLowerCase();
   const isJpeg = actualMime
     ? /^image\/jpe?g$/.test(actualMime)
     : /\.jpe?g(?:[?#]|$)/i.test(uri) || /^data:image\/jpe?g[;,]/i.test(uri);
 
   // Small native JPEGs can upload unchanged; larger native images need compression.
-  if (Platform.OS !== 'web' && isJpeg && existingBytes > 0 && existingBytes <= 2 * 1024 * 1024) {
+  if (Platform.OS !== 'web' && isJpeg && existingBytes > 0 && existingBytes <= passthroughMaxBytes) {
     return { uri, sizeBytes: existingBytes };
   }
 
   // Browser JPEGs can bypass WebKit canvas recovery; never use the browser limit on native.
-  if (Platform.OS === 'web' && isJpeg && existingBytes > 0 && existingBytes <= 12 * 1024 * 1024) {
+  if (Platform.OS === 'web' && isJpeg && existingBytes > 0 && existingBytes <= (storyOptimized ? passthroughMaxBytes : 12 * 1024 * 1024)) {
     return { uri, sizeBytes: existingBytes, webBlob: webSelectedBlob ?? undefined };
   }
 
@@ -298,16 +326,16 @@ export async function prepareCommunityJpegUri(
     const dimensions = Number(hint?.width)>0 && Number(hint?.height)>0
       ? {width:Number(hint!.width),height:Number(hint!.height)}
       : await readCommunityPhotoDimensions(uri);
-    if (dimensions && Math.max(dimensions.width, dimensions.height) > 1440) {
+    if (dimensions && Math.max(dimensions.width, dimensions.height) > longEdge) {
       context.resize({
-        width: dimensions.width >= dimensions.height ? 1440 : null,
-        height: dimensions.height > dimensions.width ? 1440 : null,
+        width: dimensions.width >= dimensions.height ? longEdge : null,
+        height: dimensions.height > dimensions.width ? longEdge : null,
       });
     }
     const rendered = await context.renderAsync();
     const image = await rendered.saveAsync({
       format: M.SaveFormat.JPEG,
-      compress: 0.82,
+      compress: jpegQuality,
     });
     const fileUri = String(image.uri ?? '').trim();
     if (!fileUri) throw new Error('Photo conversion did not return an image.');
@@ -392,6 +420,7 @@ export async function uploadCommunityPhotoFile({
   height,
   onProgress,
   wallPreview = false,
+  profile,
 }: {
   path: string;
   uri: string;
@@ -403,8 +432,13 @@ export async function uploadCommunityPhotoFile({
     progress: CommunityVideoUploadProgress
   ) => void;
   wallPreview?: boolean;
+  /** Optional Marites-specific bounded size profile; the regular Wall keeps its existing output. */
+  profile?: 'story';
 }): Promise<{ sizeBytes: number; path: string }> {
-  const prepared = await prepareCommunityJpegUri(uri, webFile, {mimeType,width,height});
+  const preparing = prepareCommunityJpegUri(uri, webFile, {mimeType,width,height,profile});
+  const prepared = profile === 'story'
+    ? await withStoryPhotoDeadline(preparing, 25000, 'Photo preparation')
+    : await preparing;
   let actualPath = path;
 
   // Upload preview first; only mark the original path with -p1 after Storage
@@ -441,6 +475,7 @@ export async function uploadCommunityPhotoFile({
     sizeBytes: prepared.sizeBytes,
     failureLabel: 'Photo',
     preferResumable: false,
+    storyDeadline: profile === 'story',
   });
 
   return { sizeBytes: prepared.sizeBytes, path: actualPath };
@@ -497,6 +532,7 @@ async function uploadCommunityBinaryFile({
   sizeBytes = 0,
   failureLabel,
   preferResumable = false,
+  storyDeadline = false,
 }: {
   path: string;
   uri: string;
@@ -508,6 +544,7 @@ async function uploadCommunityBinaryFile({
   sizeBytes?: number;
   failureLabel: string;
   preferResumable?: boolean;
+  storyDeadline?: boolean;
 }): Promise<void> {
   const useResumable =
     preferResumable && shouldUseResumableUpload(sizeBytes);
@@ -549,6 +586,7 @@ async function uploadCommunityBinaryFile({
     onProgress,
     sizeBytes,
     failureLabel,
+    storyDeadline,
   });
 }
 
@@ -560,6 +598,7 @@ async function uploadCommunitySignedPut({
   onProgress,
   sizeBytes = 0,
   failureLabel,
+  storyDeadline = false,
 }: {
   path: string;
   uri: string;
@@ -570,10 +609,13 @@ async function uploadCommunitySignedPut({
   ) => void;
   sizeBytes?: number;
   failureLabel: string;
+  storyDeadline?: boolean;
 }): Promise<void> {
   const bucket = supabase.storage.from('community-media');
-  const { data: signed, error: signedError } =
-    await bucket.createSignedUploadUrl(path, { upsert: false });
+  const signing = bucket.createSignedUploadUrl(path, { upsert: false });
+  const { data: signed, error: signedError } = storyDeadline
+    ? await withStoryPhotoDeadline(signing, 15000, 'Photo connection')
+    : await signing;
 
   if (signedError) {
     throwClassifiedUploadError({
@@ -604,7 +646,8 @@ async function uploadCommunitySignedPut({
       const totalBytes = Number(blob.size ?? sizeBytes ?? 0);
       onProgress?.({ sentBytes: 0, totalBytes, ratio: 0 });
 
-      const response = await fetch(signedUrl, {
+      const controller = storyDeadline ? new AbortController() : undefined;
+      const request = fetch(signedUrl, {
         method: 'PUT',
         headers: {
           'content-type': contentType,
@@ -612,7 +655,11 @@ async function uploadCommunitySignedPut({
           'x-upsert': 'false',
         },
         body: blob,
+        ...(controller ? { signal: controller.signal } : {}),
       });
+      const response = storyDeadline
+        ? await withStoryPhotoDeadline(request, 90000, 'Photo upload', () => controller?.abort())
+        : await request;
 
       result = {
         status: response.status,
@@ -638,6 +685,25 @@ async function uploadCommunitySignedPut({
         },
       };
 
+      if (storyDeadline) {
+        let active = true;
+        const task = FileSystem.createUploadTask(
+          signedUrl, uri, uploadOptions, progress => {
+            if (!active) return;
+            const sentBytes = Number(progress.totalBytesSent ?? 0);
+            const totalBytes = Number(progress.totalBytesExpectedToSend || sizeBytes || 0);
+            onProgress?.({ sentBytes, totalBytes, ratio: totalBytes > 0 ? Math.min(1, sentBytes / totalBytes) : 0 });
+          },
+        );
+        try {
+          result = await withStoryPhotoDeadline(task.uploadAsync(), 90000, 'Photo upload', () => {
+            active = false;
+            void task.cancelAsync().catch(() => undefined);
+          });
+        } finally {
+          active = false;
+        }
+      } else {
       result = onProgress
         ? await FileSystem.createUploadTask(
             signedUrl,
@@ -661,6 +727,7 @@ async function uploadCommunitySignedPut({
             uri,
             uploadOptions,
           );
+      }
     }
   } catch (error: any) {
     throwClassifiedUploadError({

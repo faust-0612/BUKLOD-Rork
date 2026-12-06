@@ -1,0 +1,44 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare the first Mentoring cutovers separately from the scheduler activation.",
+  "baseRef": "957e23376bed162d9987cdce5002205e35a72a76",
+  "productionBaselineEvidence": "Read-only MAIN checks found paused jobs, disabled cutovers, no previous activation timestamps, and zero pending timed rewards or photo retries in the inspected queues.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-mentoring-initial-activation-20261203.json",
+    "scripts/db-reconcile/mentoring_initial_worker_cutovers_candidate.sql",
+    "scripts/db-reconcile/test-genesis-full-fixture-local.sh",
+    "tests/mentoring-initial-cutover-release.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Reject active jobs or prior activation history without committing any cutover.",
+    "Give the timestamped cutovers one shared activation boundary.",
+    "Keep all four jobs paused until the separate scheduler step."
+  ],
+  "regressionTests": [
+    "tests/mentoring-initial-cutover-release.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Separate initial production eligibility from scheduled worker delivery.",
+      "preservedBehaviors": [
+        "Prior activation history is retained and existing cron remains paused."
+      ],
+      "tests": [
+        "tests/mentoring-initial-cutover-release.test.mjs"
+      ]
+    }
+  ],
+  "chosenApproach": "Use one initial cutover transaction, then separately enable only the verified existing schedules.",
+  "selectionRationale": "A shared activation time keeps timestamped eligibility consistent while cron remains paused.",
+  "alternativeApproaches": [
+    "Enable each flag independently before review.",
+    "Enable flags and live cron in the same transaction."
+  ],
+  "preserveBehaviors": [
+    "Retain historical activation timestamps and existing reward records."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ]
+}

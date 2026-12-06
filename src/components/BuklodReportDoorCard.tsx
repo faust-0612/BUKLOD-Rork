@@ -1,3 +1,4 @@
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -37,6 +38,8 @@ export default function BuklodReportDoorCard({
   compact = false,
   iconOnly = false,
 }: Props) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   const [loading, setLoading] = useState(false);
   const [opening, setOpening] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -113,7 +116,7 @@ export default function BuklodReportDoorCard({
           />
           {loading || opening ? (
             <View style={styles.logoOnlyLoading}>
-              <ActivityIndicator size="small" color={colors.greenDark} />
+              <ActivityIndicator size="small" color={gc(colors.greenDark, 'accent')} />
             </View>
           ) : pendingCount > 0 ? (
             <View style={styles.logoOnlyBadge}>
@@ -137,7 +140,7 @@ export default function BuklodReportDoorCard({
             <View style={styles.titleRow}>
               <Text style={styles.eyebrow}>BUKLOD FOCUS APP</Text>
               {loading || opening ? (
-                <ActivityIndicator size="small" color={colors.greenDark} />
+                <ActivityIndicator size="small" color={gc(colors.greenDark, 'accent')} />
               ) : pendingCount > 0 ? (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{pendingCount} DUE</Text>
@@ -154,7 +157,7 @@ export default function BuklodReportDoorCard({
               <MaterialCommunityIcons
                 name="arrow-right"
                 size={16}
-                color={colors.greenDark}
+                color={gc(colors.greenDark, 'accent')}
               />
             </View>
           </View>
@@ -164,14 +167,14 @@ export default function BuklodReportDoorCard({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: {
     minHeight: 112,
     marginHorizontal: 0,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#D8E5DE',
-    backgroundColor: '#FFFFFF',
+    borderColor: gc('#D8E5DE', 'border'),
+    backgroundColor: gc('#FFFFFF', 'card'),
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -220,7 +223,7 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: gc('#FFFFFF', 'card'),
     backgroundColor: '#F59E0B',
     alignItems: 'center',
     justifyContent: 'center',
@@ -237,8 +240,8 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#D8E5DE',
-    backgroundColor: '#F4F8F5',
+    borderColor: gc('#D8E5DE', 'border'),
+    backgroundColor: gc('#F4F8F5', 'inset'),
   },
   icon: {
     width: '100%',
@@ -257,29 +260,29 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   eyebrow: {
-    color: '#61766C',
+    color: gc('#61766C', 'gold'),
     fontSize: 9,
     fontWeight: '900',
     letterSpacing: 0.7,
   },
   title: {
-    color: '#173B2F',
+    color: gc('#173B2F', 'ink'),
     fontSize: 17,
     fontWeight: '900',
   },
   subtitle: {
-    color: '#66766E',
+    color: gc('#66766E', 'muted'),
     fontSize: 10,
     lineHeight: 14,
   },
   badge: {
     borderRadius: 999,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: gc('#FEF3C7', 'inset'),
     paddingHorizontal: 7,
     paddingVertical: 3,
   },
   badgeText: {
-    color: '#92400E',
+    color: gc('#92400E', 'warning'),
     fontSize: 8,
     fontWeight: '900',
   },
@@ -290,7 +293,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   openText: {
-    color: colors.greenDark,
+    color: gc(colors.greenDark, 'accent'),
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.3,
