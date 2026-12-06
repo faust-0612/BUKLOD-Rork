@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { WallPostStyleEditor } from '@/components/BuklodWallPostDesignPicker';
 import { useWallPostStyles, authorizeWallPostStyle, DEFAULT_WALL_POST_STYLE, persistWallPostStyle, isDefaultWallPostStyle, type WallPostStyle } from '@/lib/buklodWallPostStylePersistence';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
@@ -1574,8 +1575,7 @@ export default function BuklodExclusiveScopeCommunity({
         }
 
         const result =
-          await ImagePicker
-            .launchImageLibraryAsync({
+          await launchResilientMediaLibrary({
               mediaTypes: [
                 'videos',
               ],
@@ -1686,8 +1686,7 @@ export default function BuklodExclusiveScopeCommunity({
       }
 
       const result =
-        await ImagePicker
-          .launchImageLibraryAsync(
+        await launchResilientMediaLibrary(
             {
               mediaTypes:
                 [

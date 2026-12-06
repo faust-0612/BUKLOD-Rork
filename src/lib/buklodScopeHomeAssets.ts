@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 /* BUKLOD_SCOPE_HOME_ASSETS_R1
  * Private, admin-managed Cluster/Organization files and media. Existing
  * membership storage RLS remains authoritative; client-side admin checks
@@ -51,7 +52,7 @@ export function validateBuklodScopeHomeFile(asset:BuklodScopeHomeFile,kind:Buklo
 export async function pickBuklodScopeHomeMedia(photoOnly=false):Promise<BuklodScopeHomeFile|null>{
   const granted=await ensureImagePickerLibraryAccess(ImagePicker.requestMediaLibraryPermissionsAsync);
   if(!granted)throw Error('Allow media-library access to choose a photo or video.');
-  const result=await ImagePicker.launchImageLibraryAsync({
+  const result=await launchResilientMediaLibrary({
     mediaTypes:(photoOnly?['images']:['images','videos']) as any,
     allowsMultipleSelection:false,quality:0.88,videoMaxDuration:180,
   });

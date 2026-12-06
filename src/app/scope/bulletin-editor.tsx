@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -241,7 +242,7 @@ export default function ScopeBulletinEditor() {
       return;
     }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const result = await launchResilientMediaLibrary({
       mediaTypes: ['images', 'videos'] as any,
       allowsMultipleSelection: false,
       quality: 0.88,
