@@ -1,15 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { connectServerId } from '@/lib/connectSendReceipt';
+import { connectServerId, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
+import { validConnectMediaManifest, type ConnectMediaFile } from '@/lib/connectMediaManifest.mjs';
 
 export type ConnectTextOutboxContext = { userId: string; mode: 'direct' | 'scope'; containerId: string };
-export type ConnectTextOutboxRow = { id: string; body: string; created_at: string; state: 'queued' | 'failed' };
+export type ConnectTextOutboxRow = { id: string; body: string; created_at: string; state: 'queued' | 'failed'; media?: ConnectMediaFile[] };
+export type ConnectQueuedReceipt = ConnectSendReceipt & { message?: { body: string; attachment_path: string; attachment_name: string; attachment_mime: string; attachment_size: number } };
 const MAX_ROWS = 100;
 const MAX_BODY = 65536;
 const storageTails = new Map<string, Promise<unknown>>();
 const drainTails = new Map<string, Promise<unknown>>();
 const focusedRooms = new Map<string, number>();
 const wakeListeners = new Set<(userId: string) => void>();
-const receiptListeners = new Set<(context: ConnectTextOutboxContext, id: string, receipt: { id: string; created_at: string } | null) => void>();
+const receiptListeners = new Set<(context: ConnectTextOutboxContext, id: string, receipt: ConnectQueuedReceipt | null) => void>();
 export function subscribeConnectOutboxWake(listener: (userId: string) => void) {
   wakeListeners.add(listener);
   return () => { wakeListeners.delete(listener); };
@@ -32,11 +34,11 @@ export function focusConnectOutboxRoom(context: ConnectTextOutboxContext) {
     else { focusedRooms.delete(key); wake(context.userId); }
   };
 }
-export function subscribeConnectOutboxReceipt(listener: (context: ConnectTextOutboxContext, id: string, receipt: { id: string; created_at: string } | null) => void) {
+export function subscribeConnectOutboxReceipt(listener: (context: ConnectTextOutboxContext, id: string, receipt: ConnectQueuedReceipt | null) => void) {
   receiptListeners.add(listener);
   return () => { receiptListeners.delete(listener); };
 }
-export function emitConnectOutboxReceipt(context: ConnectTextOutboxContext, id: string, receipt: { id: string; created_at: string } | null) {
+export function emitConnectOutboxReceipt(context: ConnectTextOutboxContext, id: string, receipt: ConnectQueuedReceipt | null) {
   for (const listener of receiptListeners) { try { listener(context, id, receipt); } catch {} }
 }
 function prefix(c: ConnectTextOutboxContext) {
@@ -51,7 +53,8 @@ function serial<T>(map: Map<string, Promise<unknown>>, key: string, task: () => 
 }
 function valid(r: any): r is ConnectTextOutboxRow {
   return !!r && typeof r.id === 'string' && !!connectServerId(r.id) && typeof r.body === 'string' &&
-    r.body.length > 0 && r.body.length <= MAX_BODY && Number.isFinite(Date.parse(r.created_at)) &&
+    (r.body.length > 0 || validConnectMediaManifest(r.media)) && r.body.length <= MAX_BODY &&
+    (r.media === undefined || validConnectMediaManifest(r.media)) && Number.isFinite(Date.parse(r.created_at)) &&
     (r.state === 'queued' || r.state === 'failed');
 }
 export async function getConnectTextOutboxRow(c: ConnectTextOutboxContext, id: string): Promise<ConnectTextOutboxRow | null> {
@@ -82,7 +85,7 @@ export function storeConnectTextOutbox(c: ConnectTextOutboxContext, row: Connect
     }
     if (existing) {
       const old = JSON.parse(existing);
-      if (!valid(old) || old.body !== row.body) throw new Error('Message identity conflict.');
+      if (!valid(old) || old.body !== row.body || JSON.stringify(old.media ?? null) !== JSON.stringify(row.media ?? null)) throw new Error('Message identity conflict.');
     }
     await AsyncStorage.setItem(key, JSON.stringify(row));
     if (row.state === 'queued' && !isConnectOutboxRoomFocused(c)) wake(c.userId);

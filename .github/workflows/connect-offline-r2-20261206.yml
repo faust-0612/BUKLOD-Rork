@@ -14,4 +14,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-text-outbox-20261201.test.mjs
+      - run: node --test tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-text-outbox-20261201.test.mjs

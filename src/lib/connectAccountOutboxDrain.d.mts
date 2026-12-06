@@ -1,5 +1,5 @@
 import type { ConnectTextOutboxContext, ConnectTextOutboxRow } from './connectTextOutbox';
-import type { ConnectSendReceipt } from './connectSendReceipt';
+import type { ConnectQueuedReceipt } from './connectTextOutbox';
 type Context = ConnectTextOutboxContext;
 type Row = ConnectTextOutboxRow;
 export function drainConnectAccountOutbox(deps: {
@@ -9,8 +9,8 @@ export function drainConnectAccountOutbox(deps: {
   runRoom: (context: Context, task: () => Promise<void>) => Promise<void>;
   get: (context: Context, id: string) => Promise<Row | null>;
   authorize: (context: Context) => Promise<boolean>;
-  send: (context: Context, row: Row) => Promise<ConnectSendReceipt>;
+  send: (context: Context, row: Row) => Promise<ConnectQueuedReceipt>;
   remove: (context: Context, id: string) => Promise<void>;
   fail: (context: Context, row: Row) => Promise<void>;
-  onResult: (context: Context, id: string, receipt: ConnectSendReceipt | null) => void;
+  onResult: (context: Context, id: string, receipt: ConnectQueuedReceipt | null) => void;
 }): Promise<boolean>;

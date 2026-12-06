@@ -36,7 +36,7 @@ async function readConnectPickedBytes(uri: string): Promise<Uint8Array> {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-async function optimizeConnectImageFile(
+export async function optimizeConnectImageFile(
   file: ConnectPickedFile
 ): Promise<ConnectPickedFile> {
   const mime =

@@ -4,12 +4,12 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import { supabase } from '@/lib/supabase';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
-import { insertConnectMessage } from '@/lib/connectSendReceipt';
+import { sendConnectQueuedMessage, removeConnectQueuedMessage } from '@/lib/connectQueuedMedia';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { drainConnectAccountOutbox } from '@/lib/connectAccountOutboxDrain.mjs';
 import {
   listConnectAccountOutbox, getConnectTextOutboxRow, runConnectTextOutboxDrain,
-  removeConnectTextOutbox, storeConnectTextOutbox, isConnectOutboxRoomFocused,
+  storeConnectTextOutbox, isConnectOutboxRoomFocused,
   subscribeConnectOutboxWake, emitConnectOutboxReceipt,
 } from '@/lib/connectTextOutbox';
 
@@ -48,12 +48,8 @@ export default function ConnectStandaloneOutboxRecovery() {
               return !auth.error && auth.data.session?.user.id === context.userId;
             } catch { return false; }
           },
-          send: (context, row) => insertConnectMessage(supabase,
-            context.mode === 'direct' ? 'buklod_connect_direct_messages' : 'buklod_connect_scope_messages',
-            { sender_id: context.userId, body: row.body,
-              ...(context.mode === 'direct' ? { thread_id: context.containerId } : { scope_id: context.containerId }),
-              attachment_path: null, attachment_name: null, attachment_mime: null, attachment_size: null }, row.id),
-          remove: removeConnectTextOutbox,
+          send: (context, row) => sendConnectQueuedMessage(context,row,shouldContinue),
+          remove: removeConnectQueuedMessage,
           fail: (context, row) => storeConnectTextOutbox(context, { ...row, state: 'failed' }),
           onResult: (context, id, receipt) => {
             emitConnectOutboxReceipt(context, id, receipt);

@@ -62,8 +62,9 @@ import * as Clipboard from 'expo-clipboard';
 import { supabase } from '@/lib/supabase';
 import { notifyConnectRead } from '@/lib/connectReadSync';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
-import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, focusConnectOutboxRoom, subscribeConnectOutboxReceipt, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
+import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, runConnectTextOutboxDrain, focusConnectOutboxRoom, subscribeConnectOutboxReceipt, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
+import { stageConnectMedia, queuedMediaPreview, sendConnectQueuedMessage, removeConnectQueuedMessage } from '@/lib/connectQueuedMedia';
 import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import { playBuklodCue, setBuklodActiveMessageThread } from '@/lib/buklodSounds';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
@@ -2912,7 +2913,7 @@ const [
           const removed = await runConnectTextOutboxDrain(outboxContext, async () => {
             if (currentLoadSessionRef.current !== deletingSession || localAuthIdRef.current !== outboxContext.userId) return false;
             if (!(await getConnectTextOutboxRow(outboxContext, id))) return false;
-            await removeConnectTextOutbox(outboxContext, id);
+            await removeConnectQueuedMessage(outboxContext, id);
             return true;
           });
           if (!removed) { Alert.alert('Message already processed', 'Refresh this conversation to check its delivery state.'); return; }
@@ -3284,6 +3285,14 @@ const [
 
   const sendConnectGifFile = async (picked: ConnectPickedFile) => {
     if (mode !== 'direct' || !profileId || !effectiveContainerId || sendInFlightRef.current) return;
+    if (isBuklodConnectStandalone && Platform.OS !== 'web') {
+      setComposerPickerOpen(false);
+      sendInFlightRef.current = true;
+      const session=threadSessionKeyValue;
+      try { await sendCapturedMedia([picked], '', null); }
+      finally { if(currentLoadSessionRef.current===session) sendInFlightRef.current=false; }
+      return;
+    }
     if (!online) { Alert.alert('Offline', 'Reconnect to send this GIF.'); return; }
     setComposerPickerOpen(false);
     sendInFlightRef.current = true;
@@ -3341,21 +3350,27 @@ const [
       if (receipt) {
         setMessages(current => current.some(item => item.id === receipt.id)
           ? current.filter(item => item.id !== id)
-          : current.map(item => item.id === id ? { ...item, id: receipt.id, created_at: receipt.created_at, delivery_state: 'sent', outbox_text: false } : item));
+          : current.map(item => item.id === id ? { ...item, ...receipt.message, id: receipt.id, created_at: receipt.created_at, delivery_state: 'sent', pending_file: null, pending_album: null, pending_file_upload: null, outbox_text: false } : item));
       } else {
         setMessages(current => current.map(item => item.id === id ? { ...item, delivery_state: 'not_sent' } : item));
       }
     });
   }, [profileId, mode, effectiveContainerId, threadSessionKeyValue]);
+  const queuedMessageForDisplay = (context: NonNullable<typeof outboxContext>, row: ConnectTextOutboxRow): Message => {
+    const media=queuedMediaPreview(context,row);
+    const first=media[0];
+    return { id:row.id, sender_id:context.userId,body:row.body,created_at:row.created_at,
+      delivery_state:row.state==='queued'?'pending':'not_sent',outbox_text:true,
+      ...(first ? {attachment_path:first.uri,attachment_name:first.name,attachment_mime:first.mimeType,attachment_size:first.size,
+        pending_file:media.length===1?first:null,
+        pending_album:media.every(f=>f.mimeType.startsWith('image/'))?media.map((f,i)=>({...f,id:row.id+':'+i})):null}: {}) };
+  };
   const drainTextOutbox = () => {
     if (!outboxContext) return;
     const context = outboxContext;
     const session = threadSessionKeyValue;
     const isCurrent = () => currentLoadSessionRef.current === session && roomReadFocusedRef.current;
-    const asMessage = (row: ConnectTextOutboxRow): Message => ({
-      id: row.id, sender_id: context.userId, body: row.body, created_at: row.created_at,
-      delivery_state: row.state === 'queued' ? 'pending' : 'not_sent', outbox_text: true,
-    });
+    const asMessage = (row: ConnectTextOutboxRow): Message => queuedMessageForDisplay(context,row);
     void runConnectTextOutboxDrain(context, async () => {
       if (!isCurrent()) return;
       const rows = await readConnectTextOutbox(context);
@@ -3375,16 +3390,11 @@ const [
           if (!latest || latest.state !== 'queued' || !isCurrent() || !onlineRef.current) continue;
           const auth = await supabase.auth.getSession();
           if (auth.error || auth.data.session?.user.id !== context.userId || !isCurrent() || !onlineRef.current) break;
-          const table = context.mode === 'direct' ? 'buklod_connect_direct_messages' : 'buklod_connect_scope_messages';
-          const receipt = await insertConnectMessage(supabase, table, {
-            sender_id: context.userId, body: row.body,
-            ...(context.mode === 'direct' ? { thread_id: context.containerId } : { scope_id: context.containerId }),
-            attachment_path: null, attachment_name: null, attachment_mime: null, attachment_size: null,
-          }, row.id);
-          await removeConnectTextOutbox(context, row.id).catch(() => undefined);
-          if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt);
+          const receipt = await sendConnectQueuedMessage(context, latest, () => isCurrent() && onlineRef.current && localAuthIdRef.current===context.userId && AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+          await removeConnectQueuedMessage(context, row.id).catch(() => undefined);
+          if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt, receipt.message);
         } catch {
-          if (currentLoadSessionRef.current === session && onlineRef.current) {
+          if (isCurrent() && onlineRef.current && localAuthIdRef.current===context.userId && AppState.currentState !== 'background' && AppState.currentState !== 'inactive') {
             const stillQueued = await getConnectTextOutboxRow(context, row.id).catch(() => null);
             if (stillQueued && currentLoadSessionRef.current === session) await storeConnectTextOutbox(context, { ...row, state: 'failed' }).catch(() => undefined);
             if (currentLoadSessionRef.current === session) markLocalMessageFailed(row.id);
@@ -3440,6 +3450,28 @@ const [
     } finally { outboxActiveRef.current.delete(activeKey); }
     if (currentLoadSessionRef.current === session) outboxDrainRef.current();
     return true;
+  };
+
+  const sendCapturedMedia = async (picks: ConnectPickedFile[], text: string, reply: Message | null): Promise<boolean> => {
+    if (!outboxContext || localAuthIdRef.current!==outboxContext.userId || !picks.length) return false;
+    const context=outboxContext;
+    const session=threadSessionKeyValue;
+    const isCurrent=()=>currentLoadSessionRef.current===session && localAuthIdRef.current===context.userId;
+    const id=makeLocalMessageId();
+    const row:ConnectTextOutboxRow={id,body:reply?.id?buildConnectReplyBody(reply.id,text):text,created_at:new Date().toISOString(),state:'queued'};
+    try {
+      const durable=await stageConnectMedia(context,row,picks,isCurrent);
+      if(isCurrent()) {
+        setMessages(current=>[...current.filter(item=>item.id!==id),queuedMessageForDisplay(context,durable)]);
+        followOwnSendRef.current=true;
+        requestAnimationFrame(()=>{if(isCurrent())listRef.current?.scrollToEnd({animated:false});});
+        outboxDrainRef.current();
+      }
+      return true;
+    } catch(error:any) {
+      if(isCurrent()) Alert.alert('Attachment not queued',error?.message??'Local storage is unavailable.');
+      return false;
+    }
   };
 
   const sendAlbum =
@@ -3808,6 +3840,24 @@ const [
       Alert.alert('Offline', 'Reconnect to retry this message.');
       return;
     }
+    if (isBuklodConnectStandalone && item.outbox_text && outboxContext) {
+      const context=outboxContext;
+      const session=threadSessionKeyValue;
+      const key=session+':'+item.id;
+      if(outboxActiveRef.current.has(key))return;
+      outboxActiveRef.current.add(key);
+      void runConnectTextOutboxDrain(context,async()=>{
+        if(currentLoadSessionRef.current!==session || localAuthIdRef.current!==context.userId)return;
+        const row=await getConnectTextOutboxRow(context,item.id);
+        if(!row || row.state!=='failed')return;
+        await storeConnectTextOutbox(context,{...row,state:'queued'});
+        if(currentLoadSessionRef.current===session)setMessages(current=>current.map(m=>m.id===item.id?{...m,delivery_state:'pending'}:m));
+      }).catch(()=>{if(currentLoadSessionRef.current===session)Alert.alert('Retry unavailable','Saved message could not be updated.');}).finally(()=>{
+        outboxActiveRef.current.delete(key);
+        if(currentLoadSessionRef.current===session)outboxDrainRef.current();
+      });
+      return;
+    }
     const caption = parseConnectAlbumBody(item.body).caption.trim();
     if (item.pending_file && sendInFlightRef.current) return;
     if (item.pending_file && !item.pending_file_upload && !item.pending_file.uri) {
@@ -3873,6 +3923,21 @@ const [
         return;
       }
 
+      if (isBuklodConnectStandalone && Platform.OS !== 'web' && (currentFile || currentPhotos.length)) {
+        sendInFlightRef.current=true;
+        const session=threadSessionKeyValue;
+        const capturedDraft=draftRef.current;
+        const reply=replyToRef.current;
+        const picks=currentPhotos.length?currentPhotos:currentFile?[currentFile]:[];
+        void sendCapturedMedia(picks,text,reply).then(saved=>{
+          if(!saved || currentLoadSessionRef.current!==session)return;
+          if(draftRef.current===capturedDraft){draftRef.current='';setDraft('');}
+          if(replyToRef.current?.id===reply?.id)setReplyTo(null);
+          if(photosRef.current===currentPhotos){photosRef.current=[];setPhotos([]);}
+          if(fileRef.current===currentFile){fileRef.current=null;setFile(null);}
+        }).finally(()=>{if(currentLoadSessionRef.current===session)sendInFlightRef.current=false;});
+        return;
+      }
       if (!online && (currentFile || currentPhotos.length)) {
         Alert.alert(
           'Offline',
@@ -4930,7 +4995,9 @@ const [
                 }
               }}
               onOpenFile={() =>
-                item.attachment_path
+                item.outbox_text
+                  ? Alert.alert('Queued attachment','This attachment is saved locally and will be available after delivery.')
+                  : item.attachment_path
                   ? void openConnectAttachment(
                       item.attachment_path
                     ).catch((e: any) =>
