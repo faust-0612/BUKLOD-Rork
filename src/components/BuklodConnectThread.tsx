@@ -1436,6 +1436,7 @@ const [
 
   const attachmentRetryRef =
     useRef<Record<string, number>>({});
+  const attachmentAttemptAtRef = useRef<Record<string, number>>({});
 
   const threadSessionKeyValue =
     connectThreadSessionKey({
@@ -1513,6 +1514,7 @@ const [
     attachmentSignedAtRef.current = {};
     attachmentSigningRef.current = new Map();
     attachmentRetryRef.current = {};
+    attachmentAttemptAtRef.current = {};
     retriedMessageIdsRef.current.clear();
     sendInFlightRef.current = false;
   }
@@ -1685,6 +1687,7 @@ const [
   const loadReactions =
     useCallback(
       async () => {
+        if (isBuklodConnectStandalone && !onlineRef.current) return;
         if (
           !effectiveContainerId ||
           !profileId
@@ -1794,6 +1797,7 @@ const [
   const loadPeerRead =
     useCallback(
       async () => {
+        if (isBuklodConnectStandalone && !onlineRef.current) return;
         if (
           mode !== 'direct' ||
           !effectiveContainerId ||
@@ -1867,10 +1871,12 @@ const [
       return;
     }
 
+    if (isBuklodConnectStandalone && !onlineRef.current) return;
     pendingVisibleReadRef.current = null;
 
     const containerId = effectiveContainerId;
     const readMode = mode;
+    const readSession = threadSessionKeyValue;
 
     void (async () => {
       const result = await (supabase as any).rpc(
@@ -1892,12 +1898,13 @@ const [
 
       // Only a confirmed database cursor update may clear unread UI.
       notifyConnectRead(profileId);
+      if (currentLoadSessionRef.current !== readSession) return;
 
       if (readMode === 'scope') {
         const readers = await fetchScopeConnectReaders(
           containerId
         );
-        if (readers) {
+        if (readers && currentLoadSessionRef.current === readSession) {
           setScopeReaders(readers);
           setScopeReadersAvailable(true);
         }
@@ -2061,6 +2068,7 @@ const [
           return;
         }
 
+        if (isBuklodConnectStandalone && !onlineRef.current) return;
         const requestSession = threadSessionKeyValue;
         if (
           loadInFlightRef.current &&
@@ -2102,6 +2110,7 @@ const [
           }
 
           if (details.error) {
+            if (isBuklodConnectStandalone && !/permission denied|not authorized|not a member|forbidden|access denied/i.test(String(details.error.message ?? ''))) throw details.error;
             Alert.alert(
               'Connect',
               details.error.message
@@ -2153,6 +2162,7 @@ const [
           }
 
           if (details.error) {
+            if (isBuklodConnectStandalone && !/permission denied|not authorized|not a member|forbidden|access denied/i.test(String(details.error.message ?? ''))) throw details.error;
             Alert.alert(
               'Community Connect',
               details.error.message
@@ -2295,6 +2305,7 @@ const [
   ]);
 
   useEffect(() => {
+    if (isBuklodConnectStandalone && !online) return;
     void load();
 
     if (
@@ -2400,11 +2411,12 @@ const [
     loadReactions,
     mode,
     profileId,
+    online,
   ]);
 
   useEffect(() => {
     if (
-      mode !== 'direct'
+      mode !== 'direct' || (isBuklodConnectStandalone && !online)
     ) {
       return;
     }
@@ -2424,13 +2436,14 @@ const [
   }, [
     loadPeerRead,
     mode,
+    online,
   ]);
 
   useEffect(() => {
     if (
       mode !== 'scope' ||
       !effectiveContainerId ||
-      !profileId
+      !profileId || (isBuklodConnectStandalone && !online)
     ) {
       return;
     }
@@ -2461,7 +2474,15 @@ const [
     effectiveContainerId,
     mode,
     profileId,
+    online,
   ]);
+
+  // Offline cache hydration must release an empty or cached thread without a network timeout.
+  useEffect(() => {
+    if (!isBuklodConnectStandalone || online || !offlineHydrated) return;
+    initialLoadSettledRef.current = true;
+    scheduleInitialAnchor(false);
+  }, [offlineHydrated, online, threadSessionKeyValue]);
 
   const signAttachmentPath = useCallback(
     async (path: string, force = false) => {
@@ -2479,21 +2500,23 @@ const [
         return attachmentUrls[path];
       }
 
-      if (!force) {
-        const existing =
-          attachmentSigningRef.current.get(path);
-        if (existing) {
-          return existing;
-        }
-      }
-
+      if (isBuklodConnectStandalone && !onlineRef.current) return null;
+      const existing = attachmentSigningRef.current.get(path);
+      if (existing) return existing;
+      if (isBuklodConnectStandalone && attachmentSigningRef.current.size >= 4) return null;
+      const signingSession = threadSessionKeyValue;
+      const signingMap = attachmentSigningRef.current;
+      attachmentAttemptAtRef.current[path] = Date.now();
       const task = (async () => {
-        const result = await supabase.storage
-          .from('connect-files')
-          .createSignedUrl(path, 3600);
-        const url = result.data?.signedUrl ?? null;
+        let url: string | null = null;
+        try {
+          const result = await withBuklodTimeout(supabase.storage.from('connect-files').createSignedUrl(path, 3600), 8000, 'Connect attachment URL');
+          url = result.data?.signedUrl ?? null;
+        } catch { /* Keep the last valid image and retry only after cooldown. */ }
+        if (currentLoadSessionRef.current !== signingSession || attachmentSigningRef.current !== signingMap) return null;
 
         if (url) {
+          attachmentRetryRef.current[path] = 0;
           attachmentSignedAtRef.current[path] = Date.now();
           setFailedAttachmentPaths(current => {
             if (!current[path]) {
@@ -2508,23 +2531,19 @@ const [
             [path]: url,
           }));
         } else {
-          setFailedAttachmentPaths(current => ({
-            ...current,
-            [path]: true,
-          }));
+          setFailedAttachmentPaths(current => current[path] ? current : ({ ...current, [path]: true }));
         }
-
-        attachmentSigningRef.current.delete(path);
         return url;
-      })();
+      })().finally(() => { if (signingMap.get(path) === task) signingMap.delete(path); });
 
-      attachmentSigningRef.current.set(path, task);
+      signingMap.set(path, task);
       return task;
     },
-    [attachmentUrls]
+    [attachmentUrls, threadSessionKeyValue]
   );
 
   useEffect(() => {
+    if (isBuklodConnectStandalone && !online) return;
     const now = Date.now();
     const paths = Array.from(
       new Set(
@@ -2540,14 +2559,19 @@ const [
       )
     );
 
-    for (const path of paths) {
+    // Prefer recent chat images and bound signing requests in standalone.
+    for (const path of isBuklodConnectStandalone ? paths.reverse() : paths) {
+      if (isBuklodConnectStandalone && attachmentSigningRef.current.size >= 4) break;
+      if (attachmentSigningRef.current.has(path)) continue;
       const retries = attachmentRetryRef.current[path] ?? 0;
       const signedAt = attachmentSignedAtRef.current[path] ?? 0;
       const missing = !attachmentUrls[path];
       const expired = connectSignedUrlNeedsRefresh(signedAt, now);
       const failed = !!failedAttachmentPaths[path];
 
-      if (failed && retries >= 3 && !expired) {
+      if (isBuklodConnectStandalone) {
+        if (failed && (retries >= 3 || now - (attachmentAttemptAtRef.current[path] ?? 0) < 30_000)) continue;
+      } else if (failed && retries >= 3 && !expired) {
         continue;
       }
 
@@ -2562,15 +2586,18 @@ const [
     attachmentUrls,
     failedAttachmentPaths,
     messages,
+    online,
     signAttachmentPath,
   ]);
 
   useEffect(() => {
+    if (isBuklodConnectStandalone && !online) return;
     const timer = setInterval(() => {
       const now = Date.now();
       for (const [path, signedAt] of Object.entries(
         attachmentSignedAtRef.current
       )) {
+        if (isBuklodConnectStandalone && (attachmentSigningRef.current.size >= 4 || now - (attachmentAttemptAtRef.current[path] ?? 0) < 30_000)) continue;
         if (connectSignedUrlNeedsRefresh(signedAt, now)) {
           void signAttachmentPath(path, true);
         }
@@ -2578,9 +2605,10 @@ const [
     }, 60_000);
 
     return () => clearInterval(timer);
-  }, [signAttachmentPath]);
+  }, [signAttachmentPath, online]);
 
   const loadOlder = useCallback(async () => {
+    if (isBuklodConnectStandalone && !onlineRef.current) return;
     if (
       loadingOlderRef.current ||
       !hasOlder ||

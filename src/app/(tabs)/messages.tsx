@@ -633,6 +633,7 @@ function ConnectScreenInner({
     setQuery('');
     previousConnectContextRef.current = connectContext;
     setInboxCacheOwner('');
+    lastInboxSyncRef.current = { context: '', at: 0, revision: -1 };
     setPersonal([]);
     setRequestThreadIds([]);
     setRooms([]);
