@@ -697,6 +697,11 @@ function ScopedCommunitySession({
   const [collageLayout,setCollageLayout] = useState<CommunityPhotoCollageLayout>('grid');
   const [scopedPostFeedback,setScopedPostFeedback] = useState<string|null>(null);
   const postingSubmissionRef = useRef(false);
+  const publishMountedRef = useRef(true);
+  useEffect(()=>{
+    publishMountedRef.current=true;
+    return ()=>{publishMountedRef.current=false;};
+  },[]);
   useEffect(()=>{
     if (!scopedPostFeedback) return;
     const timer=setTimeout(()=>setScopedPostFeedback(null),4000);
@@ -1930,6 +1935,12 @@ function ScopedCommunitySession({
           null;
       let createAttempted = false;
       let postConfirmed = false;
+      const assertPublishAccount = async () => {
+        const {data,error} = await supabase.auth.getSession();
+        if(error || data.session?.user.id!==snapshot.userId) {
+          throw new Error('Account changed during posting.');
+        }
+      };
       let extraMedia:
         Array<{
           media_path: string;
@@ -2169,6 +2180,8 @@ function ScopedCommunitySession({
             ? 'Shared photos.'
             : snapshot.cleanBody;
 
+        // Check the current session, not the account captured before upload.
+        await assertPublishAccount();
         // The server may commit even if its acknowledgement is lost.
         createAttempted = true;
         const {
@@ -2224,6 +2237,7 @@ function ScopedCommunitySession({
           extractCreatedRecordId(created);
 
         createdPostId = createdId;
+        await assertPublishAccount();
         let styleSaveFailed=false;
         if(createdId&&!isDefaultWallPostStyle(snapshot.wallStyle)){
           try{await persistWallPostStyle(createdId,snapshot.userId,snapshot.wallStyle);wallStyles.remember(createdId,snapshot.wallStyle);}
@@ -2234,6 +2248,7 @@ function ScopedCommunitySession({
           createdId &&
           extraMedia.length
         ) {
+          await assertPublishAccount();
           await attachCommunityPostMedia(
             createdId,
             extraMedia
@@ -2244,6 +2259,7 @@ function ScopedCommunitySession({
           createdId &&
           snapshot.mentions.length
         ) {
+          await assertPublishAccount();
           void notifyBuklodCommunityMentions({
             postId: createdId,
             mentionedUserIds: snapshot.mentions.map(
@@ -2253,8 +2269,10 @@ function ScopedCommunitySession({
           });
         }
 
-        await load();
-        setScopedPostFeedback(styleSaveFailed?'Posted; optional design was not saved.':'Posted to this Community');
+        if(publishMountedRef.current){
+          await load();
+          if(publishMountedRef.current)setScopedPostFeedback(styleSaveFailed?'Posted; optional design was not saved.':'Posted to this Community');
+        }
       }
       catch (
         error: any
@@ -2275,6 +2293,10 @@ function ScopedCommunitySession({
           }).catch(() => undefined);
         }
 
+        // Old unmounted scope sessions must not restore private drafts or alert a new account.
+        if(!publishMountedRef.current)return;
+        try { await assertPublishAccount(); } catch { return; }
+        if(!publishMountedRef.current)return;
         const saved = postConfirmed || Boolean(createdPostId);
         if (!saved) {
           setBody(current => current.trim() ? current : snapshot.cleanBody);
@@ -2302,11 +2324,11 @@ function ScopedCommunitySession({
       }
       finally {
         postingSubmissionRef.current = false;
-        setBusy(
-          false
-        );
-        setVideoUploadPercent(null);
-        setPublishNotice(null);
+        if(publishMountedRef.current){
+          setBusy(false);
+          setVideoUploadPercent(null);
+          setPublishNotice(null);
+        }
       }
       })();
     };
