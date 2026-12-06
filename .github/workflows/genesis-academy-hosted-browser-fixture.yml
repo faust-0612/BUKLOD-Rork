@@ -27,5 +27,11 @@ jobs:
       - name: Fetch Deno dependencies, then test with only loopback runtime permission
         run: |
           set -euo pipefail
-          deno cache --no-lock --node-modules-dir=none supabase/functions/buklod-academy-verify-paper-v1/index.ts
+          export ACADEMY_DENO_FIXTURE="$(mktemp -d)"
+          cd "$GITHUB_WORKSPACE"
+          for file in supabase/functions/buklod-academy-verify-paper-v1/index.ts supabase/functions/_shared/academy-paper-verification.mjs; do
+            install -D "$file" "$ACADEMY_DENO_FIXTURE/$file"
+            cmp "$file" "$ACADEMY_DENO_FIXTURE/$file"
+          done
+          ( cd "$ACADEMY_DENO_FIXTURE"; deno cache --no-lock --node-modules-dir=none supabase/functions/buklod-academy-verify-paper-v1/index.ts )
           node tests/genesis-academy-hosted-browser-fixture.mjs
