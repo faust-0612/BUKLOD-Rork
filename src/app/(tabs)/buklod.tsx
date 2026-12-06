@@ -169,7 +169,10 @@ import {
 import {
   classifyNetworkQuality,
   communityFirstPageLimit,
+  communityPhotoPrefetchBudget,
+  noteMeasuredRead,
 } from '@/lib/buklodNetworkQuality';
+import { createWallPageSession, beginWallPage, commitWallPage, finishWallPage } from '@/lib/communityWallPageSession';
 import { recordCommunityFeedMetric, shouldReportCommunityFeedFailure } from '@/lib/communityFeedTelemetry';
 import { SCALE_LIMITS } from '@/lib/performanceScale';
 import {
@@ -1844,6 +1847,11 @@ const [
   setCommunityFeedMode,
 ] = useState<CommunityFeedMode>('for_you');
 
+const wallPageSessionRef = useRef(createWallPageSession());
+const wallFeedIdentity = JSON.stringify([user?.id ?? '', publicLocationScopeId ?? '', communityFeedMode]);
+const wallFeedIdentityRef = useRef(wallFeedIdentity);
+wallFeedIdentityRef.current = wallFeedIdentity;
+
 /* PATCH_186L_R3_TRUE_PAGED_STRICT_PUBLIC */
 const load=useCallback(async(options?:{
   append?:boolean;
@@ -1857,13 +1865,17 @@ const load=useCallback(async(options?:{
       options?.append
     );
 
-  const offset186L=
-    Math.max(
-      0,
-      Number(
-        options?.offset??0
-      )||0
-    );
+  const session = wallPageSessionRef.current;
+  const contextChanged = session.identity !== wallFeedIdentity;
+  if (wallFeedIdentityRef.current !== wallFeedIdentity) return -1;
+  const pageToken = beginWallPage(session, wallFeedIdentity, appendPage186L);
+  if (!pageToken) return -1;
+  const offset186L = pageToken.offset;
+  try {
+  if (contextChanged) {
+    setPosts([]);
+    setGroup(null);
+  }
 
   const weakNetworkLimit=
     communityFirstPageLimit(
@@ -1916,7 +1928,7 @@ const load=useCallback(async(options?:{
       communityLoadSeq===
         communityLoadSeqRef.current
     ){
-      setPosts(onlyVisiblePosts(warmPosts));
+      setPosts(previous => previous.length ? previous : onlyVisiblePosts(warmPosts));
     }
 
     const cachedPostsPromise=
@@ -1963,10 +1975,10 @@ const load=useCallback(async(options?:{
         communityLoadSeq===
           communityLoadSeqRef.current
       ){
-        setPosts(onlyVisiblePosts(cachedPosts));
+        setPosts(previous => previous.length ? previous : onlyVisiblePosts(cachedPosts));
       }
 
-      return onlyVisiblePosts(cachedPosts??[]).length;
+      return -1;
     }
   } else if (!communityOnlineRef.current) {
     // Offline append is retryable, not proof of the end of the feed.
@@ -2024,6 +2036,7 @@ const load=useCallback(async(options?:{
         )
       }
     }));
+  noteMeasuredRead(Date.now() - feedStartedAt, !rpcResult?.error);
   recordCommunityFeedMetric({
     stage: 'feed_rpc', elapsedMs: Date.now() - feedStartedAt,
     status: rpcResult?.error ? 'error' : 'ok',
@@ -2402,6 +2415,7 @@ const load=useCallback(async(options?:{
       communityLoadSeqRef.current
   ){
     setPosts(previous=>{
+      if (wallFeedIdentityRef.current !== wallFeedIdentity || communityLoadSeq !== communityLoadSeqRef.current) return previous;
       const merged =
         keepStableCommunityMedia(
           previous,
@@ -2500,6 +2514,7 @@ const load=useCallback(async(options?:{
      * batched by buklodMediaUrl, so this does not create one request per photo.
      */
     if (allowBackgroundCommunityPhotoPrefetch(Platform.OS, classifyNetworkQuality())) {
+    const photoBudget = communityPhotoPrefetchBudget(classifyNetworkQuality()).burst;
     const firstVisibleMedia=
       next
         .slice(0,20)
@@ -2516,7 +2531,11 @@ const load=useCallback(async(options?:{
             .toLowerCase()
             .startsWith('video/')
         )
-        .slice(0,32);
+        .filter((item:any, index:number, items:any[]) => {
+          const key = String(item?.media_path ?? item?.media_url ?? '').trim();
+          return !!key && items.findIndex(other => String(other?.media_path ?? other?.media_url ?? '').trim() === key) === index;
+        })
+        .slice(0,photoBudget);
 
     void Promise
       .all(
@@ -2602,6 +2621,7 @@ const load=useCallback(async(options?:{
 
   if(appendPage186L){
     setPosts(previous=>{
+      if (wallFeedIdentityRef.current !== wallFeedIdentity || communityLoadSeq !== communityLoadSeqRef.current) return previous;
       const seen=
         new Set(
           previous.map(
@@ -2614,9 +2634,7 @@ const load=useCallback(async(options?:{
         ...previous,
         ...preparedPosts186L.filter(
           (row:any)=>
-            !seen.has(
-              String(row.id)
-            )
+            !seen.has(String(row.id)) && !!seen.add(String(row.id))
         )
       ];
     });
@@ -2677,11 +2695,18 @@ const load=useCallback(async(options?:{
   }
 
   // Pagination exhaustion reflects server page length, not locally revoked rows.
-  return Array.isArray(data) ? data.length : preparedPosts186L.length;
+  if (communityLoadSeq !== communityLoadSeqRef.current || wallFeedIdentityRef.current !== wallFeedIdentity) return -1;
+  const received = Array.isArray(data) ? data.length : preparedPosts186L.length;
+  if (!commitWallPage(session, pageToken, received, limit186L)) return -1;
+  return received;
+  } finally {
+    finishWallPage(session, pageToken);
+  }
  },[
   user?.id,
   publicLocationScopeId,
   communityFeedMode,
+  wallFeedIdentity,
  ]);
 /* PATCH_166H_INITIAL_LOAD */
  useEffect(()=>{
@@ -5240,14 +5265,6 @@ useEffect(()=>{
   return ()=>clearTimeout(timer);
 },[focusedPost?.id,focusPostId]);
 /* PATCH_186L_R3_PAGE_CONTROL */
-const communityPageBusyRef186L=
-  useRef(false);
-
-const [
-  communityHasMore186L,
-  setCommunityHasMore186L
-]=useState(true);
-
 const selectCommunityFeedMode=
   useCallback(
     (nextMode:CommunityFeedMode)=>{
@@ -5262,8 +5279,7 @@ const selectCommunityFeedMode=
        * mode. Warm memory is mode-specific so switching back is immediate.
        */
       communityLoadSeqRef.current+=1;
-      communityPageBusyRef186L.current=false;
-      setCommunityHasMore186L(true);
+      wallPageSessionRef.current = createWallPageSession();
 
       const baseKey=
         user
@@ -5299,90 +5315,15 @@ const selectCommunityFeedMode=
     ]
   );
 
-const loadMoreCommunity186L=
-  useCallback(
-    async()=>{
-      if(
-        communityPageBusyRef186L.current ||
-        !communityHasMore186L
-      ){
-        return;
-      }
+const loadMoreCommunity186L = useCallback(async () => {
+  const pageLimit = communityFirstPageLimit(classifyNetworkQuality());
+  await load({ append: true, limit: pageLimit });
+}, [load]);
 
-      communityPageBusyRef186L.current=
-        true;
-
-      try{
-        const pageLimit = communityFirstPageLimit(classifyNetworkQuality());
-        const count=
-          await load({
-            append:true,
-            offset:posts.length,
-            limit:pageLimit
-          });
-
-        if(
-          Number(count)<0
-        ){
-          return;
-        }
-
-        if(
-          Number(count)<pageLimit
-        ){
-          setCommunityHasMore186L(
-            false
-          );
-        }
-      }
-      finally{
-        communityPageBusyRef186L.current=
-          false;
-      }
-    },
-    [
-      communityHasMore186L,
-      load,
-      posts.length
-    ]
-  );
-
-const refreshCommunity186L=
-  useCallback(
-    async()=>{
-      if(
-        communityPageBusyRef186L.current
-      ){
-        return;
-      }
-
-      communityPageBusyRef186L.current=
-        true;
-
-      try{
-        const pageLimit = communityFirstPageLimit(classifyNetworkQuality());
-        const count=
-          await load({
-            append:false,
-            offset:0,
-            limit:pageLimit
-          });
-
-        if(
-          Number(count)>=0
-        ){
-          setCommunityHasMore186L(
-            Number(count)>=pageLimit
-          );
-        }
-      }
-      finally{
-        communityPageBusyRef186L.current=
-          false;
-      }
-    },
-    [load]
-  );
+const refreshCommunity186L = useCallback(async () => {
+  const pageLimit = communityFirstPageLimit(classifyNetworkQuality());
+  await load({ append: false, limit: pageLimit });
+}, [load]);
 
  /* BUKLOD_COMMUNITY_BACK_ENDPOINT_R2_HANDLER */
 useFocusEffect(
@@ -5427,7 +5368,7 @@ const communityFeedRows =
   useMemo(
     () => {
       const visiblePosts =
-        posts.filter(
+        (wallPageSessionRef.current.identity === wallFeedIdentity ? posts : []).filter(
           (post: any) =>
             /* PATCH_MARITES_STORYLINE_ONLY_R2C */
             !isMaritesCommunityPost(post) &&
@@ -5442,7 +5383,7 @@ const communityFeedRows =
          selectedPosts,
       );
     },
-     [posts,focusedPost],
+     [posts,focusedPost,wallFeedIdentity],
   );
 
  const {

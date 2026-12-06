@@ -15,12 +15,13 @@ test('offline and failed append preserve existing feed and retryability', () => 
   assert.match(load, /if\(appendPage186L\) return -1/);
   assert.match(load, /!cachedPosts\?\.length \|\| authoritativeFeedReceived/);
   assert.match(load, /setPosts\(previous => previous.length \? previous : onlyVisiblePosts/);
-  assert.match(load, /return Array.isArray\(data\) \? data.length/);
+  assert.match(load, /const received = Array.isArray\(data\) \? data.length/);
+  assert.match(load, /commitWallPage\(session, pageToken, received, limit186L\)/);
 });
 test('weak connection page limit used for both refresh and append', () => {
   assert.equal((wall.match(/const pageLimit = communityFirstPageLimit\(classifyNetworkQuality\(\)\);/g) || []).length, 2);
-  assert.match(wall, /Number\(count\)<pageLimit/);
-  assert.match(wall, /Number\(count\)>=pageLimit/);
+  assert.match(wall, /await load\(\{ append: true, limit: pageLimit \}\)/);
+  assert.match(wall, /await load\(\{ append: false, limit: pageLimit \}\)/);
 });
 test('reaction state remains on the authoritative path and ads remain intact', () => {
   assert.match(load, /myReactionResult/);
