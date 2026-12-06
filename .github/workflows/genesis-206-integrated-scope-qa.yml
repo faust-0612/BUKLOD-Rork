@@ -1,0 +1,40 @@
+name: Genesis coordinated backend scope QA
+on:
+  push:
+    branches: [qa/genesis-206-integrated-scope-20261206]
+    paths:
+      - '.github/workflows/genesis-206-integrated-scope-qa.yml'
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3a1b7afec7525fa08360c5cbc251e610cde3b7b8
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact candidate dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = '3a1b7afec7525fa08360c5cbc251e610cde3b7b8'
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: SALIKSIK synthetic request, manuscript, points, and rollback
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --ignore-scripts --no-audit --no-fund --save-exact @electric-sql/pglite@0.3.15
+          BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite" node scripts/db-reconcile/run-saliksik-canonical-cutover-qa.mjs
+      - name: Academy private certificate, QR and verification
+        if: success() || failure()
+        run: node --test tests/buklod-academy-paper-*.test.mjs tests/genesis-206-academy-exact-qa.test.mjs
+      - name: Utos and scope-aware reporting with fixture data
+        if: success() || failure()
+        run: node --test tests/action-tracker-source-20261201.test.cjs tests/faith-accomplishment-report-v2.test.mjs tests/formation-all-active-scope-reporting.test.cjs tests/formation-database-security-reporting.test.cjs tests/mentoring-monthly-timed-report.test.mjs tests/mentor-report-selector-access-20261121.test.mjs
+      - name: Scope of this receipt
+        if: always()
+        run: echo 'Synthetic and source QA only. No live users, publication, application flags, or production data.'
