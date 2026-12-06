@@ -1,0 +1,28 @@
+name: Community Wall v8 isolated PostgreSQL QA
+on:
+  pull_request:
+    branches:
+      - integration/genesis-206-final-activation-20261203
+      - main
+    paths:
+      - 'scripts/db-reconcile/community_wall_feed_v8_candidate.sql'
+      - 'tests/fixtures/community-wall-feed-v8-postgres17.sql'
+      - 'tests/community-wall-feed-backend-privacy.test.mjs'
+      - '.github/workflows/community-wall-feed-v8-qa.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated pinned PostgreSQL engine
+        run: npm install --prefix "$RUNNER_TEMP/buklod-wall-qa" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.3.15
+      - name: Run synthetic PostgreSQL regression tests (no live credentials)
+        run: BUKLOD_PGLITE_PACKAGE_DIR="$RUNNER_TEMP/buklod-wall-qa/node_modules/@electric-sql/pglite" node --test tests/community-wall-feed-backend-privacy.test.mjs

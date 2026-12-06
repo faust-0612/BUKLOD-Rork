@@ -1,0 +1,40 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/community-wall-feed-v8-20261206.json",
+  "objective": "Prepare additive v8 Wall pagination backend candidate with chronological keyset and bounded ranked discovery beyond the legacy 100-row ceiling.",
+  "baseRef": "96f221b773eb359af26d84499fbba3448e778d23",
+  "productionBaselineEvidence": "Read-only production v7 and raw r2 function definitions and indexes inspected 2026-12-06. Existing client PR #1241 passed focused QA, TypeScript and web export; no exact live OTA verified.",
+  "chosenApproach": "Add isolated DEV SQL candidate and pinned synthetic PostgreSQL tests; leave v7 unchanged. Latest and Following use timestamp+ID keyset, For You uses fixed 500 recent eligible candidates with current score formula and offset.",
+  "selectionRationale": "Chronological pages hydrate only selected eligible rows. Anonymous identity and existing auth/location constraints are checked before paging. Ranked snapshot and full production query plan verification remain separate requirements.",
+  "alternativeApproaches": [
+    "Blindly raise v7 limit: rejected because old clients and ranking costs change unexpectedly.",
+    "Persist ranking snapshots immediately: deferred pending measured storage and lifecycle costs."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media"
+  ],
+  "preserveBehaviors": [
+    "No live migration or client RPC switch; existing v7 remains.",
+    "Require active auth and location authorization; never disclose anonymous owner or mentions.",
+    "Preserve visibility, deletion, moderation, author-only and following filters.",
+    "No ads, reward, native dependencies or production release changes."
+  ],
+  "regressionTests": [
+    "tests/community-wall-feed-backend-privacy.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/community_wall_feed_v8_candidate.sql",
+    "tests/fixtures/community-wall-feed-v8-postgres17.sql",
+    "tests/community-wall-feed-backend-privacy.test.mjs",
+    ".github/workflows/community-wall-feed-v8-qa.yml",
+    ".buklod/scopes/community-wall-feed-v8-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Isolated PostgreSQL fixture passes all modes and privacy regressions.",
+    "Production-like query plan and full compatibility verified before migration promotion.",
+    "Frozen For You snapshot and client cursor adoption separately gated."
+  ],
+  "lockedFeatureChanges": [],
+  "publicationStatus": "DEV_SQL_CANDIDATE_ONLY_NO_PRODUCTION"
+}
