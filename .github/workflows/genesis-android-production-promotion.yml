@@ -2,10 +2,12 @@ name: BUKLOD Genesis Android production promotion
 on:
   workflow_dispatch:
   push:
-    branches: [release/genesis-only-production-promote-20261206]
+    branches: [release/genesis-only-production-promote-20261206, release/genesis-coordinated-direct-android-20261206]
     paths:
       - '.github/workflows/genesis-android-production-promotion.yml'
       - 'scripts/promote-protected-genesis-android.cjs'
+      - 'scripts/read-genesis-protected-android-artifact.cjs'
+      - 'scripts/verify-genesis-protected-android-archive.py'
       - 'tests/genesis-android-production-promotion.test.cjs'
       - 'tests/academy-qr-database-budget.test.mjs'
       - 'scripts/db-reconcile/run-academy-qr-database-budget-fixture.mjs'
@@ -45,10 +47,49 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: node scripts/promote-protected-genesis-android.cjs --read-existing-receipt
+  direct-artifact-qa:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/genesis-coordinated-direct-android-20261206'
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test Android delivery boundaries without real production credentials
+        run: node --test tests/genesis-android-production-promotion.test.cjs
+      - name: Rehearse exact artifact intake without Expo or backend credentials
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+          const {downloadArtifact}=require('./scripts/read-genesis-protected-android-artifact.cjs');
+          (async()=>{
+            const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genesis-artifact-qa-'));
+            try {
+              await downloadArtifact({workflowRunId:47609649949,artifactId:15970773826,
+                sourceSha:'c758b2860f8f552eeef6a5763378639be33b1427',releaseSha:process.env.GITHUB_SHA,
+                archiveSha256:'36cb3ad7677cab4c6d1b83b787c6d9ad127030bcf7b852ec7ea09e3c38b706b5',
+                bundleSha256:'c98357c758504b37132ea83a409fec000ad3f2fe497377b620883bb22837fa1c'},
+                dir,process.env.GITHUB_TOKEN);
+              console.log('EXACT_GENESIS_ARTIFACT_DOWNLOAD_PASS (QA only; no Expo publish)');
+            } finally { await fs.rm(dir,{recursive:true,force:true}); }
+          })().catch(e=>{console.error(String(e.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1;});
+          NODE
   promote:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     environment: production
     env:
       APP_VARIANT: production
@@ -61,16 +102,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Install locked Expo config plugins
         run: npm ci --ignore-scripts
-      - name: Promote only the approved Genesis Android update group
+      - name: Publish approved immutable Genesis Android artifact without an Expo test upload
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
           BUKLOD_GENESIS_BACKEND_CUTOVER_JSON: ${{ secrets.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON }}
         run: node scripts/promote-protected-genesis-android.cjs
+
 

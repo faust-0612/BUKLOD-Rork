@@ -1,0 +1,40 @@
+{
+  "contractVersion": 2,
+  "objective": "Allow one guarded production publish of the exact Genesis Android artifact without an additional Expo test upload.",
+  "baseRef": "c758b2860f8f552eeef6a5763378639be33b1427",
+  "productionBaselineEvidence": "Read-only Expo snapshots found no production Genesis OTA and the existing 1.3.2 manifest unchanged; must re-read at release. Exact private GitHub Actions artifact downloaded and validated; not production permission.",
+  "chosenApproach": "Bind detached approvals to exact release and artifact SHAs, validate the Actions run and archive from separate trusted metadata, and publish only reviewed Android bytes to the original production branch.",
+  "selectionRationale": "A read-only artifact rehearsal exercises download/integrity without publishing. Main-only protected dispatch still requires coordinated backend and rollback records, and legacy delivery is independently rechecked.",
+  "preserveBehaviors": [
+    "Keep native Play build 32 unchanged, 1.3.2 OTA and Expo mapping unmodified, and minimum-version cutoff separate.",
+    "Keep protected checks and production environment harness; no publishing on a push or PR."
+  ],
+  "alternativeApproaches": [
+    "Republish an isolated Expo test artifact: rejected because the old artifact is obsolete and a new Expo test upload was not requested.",
+    "Rebundle during deployment: rejected because bytes could drift from the reviewed GitHub Actions artifact."
+  ],
+  "acceptanceChecks": [
+    "Dependency-free tests validate exact SHA and artifact binding, digest, release-only diff, trusted artifact redirects, and runtime/legacy guard.",
+    "Dedicated read-only Actions job verifies the actual archive against published Actions metadata and bundle hash.",
+    "No app behavior or production state changes in a draft PR."
+  ],
+  "riskAreas": ["production-release", "release-identity"],
+  "regressionTests": ["tests/genesis-android-production-promotion.test.cjs"],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-protected-direct-android-ota-20261206.json",
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "docs/genesis-protected-android-artifact-release.md",
+    "scripts/promote-protected-genesis-android.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/verify-genesis-protected-android-archive.py",
+    "tests/genesis-android-production-promotion.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Allow protected publication of the exact original QA bundle without re-export or intermediate Expo upload.",
+      "preservedBehaviors": ["Legacy 1.3.2 manifest and production routing remain unchanged, and only manual main dispatch can publish."],
+      "tests": ["tests/genesis-android-production-promotion.test.cjs"]
+    }
+  ]
+}
