@@ -1,7 +1,7 @@
 name: Genesis 206 Gemini provider readiness
 on:
   push:
-    branches: [dev/genesis-consolidated-release-evidence-20261203]
+    branches: [dev/genesis-consolidated-release-evidence-20261203, qa/genesis-206-provider-20261206]
     paths:
       - '.github/workflows/genesis-206-provider-readiness.yml'
 permissions:
@@ -40,3 +40,5 @@ jobs:
           fi
           node scripts/db-reconcile/genesis-gemini-release-smoke.mjs
           echo 'Credential/provider check only. Edge secret parity, backend flow and release not certified.'
+
+# Recheck provider availability using synthetic prompts only; no feature activation.
