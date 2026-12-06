@@ -141,6 +141,14 @@ function resolveLocation(location: string, endpoint: string): string {
   }
 }
 
+/** A missing header is not offset zero, and malformed acknowledgements cannot
+ * be used to mark an upload complete. */
+function parseTusOffset(value: string, min: number, max: number): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
+}
+
 async function tusFetch(
   url: string,
   init: RequestInit & { timeoutMs?: number }
@@ -240,15 +248,18 @@ export async function uploadCommunityFileResumableTus({
     endpoint
   );
 
-  if (!uploadUrl) {
-    throw new Error('Could not start a resumable video upload.');
+  // Never send Supabase authorization to a different origin from Location.
+  if (!uploadUrl || new URL(uploadUrl).origin !== new URL(endpoint).origin) {
+    throw new Error('Invalid resumable upload location.');
   }
 
-  let offset = 0;
   const offsetHeader = headerValue(createResponse.headers, 'upload-offset');
-  if (offsetHeader) {
-    offset = Math.max(0, Number(offsetHeader) || 0);
+  // POST without Upload-Offset starts at zero; an explicit value must be zero
+  // because this request did not contain any upload bytes.
+  if (offsetHeader && parseTusOffset(offsetHeader, 0, 0) === null) {
+    throw new Error('Invalid initial resumable upload offset.');
   }
+  let offset = 0;
 
   const report = (sent: number) => {
     onProgress?.({
@@ -265,43 +276,41 @@ export async function uploadCommunityFileResumableTus({
   // can otherwise create conflicts and make the user upload again.
   const MAX_RECOVERY_ATTEMPTS = 3;
   let recoveryAttempts = 0;
-  async function recoverOffset(cause: Error) {
-    if (recoveryAttempts >= MAX_RECOVERY_ATTEMPTS) throw cause;
-    const delayMs = Math.min(
-      5000,
-      650 * 2 ** recoveryAttempts + Math.floor(Math.random() * 250)
-    );
-    recoveryAttempts += 1;
-    await new Promise(resolve => setTimeout(resolve, delayMs));
+  async function recoverOffset(cause: Error, maxOffset: number) {
+    // A HEAD failure is ambiguous: do not resend data until the server
+    // confirms its offset. Bound retries even if HEAD itself never succeeds.
+    while (recoveryAttempts < MAX_RECOVERY_ATTEMPTS) {
+      const delayMs = Math.min(
+        5000,
+        650 * 2 ** recoveryAttempts + Math.floor(Math.random() * 250)
+      );
+      recoveryAttempts += 1;
+      await new Promise(resolve => setTimeout(resolve, delayMs));
 
-    try {
-      const head = await tusFetch(uploadUrl, {
-        method: 'HEAD',
-        timeoutMs: 30000,
-        headers: {
-          'Tus-Resumable': '1.0.0',
-          authorization: `Bearer ${auth.accessToken}`,
-          apikey: auth.apiKey,
-        },
-      });
-      if (head.ok) {
-        const serverOffset = Number(
-          headerValue(head.headers, 'upload-offset')
+      try {
+        const head = await tusFetch(uploadUrl, {
+          method: 'HEAD',
+          timeoutMs: 30000,
+          headers: {
+            'Tus-Resumable': '1.0.0',
+            authorization: `Bearer ${auth.accessToken}`,
+            apikey: auth.apiKey,
+          },
+        });
+        if (!head.ok) continue;
+        const serverOffset = parseTusOffset(
+          headerValue(head.headers, 'upload-offset'), offset, maxOffset
         );
-        if (
-          Number.isFinite(serverOffset) &&
-          serverOffset >= 0 &&
-          serverOffset <= totalSize
-        ) {
-          if (serverOffset > offset) recoveryAttempts = 0;
-          offset = serverOffset;
-          report(offset);
-        }
+        if (serverOffset === null) continue;
+        if (serverOffset > offset) recoveryAttempts = 0;
+        offset = serverOffset;
+        report(offset);
+        return;
+      } catch {
+        // HEAD may also be interrupted; retry HEAD, not PATCH.
       }
-    } catch {
-      // Retry is bounded even when HEAD is interrupted as well.
-      // Never assume the failed chunk was accepted.
     }
+    throw cause;
   }
 
   while (offset < totalSize) {
@@ -316,6 +325,10 @@ export async function uploadCommunityFileResumableTus({
       webBlob
     );
 
+    if (chunk.byteLength !== chunkLength) {
+      throw new Error('Selected media changed or could not be read completely.');
+    }
+    const expectedOffset = offset + chunkLength;
     let patchResponse: Response;
     try {
       patchResponse = await tusFetch(uploadUrl, {
@@ -334,7 +347,8 @@ export async function uploadCommunityFileResumableTus({
       });
     } catch (error: any) {
       await recoverOffset(
-        error instanceof Error ? error : new Error(String(error))
+        error instanceof Error ? error : new Error(String(error)),
+        expectedOffset
       );
       continue;
     }
@@ -347,7 +361,8 @@ export async function uploadCommunityFileResumableTus({
       patchResponse.status >= 500
     ) {
       await recoverOffset(
-        new Error(`TUS chunk interrupted (${patchResponse.status})`)
+        new Error(`TUS chunk interrupted (${patchResponse.status})`),
+        expectedOffset
       );
       continue;
     }
@@ -362,13 +377,15 @@ export async function uploadCommunityFileResumableTus({
       throw error;
     }
 
-    const nextOffset = Number(
-      headerValue(patchResponse.headers, 'upload-offset')
+    const nextOffset = parseTusOffset(
+      headerValue(patchResponse.headers, 'upload-offset'),
+      expectedOffset, expectedOffset
     );
-    offset =
-      Number.isFinite(nextOffset) && nextOffset > offset && nextOffset <= totalSize
-        ? nextOffset
-        : offset + chunkLength;
+    if (nextOffset === null) {
+      await recoverOffset(new Error('Upload acknowledgement missing or invalid.'), expectedOffset);
+      continue;
+    }
+    offset = nextOffset;
     recoveryAttempts = 0;
     report(offset);
   }
