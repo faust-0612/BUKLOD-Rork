@@ -22,9 +22,11 @@ test('atomic canonical create, attach, and receipt without rewriting existing re
  assert.doesNotMatch(sql,/insert into public\.community_posts|alter trigger|disable trigger/i);
 });
 
-test('existing Wall GIF-only contract and empty caption fallbacks are preserved',()=>{
- assert.match(sql,/elsif mime='image\/gif' then gif_count:=gif_count\+1/);
- assert.match(sql,/gif_count>0 and item_count<>1/);
- assert.match(sql,/when gif_count=1 then 'Shared a GIF\.'/);
+test('standby receipt honors canonical retired Wall GIF policy and preserves text fallback',()=>{
+ const limits=readFileSync(new URL('../src/lib/buklodCommunityMediaLimits.ts',import.meta.url),'utf8');
+ const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
+ assert.match(limits,/COMMUNITY_WALL_GIF_ENABLED = false/);
+ assert.match(wall,/GIF posting is not available in Community/);
+ assert.match(sql,/elsif mime='image\/gif' then raise exception 'New Wall GIF posting is disabled'/);
  assert.match(sql,/when item_count=0 then 'Shared an update\.'/);
 });
