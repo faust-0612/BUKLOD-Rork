@@ -16,3 +16,12 @@ test('notification focus and measured AdMob list visibility remain wired', () =>
   assert.match(wall, /buildCommunityFeedWithInlineAds/);
   assert.match(wall, /<BuklodCommunityInlineAd/);
 });
+
+test('fair feed session is account scoped and only explicit user refresh rotates it',()=>{
+ const session=readFileSync('src/lib/communityWallPageSession.ts','utf8');
+ assert.match(session,/fairSession: undefined, fairUnavailable: false/);
+ assert.match(session,/Object\.assign\(session, createWallPageSession\(\), \{ identity \}\)/);
+ assert.match(wall,/p_rotate:!appendPage186L && Boolean\(options\?\.rotate\)/);
+ assert.match(wall,/page.session_id === session.fairSession/);
+ assert.match(wall,/session.active !== pageToken/);
+});

@@ -50,3 +50,12 @@ test('Android visible-only photo priority is not weakened', () => {
   const policy = readFileSync('src/lib/communityMediaPrefetchPolicy.ts', 'utf8');
   assert.match(policy, /if \(platform === 'android'\) return false/);
 });
+
+test('fair feed uses existing authorized media hydration and retains cached rows on failed rotation',()=>{
+ const wall=readFileSync('src/app/(tabs)/buklod.tsx','utf8');
+ assert.match(wall,/let feedRows=\s*onlyVisiblePosts\(\(data\?\?\[\]\) as any\[\]\)/);
+ assert.match(wall,/loadCommunityPostMediaByPostIds\(postIds\)/);
+ assert.match(wall,/preservePendingCommunityWallMedia\(previous, next\)/);
+ assert.match(wall,/if\(appendPage186L\) return -1/);
+ assert.match(wall,/setPosts\(previous => previous.length \? previous : onlyVisiblePosts\(cachedPosts\)\)/);
+});

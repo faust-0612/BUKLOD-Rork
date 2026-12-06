@@ -1858,6 +1858,7 @@ const load=useCallback(async(options?:{
   append?:boolean;
   offset?:number;
   limit?:number;
+  rotate?:boolean;
 })=>{
   if(!user)return -1;
 
@@ -2013,30 +2014,47 @@ const load=useCallback(async(options?:{
       }
     }).catch(() => undefined);
   const feedStartedAt = Date.now();
-  const rpcResult = await withBuklodTimeout<{data:any,error:any}>(
-      (supabase as any).rpc(
-        'get_buklod_public_community_feed_v7_page',
-        {
-          p_location_scope_id:
-            publicLocationScopeId,
-          p_mode:
-            communityFeedMode,
-          p_limit: limit186L,
-          p_offset: offset186L,
-        }
-      ),
-      8000,
-      'Community feed'
-    ).catch((err:any)=>({
-      data:null,
-      error:{
-        message:String(
-          err?.message ??
-          err ??
-          'Community timed out.'
-        )
+  // For You v8 is a versioned server snapshot. Only deliberate refresh creates a new
+  // ordering; background revalidation and append reuse the committed snapshot.
+  let fairPage: {sessionId:string; nextOffset:number; hasMore:boolean} | undefined;
+  const rpcRead = (name:string,args:Record<string,unknown>) =>
+    withBuklodTimeout<{data:any,error:any}>((supabase as any).rpc(name,args),8000,'Community feed')
+      .catch((err:any)=>({data:null,error:{message:String(err?.message ?? err ?? 'Community timed out.')}}));
+  const legacyArgs = {p_location_scope_id:publicLocationScopeId,p_mode:communityFeedMode,p_limit:limit186L,p_offset:offset186L};
+  let rpcResult: {data:any,error:any};
+  if (communityFeedMode === 'for_you' && !session.fairUnavailable && (!appendPage186L || session.fairSession)) {
+    const result = await rpcRead('get_buklod_public_community_feed_v8_session',{
+      p_location_scope_id:publicLocationScopeId,
+      p_session_id:session.fairSession ?? null,
+      p_rotate:!appendPage186L && Boolean(options?.rotate),
+      p_limit:limit186L,
+      p_offset:offset186L,
+    });
+    if (communityLoadSeq !== communityLoadSeqRef.current || wallFeedIdentityRef.current !== wallFeedIdentity || session.active !== pageToken) return -1;
+    // Old servers can lack v8. Never mix legacy pages into an existing v8 session,
+    // and never fallback on permission, timeout, or malformed response errors.
+    if (!session.fairSession && !appendPage186L && ['PGRST202','42883'].includes(String(result.error?.code ?? ''))) {
+      session.fairUnavailable = true;
+      rpcResult = await rpcRead('get_buklod_public_community_feed_v7_page',legacyArgs);
+    } else if (result.error) {
+      rpcResult = result;
+    } else {
+      const page = result.data;
+      const valid = page && typeof page.session_id === 'string' && Array.isArray(page.rows) &&
+        Number.isInteger(page.next_offset) && page.next_offset >= offset186L && page.next_offset <= 500 &&
+        typeof page.has_more === 'boolean' && (!page.has_more || page.next_offset > offset186L) &&
+        page.rows.length <= limit186L &&
+        (!appendPage186L || page.session_id === session.fairSession);
+      if (!valid) {
+        rpcResult = {data:null,error:{message:'Invalid Community feed session response'}};
+      } else {
+        fairPage = {sessionId:page.session_id,nextOffset:page.next_offset,hasMore:page.has_more};
+        rpcResult = {data:page.rows,error:null};
       }
-    }));
+    }
+  } else {
+    rpcResult = await rpcRead('get_buklod_public_community_feed_v7_page',legacyArgs);
+  }
   noteMeasuredRead(Date.now() - feedStartedAt, !rpcResult?.error);
   recordCommunityFeedMetric({
     stage: 'feed_rpc', elapsedMs: Date.now() - feedStartedAt,
@@ -2698,7 +2716,7 @@ const load=useCallback(async(options?:{
   // Pagination exhaustion reflects server page length, not locally revoked rows.
   if (communityLoadSeq !== communityLoadSeqRef.current || wallFeedIdentityRef.current !== wallFeedIdentity) return -1;
   const received = Array.isArray(data) ? data.length : preparedPosts186L.length;
-  if (!commitWallPage(session, pageToken, received, limit186L)) return -1;
+  if (!commitWallPage(session, pageToken, received, limit186L, fairPage)) return -1;
   return received;
   } finally {
     finishWallPage(session, pageToken);
@@ -5324,7 +5342,7 @@ const loadMoreCommunity186L = useCallback(async () => {
 
 const refreshCommunity186L = useCallback(async () => {
   const pageLimit = communityFirstPageLimit(classifyNetworkQuality());
-  await load({ append: false, limit: pageLimit });
+  await load({ append: false, limit: pageLimit, rotate: true });
 }, [load]);
 
  /* BUKLOD_COMMUNITY_BACK_ENDPOINT_R2_HANDLER */
