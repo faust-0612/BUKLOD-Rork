@@ -13,18 +13,21 @@
   "preserveBehaviors": [
     "Standalone allowlist and notification routing, existing PTT and call transport.",
     "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
-    "Standalone package, EAS runtime and production channel unchanged; no migration applied."
+    "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
+    "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads."
   ],
   "riskAreas": [
     "connect",
     "notifications",
     "navigation-auth",
-    "app-runtime"
+    "app-runtime",
+    "ads-monetization"
   ],
   "acceptanceChecks": [
     "Focused tests including existing offline R2 and standalone unread regression",
     "TypeScript and exact native export, backend review and activation, and independent RC before production",
-    "Legacy IGPAT production-marker assertions require explicit independent Connect runtimes and Genesis exclusion; no app config or publisher changes."
+    "Legacy IGPAT production-marker assertions require explicit independent Connect runtimes and Genesis exclusion; no app config or publisher changes.",
+    "Reconcile exact approved MAIN ad cadence with Standalone gate; preserve all unrelated ad tests and target isolation."
   ],
   "allowedPaths": [
     "src/providers/NotificationProvider.tsx",
@@ -33,11 +36,16 @@
     "tests/connect-notification-alert-sync-20261206.test.mjs",
     ".github/workflows/connect-standalone-alert-sync-qa.yml",
     ".buklod/scopes/connect-standalone-alert-cursor-20261206.json",
-    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
+    "src/components/BuklodDashboardAdWarmup.android.tsx",
+    "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
+    "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
   ],
   "regressionTests": [
     "tests/connect-notification-alert-sync-20261206.test.mjs",
-    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
+    "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
+    "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -49,7 +57,9 @@
         "Standalone package, EAS runtime and production channel unchanged; no migration applied."
       ],
       "tests": [
-        "tests/connect-notification-alert-sync-20261206.test.mjs"
+        "tests/connect-notification-alert-sync-20261206.test.mjs",
+        "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
+        "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
       ]
     },
     {
@@ -62,6 +72,20 @@
       ],
       "tests": [
         "tests/connect-notification-alert-sync-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Remove unused Connect native prewarm in the shared source and retain actual five-row banner cadence and standalone no-inventory safety.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
+        "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads."
+      ],
+      "tests": [
+        "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
+        "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
       ]
     }
   ]

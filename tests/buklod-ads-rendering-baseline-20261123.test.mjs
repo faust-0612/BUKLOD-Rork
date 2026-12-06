@@ -23,11 +23,20 @@ test('same first-view placements and bounded Android prewarm after tab navigatio
     ['src/app/(tabs)/hub.tsx', 'new_home_first_view'],
     ['src/app/(tabs)/buklod.tsx', 'public_wall_entry'],
     ['src/app/(tabs)/me.tsx', 'profile_first_view'],
-    ['src/app/(tabs)/messages.tsx', 'connect_personal_first_view'],
   ]) {
     assert.ok(read(file).includes(id), 'Missing first view: ' + id);
     assert.ok(warm.includes(id), 'Wrong prewarm slot: ' + id);
   }
+  assert.doesNotMatch(warm,/connect_(personal|community)_first_view/);
+  const inbox=read('src/app/(tabs)/messages.tsx');
+ const cadence=read('src/lib/connectInboxAdCadence.ts');
+ assert.match(inbox, /<BuklodAdMobBanner placement="messages" placementId=\{item.id\} format="inline" maxHeight=\{50\} requireViewport showLabel/);
+ assert.match(inbox, /enabled: !isSearching && !query.trim\(\) && tab !== 'requests' && inboxFilter === 'all'/);
+ assert.match(inbox, /inboxFilter === 'all' && !isBuklodConnectStandalone/);
+ assert.match(read('src/components/BuklodConnectStandaloneRoot.tsx'), /<AdsProvider disabled>/);
+ assert.match(cadence, /CONNECT_INBOX_AD_INTERVAL = 5/);
+ assert.match(cadence, /\(index \+ 1\) % CONNECT_INBOX_AD_INTERVAL === 0/);
+ assert.doesNotMatch(inbox, /<BuklodNativeSponsoredCard|<BuklodFirstViewAd/);
   assert.match(warm, /MAX_WARM_CREATIVES = 2/);
   assert.match(warm, /NATIVE_WARM_TTL_MS = 30 \* 60_000/);
 });
