@@ -846,6 +846,13 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
   }, [load]);
 
   const pendingRows = claimCards;
+  // Show an individual claim action immediately in production. A group with
+  // loaded cards takes priority over summary-only groups that are still syncing.
+  const defaultClaimGroupKey = useMemo(() => {
+    if (POINTS_STAGING_READ_ONLY) return null;
+    const loadedGroups = new Set<string>(claimCards.map(item => claimGroupKeyForActivity(item.activity_type)));
+    return claimGroups.find(group => loadedGroups.has(group.group_key))?.group_key ?? null;
+  }, [claimCards, claimGroups]);
 
   const loadMoreClaims = useCallback(async () => {
     if (loadingMoreClaims || !hasMoreClaims) return;
@@ -880,9 +887,9 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
   const toggleGroup = useCallback(
     (groupKey: string) => {
       playTap();
-      setExpandedGroups((current) => ({ ...current, [groupKey]: !current[groupKey] }));
+      setExpandedGroups((current) => ({ ...current, [groupKey]: !(current[groupKey] ?? (groupKey === defaultClaimGroupKey)) }));
     },
-    [playTap],
+    [playTap, defaultClaimGroupKey],
   );
 
   const claimOne = useCallback(async (card: BuklodClaimCard) => {
@@ -1265,7 +1272,7 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
               key={group.group_key}
               group={group}
               rows={rows}
-              expanded={Boolean(expandedGroups[group.group_key])}
+              expanded={expandedGroups[group.group_key] ?? (group.group_key === defaultClaimGroupKey)}
               motionEnabled={motionEnabled}
               onToggle={() => toggleGroup(group.group_key)}
               onClaim={(card) => void claimOne(card)}
