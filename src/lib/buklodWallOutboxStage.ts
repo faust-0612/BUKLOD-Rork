@@ -33,6 +33,7 @@ function checkedAssets(value:unknown):Asset[]{
 export function createWallOutboxStage(storage:Storage,files:Files,root:string,now:()=>number=Date.now){
  if(!/^file:\/\//i.test(root)||!root.endsWith('/'))throw Error('Private staging directory required.');
  const tails=new Map<string,Promise<unknown>>();
+ const active=new Map<string,string>();
  function ownerKey(owner:string){
   if(!validId(owner))throw Error('Valid posting account required.');
   return 'buklod.wall.outbox.v1.'+owner.toLowerCase();
@@ -90,6 +91,32 @@ export function createWallOutboxStage(storage:Storage,files:Files,root:string,no
      throw Error('Could not stage local upload. Keep the original draft.');
     }
     return operationId;
+   });
+  },
+  acquire(owner:string,operationId:string){
+   const key=ownerKey(owner);return serial(key,async()=>{
+    const j=exact(await read(key),operationId);
+    if(j.phase!=='ready'||active.has(key))throw Error('Saved upload is already active or not ready.');
+    active.set(key,operationId);
+   });
+  },
+  release(owner:string,operationId:string){
+   const key=ownerKey(owner);if(active.get(key)===operationId)active.delete(key);
+  },
+  discardIdle(owner:string,operationId:string){
+   const key=ownerKey(owner);return serial(key,async()=>{
+    if(active.has(key))throw Error('Saved upload is active.');
+    const j=exact(await read(key),operationId);
+    if(j.phase==='uncertain')throw Error('Resolve server status before discarding.');
+    await files.removeTree(directory(owner,j.operationId));await storage.remove(key);
+   });
+  },
+  acknowledgeUncertain(owner:string,operationId:string){
+   const key=ownerKey(owner);return serial(key,async()=>{
+    if(active.has(key))throw Error('Saved upload is active.');
+    const j=exact(await read(key),operationId);
+    if(j.phase!=='uncertain')throw Error('Saved upload state changed.');
+    await files.removeTree(directory(owner,j.operationId));await storage.remove(key);
    });
   },
   inspect(owner:string){

@@ -50,6 +50,8 @@ import {
   loadCommunityPostMediaByPostIds,
 } from '@/lib/buklodCommunityPostMedia';
 import { enqueueCommunityPublish } from '@/lib/buklodCommunityPublishQueue';
+import * as WallOutboxCrypto from 'expo-crypto';
+import { getNativeWallOutbox } from '@/lib/buklodWallOutboxNative';
 import { readWallPublishCheckpoint, beginWallPublishCheckpoint, clearWallPublishCheckpoint, acknowledgeWallPublishCheckpoint, finishWallPublishCheckpoint } from '@/lib/buklodWallPublishFenceStore';
 import {
   BUKLOD_WALL_VIDEO_MAX_DURATION_SECONDS,
@@ -1310,6 +1312,19 @@ const focusedPostOwnerRef=useRef('');
  const [postFeedback,setPostFeedback]=useState<string|null>(null);
  const [collageLayout,setCollageLayout]=useState<CommunityPhotoCollageLayout>('grid');
  const postingSubmissionRef=useRef(false);
+ const [savedWallUpload,setSavedWallUpload]=useState<{owner:string;operationId:string;phase:string}|null>(null);
+ const refreshSavedWallUpload=useCallback(async(owner:string)=>{
+  if(Platform.OS==='web'||!owner)return;
+  try{
+   const job=await getNativeWallOutbox().inspect(owner);
+   if(commentAccountIdRef.current===owner)setSavedWallUpload(job?{owner,operationId:job.operationId,phase:job.phase}:null);
+  }catch{if(commentAccountIdRef.current===owner)setSavedWallUpload(null);}
+ },[]);
+ useFocusEffect(useCallback(()=>{
+  const owner=String(user?.id??'');
+  setSavedWallUpload(null);
+  if(owner)void refreshSavedWallUpload(owner);
+ },[user?.id,refreshSavedWallUpload]));
  useEffect(()=>{
   if(!postFeedback)return;
   const timeout=setTimeout(()=>setPostFeedback(null),4000);
@@ -3115,7 +3130,11 @@ const load=useCallback(async(options?:{
 
 
  const publish=async()=>{
+  await publishSavedWallDraft();
+ };
+ const publishSavedWallDraft=async(recoveryId?:string)=>{
   if(!user || postingSubmissionRef.current)return;
+  const recovering=typeof recoveryId==='string'&&!!recoveryId;
 
   if(communityGif){
    return Alert.alert(
@@ -3145,7 +3164,7 @@ const load=useCallback(async(options?:{
   }
 
   if(
-    !body.trim() &&
+    !recovering && !body.trim() &&
     !photos.length &&
     !wallVideo186O &&
     !communityGif
@@ -3189,6 +3208,8 @@ const load=useCallback(async(options?:{
   if(commentAccountIdRef.current===submitOwner)Alert.alert('Posting status unavailable','Your draft has not been cleared. Try again when secure device storage is available.');
   return;
  }
+ let stagedOperationId:string|null=null;
+ let stagedActive=false;
  const snapshot={
    wallStyle:wallStyles.enabled?authorizeWallPostStyle(draftWallStyle,wallStyles.rankName,!!(photos.length||wallVideo186O||communityGif),wallStyles.redeemedBonusKeys):DEFAULT_WALL_POST_STYLE,
    body:
@@ -3223,6 +3244,49 @@ const load=useCallback(async(options?:{
    userId:
     user.id
  };
+
+ // Native basic public drafts only: retain creative, video and mention flows unchanged.
+ // A saved job is never replayed automatically, and never changes its public audience.
+ if(Platform.OS!=='web'){
+  try{
+   const outbox=getNativeWallOutbox();
+   const existing=await outbox.inspect(submitOwner);
+   if(commentAccountIdRef.current!==submitOwner)throw Error('Account changed.');
+   const eligible=snapshot.audience==='public'&&!snapshot.wallVideo&&!snapshot.communityGif&&!snapshot.musicTrack&&snapshot.motionPreset==='none'&&isDefaultWallPostStyle(snapshot.wallStyle)&&snapshot.mentions.length===0&&snapshot.collageLayout==='grid'&&snapshot.photos.every(photo=>!!photo.mimeType);
+   if(existing){
+    if(!recovering||existing.operationId!==recoveryId||existing.phase!=='ready')throw Error('A saved upload requires attention.');
+    if(body.trim()||photos.length||wallVideo186O||communityGif||composerMusicTrack||composerMotionPreset!=='none'||!isDefaultWallPostStyle(draftWallStyle))throw Error('Finish or clear your current draft before recovering a saved upload.');
+    await outbox.acquire(submitOwner,existing.operationId);
+    stagedOperationId=existing.operationId;stagedActive=true;
+    const recovered=await outbox.restore(submitOwner,existing.operationId);
+    if(recovered.draft.mentionIds.length||recovered.assets.some(asset=>!asset.mimeType.startsWith('image/'))||!['reflection','testimony','encouragement','discussion'].includes(recovered.draft.category))throw Error('Saved upload needs manual review.');
+    snapshot.body=recovered.draft.body;
+    snapshot.category=recovered.draft.category as typeof snapshot.category;
+    snapshot.photos=recovered.assets.map((asset,index)=>({id:existing.operationId+'-'+index,uri:asset.uri,mimeType:asset.mimeType,sizeBytes:asset.sizeBytes}));
+    snapshot.collageLayout='grid';
+   }else if(recovering){throw Error('Saved upload no longer exists.');}
+   else if(eligible){
+    setBusy(true);
+    setPublishNotice('Saving private upload draft…');
+    const operationId=WallOutboxCrypto.randomUUID();
+    await outbox.stage(submitOwner,operationId,{body:snapshot.body,category:snapshot.category,mentionIds:[]},snapshot.photos.map(photo=>({uri:photo.uri,mimeType:photo.mimeType!})));
+    await outbox.acquire(submitOwner,operationId);
+    stagedOperationId=operationId;stagedActive=true;
+    const saved=await outbox.restore(submitOwner,operationId);
+    snapshot.photos=snapshot.photos.map((photo,index)=>({...photo,uri:saved.assets[index].uri,sizeBytes:saved.assets[index].sizeBytes}));
+   }
+   if(commentAccountIdRef.current!==submitOwner)throw Error('Account changed.');
+  }catch(error){
+   if(stagedActive&&stagedOperationId)getNativeWallOutbox().release(submitOwner,stagedOperationId);
+   postingSubmissionRef.current=false;
+   if(commentAccountIdRef.current===submitOwner){
+    setBusy(false);setPublishNotice(null);
+    void refreshSavedWallUpload(submitOwner);
+    Alert.alert('Saved upload',error instanceof Error?error.message:'Private draft storage is unavailable. Your current draft was not cleared.');
+   }
+   return;
+  }
+ }
 
  setBody('');
  setPhotos([]);
@@ -3278,6 +3342,9 @@ const load=useCallback(async(options?:{
   let publishStage = 'preparing';
   let checkpointId:string|null=null;
   let checkpointClearFailed=false;
+  // Storage is non-overwriting: an explicit retry gets a fresh upload attempt.
+  // Do not assume an existing object is complete or safe to attach.
+  const uploadAttemptId=stagedOperationId?WallOutboxCrypto.randomUUID():null;
   const assertPublishOwner=()=>{
    if(commentAccountIdRef.current!==snapshot.userId)throw new Error('Account changed during posting.');
   };
@@ -3458,8 +3525,9 @@ const load=useCallback(async(options?:{
       snapshot.photos,
       Platform.OS==='web'?2:3,
       async(photo,index)=>{
-       const path=
-        `${snapshot.userId}/post-${Date.now()}-${index}-${Math.random().toString(36).slice(2)}.jpg`;
+       const path=stagedOperationId
+        ? `${snapshot.userId}/post-${stagedOperationId}-${uploadAttemptId}-${index}.jpg`
+        : `${snapshot.userId}/post-${Date.now()}-${index}-${Math.random().toString(36).slice(2)}.jpg`;
 
        const uploadedPhoto=
         await uploadCommunityPhotoFile({
@@ -3508,6 +3576,8 @@ const load=useCallback(async(options?:{
    const {data:checkedAuth}=await supabase.auth.getSession();
    assertPublishOwner();
    if(checkedAuth.session?.user.id!==snapshot.userId)throw new Error('Sign in again before posting.');
+   if(stagedOperationId)await getNativeWallOutbox().markUncertain(snapshot.userId,stagedOperationId);
+   assertPublishOwner();
    publishStage = 'create_post';
    await createPost(uploaded[0]??null);
    assertPublishOwner();
@@ -3523,7 +3593,14 @@ const load=useCallback(async(options?:{
     assertPublishOwner();
    }
 
-   if(createdPostId&&checkpointId){
+   if(createdPostId&&stagedOperationId){
+    try{
+     const outbox=getNativeWallOutbox();
+     await outbox.markConfirmed(snapshot.userId,stagedOperationId);
+     await outbox.discard(snapshot.userId,stagedOperationId);
+    }catch{checkpointClearFailed=true;}
+   }
+   if(createdPostId&&checkpointId&&!checkpointClearFailed){
     try{await clearWallPublishCheckpoint(snapshot.userId,checkpointId);}
     catch{checkpointClearFailed=true;}
    }
@@ -3594,6 +3671,12 @@ const load=useCallback(async(options?:{
     throw new Error(notice);
    }
 
+   // A staged job remains recoverable, and must not be copied into a new draft.
+   if(stagedOperationId){
+    const notice=uncertain?'Posting could not be confirmed. Check your feed before trying again to avoid a duplicate.':'Upload interrupted. Your private saved upload needs attention.';
+    setPostFeedback(notice);Alert.alert('Saved upload',notice);
+    throw new Error(notice);
+   }
    // Never overwrite a new draft started after the background submission.
    setBody(current => current.trim() ? current : snapshot.body);
    setPhotos(current => current.length ? current : snapshot.photos);
@@ -3640,6 +3723,10 @@ const load=useCallback(async(options?:{
   }
   finally{
    if(checkpointId)finishWallPublishCheckpoint(snapshot.userId,checkpointId);
+   if(stagedActive&&stagedOperationId){
+    getNativeWallOutbox().release(snapshot.userId,stagedOperationId);
+    void refreshSavedWallUpload(snapshot.userId);
+   }
    postingSubmissionRef.current=false;
    if(commentAccountIdRef.current===snapshot.userId){
     setBusy(false);
@@ -6112,6 +6199,27 @@ const communityFeedRows =
     </>
    )}
    </Card>
+   {savedWallUpload&&savedWallUpload.owner===user?.id&&!publishNotice&&(
+    <View style={{marginHorizontal:10,marginVertical:6,padding:10,borderRadius:12,backgroundColor:colors.greenSoft,gap:8}}>
+     <Text style={{color:colors.greenDark,fontWeight:'700'}}>Saved upload · {savedWallUpload.phase}</Text>
+     {savedWallUpload.phase==='ready'&&<Button title="RETRY SAVED PUBLIC POST" onPress={()=>{
+      const job=savedWallUpload;
+      Alert.alert('Retry saved public post','This will upload and publish the saved text/photos publicly. It will not publish any current composer draft.',[
+       {text:'Cancel',style:'cancel'},{text:'Retry',onPress:()=>void publishSavedWallDraft(job.operationId)},
+      ]);
+     }}/>}
+     <Button title={savedWallUpload.phase==='uncertain'?'CHECK FEED AND CLEAR WARNING':'DISCARD SAVED UPLOAD'} onPress={()=>{
+      const job=savedWallUpload;
+      Alert.alert('Saved upload',job.phase==='uncertain'?'Only clear after checking whether the post appeared in your feed. This does not delete or resend a server post.':'Remove the saved private local draft?',[
+       {text:'Cancel',style:'cancel'}, {text:'Clear',style:'destructive',onPress:()=>{
+        if(commentAccountIdRef.current!==job.owner||postingSubmissionRef.current)return;
+        const outbox=getNativeWallOutbox();
+        void (job.phase==='uncertain'?outbox.acknowledgeUncertain(job.owner,job.operationId):outbox.discardIdle(job.owner,job.operationId)).then(()=>refreshSavedWallUpload(job.owner)).catch(()=>Alert.alert('Saved upload','Could not clear the saved upload.'));
+       }},
+      ]);
+     }}/>
+    </View>
+   )}
    {(publishNotice || postFeedback) && (
     <View accessibilityRole="alert"
       style={{marginHorizontal:10,marginTop:4,marginBottom:4,borderRadius:12,
