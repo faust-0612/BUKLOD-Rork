@@ -1,0 +1,34 @@
+name: Genesis MAIN exact source inventory only
+on:
+  push:
+    branches: [qa/genesis-main-release-inventory-20261206]
+    paths:
+      - '.github/workflows/genesis-main-release-inventory-qa.yml'
+      - 'scripts/audit-genesis-main-reconciliation.mjs'
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && github.ref_name == 'qa/genesis-main-release-inventory-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare complete exact trees; no credential or deployment permission
+        run: |
+          node scripts/audit-genesis-main-reconciliation.mjs \
+            7660dc1e7a509f8ca1ccf148b81a8e8f14cce190 \
+            98e7da70238b38262b48299bcc57b95d5bea2db4 \
+            "$RUNNER_TEMP/genesis-main-source-inventory.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-main-source-inventory-review-only
+          path: ${{ runner.temp }}/genesis-main-source-inventory.json
+          if-no-files-found: error
+          retention-days: 3
