@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "objective": "Refresh Connect Standalone inbox unread after confirmed read cursor, even if inbox was hidden or unmounted.",
+  "baseRef": "adced6c5b28a94a67ae92acb7d7c8cd19eb1a433",
+  "productionBaselineEvidence": "Source from Dec 3 consolidated Connect candidate adced6c. Promotion documentation reports shared RC/production mapping; exact installed OTA/device not independently verified. Isolated DEV only.",
+  "chosenApproach": "Bridge the existing confirmed-read event into the existing account-scoped inbox revision, preserving server authority and existing debounced refresh.",
+  "alternativeApproaches": [
+    "Blindly zero unread on tap (rejected: can hide unread messages after failed fetch)",
+    "Add realtime or polling (rejected: unnecessary request pressure)"
+  ],
+  "selectionRationale": "One shared signal bridge; no schema, UI, native identity or release changes.",
+  "preserveBehaviors": [
+    "Server-confirmed cursor only; no fake read or cross-account clearing",
+    "Existing direct/scope membership, cache guard, history, calls/PTT and ads unchanged"
+  ],
+  "acceptanceChecks": [
+    "Confirmed read updates inbox revision when hidden, mounted inbox refreshes, global badge refresh remains active",
+    "Other accounts unchanged; blank identifiers ignored; stale requests discarded",
+    "Physical standalone RC verification remains mandatory"
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "connect-ptt-calls"
+  ],
+  "regressionTests": [
+    "tests/connect-standalone-unread-sync-20261204.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/lib/connectReadSync.ts",
+    "tests/connect-standalone-unread-sync-20261204.test.mjs",
+    ".buklod/scopes/connect-standalone-unread-sync-20261204.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Bridge confirmed read event to existing inbox invalidation.",
+      "preservedBehaviors": [
+        "Server-confirmed cursor only; no fake read or cross-account clearing",
+        "Existing direct/scope membership, cache guard, history, calls/PTT and ads unchanged"
+      ],
+      "tests": [
+        "tests/connect-standalone-unread-sync-20261204.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Bridge confirmed read event to existing inbox invalidation.",
+      "preservedBehaviors": [
+        "Server-confirmed cursor only; no fake read or cross-account clearing",
+        "Existing direct/scope membership, cache guard, history, calls/PTT and ads unchanged"
+      ],
+      "tests": [
+        "tests/connect-standalone-unread-sync-20261204.test.mjs"
+      ]
+    }
+  ]
+}

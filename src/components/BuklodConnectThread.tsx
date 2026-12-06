@@ -62,8 +62,9 @@ import * as Clipboard from 'expo-clipboard';
 import { supabase } from '@/lib/supabase';
 import { notifyConnectRead } from '@/lib/connectReadSync';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
-import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
+import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, focusConnectOutboxRoom, subscribeConnectOutboxReceipt, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
+import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
 import { playBuklodCue, setBuklodActiveMessageThread } from '@/lib/buklodSounds';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
 import { useNetwork } from '@/providers/NetworkProvider';
@@ -699,9 +700,11 @@ function BuklodConnectThreadInner({
   );
 
   const {
-    profile,
+    profile, session: authSession,
   } =
     useAuth();
+  const localAuthIdRef = useRef(authSession?.user.id);
+  localAuthIdRef.current = authSession?.user.id;
 
   const profileId =
     (profile as any)?.id as
@@ -1534,6 +1537,7 @@ const [
       messages: Message[];
       title: string;
       subtitle: string;
+      roomScopeType?: string;
       otherUserId: string | null;
       draft: string;
     }>(
@@ -1597,6 +1601,8 @@ const [
           );
         }
 
+        if (value.roomScopeType) setRoomScopeType(current => current || value.roomScopeType || '');
+
         if (
           value.otherUserId
         ) {
@@ -1645,9 +1651,11 @@ const [
         void setOfflineCache(
           connectThreadOfflineCacheKey,
           {
-            messages: messages.filter(row => !row.outbox_text || !row.id.startsWith('local-')),
+            messages: messages.filter(row => !row.outbox_text || !row.id.startsWith('local-')).filter((row, index, rows) =>
+              !isBuklodConnectStandalone || row.id.startsWith('local-') || index >= rows.length - 240),
             title,
             subtitle,
+            roomScopeType,
             otherUserId,
             draft,
           },
@@ -1670,6 +1678,7 @@ const [
     messages,
     otherUserId,
     profileId,
+    roomScopeType,
     subtitle,
     title,
   ]);
@@ -2871,7 +2880,15 @@ const [
         const deletingSession = threadSessionKeyValue;
         const deletingKey = deletingSession + ':' + id;
         outboxActiveRef.current.add(deletingKey);
-        try { await removeConnectTextOutbox(outboxContext, id); }
+        try {
+          const removed = await runConnectTextOutboxDrain(outboxContext, async () => {
+            if (currentLoadSessionRef.current !== deletingSession || localAuthIdRef.current !== outboxContext.userId) return false;
+            if (!(await getConnectTextOutboxRow(outboxContext, id))) return false;
+            await removeConnectTextOutbox(outboxContext, id);
+            return true;
+          });
+          if (!removed) { Alert.alert('Message already processed', 'Refresh this conversation to check its delivery state.'); return; }
+        }
         catch { Alert.alert('Message not removed', 'Local storage is unavailable.'); return; }
         finally { outboxActiveRef.current.delete(deletingKey); }
         if (currentLoadSessionRef.current !== deletingSession) return;
@@ -3207,6 +3224,16 @@ const [
 
   const sendQuickBody = async (text: string) => {
     if (mode !== 'direct' || !profileId || !effectiveContainerId || !text.trim()) return;
+    if (isBuklodConnectStandalone) {
+      const trimmed = text.trim();
+      const key = threadSessionKeyValue + ':quick:' + trimmed;
+      if (inflightTextSendsRef.current.has(key)) return;
+      inflightTextSendsRef.current.add(key);
+      setComposerPickerOpen(false);
+      try { await sendCapturedText(trimmed, null); }
+      finally { inflightTextSendsRef.current.delete(key); }
+      return;
+    }
     if (!online) { Alert.alert('Offline', 'Reconnect to send this message.'); return; }
     const trimmed = text.trim();
     const inflightKey = `${threadSessionKeyValue}:quick:${trimmed}`;
@@ -3274,6 +3301,24 @@ const [
 
   const outboxContext = profileId && effectiveContainerId
     ? { userId: profileId, mode, containerId: effectiveContainerId } : null;
+  useFocusEffect(useCallback(() => {
+    if (!isBuklodConnectStandalone || !profileId || !effectiveContainerId) return;
+    return focusConnectOutboxRoom({ userId: profileId, mode, containerId: effectiveContainerId });
+  }, [profileId, mode, effectiveContainerId]));
+  useEffect(() => {
+    if (!isBuklodConnectStandalone || !profileId || !effectiveContainerId) return;
+    return subscribeConnectOutboxReceipt((context, id, receipt) => {
+      if (context.userId !== profileId || context.mode !== mode || context.containerId !== effectiveContainerId ||
+          currentLoadSessionRef.current !== threadSessionKeyValue) return;
+      if (receipt) {
+        setMessages(current => current.some(item => item.id === receipt.id)
+          ? current.filter(item => item.id !== id)
+          : current.map(item => item.id === id ? { ...item, id: receipt.id, created_at: receipt.created_at, delivery_state: 'sent', outbox_text: false } : item));
+      } else {
+        setMessages(current => current.map(item => item.id === id ? { ...item, delivery_state: 'not_sent' } : item));
+      }
+    });
+  }, [profileId, mode, effectiveContainerId, threadSessionKeyValue]);
   const drainTextOutbox = () => {
     if (!outboxContext) return;
     const context = outboxContext;
@@ -3311,7 +3356,7 @@ const [
           await removeConnectTextOutbox(context, row.id).catch(() => undefined);
           if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt);
         } catch {
-          if (currentLoadSessionRef.current === session) {
+          if (currentLoadSessionRef.current === session && onlineRef.current) {
             const stillQueued = await getConnectTextOutboxRow(context, row.id).catch(() => null);
             if (stillQueued && currentLoadSessionRef.current === session) await storeConnectTextOutbox(context, { ...row, state: 'failed' }).catch(() => undefined);
             if (currentLoadSessionRef.current === session) markLocalMessageFailed(row.id);
@@ -3346,8 +3391,15 @@ const [
     followOwnSendRef.current = true;
     requestAnimationFrame(() => { if (currentLoadSessionRef.current === session) listRef.current?.scrollToEnd({ animated: false }); });
     try {
-      const auth = await supabase.auth.getSession();
-      if (auth.error || auth.data.session?.user.id !== context.userId) throw new Error('Please sign in again.');
+      if (isBuklodConnectStandalone && !onlineRef.current) {
+        // Offline auth snapshot permits local writes only. The drain still
+        // requires a fresh SDK session and the backend's RLS on reconnect.
+        if (localAuthIdRef.current !== context.userId) throw new Error('Please sign in again.');
+      } else {
+        const auth = await supabase.auth.getSession();
+        if (auth.error || auth.data.session?.user.id !== context.userId) throw new Error('Please sign in again.');
+      }
+      if (currentLoadSessionRef.current !== session || localAuthIdRef.current !== context.userId) throw new Error('Conversation changed.');
       await storeConnectTextOutbox(context, row);
     } catch (error: any) {
       if (currentLoadSessionRef.current === session) {
@@ -5124,7 +5176,7 @@ const [
         }}
         onBlur={() => { composerFollowsLatestRef.current = false; }}
         onQuickReaction={emoji => {
-          if (!online) {
+          if (!online && !isBuklodConnectStandalone) {
             Alert.alert('Offline', 'Reconnect to send your quick reaction.');
             return;
           }

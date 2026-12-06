@@ -19,6 +19,7 @@ import { StreamVideoProvider } from '@/providers/StreamVideoProvider';
 import BuklodRootKeyboardAvoidingView from '@/components/BuklodRootKeyboardAvoidingView';
 import BuklodMandatoryUpdateBoundary from '@/components/BuklodMandatoryUpdateBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import ConnectStandaloneOutboxRecovery from '@/components/connect/ConnectStandaloneOutboxRecovery';
 import {
   isBuklodConnectAllowedPath,
   isBuklodConnectPublicPath,
@@ -96,6 +97,7 @@ export default function BuklodConnectStandaloneRoot() {
                           <NotificationProvider>
                             <StreamVideoProvider>
                               <BuklodRootKeyboardAvoidingView style={{ flex: 1 }}>
+                                <ConnectStandaloneOutboxRecovery />
                                 <ConnectStandaloneNavigator />
                                 <BuklodGlobalEmergencyHost />
                               </BuklodRootKeyboardAvoidingView>

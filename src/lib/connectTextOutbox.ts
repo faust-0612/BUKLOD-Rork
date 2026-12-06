@@ -7,6 +7,38 @@ const MAX_ROWS = 100;
 const MAX_BODY = 65536;
 const storageTails = new Map<string, Promise<unknown>>();
 const drainTails = new Map<string, Promise<unknown>>();
+const focusedRooms = new Map<string, number>();
+const wakeListeners = new Set<(userId: string) => void>();
+const receiptListeners = new Set<(context: ConnectTextOutboxContext, id: string, receipt: { id: string; created_at: string } | null) => void>();
+export function subscribeConnectOutboxWake(listener: (userId: string) => void) {
+  wakeListeners.add(listener);
+  return () => { wakeListeners.delete(listener); };
+}
+function wake(userId: string) {
+  for (const listener of wakeListeners) { try { listener(userId); } catch {} }
+}
+export function isConnectOutboxRoomFocused(context: ConnectTextOutboxContext) {
+  return (focusedRooms.get(prefix(context)) ?? 0) > 0;
+}
+export function focusConnectOutboxRoom(context: ConnectTextOutboxContext) {
+  const key = prefix(context);
+  focusedRooms.set(key, (focusedRooms.get(key) ?? 0) + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const count = (focusedRooms.get(key) ?? 1) - 1;
+    if (count > 0) focusedRooms.set(key, count);
+    else { focusedRooms.delete(key); wake(context.userId); }
+  };
+}
+export function subscribeConnectOutboxReceipt(listener: (context: ConnectTextOutboxContext, id: string, receipt: { id: string; created_at: string } | null) => void) {
+  receiptListeners.add(listener);
+  return () => { receiptListeners.delete(listener); };
+}
+export function emitConnectOutboxReceipt(context: ConnectTextOutboxContext, id: string, receipt: { id: string; created_at: string } | null) {
+  for (const listener of receiptListeners) { try { listener(context, id, receipt); } catch {} }
+}
 function prefix(c: ConnectTextOutboxContext) {
   if (![c.userId, c.containerId].every(v => /^[0-9a-f-]{36}$/i.test(v))) throw new Error('Invalid outbox identity.');
   return '@buklod/cache/v1/' + c.userId + '/connect-outbox:' + c.mode + ':' + c.containerId + ':';
@@ -53,6 +85,7 @@ export function storeConnectTextOutbox(c: ConnectTextOutboxContext, row: Connect
       if (!valid(old) || old.body !== row.body) throw new Error('Message identity conflict.');
     }
     await AsyncStorage.setItem(key, JSON.stringify(row));
+    if (row.state === 'queued' && !isConnectOutboxRoomFocused(c)) wake(c.userId);
   });
 }
 export function removeConnectTextOutbox(c: ConnectTextOutboxContext, id: string): Promise<void> {
@@ -65,3 +98,22 @@ export function runConnectTextOutboxDrain<T>(c: ConnectTextOutboxContext, task: 
 }
 // Individual records are excluded from the history LRU index and covered
 // by the existing account-scoped cache-clear prefix.
+
+/** One key scan per account wake, batched reads, no cross-account records. */
+export async function listConnectAccountOutbox(userId: string): Promise<Array<{ context: ConnectTextOutboxContext; row: ConnectTextOutboxRow }>> {
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) return [];
+  const base = '@buklod/cache/v1/' + userId + '/connect-outbox:';
+  const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(base));
+  const result: Array<{ context: ConnectTextOutboxContext; row: ConnectTextOutboxRow }> = [];
+  for (let i = 0; i < keys.length; i += 100) {
+    for (const [key, raw] of await AsyncStorage.multiGet(keys.slice(i, i + 100))) {
+      const [mode, containerId, id, extra] = key.slice(base.length).split(':');
+      if (extra !== undefined || (mode !== 'direct' && mode !== 'scope') || !/^[0-9a-f-]{36}$/i.test(containerId ?? '') || !id) continue;
+      try {
+        const row = JSON.parse(raw ?? 'null');
+        if (valid(row) && row.id === id && row.state === 'queued') result.push({ context: { userId, mode, containerId }, row });
+      } catch {}
+    }
+  }
+  return result.sort((a, b) => a.row.created_at.localeCompare(b.row.created_at) || a.row.id.localeCompare(b.row.id));
+}

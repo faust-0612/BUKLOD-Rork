@@ -623,6 +623,7 @@ function ConnectScreenInner({
   const connectContext = `${profileId ?? ''}:${forcedScopeId ?? 'public'}`;
   const connectContextRef = useRef(connectContext);
   const previousConnectContextRef = useRef(connectContext);
+  const [inboxCacheOwner, setInboxCacheOwner] = useState('');
   connectContextRef.current = connectContext;
 
   useEffect(() => {
@@ -631,6 +632,7 @@ function ConnectScreenInner({
     if (previousConnectContextRef.current === connectContext) return;
     setQuery('');
     previousConnectContextRef.current = connectContext;
+    setInboxCacheOwner('');
     setPersonal([]);
     setRequestThreadIds([]);
     setRooms([]);
@@ -678,10 +680,11 @@ function ConnectScreenInner({
       }
     )
       .then(cached => {
-        if (!active || !cached?.data) {
+        if (!active || !cached?.data || connectContextRef.current !== connectContext || lastInboxSyncRef.current.context === connectContext) {
           return;
         }
 
+        setInboxCacheOwner(connectContext);
         if (cached.data.personal?.length) {
           setPersonal(current =>
             current.length
@@ -725,17 +728,14 @@ function ConnectScreenInner({
 
   useEffect(() => {
     if (
-      !profileId ||
-      (
-        personal.length === 0 &&
-        rooms.length === 0
-      )
+      !profileId || inboxCacheOwner !== connectContext
     ) {
       return;
     }
 
     const timer =
       setTimeout(() => {
+        if (connectContextRef.current !== connectContext) return;
         void setOfflineCache(
           connectHubOfflineCacheKey,
           {
@@ -756,6 +756,8 @@ function ConnectScreenInner({
       clearTimeout(timer);
   }, [
     connectHubOfflineCacheKey,
+    connectContext,
+    inboxCacheOwner,
     personal,
     profileId,
     requestThreadIds,
@@ -853,6 +855,7 @@ function ConnectScreenInner({
     if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
 
     if (!p.error && !r.error) {
+      setInboxCacheOwner(requestedContext);
       lastInboxSyncRef.current = { context: requestedContext, at: Date.now(), revision: requestedRevision };
     }
 
