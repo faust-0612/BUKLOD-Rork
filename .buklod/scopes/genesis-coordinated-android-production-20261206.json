@@ -12,7 +12,8 @@
     "supabase/functions/buklod-academy-verify-paper-v1/index.ts",
     "supabase/migrations/20261206011800_academy_public_qr_lookup_budget.sql",
     "tests/academy-qr-database-budget.test.mjs",
-    "tests/genesis-android-production-promotion.test.cjs"
+    "tests/genesis-android-production-promotion.test.cjs",
+    "supabase/tests/academy_qr_lookup_budget_access.sql"
   ],
   "acceptanceChecks": [
     "Readback confirms existing Android artifact bytes, not a new export or publish.",
@@ -22,26 +23,54 @@
   ],
   "regressionTests": [
     "tests/academy-qr-database-budget.test.mjs",
-    "tests/genesis-android-production-promotion.test.cjs"
+    "tests/genesis-android-production-promotion.test.cjs",
+    "supabase/tests/academy_qr_lookup_budget_access.sql"
   ],
   "lockedFeatureChanges": [
     {
       "id": "app-runtime",
       "reason": "Add the Academy verifier lookup budget in standby for the coordinated release.",
-      "preservedBehaviors": ["Untrusted callers cannot query Academy award records or modify the budget."],
-      "tests": ["tests/academy-qr-database-budget.test.mjs"]
+      "preservedBehaviors": [
+        "Untrusted callers cannot query Academy award records or modify the budget."
+      ],
+      "tests": [
+        "tests/academy-qr-database-budget.test.mjs"
+      ]
     },
     {
       "id": "backend-security",
       "reason": "Constrain the Academy service-role lookup to two status fields and share one atomic minute budget.",
-      "preservedBehaviors": ["Anonymous and signed-in database roles cannot execute the internal lookup."],
-      "tests": ["tests/academy-qr-database-budget.test.mjs"]
+      "preservedBehaviors": [
+        "Anonymous and signed-in database roles cannot execute the internal lookup."
+      ],
+      "tests": [
+        "tests/academy-qr-database-budget.test.mjs",
+        "supabase/tests/academy_qr_lookup_budget_access.sql"
+      ]
     },
     {
       "id": "production-release",
       "reason": "Fix pinned Expo CLI readback and bind Android promotion to the protected coordinated release.",
-      "preservedBehaviors": ["Push cannot enter the production mutation path; legacy and mandatory cutoff stay untouched."],
-      "tests": ["tests/genesis-android-production-promotion.test.cjs"]
+      "preservedBehaviors": [
+        "Push cannot enter the production mutation path; legacy and mandatory cutoff stay untouched."
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs"
+      ]
     }
+  ],
+  "chosenApproach": "Read existing EAS records and guarded Expo manifests; require the signed native profile and protected backend receipts for production.",
+  "selectionRationale": "Keeps the original artifact diagnostic, Android-only release boundary and isolated Academy verification without another upload.",
+  "preserveBehaviors": [
+    "Keep legacy 1.3.2 OTA, Season 1 rankings and payouts, and existing protected cutover checks intact."
+  ],
+  "alternativeApproaches": [
+    "A new isolated upload was rejected; no direct publication or channel remap is allowed."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity",
+    "backend-security",
+    "app-runtime"
   ]
 }

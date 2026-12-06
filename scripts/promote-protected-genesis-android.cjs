@@ -17,6 +17,17 @@ const strip=x=>x.currentPage??x.updates??x;
 const cli=(...args)=>JSON.parse(execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json',...(args[0]==='update:view'?[]:['--non-interactive'])],{encoding:'utf8',timeout:120000,stdio:['ignore','pipe','pipe']}));
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:10000}).trim();
 const genericAssert=(ok,error)=>{if(!ok)throw Error(error);};
+function selectExactPlayProfile() {
+  const profile=require('../eas.json').build?.['season2-genesis-production-aab'];
+  const flags=profile?.env;
+  genericAssert(profile?.channel===channel&&flags&&flags.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true','Expected signed Genesis Play profile');
+  for(const [key,value] of Object.entries(flags)) {
+    genericAssert(/^(?:APP_VARIANT|BUKLOD_APP_TARGET|BUKLOD_GENESIS_PRIVATE_ASSETS|BUKLOD_GENESIS_PRIVATE_FX|BUKLOD_GENESIS_PREMIUM_3D|EXPO_PUBLIC_[A-Z0-9_]+)$/.test(key)&&typeof value==='string'&&/^[A-Za-z0-9_-]+$/.test(value),'Unexpected Genesis profile environment');
+    env[key]=value;
+  }
+  const result=JSON.parse(execFileSync('npx',['--no-install','expo','config','--type','public','--json'],{encoding:'utf8',timeout:25000,stdio:['ignore','pipe','pipe']}));
+  genericAssert(result.runtimeVersion===runtime&&result.android?.package===app&&result.extra?.eas?.projectId===project,'Expo config diverged from signed Genesis Play profile');
+}
 function approved() {
   assert.equal(env.GITHUB_EVENT_NAME,'workflow_dispatch');
   assert.equal(env.GITHUB_REF,'refs/heads/main');
@@ -96,6 +107,7 @@ async function readExistingReceipt() {
   assert.equal(env.GITHUB_EVENT_NAME,'push');
   assert.equal(env.GITHUB_REF,'refs/heads/release/genesis-only-production-promote-20261206');
   genericAssert(env.EXPO_TOKEN,'Expo token missing');
+  selectExactPlayProfile();
   const branch='qa-genesis206-unlinked-47604576656';
   const bundleSha256='ac9b52774b9ca50352bf5ed8975fa9ea019a03dee1729d3d81626e4e02d1f257';
   const artifactSourceSha='3a1b7afec7525fa08360c5cbc251e610cde3b7b8';
@@ -116,7 +128,9 @@ async function readExistingReceipt() {
   console.log('VERIFIED_EXISTING_GENESIS_ARTIFACT',JSON.stringify({group,updateId,runtime,branch,bundleSha256,artifactSourceSha,legacyId:old.id,publicationAuthorized:false}));
 }
 async function run() {
-  const ota=approved(), map=productionBranch(), prior=await manifest(legacy);
+  const ota=approved();
+  selectExactPlayProfile();
+  const map=productionBranch(), prior=await manifest(legacy);
   genericAssert(prior,'Legacy baseline unavailable');
   await verifySource(ota);
   genericAssert(await manifest(runtime)===null,'Genesis is already serving a production update; reconcile before any write');

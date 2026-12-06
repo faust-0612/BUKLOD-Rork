@@ -17,6 +17,7 @@ try {
     insert into public.buklod_university_awards values ('${fixture}','ISSUED','READY','must not escape');
   `);
   await db.exec(sql);
+  await db.exec(await readFile(new URL('../supabase/tests/academy_qr_lookup_budget_access.sql',import.meta.url),'utf8'));
   for (const role of ['anon','authenticated']) {
     await db.exec('set role '+role);
     await assert.rejects(lookup(), /permission denied/);
