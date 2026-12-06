@@ -24,3 +24,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/community-wall-performance-r2.test.mjs tests/community-wall-performance-pagination.test.mjs tests/community-wall-performance-navigation-session.test.mjs tests/community-wall-performance-media.test.mjs
+      - run: node --test tests/genesis-theme-header-ad-preservation.test.mjs tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs

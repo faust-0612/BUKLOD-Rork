@@ -27,3 +27,12 @@ test('action workflows and notebook follow live theme on forms, cards and labels
 test('app-wide audit enumerates every TSX source, and corrected screens have no legacy shared import',()=>{
  const r=inventory();assert.ok(r.files>500);for(const p of screens)assert.ok(!r.legacyShared.includes(p),p);
 });
+
+test('Action Tracker input styles are declared within the themed session',()=>{
+ const source=read('src/app/scope/action-tracker.tsx');
+ const [before,inside]=source.split('function ActionTrackerSession(');
+ assert.doesNotMatch(before,/const inputStyle/);
+ assert.match(inside,/const \{theme\}=useBuklodTheme\(\)[\s\S]{0,300}const inputStyle=\{[^\n]*backgroundColor:theme\.inputSurface,color:theme\.textPrimary/);
+ const inputs=[...inside.matchAll(/<TextInput\b[^>]*style=\{inputStyle\}/g)];
+ assert.equal(inputs.length,6);
+});

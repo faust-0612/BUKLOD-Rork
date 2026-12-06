@@ -32,7 +32,6 @@ function csvSafe(v:string){return /^[\s]*[=+\-@\t\r]/.test(v)?"'"+v:v;}
 function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){const shared=useThemedShared();const {theme}=useBuklodTheme();
  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:10,marginVertical:3,borderWidth:1,borderColor:theme.border,backgroundColor:theme.surface,borderRadius:10,opacity:disabled?0.45:1}}><Text style={shared.body}>{label}</Text></Pressable>;
 }
-const inputStyle={borderWidth:1,borderColor:theme.border,backgroundColor:theme.surface,borderRadius:8,padding:10,marginVertical:4} as const;
 export default function ActionTracker(){
  const params=useLocalSearchParams<{scopeId?:string;sourceKind?:string}>();
  const scopeId=typeof params.scopeId==='string'?params.scopeId:'';
@@ -41,6 +40,7 @@ export default function ActionTracker(){
 }
 function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:string}){
  const shared=useThemedShared();const {theme}=useBuklodTheme();const safeInsets=useBuklodScopedWorkspaceContentInsets();
+ const inputStyle={borderWidth:1,borderColor:theme.border,borderRadius:8,padding:10,marginVertical:4,backgroundColor:theme.inputSurface,color:theme.textPrimary} as const;
  const {user}=useAuth();
  const [filter,setFilter]=useState<Filter>('open');
  const [offset,setOffset]=useState(0);
@@ -173,12 +173,12 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
      <Action label="Confirm and send reminders" disabled={busy} onPress={sendOverdue}/>
     </View>:null}{!!overviewError?<Text style={shared.muted}>{overviewError}</Text>:null}{overviewResult?.key===sessionKey?overviewResult.rows.map(r=><View key={r.scope_id} style={{marginVertical:8}}><Text style={shared.h2}>{r.scope_name}</Text><Text style={shared.body}>Faith: {summary(r.faith,['active_members','reading_approved','devotion_approved'])}</Text><Text style={shared.body}>Attendance: {summary(r.attendance,['events','present','late','absent_recorded','excused','conflicts','verified','cluster_self_checkins'])}</Text><Text style={shared.body}>Reports: {summary(r.report,['assigned','submitted','overdue','open_report_actions'])}</Text></View>):null}</Card>:null}
    {dashboard.admin?<Card><Text style={shared.h2}>Direct instruction · Manual assignment</Text><Text style={shared.muted}>Workspace: {dashboard.scopes.find(s=>s.id===target)?.name||'Select workspace'} · {selected.length} selected</Text>
-    {!preview?<><TextInput placeholderTextColor={theme.textMuted} style={[inputStyle,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} value={query} onChangeText={setQuery} placeholder="Search active members"/>{members.map(m=><Action key={m.user_id} label={(selected.some(x=>x.user_id===m.user_id)?'✓ ':'')+m.full_name} onPress={()=>setSelected(old=>old.some(x=>x.user_id===m.user_id)?old.filter(x=>x.user_id!==m.user_id):old.length<50?[...old,m]:old)}/>)}
-    <TextInput placeholderTextColor={theme.textMuted} style={[inputStyle,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} value={title} onChangeText={setTitle} maxLength={160} placeholder="Task title"/>
-    <TextInput placeholderTextColor={theme.textMuted} style={[inputStyle,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} multiline value={deliverable} onChangeText={setDeliverable} maxLength={4000} placeholder="Exact deliverable or instruction"/>
+    {!preview?<><TextInput placeholderTextColor={theme.textMuted} style={inputStyle} value={query} onChangeText={setQuery} placeholder="Search active members"/>{members.map(m=><Action key={m.user_id} label={(selected.some(x=>x.user_id===m.user_id)?'✓ ':'')+m.full_name} onPress={()=>setSelected(old=>old.some(x=>x.user_id===m.user_id)?old.filter(x=>x.user_id!==m.user_id):old.length<50?[...old,m]:old)}/>)}
+    <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} value={title} onChangeText={setTitle} maxLength={160} placeholder="Task title"/>
+    <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} multiline value={deliverable} onChangeText={setDeliverable} maxLength={4000} placeholder="Exact deliverable or instruction"/>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{kinds.map(k=><Action key={k} label={(k===kind?'✓ ':'')+k} onPress={()=>setKind(k)}/>)}</View>
-    <TextInput placeholderTextColor={theme.textMuted} style={[inputStyle,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} value={source} onChangeText={setSource} maxLength={240} placeholder="Source / meeting date / page or section"/>
-    <TextInput placeholderTextColor={theme.textMuted} style={[inputStyle,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} value={due} onChangeText={setDue} placeholder="Deadline YYYY-MM-DD (Manila)"/>
+    <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} value={source} onChangeText={setSource} maxLength={240} placeholder="Source / meeting date / page or section"/>
+    <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} value={due} onChangeText={setDue} placeholder="Deadline YYYY-MM-DD (Manila)"/>
     <Action label="Review assignment" disabled={!selected.length||!title.trim()||!deliverable.trim()||!source.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(due)} onPress={()=>setPreview(true)}/></>:<>
     <Text style={shared.h2}>{title}</Text><Text style={shared.body}>{deliverable}</Text><Text style={shared.muted}>{kind} · {source} · {due}</Text>
     <Text style={shared.body}>{selected.map(x=>x.full_name).join(', ')}</Text>
@@ -189,7 +189,7 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
    <SectionTitle>TASKS · {dashboard.total}</SectionTitle>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{filters.map(f=><Action key={f} label={(f===filter?'✓ ':'')+f} disabled={busy} onPress={()=>{setOffset(0);setFilter(f);}}/>)}</View>
    {dashboard.tasks.map(t=><Card key={t.id}><Text style={shared.h2}>{t.title}</Text><Text style={shared.muted}>{t.scope_name} · {t.assignee_name} · {t.status} · {t.due_date}</Text><Text style={shared.body}>{t.deliverable}</Text><Text style={shared.muted}>{t.source_kind}: {t.source_ref}</Text><Action label="Open task and history" onPress={()=>void openTask(t)}/>
-   {task?.id===t.id?<><TextInput placeholderTextColor={theme.textMuted} style={[inputStyle,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} multiline maxLength={4000} value={note} onChangeText={setNote} placeholder="Accomplishment, obstacle or reviewer feedback"/>
+   {task?.id===t.id?<><TextInput placeholderTextColor={theme.textMuted} style={inputStyle} multiline maxLength={4000} value={note} onChangeText={setNote} placeholder="Accomplishment, obstacle or reviewer feedback"/>
    {t.assignee_id===user?.id&&['open','acknowledged','blocked','revision'].includes(t.status)?<>
     {t.status==='open'?<Action label="Nabasa ko" disabled={busy} onPress={()=>transition('acknowledge')}/>:null}
     <Action label="May hadlang" disabled={busy||!note.trim()} onPress={()=>transition('block')}/><Action label="Submit accomplishment" disabled={busy||!note.trim()} onPress={()=>transition('submit')}/>
