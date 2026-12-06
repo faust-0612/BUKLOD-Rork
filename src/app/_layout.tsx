@@ -41,6 +41,7 @@ import { StreamVideoProvider } from '@/providers/StreamVideoProvider';
 import { BuklodThemeProvider } from '@/providers/BuklodThemeProvider';
 import BuklodMainHealthAgent from '@/components/BuklodMainHealthAgent';
 import BuklodSyncCoordinator from '@/components/BuklodSyncCoordinator';
+import ConnectReadReceiptRecovery from '@/components/connect/ConnectReadReceiptRecovery';
 import BuklodMainBrandIntro from '@/components/BuklodMainBrandIntro';
 import BuklodCenteredBrandMark, {
   BUKLOD_BRAND_LOGO_NATIVE,
@@ -271,6 +272,7 @@ function RootLayout() {
         <BuklodFoundationProvider>
         <BuklodFeedbackProvider>
         <BuklodOfflineSyncProvider>
+          <ConnectReadReceiptRecovery />
           <BuklodSyncCoordinator />
           <BuklodMainHealthAgent />
         <ComplianceProvider>

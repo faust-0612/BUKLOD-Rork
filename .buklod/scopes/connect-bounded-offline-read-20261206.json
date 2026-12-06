@@ -1,0 +1,98 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/connect-bounded-offline-read-20261206.json",
+  "objective": "Persist visible Connect read receipts while offline and replay through a server-bounded monotonic cursor",
+  "baseRef": "5d746dbfb2c5a2bea7d51747791828bc852b2fca",
+  "productionBaselineEvidence": "Live read-only source confirmed legacy direct/scope RPCs advance to now() and permission helpers require direct participation or ACTIVE scope membership. Prior alert trigger candidate merged into Genesis QA, not production.",
+  "chosenApproach": "Account-scoped immutable message identity in existing durable queue; explicit bounded RPC candidate and synthetic PostgreSQL test.",
+  "selectionRationale": "A delayed now() call marks newly arrived unseen messages. Exact IDs avoid trusting device clocks; timestamp ties fail safely.",
+  "alternativeApproaches": [
+    "Replay the existing now() RPC: rejected because unseen newer messages become read.",
+    "Local badge reset: rejected because not authoritative.",
+    "Server-verified exact message and monotonic cursor: selected."
+  ],
+  "preserveBehaviors": [
+    "Existing read membership rules, only account-owned read cursors; no caller timestamp, no legacy now() replay.",
+    "Preserve chat send, history, ads, PTT, calls and current account isolation.",
+    "Existing MAIN generic queue coordinator handles replay; no extra MAIN polling. No production deployment or grant applied."
+  ],
+  "riskAreas": [
+    "connect",
+    "navigation-scroll",
+    "app-runtime",
+    "navigation-auth",
+    "backend-security"
+  ],
+  "acceptanceChecks": [
+    "Isolated SQL proves direct/scope future messages, tied timestamps, owner and membership checks, monotonic cursor and anon ACL.",
+    "TypeScript, focused regressions, full schema and rollout order before release; backend candidate must be activated before this client."
+  ],
+  "allowedPaths": [
+    "src/components/BuklodConnectThread.tsx",
+    "src/app/_layout.tsx",
+    "src/lib/connectReadSync.ts",
+    "scripts/db-reconcile/connect_bounded_read_receipt_v2_candidate.sql",
+    "tests/fixtures/connect-bounded-read-postgres17.sql",
+    "scripts/db-reconcile/run-connect-bounded-read-isolated-qa.mjs",
+    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs",
+    "src/lib/connectReadReceiptIdentity.mjs",
+    "src/lib/connectReadReceiptIdentity.d.mts",
+    "src/lib/connectReadReceipt.ts",
+    "src/components/connect/ConnectReadReceiptRecovery.tsx",
+    ".github/workflows/connect-bounded-read-qa.yml",
+    ".buklod/scopes/connect-bounded-offline-read-20261206.json"
+  ],
+  "regressionTests": [
+    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Persist exact seen-message identity and only notify after a server-confirmed authorized cursor.",
+      "preservedBehaviors": [
+        "Existing read membership rules, only account-owned read cursors; no caller timestamp, no legacy now() replay.",
+        "Preserve chat send, history, ads, PTT, calls and current account isolation.",
+        "Existing MAIN generic queue coordinator handles replay; no extra MAIN polling. No production deployment or grant applied."
+      ],
+      "tests": [
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Persist exact seen-message identity and only notify after a server-confirmed authorized cursor.",
+      "preservedBehaviors": [
+        "Existing read membership rules, only account-owned read cursors; no caller timestamp, no legacy now() replay.",
+        "Preserve chat send, history, ads, PTT, calls and current account isolation.",
+        "Existing MAIN generic queue coordinator handles replay; no extra MAIN polling. No production deployment or grant applied."
+      ],
+      "tests": [
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Persist exact seen-message identity and only notify after a server-confirmed authorized cursor.",
+      "preservedBehaviors": [
+        "Existing read membership rules, only account-owned read cursors; no caller timestamp, no legacy now() replay.",
+        "Preserve chat send, history, ads, PTT, calls and current account isolation.",
+        "Existing MAIN generic queue coordinator handles replay; no extra MAIN polling. No production deployment or grant applied."
+      ],
+      "tests": [
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "ConnectReadSync is broadly classified by the protected ads name matcher; prove that inbox banner cadence remains unchanged during receipt updates.",
+      "preservedBehaviors": [
+        "Existing read membership rules, only account-owned read cursors; no caller timestamp, no legacy now() replay.",
+        "Preserve chat send, history, ads, PTT, calls and current account isolation.",
+        "Existing MAIN generic queue coordinator handles replay; no extra MAIN polling. No production deployment or grant applied."
+      ],
+      "tests": [
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+      ]
+    }
+  ]
+}
