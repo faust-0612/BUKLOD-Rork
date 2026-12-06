@@ -87,7 +87,7 @@ jobs:
             for offset in 0 25 50 75 100 125 150 175 200 225; do
               cli channel:list --limit 25 --offset "$offset" --json --non-interactive > "$RUNNER_TEMP/channels-page.json"
               count="$(node - "$RUNNER_TEMP/channels-page.json" "$branch" <<'NODE'
-          const fs=require('node:fs'),a=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          const fs=require('node:fs'),raw=JSON.parse(fs.readFileSync(process.argv[2],'utf8')),a=raw.currentPage??raw;
           if(!Array.isArray(a)||a.length>25||JSON.stringify(a).includes(process.argv[3])) throw Error('Unable to prove QA branch has no channel');
           console.log(a.length);
           NODE
@@ -103,7 +103,7 @@ jobs:
           # Expo can finalize an update despite reporting an upload error. Never retry blindly.
           cli update:list --branch "$branch" --limit 5 --json --non-interactive > "$RUNNER_TEMP/qa-updates.json"
           node - "$RUNNER_TEMP/qa-updates.json" "$rc" "$branch" <<'NODE'
-          const fs=require('node:fs'),rows=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          const fs=require('node:fs'),raw=JSON.parse(fs.readFileSync(process.argv[2],'utf8')),rows=Array.isArray(raw)?raw:raw.currentPage??raw.updates;
           if(!Array.isArray(rows)||rows.length!==1)throw Error('Expected one isolated update');
           const r=rows[0];
           if(r.runtimeVersion!=='2.0.6-genesis-production-rc'||r.platform!=='android'||!r.group||!r.id)throw Error('Unexpected OTA receipt');
@@ -121,7 +121,8 @@ jobs:
             return [m.id,m.launchAsset.hash];
           }
           function mapping(label) {
-            const c=JSON.parse(read('production-'+label+'.json'));
+            const raw=JSON.parse(read('production-'+label+'.json')), c=raw.currentPage??raw;
+            assert.ok(c.id&&c.branchMapping&&!c.isPaused);
             return [c.id,c.branchMapping,c.isPaused,c.updateBranches?.map(b=>[b.id,b.name])];
           }
           assert.deepEqual(mapping('before'),mapping('after'));
