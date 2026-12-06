@@ -1,0 +1,70 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
+  "objective": "Connect confirmed server cursor and alert synchronization; prevent duplicate cluster requests; preserve independent MAIN and Standalone release identity",
+  "baseRef": "dadbf446aad067224111303ae664897ff71be216",
+  "productionBaselineEvidence": "2026-12-06 read-only production schema and aggregate audit: 870 stale message alerts and 62 excess active join request records; no live mutations or production artifact verified.",
+  "chosenApproach": "Review-only SQL and account-scoped notification refresh, no new public RPC or polling",
+  "riskAreas": [
+    "connect",
+    "notifications",
+    "backend",
+    "privacy",
+    "production-release"
+  ],
+  "allowedPaths": [
+    "src/providers/NotificationProvider.tsx",
+    "src/providers/NotificationProvider.web.tsx",
+    "src/app/notifications/index.tsx",
+    "scripts/db-reconcile/connect_alert_read_sync_v1_candidate.sql",
+    "tests/fixtures/connect-alert-cursor-sync-postgres17.sql",
+    ".github/workflows/connect-alert-cursor-sync-qa.yml",
+    ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
+    "tests/connect-notification-alert-sync-20261206.test.mjs",
+    "scripts/db-reconcile/run-connect-alert-cursor-isolated-qa.mjs"
+  ],
+  "acceptanceChecks": [
+    "Isolated PostgreSQL regression including cross-user and future-message retention; native and web source checks",
+    "Full-schema QA, query plans, rollback review, exact runtime and production release gates remain mandatory"
+  ],
+  "regressionTests": [
+    "tests/connect-notification-alert-sync-20261206.test.mjs"
+  ],
+  "selectionRationale": "Correct the underlying split server state while preserving the existing authorized read RPCs; coalesce refreshes and reject stale responses without adding CDC or background polling.",
+  "alternativeApproaches": [
+    "UI-only reset: rejected because server records remain unread and cross-device state diverges.",
+    "Mark every room notification read by notification timestamp: rejected because it can hide unread or unrelated events.",
+    "Use existing confirmed message identity and server cursor, plus private trigger and historical reconciliation: selected."
+  ],
+  "preserveBehaviors": [
+    "Existing direct and scoped chat membership checks, read RPCs and notification own-user RLS.",
+    "PTT and call transport, push sounds, navigation and standalone target isolation.",
+    "No new production migration, destructive history deletion, rollout or ads changes."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Synchronize alert badge and notification rows after confirmed room reads without restoring stale snapshots.",
+      "preservedBehaviors": [
+        "Existing direct and scoped chat membership checks, read RPCs and notification own-user RLS.",
+        "PTT and call transport, push sounds, navigation and standalone target isolation.",
+        "No new production migration, destructive history deletion, rollout or ads changes."
+      ],
+      "tests": [
+        "tests/connect-notification-alert-sync-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Synchronize alert badge and notification rows after confirmed room reads without restoring stale snapshots.",
+      "preservedBehaviors": [
+        "Existing direct and scoped chat membership checks, read RPCs and notification own-user RLS.",
+        "PTT and call transport, push sounds, navigation and standalone target isolation.",
+        "No new production migration, destructive history deletion, rollout or ads changes."
+      ],
+      "tests": [
+        "tests/connect-notification-alert-sync-20261206.test.mjs"
+      ]
+    }
+  ]
+}

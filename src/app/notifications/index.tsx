@@ -33,17 +33,27 @@ export default function NotificationCenter(){
  const [items,setItems]=useState<any[]>([]),[loading,setLoading]=useState(false),[busyId,setBusyId]=useState<string|null>(null);
  const [markingAll,setMarkingAll]=useState(false);
  const faithEnabled=activeScope?.show_faith_content===true;
+ const listKey=(user?.id??'')+':'+String(faithEnabled);
+ const listKeyRef=useRef(listKey);
+ listKeyRef.current=listKey;
+ const loadSequence=useRef(0);
+ const [itemsKey,setItemsKey]=useState('');
  // Foreground notifications update the shared unread count. Refresh the visible
  // list on a new count or screen focus, without adding a Postgres CDC channel.
  // This does not touch PTT, call, push handling, or background audio.
  const notificationsFocused=useRef(false);
  const lastUnreadCount=useRef(unreadCount);
- const load=useCallback(async()=>{if(!user?.id)return;setLoading(true);
+ const load=useCallback(async()=>{
+  if(!user?.id||listKeyRef.current!==listKey)return;
+  const sequence=++loadSequence.current;
+  const isCurrent=()=>sequence===loadSequence.current&&listKeyRef.current===listKey;
+  setLoading(true);
   let query=supabase.from('notifications').select('id,title,body,kind,data,read_at,created_at').eq('user_id',user.id).neq('kind','ptt_incoming');
   if(!faithEnabled){for(const pattern of FAITH_NOTIFICATION_PATTERNS){query=query.not('kind','ilike',pattern)}}
   const {data,error}=await query.order('created_at',{ascending:false}).limit(150);
+  if(!isCurrent())return;
   if(error){setLoading(false);return Alert.alert('Notifications',error.message);}
-  let displayed=data??[];
+  let displayed=(data??[]).filter(n=>!(n.kind==='cluster_join_request' && n.data?.resolved==='DUPLICATE'));
 
   // Historical notification bodies say only "Daily Devotion needs improvement".
   // Resolve titles against the MEMBER'S OWN canonical submissions, so two
@@ -81,14 +91,16 @@ export default function NotificationCenter(){
       }
     }catch{/* Keep the original alert if the detail request fails. */}
   }
+  if(!isCurrent())return;
+  setItemsKey(listKey);
   setItems(displayed);
   setLoading(false);
   await refreshUnread();
- },[user?.id,refreshUnread,faithEnabled]);
+ },[user?.id,refreshUnread,faithEnabled,listKey]);
  useFocusEffect(useCallback(()=>{
   notificationsFocused.current=true;
   void load();
-  return ()=>{notificationsFocused.current=false};
+  return ()=>{notificationsFocused.current=false;++loadSequence.current};
  },[load]));
  useEffect(()=>{
   if(lastUnreadCount.current===unreadCount)return;
@@ -105,7 +117,9 @@ export default function NotificationCenter(){
 
   if(!x.read_at){
    const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',x.id).eq('user_id',user?.id);
-   if(!error){
+   if(!error&&listKeyRef.current===listKey){
+    ++loadSequence.current;
+    setLoading(false);
     setItems(current=>current.map(item=>item.id===x.id?{...item,read_at:new Date().toISOString()}:item));
     await refreshUnread();
    }
@@ -125,6 +139,9 @@ export default function NotificationCenter(){
   setBusyId(item.id);
   try{
    await runClusterJoinNotificationAction({kind:String(item?.kind??''),data:item?.data??null,approve});
+   if(listKeyRef.current!==listKey)return;
+   ++loadSequence.current;
+   setLoading(false);
    const resolved=approve?'APPROVED':'DECLINED';
    setItems(current=>current.map(row=>row.id===item.id?{...row,read_at:row.read_at??new Date().toISOString(),data:{...(row.data??{}),resolved}}:row));
    await refreshUnread();
@@ -151,7 +168,7 @@ export default function NotificationCenter(){
    <StatusBar style={isDark?'light':'dark'}/>
    <FlatList
     contentContainerStyle={[s.content,{paddingBottom:scrollBottomInset}]}
-    data={items}
+    data={itemsKey===listKey?items:[]}
     keyExtractor={item=>item.id}
     refreshing={loading}
     onRefresh={load}
