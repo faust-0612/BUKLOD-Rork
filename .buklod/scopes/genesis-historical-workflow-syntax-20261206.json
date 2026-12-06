@@ -1,0 +1,44 @@
+{
+  "contractVersion": 2,
+  "objective": "Repair two malformed historical workflow YAML files causing zero-job CI failures on the coordinated Genesis branch.",
+  "baseRef": "5d746dbfb2c5a2bea7d51747791828bc852b2fca",
+  "productionBaselineEvidence": "Both workflows fail before starting jobs on consolidated pushes. 204 has an unquoted colon-space in a scalar; Arena contains a stray unindented shell fragment and duplicated tail. Historical branch files match these blobs.",
+  "chosenApproach": "Quote the scalar and remove only the exact duplicated tail after the intact final step.",
+  "selectionRationale": "Preserves all existing branch triggers, commands, permissions, tests and fail-closed conditions; no production or historical-branch changes.",
+  "preserveBehaviors": [
+    "Existing 204 native baseline, branch/path filtering and source gates unchanged.",
+    "Arena original complete pack/render smoke and app-wide Jest, release, theme and cross checks unchanged."
+  ],
+  "alternativeApproaches": [
+    "Disable workflows or mark failures ignored: loses evidence.",
+    "Rewrite workflow logic: unnecessary scope and risk."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-historical-workflow-release-syntax.test.mjs"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-library-204-staging-ota-qa.yml",
+    ".github/workflows/arena-premium-godot-blender-dev-qa-20261122.yml",
+    "tests/genesis-historical-workflow-release-syntax.test.mjs",
+    ".buklod/scopes/genesis-historical-workflow-syntax-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Source regression checks preserve gates and remove syntax damage.",
+    "Confirm GitHub workflow parsing after integration; historical branch-specific jobs may not be scheduled on consolidated QA branch."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "release-engineering",
+      "reason": "Repair historical workflow syntax without changing execution or release permission.",
+      "preservedBehaviors": [
+        "All original validation, branch triggers and production protections remain."
+      ],
+      "tests": [
+        "tests/genesis-historical-workflow-release-syntax.test.mjs"
+      ]
+    }
+  ]
+}
