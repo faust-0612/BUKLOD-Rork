@@ -1,0 +1,44 @@
+{
+  "contractVersion": 2,
+  "objective": "Honor owner-confirmed retired Arena scope in MAIN and repair historical 204 workflow syntax, preserving active release gates.",
+  "baseRef": "ef42d0e8ec0f86ee16d4c4d197a270b7ed760897",
+  "productionBaselineEvidence": "Owner explicitly confirms Arena removed from MAIN. Current main app.config.js has no Arena/Godot flags and the old Arena DEV workflow is absent from main. Coordinated historical source still carries native compatibility flags; do not change those OTA/runtime contracts. 204 workflow fails before jobs due to unquoted colon-space.",
+  "chosenApproach": "Remove the obsolete Arena-specific DEV workflow from the consolidated QA branch only, quote the legacy 204 title; retain historical branches, all regression test files and current MAIN release gates.",
+  "selectionRationale": "Avoid running retired Arena product-specific QA while preserving native compatibility and current production safeguards.",
+  "preserveBehaviors": [
+    "No edits to historical Arena branch, app native identity, active release workflows, financial gates, navigation or test files.",
+    "204 workflow retains its original branch/path filtering, native parity and source gates."
+  ],
+  "alternativeApproaches": [
+    "Repair and run the retired Arena smoke gate: unnecessary and contrary to owner scope.",
+    "Delete all Godot/native references: unsafe for installed runtime compatibility and outside this change."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-historical-workflow-release-syntax.test.mjs"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-library-204-staging-ota-qa.yml",
+    ".github/workflows/arena-premium-godot-blender-dev-qa-20261122.yml",
+    "tests/genesis-historical-workflow-release-syntax.test.mjs",
+    ".buklod/scopes/genesis-historical-workflow-syntax-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Verify Arena DEV workflow absent and 204 title valid; all current MAIN gates still required.",
+    "No production deployment, no native runtime changes."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Remove only retired Arena-specific workflow from MAIN coordinated QA, and repair the historical 204 scalar without weakening any active production release gate.",
+      "preservedBehaviors": [
+        "Exact MAIN release and native compatibility checks are retained; no publishing permissions changed."
+      ],
+      "tests": [
+        "tests/genesis-historical-workflow-release-syntax.test.mjs"
+      ]
+    }
+  ]
+}
