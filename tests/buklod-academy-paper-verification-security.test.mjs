@@ -15,20 +15,17 @@ function handler(env, row, onLookup) {
   runInNewContext(stripTypeScriptTypes(source.replace(/^import .*;$/gm, "")), {
     Deno: { serve: (fn) => { handle = fn; }, env: { get: (name) => env[name] } },
     Response, Uint8Array, TextDecoder, academyPaperPublicStatus,
-    createClient: () => ({ from: (table) => {
-      assert.equal(table, "buklod_university_awards");
-      return { select: (fields) => {
-        assert.equal(fields, "status,paper_status");
-        return { eq: (column, id) => {
-          assert.equal(column, "id");
-          assert.equal(id, awardId);
-          return { maybeSingle: () => {
-            onLookup();
-            return { data: row, error: null };
-          } };
-        } };
+    createClient: (_url, _serviceKey, settings) => {
+      assert.equal(settings.auth.persistSession, false);
+      assert.equal(settings.auth.autoRefreshToken, false);
+      return { rpc: (name, args) => {
+        assert.equal(name, "buklod_academy_qr_status_lookup_v1");
+        assert.deepEqual(Object.keys(args), ["p_award_id"]);
+        assert.equal(args.p_award_id, awardId);
+        onLookup();
+        return { data: row, error: null };
       } };
-    } }),
+    },
   });
   return handle;
 }
@@ -61,5 +58,14 @@ test("public edge filters private fields and cannot look up arbitrary award ID",
   const valid = await handle(req());
   assert.equal(valid.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await valid.json(), {status:"issued"});
+  assert.equal(looked, 1);
+});
+
+test("budget exhaustion fails closed without reporting a valid certificate", async () => {
+  let looked = 0;
+  const handle = handler(env, { limited: true }, () => ++looked);
+  const response = await handle(req());
+  assert.equal(response.status, 429);
+  assert.deepEqual(await response.json(), {status:"unavailable"});
   assert.equal(looked, 1);
 });
