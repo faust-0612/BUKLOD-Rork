@@ -1,0 +1,63 @@
+name: Genesis Academy static hosting preview
+on:
+  push:
+    branches: [qa/genesis-academy-hosting-preview-20261206]
+permissions:
+  contents: read
+concurrency:
+  group: buklod-genesis-academy-hosting-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/qa/genesis-academy-hosting-preview-20261206'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reject any unreviewed preview payload
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/academy-static"
+          mkdir -p "$dist"
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>BUKLOD QA only</title>Static file verification only. No member data.' > "$dist/index.html"
+          for ext in html js css; do
+            cp "public/verify-academy-certificate.$ext" "$dist/"
+          done
+          node scripts/check-academy-qr-web-export.mjs "$dist"
+          test "$(find "$dist" -type f | wc -l)" -eq 4
+          cat > "$dist/metadata.json" <<'JSON'
+          {"version":0,"bundler":"metro","fileMetadata":{}}
+          JSON
+      - name: Record public production route prior to preview
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 https://buklod.expo.app/verify-academy-certificate.html -o "$RUNNER_TEMP/academy-prod-before"
+      - name: Deploy only the isolated static preview, no alias
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx --yes eas-cli@21.1.0 deploy --non-interactive --environment preview --id "qr$GITHUB_RUN_ID" --export-dir "$RUNNER_TEMP/academy-static"
+      - name: Verify the immutable preview serves exact assets and production was not repointed
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/academy-static"
+          host="https://buklod--qr$GITHUB_RUN_ID.expo.app"
+          for ext in html js css; do
+            name="verify-academy-certificate.$ext"
+            mime="$(curl --fail --silent --show-error --max-time 20 -o "$RUNNER_TEMP/$name" -w '%{content_type}' "$host/$name")"
+            case "$ext:$mime" in html:text/html*|js:application/javascript*|js:text/javascript*|css:text/css*) ;; *) exit 1 ;; esac
+            cmp "$dist/$name" "$RUNNER_TEMP/$name"
+          done
+          curl --fail --silent --show-error --max-time 20 https://buklod.expo.app/verify-academy-certificate.html -o "$RUNNER_TEMP/academy-prod-after"
+          cmp "$RUNNER_TEMP/academy-prod-before" "$RUNNER_TEMP/academy-prod-after"
+          echo "ACADEMY_STATIC_HOST_PREVIEW_PASS prod unchanged"
