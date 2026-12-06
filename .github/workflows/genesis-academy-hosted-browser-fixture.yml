@@ -1,0 +1,31 @@
+name: Genesis Academy hosted browser fixture
+on:
+  push:
+    branches: [qa/genesis-academy-hosted-browser-20261206]
+permissions:
+  contents: read
+jobs:
+  browser-verifier:
+    if: github.ref == 'refs/heads/qa/genesis-academy-hosted-browser-20261206'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.6.x
+      - name: Install pinned browser harness
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/qr-browser" playwright@1.58.2
+          ln -s "$RUNNER_TEMP/qr-browser/node_modules" node_modules
+          node_modules/.bin/playwright install --with-deps chromium
+      - name: Fetch Deno dependencies, then test with only loopback runtime permission
+        run: |
+          set -euo pipefail
+          deno cache --no-lock supabase/functions/buklod-academy-verify-paper-v1/index.ts
+          node tests/genesis-academy-hosted-browser-fixture.mjs
