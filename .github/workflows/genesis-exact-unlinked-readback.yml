@@ -1,0 +1,83 @@
+name: Genesis exact OTA immutable readback
+on:
+  push:
+    branches: [qa/genesis-exact-unlinked-readback-20261206]
+permissions:
+  contents: read
+jobs:
+  readback:
+    if: github.ref == 'refs/heads/qa/genesis-exact-unlinked-readback-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      BUKLOD_APP_TARGET: main
+      EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3a1b7afec7525fa08360c5cbc251e610cde3b7b8
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Read existing group and exact delivered bundle; do not upload
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch='qa-genesis206-unlinked-47604576656'
+          cli() { npx --yes eas-cli@21.1.0 "$@"; }
+          cli update:list --branch "$branch" --limit 5 --json --non-interactive > "$RUNNER_TEMP/source-group.json"
+          group="$(node - "$RUNNER_TEMP/source-group.json" <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const raw=JSON.parse(fs.readFileSync(process.argv[2],'utf8')),a=raw.currentPage??raw.updates??raw;
+          assert.ok(Array.isArray(a)&&a.length===1);
+          const g=a[0];
+          assert.equal(g.runtimeVersion,'2.0.6-genesis-production-rc');
+          assert.match(g.group,/^[0-9a-f-]{36}$/i);
+          console.log(g.group);
+          NODE
+          )"
+          cli update:view "$group" --json --non-interactive > "$RUNNER_TEMP/update-view.json"
+          cli channel:view production --json --non-interactive > "$RUNNER_TEMP/prod-channel.json"
+          node - "$RUNNER_TEMP" "$group" "$branch" <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+          const [root,group,branch]=process.argv.slice(2);
+          const read=file=>JSON.parse(fs.readFileSync(root+'/'+file,'utf8'));
+          (async()=>{
+            const raw=read('update-view.json'),a=raw.currentPage??raw.updates??raw;
+            assert.ok(Array.isArray(a)&&a.length===1);
+            const x=a[0];
+            assert.equal(x.group,group);assert.equal(x.runtimeVersion,'2.0.6-genesis-production-rc');
+            assert.equal(String(x.platform).toLowerCase(),'android');
+            const c0=read('prod-channel.json'),c=c0.currentPage??c0;
+            assert.equal(c.name,'production');assert.ok(!c.isPaused);
+            const m=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
+            assert.equal(m.data.length,1);
+            assert.equal(c.updateBranches.find(b=>b.id===m.data[0].branchId)?.name,'production');
+            assert.ok(!JSON.stringify(c).includes(branch));
+            const safe=(raw)=>{const u=new URL(raw);assert.equal(u.protocol,'https:');assert.ok(!u.username&&!u.password&&(/(^|\.)(expo\.dev|eascdn\.net|expo\.io)$/.test(u.hostname)));return u};
+            const murl=safe(x.manifestPermalink);
+            const mr=await fetch(murl,{redirect:'error',signal:AbortSignal.timeout(20000)});
+            assert.equal(mr.status,200);
+            const manifest=await mr.json();
+            assert.equal(manifest.id,x.id);assert.equal(manifest.runtimeVersion,x.runtimeVersion);
+            const br=await fetch(safe(manifest.launchAsset.url),{redirect:'error',signal:AbortSignal.timeout(40000)});
+            assert.ok(br.ok);
+            const bytes=Buffer.from(await br.arrayBuffer());
+            const bundleSha=crypto.createHash('sha256').update(bytes).digest('hex');
+            assert.equal(bundleSha,'ac9b52774b9ca50352bf5ed8975fa9ea019a03dee1729d3d81626e4e02d1f257');
+            const status={};
+            for(const rt of ['1.3.2','2.0.6-genesis-production-rc']){
+              const r=await fetch('https://u.expo.dev/23dad7d0-389a-406e-8dec-08965dab85d8',{headers:{'expo-channel-name':'production','expo-runtime-version':rt,'expo-platform':'android','expo-protocol-version':'1',accept:'application/expo+json, application/json, multipart/mixed'},signal:AbortSignal.timeout(20000)});
+              status[rt]=r.status;
+            }
+            assert.equal(status['1.3.2'],200);assert.equal(status['2.0.6-genesis-production-rc'],204);
+            console.log('EXACT_QA_OTA_READBACK',JSON.stringify({id:x.id,group,branch,runtime:x.runtimeVersion,bundleSha,production:status}));
+          })().catch(e=>{console.error('Readback failed:',e.name,e.code??'',e.message?.replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
+          NODE
