@@ -44,11 +44,14 @@ declare u uuid:=auth.uid(); s text:=btrim(p_statement); existing buklod_ccs_priv
 begin
  if u is null or p_id is null or s is null or char_length(s) not between 10 and 2000 then raise exception 'Invalid application' using errcode='22023'; end if;
  if not exists(select 1 from public.buklod_scopes where id=p_scope and scope_type='LOCAL' and geo_level in ('BARANGAY','MUNICIPALITY_CITY','PROVINCE','REGION')) then raise exception 'Invalid geographic scope' using errcode='22023'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs:'||u::text,0));
  select * into existing from buklod_ccs_private.applications where id=p_id;
  if found then
   if existing.applicant=u and existing.scope_id=p_scope and existing.statement=s then return p_id; end if;
   raise exception 'Request conflict' using errcode='23505';
  end if;
+ if not exists(select 1 from public.buklod_scope_memberships where user_id=u and scope_id=p_scope and membership_status='ACTIVE') then raise exception 'Active location membership required' using errcode='42501'; end if;
+ if (select count(*) from buklod_ccs_private.applications where applicant=u and created_at>now()-interval '1 day')>=5 then raise exception 'Daily application limit'; end if;
  insert into buklod_ccs_private.applications(id,applicant,scope_id,statement) values(p_id,u,p_scope,s);
  insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'APPLY',p_id);
  return p_id;
@@ -64,6 +67,7 @@ begin
  if a.status<>'PENDING' then raise exception 'Already decided'; end if;
  if p_approve then
   if not exists(select 1 from public.buklod_scopes where id=a.scope_id and scope_type='LOCAL' and geo_level in ('BARANGAY','MUNICIPALITY_CITY','PROVINCE','REGION')) then raise exception 'Invalid geographic scope'; end if;
+  if not exists(select 1 from public.buklod_scope_memberships where user_id=a.applicant and scope_id=a.scope_id and membership_status='ACTIVE') then raise exception 'Active location membership required' using errcode='42501'; end if;
   update buklod_ccs_private.appointments set status='EXPIRED' where (holder=a.applicant or scope_id=a.scope_id) and status in ('ACTIVE','LEAVE') and expires_at<=now();
   insert into buklod_ccs_private.appointments(application_id,holder,scope_id,expires_at,appointed_by) values(a.id,a.applicant,a.scope_id,now()+interval '1 year',u);
  end if;
@@ -76,6 +80,7 @@ declare u uuid:=auth.uid(); m text:=btrim(p_message); c buklod_ccs_private.cases
 begin
  if u is null or p_id is null or m is null or char_length(m) not between 10 and 4000 or p_category is null or p_category not in ('WELFARE','PROTECTION','LEAVE','SUPPORT','APPEAL','RESIGNATION') then raise exception 'Invalid request'; end if;
  if not exists(select 1 from buklod_ccs_private.appointments a where a.id=p_appointment and a.holder=u and (p_category in ('APPEAL','PROTECTION','SUPPORT') or (a.status in ('ACTIVE','LEAVE') and a.expires_at>now()))) then raise exception 'Forbidden' using errcode='42501'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs:'||u::text,0));
  select * into c from buklod_ccs_private.cases where id=p_id;
  if found then
   if c.owner_id=u and c.appointment_id=p_appointment and c.category=p_category and c.message=m then return p_id; end if;

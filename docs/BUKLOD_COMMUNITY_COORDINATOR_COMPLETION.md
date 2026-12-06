@@ -1,11 +1,11 @@
 # BUKLOD Community Leadership Network — approved CCS + welfare completion contract
 Owner approval 2026-12-07. DEV candidate only; no production activation.
 ## Implemented R1 candidate
-- Existing LOCAL geographic scope IDs; application, central appointment/decline, one active seat and holder, one-year term (implementation default, review before launch).
+- Existing LOCAL geographic scope IDs and server-side ACTIVE membership checks; application, central appointment/decline, one active seat and holder, one-year term (implementation default, review before launch).
 - Private welfare/protection/support/leave/appeal/resignation cases, central review, audit, no self-review, no direct client table permissions, no financial effects.
 - Authenticated shared Expo route, existing theme, feature search entry; no confidential offline cache. Retry keys only in active screen; refresh after uncertain response.
 ## Required before full release
-- [ ] Verify production scope type/geo/parent hierarchy and admin predicate; server-side candidate residency/eligibility, regional coverage, delegated appointment approval, term renewal, voluntary withdrawal, revocation/suspension with due process, leave return/delegation, case-specific independent protection reviewer, escalation, anti-retaliation, rate limiting and retention.
+- [ ] Verify production scope type/geo/parent hierarchy and admin predicate; stronger candidate residency/eligibility beyond active membership, regional coverage, delegated appointment approval, term renewal, voluntary withdrawal, revocation/suspension with due process, leave return/delegation, case-specific independent protection reviewer, escalation, anti-retaliation, rate limiting and retention.
 - [ ] Central/region/province/city/barangay dashboard, member and volunteer management, coverage mapping, public verified appointment badge/QR ID and appointment letter (not government ID), public directory opt-in.
 - [ ] Connect coordinator office, localized announcements/read receipts, community events/attendance, assistance and referral, community assembly, surveys/voting, emergency coordination.
 - [ ] Action Tracker tasks/reminders/escalation, monthly evaluation and development plans, transparency reports, succession, AI advisory with sanitized inputs, offline non-sensitive operations with account isolation/idempotent sync.

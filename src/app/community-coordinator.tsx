@@ -21,7 +21,8 @@ function CoordinatorHub(){
  const {theme}=useBuklodTheme();const insets=useSafeAreaInsets();const {scopes}=useBuklodScope();
  const [hub,setHub]=useState<Hub|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[territory,setTerritory]=useState(''),[statement,setStatement]=useState(''),[appointment,setAppointment]=useState(''),[category,setCategory]=useState('SUPPORT'),[message,setMessage]=useState(''),[note,setNote]=useState('');
  const active=useRef(true),locked=useRef(false),appKey=useRef(''),caseKey=useRef('');
- async function load(){const {data,error:e}=await supabase.rpc('buklod_ccs_home_v1');if(!active.current)return;if(e){setHub(null);setError('Coordinator service unavailable. Retry when connected.');}else{setHub(data as Hub);setError('');}}
+ const loadGeneration=useRef(0);
+ async function load(){const generation=++loadGeneration.current;try{const {data,error:e}=await supabase.rpc('buklod_ccs_home_v1');if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e;setHub(data as Hub);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setError('Coordinator service unavailable. Retry when connected.');}}}
  useEffect(()=>{active.current=true;void load();return()=>{active.current=false;}},[]);
  async function submit(name:string,args:Record<string,unknown>,done:()=>void){
   if(locked.current)return;locked.current=true;setBusy(true);setError('');

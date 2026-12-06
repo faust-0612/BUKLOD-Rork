@@ -8,6 +8,8 @@ create function auth.uid() returns uuid language sql stable as $$select nullif(c
 grant usage on schema auth to authenticated,anon;
 create function public.buklod_is_system_admin() returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid$$;
 create table public.buklod_scopes(id uuid primary key,name text,scope_type text,geo_level text);
+create table public.buklod_scope_memberships(user_id uuid,scope_id uuid,membership_status text);
+insert into public.buklod_scope_memberships values ('${u}','${scope}','ACTIVE'),('${v}','${scope}','ACTIVE');
 insert into auth.users values ('${u}'),('${v}'),('${admin}');
 insert into public.buklod_scopes values ('${scope}','Town','LOCAL','MUNICIPALITY_CITY'),('${org}','Org','ORGANIZATION','BARANGAY');`.replaceAll('\\',''));
 await db.exec(readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8'));
@@ -16,6 +18,7 @@ const rpc=(name,args=[])=>db.query('select public.buklod_ccs_'+name+'_v1('+args.
 const home=async()=>(await rpc('home')).rows[0].result;
 try{
  await as('', 'anon');await assert.rejects(rpc('home'));
+ await as(admin);await assert.rejects(rpc('apply',[app,scope,'No active membership']));
  await as(u);await assert.rejects(db.query('select * from buklod_ccs_private.cases'));
  await assert.rejects(rpc('apply',[app,org,'Invalid organization']));
  await rpc('apply',[app,scope,'I want to serve the town']);await rpc('apply',[app,scope,'I want to serve the town']);
