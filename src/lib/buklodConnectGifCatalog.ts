@@ -6,6 +6,10 @@ import {
   type ConnectPickedFile,
 } from '@/lib/buklodConnect';
 
+const BIBLE_PUNCHLINES_CATEGORY = 'Bible Character Punchlines';
+const BIBLE_PUNCHLINES_ASSET_BASE =
+  'https://raw.githubusercontent.com/faust-0612/BUKLOD-Rork/780713384925a073b7184b7fd79aa23f4255b5ea/assets/gifs/bible-punchlines-v1';
+
 export const CONNECT_GIF_CATEGORIES = [
   'All',
   'Happy',
@@ -20,6 +24,7 @@ export const CONNECT_GIF_CATEGORIES = [
   'Encourage',
   'Thank You',
   'Greetings',
+  BIBLE_PUNCHLINES_CATEGORY,
 ] as const;
 
 export type ConnectGifCategory =
@@ -64,6 +69,7 @@ const CATEGORY_SEARCH: Record<
   Encourage: 'encouragement keep going you can do it',
   'Thank You': 'thank you gratitude appreciation',
   Greetings: 'hello good morning good evening greetings',
+  [BIBLE_PUNCHLINES_CATEGORY]: '',
 };
 
 /**
@@ -72,6 +78,39 @@ const CATEGORY_SEARCH: Record<
  * merged into this same registry at runtime so the existing send path can send
  * any result without changing the Connect message schema.
  */
+const biblePunchlines: ConnectGifCatalogItem[] = [
+  ["David","David · Goliath, may point ka. Ako, may bato!"],
+  ["David-Kanto","David · Wag kang gamol!"],
+  ["Jonah","Jonah · Lord, gets ko na. Nineveh na!"],
+  ["Jonah-Kanto","Jonah · Awit, lods!"],
+  ["Noah","Noah · Dalawa-dalawa po. Bawal sumingit!"],
+  ["Noah-Kanto","Noah · Sakay na, mga bes!"],
+  ["Moses","Moses · May traffic? May alternate route."],
+  ["Moses-Kanto","Moses · Tabi, dadaan ako!"],
+  ["Daniel","Daniel · Shhh… Tulog ang security."],
+  ["Daniel-Kanto","Daniel · Chill ka lang, bro."],
+  ["Zacchaeus","Zacchaeus · Short ako. Pero mataas ang puwesto!"],
+  ["Zacchaeus-Kanto","Zacchaeus · Pasilip nga, boss!"],
+  ["Samson","Samson · Lakasan mo ang loob. Ako na sa buhat!"],
+  ["Samson-Kanto","Samson · Sagot ko na ’yan!"],
+  ["Esther","Esther · Kinakabahan ako. Pero papasok pa rin."],
+  ["Esther-Kanto","Esther · Ay, bet ko ’yan!"],
+  ["Joseph","Joseph · Simple lang ang suot ko. Sabi ng lahat ng kulay."],
+  ["Joseph-Kanto","Joseph · Angas ng porma!"],
+  ["Gideon","Gideon · Akala mo pitsel lang? May pa-ilaw pa!"],
+  ["Gideon-Kanto","Gideon · May pa-ilaw si idol!"],
+  ["Peter","Peter · Ang tapang ko kanina. Ay, ang lalim pala!"],
+  ["Peter-Kanto","Peter · Araay ko poo!"],
+  ["Ruth","Ruth · Konting trigo lang. Konti raw, oh!"],
+  ["Ruth-Kanto","Ruth · Hala, legit pala!"],
+].map<ConnectGifCatalogItem>(([file, label]) => ({
+  id: `bible-punchlines-${file.toLowerCase()}`,
+  label,
+  category: BIBLE_PUNCHLINES_CATEGORY,
+  provider: 'fallback',
+  url: `${BIBLE_PUNCHLINES_ASSET_BASE}/BUKLOD-Bible-Punchlines-${file}.gif`,
+}));
+
 export const CONNECT_GIF_CATALOG: ConnectGifCatalogItem[] = [
   {
     id: 'pray',
@@ -276,6 +315,7 @@ export const CONNECT_GIF_CATALOG: ConnectGifCatalogItem[] = [
     provider: 'fallback',
     url: 'https://media.giphy.com/media/7rj2ZgTvgovYDJMpUq/giphy.gif',
   },
+  ...biblePunchlines,
 ];
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -483,6 +523,10 @@ export async function searchConnectGifs({
       1,
       Math.min(36, Number(limit) || DEFAULT_PAGE_SIZE)
     );
+  if (normalizedCategory === BIBLE_PUNCHLINES_CATEGORY) {
+    return fallbackSearch(query, normalizedCategory, safeOffset, safeLimit);
+  }
+
   const key = giphyApiKey();
 
   if (!key) {

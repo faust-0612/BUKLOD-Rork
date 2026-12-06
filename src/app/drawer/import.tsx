@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import React, {
   useState,
 } from 'react';
@@ -67,7 +68,7 @@ export default function SmartDrawerImport() {
 
     const owner=user?.id;
     const result =
-      await ImagePicker.launchImageLibraryAsync({
+      await launchResilientMediaLibrary({
         mediaTypes: ['images'] as any,
         allowsMultipleSelection: true,
         selectionLimit: 10,
