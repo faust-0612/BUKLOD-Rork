@@ -1,0 +1,26 @@
+name: Community Wall Performance R2 source gate
+on:
+  pull_request:
+    branches:
+      - integration/genesis-206-final-activation-20261203
+      - main
+    paths:
+      - 'src/app/(tabs)/buklod.tsx'
+      - 'src/lib/communityWallPageSession.ts'
+      - 'src/lib/communityMediaPrefetch.ts'
+      - 'tests/community-wall-performance-*.test.mjs'
+      - '.github/workflows/community-wall-performance-r2.yml'
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/community-wall-performance-r2.test.mjs tests/community-wall-performance-pagination.test.mjs tests/community-wall-performance-navigation-session.test.mjs tests/community-wall-performance-media.test.mjs

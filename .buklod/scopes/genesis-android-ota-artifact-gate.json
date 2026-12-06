@@ -1,0 +1,27 @@
+{
+  "contractVersion": 2,
+  "objective": "Verify exact Android artifacts for the signed Genesis 2.0.6 build without touching the legacy publisher.",
+  "baseRef": "96f221b773eb359af26d84499fbba3448e778d23",
+  "productionBaselineEvidence": "Play build 32 uses Genesis runtime; the current legacy publisher is limited to runtime 1.3.2.",
+  "chosenApproach": "Use a separate read-only exact-SHA artifact verifier with the existing Genesis profile.",
+  "selectionRationale": "Distinguishes export QA from authenticated release and prevents wrong-runtime reuse.",
+  "alternativeApproaches": ["Reuse legacy publisher", "Treat staging or an offline receipt as approval"],
+  "riskAreas": ["release-identity", "release-guard"],
+  "preserveBehaviors": ["Legacy OTA, production workflows, rollout flags, and release authorization are unchanged."],
+  "acceptanceChecks": ["Reject preview and legacy runtimes, incorrect build, mismatched SHA or tree, corrupted artifacts, and claimed publication authority."],
+  "regressionTests": ["tests/genesis-android-ota-artifact-gate.test.cjs"],
+  "allowedPaths": [
+    "scripts/genesis-android-ota-artifact-gate.cjs",
+    "tests/genesis-android-ota-artifact-gate.test.cjs",
+    "docs/genesis-android-ota-artifact-gate.md",
+    ".buklod/scopes/genesis-android-ota-artifact-gate.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Check Genesis artifacts without changing or enabling the legacy publisher.",
+      "preservedBehaviors": ["Production workflow, proof requirements, and authorization remain fail-closed."],
+      "tests": ["tests/genesis-android-ota-artifact-gate.test.cjs"]
+    }
+  ]
+}
