@@ -1,0 +1,58 @@
+name: Genesis attendance isolated SQL QA
+on:
+  pull_request:
+    paths:
+      - 'scripts/db-reconcile/genesis_attendance_analytics_live_20261203.sql'
+      - 'src/app/scope/attendance/**'
+      - 'src/components/BuklodClusterHomeCommandCenterImpl.tsx'
+      - 'src/lib/attendance/**'
+      - 'supabase/tests/**genesis_attendance**'
+      - 'tests/fixtures/genesis-attendance-*.sql'
+      - '.github/workflows/genesis-attendance-sql-qa.yml'
+permissions:
+  contents: read
+jobs:
+  attendance-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: attendance_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: fixture-only
+      PGDATABASE: attendance_fixture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute exact migrations and behavioral assertions
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/fixtures/genesis-attendance-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203081700_genesis_attendance_reconcile.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/db-reconcile/genesis_attendance_analytics_live_20261203.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/genesis_attendance_reconciliation_20261203.sql
+          psql -v ON_ERROR_STOP=1 -f tests/fixtures/genesis-attendance-assertions.sql
+          echo GENESIS_ATTENDANCE_ISOLATED_SQL_PASS
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Focused source and runtime compatibility contracts
+        run: node --test tests/genesis-attendance-reconciliation-20261203.test.mjs tests/genesis-cluster-attendance-scope-20261203.test.mjs
+      - name: Locked install and TypeScript
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install tsc --noEmit
