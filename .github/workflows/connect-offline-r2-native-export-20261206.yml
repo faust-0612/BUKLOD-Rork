@@ -8,6 +8,8 @@ on:
       - '__tests__/connectTextOutbox.test.ts'
       - 'package.json'
       - 'package-lock.json'
+      - 'scripts/connect-qa/**'
+      - 'tests/connect-offline-executable-qa-20261206.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,8 +49,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Verify TypeScript and executable storage/send/history tests
         run: |
-          npx tsc --noEmit
-          npx jest --runInBand --runTestsByPath __tests__/connectTextOutbox.test.ts __tests__/connectSendReceipt.test.ts __tests__/connectChatWindow.test.ts __tests__/connectThreadLibrary.test.ts __tests__/connectReadSync.test.ts
+          npx --no-install tsc --noEmit
+          npm install --prefix "$RUNNER_TEMP/connect-jest-qa" --ignore-scripts --no-audit --no-fund jest@29.7.0
+          node "$RUNNER_TEMP/connect-jest-qa/node_modules/jest/bin/jest.js" --config scripts/connect-qa/jest.config.cjs --runInBand --runTestsByPath __tests__/connectTextOutbox.test.ts __tests__/connectSendReceipt.test.ts __tests__/connectChatWindow.test.ts __tests__/connectThreadLibrary.test.ts __tests__/connectReadSync.test.ts
       - name: Export exact standalone Android bundles, no publishing
         shell: bash
         run: |

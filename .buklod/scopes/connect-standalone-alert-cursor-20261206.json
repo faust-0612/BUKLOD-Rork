@@ -14,20 +14,23 @@
     "Standalone allowlist and notification routing, existing PTT and call transport.",
     "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
     "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
-    "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads."
+    "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads.",
+    "No live Supabase in Node QA, no skipped test suites, no changes to deployment triggers or runtime identity."
   ],
   "riskAreas": [
     "connect",
     "notifications",
     "navigation-auth",
     "app-runtime",
-    "ads-monetization"
+    "ads-monetization",
+    "release-identity"
   ],
   "acceptanceChecks": [
     "Focused tests including existing offline R2 and standalone unread regression",
     "TypeScript and exact native export, backend review and activation, and independent RC before production",
     "Legacy IGPAT production-marker assertions require explicit independent Connect runtimes and Genesis exclusion; no app config or publisher changes.",
-    "Reconcile exact approved MAIN ad cadence with Standalone gate; preserve all unrelated ad tests and target isolation."
+    "Reconcile exact approved MAIN ad cadence with Standalone gate; preserve all unrelated ad tests and target isolation.",
+    "Restore actual execution of the five original Connect unit suites using isolated pinned Jest 29 and TypeScript transform, without Expo preset or production dependency changes; both Android exports remain mandatory."
   ],
   "allowedPaths": [
     "src/providers/NotificationProvider.tsx",
@@ -39,13 +42,21 @@
     "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
     "src/components/BuklodDashboardAdWarmup.android.tsx",
     "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
-    "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
+    "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
+    ".github/workflows/connect-offline-r2-native-export-20261206.yml",
+    "scripts/test-pending-client-reconciliation-20261027.cjs",
+    "scripts/connect-qa/jest.config.cjs",
+    "scripts/connect-qa/typescript-transform.cjs",
+    "scripts/connect-qa/async-storage-mock.cjs",
+    "scripts/connect-qa/supabase-mock.cjs",
+    "tests/connect-offline-executable-qa-20261206.test.mjs"
   ],
   "regressionTests": [
     "tests/connect-notification-alert-sync-20261206.test.mjs",
     "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
     "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
-    "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
+    "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
+    "tests/connect-offline-executable-qa-20261206.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -86,6 +97,20 @@
       "tests": [
         "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
         "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Repair missing Jest preset in exact Standalone export QA, without removing any test suites or artifact gates.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
+        "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads.",
+        "No live Supabase in Node QA, no skipped test suites, no changes to deployment triggers or runtime identity."
+      ],
+      "tests": [
+        "tests/connect-offline-executable-qa-20261206.test.mjs"
       ]
     }
   ]
