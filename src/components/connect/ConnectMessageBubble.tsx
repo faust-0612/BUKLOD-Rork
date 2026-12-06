@@ -56,6 +56,7 @@ export type ConnectPhotoSlot = {
   key: string;
   uri: string | null;
   failed?: boolean;
+  cacheKey?: string;
 };
 
 export type ConnectSeenReader = {
@@ -516,7 +517,7 @@ export function ConnectMessageBubble({
       : photoUrl
       ? [photoUrl]
       : [];
-  const slots =
+  const slots: ConnectPhotoSlot[] =
     photoSlots ??
     albumUrls.map((uri, index) => ({
       key: `${uri}-${index}`,
@@ -630,7 +631,8 @@ export function ConnectMessageBubble({
       >
         {slot.uri && !slot.failed ? (
           <ExpoImage
-            source={{ uri: slot.uri }}
+            source={{ uri: slot.uri, cacheKey: slot.cacheKey }}
+            cachePolicy="disk"
             style={styles.collageImage}
             contentFit="cover"
             transition={120}
@@ -831,7 +833,8 @@ export function ConnectMessageBubble({
           >
             {slots[0].uri && !slots[0].failed ? (
               <ExpoImage
-                source={{ uri: slots[0].uri }}
+                source={{ uri: slots[0].uri, cacheKey: slots[0].cacheKey }}
+                cachePolicy="disk"
                 style={styles.inlineMedia}
                 contentFit="contain"
                 onLoad={({ source }) => {

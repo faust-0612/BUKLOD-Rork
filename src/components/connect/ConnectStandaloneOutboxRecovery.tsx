@@ -7,6 +7,7 @@ import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import { sendConnectQueuedMessage, removeConnectQueuedMessage } from '@/lib/connectQueuedMedia';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { drainConnectAccountOutbox } from '@/lib/connectAccountOutboxDrain.mjs';
+import { connectOutboxFailure } from '@/lib/connectOutboxRetry.mjs';
 import {
   listConnectAccountOutbox, getConnectTextOutboxRow, runConnectTextOutboxDrain,
   storeConnectTextOutbox, isConnectOutboxRoomFocused,
@@ -22,14 +23,18 @@ export default function ConnectStandaloneOutboxRecovery() {
     if (!userId || !online) return;
     let disposed = false;
     let running = false;
-    let pending = false;
+    let pendingDue = Number.POSITIVE_INFINITY;
+    let timerDue = Number.POSITIVE_INFINITY;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const shouldContinue = () => !disposed && AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
     const schedule = (delay = 350) => {
       if (disposed || !shouldContinue()) return;
-      if (running) { pending = true; return; }
-      if (timer !== undefined) return;
-      timer = setTimeout(() => { timer = undefined; void run(); }, delay);
+      const due=Date.now()+Math.max(350,delay);
+      if (running) { pendingDue=Math.min(pendingDue,due); return; }
+      if (timer !== undefined && timerDue<=due) return;
+      if (timer!==undefined)clearTimeout(timer);
+      timerDue=due;
+      timer = setTimeout(() => { timer = undefined; timerDue=Number.POSITIVE_INFINITY; void run(); }, Math.max(0,due-Date.now()));
     };
     const run = async () => {
       if (running || !shouldContinue()) return;
@@ -50,7 +55,8 @@ export default function ConnectStandaloneOutboxRecovery() {
           },
           send: (context, row) => sendConnectQueuedMessage(context,row,shouldContinue),
           remove: removeConnectQueuedMessage,
-          fail: (context, row) => storeConnectTextOutbox(context, { ...row, state: 'failed' }),
+          fail: async (context, row, error) => {const next=connectOutboxFailure(row,error);await storeConnectTextOutbox(context,next);return next;},
+          onDeferred: delay=>schedule(delay),
           onResult: (context, id, receipt) => {
             emitConnectOutboxReceipt(context, id, receipt);
             if (receipt) notifyConnectInboxChanged(context.userId);
@@ -60,7 +66,9 @@ export default function ConnectStandaloneOutboxRecovery() {
         console.warn('Connect offline recovery deferred:', error instanceof Error ? error.name : 'storage error');
       } finally {
         running = false;
-        if (pending || more) { pending = false; schedule(1000); }
+        const due=Math.min(pendingDue,more?Date.now()+1000:Number.POSITIVE_INFINITY);
+        pendingDue=Number.POSITIVE_INFINITY;
+        if(Number.isFinite(due))schedule(Math.max(350,due-Date.now()));
       }
     };
     const unsubscribe = subscribeConnectOutboxWake(id => { if (id === userId) schedule(); });

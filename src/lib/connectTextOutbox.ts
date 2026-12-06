@@ -3,7 +3,7 @@ import { connectServerId, type ConnectSendReceipt } from '@/lib/connectSendRecei
 import { validConnectMediaManifest, type ConnectMediaFile } from '@/lib/connectMediaManifest.mjs';
 
 export type ConnectTextOutboxContext = { userId: string; mode: 'direct' | 'scope'; containerId: string };
-export type ConnectTextOutboxRow = { id: string; body: string; created_at: string; state: 'queued' | 'failed'; media?: ConnectMediaFile[] };
+export type ConnectTextOutboxRow = { id: string; body: string; created_at: string; state: 'queued' | 'failed'; media?: ConnectMediaFile[]; attempts?: number; retry_at?: number };
 export type ConnectQueuedReceipt = ConnectSendReceipt & { message?: { body: string; attachment_path: string; attachment_name: string; attachment_mime: string; attachment_size: number } };
 const MAX_ROWS = 100;
 const MAX_BODY = 65536;
@@ -55,6 +55,8 @@ function valid(r: any): r is ConnectTextOutboxRow {
   return !!r && typeof r.id === 'string' && !!connectServerId(r.id) && typeof r.body === 'string' &&
     (r.body.length > 0 || validConnectMediaManifest(r.media)) && r.body.length <= MAX_BODY &&
     (r.media === undefined || validConnectMediaManifest(r.media)) && Number.isFinite(Date.parse(r.created_at)) &&
+    (r.attempts === undefined || (Number.isInteger(r.attempts) && r.attempts >= 0 && r.attempts <= 4)) &&
+    (r.retry_at === undefined || (Number.isSafeInteger(r.retry_at) && r.retry_at >= 0)) &&
     (r.state === 'queued' || r.state === 'failed');
 }
 export async function getConnectTextOutboxRow(c: ConnectTextOutboxContext, id: string): Promise<ConnectTextOutboxRow | null> {
@@ -88,7 +90,7 @@ export function storeConnectTextOutbox(c: ConnectTextOutboxContext, row: Connect
       if (!valid(old) || old.body !== row.body || JSON.stringify(old.media ?? null) !== JSON.stringify(row.media ?? null)) throw new Error('Message identity conflict.');
     }
     await AsyncStorage.setItem(key, JSON.stringify(row));
-    if (row.state === 'queued' && !isConnectOutboxRoomFocused(c)) wake(c.userId);
+    if (row.state === 'queued' && (row.retry_at ?? 0) <= Date.now() && !isConnectOutboxRoomFocused(c)) wake(c.userId);
   });
 }
 export function removeConnectTextOutbox(c: ConnectTextOutboxContext, id: string): Promise<void> {

@@ -66,6 +66,8 @@ import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox,
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { stageConnectMedia, queuedMediaPreview, sendConnectQueuedMessage, removeConnectQueuedMessage } from '@/lib/connectQueuedMedia';
 import { isBuklodConnectStandalone } from '@/lib/buklodConnectStandalone';
+import { connectOutboxFailure, connectOutboxRetryDelay } from '@/lib/connectOutboxRetry.mjs';
+import { connectCachedPhotoKey } from '@/lib/connectCachedPhoto.mjs';
 import { playBuklodCue, setBuklodActiveMessageThread } from '@/lib/buklodSounds';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
 import { useNetwork } from '@/providers/NetworkProvider';
@@ -1459,9 +1461,13 @@ const [
   onlineRef.current = online;
   const outboxActiveRef = useRef(new Set<string>());
   const outboxDrainRef = useRef<() => void>(() => {});
+  const outboxRetryTimerRef=useRef<{timer:ReturnType<typeof setTimeout>;due:number}|null>(null);
 
   if (threadSession !== threadSessionKeyValue) {
     setThreadSession(threadSessionKeyValue);
+    if(outboxRetryTimerRef.current)clearTimeout(outboxRetryTimerRef.current.timer);
+    outboxRetryTimerRef.current=null;
+    setPhotoViewer(null);
     setRoomScopeType(initialScopeType || '');
     setOfflineHydrated(false);
     setLibraryOpen(false);
@@ -2485,6 +2491,33 @@ const [
     scheduleInitialAnchor(false);
   }, [offlineHydrated, online, threadSessionKeyValue]);
 
+  const cachedPhotoLookupsRef=useRef(new Set<string>());
+  useEffect(()=>{cachedPhotoLookupsRef.current=new Set();},[threadSessionKeyValue,online]);
+  useEffect(()=>{
+    if(!isBuklodConnectStandalone || Platform.OS==='web' || online || !profileId || !effectiveContainerId)return;
+    const session=threadSessionKeyValue;
+    let active=true;
+    const scanned=cachedPhotoLookupsRef.current;
+    const paths=[...new Set(messages.filter(m=>!m.id.startsWith('local-')&&!m.deleted_at).flatMap(m=>getConnectMessageImagePaths(m)))].reverse();
+    void (async()=>{
+      for(let i=0;i<paths.length;i+=8){
+        if(!active||currentLoadSessionRef.current!==session)return;
+        const batch=paths.slice(i,i+8).filter(path=>!scanned.has(path)&&!!connectCachedPhotoKey(profileId,mode,effectiveContainerId,path));
+        const results=await Promise.all(batch.map(async path=>{
+          try{const key=connectCachedPhotoKey(profileId,mode,effectiveContainerId,path);const local=key?await ExpoImage.getCachePathAsync(key):null;return {path,local};}
+          catch{return {path,local:null};}
+        }));
+        if(!active||currentLoadSessionRef.current!==session||onlineRef.current)return;
+        const urls:Record<string,string>={},missing:Record<string,boolean>={};
+        for(const {path,local} of results){scanned.add(path);if(local)urls[path]=local.startsWith('file:')?local:'file://'+local;else missing[path]=true;}
+        if(Object.keys(urls).length)setAttachmentUrls(current=>({...current,...urls}));
+        if(results.length)setFailedAttachmentPaths(current=>({...current,...missing,...Object.fromEntries(Object.keys(urls).map(path=>[path,false]))}));
+      }
+    })();
+    return()=>{active=false;};
+  },[messages,online,profileId,mode,effectiveContainerId,threadSessionKeyValue]);
+  useEffect(()=>{if(isBuklodConnectStandalone&&online){setFailedAttachmentPaths({});attachmentRetryRef.current={};attachmentAttemptAtRef.current={};}},[online,threadSessionKeyValue]);
+
   const signAttachmentPath = useCallback(
     async (path: string, force = false) => {
       const signedAt =
@@ -3370,6 +3403,14 @@ const [
     const context = outboxContext;
     const session = threadSessionKeyValue;
     const isCurrent = () => currentLoadSessionRef.current === session && roomReadFocusedRef.current;
+    const scheduleRetry=(delay:number)=>{
+      if(!isCurrent() || !onlineRef.current)return;
+      const due=Date.now()+Math.max(350,delay);
+      if(outboxRetryTimerRef.current && outboxRetryTimerRef.current.due<=due)return;
+      if(outboxRetryTimerRef.current)clearTimeout(outboxRetryTimerRef.current.timer);
+      const timer=setTimeout(()=>{outboxRetryTimerRef.current=null;if(isCurrent())outboxDrainRef.current();},Math.max(0,due-Date.now()));
+      outboxRetryTimerRef.current={timer,due};
+    };
     const asMessage = (row: ConnectTextOutboxRow): Message => queuedMessageForDisplay(context,row);
     void runConnectTextOutboxDrain(context, async () => {
       if (!isCurrent()) return;
@@ -3382,22 +3423,28 @@ const [
       for (const row of rows) {
         if (!isCurrent() || !onlineRef.current || AppState.currentState === 'background' || AppState.currentState === 'inactive') break;
         if (row.state !== 'queued') continue;
+        if (isBuklodConnectStandalone && connectOutboxRetryDelay(row)>0) {scheduleRetry(connectOutboxRetryDelay(row));continue;}
         const activeKey = session + ':' + row.id;
         if (outboxActiveRef.current.has(activeKey)) continue;
         outboxActiveRef.current.add(activeKey);
         try {
           const latest = await getConnectTextOutboxRow(context, row.id);
           if (!latest || latest.state !== 'queued' || !isCurrent() || !onlineRef.current) continue;
+          if (isBuklodConnectStandalone && connectOutboxRetryDelay(latest)>0) {scheduleRetry(connectOutboxRetryDelay(latest));continue;}
           const auth = await supabase.auth.getSession();
           if (auth.error || auth.data.session?.user.id !== context.userId || !isCurrent() || !onlineRef.current) break;
           const receipt = await sendConnectQueuedMessage(context, latest, () => isCurrent() && onlineRef.current && localAuthIdRef.current===context.userId && AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
           await removeConnectQueuedMessage(context, row.id).catch(() => undefined);
           if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt, receipt.message);
-        } catch {
+        } catch (error) {
           if (isCurrent() && onlineRef.current && localAuthIdRef.current===context.userId && AppState.currentState !== 'background' && AppState.currentState !== 'inactive') {
             const stillQueued = await getConnectTextOutboxRow(context, row.id).catch(() => null);
-            if (stillQueued && currentLoadSessionRef.current === session) await storeConnectTextOutbox(context, { ...row, state: 'failed' }).catch(() => undefined);
-            if (currentLoadSessionRef.current === session) markLocalMessageFailed(row.id);
+            if (stillQueued && currentLoadSessionRef.current === session) {
+              const next=isBuklodConnectStandalone?connectOutboxFailure(stillQueued,error):{...row,state: 'failed' as const};
+              await storeConnectTextOutbox(context,next).catch(()=>undefined);
+              if(next.state==='queued')scheduleRetry(connectOutboxRetryDelay(next));
+              else if(currentLoadSessionRef.current===session)markLocalMessageFailed(row.id);
+            }
           }
         } finally { outboxActiveRef.current.delete(activeKey); }
       }
@@ -3406,7 +3453,7 @@ const [
     });
   };
   outboxDrainRef.current = drainTextOutbox;
-  useFocusEffect(useCallback(() => { outboxDrainRef.current(); }, [threadSessionKeyValue]));
+  useFocusEffect(useCallback(() => { outboxDrainRef.current(); return ()=>{if(outboxRetryTimerRef.current)clearTimeout(outboxRetryTimerRef.current.timer);outboxRetryTimerRef.current=null;}; }, [threadSessionKeyValue]));
   useEffect(() => { if (offlineHydrated) outboxDrainRef.current(); }, [online, offlineHydrated, threadSessionKeyValue]);
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => { if (state === 'active') outboxDrainRef.current(); });
@@ -3850,7 +3897,7 @@ const [
         if(currentLoadSessionRef.current!==session || localAuthIdRef.current!==context.userId)return;
         const row=await getConnectTextOutboxRow(context,item.id);
         if(!row || row.state!=='failed')return;
-        await storeConnectTextOutbox(context,{...row,state:'queued'});
+        await storeConnectTextOutbox(context,{...row,state:'queued',attempts:0,retry_at:0});
         if(currentLoadSessionRef.current===session)setMessages(current=>current.map(m=>m.id===item.id?{...m,delivery_state:'pending'}:m));
       }).catch(()=>{if(currentLoadSessionRef.current===session)Alert.alert('Retry unavailable','Saved message could not be updated.');}).finally(()=>{
         outboxActiveRef.current.delete(key);
@@ -4127,6 +4174,7 @@ const [
         key={threadSessionKeyValue}
         visible={libraryOpen}
         messages={visibleMessages}
+        offline={isBuklodConnectStandalone && !online}
         hasOlder={hasOlder}
         loadingOlder={loadingOlder}
         onLoadOlder={() => void loadOlder()}
@@ -4722,7 +4770,7 @@ const [
                   paths: getConnectMessageImagePaths(item),
                   urls: attachmentUrls,
                   failed: failedAttachmentPaths,
-                });
+                }).map(slot=>({...slot,cacheKey:isBuklodConnectStandalone && Platform.OS!=='web'?connectCachedPhotoKey(profileId,mode,effectiveContainerId,slot.key)??undefined:undefined}));
           const photoUrls = photoSlots
             .map(slot => slot.uri)
             .filter((uri): uri is string => !!uri);
@@ -4860,6 +4908,7 @@ const [
                 !messageDeleted && isPhoto ? photoSlots : undefined
               }
               onRetryPhoto={slotIndex => {
+                if(isBuklodConnectStandalone&&!online){Alert.alert('Offline','This photo is not available in the device cache.');return;}
                 const path = getConnectMessageImagePaths(item)[slotIndex];
                 if (!path || !isConnectStoragePath(path)) {
                   return;

@@ -3,9 +3,9 @@ import {Modal, View, Text, TextInput, FlatList, Pressable, SafeAreaView} from 'r
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {useConnectTheme} from '@/providers/ConnectThemeProvider';
 import {connectLibraryRows, type ConnectLibraryMessage, type ConnectLibraryMode} from '@/lib/connectThreadLibrary';
-type Props = { visible: boolean; messages: ConnectLibraryMessage[]; hasOlder: boolean; loadingOlder: boolean; onLoadOlder: () => void; onClose: () => void; onSelect: (id: string) => void };
+type Props = { visible: boolean; messages: ConnectLibraryMessage[]; hasOlder: boolean; loadingOlder: boolean; offline?: boolean; onLoadOlder: () => void; onClose: () => void; onSelect: (id: string) => void };
 const TABS: {key:ConnectLibraryMode; label:string}[] = [{key:'search',label:'Search'},{key:'media',label:'Media'},{key:'files',label:'Files'},{key:'links',label:'Links'}];
-export function ConnectThreadLibrary({visible,messages,hasOlder,loadingOlder,onLoadOlder,onClose,onSelect}:Props) {
+export function ConnectThreadLibrary({visible,messages,hasOlder,loadingOlder,offline=false,onLoadOlder,onClose,onSelect}:Props) {
   const {theme}=useConnectTheme();
   const [mode,setMode]=useState<ConnectLibraryMode>('search');
   const [query,setQuery]=useState('');
@@ -22,7 +22,7 @@ export function ConnectThreadLibrary({visible,messages,hasOlder,loadingOlder,onL
       <View style={{flexDirection:'row',padding:12,gap:6}}>
         {TABS.map(tab=><Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{selected:mode===tab.key}} onPress={()=>setMode(tab.key)} style={{flex:1,alignItems:'center',paddingVertical:12,borderBottomWidth:2,borderColor:mode===tab.key?theme.accent:theme.border}}><Text style={{color:mode===tab.key?theme.accent:theme.textPrimary,fontWeight:'600'}}>{tab.label}</Text></Pressable>)}
       </View>
-      <Text style={{paddingHorizontal:14,paddingBottom:8,color:theme.textMuted}}>Loaded messages only. Load earlier messages to expand results.</Text>
+      <Text style={{paddingHorizontal:14,paddingBottom:8,color:theme.textMuted}}>{offline?'Offline: search saved messages on this device. Reconnect to load older history.':'Loaded messages only. Load earlier messages to expand results.'}</Text>
       <FlatList data={rows} keyExtractor={item=>item.row.id} keyboardShouldPersistTaps="handled"
         renderItem={({item})=><Pressable accessibilityRole="button" accessibilityLabel="Jump to message" onPress={()=>onSelect(item.row.id)} style={{padding:14,borderBottomWidth:1,borderColor:theme.border}}>
           <Text numberOfLines={3} style={{color:theme.textPrimary,fontWeight:'600'}}>{item.row.attachment_name || item.plain || (item.media?'Media':'Attachment')}</Text>
@@ -30,7 +30,7 @@ export function ConnectThreadLibrary({visible,messages,hasOlder,loadingOlder,onL
           <Text style={{color:theme.textMuted,fontSize:12,marginTop:4}}>{new Date(item.row.created_at).toLocaleString()}</Text>
         </Pressable>}
         ListEmptyComponent={<Text style={{padding:20,color:theme.textMuted}}>{mode==='search'&&!query.trim()?'Enter a word or phrase.':'No matching loaded messages.'}</Text>}
-        ListFooterComponent={hasOlder?<Pressable accessibilityRole="button" disabled={loadingOlder} onPress={onLoadOlder} style={{padding:16,alignItems:'center'}}><Text style={{color:theme.accent,fontWeight:'700'}}>{loadingOlder?'Loading…':'Load earlier messages'}</Text></Pressable>:null}/>
+        ListFooterComponent={hasOlder&&!offline?<Pressable accessibilityRole="button" disabled={loadingOlder} onPress={onLoadOlder} style={{padding:16,alignItems:'center'}}><Text style={{color:theme.accent,fontWeight:'700'}}>{loadingOlder?'Loading…':'Load earlier messages'}</Text></Pressable>:null}/>
     </SafeAreaView>
   </Modal>;
 }
