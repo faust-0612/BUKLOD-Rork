@@ -23,7 +23,8 @@
   ],
   "acceptanceChecks": [
     "Focused tests including existing offline R2 and standalone unread regression",
-    "TypeScript and exact native export, backend review and activation, and independent RC before production"
+    "TypeScript and exact native export, backend review and activation, and independent RC before production",
+    "Legacy IGPAT production-marker assertions require explicit independent Connect runtimes and Genesis exclusion; no app config or publisher changes."
   ],
   "allowedPaths": [
     "src/providers/NotificationProvider.tsx",
@@ -31,10 +32,12 @@
     "src/app/notifications/index.tsx",
     "tests/connect-notification-alert-sync-20261206.test.mjs",
     ".github/workflows/connect-standalone-alert-sync-qa.yml",
-    ".buklod/scopes/connect-standalone-alert-cursor-20261206.json"
+    ".buklod/scopes/connect-standalone-alert-cursor-20261206.json",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
   ],
   "regressionTests": [
-    "tests/connect-notification-alert-sync-20261206.test.mjs"
+    "tests/connect-notification-alert-sync-20261206.test.mjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
