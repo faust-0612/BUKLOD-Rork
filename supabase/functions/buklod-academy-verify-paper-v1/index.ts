@@ -1,4 +1,5 @@
-// Public status-only endpoint; activate only after reviewed request limits and web QA.
+// Public status-only endpoint. This database budget applies only after proof authentication;
+// the deployment still needs provider ingress limits for raw public requests.
 import { createClient } from 'npm:@supabase/supabase-js@2.112.2';
 import { academyPaperPublicStatus } from '../_shared/academy-paper-verification.mjs';
 
@@ -51,16 +52,18 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL') || '';
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   if (!key || !url || !serviceKey) return json(503, 'unavailable');
+  const budgetExceeded = new Error('lookup budget exceeded');
   try {
     const outcome = await academyPaperPublicStatus(body?.proof, key, async (awardId: string) => {
       const service = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data, error } = await service.from('buklod_university_awards')
-        .select('status,paper_status').eq('id', awardId).maybeSingle();
+      const { data, error } = await service.rpc('buklod_academy_qr_status_lookup_v1', { p_award_id: awardId });
       if (error) throw error;
+      if (data?.limited === true) throw budgetExceeded;
       return data;
     });
     return json(200, outcome.status);
-  } catch {
+  } catch (error) {
+    if (error === budgetExceeded) return json(429, 'unavailable');
     return json(503, 'unavailable');
   }
 });
