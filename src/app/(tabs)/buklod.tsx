@@ -3135,6 +3135,8 @@ const load=useCallback(async(options?:{
  const publishSavedWallDraft=async(recoveryId?:string)=>{
   if(!user || postingSubmissionRef.current)return;
   const recovering=typeof recoveryId==='string'&&!!recoveryId;
+  if(photoBusy||videoBusy186O)return;
+  const submittedDraftRevision=wallDraftRevisionRef.current;
 
   if(communityGif){
    return Alert.alert(
@@ -3276,6 +3278,7 @@ const load=useCallback(async(options?:{
     snapshot.photos=snapshot.photos.map((photo,index)=>({...photo,uri:saved.assets[index].uri,sizeBytes:saved.assets[index].sizeBytes}));
    }
    if(commentAccountIdRef.current!==submitOwner)throw Error('Account changed.');
+   if(wallDraftRevisionRef.current!==submittedDraftRevision)throw Error('Your draft changed during preparation. Your current draft was kept.');
   }catch(error){
    if(stagedActive&&stagedOperationId)getNativeWallOutbox().release(submitOwner,stagedOperationId);
    postingSubmissionRef.current=false;
@@ -3286,6 +3289,12 @@ const load=useCallback(async(options?:{
    }
    return;
   }
+ }
+ if(commentAccountIdRef.current!==submitOwner||wallDraftRevisionRef.current!==submittedDraftRevision){
+  if(stagedActive&&stagedOperationId)getNativeWallOutbox().release(submitOwner,stagedOperationId);
+  postingSubmissionRef.current=false;
+  if(commentAccountIdRef.current===submitOwner){setBusy(false);setPublishNotice(null);void refreshSavedWallUpload(submitOwner);}
+  return;
  }
 
  setBody('');
@@ -3578,6 +3587,9 @@ const load=useCallback(async(options?:{
    if(checkedAuth.session?.user.id!==snapshot.userId)throw new Error('Sign in again before posting.');
    if(stagedOperationId)await getNativeWallOutbox().markUncertain(snapshot.userId,stagedOperationId);
    assertPublishOwner();
+   const {data:finalPublishAuth}=await supabase.auth.getSession();
+   assertPublishOwner();
+   if(finalPublishAuth.session?.user.id!==snapshot.userId)throw Error('Account changed before posting.');
    publishStage = 'create_post';
    await createPost(uploaded[0]??null);
    assertPublishOwner();
@@ -5652,6 +5664,11 @@ const communityFeedRows =
  const [communityComposerOpen, setCommunityComposerOpen] = useState(false);
  const [draftWallStyle,setDraftWallStyle]=useState<WallPostStyle>(DEFAULT_WALL_POST_STYLE);
  const wallStyles=useWallPostStyles(user?.id,posts,communityComposerOpen);
+ // Track edits by value/reference, not by ordinary unrelated renders. Never
+ // clear a draft newer than the asynchronous staging operation.
+ const wallDraftRevision=useMemo(()=>({}),[user?.id,body,photos,wallVideo186O,communityGif,mentions,category,collageLayout,composerMusicTrack,composerClipStartSeconds,composerClipDurationSeconds,composerMusicVolume,composerVideoVolume,composerMotionPreset,draftWallStyle]);
+ const wallDraftRevisionRef=useRef(wallDraftRevision);
+ wallDraftRevisionRef.current=wallDraftRevision;
  useEffect(()=>{setDraftWallStyle(DEFAULT_WALL_POST_STYLE);},[user?.id]);
  // Re-arm autoplay after a previously played card leaves the viewport,
  // without retrying failures continually while the same card stays visible.
@@ -6205,7 +6222,7 @@ const communityFeedRows =
      {savedWallUpload.phase==='ready'&&<Button title="RETRY SAVED PUBLIC POST" onPress={()=>{
       const job=savedWallUpload;
       Alert.alert('Retry saved public post','This will upload and publish the saved text/photos publicly. It will not publish any current composer draft.',[
-       {text:'Cancel',style:'cancel'},{text:'Retry',onPress:()=>void publishSavedWallDraft(job.operationId)},
+       {text:'Cancel',style:'cancel'},{text:'Retry',onPress:()=>{if(commentAccountIdRef.current===job.owner)void publishSavedWallDraft(job.operationId);}},
       ]);
      }}/>}
      <Button title={savedWallUpload.phase==='uncertain'?'CHECK FEED AND CLEAR WARNING':'DISCARD SAVED UPLOAD'} onPress={()=>{

@@ -34,3 +34,12 @@ test('explicit retry never assumes a prior non-overwriting storage object is com
  assert.match(wall,/const uploadAttemptId=stagedOperationId\?WallOutboxCrypto.randomUUID\(\):null/);
  assert.match(wall,/createdPostId&&checkpointId&&!checkpointClearFailed/);
 });
+
+test('staging cannot clear a newer draft or retry a saved job after account switch',()=>{
+ const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
+ const p=wall.slice(wall.indexOf('const publish=async()=>'),wall.indexOf('/* BUKLOD_COMMUNITY_AUTHOR_FOLLOW_ALL_R2 */'));
+ assert.match(p,/const submittedDraftRevision=wallDraftRevisionRef.current/);
+ assert.ok(p.indexOf('wallDraftRevisionRef.current!==submittedDraftRevision')<p.indexOf("setBody('')"));
+ assert.match(wall,/if\(commentAccountIdRef.current===job.owner\)void publishSavedWallDraft\(job.operationId\)/);
+ assert.ok(p.indexOf('finalPublishAuth.session?.user.id!==snapshot.userId')<p.indexOf('await createPost(uploaded[0]??null)'));
+});
