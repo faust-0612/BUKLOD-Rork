@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
-import { shared } from '@/components/UI';
-import { colors } from '@/lib/theme';
+import { useThemedShared } from '@/components/UI';
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 
 export default function ScopeFormationApprovalsCompatibilityScreen() {
+  const shared=useThemedShared();const {theme}=useBuklodTheme();
   useEffect(() => {
     const handle = setTimeout(() => {
       router.replace('/scope/faith-monitoring/report' as any);
@@ -16,7 +17,7 @@ export default function ScopeFormationApprovalsCompatibilityScreen() {
 
   return (
     <View style={[shared.screen, styles.center]}>
-      <ActivityIndicator color={colors.green} />
+      <ActivityIndicator color={theme.accent} />
       <Text style={shared.h2}>Opening Formation Submission Report…</Text>
       <Text style={[shared.muted, styles.message]}>
         Formation submissions are now created and checked automatically. Manual approval is no longer required.

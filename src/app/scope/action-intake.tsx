@@ -1,10 +1,12 @@
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
+import {useBuklodScopedWorkspaceContentInsets} from '@/lib/buklodSafeArea';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import {encode} from 'base64-arraybuffer';
 import {supabase} from '@/lib/supabase';
-import {Card,SectionTitle,shared} from '@/components/UI';
+import {Card,SectionTitle,useThemedShared} from '@/components/UI';
 import {useAuth} from '@/providers/AuthProvider';
 import {isSameSignedInAccount} from '@/lib/buklodFaithOfflineWarmup';
 type Existing={id:string;version:number;due_date:string;deliverable:string;source_ref:string};
@@ -12,17 +14,19 @@ type Match={user_id:string;scope_id:string;scope_name:string;full_name:string;ex
 type Item={title:string;deliverable:string;assignee:string;due_date:string;locator:string;quote:string;action_type:string;needs_review:boolean};
 type Draft={id:string;filename:string;source_text:string;proposals:Item[];resolved_keys:number[];approved_at:string|null};
 type Row=Item&{index:number;matches:Match[];chosen:Match|null;selected:boolean;useExisting:boolean};
-const field={borderColor:'#64748b',borderWidth:1,borderRadius:8,padding:10,marginVertical:4} as const;
+const field={borderWidth:1,borderRadius:8,padding:10,marginVertical:4} as const;
 const msg=(e:unknown)=>typeof e==='object'&&e!==null&&'message' in e?String(e.message):String(e);
 const valid=(r:Row)=>!!(r.chosen&&r.title.trim()&&r.deliverable.trim()&&r.locator.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(r.due_date)&&(!r.chosen.existing||r.useExisting));
 async function rpc<T>(name:string,args:Record<string,unknown>){const {data,error}=await (supabase as any).rpc(name,args);if(error)throw error;return data as T;}
-function Button({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:10,borderColor:'#64748b',borderWidth:1,borderRadius:10,marginVertical:4,opacity:disabled?0.4:1}}><Text style={shared.body}>{label}</Text></Pressable>}
+function Button({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){const shared=useThemedShared();const {theme}=useBuklodTheme();
+ return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:10,borderColor:theme.border,backgroundColor:theme.surface,borderWidth:1,borderRadius:10,marginVertical:4,opacity:disabled?0.72:1}}><Text style={shared.body}>{label}</Text></Pressable>}
 export default function ActionIntake(){
  const p=useLocalSearchParams<{scopeId?:string}>();const scopeId=typeof p.scopeId==='string'?p.scopeId:'';
  const {user}=useAuth();
  return <ActionIntakeSession key={(user?.id||'')+':'+scopeId} scopeId={scopeId} accountId={user?.id||''}/>;
 }
 function ActionIntakeSession({scopeId,accountId}:{scopeId:string;accountId:string}){
+ const shared=useThemedShared();const {theme}=useBuklodTheme();const safeInsets=useBuklodScopedWorkspaceContentInsets();
  const key=accountId+':'+scopeId;const keyRef=useRef(key);
  useLayoutEffect(()=>{keyRef.current=key;return()=>{keyRef.current='';};},[key]);
  const requireCurrent=async()=>{if(keyRef.current!==key||!await isSameSignedInAccount(accountId)||keyRef.current!==key)throw new Error('Account or workspace changed. Reopen this screen.');};
@@ -77,27 +81,27 @@ function ActionIntakeSession({scopeId,accountId}:{scopeId:string;accountId:strin
   const result=await rpc<{approved:number;resolved_keys:number[];remaining:number}>('buklod_action_approve_source_v1',{p_source:draft.id,p_reviewed_text:reviewed,p_items:selected.map(r=>({index:r.index,scope_id:r.chosen!.scope_id,assignee_id:r.chosen!.user_id,title:r.title,deliverable:r.deliverable,due_date:r.due_date,locator:r.locator,existing_id:r.useExisting?r.chosen!.existing?.id:null,existing_version:r.useExisting?r.chosen!.existing?.version:null}))});
   if(keyRef.current===key){setDraft({...draft,resolved_keys:result.resolved_keys,approved_at:draft.approved_at||new Date().toISOString()});setFeedback({key,text:result.approved+' actions saved; '+result.remaining+' still need review.'});}
  });
- return <ScrollView style={shared.screen} contentContainerStyle={shared.content} keyboardShouldPersistTaps="handled">
+ return <ScrollView style={shared.screen} contentContainerStyle={[shared.content,safeInsets]} keyboardShouldPersistTaps="handled">
  <Button label="Back" onPress={()=>router.back()}/><Text style={shared.h1}>Document / instruction intake</Text>
  {feedback?.key===key?<Text accessibilityLiveRegion="polite" style={shared.body}>{feedback.text}</Text>:null}
  <Card><Text style={shared.body}>AI proposes only. Names, dates and evidence must be reviewed before assignment. Upload only records you are authorized to process with the configured AI provider. Original binary is not retained by this intake; the approved transcription is saved.</Text>
  <Button label={consent?'✓ Authorized AI processing':'Confirm authorized AI processing'} disabled={busy} onPress={()=>setConsent(!consent)}/>
  <View style={{flexDirection:'row',gap:8}}><Button label={(kind==='meeting'?'✓ ':'')+'MOM'} disabled={busy} onPress={()=>setKind('meeting')}/><Button label={(kind==='instruction'?'✓ ':'')+'Direct instruction'} disabled={busy} onPress={()=>setKind('instruction')}/></View>
- <TextInput style={field} multiline editable={!busy} value={text} onChangeText={setText} maxLength={30000} placeholder="Paste minutes or type an instruction"/>
+ <TextInput placeholderTextColor={theme.textMuted} style={[field,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} multiline editable={!busy} value={text} onChangeText={setText} maxLength={30000} placeholder="Paste minutes or type an instruction"/>
  <Button label={busy?'Processing…':'Analyze text'} disabled={busy||!consent||!text.trim()} onPress={()=>void run(()=>extract({filename:kind==='meeting'?'Pasted minutes':'Direct instruction',text}))}/>
  <Button label="Choose PDF, DOCX, spreadsheet, CSV or screenshot" disabled={busy||!consent} onPress={chooseFile}/>
  </Card>
- {draft?<><SectionTitle>REVIEW SOURCE · {draft.filename}</SectionTitle><TextInput style={field} multiline editable={!busy&&!draft.approved_at} value={reviewed} maxLength={30000} onChangeText={setReviewed}/><Button label="Match all exact member names" disabled={busy} onPress={resolveAll}/>
+ {draft?<><SectionTitle>REVIEW SOURCE · {draft.filename}</SectionTitle><TextInput placeholderTextColor={theme.textMuted} style={[field,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} multiline editable={!busy&&!draft.approved_at} value={reviewed} maxLength={30000} onChangeText={setReviewed}/><Button label="Match all exact member names" disabled={busy} onPress={resolveAll}/>
  <Text style={shared.muted}>Unclear assignments stay unselected. A person appearing in several workspaces must be explicitly matched to the right workspace.</Text>
  {unresolved.map(r=><Card key={r.index}><Text style={shared.h2}>{r.action_type} · {r.needs_review?'Review needed':'Proposal'}</Text><Text style={shared.muted}>Source quote: {r.quote||'Missing; verify against document'}</Text>
- <TextInput style={field} editable={!busy} value={r.title} maxLength={160} onChangeText={title=>update(r.index,{title,matches:[],chosen:null,selected:false,useExisting:false})} placeholder="Title"/>
- <TextInput style={field} editable={!busy} value={r.deliverable} maxLength={4000} multiline onChangeText={deliverable=>update(r.index,{deliverable,selected:false})} placeholder="Deliverable"/>
- <TextInput style={field} editable={!busy} value={r.assignee} maxLength={160} onChangeText={assignee=>update(r.index,{assignee,matches:[],chosen:null,selected:false,useExisting:false})} placeholder="Exact full member name"/>
+ <TextInput placeholderTextColor={theme.textMuted} style={[field,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} editable={!busy} value={r.title} maxLength={160} onChangeText={title=>update(r.index,{title,matches:[],chosen:null,selected:false,useExisting:false})} placeholder="Title"/>
+ <TextInput placeholderTextColor={theme.textMuted} style={[field,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} editable={!busy} value={r.deliverable} maxLength={4000} multiline onChangeText={deliverable=>update(r.index,{deliverable,selected:false})} placeholder="Deliverable"/>
+ <TextInput placeholderTextColor={theme.textMuted} style={[field,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} editable={!busy} value={r.assignee} maxLength={160} onChangeText={assignee=>update(r.index,{assignee,matches:[],chosen:null,selected:false,useExisting:false})} placeholder="Exact full member name"/>
  <Button label="Find member / existing task" disabled={busy||!r.assignee.trim()} onPress={()=>void run(()=>find(r))}/>
  {r.matches.map(m=><Button key={m.scope_id+':'+m.user_id} label={(r.chosen?.scope_id===m.scope_id&&r.chosen?.user_id===m.user_id?'✓ ':'')+m.full_name+' · '+m.scope_name} disabled={busy} onPress={()=>update(r.index,{chosen:m,selected:false,useExisting:false})}/>)}
  {r.chosen?.existing?<><Text style={shared.muted}>Existing task: {r.chosen.existing.deliverable} · due {r.chosen.existing.due_date}</Text><Button label={r.useExisting?'✓ Update existing assignment':'Approve proposed update instead of duplicate'} disabled={busy} onPress={()=>update(r.index,{useExisting:!r.useExisting,selected:false})}/></>:null}
- <TextInput style={field} editable={!busy} value={r.due_date} onChangeText={due_date=>update(r.index,{due_date,selected:false})} placeholder="YYYY-MM-DD deadline"/>
- <TextInput style={field} editable={!busy} value={r.locator} maxLength={160} onChangeText={locator=>update(r.index,{locator,selected:false})} placeholder="Page / section / cell"/>
+ <TextInput placeholderTextColor={theme.textMuted} style={[field,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} editable={!busy} value={r.due_date} onChangeText={due_date=>update(r.index,{due_date,selected:false})} placeholder="YYYY-MM-DD deadline"/>
+ <TextInput placeholderTextColor={theme.textMuted} style={[field,{borderColor:theme.border,backgroundColor:theme.inputSurface,color:theme.textPrimary}]} editable={!busy} value={r.locator} maxLength={160} onChangeText={locator=>update(r.index,{locator,selected:false})} placeholder="Page / section / cell"/>
  <Button label={r.selected?'✓ Selected for approval':'Select reviewed item'} disabled={busy||!valid(r)} onPress={()=>update(r.index,{selected:!r.selected})}/>
  </Card>)}
  <Button label="Approve selected actions together" disabled={busy||!unresolved.some(r=>r.selected&&valid(r))} onPress={approve}/>
