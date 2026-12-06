@@ -8,11 +8,11 @@ const rows=(q,p)=>db.query(q,p).then(x=>x.rows);
 const receipt={
  releaseSha:'a'.repeat(40),artifactSourceSha:'b'.repeat(40),bundleSha256:'c'.repeat(64),
  runtime:'2.0.6-genesis-production-rc',legacyManifestId:'11111111-1111-1111-1111-111111111111',
- legacyCutoffDisabled:true,proofs:Object.fromEntries(['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','GovernmentUpdates','Notifications','Rollback'].map(n=>[n,'fixture-only:'+n]))
+ legacyCutoffDisabled:true,proofs:Object.fromEntries(['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','GovernmentUpdates','Notifications','MentoringFinance','MentoringExtendedReversal','Rollback'].map(n=>[n,'fixture-only:'+n]))
 };
 const live={runtime:receipt.runtime,bundleSha256:receipt.bundleSha256,legacyManifestId:receipt.legacyManifestId,genesisManifestId:'22222222-2222-2222-2222-222222222222'};
 const call=(phase,manifest=receipt,observed=null)=>rows('select private.buklod_genesis_switchboard_v1($1,$2,$3) result',[phase,manifest,observed]).then(x=>x[0].result);
-const flagNames=['mentoring_entry','mentoring_assessment','mentoring_session_notice','mentoring_photo','mentoring_worker','mentee_reminder','timed_reward','mentoring_dispatch','mentor_accountability','abaka_auto'];
+const flagNames=['mentoring_entry','mentoring_assessment','mentoring_session_notice','mentoring_photo','mentoring_worker','mentee_reminder','timed_reward','mentoring_dispatch','mentor_accountability','abaka_auto','mentoring_share','mentoring_extended_reward','mentoring_finance_operator'];
 const wall1='public.get_buklod_public_community_feed_v8_page(uuid,text,integer,integer,timestamptz,uuid)';
 const wall2='public.get_buklod_public_community_feed_v8_session(uuid,uuid,boolean,integer,integer)';
 const acl=(role,fn)=>rows('select has_function_privilege($1,$2,$3) ok',[role,fn,'execute']).then(x=>x[0].ok);
@@ -54,6 +54,8 @@ try {
  assert.deepEqual(await rows("select public.submit_formation_mission_journal_v1('{}') as member"),[{member:fixtureMember}]);
  await db.exec('reset role');
  await assert.rejects(call('prepare', {...receipt,proofs:{Wall:'fixture-only:Wall'}}),/Missing authenticated cutover evidence/);
+ const missingFinance={...receipt,proofs:{...receipt.proofs}};delete missingFinance.proofs.MentoringExtendedReversal;
+ await assert.rejects(call('prepare',missingFinance),/Missing authenticated cutover evidence for MentoringExtendedReversal/);
  await assert.rejects(call('prepare'),/Canonical SALIKSIK/);
  await db.exec('update public.saliksik_rollout set member_enabled=true; update public.buklod_point_rules set is_active=true;');
  assert.equal(await call('prepare'),'prepared');
@@ -67,6 +69,7 @@ try {
  assert.deepEqual(await rows('select array_agg(jobid order by jobid) as active from cron.job where active'),[{active:[7]}]);
  await db.exec('update private.buklod_abaka_auto_cutover_v1 set enabled=false');
  assert.equal(await call('enable',receipt,live),'enabled');
+ for(const n of ['timed_reward','mentoring_dispatch','mentoring_share','mentoring_extended_reward','mentoring_finance_operator'])assert.equal((await rows('select enabled from private.buklod_'+n+'_cutover_v1'))[0].enabled,true);
  assert.deepEqual(await rows('select array_agg(jobid order by jobid) as active from cron.job where active'),[{active:[2,3,4,5,6,7]}]);
  await assert.rejects(call('rollback',receipt,{clientBaselineRestored:true}),/Canonical SALIKSIK/);
  await db.exec('update public.saliksik_rollout set member_enabled=false; update public.buklod_point_rules set is_active=false;');
@@ -75,6 +78,7 @@ try {
  assert.equal(await acl('authenticated',wall2),false);
  assert.deepEqual(await rows('select array_agg(jobid order by jobid) as active from cron.job where active'),[{active:[7]}]);
  const old=await rows('select enabled,activated_at from private.buklod_mentoring_assessment_cutover_v1');
+ for(const n of ['timed_reward','mentoring_dispatch','mentoring_share','mentoring_extended_reward','mentoring_finance_operator'])assert.equal((await rows('select enabled from private.buklod_'+n+'_cutover_v1'))[0].enabled,false);
  assert.equal(old[0].enabled,false);
  assert.equal(old[0].activated_at.toISOString(),'2026-11-20T00:00:00.000Z');
  console.log('GENESIS_SWITCHBOARD_PHASES_FIXTURE_PASS');

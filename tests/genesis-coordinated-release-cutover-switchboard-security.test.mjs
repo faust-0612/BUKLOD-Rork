@@ -31,3 +31,13 @@ test('private switchboard keeps ABAKA pg_net off, requires actual evidence and d
  assert.match(s,/revoke all on function private\.buklod_genesis_switchboard_v1\(text,jsonb,jsonb\) from public, anon, authenticated, service_role/);
  assert.doesNotMatch(s,/\bnet\.http_post\(|\b(?:update|insert into|delete from)\s+public\.[a-z_]*(?:ledger|balance|payout)/i);
 });
+
+test('actual dispatcher prerequisites and operator flag are included in exact receipt, not silently skipped',async()=>{
+ const s=await read('genesis_coordinated_cutover_switchboard_candidate.sql');
+ const dispatch=await read('mentoring_reward_dispatch_candidate.sql');
+ const flags=[...dispatch.matchAll(/private\.(buklod_[a-z_]+_cutover_v1) where singleton and enabled/g)].map(m=>m[1]);
+ assert.ok(flags.includes('buklod_mentoring_share_cutover_v1'));assert.ok(flags.includes('buklod_mentoring_extended_reward_cutover_v1'));
+ for(const f of flags)assert.ok(s.includes("'"+f+"'"),f);
+ assert.match(s,/'buklod_mentoring_finance_operator_cutover_v1'/);
+ assert.match(s,/'MentoringFinance','MentoringExtendedReversal','Rollback'/);
+});
