@@ -43,7 +43,7 @@ export default function NotificationCenter(){
   if(!faithEnabled){for(const pattern of FAITH_NOTIFICATION_PATTERNS){query=query.not('kind','ilike',pattern)}}
   const {data,error}=await query.order('created_at',{ascending:false}).limit(150);
   if(error){setLoading(false);return Alert.alert('Notifications',error.message);}
-  let displayed=data??[];
+  let displayed=(data??[]).filter(n=>!(n.kind==='cluster_join_request' && n.data?.resolved==='DUPLICATE'));
 
   // Historical notification bodies say only "Daily Devotion needs improvement".
   // Resolve titles against the MEMBER'S OWN canonical submissions, so two
