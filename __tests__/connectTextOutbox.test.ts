@@ -34,3 +34,16 @@ test('drain tasks execute serially within one conversation', async () => {
  await Promise.all([runConnectTextOutboxDrain(context,async()=>{events.push('start1');await Promise.resolve();events.push('end1');}),runConnectTextOutboxDrain(context,async()=>{events.push('start2');events.push('end2');})]);
  expect(events).toEqual(['start1','end1','start2','end2']);
 });
+
+test('empty caption is accepted only for valid media, immutable across retries',async()=>{
+ const media=[{name:'photo.jpg',mimeType:'image/jpeg',size:123}];
+ const queued:ConnectTextOutboxRow={...row(0),body:'',media};
+ await storeConnectTextOutbox(context,queued);
+ expect(await getConnectTextOutboxRow(context,queued.id)).toEqual(queued);
+ const retry:ConnectTextOutboxRow={...queued,attempts:1,retry_at:Date.now()+5000};
+ await storeConnectTextOutbox(context,retry);
+ expect(await getConnectTextOutboxRow(context,queued.id)).toEqual(retry);
+ await expect(storeConnectTextOutbox(context,{...queued,media:[{...media[0],size:124}]})).rejects.toThrow('identity conflict');
+ await expect(storeConnectTextOutbox(context,{...row(1),body:''})).rejects.toThrow('invalid');
+ await expect(storeConnectTextOutbox(context,{...row(2),body:'',media:[{name:'../secret',mimeType:'image/jpeg',size:123}]})).rejects.toThrow('invalid');
+});

@@ -1,0 +1,73 @@
+name: Connect offline R2 compile and Android exports
+on:
+  push:
+    branches: ['dev/connect-offline-r2-20261206']
+    paths:
+      - '.github/workflows/connect-offline-r2-native-export-20261206.yml'
+      - 'src/**'
+      - '__tests__/connectTextOutbox.test.ts'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: connect-offline-r2-native-export
+  cancel-in-progress: true
+jobs:
+  compile-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUKLOD_APP_TARGET: connect
+      EXPO_PUBLIC_BUKLOD_APP_TARGET: connect
+      APP_VARIANT: staging
+      EXPO_PUBLIC_APP_ENV: staging
+      EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW: 'false'
+      EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED: 'false'
+      EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS: 'false'
+      EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206: 'false'
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      CONNECT_EAS_PROJECT_ID: fbc71093-6abb-43e6-9493-14b2c8117df8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Existing standalone contracts and offline tests
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash scripts/publish-connect-conso-qa-20261203.sh source
+          node --test tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-offline-retry-photo-20261206.test.mjs tests/connect-text-outbox-20261201.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-file-retry-navigation-20261130.test.mjs tests/connect-thread-library-20261201.test.mjs tests/connect-loading-recovery-20261203.test.mjs
+      - name: Install locked dependencies without EAS or native build scripts
+        run: npm ci --ignore-scripts
+      - name: Verify TypeScript and executable storage/send/history tests
+        run: |
+          npx tsc --noEmit
+          npx jest --runInBand --runTestsByPath __tests__/connectTextOutbox.test.ts __tests__/connectSendReceipt.test.ts __tests__/connectChatWindow.test.ts __tests__/connectThreadLibrary.test.ts __tests__/connectReadSync.test.ts
+      - name: Export exact standalone Android bundles, no publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EXPO_PUBLIC_SUPABASE_URL=$(node -p "require('./eas.json').build['connect-qa-apk'].env.EXPO_PUBLIC_SUPABASE_URL")
+          export EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(node -p "require('./eas.json').build['connect-qa-apk'].env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
+          for variant in original optimized; do
+            if [ "$variant" = original ]; then export BUKLOD_CONNECT_OPTIMIZED=0; runtime=connect-1.0.1; else export BUKLOD_CONNECT_OPTIMIZED=1; runtime=connect-1.0.2; fi
+            npx expo config --json > "/tmp/connect-$variant-config.json"
+            node - "$variant" "$runtime" <<'NODE'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const c=JSON.parse(fs.readFileSync('/tmp/connect-'+process.argv[2]+'-config.json','utf8'));
+          assert.equal(c.android.package,'org.mzbministry.buklod.connect');
+          assert.equal(c.extra.appTarget,'connect');
+          assert.equal(c.extra.eas.projectId,'fbc71093-6abb-43e6-9493-14b2c8117df8');
+          assert.equal(c.runtimeVersion,process.argv[3]);
+          NODE
+            npx expo export --platform android --output-dir "/tmp/connect-$variant-dist"
+            test -s "/tmp/connect-$variant-dist/metadata.json"
+            echo "CONNECT_OFFLINE_R2_EXPORT_PASS $runtime $GITHUB_SHA"
+          done
