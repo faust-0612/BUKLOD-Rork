@@ -1,0 +1,58 @@
+{
+  "contractVersion": 2,
+  "objective": "Preserve committed MAIN Community posts after ambiguous media acknowledgement; avoid misleading retry and cross-account draft restore.",
+  "baseRef": "34d0cb9e1226ab4511436adc22ece0cc10a1ce46",
+  "productionBaselineEvidence": "MAIN composer uses legacy canonical create and attach separately and called destructive rollback on any error; scoped composer already preserves confirmed posts. Atomic receipt remains ungranted.",
+  "chosenApproach": "Guard account at create boundary, distinguish confirmed post/uncertain create/pre-create failure, preserve server records and safe retry guidance.",
+  "selectionRationale": "No production schema/API changes or new native dependencies; avoids delete/recreate while durable receipt integration remains open.",
+  "preserveBehaviors": [
+    "Keep current background composer and media pipeline, existing legacy APIs and rewards.",
+    "Restore draft on pre-create failure or unknown create with explicit check-feed warning; do not restore confirmed posts."
+  ],
+  "alternativeApproaches": [
+    "Blind replay or delete/recreate can duplicate awards.",
+    "Immediate new RPC activation lacks real-schema verification."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "backend-security",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-ambiguous-publish-recovery.test.mjs",
+    "tests/genesis-wall-publish-account-navigation.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/buklod.tsx",
+    "tests/genesis-wall-ambiguous-publish-recovery.test.mjs",
+    ".buklod/scopes/genesis-wall-ambiguous-publish-recovery-20261206.json",
+    "tests/genesis-wall-publish-account-navigation.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Run changed account/navigation and ambiguous-publish regression suites plus exact Main CI. Historical music overlay assertion is unchanged; it already mismatches the baseline layout and requires independent reconciliation.",
+    "No production grant or OTA; durable outbox still outstanding."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Prevent destructive rollback when canonical post creation was confirmed, preserving background publish and media handling.",
+      "preservedBehaviors": [
+        "Existing composer fastpath, media upload and canonical RPC contracts remain in place."
+      ],
+      "tests": [
+        "tests/genesis-wall-ambiguous-publish-recovery.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Prevent restoration of a previous account's draft and check current session before publication.",
+      "preservedBehaviors": [
+        "Canonical Wall navigation and immediate composer dismissal remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-wall-publish-account-navigation.test.mjs",
+        "tests/genesis-wall-ambiguous-publish-recovery.test.mjs"
+      ]
+    }
+  ]
+}

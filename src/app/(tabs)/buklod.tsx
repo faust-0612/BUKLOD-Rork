@@ -46,7 +46,6 @@ import { COMMUNITY_MAX_PHOTOS } from '@/lib/buklodCommunityMediaLimits';
 import { pickCommunityPhotos, pickCommunityGallery } from '@/lib/buklodPickCommunityPhotos';
 import {
   attachCommunityPostMedia,
-  discardIncompleteCommunityPost,
   extractCreatedRecordId,
   loadCommunityPostMediaByPostIds,
 } from '@/lib/buklodCommunityPostMedia';
@@ -3254,6 +3253,9 @@ const load=useCallback(async(options?:{
    null;
   let optionalCreativeFailed = false;
   let publishStage = 'preparing';
+  const assertPublishOwner=()=>{
+   if(commentAccountIdRef.current!==snapshot.userId)throw new Error('Account changed during posting.');
+  };
 
   const createPost=async(
    first:{
@@ -3471,8 +3473,13 @@ const load=useCallback(async(options?:{
     }
    }
 
+   assertPublishOwner();
+   const {data:publishAuth}=await supabase.auth.getSession();
+   assertPublishOwner();
+   if(publishAuth.session?.user.id!==snapshot.userId)throw new Error('Sign in again before posting.');
    publishStage = 'create_post';
    await createPost(uploaded[0]??null);
+   assertPublishOwner();
 
    if(uploaded.length && createdPostId){
     publishStage = 'attach_media';
@@ -3482,6 +3489,7 @@ const load=useCallback(async(options?:{
      createdPostId,
      uploaded
     );
+    assertPublishOwner();
    }
 
    if(createdPostId && !isDefaultWallPostStyle(snapshot.wallStyle)){
@@ -3538,10 +3546,17 @@ const load=useCallback(async(options?:{
    setPostFeedback(optionalCreativeFailed ? 'Posted, but an optional design, music or motion was not saved.' : 'Posted to Community');
   }
   catch(e:any){
-   await discardIncompleteCommunityPost({
-    postId:createdPostId,
-    mediaPaths:uploaded.map(x=>x.media_path),
-   });
+   // A lost create/attach acknowledgment is not proof of rollback. Preserve
+   // committed posts and media; deleting and reposting can duplicate awards.
+   if(commentAccountIdRef.current!==snapshot.userId)throw new Error('Posting interrupted by account change.');
+   const uncertain=publishStage==='create_post'||publishStage==='attach_media';
+   if(createdPostId){
+    const notice='Post saved; a follow-up step needs attention. Refresh the feed before retrying.';
+    setPostFeedback(notice);
+    Alert.alert('Post saved',notice);
+    void load().catch(()=>undefined);
+    throw new Error(notice);
+   }
 
    // Never overwrite a new draft started after the background submission.
    setBody(current => current.trim() ? current : snapshot.body);
@@ -3558,16 +3573,23 @@ const load=useCallback(async(options?:{
    setComposerMotionPreset(snapshot.motionPreset);
    setDraftWallStyle(current=>isDefaultWallPostStyle(current)?snapshot.wallStyle:current);
    setCommunityComposerOpen(true);
-   setPostFeedback('Post failed — your draft was restored');
+   const failureNotice=uncertain
+    ? 'Posting could not be confirmed. Check your feed before trying again to avoid a duplicate.'
+    : 'Post failed — your draft was restored';
+   setPostFeedback(failureNotice);
 
-   reportCommunityFailure(
-    e,
-    'Post not published',
-    publishStage === 'upload_photo'
-     ? 'Photo upload failed. Your draft was restored. Retry here; if Messenger keeps failing, use Safari and reselect the photo.'
-     : "BUKLOD couldn't publish your post. Your composer content was restored.",
-    'post_publish_failed',
-   );
+   if(uncertain){
+    Alert.alert('Check posting status',failureNotice);
+   }else{
+    reportCommunityFailure(
+     e,
+     'Post not published',
+     publishStage === 'upload_photo'
+      ? 'Photo upload failed. Your draft was restored. Retry here; if Messenger keeps failing, use Safari and reselect the photo.'
+      : "BUKLOD couldn't publish your post. Your composer content was restored.",
+     'post_publish_failed',
+    );
+   }
    // Safe diagnostics: stage and counts only, never captions, file URLs, or names.
    void trackBuklodFeedbackEvent({
     event:'action_failed',
@@ -3578,13 +3600,15 @@ const load=useCallback(async(options?:{
    });
 
    void load().catch(()=>undefined);
-   throw e;
+   throw new Error(failureNotice);
   }
   finally{
    postingSubmissionRef.current=false;
-   setBusy(false);
-   setVideoUploadPercent186O(null);
-   setPublishNotice(null);
+   if(commentAccountIdRef.current===snapshot.userId){
+    setBusy(false);
+    setVideoUploadPercent186O(null);
+    setPublishNotice(null);
+   }
   }
  }
  );
