@@ -22,7 +22,9 @@ test('eligible native draft staged before composer clears and uncertain state be
  const p=wall.slice(wall.indexOf('const publish=async('),wall.indexOf('/* BUKLOD_COMMUNITY_AUTHOR_FOLLOW_ALL_R2 */'));
  assert.ok(p.indexOf('await outbox.stage(')<p.indexOf("setBody('')"));
  assert.ok(p.indexOf('await getNativeWallOutbox().markUncertain')<p.indexOf('await createPost(uploaded[0]??null)'));
- assert.match(p,/snapshot.audience==='public'&&!snapshot.wallVideo/);
+ assert.match(p,/snapshot.audience==='public'&&\(!snapshot.wallVideo\|\|/);
+ assert.match(p,/snapshot.wallVideo.durationSeconds<=BUKLOD_WALL_VIDEO_MAX_DURATION_SECONDS/);
+ assert.match(p,/await assertCommunityVideoQuotaAvailable\(snapshot.wallVideo.sizeBytes\)/);
  assert.match(p,/existing.phase!=='ready'/);
  assert.match(p,/post-\$\{stagedOperationId\}-\$\{uploadAttemptId\}-\$\{index\}/);
  assert.match(wall,/RETRY SAVED PUBLIC POST/);
@@ -42,4 +44,12 @@ test('staging cannot clear a newer draft or retry a saved job after account swit
  assert.ok(p.indexOf('wallDraftRevisionRef.current!==submittedDraftRevision')<p.indexOf("setBody('')"));
  assert.match(wall,/if\(commentAccountIdRef.current===job.owner\)void publishSavedWallDraft\(job.operationId\)/);
  assert.ok(p.indexOf('finalPublishAuth.session?.user.id!==snapshot.userId')<p.indexOf('await createPost(uploaded[0]??null)'));
+});
+
+test('saved video restoration preserves measured duration, size and non-overwriting upload attempt',()=>{
+ const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
+ assert.match(wall,/videoDurationSeconds:snapshot.wallVideo.durationSeconds/);
+ assert.match(wall,/durationSeconds=recovered.draft.videoDurationSeconds/);
+ assert.match(wall,/snapshot.wallVideo=\{uri:savedVideo.uri,mimeType:savedVideo.mimeType,sizeBytes:savedVideo.sizeBytes,durationSeconds\}/);
+ assert.match(wall,/post-video-\$\{stagedOperationId\}-\$\{uploadAttemptId\}/);
 });

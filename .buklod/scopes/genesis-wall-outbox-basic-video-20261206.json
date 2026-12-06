@@ -1,0 +1,59 @@
+{
+  "contractVersion": 2,
+  "objective": "Extend existing private basic public Wall outbox to one previously accepted video with exact duration and measured size, while rechecking canonical quota on retry.",
+  "baseRef": "5d746dbfb2c5a2bea7d51747791828bc852b2fca",
+  "productionBaselineEvidence": "Existing public Wall picker accepts one video up to canonical limits; scoped and retired GIF policies remain unchanged. Private staging supports video bytes but caller excluded video and journal lacked duration.",
+  "chosenApproach": "Persist bounded video duration alongside native staged media, restore exact descriptor, verify existing duration/size limits and current quota before staged video upload, use fresh non-overwriting retry paths.",
+  "selectionRationale": "Uses existing native packages and legacy upload/receipt boundaries; no compression or server API change.",
+  "preserveBehaviors": [
+    "Existing Web and complex music/motion/style/mention flows unchanged.",
+    "Existing private journal ownership, no blind legacy server replay, one-video and ten-photo limits, no GIF reactivation.",
+    "Canonical media quota and server authorization remain authoritative."
+  ],
+  "alternativeApproaches": [
+    "Replay an incomplete video descriptor would lose duration and quota validation.",
+    "New native video compression dependency cannot be introduced in the current OTA runtime."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs",
+    "tests/genesis-wall-outbox-media-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/buklod.tsx",
+    "src/lib/buklodWallOutboxStage.ts",
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs",
+    "tests/genesis-wall-outbox-media-security.test.mjs",
+    ".buklod/scopes/genesis-wall-outbox-basic-video-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Execute synthetic restart/mixed media/duration tests and source order checks.",
+    "Exact MAIN CI; remote offset resume, private multi-account global disk quota, creative metadata, Connect attachments and production activation remain open."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Preserve accepted basic public video bytes and duration through private native restart recovery.",
+      "preservedBehaviors": [
+        "Existing picker, canonical video limits and upload transport remain in place."
+      ],
+      "tests": [
+        "tests/genesis-wall-outbox-media-security.test.mjs",
+        "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Restore only the original owner's valid saved upload with explicit confirmation and live-session quota check.",
+      "preservedBehaviors": [
+        "Existing composer navigation, owner guard and no uncertain replay are retained."
+      ],
+      "tests": [
+        "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+      ]
+    }
+  ]
+}
