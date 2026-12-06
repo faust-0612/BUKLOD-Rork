@@ -50,8 +50,13 @@ export function discovery(xml,source) {
 }
 // Retain a bounded locality label rather than copying descriptions/articles into headlines.
 const PLACE = "[\\p{L}][\\p{L}\\p{M}.’'-]*(?:[ \t]+[\\p{L}][\\p{L}\\p{M}.’'-]*){0,5}?";
-function directLocalities(...fields) {
+function directLocalities(agencyId,...fields) {
  const localities=[];
+ const add=(municipality,province)=>{
+  const clean=s=>s.trim().replace(/[.’]+$/u,'').normalize('NFC');
+  const place={municipality:clean(municipality),province:clean(province)};
+  if(localities.length<5&&!localities.some(x=>x.municipality.toLowerCase()===place.municipality.toLowerCase()&&x.province.toLowerCase()===place.province.toLowerCase()))localities.push(place);
+ };
  const pair="("+PLACE+")\\s*,\\s*("+PLACE+")";
  const patterns=[
   new RegExp("\\b(?:held in|took place in|located in|ginanap sa|matatagpuan sa)\\s+"+pair+"(?=[.!?;,:–—(]|\\s+(?:with the theme|during the|on Monday|on Tuesday|on Wednesday|on Thursday|on Friday|on Saturday|on Sunday)\\b|$)", "gimu"),
@@ -59,11 +64,12 @@ function directLocalities(...fields) {
  ];
  for(const raw of fields){
   const value=textOnly(String(raw??'').slice(0,60000));
-  for(const pattern of patterns)for(const [,municipality,province] of value.matchAll(pattern)){
-   if(localities.length===5)break;
-   const clean=s=>s.trim().replace(/[.’]+$/u,'').normalize('NFC');
-   const place={municipality:clean(municipality),province:clean(province)};
-   if(!localities.some(x=>x.municipality.toLowerCase()===place.municipality.toLowerCase()&&x.province.toLowerCase()===place.province.toLowerCase()))localities.push(place);
+  for(const pattern of patterns)for(const [,municipality,province] of value.matchAll(pattern))add(municipality,province);
+  // PIA also publishes official city-only datelines. They are safe to match as
+  // city-only evidence, never evidence of an inferred province.
+  if(agencyId==='pia'){
+   const dateline=new RegExp("^("+PLACE+")\\s*\\(PIA\\)\\s*[–—]","gmu");
+   for(const [,municipality] of value.matchAll(dateline))if(!localities.some(x=>x.municipality.toLowerCase()===municipality.toLowerCase()))add(municipality,'');
   }
  }
  return localities.length?{localities}:{};
@@ -79,7 +85,7 @@ export function officialPosts(rows,source) {
  return rows.slice(0,5).flatMap(row=>{
  const url=ownedUrl(row?.link,source.host),title=textOnly(row?.title?.rendered),body=textOnly(row?.content?.rendered),publishedAt=dateIso(row?.date_gmt?row.date_gmt+'Z':null);
  if(!url||!title||!body||!publishedAt||row?.content?.protected||body.length>60000)return [];
- return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title,body,mode:'full',origin:'direct-wp',...directLocalities(row?.excerpt?.rendered,row?.content?.rendered),url,publishedAt}];
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title,body,mode:'full',origin:'direct-wp',...directLocalities(source.id,row?.excerpt?.rendered,row?.content?.rendered),url,publishedAt}];
  });
 }
 export function approvedFacebookPhoto(value) {
@@ -111,6 +117,7 @@ export const DIRECT_RSS = Object.freeze({
  pia:'https://pia.gov.ph/feed/',
 });
 export const OFFICIAL_PORTALS = Object.freeze([
+ {id:'pia-regional',source:'Philippine Information Agency',title:'Regional news across the Philippines',url:'https://pia.gov.ph/category/regions/'},
  {id:'pagasa-cyclone',source:'DOST-PAGASA',title:'Tropical cyclone bulletin',url:'https://www.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin'},
  {id:'pagasa-advisory',source:'DOST-PAGASA',title:'Tropical cyclone advisory',url:'https://www.pagasa.dost.gov.ph/tropical-cyclone-advisory-iframe'},
  {id:'phivolcs-earthquake',source:'DOST-PHIVOLCS',title:'Latest earthquake information',url:'https://earthquake.phivolcs.dost.gov.ph/'},
@@ -127,7 +134,7 @@ export function directRss(xml,source,allowFull=false,now=Date.now()){
  // Descriptions are frequently excerpts. Never call one a complete article.
  const content=allowFull?textOnly(tag(block,'content:encoded')):'';
  const full=content.length>0&&content.length<=60000;
- return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...directLocalities(tag(block,'description'),tag(block,'content:encoded')),url,publishedAt}];
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...directLocalities(source.id,tag(block,'description'),tag(block,'content:encoded')),url,publishedAt}];
  }).slice(0,8);
 }
 
@@ -135,6 +142,14 @@ export function sourceHealth(id,results) {
  const successful=results.filter(r=>r.status==='fulfilled');
  const count=successful.reduce((sum,r)=>sum+r.value.length,0);
  return {id,state:successful.length===0?'unavailable':successful.length<results.length?'partial':count?'available':'empty',count};
+}
+export function localSourceCoverage(checks) {
+ const direct=(Array.isArray(checks)?checks:[]).filter(x=>x&&['pia','tanay','rizal'].includes(x.id)&&Array.isArray(x.results)&&x.results.length);
+ const configured=direct.length;
+ const outcomes=direct.flatMap(x=>x.results);
+ const successful=outcomes.filter(x=>x?.status==='fulfilled').length;
+ const piaChecked=direct.some(x=>x.id==='pia'&&x.results.some(y=>y?.status==='fulfilled'));
+ return {state:!configured||!successful?'unavailable':!piaChecked||successful<outcomes.length?'partial':'checked'};
 }
 // Persist headline-only records by default. Full records require separate retention approval.
 export function durableSnapshot(feed,retainFull=new Set()) {
@@ -152,3 +167,4 @@ export function snapshotResponse(feed,now=Date.now()) {
  if(age<15*60_000)return feed;
  return {...feed,stale:true,partial:true,items:feed.items.filter(item=>item.mode==='headline')};
 }
+

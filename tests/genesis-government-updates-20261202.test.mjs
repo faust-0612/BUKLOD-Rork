@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SOURCES,ownedUrl,textOnly,discovery,officialPosts,facebookPosts,mergeItems,directRss,OFFICIAL_PORTALS,DIRECT_RSS,sourceHealth,durableSnapshot,snapshotResponse,matchesLocality} from '../supabase/functions/buklod-government-updates/core.mjs';
+import {SOURCES,ownedUrl,textOnly,discovery,officialPosts,facebookPosts,mergeItems,directRss,OFFICIAL_PORTALS,DIRECT_RSS,sourceHealth,durableSnapshot,snapshotResponse,matchesLocality,localSourceCoverage} from '../supabase/functions/buklod-government-updates/core.mjs';
 const source=SOURCES.find(x=>x.id==='pia');
 test('source boundaries reject impostor and unsafe URLs',()=>{assert.equal(ownedUrl('https://pia.gov.ph.evil.test/a','pia.gov.ph'),null);assert.equal(ownedUrl('javascript:alert(1)','pia.gov.ph'),null);assert.ok(ownedUrl('https://www.pia.gov.ph/a','pia.gov.ph'));});
 test('full content is plain text, no executable HTML',()=>{assert.equal(textOnly('<p>First &amp; second</p><script>bad()</script><p>Next</p>'),'First & second\nNext');});
@@ -52,4 +52,32 @@ test('the same classifier supports other municipalities and provinces without co
   assert.equal(matchesLocality(item,{province:province.toUpperCase()}),true);
   assert.equal(matchesLocality(item,{municipality,province:'Rizal'}),false);
  }
+});
+
+
+test('PIA city-only official dateline is usable without inventing province metadata',()=>{
+ const xml=directFixture.replace('www.deped.gov.ph','pia.gov.ph').replace('Complete body','BUTUAN CITY (PIA) — Synthetic briefing.');
+ const [item]=directRss(xml,source,false,now);
+ assert.deepEqual(item.localities,[{municipality:'BUTUAN CITY',province:''}]);
+ assert.equal(item.body,null);
+ assert.equal(matchesLocality(item,{municipality:'Butuan City'}),true);
+ assert.equal(matchesLocality(item,{municipality:'Butuan City',province:'Agusan del Norte'}),false);
+ assert.equal(matchesLocality(item,{province:'Agusan del Norte'}),false);
+ const noDateline=xml.replace('BUTUAN CITY (PIA) —','Somewhere near Butuan City.');
+ assert.equal(directRss(noDateline,source,false,now)[0].localities,undefined);
+ const equivalentAgency=xml.replace('pia.gov.ph','deped.gov.ph');
+ assert.equal(directRss(equivalentAgency,deped,false,now)[0].localities,undefined);
+});
+
+test('direct locality health counts a checked-empty feed but does not let indexed results stand in',()=>{
+ const good={status:'fulfilled',value:[]}, bad={status:'rejected',reason:'feed unavailable'};
+ assert.deepEqual(localSourceCoverage([]),{state:'unavailable'});
+ assert.deepEqual(localSourceCoverage([{id:'deped',results:[good]},{id:'pia',results:[bad]}]),{state:'unavailable'});
+ assert.deepEqual(localSourceCoverage([{id:'pia',results:[bad]},{id:'tanay',results:[good]}]),{state:'partial'});
+ assert.deepEqual(localSourceCoverage([{id:'pia',results:[good,bad]}]),{state:'partial'});
+ assert.deepEqual(localSourceCoverage([{id:'pia',results:[good]}]),{state:'checked'});
+ const portal=OFFICIAL_PORTALS.find(p=>p.id==='pia-regional');
+ assert.equal(portal.url,'https://pia.gov.ph/category/regions/');
+ const stored=durableSnapshot({items:[],localCoverage:localSourceCoverage([{id:'pia',results:[bad]}])});
+ assert.deepEqual(stored.localCoverage,{state:'unavailable'});
 });

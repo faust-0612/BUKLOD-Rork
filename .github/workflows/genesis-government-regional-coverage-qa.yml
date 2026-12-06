@@ -1,0 +1,34 @@
+name: Genesis Government Updates regional coverage QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'supabase/functions/buklod-government-updates/**'
+      - 'src/components/home/BuklodLocalUpdates.tsx'
+      - 'supabase/tests/genesis_government_locality_snapshot_security.sql'
+      - 'tests/genesis-government-updates-20261202.test.mjs'
+      - '.github/workflows/genesis-government-regional-coverage-qa.yml'
+permissions:
+  contents: read
+jobs:
+  locality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/genesis-government-updates-20261202.test.mjs tests/genesis-government-feed-security-release.test.mjs tests/genesis-government-snapshot-refresh-security.test.mjs
+      - run: node scripts/government-feed-release-gate.mjs --self-test
+      - name: Isolated Postgres snapshot, locality and privileges
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-client
+          pg_virtualenv bash -euo pipefail -c '
+            psql -X -v ON_ERROR_STOP=1 -c "create role anon nologin; create role authenticated nologin; create role service_role bypassrls nologin;"
+            psql -X -v ON_ERROR_STOP=1 -f scripts/sql/genesis-government-updates-snapshot-candidate.sql
+            psql -X -v ON_ERROR_STOP=1 -f supabase/tests/genesis_government_locality_snapshot_security.sql
+          '
