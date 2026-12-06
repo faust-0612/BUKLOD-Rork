@@ -45,6 +45,7 @@ begin
  if verdict<>'REVERSED' or public.buklod_admin_apply_mentoring_share_reversal_v1(e.bp_ledger_id,'Synthetic documented source review',true)<>'ALREADY_REVERSED' then raise exception 'DAILY_REVERSAL %',verdict;end if;
  if not exists(select 1 from public.buklod_points_ledger where id=e.bp_ledger_id and claim_state='voided')
  or not exists(select 1 from public.buklod_user_points_balances where user_id=e.mentor_id and available_points=100)
+ or not exists(select 1 from public.buklod_points_ledger l where l.id=learner.id and to_jsonb(l)=to_jsonb(learner))
  or not exists(select 1 from private.buklod_community_qmp_accounts where user_id=e.mentor_id and settlement_period_id=period and qualified_qmp=qb-e.qmp and reversed_qmp=rb+e.qmp)
  then raise exception 'PENDING_ACCOUNTING_MISMATCH';end if;
  for e in select * from private.buklod_mentoring_extended_receipts_v1 where source_kind in ('devotional','abc_growth_lesson') order by source_kind loop
@@ -59,7 +60,7 @@ begin
    if public.buklod_admin_apply_mentoring_share_reversal_v1(e.bp_ledger_id,'Synthetic documented source review',true)<>'SPENT_BP_REVIEW' then raise exception 'SPENT_BP_BYPASS';end if;
    raise exception 'fixture rollback' using errcode='P0102';
   exception when sqlstate 'P0102' then null;end;
-  alter table private.buklod_mentoring_share_reversal_receipts_v1 add constraint force_share_audit_failure check(disposition<>'CLAIMED_DEBIT');
+  alter table private.buklod_mentoring_share_reversal_receipts_v1 add constraint force_share_audit_failure check(disposition<>'CLAIMED_DEBIT') not valid;
   begin perform public.buklod_admin_apply_mentoring_share_reversal_v1(e.bp_ledger_id,'Synthetic documented source review',true);raise exception 'AUDIT_FAILURE_NOT_RAISED' using errcode='XX000';exception when check_violation then null;end;
   if exists(select 1 from public.buklod_points_ledger where source_key='mentor_reversal:'||e.bp_ledger_id::text) or not exists(select 1 from private.buklod_community_qmp_events where id=e.qmp_event_id and state='QUALIFIED') then raise exception 'PARTIAL_REVERSAL';end if;
   alter table private.buklod_mentoring_share_reversal_receipts_v1 drop constraint force_share_audit_failure;

@@ -16,7 +16,7 @@ test('dependent achievement uses final exact case, existing audit and ledger evi
 });
 test('isolated finance runner includes exact existing fixture and new reversal checks',()=>{
  assert.ok(files.indexOf('scripts/db-reconcile/mentoring_faithful_reversal_candidate.sql')>files.indexOf('scripts/db-reconcile/mentoring_reward_finance_operator_candidate.sql'));
- assert.equal(files.at(-1),'tests/fixtures/mentoring-faithful-reversal-pglite-assertions.sql');
+ assert.equal(files[files.indexOf('scripts/db-reconcile/mentoring_faithful_reversal_candidate.sql')+1],'tests/fixtures/mentoring-faithful-reversal-pglite-assertions.sql');
  const fixture=read('tests/fixtures/mentoring-faithful-reversal-pglite-assertions.sql');
  for(const x of ['CLOSED_PERIOD_BYPASS','SPENT_BP_BYPASS','PARTIAL_REVERSAL','PENDING_VOID_MUTATED_BALANCE','ACCOUNTING_MISMATCH','WRONG_CASE_BYPASS'])assert.ok(fixture.includes(x));
 });
