@@ -17,7 +17,8 @@ test('offline and failed append preserve existing feed and retryability', () => 
   assert.match(load, /!cachedPosts\?\.length \|\| authoritativeFeedReceived/);
   assert.match(load, /setPosts\(previous => previous.length \? previous : onlyVisiblePosts/);
   assert.match(load, /const received = Array.isArray\(data\) \? data.length/);
-  assert.match(load, /commitWallPage\(session, pageToken, received, limit186L, fairPage\)/);
+  assert.match(load, /commitWallPage\(session, pageToken, received, limit186L, fairPage, chronological \?\? undefined\)/);
+  assert.match(load, /chronological \? result : \{data:null,error:\{message:'Invalid chronological Community feed page'\}\}/);
 });
 test('weak connection page limit used for both refresh and append', () => {
   assert.equal((wall.match(/const pageLimit = communityFirstPageLimit\(classifyNetworkQuality\(\)\);/g) || []).length, 2);
@@ -30,3 +31,4 @@ test('reaction state remains on the authoritative path and ads remain intact', (
   assert.match(wall, /buildCommunityFeedWithInlineAds/);
   assert.match(wall, /<BuklodCommunityInlineAd/);
 });
+
