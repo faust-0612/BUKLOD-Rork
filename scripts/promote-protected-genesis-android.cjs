@@ -14,7 +14,7 @@ function parse(raw,label) {
   try{return JSON.parse(raw);}catch{throw Error(label+' is invalid');}
 }
 const strip=x=>x.currentPage??x.updates??x;
-const cli=(...args)=>JSON.parse(execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json','--non-interactive'],{encoding:'utf8',timeout:120000,stdio:['ignore','pipe','pipe']}));
+const cli=(...args)=>JSON.parse(execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json',...(args[0]==='update:view'?[]:['--non-interactive'])],{encoding:'utf8',timeout:120000,stdio:['ignore','pipe','pipe']}));
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:10000}).trim();
 const genericAssert=(ok,error)=>{if(!ok)throw Error(error);};
 function approved() {
@@ -39,7 +39,7 @@ function approved() {
   return ota;
 }
 function productionBranch() {
-  const c=strip(cli('channel:view',channel));
+  const c=strip(cli('channel:view',channel,'--limit','1'));
   const m=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
   genericAssert(!c.isPaused&&m?.data?.length===1&&c.updateBranches?.length>=1,'Unexpected production channel mapping');
   const b=c.updateBranches.find(i=>i.id===m.data[0].branchId);
@@ -51,16 +51,27 @@ function expoUrl(raw,originOnly=false) {
   genericAssert(u.protocol==='https:'&&!u.username&&!u.password&&(/(^|\.)(expo\.dev|eascdn\.net|expo\.io)$/.test(u.hostname))&&(!originOnly||u.origin==='https://u.expo.dev'),'Unexpected Expo asset URL');
   return u;
 }
+async function decodeManifest(response) {
+  const type=response.headers.get('content-type')||'';
+  if (/^multipart\/mixed(?:;|$)/i.test(type)) {
+    const data=await new Response(response.body,{headers:{
+      'content-type':type.replace(/^multipart\/mixed/i,'multipart/form-data')
+    }}).formData();
+    const parts=data.getAll('manifest');
+    genericAssert(parts.length===1,'Expo response must contain exactly one manifest');
+    return JSON.parse(typeof parts[0]==='string'?parts[0]:await parts[0].text());
+  }
+  return response.json();
+}
 async function manifest(rt) {
   const response=await fetch('https://u.expo.dev/'+project,{headers:{
     'expo-channel-name':channel,'expo-runtime-version':rt,'expo-platform':'android',
-    'expo-protocol-version':'0',accept:'application/expo+json, application/json, multipart/mixed',
+    'expo-protocol-version':'1',accept:'application/expo+json, application/json, multipart/mixed',
   },signal:AbortSignal.timeout(15000)});
   if(response.status===204)return null;
   genericAssert(response.status===200,'Unexpected OTA manifest response '+response.status);
-  const text=await response.text();
-  let m;
-  try{m=JSON.parse(text)}catch{m=JSON.parse(text.split(/\r?\n/).find(l=>l.startsWith('{"id"')))}
+  genericAssert(response.headers.get('expo-manifest-filters')==='branchname="production"','Wrong delivered channel branch');
+  const m=await decodeManifest(response);
   genericAssert(m.runtimeVersion===rt&&uuid.test(m.id||'')&&m.launchAsset?.hash,'Malformed OTA manifest');
   return m;
 }
@@ -70,18 +81,44 @@ async function verifyBytes(m,sha) {
   const bytes=Buffer.from(await r.arrayBuffer());
   genericAssert(crypto.createHash('sha256').update(bytes).digest('hex')===sha,'Expo-hosted bundle hash mismatch');
 }
-async function run() {
-  const ota=approved(), map=productionBranch(), prior=await manifest(legacy);
-  genericAssert(prior,'Legacy baseline unavailable');
+async function verifySource(ota) {
   const group=strip(cli('update:view',ota.group));
   genericAssert(Array.isArray(group)&&group.length===1,'Source group must contain only the approved Android OTA');
   const update=group[0];
-  genericAssert(update.id===ota.updateId&&update.group===ota.group&&update.runtimeVersion===runtime&&String(update.platform).toLowerCase()==='android','Wrong source channel update');
+  genericAssert((!ota.branch||update.branch===ota.branch)&&!update.isRollBackToEmbedded&&update.id===ota.updateId&&update.group===ota.group&&update.runtimeVersion===runtime&&String(update.platform).toLowerCase()==='android','Wrong source channel update');
   const rm=await fetch(expoUrl(update.manifestPermalink,true),{redirect:'error',signal:AbortSignal.timeout(15000)});
   genericAssert(rm.ok,'Approved source manifest unavailable');
-  const source=await rm.json();
+  const source=await decodeManifest(rm);
   genericAssert(source.runtimeVersion===runtime&&source.id===ota.updateId,'Wrong source manifest');
   await verifyBytes(source,ota.bundleSha256);
+}
+async function readExistingReceipt() {
+  assert.equal(env.GITHUB_EVENT_NAME,'push');
+  assert.equal(env.GITHUB_REF,'refs/heads/release/genesis-only-production-promote-20261206');
+  genericAssert(env.EXPO_TOKEN,'Expo token missing');
+  const branch='qa-genesis206-unlinked-47604576656';
+  const bundleSha256='ac9b52774b9ca50352bf5ed8975fa9ea019a03dee1729d3d81626e4e02d1f257';
+  const artifactSourceSha='3a1b7afec7525fa08360c5cbc251e610cde3b7b8';
+  const groups=strip(cli('update:list','--branch',branch,'--limit','5'));
+  genericAssert(Array.isArray(groups)&&groups.length===1,'Expected one isolated upload group');
+  const {group,runtimeVersion,isRollBackToEmbedded}=groups[0];
+  genericAssert(uuid.test(group||'')&&!isRollBackToEmbedded,'Expected ordinary isolated OTA');
+  if (runtimeVersion!==runtime) {
+    console.log('ISOLATED_GENESIS_ARTIFACT_RUNTIME_MISMATCH',JSON.stringify({group,observedRuntime:runtimeVersion==='1.3.2'?'1.3.2':'unexpected',publicationAuthorized:false}));
+    throw Error('Isolated upload is not a Genesis-runtime source');
+  }
+  const details=strip(cli('update:view',group));
+  genericAssert(Array.isArray(details)&&details.length===1&&uuid.test(details[0]?.id||''),'Isolated update identity missing');
+  const updateId=details[0].id;
+  await verifySource({group,updateId,bundleSha256,branch});
+  const existing=await manifest(runtime), old=await manifest(legacy);
+  genericAssert(!existing&&old,'Production no longer matches the empty Genesis/available legacy baseline');
+  console.log('VERIFIED_EXISTING_GENESIS_ARTIFACT',JSON.stringify({group,updateId,runtime,branch,bundleSha256,artifactSourceSha,legacyId:old.id,publicationAuthorized:false}));
+}
+async function run() {
+  const ota=approved(), map=productionBranch(), prior=await manifest(legacy);
+  genericAssert(prior,'Legacy baseline unavailable');
+  await verifySource(ota);
   genericAssert(await manifest(runtime)===null,'Genesis is already serving a production update; reconcile before any write');
   assert.deepEqual(productionBranch(),map);
   // Never repoint or pause the channel and never run the legacy publisher.
@@ -100,4 +137,6 @@ async function run() {
   assert.deepEqual(productionBranch(),map);
   console.log('VERIFIED_GENESIS_PRODUCTION_OTA',JSON.stringify({runtime,id:live.id,sourceSha:ota.sourceSha,bundleSha256:ota.bundleSha256,cliOk,mandatoryUpdateChanged:false}));
 }
-if(require.main===module)run().catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
+module.exports={decodeManifest,manifest,verifySource};
+if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
+

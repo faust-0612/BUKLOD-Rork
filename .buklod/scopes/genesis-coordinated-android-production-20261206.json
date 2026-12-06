@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "objective": "Verify the already uploaded Genesis Android artifact and prepare coordinated publication without changing the legacy OTA or weakening backend gates.",
+  "baseRef": "3a1b7afec7525fa08360c5cbc251e610cde3b7b8",
+  "productionBaselineEvidence": "Read-only Expo production probe returned no Genesis runtime update and the existing Android 1.3.2 manifest 01a208f7-4b2b-7b77-b1d4-5a7858edabee; repeat at execution. No OTA or backend activation evidence is claimed.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-coordinated-android-production-20261206.json",
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "docs/genesis-coordinated-production-cutover.md",
+    "scripts/buklod-season2-production-embargo.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "supabase/functions/buklod-academy-verify-paper-v1/index.ts",
+    "supabase/migrations/20261206011800_academy_public_qr_lookup_budget.sql",
+    "tests/academy-qr-database-budget.test.mjs",
+    "tests/genesis-android-production-promotion.test.cjs"
+  ],
+  "acceptanceChecks": [
+    "Readback confirms existing Android artifact bytes, not a new export or publish.",
+    "Only manual main dispatch with protected exact release and backend evidence can attempt production promotion.",
+    "Legacy channel mapping and Android 1.3.2 manifest stay unchanged; mandatory update remains off before verified completion.",
+    "Academy status-only lookup remains service-role only and bounded; no feature flag activation on branch push."
+  ],
+  "regressionTests": [
+    "tests/academy-qr-database-budget.test.mjs",
+    "tests/genesis-android-production-promotion.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add the Academy verifier lookup budget in standby for the coordinated release.",
+      "preservedBehaviors": ["Untrusted callers cannot query Academy award records or modify the budget."],
+      "tests": ["tests/academy-qr-database-budget.test.mjs"]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Constrain the Academy service-role lookup to two status fields and share one atomic minute budget.",
+      "preservedBehaviors": ["Anonymous and signed-in database roles cannot execute the internal lookup."],
+      "tests": ["tests/academy-qr-database-budget.test.mjs"]
+    },
+    {
+      "id": "production-release",
+      "reason": "Fix pinned Expo CLI readback and bind Android promotion to the protected coordinated release.",
+      "preservedBehaviors": ["Push cannot enter the production mutation path; legacy and mandatory cutoff stay untouched."],
+      "tests": ["tests/genesis-android-production-promotion.test.cjs"]
+    }
+  ]
+}
