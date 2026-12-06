@@ -1,64 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
-const root=process.env.BUKLOD_PGLITE_PACKAGE_DIR;
-if(!root) throw Error('Isolated pinned PGlite directory required');
-const {PGlite}=await import(pathToFileURL(resolve(root,'dist/index.js')).href);
-const db=new PGlite();
-const actor='00000000-0000-0000-0000-000000000001';
-const suffix=i=>'20000000-0000-0000-0000-'+String(i).padStart(12,'0');
-const page=(mode,limit,offset=0,before=null,scope=null)=>db.query('select *,created_at::text as cursor_time from public.get_buklod_public_community_feed_v8_page($1::uuid,$2::text,$3::int,$4::int,$5::timestamptz,$6::uuid)',[scope,mode,limit,offset,before?.cursor_time??null,before?.id??null]).then(r=>r.rows);
-try{
-  await db.exec(await readFile('tests/fixtures/community-wall-feed-v8-postgres17.sql','utf8'));
-  await db.exec(await readFile('scripts/db-reconcile/community_wall_feed_v8_candidate.sql','utf8'));
-  await db.exec("set role authenticated; select set_config('request.jwt.claim.sub','"+actor+"',false)");
-  await test('latest traverses >200 posts with timestamp ties and no duplicates, mixed page sizes',async()=>{
-    const all=[];let before=null;
-    for(let i=0;i<40;i++){
-      const n=i%2===0?8:40;
-      const rows=await page('latest',n,0,before);
-      all.push(...rows);if(rows.length<n)break;before=rows.at(-1);
-    }
-    assert.equal(all.length,255);assert.equal(new Set(all.map(r=>r.id)).size,255);
-    for(const i of [255,256,257,258,259])assert.ok(!all.some(r=>r.id===suffix(i)));
-    const a=all.find(r=>r.id===suffix(260));assert.equal(a.user_id,null);assert.equal(a.author_name,'Anonymous BUKLOD Member');
-    assert.deepEqual(a.mentions,[]);assert.equal(Number(a.total_reactions),1);assert.equal(Number(a.comment_count),1);
-    assert.equal(a.is_following_author,false);
-  });
-  await test('following excludes anonymous and traverses beyond 100 followed posts',async()=>{
-    const all=[];let before=null;
-    for(let i=0;i<10;i++){const rows=await page('following',40,0,before);all.push(...rows);if(rows.length<40)break;before=rows.at(-1);}
-    assert.equal(all.length,127);assert.ok(all.every(r=>r.is_following_author && r.user_id==='00000000-0000-0000-0000-000000000002'));
-  });
-  await test('For You exposes eligible rows beyond the former 100-post ceiling',async()=>{
-    const rows=await page('for_you',40,120);
-    assert.equal(rows.length,40);
-    const end=await page('for_you',40,240);assert.equal(end.length,15);
-    await assert.rejects(()=>page('for_you',8,0,{id:suffix(100),cursor_time:'2026-12-01T00:00:00Z'}),/Ranked feed requires offset/);
-  });
-  await test('location, inactive account, missing auth and cursor constraints fail closed',async()=>{
-    const local=await page('latest',100,0,null,'10000000-0000-0000-0000-000000000001');
-    assert.ok(local.every(r=>r.user_id===null||r.user_id==='00000000-0000-0000-0000-000000000002'));
-    await assert.rejects(()=>page('latest',8,0,null,'10000000-0000-0000-0000-000000000002'),/not available/);
-    await assert.rejects(()=>page('latest',8,8),/keyset cursor/);
-    await assert.rejects(()=>page('latest',8,0,{id:suffix(1)}),/Incomplete feed cursor/);
-    await db.exec("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false)");
-    assert.equal((await page('latest',40)).length,0);
-    await db.exec("select set_config('request.jwt.claim.sub','',false)");
-    await assert.rejects(()=>page('latest',8),/Authentication required/);
-    await db.exec("reset role; set role anon");
-    await assert.rejects(()=>page('latest',8),/permission denied/);
-    await db.exec('reset role');
-  });
-  await test('insertions and privacy revocations between chronological pages do not reintroduce posts',async()=>{
-    await db.exec("set role authenticated; select set_config('request.jwt.claim.sub','"+actor+"',false)");
-    const first=await page('latest',8);
-    const before=first.at(-1);
-    await db.exec("reset role; update public.community_posts set is_hidden=true where id='"+suffix(240)+"'; insert into public.community_posts(id,user_id,audience,body,category,created_at,is_hidden,author_only) values ('"+suffix(300)+"','00000000-0000-0000-0000-000000000002','public','new','general',now(),false,false); set role authenticated");
-    const next=await page('latest',40,0,before);
-    assert.ok(!next.some(r=>r.id===suffix(240)||r.id===suffix(300)||first.some(f=>f.id===r.id)));
-  });
-  console.log('ISOLATED_POSTGRES_WALL_V8_QA_FINISHED');
-}finally{await db.close();}
+import {readFileSync} from 'node:fs';
+const read=path=>readFileSync(path,'utf8');
+const sql=read('scripts/db-reconcile/community_wall_feed_v8_candidate.sql');
+const workflow=read('.github/workflows/community-wall-feed-v8-qa.yml');
+const runner=read('scripts/db-reconcile/run-community-wall-feed-v8-isolated-qa.mjs');
+test('v8 is additive, guarded and restricted to authorized callers',()=>{
+  assert.match(sql,/create or replace function public\.get_buklod_public_community_feed_v8_page\(/i);
+  assert.doesNotMatch(sql,/create or replace function public\.get_buklod_public_community_feed_v7/i);
+  assert.match(sql,/actor is null then raise exception 'Authentication required'/);
+  assert.match(sql,/v\.is_active=true/);
+  assert.match(sql,/set search_path to ''/);
+  assert.match(sql,/revoke all on function[^;]+from public, anon, authenticated, service_role/);
+  assert.match(sql,/grant execute on function[^;]+to authenticated, service_role/);
+});
+test('chronological page selection precedes aggregation and applies visibility and deterministic cursor',()=>{
+  assert.match(sql,/cp\.audience='public' and cp\.scope_id is null and cp\.deleted_at is null/);
+  assert.match(sql,/coalesce\(m\.moderation_state,'approved'\)<>'blocked'/);
+  assert.match(sql,/coalesce\(cp\.author_only,false\)=false or cp\.user_id=actor/);
+  assert.match(sql,/Location filter is not available for this account/);
+  assert.match(sql,/\(cp\.created_at,cp\.id\)<\(p_before_created_at,p_before_id\)/);
+  assert.match(sql,/order by cp\.created_at desc,cp\.id desc/);
+  assert.ok(sql.indexOf('limit (case when ranked then 500 else safe_limit end)')<sql.indexOf('reaction_grouped as'));
+  assert.match(sql,/when s\.anonymous then null::uuid/);
+  assert.match(sql,/and not s\.anonymous/);
+});
+test('separate DB CI is mandatory in its workflow and fails closed without the isolated engine',()=>{
+  assert.match(workflow,/@electric-sql\/pglite@0\.3\.15/);
+  assert.match(workflow,/node --test tests\/community-wall-feed-backend-privacy\.test\.mjs scripts\/db-reconcile\/run-community-wall-feed-v8-isolated-qa\.mjs/);
+  assert.doesNotMatch(workflow,/continue-on-error:\s*true/);
+  assert.match(runner,/if\(!root\) throw Error/);
+  assert.match(runner,/new PGlite\(\)/);
+  assert.match(runner,/assert\.equal\(all\.length,255\)/);
+  assert.match(runner,/assert\.equal\(all\.length,127\)/);
+  assert.match(runner,/await assert\.rejects\(\(\)=>page\('latest',8\),\/permission denied\//);
+});
