@@ -65,7 +65,8 @@
     "Keep legacy 1.3.2 OTA, Season 1 rankings and payouts, and existing protected cutover checks intact."
   ],
   "alternativeApproaches": [
-    "A new isolated upload was rejected; no direct publication or channel remap is allowed."
+    "A fresh isolated upload was rejected because a prior artifact already exists and the owner requested no further test uploads.",
+    "Direct publication or channel remapping was rejected because it could expose unverified features or disturb legacy delivery."
   ],
   "riskAreas": [
     "production-release",
