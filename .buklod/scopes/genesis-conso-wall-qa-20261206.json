@@ -20,7 +20,8 @@
     "release-guard",
     "faith-cluster",
     "theme-contrast",
-    "connect"
+    "connect",
+    "ads-finance-points"
   ],
   "preserveBehaviors": [
     "Preserve R2 offline cache, stale-response isolation, ad placement, native runtime, reward logic, and v7 Following/Latest.",
@@ -50,7 +51,8 @@
     "tests/community-wall-performance-pagination.test.mjs",
     "tests/genesis-android-ota-artifact-gate.test.cjs",
     "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs",
-    "tests/connect-bible-punchlines-gif.test.mjs"
+    "tests/connect-bible-punchlines-gif.test.mjs",
+    "tests/genesis-theme-header-ad-preservation.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/scopes/genesis-conso-wall-qa-20261206.json",
@@ -113,7 +115,8 @@
     "tests/connect-bible-punchlines-gif.test.mjs",
     "tests/fixtures/community-wall-feed-v8-postgres17.sql",
     "tests/genesis-android-ota-artifact-gate.test.cjs",
-    "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs"
+    "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs",
+    "tests/genesis-theme-header-ad-preservation.test.mjs"
   ],
   "acceptanceChecks": [
     "Isolated PostgreSQL and source CI, full real-schema eligibility and query performance, full TS/Android/Web export, exact verified RC and production gates.",
@@ -205,6 +208,16 @@
       ],
       "tests": [
         "tests/connect-bible-punchlines-gif.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Theme-only shared header matches broad protected ad-component path classifier; verify its geometry and unchanged scoped sponsored placement.",
+      "preservedBehaviors": [
+        "Exactly one existing scoped sponsor slot; no duplicate header ad; keep safe-area and compact header geometry; no finance or reward change."
+      ],
+      "tests": [
+        "tests/genesis-theme-header-ad-preservation.test.mjs"
       ]
     }
   ],
