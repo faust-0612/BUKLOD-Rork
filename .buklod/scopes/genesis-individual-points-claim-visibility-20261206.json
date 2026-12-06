@@ -1,0 +1,43 @@
+{
+  "contractVersion": 2,
+  "objective": "Expose existing individual claim controls without requiring a category tap, preserving staging read-only and disabled mass claim.",
+  "baseRef": "f9c3398b27c3bf2def0d0033e93dbd0b9e61416e",
+  "productionBaselineEvidence": "Current Genesis reward screen hides all individual actions behind initially collapsed groups. The existing production-only flag, individual event RPC, and optional ad flow must stay unchanged.",
+  "chosenApproach": "Default-expand first group containing loaded claimable activity cards in production; respect manual collapse and preserve read-only preview.",
+  "selectionRationale": "No finance/backend or reward-policy modification; existing canonical individual claim path remains authoritative.",
+  "preserveBehaviors": [
+    "No mass claim, staging remains read-only, ads remain optional.",
+    "Existing account remount, claim lock, reward RPC and pagination remain unchanged."
+  ],
+  "alternativeApproaches": [
+    "Enable preview finance writes: unsafe and unrelated.",
+    "Expand all groups: unnecessary list and rendering load."
+  ],
+  "riskAreas": [
+    "ads-finance-points"
+  ],
+  "regressionTests": [
+    "tests/genesis-individual-points-claim-visibility.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/components/points/BuklodPointsRewardsScreen.tsx",
+    "tests/genesis-individual-points-claim-visibility.test.mjs",
+    ".buklod/scopes/genesis-individual-points-claim-visibility-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Focused source tests confirm visible loaded group, collapse behavior, single claim RPC and unchanged read-only gate.",
+    "Exact Main CI required; no production rollout."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Show existing per-activity claim action promptly without altering reward transaction or eligibility.",
+      "preservedBehaviors": [
+        "Existing production-only individual claim and optional rewarded ads stay unchanged."
+      ],
+      "tests": [
+        "tests/genesis-individual-points-claim-visibility.test.mjs"
+      ]
+    }
+  ]
+}
