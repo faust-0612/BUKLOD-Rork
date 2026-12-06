@@ -1,0 +1,65 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/connect-standalone-alert-cursor-20261206.json",
+  "objective": "Forward-port confirmed alert badge synchronization to Standalone offline R2 without MAIN-specific routing changes",
+  "baseRef": "cd78d229838bcc7d73b4b36bcab1bf658fd2a5b8",
+  "productionBaselineEvidence": "Prior live source adced6c in offline R2 manifest; read-only aggregate live audit confirmed 870 stale message alerts and 62 duplicate join records. No production deployment verified.",
+  "chosenApproach": "Retain standalone source and apply only shared alert provider/list changes from MAIN review PR 1269.",
+  "selectionRationale": "Latest offline R2 branch descends from December 4 read-sync fix and preserves offline media/outbox work.",
+  "alternativeApproaches": [
+    "Copy MAIN provider whole: rejected due to target-specific allowlists and routing.",
+    "Reset counters locally: rejected because persisted server alerts remain unread."
+  ],
+  "preserveBehaviors": [
+    "Standalone allowlist and notification routing, existing PTT and call transport.",
+    "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+    "Standalone package, EAS runtime and production channel unchanged; no migration applied."
+  ],
+  "riskAreas": [
+    "connect",
+    "notifications",
+    "navigation-auth",
+    "app-runtime"
+  ],
+  "acceptanceChecks": [
+    "Focused tests including existing offline R2 and standalone unread regression",
+    "TypeScript and exact native export, backend review and activation, and independent RC before production"
+  ],
+  "allowedPaths": [
+    "src/providers/NotificationProvider.tsx",
+    "src/providers/NotificationProvider.web.tsx",
+    "src/app/notifications/index.tsx",
+    "tests/connect-notification-alert-sync-20261206.test.mjs",
+    ".github/workflows/connect-standalone-alert-sync-qa.yml",
+    ".buklod/scopes/connect-standalone-alert-cursor-20261206.json"
+  ],
+  "regressionTests": [
+    "tests/connect-notification-alert-sync-20261206.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Account-safe confirmed read events refresh the authoritative alert count, prevent stale snapshots and preserve standalone routing.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied."
+      ],
+      "tests": [
+        "tests/connect-notification-alert-sync-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Account-safe confirmed read events refresh the authoritative alert count, prevent stale snapshots and preserve standalone routing.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied."
+      ],
+      "tests": [
+        "tests/connect-notification-alert-sync-20261206.test.mjs"
+      ]
+    }
+  ]
+}

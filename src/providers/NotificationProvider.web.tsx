@@ -1,3 +1,4 @@
+import { subscribeConnectRead } from '@/lib/connectReadSync';
 import {
   createContext,
   type ReactNode,
@@ -177,6 +178,17 @@ export function NotificationProvider({
       refreshUnread,
     ]
   );
+
+  useEffect(()=>{
+    if(!user?.id)return;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const off=subscribeConnectRead(id=>{
+      if(id!==user.id)return;
+      if(timer)clearTimeout(timer);
+      timer=setTimeout(()=>{void refreshUnread();},150);
+    });
+    return()=>{off();if(timer)clearTimeout(timer);};
+  },[user?.id,refreshUnread]);
 
   const value =
     useMemo(
