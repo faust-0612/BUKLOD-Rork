@@ -1,0 +1,114 @@
+name: Genesis exact Android OTA isolated upload
+on:
+  push:
+    branches: [qa/genesis-exact-unlinked-ota-20261206]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: genesis-206-exact-unlinked-upload
+  cancel-in-progress: false
+jobs:
+  isolated-upload:
+    if: github.ref == 'refs/heads/qa/genesis-exact-unlinked-ota-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_STREAM_ANDROID_PUSH_PROVIDER_NAME: firebase-video-production
+      BUKLOD_APP_TARGET: main
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3a1b7afec7525fa08360c5cbc251e610cde3b7b8
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download the reviewed immutable artifact, never rebuild it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '3a1b7afec7525fa08360c5cbc251e610cde3b7b8'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15960219651/zip" > "$RUNNER_TEMP/exact-genesis.zip"
+          echo "eedd9573b186f23cdce51f66143b1444f5a6344011169483c0658d27701a8c3c  $RUNNER_TEMP/exact-genesis.zip" | sha256sum -c -
+          mkdir .genesis-exact-ota
+          unzip -q "$RUNNER_TEMP/exact-genesis.zip" -d .genesis-exact-ota
+          node <<'NODE'
+          const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
+          const r=require('./.genesis-exact-ota/genesis-consolidated-export.json'),m=require('./.genesis-exact-ota/metadata.json');
+          assert.equal(r.sha,'3a1b7afec7525fa08360c5cbc251e610cde3b7b8');
+          assert.equal(r.package,'org.mzbministry.buklod');
+          assert.equal(r.runtime,'2.0.6-genesis-production-rc');
+          assert.equal(r.publicationAuthorized,false);
+          assert.deepEqual(Object.keys(m.fileMetadata),['android']);
+          assert.equal(r.bundle,m.fileMetadata.android.bundle);
+          assert.match(r.bundle,/^_expo\/static\/js\/android\/[\w.-]+\.hbc$/);
+          assert.equal(crypto.createHash('sha256').update(fs.readFileSync('.genesis-exact-ota/'+r.bundle)).digest('hex'),'ac9b52774b9ca50352bf5ed8975fa9ea019a03dee1729d3d81626e4e02d1f257');
+          assert.equal(new Set(m.fileMetadata.android.assets.map(o=>o.path)).size,425);
+          NODE
+      - name: Install Expo config plugins
+        run: npm ci --ignore-scripts
+      - name: Send exact Android artifact to a new unmapped Expo branch and confirm legacy remains untouched
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          branch="qa-genesis206-unlinked-$GITHUB_RUN_ID"
+          [[ "$branch" =~ ^qa-genesis206-unlinked-[0-9]+$ ]]
+          config="$(npx --no-install expo config --type public --json)"
+          node -e 'const a=JSON.parse(process.argv[1]); if(a.android.package!=="org.mzbministry.buklod"||a.runtimeVersion!=="2.0.6-genesis-production-rc"||a.extra.eas.projectId!=="23dad7d0-389a-406e-8dec-08965dab85d8")process.exit(1)' "$config"
+          cli() { npx --yes eas-cli@21.1.0 "$@"; }
+          snapshot() {
+            local label="$1" runtime code
+            cli channel:view production --json --non-interactive > "$RUNNER_TEMP/production-$label.json"
+            for runtime in 1.3.2 2.0.6-genesis-production-rc; do
+              code="$(curl -sS --max-time 20 -o "$RUNNER_TEMP/manifest-$label-$runtime" -w '%{http_code}' -H 'expo-channel-name: production' -H "expo-runtime-version: $runtime" -H 'expo-platform: android' -H 'expo-protocol-version: 1' -H 'accept: application/expo+json, application/json, multipart/mixed' https://u.expo.dev/23dad7d0-389a-406e-8dec-08965dab85d8)"
+              if [[ "$runtime" == '1.3.2' ]]; then test "$code" = '200'; else test "$code" = '204'; fi
+            done
+          }
+          snapshot before
+          cli channel:list --limit 50 --json --non-interactive > "$RUNNER_TEMP/channels-before.json"
+          node - "$RUNNER_TEMP/channels-before.json" "$branch" <<'NODE'
+          const fs=require('node:fs'),a=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          if(!Array.isArray(a)||a.length>=50||JSON.stringify(a).includes(process.argv[3])) throw Error('Unable to prove QA branch has no channel');
+          NODE
+          rc=0
+          cli update --branch "$branch" --platform android --environment production --skip-bundler --input-dir .genesis-exact-ota --message "QA only: exact Genesis 3a1b7af artifact, no production channel" --json --non-interactive > "$RUNNER_TEMP/ota-result.json" || rc=$?
+          # Expo can finalize an update despite reporting an upload error. Never retry blindly.
+          cli update:list --branch "$branch" --limit 5 --json --non-interactive > "$RUNNER_TEMP/qa-updates.json"
+          node - "$RUNNER_TEMP/qa-updates.json" "$rc" "$branch" <<'NODE'
+          const fs=require('node:fs'),rows=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          if(!Array.isArray(rows)||rows.length!==1)throw Error('Expected one isolated update');
+          const r=rows[0];
+          if(r.runtimeVersion!=='2.0.6-genesis-production-rc'||r.platform!=='android'||!r.group||!r.id)throw Error('Unexpected OTA receipt');
+          console.log('EXACT_ISOLATED_OTA',JSON.stringify({id:r.id,group:r.group,runtime:r.runtimeVersion,branch:process.argv[4],cliStatus:Number(process.argv[3]),publicationAuthorized:false}));
+          NODE
+          snapshot after
+          cli channel:list --limit 50 --json --non-interactive > "$RUNNER_TEMP/channels-after.json"
+          node - "$RUNNER_TEMP/channels-after.json" "$branch" <<'NODE'
+          const fs=require('node:fs'),a=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          if(!Array.isArray(a)||a.length>=50||JSON.stringify(a).includes(process.argv[3])) throw Error('Isolated QA branch must remain unmapped');
+          NODE
+          node - "$RUNNER_TEMP" <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),dir=process.argv[2];
+          function read(file){return fs.readFileSync(dir+'/'+file,'utf8')}
+          function manifest(label){
+            const s=read('manifest-'+label+'-1.3.2');
+            let m;try{m=JSON.parse(s)}catch{m=JSON.parse(s.split(/\r?\n/).find(l=>l.startsWith('{"id"')))}
+            assert.equal(m.runtimeVersion,'1.3.2');assert.ok(m.id&&m.launchAsset.hash);
+            return [m.id,m.launchAsset.hash];
+          }
+          function mapping(label) {
+            const c=JSON.parse(read('production-'+label+'.json'));
+            return [c.id,c.branchMapping,c.isPaused,c.updateBranches?.map(b=>[b.id,b.name])];
+          }
+          assert.deepEqual(mapping('before'),mapping('after'));
+          assert.deepEqual(manifest('before'),manifest('after'));
+          console.log('PRODUCTION_CHANNEL_UNCHANGED');
+          NODE
