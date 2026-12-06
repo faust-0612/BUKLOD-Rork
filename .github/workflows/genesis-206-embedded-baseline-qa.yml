@@ -37,8 +37,13 @@ jobs:
           b=json.loads(pathlib.Path(sys.argv[1]).read_text())
           runtime=(b.get('runtime') or {}).get('version') or b.get('runtimeVersion')
           assert b.get('id')=='0869e600-ab7b-4d18-b32e-4cda28e5e909'
-          for k,v in {'status':'FINISHED','platform':'ANDROID','distribution':'STORE','appVersion':'2.0.6','channel':'production','gitCommitHash':'4c311efb1d51906cb128259ad6efbca066ae70e6'}.items():
+          for k,v in {'status':'FINISHED','platform':'ANDROID','distribution':'STORE','appVersion':'2.0.6','gitCommitHash':'4c311efb1d51906cb128259ad6efbca066ae70e6'}.items():
             assert b.get(k)==v, f'Signed build mismatch: {k}'
+          channel=b.get('updateChannel') or b.get('channel')
+          if isinstance(channel,dict): channel=channel.get('name')
+          app=b.get('appIdentifier') or b.get('applicationIdentifier') or (b.get('android') or {}).get('applicationId')
+          assert channel=='production', 'Signed build channel mismatch'
+          assert app=='org.mzbministry.buklod', 'Signed build application mismatch'
           assert str(b.get('appBuildVersion'))=='32'
           assert runtime=='2.0.6-genesis-production-rc'
           def allow(u):
