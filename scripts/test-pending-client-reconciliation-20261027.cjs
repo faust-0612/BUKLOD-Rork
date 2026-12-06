@@ -54,7 +54,8 @@ assert.match(directory, /if \(!online\) \{[\s\S]*?setSearching\(false\);[\s\S]*?
 assert.doesNotMatch(directory, /Tap the cluster to open Home/);
 assert.match(faith, /flexBasis: '30%'/);
 assert.match(faith, /minHeight: compact \? 96 : 72/);
-assert.match(lesson, /backgroundColor: '#5845C5'/);
+assert.match(lesson, /import \{genesisHomeColor as gc\} from '@\/features\/season2\/genesis\/genesisHomeSurface';/);
+assert.match(lesson, /backgroundColor: gc\('#5845C5', 'card'\)/);
 assert.match(lesson, /backgroundColor: '#E39B17'/);
 assert.match(shield, /buklod_connect_unread_count: 2_500/);
 assert.match(shield, /buklod_my_clusters: 10_000/);

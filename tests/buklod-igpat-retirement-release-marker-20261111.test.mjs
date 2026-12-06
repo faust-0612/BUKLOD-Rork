@@ -34,8 +34,8 @@ test('Android OTA and Expo Web production publishing are review-marker only', ()
   assert.equal(marker.target.easProjectId, '23dad7d0-389a-406e-8dec-08965dab85d8');
   // Preserve the exact production runtime while allowing a separate signed Genesis native preview.
   const appConfig = read('app.config.js');
-  assert.match(appConfig, /const genesisNativePreview =\s*!isClassroom &&\s*isStaging &&\s*process\.env\.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true'/);
-  assert.match(appConfig, /runtimeVersion: isClassroom \? '1\.3\.0' : \(genesisNativePreview \? '2\.0\.0-genesis-preview' : '1\.3\.2'\)/);
+  assert.match(appConfig, /const genesisNativePreview =\s*!isConnect && !isClassroom &&\s*isStaging &&\s*process\.env\.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true'/);
+  assert.match(appConfig, /runtimeVersion: isConnect \? \(optimizedConnect \? 'connect-1\.0\.2' : 'connect-1\.0\.1'\) : \(isClassroom \? '1\.3\.0' : \(genesisNativePreview \? '2\.0\.0-genesis-preview' : '1\.3\.2'\)\)/);
 });
 
 test('IGPAT is retired but Marites, Wall and Kingdom content remains in the release source', () => {

@@ -588,73 +588,52 @@ describe('Connect history and reader authorization', () => {
   });
 });
 
-describe('Connect scope read review migration', () => {
-  const sqlPath = path.join(
-    process.cwd(),
-    'supabase/review-only/20261021160000_connect_history_page_and_scope_reads.sql'
-  );
-  const sql = fs.readFileSync(sqlPath, 'utf8');
-  const threadSource = fs.readFileSync(
-    path.join(process.cwd(), 'src/components/BuklodConnectThread.tsx'),
-    'utf8'
-  );
+describe('Connect applied scope read and keyset migrations', () => {
+  const sql=(name:string)=>fs.readFileSync(path.join(process.cwd(),'supabase/migrations',name),'utf8');
+  const readers=sql('20261027130045_connect_scope_readers_member_gated_v1.sql');
+  const scopePage=sql('20261027130103_connect_scope_messages_page_keyset_v2.sql');
+  const directPage=sql('20261027130113_connect_direct_messages_page_keyset_v2.sql');
+  const threadSource=fs.readFileSync(path.join(process.cwd(),'src/components/BuklodConnectThread.tsx'),'utf8');
 
-  it('stays out of the live migrations folder', () => {
-    expect(
-      fs.existsSync(
-        path.join(
-          process.cwd(),
-          'supabase/migrations/20261021160000_connect_history_page_and_scope_reads.sql'
-        )
-      )
-    ).toBe(false);
-    expect(sql).toMatch(/REVIEW ONLY/);
+  it('keeps the retired review draft out of live migrations and checks the applied replacements',()=>{
+    expect(fs.existsSync(path.join(process.cwd(),'supabase/migrations/20261021160000_connect_history_page_and_scope_reads.sql'))).toBe(false);
+    for(const source of [readers,scopePage,directPage]){
+      expect(source).toContain('Applied to Supabase as versioned migration');
+      expect(source).not.toMatch(/create\s+table|create\s+policy|insert\s+into\s+public\.buklod_connect_scope_reads/i);
+      expect(source).not.toMatch(/grant execute[^;]*to anon/i);
+      expect(source).not.toContain('buklod_is_system_admin');
+      expect(source).not.toMatch(/create\s+(or\s+replace\s+)?function\s+public\.buklod_connect_mark_scope_read_v2/i);
+      expect(source).toMatch(/revoke all on function[^;]*from public, anon/i);
+      expect(source).toMatch(/grant execute on function[^;]*to authenticated/i);
+    }
   });
-
-  it('reuses the live scope read table and mark function', () => {
-    expect(sql).toContain('public.buklod_connect_scope_reads');
-    expect(sql).toContain('buklod_connect_mark_scope_read');
-    expect(sql).toContain('buklod_connect_can_use_scope_room(_scope_id)');
-    expect(sql).toContain('drop function if exists public.buklod_connect_mark_scope_read_v2(uuid)');
-    expect(sql).not.toMatch(/create\s+table/i);
-    expect(sql).not.toMatch(/create\s+policy/i);
-    expect(sql).not.toMatch(/insert\s+into\s+public\.buklod_connect_scope_reads/i);
-    expect(sql).not.toContain('buklod_is_system_admin');
-    expect(sql).not.toMatch(
-      /create\s+(or\s+replace\s+)?function\s+public\.buklod_connect_mark_scope_read_v2/i
-    );
-    expect(sql).toMatch(/drop policy if exists buklod_connect_scope_reads_select_member/i);
-    expect(sql).toMatch(/drop policy if exists buklod_connect_scope_reads_write_own/i);
+  it('reuses existing scope read storage and restricts scope readers to active members',()=>{
+    expect(readers).toContain('public.buklod_connect_scope_reads');
+    expect(readers).toContain('buklod_connect_mark_scope_read');
+    expect(readers).toContain('buklod_connect_can_use_scope_room(_scope_id)');
+    expect(readers).toContain("membership_status = 'ACTIVE'");
+    expect(readers).toContain('sm.scope_id = r.scope_id');
+    expect(readers).toContain('sm.user_id = r.user_id');
+    expect(readers).toContain('r.scope_id = _scope_id');
+    expect(readers).toContain('r.user_id <> auth.uid()');
   });
-
-  it('authorizes readers for that scope only and grants authenticated execute', () => {
-    expect(sql).toContain("membership_status = 'ACTIVE'");
-    expect(sql).toContain('sm.scope_id = r.scope_id');
-    expect(sql).toContain('sm.user_id = r.user_id');
-    expect(sql).toContain('r.scope_id = _scope_id');
-    expect(sql).toContain('r.user_id <> auth.uid()');
-    expect(sql).toMatch(/revoke all on function public\.buklod_connect_scope_readers_v1\(uuid\) from public, anon/i);
-    expect(sql).toMatch(/grant execute on function public\.buklod_connect_scope_readers_v1\(uuid\) to authenticated/i);
-    expect(sql).not.toMatch(/grant execute[\s\S]{0,160}to anon/i);
+  it('returns newest keyset pages only to authorized participants',()=>{
+    for(const source of [scopePage,directPage]){
+      expect(source).toContain('order by m.created_at desc, m.id desc');
+      expect(source).toContain('m.created_at = _before and m.id < _before_id');
+      expect(source).toContain('limit v_limit');
+    }
+    expect(directPage).toContain('auth.uid() in (t.user_one, t.user_two)');
+    expect(directPage).not.toContain('t.user_one = auth.uid()');
+    expect(scopePage).toContain('if not public.buklod_connect_can_use_scope_room(_scope_id)');
   });
-
-  it('returns the newest history page without an admin bypass', () => {
-    expect(sql).toContain('order by m.created_at desc, m.id desc');
-    expect(sql).toContain('auth.uid() in (t.user_one, t.user_two)');
-    expect(sql).not.toContain('t.user_one = auth.uid()');
-    expect(sql).toContain('if not public.buklod_connect_can_use_scope_room(_scope_id)');
-  });
-
-  it('does not stop history at a render-window ceiling', () => {
+  it('does not stop history at a render-window ceiling',()=>{
     expect(threadSource).toContain('Load earlier messages');
     expect(threadSource).not.toContain('connectRenderWindow');
     expect(threadSource).not.toContain('markScopeConnectReadV2');
-    expect(threadSource).toContain(
-      'This is not a separate receipt for every message.'
-    );
+    expect(threadSource).toContain('This is not a separate receipt for every message.');
   });
 });
-
 
 describe('Connect seen-avatar density and room read time', () => {
   it('limits a long reader row to three separate avatars and a +N count', () => {

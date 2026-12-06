@@ -1,0 +1,133 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/connect-standalone-alert-cursor-20261206.json",
+  "objective": "Forward-port confirmed alert badge synchronization to Standalone offline R2 without MAIN-specific routing changes",
+  "baseRef": "cd78d229838bcc7d73b4b36bcab1bf658fd2a5b8",
+  "productionBaselineEvidence": "Prior live source adced6c in offline R2 manifest; read-only aggregate live audit confirmed 870 stale message alerts and 62 duplicate join records. No production deployment verified.",
+  "chosenApproach": "Retain standalone source and apply only shared alert provider/list changes from MAIN review PR 1269.",
+  "selectionRationale": "Latest offline R2 branch descends from December 4 read-sync fix and preserves offline media/outbox work.",
+  "alternativeApproaches": [
+    "Copy MAIN provider whole: rejected due to target-specific allowlists and routing.",
+    "Reset counters locally: rejected because persisted server alerts remain unread."
+  ],
+  "preserveBehaviors": [
+    "Standalone allowlist and notification routing, existing PTT and call transport.",
+    "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+    "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
+    "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads.",
+    "No live Supabase in Node QA, no skipped test suites, no changes to deployment triggers or runtime identity.",
+    "Existing Standalone outbox, PTT, calls and independent runtimes preserved. Same Public destination only clears pending, never navigates."
+  ],
+  "riskAreas": [
+    "connect",
+    "notifications",
+    "navigation-auth",
+    "app-runtime",
+    "ads-monetization",
+    "release-identity"
+  ],
+  "acceptanceChecks": [
+    "Focused tests including existing offline R2 and standalone unread regression",
+    "TypeScript and exact native export, backend review and activation, and independent RC before production",
+    "Legacy IGPAT production-marker assertions require explicit independent Connect runtimes and Genesis exclusion; no app config or publisher changes.",
+    "Reconcile exact approved MAIN ad cadence with Standalone gate; preserve all unrelated ad tests and target isolation.",
+    "Restore actual execution of the five original Connect unit suites using isolated pinned Jest 29 and TypeScript transform, without Expo preset or production dependency changes; both Android exports remain mandatory.",
+    "Forward-port exact offline message receipt client from Genesis #1272, with Standalone foreground recovery; shared backend candidate must be activated before either release."
+  ],
+  "allowedPaths": [
+    "src/providers/NotificationProvider.tsx",
+    "src/providers/NotificationProvider.web.tsx",
+    "src/app/notifications/index.tsx",
+    "tests/connect-notification-alert-sync-20261206.test.mjs",
+    ".github/workflows/connect-standalone-alert-sync-qa.yml",
+    ".buklod/scopes/connect-standalone-alert-cursor-20261206.json",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
+    "src/components/BuklodDashboardAdWarmup.android.tsx",
+    "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
+    "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
+    ".github/workflows/connect-offline-r2-native-export-20261206.yml",
+    "scripts/test-pending-client-reconciliation-20261027.cjs",
+    "scripts/connect-qa/jest.config.cjs",
+    "scripts/connect-qa/typescript-transform.cjs",
+    "scripts/connect-qa/async-storage-mock.cjs",
+    "scripts/connect-qa/supabase-mock.cjs",
+    "tests/connect-offline-executable-qa-20261206.test.mjs",
+    "__tests__/connectChatWindow.test.ts",
+    "src/components/BuklodConnectThread.tsx",
+    "src/components/BuklodConnectStandaloneRoot.tsx",
+    "scripts/test-bottom-nav-concurrency.cjs",
+    "src/lib/connectReadReceiptIdentity.mjs",
+    "src/lib/connectReadReceiptIdentity.d.mts",
+    "src/lib/connectReadReceipt.ts",
+    "src/components/connect/ConnectReadReceiptRecovery.tsx",
+    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/connect-notification-alert-sync-20261206.test.mjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
+    "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
+    "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
+    "tests/connect-offline-executable-qa-20261206.test.mjs",
+    "__tests__/connectChatWindow.test.ts",
+    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Account-safe confirmed read events refresh the authoritative alert count, prevent stale snapshots and preserve standalone routing.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied."
+      ],
+      "tests": [
+        "tests/connect-notification-alert-sync-20261206.test.mjs",
+        "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
+        "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Account-safe confirmed read events refresh the authoritative alert count, prevent stale snapshots and preserve standalone routing.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied."
+      ],
+      "tests": [
+        "tests/connect-notification-alert-sync-20261206.test.mjs",
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Remove unused Connect native prewarm in the shared source and retain actual five-row banner cadence and standalone no-inventory safety.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
+        "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads."
+      ],
+      "tests": [
+        "tests/buklod-ads-rendering-baseline-20261123.test.mjs",
+        "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Persist exact offline seen-message identities and replay only under the original authorized account while keeping call transport unchanged.",
+      "preservedBehaviors": [
+        "Standalone allowlist and notification routing, existing PTT and call transport.",
+        "Account-scoped inbox read signal from December 4 and offline R2 outbox logic.",
+        "Standalone package, EAS runtime and production channel unchanged; no migration applied.",
+        "MAIN keeps every fifth organic inbox row banner, Standalone remains ad-disabled; remove orphaned Connect native first-view prewarm, not any active ads.",
+        "No live Supabase in Node QA, no skipped test suites, no changes to deployment triggers or runtime identity.",
+        "Existing Standalone outbox, PTT, calls and independent runtimes preserved. Same Public destination only clears pending, never navigates."
+      ],
+      "tests": [
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+      ]
+    }
+  ]
+}

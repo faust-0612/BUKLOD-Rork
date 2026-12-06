@@ -1,0 +1,36 @@
+name: Connect standalone alert sync QA
+on:
+  pull_request:
+    branches: [dev/connect-offline-r2-20261206]
+    paths:
+      - 'tests/connect-notification-alert-sync-20261206.test.mjs'
+      - '.github/workflows/connect-standalone-alert-sync-qa.yml'
+      - 'src/providers/NotificationProvider*'
+      - 'src/app/notifications/index.tsx'
+      - 'src/lib/connectReadReceipt*'
+      - 'src/components/connect/ConnectReadReceiptRecovery.tsx'
+      - 'src/components/BuklodConnectThread.tsx'
+      - 'tests/connect-offline-notification-navigation-ads-20261206.test.mjs'
+      - 'scripts/connect-qa/**'
+      - 'tests/connect-offline-executable-qa-20261206.test.mjs'
+      - '.github/workflows/connect-offline-r2-native-export-20261206.yml'
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/connect-offline-notification-navigation-ads-20261206.test.mjs tests/connect-notification-alert-sync-20261206.test.mjs tests/connect-alerts-cluster-navigation-20261203.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-offline-retry-photo-20261206.test.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install tsc --noEmit
+      - name: Execute the five existing Connect behavior suites in an isolated Node harness
+        run: |
+          npm install --prefix "$RUNNER_TEMP/connect-jest-qa" --ignore-scripts --no-audit --no-fund jest@29.7.0
+          node "$RUNNER_TEMP/connect-jest-qa/node_modules/jest/bin/jest.js" --config scripts/connect-qa/jest.config.cjs --runInBand --runTestsByPath __tests__/connectTextOutbox.test.ts __tests__/connectSendReceipt.test.ts __tests__/connectChatWindow.test.ts __tests__/connectThreadLibrary.test.ts __tests__/connectReadSync.test.ts
