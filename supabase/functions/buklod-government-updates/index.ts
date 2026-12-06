@@ -1,4 +1,4 @@
-import {SOURCES,discovery,officialPosts,facebookPosts,mergeItems,DIRECT_RSS,directRss,OFFICIAL_PORTALS,sourceHealth,durableSnapshot,snapshotResponse} from './core.mjs';
+import {SOURCES,discovery,officialPosts,facebookPosts,mergeItems,DIRECT_RSS,directRss,OFFICIAL_PORTALS,sourceHealth,localSourceCoverage,durableSnapshot,snapshotResponse} from './core.mjs';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type, x-buklod-client','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const TTL=15*60_000, MAX_STALE=60*60_000;
 let cached:any=null;
@@ -14,9 +14,10 @@ function configuredPages():Record<string,string> {
  try{const raw=JSON.parse(Deno.env.get('BUKLOD_APPROVED_FACEBOOK_PAGES_JSON')??'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}
 }
 async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pages:Record<string,string>,token:string,photoSources:Set<string>,rssFull:Set<string>) {
- const tasks:Promise<any[]>[]=[];
+ const tasks:Promise<any[]>[]=[], directIndexes:number[]=[];
+ const directTask=(task:Promise<any[]>)=>{directIndexes.push(tasks.length);tasks.push(task);};
  const direct=(DIRECT_RSS as Record<string,string>)[source.id];
- if(direct)tasks.push(requestText(new URL(direct),{'Accept':'application/rss+xml, application/xml, text/xml'}).then(xml=>directRss(xml,source,rssFull.has(source.id))));
+ if(direct)directTask(requestText(new URL(direct),{'Accept':'application/rss+xml, application/xml, text/xml'}).then(xml=>directRss(xml,source,rssFull.has(source.id))));
  // Discovery is clearly marked as a headline, not official full content.
  const rss=new URL('https://news.google.com/rss/search');
  rss.search=new URLSearchParams({q:'site:'+source.host+' when:14d',hl:'en-PH',gl:'PH',ceid:'PH:en'}).toString();
@@ -25,7 +26,7 @@ async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pag
  if(approved.has(source.id)){
  const url=new URL('https://'+source.host+'/wp-json/wp/v2/posts');
  url.search=new URLSearchParams({per_page:'5',_fields:'id,link,title,excerpt,content,date_gmt'}).toString();
- tasks.push(requestText(url).then(raw=>officialPosts(JSON.parse(raw),source)));
+ directTask(requestText(url).then(raw=>officialPosts(JSON.parse(raw),source)));
  }
  const page=pages[source.id];
  if(token&&typeof page==='string'&&/^\d{5,30}$/.test(page)){
@@ -35,7 +36,7 @@ async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pag
  tasks.push(requestText(url,{Authorization:'Bearer '+token}).then(raw=>facebookPosts(JSON.parse(raw).data,source,page,allowPhoto)));
  }
  const result=await Promise.allSettled(tasks);
- return {id:source.id,items:result.flatMap(x=>x.status==='fulfilled'?x.value:[]),failed:result.some(x=>x.status==='rejected'),available:result.some(x=>x.status==='fulfilled'),health:sourceHealth(source.id,result)};
+ return {id:source.id,items:result.flatMap(x=>x.status==='fulfilled'?x.value:[]),failed:result.some(x=>x.status==='rejected'),available:result.some(x=>x.status==='fulfilled'),health:sourceHealth(source.id,result),localChecks:directIndexes.map(i=>result[i])};
 }
 async function refresh(){
  const approved=new Set((Deno.env.get('BUKLOD_APPROVED_GOVERNMENT_WP_SOURCES')??'').split(',').map(x=>x.trim()));
@@ -46,7 +47,7 @@ async function refresh(){
  const rows=[];for(let i=0;i<SOURCES.length;i+=5)rows.push(...await Promise.all(SOURCES.slice(i,i+5).map(source=>sourceRead(source,approved,pages,token,photoSources,rssFull))));
  const items=mergeItems(rows.flatMap(r=>r.items));
  if(rows.every(r=>!r.available))throw Error('All sources unavailable');
- return {ok:true,generatedAt:new Date().toISOString(),items,sources:SOURCES,portals:OFFICIAL_PORTALS,sourceHealth:rows.map(r=>r.health),partial:rows.some(r=>r.failed),unavailable:rows.filter(r=>r.failed).map(r=>r.id)};
+ return {ok:true,generatedAt:new Date().toISOString(),items,sources:SOURCES,portals:OFFICIAL_PORTALS,sourceHealth:rows.map(r=>r.health),localCoverage:localSourceCoverage(rows.map(r=>({id:r.id,results:r.localChecks}))),partial:rows.some(r=>r.failed),unavailable:rows.filter(r=>r.failed).map(r=>r.id)};
 }
 
 // Scheduled mode uses one persistent, service-role-only snapshot, not a fan-out per reader.
@@ -101,3 +102,4 @@ Deno.serve(async req=>{
  return Response.json({ok:false,error:'News sources temporarily unavailable'},{status:503,headers:cors});
  }
 });
+

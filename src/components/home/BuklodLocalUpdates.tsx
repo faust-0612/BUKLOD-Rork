@@ -11,7 +11,7 @@ type Item={localities?:Locality[];id:string;sourceId:string;source:string;catego
 type Source={id:string;name:string;category:string;url:string};
 type Portal={id:string;source:string;title:string;url:string};
 type SourceHealth={id:string;state:'available'|'partial'|'empty'|'unavailable';count:number};
-type Feed={ok:boolean;generatedAt:string;items:Item[];sources:Source[];portals?:Portal[];sourceHealth?:SourceHealth[];partial?:boolean;stale?:boolean};
+type Feed={ok:boolean;generatedAt:string;items:Item[];sources:Source[];portals?:Portal[];sourceHealth?:SourceHealth[];localCoverage?:{state:'checked'|'partial'|'unavailable'};partial?:boolean;stale?:boolean};
 const KEY='buklod:local-government-updates:v1', TTL=15*60_000, MAX_OFFLINE=24*60*60_000;
 let current:Feed|null=null;
 let pending:Promise<Feed>|null=null;
@@ -35,6 +35,7 @@ const locationKey=(value:string)=>value.trim().normalize('NFC').toLowerCase().re
 const CATEGORIES=['All','Local','Safety','Science','Education','Health','Services'];
 
 const FALLBACK_PORTALS:Portal[]=[
+ {id:'pia-regional',source:'Philippine Information Agency',title:'Regional news across the Philippines',url:'https://pia.gov.ph/category/regions/'},
  {id:'pagasa-cyclone',source:'DOST-PAGASA',title:'Tropical cyclone bulletin',url:'https://www.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin'},
  {id:'phivolcs-earthquake',source:'DOST-PHIVOLCS',title:'Latest earthquake information',url:'https://earthquake.phivolcs.dost.gov.ph/'},
  {id:'dost4a-news',source:'DOST CALABARZON',title:'Regional science and technology news',url:'https://region4a.dost.gov.ph/category/news/'}
@@ -179,6 +180,13 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
    (!townKey||typeof place?.municipality==='string'&&locationKey(place.municipality)===townKey)&&
    (!provinceKey||typeof place?.province==='string'&&locationKey(place.province)===provinceKey)));
  const filtered=(feed?.items??[]).filter(x=>matchesLocation(x)&&(category==='All'||category===x.category)&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
+ const regionalPortal=FALLBACK_PORTALS.find(p=>p.id==='pia-regional')!;
+ const localFresh=!!feed&&!error&&!feed.stale&&Date.now()-Date.parse(feed.generatedAt)<=TTL;
+ const localEmptyMessage=!localFresh||!feed?.localCoverage||feed.localCoverage.state==='unavailable'
+   ?'Hindi makumpirma ngayon ang lokal na updates. Tingnan ang opisyal na regional news.'
+   :feed.localCoverage.state==='partial'
+     ?'Walang tugma sa mga nasuring lokal na feed. May mga source na hindi pa ma-check.'
+     :'Walang tugma sa mga nasuring opisyal na feed. Hindi ibig sabihin na walang bagong advisory.';
  const sourceDirectory=(feed?.sources?.length?feed.sources:FALLBACK_SOURCES).filter(s=>(category==='All'||category===s.category)&&(!search.trim()||(s.name+' '+s.url).toLowerCase().includes(search.trim().toLowerCase())));
  const muted={color:theme.textMuted,fontSize:12};
  const body={color:theme.textPrimary,fontSize:15,lineHeight:23};
@@ -198,14 +206,15 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  {locationFiltered&&<Pressable accessibilityRole="button" style={button} onPress={()=>{setMunicipality('');setProvince('');setLimit(8);}}><Text style={{color:theme.accent}}>Clear location</Text></Pressable>}
  </View>
  {locationFiltered&&<Text style={muted}>Showing articles with a matching place from the available official feeds. Not all areas have current items.</Text>}
+ {locationFiltered&&(category!=='All'||!(feed?.portals??FALLBACK_PORTALS).some(p=>p.id==='pia-regional'))&&<Pressable accessibilityRole="link" onPress={()=>void openSource(regionalPortal.url)} style={button}><Text style={{color:theme.accent}}>{regionalPortal.title} · PIA</Text></Pressable>}
  <TextInput accessibilityLabel="Search government updates" placeholder="Search barangay, town, agency or topic" placeholderTextColor={theme.textMuted} value={search} onChangeText={s=>{setSearch(s);setLimit(8);}} style={[button,{color:theme.textPrimary}]}/>
  <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}><Pressable disabled={busy} accessibilityRole="button" onPress={()=>void refresh(true)} style={button}><Text style={{color:theme.accent}}>Refresh</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setDirectory(!directory)} style={button}><Text style={{color:theme.accent}}>Sources</Text></Pressable>{busy&&<ActivityIndicator color={theme.accent}/>}</View>
  {feed&&<Text style={muted}>Last synchronized: {new Date(feed.generatedAt).toLocaleString()}{error||feed.stale||Date.now()-Date.parse(feed.generatedAt)>TTL?' · Cached / may be outdated':''}{feed.partial?' · Some sources unavailable':''}</Text>}
  {error&&<Text style={{color:theme.danger}}>Hindi makuha ang bagong updates. Subukang muli. {feed?'Showing available cached headlines.':'Official bulletin links remain available.'}</Text>}
- {(category==='All'||category==='Safety'||category==='Science')&&(feed?.portals??FALLBACK_PORTALS).filter(p=>category==='All'||(category==='Science'?p.id==='dost4a-news':p.id!=='dost4a-news')).map(p=><Pressable key={p.id} accessibilityRole="link" onPress={()=>void openSource(p.url)} style={button}><Text style={{...body,fontWeight:'700'}}>{p.title}</Text><Text style={muted}>{p.source} · Open official bulletin (no Facebook)</Text></Pressable>)}
+ {(category==='All'||category==='Safety'||category==='Science')&&(feed?.portals??FALLBACK_PORTALS).filter(p=>category==='All'||(category==='Science'?p.id==='dost4a-news':p.id!=='dost4a-news'&&p.id!=='pia-regional')).map(p=><Pressable key={p.id} accessibilityRole="link" onPress={()=>void openSource(p.url)} style={button}><Text style={{...body,fontWeight:'700'}}>{p.title}</Text><Text style={muted}>{p.source} · Open official bulletin (no Facebook)</Text></Pressable>)}
  {(directory||(!busy&&error&&!feed))&&<Text style={muted}>Official source directory · links only, not current advisories</Text>}
  {(directory||(!busy&&error&&!feed))&&sourceDirectory.map(s=><Pressable key={s.id} accessibilityRole="link" onPress={()=>void openSource(s.url)} style={button}><Text style={body}>{s.name}</Text><Text style={muted}>{s.category} · {!feed||feed.stale||error?'Not currently verified':HEALTH_LABEL[feed.sourceHealth?.find(x=>x.id===s.id)?.state??'unavailable']}</Text></Pressable>)}
- {!busy&&!filtered.length&&<Text style={muted}>Walang nakuhang updates para sa filter na ito. Hindi ibig sabihin na walang bagong advisory.</Text>}
+ {!busy&&!filtered.length&&<Text style={muted}>{locationFiltered?localEmptyMessage:'Walang nakuhang updates para sa filter na ito. Hindi ibig sabihin na walang bagong advisory.'}</Text>}
  {filtered.slice(0,limit).map(x=><View key={x.id} style={[button,{gap:7}]}>
  <Text style={muted}>{x.source} · {x.category} · {new Date(x.publishedAt).toLocaleString()}</Text>
  <Text style={{...body,fontWeight:'800'}}>{x.title}</Text>
@@ -218,3 +227,4 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  </>}
  </View>;
 }
+

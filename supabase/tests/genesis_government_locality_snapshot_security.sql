@@ -2,7 +2,7 @@
 begin;
 do $test$
 declare
-  payload jsonb := '{"items":[{"mode":"headline","localities":[{"municipality":"San Jose","province":"Antique"}]}]}'::jsonb;
+  payload jsonb := '{"localCoverage":{"state":"partial"},"items":[{"mode":"headline","localities":[{"municipality":"San Jose","province":"Antique"},{"municipality":"BUTUAN CITY","province":""}]}]}'::jsonb;
 begin
   if not exists (select from pg_class where oid='public.buklod_government_feed_snapshot'::regclass and relrowsecurity) then
     raise exception 'Government snapshot must have row level security';
@@ -22,10 +22,14 @@ begin
   insert into public.buklod_government_feed_snapshot(id,payload) values(1,payload)
     on conflict(id) do update set payload=excluded.payload;
   if not exists(select from public.buklod_government_feed_snapshot s where s.id=1
-      and s.payload #>> '{items,0,localities,0,province}'='Antique') then
+      and s.payload #>> '{items,0,localities,0,province}'='Antique'
+      and s.payload #>> '{items,0,localities,1,municipality}'='BUTUAN CITY'
+      and s.payload #>> '{items,0,localities,1,province}'=''
+      and s.payload #>> '{localCoverage,state}'='partial') then
     raise exception 'Locality metadata did not round-trip';
   end if;
   execute 'reset role';
 end;
 $test$;
 rollback;
+

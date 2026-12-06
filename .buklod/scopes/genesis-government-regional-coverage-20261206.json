@@ -1,0 +1,62 @@
+{
+  "contractVersion": 2,
+  "objective": "Make the nationwide official Government Updates fallback and feed availability accurate without adding one LGU at a time.",
+  "baseRef": "3f950975faa41260b71d8060f929cc6e595988fa",
+  "productionBaselineEvidence": "Public Philippine Information Agency Regional News page verified; ordinary release-environment RSS/upstream reads challenged. No production snapshot or source activation claimed.",
+  "chosenApproach": "Recognize publisher-stamped city-only labels, record health of direct locality checks separately, and expose the same verified nationwide government directory from all location filters.",
+  "selectionRationale": "A generic fallback works across provinces, avoids inferred municipality/province affiliation, and prevents an unavailable direct feed being shown as a checked empty result.",
+  "preserveBehaviors": [
+    "Keep authorized full-text, private snapshot roles, exact province matching, stale content restrictions and national safety links untouched."
+  ],
+  "alternativeApproaches": [
+    "One RSS feed per city rejected: not nationwide, requires per-LGU maintenance and repeats prior rollout error.",
+    "Treat indexed or challenged responses as direct official local results rejected: yields misleading coverage."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "app-runtime",
+    "locality-coverage"
+  ],
+  "regressionTests": [
+    "tests/genesis-government-updates-20261202.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-government-regional-coverage-20261206.json",
+    ".github/workflows/genesis-government-regional-coverage-qa.yml",
+    "docs/genesis-government-regional-coverage.md",
+    "src/components/home/BuklodLocalUpdates.tsx",
+    "supabase/functions/buklod-government-updates/core.mjs",
+    "supabase/functions/buklod-government-updates/index.ts",
+    "tests/genesis-government-updates-20261202.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql"
+  ],
+  "acceptanceChecks": [
+    "City-only PIA proof cannot match a province it did not publish.",
+    "Empty and unavailable locality sources stay separate; stale snapshot is explicit.",
+    "Private Postgres snapshot ACL stays unchanged; no production action from QA."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Show nationwide official local-news fallback without claiming missing coverage or sending user-entered locations upstream.",
+      "preservedBehaviors": [
+        "Keep exact municipality and province matching, and show old cache as stale."
+      ],
+      "tests": [
+        "tests/genesis-government-updates-20261202.test.mjs",
+        "supabase/tests/genesis_government_locality_snapshot_security.sql"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Retain locality coverage metadata only in the already-private snapshot while separating verified and unavailable sources.",
+      "preservedBehaviors": [
+        "No browser or member gets direct write or read access to the private raw snapshot."
+      ],
+      "tests": [
+        "supabase/tests/genesis_government_locality_snapshot_security.sql"
+      ]
+    }
+  ]
+}
