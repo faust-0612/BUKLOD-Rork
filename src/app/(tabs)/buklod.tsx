@@ -1263,6 +1263,7 @@ function LegacyPublicBuklodScreen(){
   ? notificationParams.focusPostId.trim() : '';
  const focusComments = notificationParams.focusComments==='1';
  const [focusedPost,setFocusedPost]=useState<any|null>(null);
+const focusedPostOwnerRef=useRef('');
  const [focusLoading,setFocusLoading]=useState(false);
  const [focusUnavailable,setFocusUnavailable]=useState(false);
  const [category,setCategory]=useState<
@@ -5219,6 +5220,7 @@ useEffect(()=>{
     return;
   }
   let current=true;
+  focusedPostOwnerRef.current = String(user.id);
   setFocusedPost(null);
   setFocusLoading(true);
   setFocusUnavailable(false);
@@ -5375,15 +5377,16 @@ const communityFeedRows =
             !Boolean(post.is_reel),
         );
 
-      const selectedPosts = focusedPost
-        ? [focusedPost,...visiblePosts.filter(post=>String(post.id)!==String(focusedPost.id))]
+      const eligibleFocusedPost = focusedPostOwnerRef.current === String(user?.id ?? '') && user?.id ? focusedPost : null;
+      const selectedPosts = eligibleFocusedPost
+        ? [eligibleFocusedPost,...visiblePosts.filter(post=>String(post.id)!==String(eligibleFocusedPost.id))]
         : visiblePosts;
 
       return buildCommunityFeedWithInlineAds(
          selectedPosts,
       );
     },
-     [posts,focusedPost,wallFeedIdentity],
+     [posts,focusedPost,wallFeedIdentity,user?.id],
   );
 
  const {
