@@ -82,11 +82,22 @@ jobs:
             done
           }
           snapshot before
-          cli channel:list --limit 50 --json --non-interactive > "$RUNNER_TEMP/channels-before.json"
-          node - "$RUNNER_TEMP/channels-before.json" "$branch" <<'NODE'
+          check_unmapped() {
+            local offset count
+            for offset in 0 25 50 75 100 125 150 175 200 225; do
+              cli channel:list --limit 25 --offset "$offset" --json --non-interactive > "$RUNNER_TEMP/channels-page.json"
+              count="$(node - "$RUNNER_TEMP/channels-page.json" "$branch" <<'NODE'
           const fs=require('node:fs'),a=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
-          if(!Array.isArray(a)||a.length>=50||JSON.stringify(a).includes(process.argv[3])) throw Error('Unable to prove QA branch has no channel');
+          if(!Array.isArray(a)||a.length>25||JSON.stringify(a).includes(process.argv[3])) throw Error('Unable to prove QA branch has no channel');
+          console.log(a.length);
           NODE
+              )"
+              if [ "$count" -lt 25 ]; then return 0; fi
+            done
+            echo 'Reached defensive channel inventory limit'
+            return 1
+          }
+          check_unmapped
           rc=0
           cli update --branch "$branch" --platform android --environment production --skip-bundler --input-dir .genesis-exact-ota --message "QA only: exact Genesis 3a1b7af artifact, no production channel" --json --non-interactive > "$RUNNER_TEMP/ota-result.json" || rc=$?
           # Expo can finalize an update despite reporting an upload error. Never retry blindly.
@@ -99,11 +110,7 @@ jobs:
           console.log('EXACT_ISOLATED_OTA',JSON.stringify({id:r.id,group:r.group,runtime:r.runtimeVersion,branch:process.argv[4],cliStatus:Number(process.argv[3]),publicationAuthorized:false}));
           NODE
           snapshot after
-          cli channel:list --limit 50 --json --non-interactive > "$RUNNER_TEMP/channels-after.json"
-          node - "$RUNNER_TEMP/channels-after.json" "$branch" <<'NODE'
-          const fs=require('node:fs'),a=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
-          if(!Array.isArray(a)||a.length>=50||JSON.stringify(a).includes(process.argv[3])) throw Error('Isolated QA branch must remain unmapped');
-          NODE
+          check_unmapped
           node - "$RUNNER_TEMP" <<'NODE'
           const fs=require('node:fs'),assert=require('node:assert/strict'),dir=process.argv[2];
           function read(file){return fs.readFileSync(dir+'/'+file,'utf8')}
