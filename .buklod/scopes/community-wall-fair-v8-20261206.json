@@ -22,7 +22,9 @@
     "tests/community-wall-fair-ranking.test.mjs",
     "tests/community-wall-fair-session.test.mjs",
     "tests/community-wall-performance-r2.test.mjs",
-    "supabase/tests/community-wall-fair-v8-assertions.sql"
+    "supabase/tests/community-wall-fair-v8-assertions.sql",
+    "tests/community-wall-performance-navigation-session.test.mjs",
+    "tests/community-wall-performance-media.test.mjs"
   ],
   "allowedPaths": [
     "src/lib/communityWallFairRanking.mjs",
@@ -36,7 +38,9 @@
     "tests/community-wall-performance-r2.test.mjs",
     "supabase/tests/community-wall-fair-v8-fixture.sql",
     "supabase/tests/community-wall-fair-v8-assertions.sql",
-    ".buklod/scopes/community-wall-fair-v8-20261206.json"
+    ".buklod/scopes/community-wall-fair-v8-20261206.json",
+    "tests/community-wall-performance-navigation-session.test.mjs",
+    "tests/community-wall-performance-media.test.mjs"
   ],
   "acceptanceChecks": [
     "Isolated PostgreSQL and source CI, full real-schema eligibility and query performance, full TS/Android/Web export, exact verified RC and production gates."
@@ -61,6 +65,17 @@
       "tests": [
         "tests/community-wall-fair-session.test.mjs",
         "tests/community-wall-performance-navigation-session.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "The v8 feed changes row selection, not media rendering or authorization; preserve canonical media hydration and no clearing on failed refresh.",
+      "preservedBehaviors": [
+        "Keep same media hydration and Android visible-only priority, retain media metadata on refresh, preserve ads and signed media access."
+      ],
+      "tests": [
+        "tests/community-wall-performance-media.test.mjs",
+        "tests/community-wall-fair-session.test.mjs"
       ]
     }
   ],
