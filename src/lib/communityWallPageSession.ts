@@ -4,7 +4,7 @@
 export type WallPageToken = { identity: string; offset: number; append: boolean };
 export type WallPageSession = { identity: string; nextOffset: number; ready: boolean; hasMore: boolean; active: WallPageToken | null; fairSession?: string; fairUnavailable?: boolean };
 export function createWallPageSession(): WallPageSession {
-  return { identity: '', nextOffset: 0, ready: false, hasMore: true, active: null };
+  return { identity: '', nextOffset: 0, ready: false, hasMore: true, active: null, fairSession: undefined, fairUnavailable: false };
 }
 export function beginWallPage(session: WallPageSession, identity: string, append: boolean): WallPageToken | null {
   if (session.identity !== identity) {

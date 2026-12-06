@@ -2041,7 +2041,7 @@ const load=useCallback(async(options?:{
     } else {
       const page = result.data;
       const valid = page && typeof page.session_id === 'string' && Array.isArray(page.rows) &&
-        Number.isInteger(page.next_offset) && page.next_offset >= offset186L &&
+        Number.isInteger(page.next_offset) && page.next_offset >= offset186L && page.next_offset <= 500 &&
         typeof page.has_more === 'boolean' && (!page.has_more || page.next_offset > offset186L) &&
         page.rows.length <= limit186L &&
         (!appendPage186L || page.session_id === session.fairSession);

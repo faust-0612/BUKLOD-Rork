@@ -41,7 +41,7 @@ create or replace function public.get_buklod_public_community_feed_v8_session(
   p_rotate boolean default false,p_limit integer default 40,p_offset integer default 0)
 returns jsonb language plpgsql volatile security definer set search_path='' as $$
 declare
-  actor uuid := (select auth.uid());
+  v_actor uuid := (select auth.uid());
   page_limit integer := greatest(1,least(coalesce(p_limit,40),100));
   page_offset integer := greatest(0,least(coalesce(p_offset,0),500));
   session_id uuid;
@@ -62,17 +62,17 @@ declare
   consumed integer := 0;
   page_rows jsonb;
 begin
-  if actor is null or not exists(select 1 from public.profiles v where v.id=actor and v.is_active=true) then
+  if v_actor is null or not exists(select 1 from public.profiles v where v.id=v_actor and v.is_active=true) then
     raise exception 'Authentication required' using errcode='42501';
   end if;
   if p_location_scope_id is not null and (
     not exists(select 1 from public.buklod_scopes s where s.id=p_location_scope_id and s.scope_type='LOCAL' and s.status in ('ACTIVE','RESTRICTED'))
-    or (not public.buklod_is_system_admin() and not public.buklod_scope_user_is_member_v1(p_location_scope_id,actor))
+    or (not public.buklod_is_system_admin() and not public.buklod_scope_user_is_member_v1(p_location_scope_id,v_actor))
   ) then raise exception 'Location filter unavailable' using errcode='42501'; end if;
   if p_session_id is not null then
     select s.id,s.post_ids into session_id,ids
       from private.buklod_wall_feed_sessions_v8 s
-      where s.id=p_session_id and s.actor=actor and s.location_id is not distinct from p_location_scope_id
+      where s.id=p_session_id and s.actor=v_actor and s.location_id is not distinct from p_location_scope_id
         and s.created_at>now()-interval '30 minutes';
     if session_id is null and not coalesce(p_rotate,false) then
       raise exception 'Wall feed session expired; refresh required' using errcode='22023';
@@ -82,22 +82,22 @@ begin
   if session_id is null or coalesce(p_rotate,false) then
     if page_offset<>0 then raise exception 'New feed requires offset zero' using errcode='22023'; end if;
     -- Serialize creation per account; cap storage and clean expired snapshots.
-    perform pg_advisory_xact_lock(hashtextextended(actor::text,8218));
-    delete from private.buklod_wall_feed_sessions_v8 s where s.actor=actor and
+    perform pg_advisory_xact_lock(hashtextextended(v_actor::text,8218));
+    delete from private.buklod_wall_feed_sessions_v8 s where s.actor=v_actor and
       (s.created_at<=now()-interval '30 minutes' or s.id in (
-        select old.id from private.buklod_wall_feed_sessions_v8 old where old.actor=actor
+        select old.id from private.buklod_wall_feed_sessions_v8 old where old.actor=v_actor
         order by old.created_at desc,old.id desc offset 3));
     -- Two bounded discovery windows. No full-table random sort.
     -- The older window rotates within the next 5,000 recent candidates.
     with recent as materialized (
       select p.id,p.created_at from public.community_posts p
       where p.audience='public' and p.scope_id is null and p.is_hidden=false and p.deleted_at is null
-        and private.buklod_wall_eligible_v8(p.id,actor,p_location_scope_id)
+        and private.buklod_wall_eligible_v8(p.id,v_actor,p_location_scope_id)
       order by p.created_at desc,p.id desc limit 350
     ), older as materialized (
       select p.id,p.created_at from public.community_posts p
       where p.audience='public' and p.scope_id is null and p.is_hidden=false and p.deleted_at is null
-        and private.buklod_wall_eligible_v8(p.id,actor,p_location_scope_id)
+        and private.buklod_wall_eligible_v8(p.id,v_actor,p_location_scope_id)
         and not exists(select 1 from recent r where r.id=p.id)
       order by p.created_at desc,p.id desc
       limit 150 offset case when (select count(*) from recent)<350 then 0 else
@@ -106,7 +106,7 @@ begin
       select p.id,p.created_at from public.community_posts p
       where (select count(*) from older)<150
         and p.audience='public' and p.scope_id is null and p.is_hidden=false and p.deleted_at is null
-        and private.buklod_wall_eligible_v8(p.id,actor,p_location_scope_id)
+        and private.buklod_wall_eligible_v8(p.id,v_actor,p_location_scope_id)
         and not exists(select 1 from recent r where r.id=p.id)
         and not exists(select 1 from older o where o.id=p.id)
       order by p.created_at desc,p.id desc limit (150-(select count(*) from older))
@@ -130,7 +130,7 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object('id',o.id,'owner',o.owner_id,
       'age',greatest(0,extract(epoch from (now()-o.created_at))/3600),
       'eng',coalesce(e.n,0),
-      'relevant',exists(select 1 from public.buklod_user_follows f where f.follower_id=actor and f.followed_user_id=o.owner_id),
+      'relevant',exists(select 1 from public.buklod_user_follows f where f.follower_id=v_actor and f.followed_user_id=o.owner_id),
       'prior',o.id=any(previous_ids))), '[]'::jsonb)
     into candidates from owners o left join engagement e on e.post_id=o.id;
 
@@ -166,13 +166,13 @@ begin
       if i<=top_window and not(chosen=any(previous_ids)) then novel:=novel+1; end if;
     end loop;
     insert into private.buklod_wall_feed_sessions_v8(actor,location_id,post_ids)
-      values(actor,p_location_scope_id,selected) returning id,post_ids into session_id,ids;
+      values(v_actor,p_location_scope_id,selected) returning id,post_ids into session_id,ids;
   end if;
   -- Read the next visible rows, scanning past revoked/deleted rows without duplicates.
   -- Consume through the last returned ordinal, or the end if fewer than page_limit remain.
   with authorized as materialized (
     select u.id,u.ord from unnest(ids) with ordinality u(id,ord)
-    where u.ord>page_offset and private.buklod_wall_eligible_v8(u.id,actor,p_location_scope_id)
+    where u.ord>page_offset and private.buklod_wall_eligible_v8(u.id,v_actor,p_location_scope_id)
     order by u.ord limit page_limit
   ), page as (
     select a.ord,p.id,case when m.privacy='anonymous' then null::uuid else p.user_id end user_id,
@@ -180,7 +180,7 @@ begin
       p.group_id,p.church_id,p.audience,p.body,p.category,p.created_at,p.media_path,p.media_mime_type,p.media_size_bytes,p.is_reel,
       coalesce(rx.counts,'{}'::jsonb) reaction_counts,coalesce(rx.total,0) total_reactions,
       coalesce(cm.n,0) comment_count,case when m.privacy='anonymous' then '[]'::jsonb else coalesce(mentions.items,'[]'::jsonb) end mentions,
-      case when m.privacy='anonymous' then false else exists(select 1 from public.buklod_user_follows f where f.follower_id=actor and f.followed_user_id=p.user_id) end is_following_author,
+      case when m.privacy='anonymous' then false else exists(select 1 from public.buklod_user_follows f where f.follower_id=v_actor and f.followed_user_id=p.user_id) end is_following_author,
       false shares_active_scope
     from authorized a join public.community_posts p on p.id=a.id
     left join public.buklod_community_post_meta m on m.post_id=p.id
