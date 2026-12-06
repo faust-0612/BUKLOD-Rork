@@ -91,9 +91,10 @@ import {
 } from '@/lib/supabase';
 import { acquireSharedRealtimeSubscription } from '@/lib/performance';
 import { subscribeBuklodPublicPostChanges } from '@/lib/buklodPublicCommunityRealtime';
-import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { getOfflineCache, setOfflineCache, removeOfflineCache } from '@/lib/offlineCache';
 import { keepStableCommunityMedia } from '@/lib/buklodOfflineSync';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
+import { boundedBuklodRead } from '@/lib/buklodReadBudget';
 import {
   BuklodCommunityPhotoCollage,
   communityPhotoCollageItems,
@@ -530,7 +531,13 @@ if (
   return 'Organization';
 }
 
-export default function BuklodExclusiveScopeCommunity({
+export default function BuklodExclusiveScopeCommunity(props: Props) {
+  const { user } = useAuth();
+  // Remount all private data and pending tasks when account or scope changes.
+  return <ScopedCommunitySession key={JSON.stringify([user?.id, props.scope.scope_type, props.scope.scope_id])} {...props} />;
+}
+
+function ScopedCommunitySession({
   scope,
   focusPostId,
   focusComments = false,
@@ -590,6 +597,7 @@ export default function BuklodExclusiveScopeCommunity({
       []
     );
   const postsRef = useRef(posts);
+  const feedAccessDeniedRef = useRef(false);
   postsRef.current = posts;
   const videoRefreshAttemptsRef = useRef(new Map<string, number>());
   const videoRefreshInFlightRef = useRef(new Set<string>());
@@ -920,6 +928,7 @@ export default function BuklodExclusiveScopeCommunity({
       .then(cached => {
         if (
           active &&
+          !feedAccessDeniedRef.current &&
           cached?.data?.length
         ) {
           setPosts(current =>
@@ -942,6 +951,7 @@ export default function BuklodExclusiveScopeCommunity({
   useEffect(() => {
     if (
       !user?.id ||
+      feedAccessDeniedRef.current ||
       posts.length === 0
     ) {
       return;
@@ -949,6 +959,7 @@ export default function BuklodExclusiveScopeCommunity({
 
     const timer =
       setTimeout(() => {
+        if (feedAccessDeniedRef.current) return;
         void setOfflineCache(
           scopedCommunityOfflineCacheKey,
           posts.slice(0, 80),
@@ -969,10 +980,23 @@ export default function BuklodExclusiveScopeCommunity({
     user?.id,
   ]);
   const scopeMediaLoadSeqRef = useRef(0);
+  const feedLimitRef = useRef(20);
+  const feedFlightRef = useRef<number | null>(null);
+  const feedQueuedRef = useRef(false);
+  const feedRetryUsedRef = useRef(false);
+  const feedUserScrolledRef = useRef(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [hasMoreFeed, setHasMoreFeed] = useState(false);
   const load =
     useCallback(
-      async () => {
+      async (): Promise<void> => {
+        if (feedFlightRef.current === scopeMediaLoadSeqRef.current) {
+          feedQueuedRef.current = true;
+          return;
+        }
         const loadSeq = ++scopeMediaLoadSeqRef.current;
+        feedFlightRef.current = loadSeq;
+        setFeedError(null);
         if (!postsRef.current.length) {
           setLoading(true);
         }
@@ -992,8 +1016,10 @@ export default function BuklodExclusiveScopeCommunity({
 
             // Ignore cache read completing after a scope/user switch.
             if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-            if (cached?.data?.length) {
+            if (!feedAccessDeniedRef.current && cached?.data?.length) {
               setPosts(cached.data);
+            } else if (!postsRef.current.length) {
+              setFeedError('Community is offline. Reconnect to refresh.');
             }
 
             return;
@@ -1003,14 +1029,14 @@ export default function BuklodExclusiveScopeCommunity({
             data,
             error,
           } =
-            await withBuklodTimeout<any>(
+            await boundedBuklodRead<any>(
               (supabase as any).rpc(
                 'buklod_scope_social_feed_v1',
                 {
                   p_scope_id:
                     scope.scope_id,
                   p_limit:
-                    120,
+                    feedLimitRef.current,
                 }
               ),
               8000,
@@ -1026,6 +1052,10 @@ export default function BuklodExclusiveScopeCommunity({
           const rows = (data ?? []) as SocialPost[];
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
 
+          feedAccessDeniedRef.current = false;
+          feedRetryUsedRef.current = false;
+          setHasMoreFeed(rows.length >= feedLimitRef.current && feedLimitRef.current < 120);
+          setLoading(false);
           // Paint the authorized scope posts immediately. Primary photos have
           // durable paths even when additional photo metadata is still coming.
           // An empty media_items means "still pending", not "deleted".
@@ -1128,39 +1158,26 @@ export default function BuklodExclusiveScopeCommunity({
           error: any
         ) {
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-          const cached =
-            user?.id
-              ? await getOfflineCache<SocialPost[]>(
-                  scopedCommunityOfflineCacheKey,
-                  {
-                    userId: user.id,
-                    allowStale: true,
-                  }
-                )
-              : null;
-
-          if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-          if (
-            cached?.data?.length
-          ) {
-            setPosts(
-              cached.data
-            );
+          const denied = /exclusive to active members|authentication required|permission denied|not authorized|jwt expired/i.test(String(error?.message ?? error));
+          if (denied) {
+            feedAccessDeniedRef.current = true;
+            if (user?.id) void removeOfflineCache(scopedCommunityOfflineCacheKey, user.id).catch(() => undefined);
+            setPosts([]);
+            setHasMoreFeed(false);
           }
-          else {
-            setPosts(
-              []
-            );
-
-            Alert.alert(
-              'Community',
-              error?.message ??
-                'Could not load this community.'
-            );
-          }
+          // Do not replace a successfully painted feed with stale disk data.
+          setFeedError(denied ? 'Community access is unavailable.' : 'Could not refresh community. Check your connection and retry.');
+          console.warn('Scoped community load:', error?.message ?? error);
         }
         finally {
-          if (scopeMediaLoadSeqRef.current === loadSeq) setLoading(false);
+          if (feedFlightRef.current === loadSeq) feedFlightRef.current = null;
+          if (scopeMediaLoadSeqRef.current === loadSeq) {
+            setLoading(false);
+            if (feedQueuedRef.current) {
+              feedQueuedRef.current = false;
+              void load();
+            }
+          }
         }
       },
       [
@@ -1175,11 +1192,29 @@ export default function BuklodExclusiveScopeCommunity({
 
   useEffect(
     () => {
+      feedLimitRef.current = 20;
+      feedQueuedRef.current = false;
+      feedRetryUsedRef.current = false;
+      feedUserScrolledRef.current = false;
+      setHasMoreFeed(false);
       void loadRef.current();
       return () => { scopeMediaLoadSeqRef.current += 1; };
     },
     [scope.scope_id, user?.id]
   );
+
+  useEffect(() => {
+    if (!scopedOnline || !feedError?.startsWith('Could not refresh') || feedRetryUsedRef.current) return;
+    const timer = setTimeout(() => {
+      feedRetryUsedRef.current = true;
+      void loadRef.current();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [feedError, scopedOnline, scope.scope_id, user?.id]);
+
+  useEffect(() => {
+    if (scopedOnline && feedError?.startsWith('Community is offline')) void loadRef.current();
+  }, [scopedOnline, feedError]);
 
   useEffect(
     () => {
@@ -4763,6 +4798,14 @@ return (
         style={isGenesisPreviewBuild() && mode === 'wall' ? { backgroundColor: 'transparent' } : undefined}
         onScroll={event => { reportBuklodDashboardScroll('scope', event.nativeEvent.contentOffset.y); noteBuklodVideoScroll(); }}
         scrollEventThrottle={64}
+        onScrollBeginDrag={() => { feedUserScrolledRef.current = true; }}
+        onEndReachedThreshold={0.25}
+        onEndReached={() => {
+          if (!feedUserScrolledRef.current || !hasMoreFeed || feedError || feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
+          feedUserScrolledRef.current = false;
+          feedLimitRef.current = Math.min(120, feedLimitRef.current + 20);
+          void load();
+        }}
         data={
           listData
         }
@@ -4823,8 +4866,20 @@ return (
         ListHeaderComponent={
           Header
         }
+        ListFooterComponent={
+          feedError || hasMoreFeed ? (
+            <Pressable accessibilityRole="button" onPress={() => {
+              if (feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
+              feedRetryUsedRef.current = false;
+              if (!feedError) feedLimitRef.current = Math.min(120, feedLimitRef.current + 20);
+              void load();
+            }} style={{padding:16, alignItems:'center'}}>
+              <Text style={styles.emptyText}>{feedError ? `${feedError} Tap to retry.` : 'Load more posts'}</Text>
+            </Pressable>
+          ) : null
+        }
         ListEmptyComponent={
-          loading ? (
+          feedError ? null : loading ? (
             <View
               style={
                 styles.empty
