@@ -48,7 +48,7 @@ jobs:
           assert runtime=='2.0.6-genesis-production-rc'
           def allow(u):
             p=urllib.parse.urlsplit(u)
-            return p.scheme=='https' and p.username is None and p.password is None and (p.hostname in ('expo.dev','storage.googleapis.com') or (p.hostname or '').endswith('.expo.dev'))
+            return p.scheme=='https' and p.username is None and p.password is None and (p.hostname in ('expo.dev','storage.googleapis.com','wf-artifacts.eascdn.net') or (p.hostname or '').endswith('.expo.dev'))
           class SignedRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, req, fp, code, msg, headers, newurl):
               if not allow(newurl): raise ValueError('Unexpected artifact redirect host: '+str(urllib.parse.urlsplit(newurl).hostname))
