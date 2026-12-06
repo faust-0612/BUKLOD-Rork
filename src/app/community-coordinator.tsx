@@ -1,14 +1,18 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Pressable,ScrollView,Share,Text,TextInput,View} from 'react-native';
 import {Redirect,router} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
 import {supabase} from '@/lib/supabase';
 import {useAuth} from '@/providers/AuthProvider';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
+import {CAMPAIGN_KINDS,MARKETING_MATERIALS,buildCoordinatorShareMessage,canPlanCampaign} from '@/lib/communityCoordinatorMarketing';
+import {loadMyBuklodReferralReconciliationV1} from '@/lib/buklodReferralV2';
 import {useBuklodScope} from '@/providers/BuklodScopeProvider';
 
 type Item={id:string;territory?:string;status?:string;category?:string;statement?:string;message?:string;decision_note?:string;resolution?:string;applicant?:string;owner_id?:string;expires_at?:string};
+type Campaign={id:string;kind:string;title:string;plan:string;status?:string;outcome?:string;review_note?:string;territory?:string};
+type Campaigns={mine:Campaign[];review:Campaign[]};
 type Hub={admin:boolean;applications:Item[];appointments:Item[];cases:Item[];review_applications:Item[];review_cases:Item[]};
 const categories=['WELFARE','PROTECTION','LEAVE','SUPPORT','APPEAL','RESIGNATION'];
 export default function CoordinatorScreen(){
@@ -20,9 +24,11 @@ export default function CoordinatorScreen(){
 function CoordinatorHub(){
  const {theme}=useBuklodTheme();const insets=useSafeAreaInsets();const {scopes}=useBuklodScope();
  const [hub,setHub]=useState<Hub|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[territory,setTerritory]=useState(''),[statement,setStatement]=useState(''),[appointment,setAppointment]=useState(''),[category,setCategory]=useState('SUPPORT'),[message,setMessage]=useState(''),[note,setNote]=useState('');
+ const [campaigns,setCampaigns]=useState<Campaigns|null>(null),[kind,setKind]=useState<string>('PROMOTION'),[title,setTitle]=useState(''),[plan,setPlan]=useState(''),[outcome,setOutcome]=useState(''),[campaignNote,setCampaignNote]=useState('');
+ const campaignKey=useRef('');
  const active=useRef(true),locked=useRef(false),appKey=useRef(''),caseKey=useRef('');
  const loadGeneration=useRef(0);
- async function load(){const generation=++loadGeneration.current;try{const {data,error:e}=await supabase.rpc('buklod_ccs_home_v1');if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e;setHub(data as Hub);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setError('Coordinator service unavailable. Retry when connected.');}}}
+ async function load(){const generation=++loadGeneration.current;try{const [{data,error:e},marketing]=await Promise.all([supabase.rpc('buklod_ccs_home_v1'),supabase.rpc('buklod_ccs_campaigns_v1')]);if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e;setHub(data as Hub);setCampaigns(marketing.error?null:marketing.data as Campaigns);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setCampaigns(null);setError('Coordinator service unavailable. Retry when connected.');}}}
  useEffect(()=>{active.current=true;void load();return()=>{active.current=false;}},[]);
  async function submit(name:string,args:Record<string,unknown>,done:()=>void){
   if(locked.current)return;locked.current=true;setBusy(true);setError('');
@@ -37,17 +43,40 @@ function CoordinatorHub(){
  const local=scopes.filter(s=>s.scope_type==='LOCAL'&&['BARANGAY','MUNICIPALITY_CITY','PROVINCE','REGION'].includes(s.geo_level??'')&&(!s.membership_status||s.membership_status==='ACTIVE'));
  return <ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,paddingTop:Math.max(16,insets.top),paddingBottom:insets.bottom+24,gap:10}}>
  {button('Back',()=>router.canGoBack()?router.back():router.replace('/hub' as any))}
- {heading('BUKLOD Coordinator Hub')}{txt('Lead. Serve. Grow. • BUKLOD appointment only, not a government credential.')}
+ {heading('BUKLOD Coordinator Hub')}{txt('Promote. Connect. Grow. • BUKLOD appointment only, not a government credential.')}
  {button('Refresh',()=>void load())}{busy&&<ActivityIndicator color={theme.accent}/>}
  {!!error&&<Text accessibilityRole="alert" style={{color:theme.textPrimary}}>{error}</Text>}
  {hub&&<>
+ {heading('Promotion & Marketing')}{txt('Our main mission: introduce BUKLOD, welcome new members, form partnerships and grow local communities. No member surveillance, unsolicited mass messaging or guaranteed earnings.')}
+ {hub.appointments.some(x=>canPlanCampaign(x.status))&&<>
+ {heading('Share approved introduction messages')}
+ {MARKETING_MATERIALS.map(m=><View key={m.id}>{button(m.label,()=>{if(locked.current)return;locked.current=true;setBusy(true);void (async()=>{try{const referral=await loadMyBuklodReferralReconciliationV1();if(!active.current)return;const text=buildCoordinatorShareMessage(m.id,referral.referral_code);if(!text)throw Error('Invalid invite');await Share.share({message:text});}catch{if(active.current)setError('Invite unavailable. Please retry.');}finally{locked.current=false;if(active.current)setBusy(false);}})();})}</View>)}
+ {txt('Sharing uses your existing referral code. No separate coordinator payout or campaign conversion is implied.')}
+ </>}
+ {campaigns===null?txt('Campaign service unavailable. Refresh to retry.'):null}
+ {campaigns&&hub.appointments.some(x=>canPlanCampaign(x.status))&&<>
+ {heading('Plan a local campaign')}{txt('Select an active appointment under My appointments below.')}
+ {CAMPAIGN_KINDS.map(k=><View key={k}>{button((k===kind?'Selected: ':'')+k,()=>{setKind(k);campaignKey.current='';})}</View>)}
+ {field(title,s=>{setTitle(s);campaignKey.current='';},'Campaign title',120)}
+ {field(plan,s=>{setPlan(s);campaignKey.current='';},'Plan, audience and intended activity. No private contact lists.')}
+ {button('Create campaign',()=>{campaignKey.current ||= Crypto.randomUUID();void submit('buklod_ccs_campaign_create_v1',{p_id:campaignKey.current,p_appointment:appointment,p_kind:kind,p_title:title,p_plan:plan},()=>{setTitle('');setPlan('');campaignKey.current='';});},!canPlanCampaign(hub.appointments.find(x=>x.id===appointment)?.status)||title.trim().length<5||plan.trim().length<10)}
+ </>}
+ {campaigns&&<>{heading('My campaigns')}{campaigns.mine.map(x=><View key={x.id} style={{gap:6}}>{txt(x.title+' — '+x.status)}{!!x.review_note&&txt(x.review_note)}
+ {['PLANNED','RETURNED'].includes(x.status??'')&&<>{field(outcome,setOutcome,'Aggregate outcome, no personal information')}{button('Submit campaign outcome',()=>void submit('buklod_ccs_campaign_submit_v1',{p_id:x.id,p_outcome:outcome},()=>setOutcome('')),outcome.trim().length<10)}</>}
+ </View>)}
+ {hub.admin&&<>{heading('Review submitted campaigns')}{field(campaignNote,setCampaignNote,'Required review note')}
+ {campaigns.review.map(x=><View key={x.id} style={{gap:6}}>{txt(x.title+' • '+x.territory)}{txt(x.plan)}{txt(x.outcome??'')}
+ {button('Verify outcome',()=>void submit('buklod_ccs_campaign_review_v1',{p_id:x.id,p_accept:true,p_note:campaignNote},()=>setCampaignNote('')),campaignNote.trim().length<5)}
+ {button('Return for improvement',()=>void submit('buklod_ccs_campaign_review_v1',{p_id:x.id,p_accept:false,p_note:campaignNote},()=>setCampaignNote('')),campaignNote.trim().length<5)}
+ </View>)}</>}
+ </>}
  {heading('Apply to serve')}{local.length===0&&txt('No eligible local membership found. Set up your location first.')}
  {local.map(s=><View key={s.scope_id}>{button((territory===s.scope_id?'Selected: ':'')+s.name,()=>{setTerritory(s.scope_id);appKey.current='';})}</View>)}
  {field(statement,s=>{setStatement(s);appKey.current='';},'Why do you want to serve?')}
  {button('Submit application',()=>{appKey.current ||= Crypto.randomUUID();void submit('buklod_ccs_apply_v1',{p_id:appKey.current,p_scope:territory,p_statement:statement},()=>{setStatement('');appKey.current='';});},!territory||statement.trim().length<10)}
  {hub.applications.map(x=><View key={x.id}>{txt((x.territory??'')+' — '+x.status)}{!!x.decision_note&&txt(x.decision_note)}</View>)}
  {heading('My appointments')}{hub.appointments.length===0&&txt('No appointment yet.')}
- {hub.appointments.map(x=><View key={x.id}>{button((appointment===x.id?'Selected: ':'')+(x.territory??'')+' — '+x.status,()=>{setAppointment(x.id);caseKey.current='';})}{txt('Term ends '+(x.expires_at??'').slice(0,10))}</View>)}
+ {hub.appointments.map(x=><View key={x.id}>{button((appointment===x.id?'Selected: ':'')+(x.territory??'')+' — '+x.status,()=>{setAppointment(x.id);caseKey.current='';campaignKey.current='';})}{txt('Term ends '+(x.expires_at??'').slice(0,10))}</View>)}
  {heading('Welfare & protection')}{txt('Confidential request to central administration. No guaranteed financial assistance. No emergency dispatch; contact local emergency services if immediate danger.')}
  {hub.appointments.length>0&&<>{categories.map(c=><View key={c}>{button((c===category?'Selected: ':'')+c,()=>{setCategory(c);caseKey.current='';})}</View>)}
  {field(message,s=>{setMessage(s);caseKey.current='';},'Describe the concern. Share only necessary information.',4000)}

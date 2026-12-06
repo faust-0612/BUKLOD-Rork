@@ -29,7 +29,20 @@ try{
  await as(admin);await rpc('decide',[app,true,'Approved after review']);await assert.rejects(rpc('decide',[other,true,'Duplicate seat']));
  await as(u);const appointment=(await home()).appointments[0].id;await rpc('case',[c,appointment,'LEAVE','Request family leave']);await rpc('case',[c,appointment,'LEAVE','Request family leave']);
  await as(v);await assert.rejects(rpc('case',[c,appointment,'LEAVE','Request family leave']));assert.equal((await home()).cases.length,0);
+ const campaign='00000000-0000-4000-8000-000000000009';
+ await rpc('campaign_create',[campaign,appointment,'PROMOTION','Town launch','Invite consenting residents to a demo']);
+ await rpc('campaign_create',[campaign,appointment,'PROMOTION','Town launch','Invite consenting residents to a demo']);
+ assert.equal((await rpc('campaigns')).rows[0].result.mine.length,1);
+ await rpc('campaign_submit',[campaign,'Held a community demonstration']);
+ await assert.rejects(rpc('campaign_review',[campaign,true,'Self approval']));
+ await as(v);assert.equal((await rpc('campaigns')).rows[0].result.mine.length,0);
+ assert.equal((await rpc('campaigns')).rows[0].result.review.length,0);
+ await assert.rejects(rpc('campaign_create',[other,appointment,'PROMOTION','Fake campaign','Attempt foreign appointment']));
+ await as(admin);assert.equal((await rpc('campaigns')).rows[0].result.review.length,1);
+ await rpc('campaign_review',[campaign,true,'Reviewed outcome']);
+ await as(u);assert.equal((await rpc('campaigns')).rows[0].result.mine[0].status,'VERIFIED');
  await as(admin);assert.equal((await home()).review_cases.length,1);await rpc('resolve',[c,true,'Leave approved']);
  await as(u);assert.equal((await home()).appointments[0].status,'LEAVE');assert.equal((await home()).cases[0].status,'RESOLVED');
+ await assert.rejects(rpc('campaign_create',[other,appointment,'PROMOTION','Leave campaign','Cannot run while on leave']));
  console.log('CCS isolated authorization, seat uniqueness, idempotency and welfare lifecycle PASS');
 }finally{await db.close()}

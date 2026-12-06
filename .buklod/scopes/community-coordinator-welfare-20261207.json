@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "objective": "Owner-approved marketing-first geographic coordinator system with confidential welfare and promotion tools, DEV only.",
+  "baseRef": "26abc36520e24de0bf6a94bbba77c9b8168d1ffd",
+  "productionBaselineEvidence": "Genesis integration source at 26abc365 inspected; R1 isolated PGlite QA run 47718746578 passed; production runtime and database catalog not independently verified. No production activation.",
+  "chosenApproach": "Reuse geographic memberships and existing referral identity; isolate campaign and welfare records in private schema with explicit RPC authorization.",
+  "selectionRationale": "Avoid duplicate location data, financial side effects, and member surveillance; keep release gates intact.",
+  "acceptanceChecks": [
+    "Isolated DB verifies authorization, case lifecycle, campaign lifecycle and idempotency.",
+    "Marketing message tests verify canonical link and active appointment eligibility.",
+    "No production migration or OTA."
+  ],
+  "preserveBehaviors": [
+    "Existing navigation, referral financial rules, authentication and membership isolation remain unchanged.",
+    "Welfare case privacy and existing app features retained."
+  ],
+  "alternativeApproaches": [
+    "Reject new referral ledger; existing attribution remains authoritative.",
+    "Reject generalized member monitoring and bulk messaging; use opt-in promotion and aggregate outcomes."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/community-coordinator-marketing.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/community_coordinator_r1_candidate.sql",
+    "scripts/db-reconcile/test-community-coordinator-r1.mjs",
+    "src/app/community-coordinator.tsx",
+    "docs/BUKLOD_COMMUNITY_COORDINATOR_COMPLETION.md",
+    "src/lib/communityCoordinatorMarketing.ts",
+    "tests/community-coordinator-marketing.test.mjs",
+    ".github/workflows/community-coordinator-r1-qa.yml",
+    "src/lib/buklodNavigationV2.ts",
+    ".buklod/scopes/community-coordinator-welfare-20261207.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add independent coordinator marketing-first route and feature search without replacing core app navigation.",
+      "preservedBehaviors": [
+        "Existing login guards, theme, welfare requests and referral attribution remain intact."
+      ],
+      "tests": [
+        "tests/community-coordinator-marketing.test.mjs"
+      ]
+    }
+  ]
+}

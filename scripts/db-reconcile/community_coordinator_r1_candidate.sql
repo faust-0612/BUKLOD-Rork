@@ -122,4 +122,78 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_apply_v1(uuid,uuid,text),public.buklod_ccs_decide_v1(uuid,boolean,text),public.buklod_ccs_case_v1(uuid,uuid,text,text),public.buklod_ccs_resolve_v1(uuid,boolean,text),public.buklod_ccs_home_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_apply_v1(uuid,uuid,text),public.buklod_ccs_decide_v1(uuid,boolean,text),public.buklod_ccs_case_v1(uuid,uuid,text,text),public.buklod_ccs_resolve_v1(uuid,boolean,text),public.buklod_ccs_home_v1() to authenticated;
+-- Marketing-first: coordinator campaigns are independent of financial referral attribution.
+create table buklod_ccs_private.campaigns (
+ id uuid primary key, appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ owner_id uuid not null references auth.users(id), scope_id uuid not null references public.buklod_scopes(id),
+ kind text not null check(kind in ('PROMOTION','ONBOARDING','PARTNERSHIP','COMMUNITY_EVENT','DIGITAL_CAMPAIGN')),
+ title text not null check(char_length(title) between 5 and 120),
+ plan text not null check(char_length(plan) between 10 and 2000),
+ status text not null default 'PLANNED' check(status in ('PLANNED','SUBMITTED','VERIFIED','RETURNED','CANCELLED')),
+ outcome text check(char_length(outcome)<=2000), review_note text,
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now(), reviewed_by uuid
+);
+create index ccs_campaign_owner on buklod_ccs_private.campaigns(owner_id,created_at desc);
+create index ccs_campaign_review on buklod_ccs_private.campaigns(status,created_at);
+alter table buklod_ccs_private.campaigns enable row level security;
+revoke all on buklod_ccs_private.campaigns from public,anon,authenticated;
+create function buklod_ccs_private.active_holder(p_holder uuid,p_appointment uuid) returns boolean
+language sql stable security definer set search_path='' as $
+ select exists(select 1 from buklod_ccs_private.appointments a join public.buklod_scope_memberships m on m.scope_id=a.scope_id and m.user_id=a.holder and m.membership_status='ACTIVE'
+ where a.id=p_appointment and a.holder=p_holder and a.status='ACTIVE' and a.expires_at>now())
+$;
+create function public.buklod_ccs_campaign_create_v1(p_id uuid,p_appointment uuid,p_kind text,p_title text,p_plan text) returns uuid
+language plpgsql security definer set search_path='' as $
+declare u uuid:=auth.uid(); t text:=btrim(p_title); p text:=btrim(p_plan); c buklod_ccs_private.campaigns%rowtype; s uuid;
+begin
+ if u is null or not buklod_ccs_private.active_holder(u,p_appointment) then raise exception 'Active appointment required' using errcode='42501'; end if;
+ if p_id is null or p_kind is null or p_kind not in ('PROMOTION','ONBOARDING','PARTNERSHIP','COMMUNITY_EVENT','DIGITAL_CAMPAIGN') or t is null or char_length(t) not between 5 and 120 or p is null or char_length(p) not between 10 and 2000 then raise exception 'Invalid campaign'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs:'||u::text,0));
+ select * into c from buklod_ccs_private.campaigns where id=p_id;
+ if found then
+  if c.owner_id=u and c.appointment_id=p_appointment and c.kind=p_kind and c.title=t and c.plan=p then return p_id; end if;
+  raise exception 'Request conflict' using errcode='23505';
+ end if;
+ if (select count(*) from buklod_ccs_private.campaigns where owner_id=u and created_at>now()-interval '1 day')>=5 then raise exception 'Daily campaign limit'; end if;
+ select scope_id into s from buklod_ccs_private.appointments where id=p_appointment;
+ insert into buklod_ccs_private.campaigns(id,appointment_id,owner_id,scope_id,kind,title,plan) values(p_id,p_appointment,u,s,p_kind,t,p);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'CAMPAIGN_CREATE',p_id);
+ return p_id;
+end $;
+create function public.buklod_ccs_campaign_submit_v1(p_id uuid,p_outcome text) returns void
+language plpgsql security definer set search_path='' as $
+declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype; n text:=btrim(p_outcome);
+begin
+ select * into c from buklod_ccs_private.campaigns where id=p_id for update;
+ if u is null or not found or c.owner_id<>u or not buklod_ccs_private.active_holder(u,c.appointment_id) then raise exception 'Forbidden' using errcode='42501'; end if;
+ if n is null or char_length(n) not between 10 and 2000 then raise exception 'Outcome required'; end if;
+ if c.status='SUBMITTED' and c.outcome=n then return; end if;
+ if c.status not in ('PLANNED','RETURNED') then raise exception 'Campaign not editable'; end if;
+ update buklod_ccs_private.campaigns set status='SUBMITTED',outcome=n,review_note=null,reviewed_by=null,updated_at=now() where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'CAMPAIGN_SUBMIT',p_id);
+end $;
+create function public.buklod_ccs_campaign_review_v1(p_id uuid,p_accept boolean,p_note text) returns void
+language plpgsql security definer set search_path='' as $
+declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype; n text:=btrim(p_note);
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501'; end if;
+ select * into c from buklod_ccs_private.campaigns where id=p_id for update;
+ if not found or c.owner_id=u then raise exception 'Forbidden' using errcode='42501'; end if;
+ if p_accept is null or n is null or char_length(n) not between 5 and 2000 or c.status<>'SUBMITTED' then raise exception 'Invalid review'; end if;
+ update buklod_ccs_private.campaigns set status=case when p_accept then 'VERIFIED' else 'RETURNED' end,review_note=n,reviewed_by=u,updated_at=now() where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'CAMPAIGN_REVIEW',p_id);
+end $;
+create function public.buklod_ccs_campaigns_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $
+declare u uuid:=auth.uid(); admin boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ admin:=coalesce(public.buklod_is_system_admin(),false);
+ return jsonb_build_object(
+ 'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select id,appointment_id,kind,title,plan,status,outcome,review_note from buklod_ccs_private.campaigns where owner_id=u order by created_at desc limit 50)x),'[]'::jsonb),
+ 'review',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select c.id,c.kind,c.title,c.plan,c.outcome,s.name as territory from buklod_ccs_private.campaigns c join public.buklod_scopes s on s.id=c.scope_id where c.status='SUBMITTED' and c.owner_id<>u order by c.created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end);
+end $;
+revoke all on function buklod_ccs_private.active_holder(uuid,uuid) from public,anon,authenticated;
+revoke all on function public.buklod_ccs_campaign_create_v1(uuid,uuid,text,text,text),public.buklod_ccs_campaign_submit_v1(uuid,text),public.buklod_ccs_campaign_review_v1(uuid,boolean,text),public.buklod_ccs_campaigns_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_campaign_create_v1(uuid,uuid,text,text,text),public.buklod_ccs_campaign_submit_v1(uuid,text),public.buklod_ccs_campaign_review_v1(uuid,boolean,text),public.buklod_ccs_campaigns_v1() to authenticated;
 commit;
