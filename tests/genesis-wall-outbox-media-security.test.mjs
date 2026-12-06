@@ -38,7 +38,7 @@ test('same-owner staging serialized and account folders isolated',async()=>{
  assert.equal((await p.restore(B,Y)).assets[0].uri,root+B+'/'+Y+'/0.jpg');
 });
 test('limits, untrusted paths, GIF retirement and unknown sizes fail before copying',async()=>{
- const f=fixture(),p=f.open();await assert.rejects(p.stage('../x',X,draft,media),/account/);
+ const f=fixture(),p=f.open();assert.throws(()=>p.stage('../x',X,draft,media),/account/);
  await assert.rejects(p.stage(A,'../x',draft,media),/identity/);
  await assert.rejects(p.stage(A,X,draft,[{uri:'https://example.org/photo.jpg',mimeType:'image/jpeg'}]),/local media/);
  await assert.rejects(p.stage(A,X,draft,[{uri,mimeType:'image/gif'}]),/local media/);
