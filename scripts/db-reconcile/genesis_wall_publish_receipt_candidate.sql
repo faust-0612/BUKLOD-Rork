@@ -24,6 +24,7 @@ declare
  first_photo jsonb;
  item_count integer;
  video_count integer := 0;
+ gif_count integer := 0;
  video_present boolean := false;
  media_path text;
  mime text;
@@ -73,10 +74,12 @@ begin
    raise exception 'Uploaded media not found for owner' using errcode='42501';
   end if;
   if mime like 'video/%' then video_count:=video_count+1; video_present:=true;
-  elsif mime not like 'image/%' or mime='image/gif' then raise exception 'Unsupported media' using errcode='22023';
+  elsif mime='image/gif' then gif_count:=gif_count+1;
+  elsif mime not like 'image/%' then raise exception 'Unsupported media' using errcode='22023';
   end if;
   if first_item is null then first_item:=item; end if;
  end loop;
+ if gif_count>0 and item_count<>1 then raise exception 'GIF must be the only media item' using errcode='22023'; end if;
  if video_count>1 or item_count-video_count>10 then raise exception 'Media limit exceeded' using errcode='22023'; end if;
  if (select count(distinct value->>'media_path') from jsonb_array_elements(p_media))<>item_count then
   raise exception 'Duplicate media paths' using errcode='22023';
@@ -85,7 +88,11 @@ begin
  -- Use the existing canonical write and its existing BP/QMP, membership and mention rules.
  new_id := public.create_buklod_community_post_v3(
   p_audience,p_group_id,p_category,
-  case when video_present and trim(coalesce(p_body,''))='' then 'Shared a video.' else coalesce(p_body,'') end,
+  case when trim(coalesce(p_body,''))<>'' then p_body
+       when video_present then 'Shared a video.'
+       when gif_count=1 then 'Shared a GIF.'
+       when item_count=0 then 'Shared an update.'
+       else coalesce(p_body,'') end,
   first_photo->>'media_path',first_photo->>'media_mime_type',(first_photo->>'media_size_bytes')::bigint,
   coalesce(p_mentions,'{}'::uuid[]),p_duration,false);
  if new_id is null then raise exception 'Missing canonical post id'; end if;

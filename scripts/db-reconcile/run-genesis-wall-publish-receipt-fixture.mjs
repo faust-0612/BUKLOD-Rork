@@ -6,7 +6,7 @@ const db=new PGlite();
 const fn='public.buklod_publish_wall_once_v1(uuid,uuid,text,uuid,text,text,uuid[],numeric,jsonb)';
 const A='fa000000-0000-0000-0000-000000000001',B='fa000000-0000-0000-0000-000000000002';
 const op='aa000000-0000-0000-0000-000000000001',op2='aa000000-0000-0000-0000-000000000002';
-const path=A+'/wall/photo.jpg',other=B+'/wall/photo.jpg';
+const path=A+'/wall/photo.jpg',other=B+'/wall/photo.jpg',gif=A+'/wall/animation.gif';
 const image=(p=path)=>({media_path:p,media_mime_type:'image/jpeg',media_size_bytes:123});
 const rows=(q,p)=>db.query(q,p).then(x=>x.rows);
 const login=async owner=>{await db.exec('reset role; set role authenticated');await rows("select set_config('request.jwt.claim.sub',$1,false)",[owner]);};
@@ -21,7 +21,7 @@ try {
  create table public.profiles(id uuid primary key,is_active boolean);
  insert into public.profiles values ('${A}',true),('${B}',true);
  create table storage.objects(bucket_id text,name text);
- insert into storage.objects values ('community-media','${path}'),('community-media','${other}');
+ insert into storage.objects values ('community-media','${path}'),('community-media','${other}'),('community-media','${gif}');
  create table public.fixture_posts(id uuid primary key default gen_random_uuid(),owner_id uuid,body text,media jsonb);
  create table public.fixture_awards(post_id uuid primary key);
  create function public.create_buklod_community_post_v3(text,uuid,text,text,text,text,bigint,uuid[],numeric,boolean) returns uuid language plpgsql as $$
@@ -62,6 +62,16 @@ try {
  await login(A);
  assert.equal(await publish(A,op,[image()]),id);
  assert.deepEqual(await counts(),{posts:1,awards:2,receipts:2});
+ const gifOp='aa000000-0000-0000-0000-000000000003';
+ const gifItem={media_path:gif,media_mime_type:'image/gif',media_size_bytes:321};
+ await assert.rejects(publish(A,gifOp,[gifItem,image()],''),/GIF must be the only media item/);
+ assert.deepEqual(await counts(),{posts:1,awards:2,receipts:2});
+ await login(A);
+ const gifId=await publish(A,gifOp,[gifItem],'');
+ assert.equal(await publish(A,gifOp,[gifItem],''),gifId);
+ await db.exec('reset role');
+ assert.equal((await rows('select body from public.fixture_posts where id=$1',[gifId]))[0].body,'Shared a GIF.');
+ assert.deepEqual(await counts(),{posts:2,awards:3,receipts:3});
  await db.exec("update public.profiles set is_active=false where id='"+A+"'");
  await login(A);
  await assert.rejects(publish(A,op,[image()]),/Active account required/);

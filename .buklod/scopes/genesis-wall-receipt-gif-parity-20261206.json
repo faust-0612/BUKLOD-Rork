@@ -1,0 +1,34 @@
+{
+  "contractVersion": 2,
+  "objective": "Preserve existing standalone GIF publishing and empty caption fallbacks in the ungranted atomic receipt candidate.",
+  "baseRef": "4ef4a18697c0e83d25bd5b80ee17a60beb9f2a00",
+  "productionBaselineEvidence": "Current coordinated composer src/app/(tabs)/buklod.tsx requires GIF alone, supplies Shared a GIF. or Shared an update. fallback, and uses canonical v3 create/v7 attach; receipt is standby only.",
+  "chosenApproach": "Extend candidate media validation and synthetic fixture without enabling RPC.",
+  "selectionRationale": "Avoid losing existing GIF functionality when future idempotent client is connected.",
+  "preserveBehaviors": [
+    "Existing legacy RPCs, authorization, canonical reward triggers and no live grants.",
+    "GIF alone; video/photos retain limits and caption semantics."
+  ],
+  "alternativeApproaches": [
+    "Reject all GIFs: existing feature regression.",
+    "Grant candidate immediately: unsafe before real-schema and client checks."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-publish-receipt-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/genesis_wall_publish_receipt_candidate.sql",
+    "scripts/db-reconcile/run-genesis-wall-publish-receipt-fixture.mjs",
+    "tests/genesis-wall-publish-receipt-security.test.mjs",
+    ".buklod/scopes/genesis-wall-receipt-gif-parity-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Fixture verifies mixed GIF rejection, single GIF exact replay and one reward, existing tests retained.",
+    "No activation or release authorization."
+  ],
+  "lockedFeatureChanges": []
+}
