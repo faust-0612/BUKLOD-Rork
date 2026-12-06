@@ -1,0 +1,42 @@
+name: Genesis Academy QR cutover QA
+on:
+  push:
+    branches: [qa/genesis-academy-qr-cutover-20261206]
+permissions:
+  contents: read
+jobs:
+  isolated-qr:
+    if: github.ref == 'refs/heads/qa/genesis-academy-qr-cutover-20261206'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install fixture-only tools
+        run: |
+          set -euo pipefail
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/academy-fixture" --no-audit --no-fund             @electric-sql/pglite@0.3.15 pdf-lib@1.17.1 qrcode@1.5.4 pngjs@7.0.0 jsqr@1.4.0
+      - name: Verify PDF scan, web client, Edge handler, and DB budget
+        run: |
+          set -euo pipefail
+          export ACADEMY_TEST_DEPENDENCIES="$RUNNER_TEMP/academy-fixture"
+          export PGLITE_ENTRY="$ACADEMY_TEST_DEPENDENCIES/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test tests/academy-qr-cutover.test.mjs
+          node tests/academy-qr-budget.pg.mjs
+      - name: Export web bundle with fixture-only values
+        env:
+          EXPO_NO_DOTENV: '1'
+          APP_VARIANT: production
+          EXPO_PUBLIC_APP_ENV: production
+          EXPO_PUBLIC_SUPABASE_URL: https://example.invalid
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: fixture-not-a-key
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npx --no-install expo export --platform web --output-dir "$RUNNER_TEMP/academy-web-export"
+          node scripts/check-academy-qr-web-export.mjs "$RUNNER_TEMP/academy-web-export"

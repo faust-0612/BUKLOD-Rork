@@ -1,0 +1,11 @@
+# Academy QR: reviewed candidate addendum, no production writes
+
+Base: exact Genesis Android candidate 3a1b7afec7525fa08360c5cbc251e610cde3b7b8. Production currently serves the BUKLOD homepage for each of the three QR static asset paths. The status-only Edge verifier is not in the production Edge inventory. The existing issuer must continue without QR until its hosted destination has been independently verified.
+
+- Stage the migration and Edge verifier in an isolated environment. Public client roles must not execute the lookup RPC; only the Edge service role can. Keep the QR switch off. This patch adds a global per-minute budget for **authenticated proof lookups**, not an ingress/WAF limit for all HTTP requests. Confirm a provider-side anonymous request budget at the actual endpoint before enabling it. The switch affects issuance as well as verification; verify both fail closed before and during rollout.
+- Run the static export guard on the exact web output; all three paths must be served with proper media types and exact candidate bytes. The Android archive carrying the files is not a web deployment. Do not replace the homepage or put real verification proofs in smoke tests, URLs, or logs.
+- Set the shared server-only QR key securely and retain it for previously issued QR tokens. Do not overwrite an existing key. Verify anonymous clients get only status and the live origin cannot issue an unbounded number of requests.
+- Before coordinating public activation, run web asset readback and an isolated PDF→scan→verification test against a synthetic award and actual hosted release candidate. Check that the known current certificate issuer keeps working during rollback; once real QR certificates exist, keep their verification path available, even if issuance of new QR certificates is paused. Do not delete proof keys or assets.
+- This draft is unmerged. No valid production request, migration, secret provision, deployment, or rollout was performed in the dry run.
+
+Local checks: 5 new Edge/host checks including pixel-decoding a synthetic PDF QR; isolated PostgreSQL roles, status-only query, 120 admitted lookups, 121st refused, refill and bounded storage verified. Static export check passed against the exact archived files and rejected homepage substitution. Existing unchanged base fixture tests: 7 passed. No actual device test.
