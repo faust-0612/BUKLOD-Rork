@@ -1,0 +1,148 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-conso-wall-qa-20261206.json",
+  "objective": "Verify the combined non-publishing Wall R2, fair-feed and v8 backend candidate plus Android artifact verifier against the media-recovery integration baseline",
+  "baseRef": "ba6149b54354e94bfa6bf275ca4b1a8dca4f3323",
+  "productionBaselineEvidence": "Exact integration baseline ba6149b and original candidate heads d99813f, 6511096, a39e500; source CI evidence #1241/#1245/#1246/#1240. No exact live OTA fingerprint or coordinated backend cutover verified.",
+  "chosenApproach": "One isolated workstream with a single explicit V2 manifest covering every changed path. The original component manifests remain in their original branches and Git parents. Both backend SQL drafts remain nondeploying.",
+  "selectionRationale": "Meet the existing single-scope rule without modifying or bypassing any engineering or production gate; preserve all original component regression proofs.",
+  "alternativeApproaches": [
+    "Override or skip protected-feature checks (rejected).",
+    "Merge unfinished production migrations or activate flags (rejected).",
+    "Maintain multiple competing isolated manifests on a single PR (rejected by current gate)."
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "wall-media",
+    "security",
+    "backend-security",
+    "release-identity",
+    "release-guard"
+  ],
+  "preserveBehaviors": [
+    "Preserve R2 offline cache, stale-response isolation, ad placement, native runtime, reward logic, and v7 Following/Latest.",
+    "No live migration or client RPC switch; existing v7 remains.",
+    "Require active auth and location authorization; never disclose anonymous owner or mentions.",
+    "Preserve visibility, deletion, moderation, author-only and following filters.",
+    "No ads, reward, native dependencies or production release changes.",
+    "Keep notification focus, navigation scroll anchors and For You/Following/Latest ranking.",
+    "Preserve signed media privacy, visible-only Android photo priority and offline cache.",
+    "Preserve current ad slots, SDK visibility, reward rules, anti-farming and existing server RPC.",
+    "Keep native package, runtime, and production OTA untouched.",
+    "Legacy OTA, production workflows, rollout flags, and release authorization are unchanged."
+  ],
+  "regressionTests": [
+    "tests/community-wall-fair-ranking.test.mjs",
+    "tests/community-wall-fair-session.test.mjs",
+    "tests/community-wall-performance-r2.test.mjs",
+    "supabase/tests/community-wall-fair-v8-assertions.sql",
+    "tests/community-wall-performance-navigation-session.test.mjs",
+    "tests/community-wall-performance-media.test.mjs",
+    "tests/community-wall-feed-backend-privacy.test.mjs",
+    "tests/community-wall-performance-pagination.test.mjs",
+    "tests/genesis-android-ota-artifact-gate.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-conso-wall-qa-20261206.json",
+    ".github/workflows/community-wall-fair-feed.yml",
+    ".github/workflows/community-wall-feed-v8-qa.yml",
+    ".github/workflows/community-wall-performance-r2.yml",
+    "docs/BUKLOD_WALL_FAIR_V8_DEV.md",
+    "docs/genesis-android-ota-artifact-gate.md",
+    "scripts/db-reconcile/community_wall_feed_v8_candidate.sql",
+    "scripts/db-reconcile/run-community-wall-feed-v8-isolated-qa.mjs",
+    "scripts/genesis-android-ota-artifact-gate.cjs",
+    "src/app/(tabs)/buklod.tsx",
+    "src/lib/communityMediaPrefetch.ts",
+    "src/lib/communityWallFairRanking.mjs",
+    "src/lib/communityWallPageSession.ts",
+    "supabase/drafts/community-wall-fair-v8.sql",
+    "supabase/tests/community-wall-fair-v8-assertions.sql",
+    "supabase/tests/community-wall-fair-v8-fixture.sql",
+    "tests/community-wall-fair-ranking.test.mjs",
+    "tests/community-wall-fair-session.test.mjs",
+    "tests/community-wall-feed-backend-privacy.test.mjs",
+    "tests/community-wall-performance-media.test.mjs",
+    "tests/community-wall-performance-navigation-session.test.mjs",
+    "tests/community-wall-performance-pagination.test.mjs",
+    "tests/community-wall-performance-r2.test.mjs",
+    "tests/fixtures/community-wall-feed-v8-postgres17.sql",
+    "tests/genesis-android-ota-artifact-gate.test.cjs"
+  ],
+  "acceptanceChecks": [
+    "Isolated PostgreSQL and source CI, full real-schema eligibility and query performance, full TS/Android/Web export, exact verified RC and production gates.",
+    "Isolated PostgreSQL fixture passes all modes and privacy regressions.",
+    "Production-like query plan and full compatibility verified before migration promotion.",
+    "Frozen For You snapshot and client cursor adoption separately gated.",
+    "Dependency-free governance source test and dedicated actual PostgreSQL runner both pass; missing PostgreSQL engine fails the dedicated job.",
+    "Run focused Node source tests and Engineering Accountability at exact PR head.",
+    "Verify server-consumed offsets, failed append retry, stale account/location/mode completion, and globally bounded media.",
+    "Full TypeScript, Android export, device profiling and verified RC are required before production.",
+    "Reject preview and legacy runtimes, incorrect build, mismatched SHA or tree, corrupted artifacts, and claimed publication authority.",
+    "Reconcile both v8 draft contracts into one reviewed backend path, and validate exact merged-source CI. No activation or production release before all required independent gates pass."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add versioned feed API without native changes; Isolate feed requests and bound speculative media work within the existing runtime.",
+      "preservedBehaviors": [
+        "Keep v7 and native runtime",
+        "Keep native runtime and dependency versions, server contract and all production settings unchanged."
+      ],
+      "tests": [
+        "tests/community-wall-fair-session.test.mjs",
+        "tests/community-wall-performance-r2.test.mjs",
+        "tests/community-wall-performance-pagination.test.mjs",
+        "tests/community-wall-performance-media.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Account-scoped cursor and auth; Isolate paginated feed and notification focus by authenticated account and feed context.",
+      "preservedBehaviors": [
+        "Keep privacy and navigation",
+        "Preserve notification focus, scrolling controls, and account privacy boundaries."
+      ],
+      "tests": [
+        "tests/community-wall-fair-session.test.mjs",
+        "tests/community-wall-performance-navigation-session.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "The v8 feed changes row selection, not media rendering or authorization; preserve canonical media hydration and no clearing on failed refresh.; Limit duplicate speculative photo downloads and preserve existing cache/visible rendering.",
+      "preservedBehaviors": [
+        "Keep same media hydration and Android visible-only priority, retain media metadata on refresh, preserve ads and signed media access.",
+        "Keep Android visible-only priority and existing authorized media rendering."
+      ],
+      "tests": [
+        "tests/community-wall-performance-media.test.mjs",
+        "tests/community-wall-fair-session.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Check Genesis artifacts without changing or enabling the legacy publisher.",
+      "preservedBehaviors": [
+        "Production workflow, proof requirements, and authorization remain fail-closed."
+      ],
+      "tests": [
+        "tests/genesis-android-ota-artifact-gate.test.cjs"
+      ]
+    }
+  ],
+  "componentEvidence": {
+    "sourceManifestPaths": [
+      ".buklod/scopes/community-wall-fair-v8-20261206.json",
+      ".buklod/scopes/community-wall-feed-v8-20261206.json",
+      ".buklod/scopes/community-wall-performance-r2-20261206.json",
+      ".buklod/scopes/genesis-android-ota-artifact-gate.json"
+    ],
+    "sourceHeads": [
+      "d99813fd703ca4fbf3c8412993a3fd7035b24e82",
+      "651109642c8c8d7c66166aa9797ac9c7cac52145",
+      "a39e500694db4fe0d68041a0f8cc1c4bf5a22555"
+    ]
+  },
+  "publicationStatus": "DEV_ONLY_NOT_MIGRATION_OR_RELEASE"
+}
