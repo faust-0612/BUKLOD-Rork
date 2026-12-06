@@ -1,0 +1,76 @@
+{
+  "contractVersion": 2,
+  "objective": "Reconcile Wall v8 For You and chronological contracts on the exact Genesis integration branch without publishing or enabling them in production.",
+  "baseRef": "986349e428fe9750d47e1152dcedaa294ad724fe",
+  "productionBaselineEvidence": "Production catalog read confirmed v7 only, the existing authorization/location procedures, no v8 endpoints, and no production Expo update for Genesis.",
+  "chosenApproach": "Private shared Wall eligibility, standby-only API SQL, independently scoped ranked snapshots and chronological opaque keysets.",
+  "selectionRationale": "Fair rotation and extended scrolling can coexist without changing v7 or trusting client offsets for chronological rows.",
+  "acceptanceChecks": [
+    "Node pager regressions and disposable PGlite activation/rollback pass.",
+    "No production migration or release triggered by this PR.",
+    "Full exact integration CI and production query planning needed before v8 production cutover."
+  ],
+  "preserveBehaviors": [
+    "Keep v7 for current installs, private anonymous identity and room-level scope boundaries.",
+    "Keep existing media loading and sponsored placements."
+  ],
+  "alternativeApproaches": [
+    "Offset-only chronology rejected because inserts can duplicate rows and v7 has a ceiling.",
+    "A new OTA before backend readiness was rejected because standby v8 intentionally denies execution."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/community-wall-performance-pagination.test.mjs",
+    "tests/community-wall-v8-navigation-access.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-wall-v8-coordinated-20261206.json",
+    ".github/workflows/genesis-wall-v8-coordinated-qa.yml",
+    "docs/genesis-wall-v8-cutover.md",
+    "scripts/db-reconcile/genesis_wall_v8_promotion_candidate.sql",
+    "scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs",
+    "src/app/(tabs)/buklod.tsx",
+    "src/lib/communityWallPageSession.ts",
+    "tests/community-wall-performance-pagination.test.mjs",
+    "tests/community-wall-v8-navigation-access.test.mjs",
+    "tests/fixtures/genesis-wall-v8-promotion-fixture.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Use chronological keysets for Latest and Following after exact endpoint availability.",
+      "preservedBehaviors": [
+        "Keep version fallback on the first missing-endpoint request and do not convert database timestamps."
+      ],
+      "tests": [
+        "tests/community-wall-performance-pagination.test.mjs",
+        "tests/community-wall-v8-navigation-access.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Read the next metadata page without changing media hydration or ad rendering.",
+      "preservedBehaviors": [
+        "Keep authorized media hydration and existing Wall rendering."
+      ],
+      "tests": [
+        "tests/community-wall-performance-pagination.test.mjs",
+        "tests/community-wall-v8-navigation-access.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Retain replay and stale-request checks when a chronological cursor is present.",
+      "preservedBehaviors": [
+        "Account, location, and mode changes cannot carry a stale paging token into the next view."
+      ],
+      "tests": [
+        "tests/community-wall-v8-navigation-access.test.mjs"
+      ]
+    }
+  ]
+}

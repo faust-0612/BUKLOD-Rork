@@ -1,0 +1,29 @@
+name: Genesis Wall v8 coordinated DB and client QA
+on:
+  pull_request:
+    branches: [integration/genesis-206-final-activation-20261203]
+    paths:
+      - 'scripts/db-reconcile/genesis_wall_v8_promotion_candidate.sql'
+      - 'scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs'
+      - '.github/workflows/genesis-wall-v8-coordinated-qa.yml'
+      - 'tests/fixtures/genesis-wall-v8-promotion-fixture.sql'
+      - 'tests/community-wall-v8-navigation-access.test.mjs'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test client paging and disposable database, no deploy credentials
+        run: |
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/wall-fixture" --no-audit --no-fund @electric-sql/pglite@0.3.15
+          export PGLITE_ENTRY="$RUNNER_TEMP/wall-fixture/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test tests/community-wall-performance-pagination.test.mjs tests/community-wall-fair-session.test.mjs tests/community-wall-v8-navigation-access.test.mjs
+          node scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs

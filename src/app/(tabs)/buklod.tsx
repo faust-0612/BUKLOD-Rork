@@ -172,7 +172,7 @@ import {
   communityPhotoPrefetchBudget,
   noteMeasuredRead,
 } from '@/lib/buklodNetworkQuality';
-import { createWallPageSession, beginWallPage, commitWallPage, finishWallPage } from '@/lib/communityWallPageSession';
+import { createWallPageSession, beginWallPage, commitWallPage, finishWallPage, chronologicalWallPage } from '@/lib/communityWallPageSession';
 import { recordCommunityFeedMetric, shouldReportCommunityFeedFailure } from '@/lib/communityFeedTelemetry';
 import { SCALE_LIMITS } from '@/lib/performanceScale';
 import {
@@ -2022,6 +2022,7 @@ const load=useCallback(async(options?:{
       .catch((err:any)=>({data:null,error:{message:String(err?.message ?? err ?? 'Community timed out.')}}));
   const legacyArgs = {p_location_scope_id:publicLocationScopeId,p_mode:communityFeedMode,p_limit:limit186L,p_offset:offset186L};
   let rpcResult: {data:any,error:any};
+  let chronological: ReturnType<typeof chronologicalWallPage> = null;
   if (communityFeedMode === 'for_you' && !session.fairUnavailable && (!appendPage186L || session.fairSession)) {
     const result = await rpcRead('get_buklod_public_community_feed_v8_session',{
       p_location_scope_id:publicLocationScopeId,
@@ -2051,6 +2052,27 @@ const load=useCallback(async(options?:{
         fairPage = {sessionId:page.session_id,nextOffset:page.next_offset,hasMore:page.has_more};
         rpcResult = {data:page.rows,error:null};
       }
+    }
+  } else if ((communityFeedMode === 'latest' || communityFeedMode === 'following') &&
+      !session.chronoUnavailable && (!appendPage186L || session.chronoCursor)) {
+    const before = appendPage186L ? session.chronoCursor : null;
+    const result = await rpcRead('get_buklod_public_community_feed_v8_page',{
+      p_location_scope_id:publicLocationScopeId,
+      p_mode:communityFeedMode,
+      p_limit:limit186L,
+      p_offset:0,
+      p_before_created_at:before?.createdAt ?? null,
+      p_before_id:before?.id ?? null,
+    });
+    if (communityLoadSeq !== communityLoadSeqRef.current || wallFeedIdentityRef.current !== wallFeedIdentity || session.active !== pageToken) return -1;
+    if (!appendPage186L && session.chronoCursor === undefined && ['PGRST202','42883'].includes(String(result.error?.code ?? ''))) {
+      session.chronoUnavailable = true;
+      rpcResult = await rpcRead('get_buklod_public_community_feed_v7_page',legacyArgs);
+    } else if (result.error) {
+      rpcResult = result;
+    } else {
+      chronological = chronologicalWallPage(result.data,limit186L);
+      rpcResult = chronological ? result : {data:null,error:{message:'Invalid chronological Community feed page'}};
     }
   } else {
     rpcResult = await rpcRead('get_buklod_public_community_feed_v7_page',legacyArgs);
@@ -2716,7 +2738,7 @@ const load=useCallback(async(options?:{
   // Pagination exhaustion reflects server page length, not locally revoked rows.
   if (communityLoadSeq !== communityLoadSeqRef.current || wallFeedIdentityRef.current !== wallFeedIdentity) return -1;
   const received = Array.isArray(data) ? data.length : preparedPosts186L.length;
-  if (!commitWallPage(session, pageToken, received, limit186L, fairPage)) return -1;
+  if (!commitWallPage(session, pageToken, received, limit186L, fairPage, chronological ?? undefined)) return -1;
   return received;
   } finally {
     finishWallPage(session, pageToken);
