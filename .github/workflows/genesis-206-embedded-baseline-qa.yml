@@ -33,7 +33,7 @@ jobs:
           test -n "$EXPO_TOKEN"
           npx eas-cli@latest build:view 0869e600-ab7b-4d18-b32e-4cda28e5e909 --json > "$work/build.json"
           python - "$work/build.json" "$work/store.aab" <<'PY'
-          import hashlib,json,pathlib,sys,urllib.parse,urllib.request,zipfile
+          import hashlib,json,pathlib,sys,urllib.parse,urllib.request,urllib.error,zipfile
           b=json.loads(pathlib.Path(sys.argv[1]).read_text())
           runtime=(b.get('runtime') or {}).get('version') or b.get('runtimeVersion')
           assert b.get('id')=='0869e600-ab7b-4d18-b32e-4cda28e5e909'
@@ -51,20 +51,24 @@ jobs:
             return p.scheme=='https' and p.username is None and p.password is None and (p.hostname in ('expo.dev','storage.googleapis.com') or (p.hostname or '').endswith('.expo.dev'))
           class SignedRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, req, fp, code, msg, headers, newurl):
-              if not allow(newurl): raise ValueError('Unexpected artifact redirect host')
+              if not allow(newurl): raise ValueError('Unexpected artifact redirect host: '+str(urllib.parse.urlsplit(newurl).hostname))
               return super().redirect_request(req,fp,code,msg,headers,newurl)
           u=(b.get('artifacts') or {}).get('buildUrl')
           assert isinstance(u,str) and allow(u), 'No trusted artifact URL'
           target=pathlib.Path(sys.argv[2])
           try:
-            with urllib.request.build_opener(SignedRedirect()).open(u,timeout=90) as res,target.open('wb') as f:
+            with urllib.request.build_opener(SignedRedirect()).open(urllib.request.Request(u,headers={'User-Agent':'BUKLOD signed-build audit','Accept':'application/octet-stream'}),timeout=90) as res,target.open('wb') as f:
               total=0
               while chunk:=res.read(1024*1024):
                 total+=len(chunk)
                 if total>512*1024*1024: raise ValueError('Signed artifact exceeds expected size')
                 f.write(chunk)
-          except Exception:
-            raise SystemExit('Could not fetch the signed build artifact')
+          except urllib.error.HTTPError as e:
+            raise SystemExit('Signed artifact download returned HTTP '+str(e.code))
+          except urllib.error.URLError as e:
+            raise SystemExit('Signed artifact transport failed: '+type(e.reason).__name__)
+          except ValueError as e:
+            raise SystemExit(str(e))
           with zipfile.ZipFile(target) as z:
             assert 'base/manifest/AndroidManifest.xml' in z.namelist()
             matches=[n for n in z.namelist() if n.startswith('base/assets/') and n.endswith('index.android.bundle')]
