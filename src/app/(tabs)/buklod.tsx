@@ -3333,6 +3333,7 @@ const load=useCallback(async(options?:{
  setPublishNotice(startNotice);
 
  enqueueCommunityPublish(
+  snapshot.userId,
   startNotice,
   async(setNotice)=>{
   const uploaded:
@@ -3356,6 +3357,13 @@ const load=useCallback(async(options?:{
   const uploadAttemptId=stagedOperationId?WallOutboxCrypto.randomUUID():null;
   const assertPublishOwner=()=>{
    if(commentAccountIdRef.current!==snapshot.userId)throw new Error('Account changed during posting.');
+  };
+
+  const assertLivePublishOwner=async()=>{
+   assertPublishOwner();
+   const {data,error}=await supabase.auth.getSession();
+   assertPublishOwner();
+   if(error||data.session?.user.id!==snapshot.userId)throw Error('Account changed during posting.');
   };
 
   const createPost=async(
@@ -3434,6 +3442,7 @@ const load=useCallback(async(options?:{
   };
 
   try{
+   await assertLivePublishOwner();
    setNotice(startNotice);
 
    if(snapshot.communityGif){
@@ -3498,13 +3507,11 @@ const load=useCallback(async(options?:{
        Math.round(
         progress.ratio * 100
        );
-      setVideoUploadPercent186O(
-       progress.ratio
-      );
+      if(commentAccountIdRef.current===snapshot.userId)setVideoUploadPercent186O(progress.ratio);
       const notice=
        `Uploading video… Keep BUKLOD open ${percent}%`;
       setNotice(notice);
-      setPublishNotice(notice);
+      if(commentAccountIdRef.current===snapshot.userId)setPublishNotice(notice);
      },
     });
 
@@ -3534,6 +3541,7 @@ const load=useCallback(async(options?:{
       snapshot.photos,
       Platform.OS==='web'?2:3,
       async(photo,index)=>{
+       await assertLivePublishOwner();
        const path=stagedOperationId
         ? `${snapshot.userId}/post-${stagedOperationId}-${uploadAttemptId}-${index}.jpg`
         : `${snapshot.userId}/post-${Date.now()}-${index}-${Math.random().toString(36).slice(2)}.jpg`;
@@ -3553,7 +3561,7 @@ const load=useCallback(async(options?:{
        const notice=
         `Uploading photos… Keep BUKLOD open ${finished}/${snapshot.photos.length}`;
        setNotice(notice);
-       setPublishNotice(notice);
+       if(commentAccountIdRef.current===snapshot.userId)setPublishNotice(notice);
 
        return {
         media_path:uploadedPhoto.path,
@@ -3595,6 +3603,7 @@ const load=useCallback(async(options?:{
    assertPublishOwner();
 
    if(uploaded.length && createdPostId){
+    await assertLivePublishOwner();
     publishStage = 'attach_media';
     setNotice('Finishing your postâ€¦');
     setPublishNotice('Finishing your postâ€¦');
@@ -3618,11 +3627,12 @@ const load=useCallback(async(options?:{
    }
    assertPublishOwner();
    if(createdPostId && !isDefaultWallPostStyle(snapshot.wallStyle)){
-    try{await persistWallPostStyle(createdPostId,snapshot.userId,snapshot.wallStyle);wallStyles.remember(createdPostId,snapshot.wallStyle);}
+    try{await assertLivePublishOwner();await persistWallPostStyle(createdPostId,snapshot.userId,snapshot.wallStyle);assertPublishOwner();wallStyles.remember(createdPostId,snapshot.wallStyle);}
     catch{optionalCreativeFailed=true;}
    }
    if(createdPostId){
     try{
+     await assertLivePublishOwner();
      await saveBuklodPostCreative({
        postId:createdPostId,userId:snapshot.userId,
        musicTrackId:snapshot.musicTrack?.id??null,
@@ -3632,6 +3642,7 @@ const load=useCallback(async(options?:{
        videoVolume:snapshot.musicTrack?snapshot.videoVolume:null,
        motionPreset:snapshot.motionPreset,
      });
+     assertPublishOwner();
      setPostCreatives(previous=>({
        ...previous,
        [createdPostId!]:{
@@ -3648,7 +3659,7 @@ const load=useCallback(async(options?:{
     }catch(creativeError:any){
      // Optional creative failure must never delete an already published post.
      optionalCreativeFailed=true;
-     console.warn('BUKLOD optional post music/motion save:',creativeError?.message??creativeError);
+     console.warn('BUKLOD optional post music/motion save failed.');
     }
    }
 
@@ -3656,6 +3667,7 @@ const load=useCallback(async(options?:{
     createdPostId &&
     snapshot.mentions.length
    ){
+    await assertLivePublishOwner();
     void notifyBuklodCommunityMentions({
      postId:createdPostId,
      mentionedUserIds:
@@ -3666,6 +3678,7 @@ const load=useCallback(async(options?:{
     });
    }
 
+   assertPublishOwner();
    // A feed refresh error must not roll back a successfully published post.
    void load().catch(()=>undefined);
    setPostFeedback(checkpointClearFailed?'Posted. Check the previous posting status before your next submission.':optionalCreativeFailed ? 'Posted, but an optional design, music or motion was not saved.' : 'Posted to Community');
