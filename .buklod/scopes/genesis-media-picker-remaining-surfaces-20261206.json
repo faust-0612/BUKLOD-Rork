@@ -15,11 +15,13 @@
     "wall-media",
     "ads-finance-points",
     "cluster-faith",
-    "quiz-classroom"
+    "quiz-classroom",
+    "connect",
+    "classroom-quiz",
+    "story"
   ],
   "regressionTests": [
-    "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs",
-    "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs"
+    "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
   ],
   "allowedPaths": [
     "src/app/(tabs)/me.tsx",
@@ -35,7 +37,7 @@
     "src/app/profile/buklod-faculty-grade-scanner.tsx",
     "src/components/connect/ConnectChatBackgroundEditor.tsx",
     "src/components/kabihasnang-ligaw/KlAdminMediaUpload.tsx",
-    "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs",
+    "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs",
     ".buklod/scopes/genesis-media-picker-remaining-surfaces-20261206.json"
   ],
   "acceptanceChecks": [
@@ -60,7 +62,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
       ]
     },
     {
@@ -73,7 +75,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
       ]
     },
     {
@@ -86,7 +88,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
       ]
     },
     {
@@ -99,7 +101,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
       ]
     },
     {
@@ -112,7 +114,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
       ]
     },
     {
@@ -125,7 +127,7 @@
         "No standalone Focus App or production deployment; existing Main-side integration routes only"
       ],
       "tests": [
-        "tests/remaining-media-picker-profile-auth-ads-faith-classroom-20261206.test.mjs"
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
       ]
     }
   ]

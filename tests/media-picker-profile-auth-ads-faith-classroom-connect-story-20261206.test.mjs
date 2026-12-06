@@ -97,3 +97,14 @@ test('advertising proof and user-controlled profile crop remain separate', () =>
   assert.match(profile, /allowsEditing:\s*true,\s*aspect:\s*\[1,\s*1\]/);
   assert.match(profile, /allowsEditing:\s*true,\s*aspect:\s*\[16,\s*9\]/);
 });
+
+test('Connect background picker retains crop and cancel semantics', () => {
+  const chat = readFileSync('src/components/connect/ConnectChatBackgroundEditor.tsx','utf8');
+  assert.match(chat, /launchResilientMediaLibrary\(\{\s*mediaTypes:\s*\['images'\],\s*allowsEditing:\s*true,\s*quality:\s*0\.85/);
+  assert.match(chat, /if \(result\.canceled \|\| !result\.assets\[0\]\?\.uri\)/);
+});
+test('KL story image selection retains original base64 requirement', () => {
+  const story = readFileSync('src/components/kabihasnang-ligaw/KlAdminMediaUpload.tsx','utf8');
+  assert.match(story, /launchResilientMediaLibrary\(\{\s*mediaTypes:\s*\['images'\],\s*allowsEditing:\s*false,\s*base64:\s*true,\s*quality:\s*0\.85/);
+  assert.match(story, /if \(!asset\.base64\) throw new Error/);
+});
