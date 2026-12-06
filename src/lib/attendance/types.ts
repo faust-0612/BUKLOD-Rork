@@ -15,6 +15,7 @@ export type AttendanceMethod =
   | 'device_biometric'
   | 'manual'
   | 'cluster_self'
+  | 'home_checkin'
   | 'location'
   | 'external_fingerprint'
   | 'unknown';

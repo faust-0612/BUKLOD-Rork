@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -41,6 +41,8 @@ import {
   listBuklodAttendanceEvents,
 } from '@/lib/buklodAttendanceEvents';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/AuthProvider';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 
 type EventRow = {
   id: string;
@@ -161,6 +163,12 @@ function formatDateTime(value: string | null) {
 }
 
 export default function ScopeAttendanceScreen() {
+  const workspace = useAttendanceWorkspaceScope();
+  const { user } = useAuth();
+  return <ScopeAttendanceSession key={JSON.stringify([user?.id, workspace.workspaceScope?.scope_id])} workspace={workspace} />;
+}
+
+function ScopeAttendanceSession({workspace}: {workspace: ReturnType<typeof useAttendanceWorkspaceScope>}) {
   const { theme, colors } = useBuklodPresentation();
   const shared = useMemo(() => createBuklodSharedStyles(theme), [theme]);
   const styles = useMemo(() => createStyles(colors, theme), [colors, theme]);
@@ -168,14 +176,16 @@ export default function ScopeAttendanceScreen() {
   const showCreateParam =
     firstString(params.showCreate) || firstString(params.create);
 
-  const { workspaceScope, access, scopesLoading } =
-    useAttendanceWorkspaceScope();
+  const { workspaceScope, access, scopesLoading } = workspace;
   const { canOperateScope, canManageEvent } =
     useAttendancePermissions(workspaceScope);
 
   const [events, setEvents] = useState<EventRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [report, setReport] = useState<ReportRow[]>([]);
+  const [reportState, setReportState] = useState<{eventId:string; rows:ReportRow[]}|null>(null);
+  const reportSequence = useRef(0);
+  const eventsSequence = useRef(0);
+  useEffect(() => () => { eventsSequence.current++; reportSequence.current++; }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
@@ -321,6 +331,8 @@ export default function ScopeAttendanceScreen() {
     );
 
   const canManageSelected = canManageEvent(selected);
+  const reportReady = !!selectedId && canManageSelected && reportState?.eventId === selectedId;
+  const report = reportReady ? reportState!.rows : [];
 
   const scopeKind =
     workspaceScope?.scope_type === 'CLUSTER'
@@ -330,76 +342,64 @@ export default function ScopeAttendanceScreen() {
         : 'Organization';
 
   const loadEvents = useCallback(async () => {
+    const request = ++eventsSequence.current;
     if (!workspaceScope?.scope_id) {
       setEvents([]);
       setSelectedId(null);
       return;
     }
 
-    const rows = (await listBuklodAttendanceEvents(
-      workspaceScope.scope_id
-    )) as EventRow[];
-
-    setEvents(current => {
-      if (!rows.length && current.length) {
-        return current;
-      }
-
-      const extras = current.filter(
-        item => !rows.some(row => row.id === item.id)
-      );
-
-      return extras.length ? [...extras, ...rows] : rows;
-    });
+    let rows: EventRow[];
+    try {
+      rows = await withBuklodTimeout(listBuklodAttendanceEvents(workspaceScope.scope_id), 8000, 'Attendance events') as EventRow[];
+    } catch {
+      return; // Retain the current scoped event list on a transport failure.
+    }
+    if (request !== eventsSequence.current) return;
+    setEvents(rows);
 
     setSelectedId(current => {
       if (current && rows.some(item => item.id === current)) {
         return current;
       }
 
-      if (current && !rows.length) {
-        return current;
-      }
-
-      return rows.find(item => item.is_active)?.id ?? rows[0]?.id ?? current;
+      return rows.find(item => item.is_active)?.id ?? rows[0]?.id ?? null;
     });
   }, [workspaceScope?.scope_id]);
 
   const loadReport = useCallback(async () => {
+    const request = ++reportSequence.current;
     if (!selectedId || !canManageSelected) {
-      setReport([]);
+      setReportState(null);
       return;
     }
 
-    const { data, error } = await supabase.rpc(
+    const result = await withBuklodTimeout(supabase.rpc(
       'get_buklod_attendance_event_report',
       { p_event_id: selectedId }
-    );
-
+    ), 8000, 'Attendance report').catch(() => null);
+    if (request !== reportSequence.current) return;
+    if (!result) { setReportState(null); return; }
+    const { data, error } = result;
     if (error) {
-      Alert.alert('Attendance report', error.message);
+      setReportState(null);
       return;
     }
-
-    setReport(
-      ((data ?? []) as ReportRow[]).sort(
-        (a, b) =>
-          new Date(b.checked_in_at).getTime() -
-          new Date(a.checked_in_at).getTime()
-      )
-    );
+    setReportState({eventId:selectedId,rows:((data ?? []) as ReportRow[]).sort(
+      (a,b)=>new Date(b.checked_in_at).getTime()-new Date(a.checked_in_at).getTime()
+    )});
   }, [selectedId, canManageSelected]);
 
   useFocusEffect(
     useCallback(() => {
       void loadEvents();
       void loadReport();
+      const timer=setInterval(()=>{void loadReport();},30000);
+      return ()=>{clearInterval(timer);reportSequence.current++;};
     }, [loadEvents, loadReport])
   );
 
-  useEffect(() => {
-    void loadReport();
-  }, [loadReport]);
+
 
   useEffect(() => {
     if (!workspaceScope?.scope_id) {
@@ -760,10 +760,10 @@ export default function ScopeAttendanceScreen() {
     );
   }
 
-  const present = report.filter(row => row.status === 'present').length;
-  const late = report.filter(row => row.status === 'late').length;
+  const present = report.filter(row => row.status.toLowerCase() === 'present').length;
+  const late = report.filter(row => row.status.toLowerCase() === 'late').length;
   const methodCount = (method: string) =>
-    report.filter(row => row.method === method).length;
+    report.filter(row => row.method === method && ['present','late'].includes(row.status.toLowerCase())).length;
 
   return (
     <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={shared.screen}>
@@ -1045,26 +1045,26 @@ export default function ScopeAttendanceScreen() {
 
           <View style={styles.stats}>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{report.length}</Text>
+              <Text style={styles.statValue}>{reportReady ? present + late : '—'}</Text>
               <Text style={styles.statLabel}>CHECKED IN</Text>
             </View>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{present}</Text>
+              <Text style={styles.statValue}>{reportReady ? present : '—'}</Text>
               <Text style={styles.statLabel}>PRESENT</Text>
             </View>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{late}</Text>
+              <Text style={styles.statValue}>{reportReady ? late : '—'}</Text>
               <Text style={styles.statLabel}>LATE</Text>
             </View>
           </View>
 
           <Card>
             <Text style={styles.breakdown}>
-              QR {methodCount('qr')}  •  Face {methodCount('face')}  •  Biometric {methodCount('device_biometric')}  •  Manual {methodCount('manual')}
+              {reportReady ? `QR ${methodCount('qr')} • Face ${methodCount('face')} • Biometric ${methodCount('device_biometric')} • Manual ${methodCount('manual')} • Home ${methodCount('home_checkin')}` : 'Attendance totals unavailable — pull to refresh.'}
             </Text>
           </Card>
 
-          {report.length === 0 ? (
+          {!reportReady ? null : report.length === 0 ? (
             <Card>
               <Text style={shared.muted}>No check-ins yet.</Text>
             </Card>

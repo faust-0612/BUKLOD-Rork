@@ -1,0 +1,95 @@
+{
+  "contractVersion": 2,
+  "objective": "Reconcile approved Home Check In Today with official attendance reports, cluster snapshot and Genesis theme.",
+  "baseRef": "98e7da70238b38262b48299bcc57b95d5bea2db4",
+  "productionBaselineEvidence": "Read-only catalog 2026-12-06 confirmed all three live report overloads exactly equal the historical candidate after whitespace/semicolon normalization, existing canonical private helper denied to client roles, existing event and snapshot RPCs member-only. No production DDL; migration history lacks the historical versions, so analytics SQL is retained as fixture-only reconciliation evidence.",
+  "chosenApproach": "Shared canonical read-only event-row helper, exact authorization, retained analytics filters, active theme, scoped refresh.",
+  "selectionRationale": "Avoid duplicate attendance or rewards and maintain consistent report semantics without a new native build.",
+  "alternativeApproaches": [
+    "Copy approved records into attendance tables (rejected: triggers and reward duplication).",
+    "Client-only aggregate merge (rejected: inconsistent visibility, stale counts, cross-client divergence)."
+  ],
+  "acceptanceChecks": [
+    "Isolated PostgreSQL executes the existing first migration and exact live-definition reconciliation copy; verifies approved/pending, scope, filter, pagination and deduplication.",
+    "Exact CI TypeScript and focused client tests must pass; no production mutation or OTA."
+  ],
+  "preserveBehaviors": [
+    "Preserve ledger and historical release checks; no write or reward changes.",
+    "Preserve current theme semantic accent and card surface; exact account and scope report gating."
+  ],
+  "riskAreas": [
+    "faith-cluster",
+    "classroom-quiz"
+  ],
+  "regressionTests": [
+    "tests/genesis-attendance-reconciliation-20261203.test.mjs",
+    "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
+    "supabase/tests/genesis_attendance_reconciliation_20261203.sql"
+  ],
+  "allowedPaths": [
+    "src/app/scope/attendance/index.tsx",
+    "src/app/scope/attendance/report.tsx",
+    "src/components/BuklodClusterHomeCommandCenterImpl.tsx",
+    "src/lib/attendance/fetchScopeReport.ts",
+    "src/lib/attendance/narrative.ts",
+    "src/lib/attendance/types.ts",
+    "tests/genesis-attendance-reconciliation-20261203.test.mjs",
+    "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
+    "supabase/tests/genesis_attendance_reconciliation_20261203.sql",
+    "tests/fixtures/genesis-attendance-assertions.sql",
+    "tests/fixtures/genesis-attendance-fixture.sql",
+    ".github/workflows/genesis-attendance-sql-qa.yml",
+    "scripts/db-reconcile/genesis_attendance_analytics_live_20261203.sql",
+    ".buklod/scopes/genesis-attendance-reconcile-20261203.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Reconcile snapshot and report refresh with active theme.",
+      "preservedBehaviors": [
+        "Exact cluster authorization; historical attendance and BP/QMP ledger untouched; existing event filters and native runtime preserved."
+      ],
+      "tests": [
+        "tests/genesis-attendance-reconciliation-20261203.test.mjs",
+        "tests/genesis-cluster-attendance-scope-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Use canonical scoped member and attendance counts.",
+      "preservedBehaviors": [
+        "Exact cluster authorization; historical attendance and BP/QMP ledger untouched; existing event filters and native runtime preserved."
+      ],
+      "tests": [
+        "tests/genesis-cluster-attendance-scope-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "quiz-classroom",
+      "reason": "Preserve attendance reporting and approved check-in semantics.",
+      "preservedBehaviors": [
+        "Exact cluster authorization; historical attendance and BP/QMP ledger untouched; existing event filters and native runtime preserved."
+      ],
+      "tests": [
+        "tests/genesis-attendance-reconciliation-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Keep report access authorized and private helper non-executable by clients.",
+      "preservedBehaviors": [
+        "Exact cluster authorization; historical attendance and BP/QMP ledger untouched; existing event filters and native runtime preserved."
+      ],
+      "tests": [
+        "supabase/tests/genesis_attendance_reconciliation_20261203.sql"
+      ]
+    }
+  ],
+  "releaseIntent": {
+    "target": "genesis-206-consolidated-ota",
+    "dbMigrationRequired": false,
+    "nativeRuntimeChanged": false,
+    "prodPublishAuthorized": false,
+    "status": "DEV_HOLD"
+  }
+}
