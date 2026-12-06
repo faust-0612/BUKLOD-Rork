@@ -1,0 +1,9 @@
+{
+  "name": "buklod-academy-qr-ingress",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": "22.x"},
+  "dependencies": {"@vercel/firewall": "1.2.6"},
+  "scripts": {"test": "node --test ../../tests/academy-qr-ingress-security.test.mjs ../../tests/academy-qr-upstream-security.test.mjs"}
+}
