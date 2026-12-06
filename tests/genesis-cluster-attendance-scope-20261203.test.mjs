@@ -9,7 +9,8 @@ test('cluster snapshot and scoped workspace preserve explicit scope and palette'
  assert.match(h,/attendance\?\.members/);
  assert.match(s,/useBuklodTheme\(\)/);
  assert.match(s,/backgroundColor:activeTheme.cardSurface/);
- assert.match(s,/color:activeTheme.textPrimary/);
+ assert.match(s,/textColor:\s*activeTheme\.textPrimary/);
+ assert.match(s,/color:activeTheme\.accent\}\}>Utos sa BUKLOD/);
 });
 
 test('directory retry and refresh stay scope-specific and lesson card keeps theme-aware fallback',()=>{

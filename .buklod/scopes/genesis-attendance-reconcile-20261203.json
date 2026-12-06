@@ -15,7 +15,8 @@
   ],
   "preserveBehaviors": [
     "Preserve ledger and historical release checks; no write or reward changes.",
-    "Preserve current theme semantic accent and card surface; exact account and scope report gating."
+    "Preserve current theme semantic accent and card surface; exact account and scope report gating.",
+    "Existing backend role contracts are tested using fixture-only SQL; no changed runtime migration or permission surface."
   ],
   "riskAreas": [
     "faith-cluster",
@@ -72,16 +73,6 @@
       ],
       "tests": [
         "tests/genesis-attendance-reconciliation-20261203.test.mjs"
-      ]
-    },
-    {
-      "id": "backend-security",
-      "reason": "Keep report access authorized and private helper non-executable by clients.",
-      "preservedBehaviors": [
-        "Exact cluster authorization; historical attendance and BP/QMP ledger untouched; existing event filters and native runtime preserved."
-      ],
-      "tests": [
-        "supabase/tests/genesis_attendance_reconciliation_20261203.sql"
       ]
     }
   ],
