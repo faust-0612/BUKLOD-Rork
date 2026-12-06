@@ -1,0 +1,39 @@
+# Genesis coordinated backend phases — candidate, not deployed
+
+The switchboard is limited to explicitly named standby flags and exact
+existing job schedules. It cannot be invoked through client or service
+roles. The fixture is a disposable PGlite catalog; none of its records,
+identifiers, or outcomes authorize production.
+
+1. **Prepare** only after protected exact application, Government snapshot,
+   Academy managed ingress/issuer, Mentoring evidence/finance safeguards,
+   SALIKSIK canonical provider/manuscript, ABAKA draft worker, Journal,
+   Utos, Reporting, Notifications, Wall and rollback proofs exist. This
+   transaction installs Wall v8 in standby, applies the reviewed SALIKSIK
+   canonical member and reward guard, and opens Wall v8 together. It
+   records changes in a private receipt. The release transport remains
+   gated separately. Journal submission keeps its own auth guard and is
+   no longer executable by anon.
+2. **Enable** only after independent Expo readback confirms the exact
+   Android manifest/bundle and unchanged legacy launch identity. The
+   transaction rechecks the receipt, forces status drift to fail, and
+   enables only the reviewed Mentoring/Utos workers and dedicated ABAKA
+   draft switch. Keep the ABAKA pg_net scheduler inactive: its private
+   authentication must use the already-prepared protected external
+   GitHub schedule, and that schedule must be proven separately. Leave
+   existing reporting jobs and unapproved extended/legacy finances alone.
+3. **Rollback** after restoring and independently verifying the client
+   baseline. Use a single transaction for SALIKSIK standby, Wall v8 ACL
+   reversal, previous Mentoring/worker flags and prior grace timestamps.
+   Stop external schedules under the same release decision. Do not delete
+   data, alter live balances or reverse valid rewards through this script.
+   A previous valid security hardening is not rolled back.
+
+The generator composes only reviewed candidates and uses psql literal
+variables for separately authenticated evidence receipts. Generate and
+review before execution. The operator must contact the protected workflow,
+not invent fields such as source, delivered manifest, evidence identifiers,
+or rollback claims. The actual archive SHA, cutoff state, provider
+configuration, release privilege and rollback credential must be checked
+outside SQL, then bound to the same exact release. No data-plane test runs
+against real-member or production user records.
