@@ -25,7 +25,8 @@
   ],
   "regressionTests": [
     "tests/community-wall-performance-pagination.test.mjs",
-    "tests/community-wall-v8-navigation-access.test.mjs"
+    "tests/community-wall-v8-navigation-access.test.mjs",
+    "tests/community-wall-performance-r2.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/scopes/genesis-wall-v8-coordinated-20261206.json",
@@ -37,7 +38,8 @@
     "src/lib/communityWallPageSession.ts",
     "tests/community-wall-performance-pagination.test.mjs",
     "tests/community-wall-v8-navigation-access.test.mjs",
-    "tests/fixtures/genesis-wall-v8-promotion-fixture.sql"
+    "tests/fixtures/genesis-wall-v8-promotion-fixture.sql",
+    "tests/community-wall-performance-r2.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
