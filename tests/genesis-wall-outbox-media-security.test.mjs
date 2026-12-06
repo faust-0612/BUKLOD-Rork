@@ -62,3 +62,17 @@ test('partial copies fail closed, corrupt journal cannot be overwritten, missing
  await assert.rejects(q.stage(A,Y,draft,media),/unreadable/);
  assert.equal(f.records.get(key),'bad');
 });
+
+test('basic video and photos recover exact duration and staged bytes after restart; invalid metadata rejected',async()=>{
+ const f=fixture(),p=f.open(),video='file:///video.mp4';f.sizes.set(video,4096);
+ const inputs=[...media,{uri:video,mimeType:'video/mp4'}];
+ await assert.rejects(p.stage(A,X,draft,inputs),/metadata is incomplete/);
+ await assert.rejects(p.stage(A,X,{...draft,videoDurationSeconds:1801},inputs),/duration/);
+ await assert.rejects(p.stage(A,X,{...draft,videoDurationSeconds:30},media),/metadata is incomplete/);
+ await p.stage(A,X,{...draft,videoDurationSeconds:30},inputs);
+ const restored=await f.open().restore(A,X);
+ assert.equal(restored.draft.videoDurationSeconds,30);
+ assert.equal(restored.assets[1].uri,root+A+'/'+X+'/1.mp4');
+ assert.equal(restored.assets[1].sizeBytes,4096);
+ await p.markUncertain(A,X);await assert.rejects(f.open().restore(A,X),/pre-submit/);
+});

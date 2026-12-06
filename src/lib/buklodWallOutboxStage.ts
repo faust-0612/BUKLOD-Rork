@@ -6,7 +6,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EXT:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','image/heif':'heif','image/avif':'avif','image/bmp':'bmp','video/mp4':'mp4','video/quicktime':'mov'};
 type Input={uri:string;mimeType:string};
 type Asset={mimeType:string;sizeBytes:number};
-type Draft={body:string;category:string;mentionIds:string[]};
+type Draft={body:string;category:string;mentionIds:string[];videoDurationSeconds?:number};
 type Phase='preparing'|'ready'|'uncertain'|'confirmed';
 type Job={version:1;operationId:string;createdAt:number;phase:Phase;draft:Draft;assets:Asset[]};
 type Storage={read(key:string):Promise<string|null>;write(key:string,value:string):Promise<void>;remove(key:string):Promise<void>};
@@ -18,7 +18,8 @@ const phases=new Set<Phase>(['preparing','ready','uncertain','confirmed']);
 function checkedDraft(value:unknown):Draft{
  const d=value as Partial<Draft>|null;
  if(!d||typeof d.body!=='string'||d.body.length>8000||typeof d.category!=='string'||!/^[a-z0-9_-]{1,64}$/i.test(d.category)||!Array.isArray(d.mentionIds)||d.mentionIds.length>100||!d.mentionIds.every(validId))throw Error('Invalid saved Wall draft.');
- return {body:d.body,category:d.category,mentionIds:[...d.mentionIds]};
+ if(d.videoDurationSeconds!==undefined&&(!Number.isSafeInteger(d.videoDurationSeconds)||d.videoDurationSeconds<=0||d.videoDurationSeconds>1800))throw Error('Invalid saved video duration.');
+ return {body:d.body,category:d.category,mentionIds:[...d.mentionIds],...(d.videoDurationSeconds===undefined?{}:{videoDurationSeconds:d.videoDurationSeconds})};
 }
 function checkedAssets(value:unknown):Asset[]{
  if(!Array.isArray(value)||value.length>11)throw Error('Invalid saved media list.');
@@ -76,6 +77,7 @@ export function createWallOutboxStage(storage:Storage,files:Files,root:string,no
      assets.push({mimeType:input.mimeType,sizeBytes});
     }
     checkedAssets(assets);
+    if(assets.some(a=>a.mimeType.startsWith('video/'))!==(safeDraft.videoDurationSeconds!==undefined))throw Error('Saved video metadata is incomplete.');
     if(!assets.length&&!safeDraft.body.trim())throw Error('Nothing to save.');
     const job:Job={version:1,operationId,createdAt:now(),phase:'preparing',draft:safeDraft,assets};
     // A journal exists before any private copy. No source URI or signed URL is persisted.
@@ -129,6 +131,7 @@ export function createWallOutboxStage(storage:Storage,files:Files,root:string,no
    const key=ownerKey(owner);return serial(key,async()=>{
     const j=exact(await read(key),operationId);
     if(j.phase!=='ready')throw Error('Only a pre-submit saved draft can be restored.');
+    if(j.assets.some(a=>a.mimeType.startsWith('video/'))!==(j.draft.videoDurationSeconds!==undefined))throw Error('Saved video metadata is incomplete.');
     await verify(owner,j);
     return {draft:j.draft,assets:j.assets.map((asset,index)=>({...asset,uri:assetUri(owner,j.operationId,asset,index)}))};
    });
