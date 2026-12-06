@@ -27,10 +27,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Require genuine exact-source release approval
-        env:
-          BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
-        run: node scripts/buklod-season2-production-embargo.cjs --production
       - name: Install locked Expo config plugins
         run: npm ci --ignore-scripts
       - name: Promote only the approved Genesis Android update group

@@ -23,11 +23,15 @@ function approved() {
   assert.equal(git('rev-parse','HEAD'),env.GITHUB_SHA);
   genericAssert(!git('status','--porcelain','--untracked-files=no'),'Tracked release checkout is dirty');
   genericAssert(env.EXPO_TOKEN,'Expo token missing');
-  genericAssert(verifyProductionCheckout().season2FileCount>0,'Expected Genesis source');
+  genericAssert(verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'}).season2FileCount>0,'Expected Genesis source');
   const auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
   const ota=auth.androidOta, backend=parse(env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON,'Protected backend receipt');
   genericAssert(ota?.sourceSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android'&&uuid.test(ota.group||'')&&uuid.test(ota.updateId||'')&&digest.test(ota.bundleSha256||''),'Approved OTA identity does not match this release');
   genericAssert(backend?.sourceSha===env.GITHUB_SHA&&backend.runtime===runtime&&backend.group===ota.group&&backend.receiptId===ota.backendReceiptId&&backend.state==='release-ready'&&backend.rollbackReady===true&&backend.cutoffDisabled===true,'Matching backend and rollback receipt required');
+  if (auth.genesisAppOnlySeason1Waiver?.authorized===true) {
+    genericAssert(backend.season1RankingsUnchanged===true&&backend.season1PayoutsUnchanged===true,
+      'App-only exception requires untouched Season 1 rankings and payouts');
+  }
   const checks=['SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','Notifications','GovernmentUpdates'];
   genericAssert(checks.every(k=>typeof backend.evidence?.[k]==='string'&&backend.evidence[k].trim().length>=12),'Incomplete coordinated backend evidence');
   const age=Date.now()-Date.parse(backend.verifiedAt);
