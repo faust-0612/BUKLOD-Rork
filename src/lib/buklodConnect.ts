@@ -1,6 +1,6 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { Linking, Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
@@ -211,7 +211,7 @@ export {
 
 /* PATCH_186B_PHOTO_EDITOR_CONNECT_PICKER */
 export async function pickConnectPhotos(): Promise<ConnectPickedFile[]> {
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await launchResilientMediaLibrary({
     mediaTypes: ['images'],
     allowsEditing: false,
     allowsMultipleSelection: true,
@@ -255,7 +255,7 @@ export async function pickConnectPhoto(): Promise<ConnectPickedFile | null> {
 
 export async function pickConnectGif(): Promise<ConnectPickedFile | null> {
   const result =
-    await ImagePicker.launchImageLibraryAsync({
+    await launchResilientMediaLibrary({
       mediaTypes: ['images'],
       allowsEditing: false,
       allowsMultipleSelection: false,

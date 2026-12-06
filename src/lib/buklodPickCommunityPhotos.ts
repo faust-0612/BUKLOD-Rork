@@ -4,6 +4,7 @@ import * as DocumentPicker from 'expo-document-picker';
 
 import { COMMUNITY_MAX_PHOTOS } from '@/lib/buklodCommunityMediaLimits';
 import { ensureImagePickerLibraryAccess } from '@/lib/buklodImagePickerAccess';
+import { chooseAndroidMediaSource } from '@/lib/buklodResilientMediaPicker';
 
 export type PickedCommunityPhoto = {
   id: string;
@@ -32,6 +33,8 @@ async function recoverAndroidCommunityLibrary(
   if (Platform.OS !== 'android') throw originalError;
 
   try {
+    // Do not repeat a legacy provider which has already failed.
+    if (pickerOptions.legacy) throw originalError;
     return await ImagePicker.launchImageLibraryAsync({
       ...pickerOptions,
       legacy: true,
@@ -105,13 +108,15 @@ export async function pickCommunityPhotos(options: {
     }
   }
 
+  const legacy = Platform.OS === 'android' ? await chooseAndroidMediaSource() : false;
+  if (legacy === null) return [];
   const pickerOptions: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     allowsEditing: false,
     allowsMultipleSelection: true,
     selectionLimit: remaining,
     quality: 1, // Avoid a second lossy picker encode; encode once at publish.
-    legacy: false,
+    legacy,
   };
   const result = await ImagePicker.launchImageLibraryAsync(pickerOptions)
     .catch(error => recoverAndroidCommunityLibrary(error, pickerOptions, remaining));
@@ -170,6 +175,8 @@ export async function pickCommunityGallery(options: {
     }
   }
 
+  const legacy = Platform.OS === 'android' ? await chooseAndroidMediaSource() : false;
+  if (legacy === null) return null;
   const pickerOptions: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images', 'videos'],
     allowsEditing: false,
@@ -180,7 +187,7 @@ export async function pickCommunityGallery(options: {
     ),
     quality: 1, // Local preview first; resize/compress once at publish.
     videoMaxDuration: 30 * 60,
-    legacy: false,
+    legacy,
   };
   const result = await ImagePicker.launchImageLibraryAsync(pickerOptions)
     .catch(error => recoverAndroidCommunityLibrary(error, pickerOptions, photoRemaining));
