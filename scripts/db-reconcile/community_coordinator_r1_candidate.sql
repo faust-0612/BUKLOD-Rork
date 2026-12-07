@@ -1301,4 +1301,101 @@ begin
 end $read$;
 revoke all on function public.buklod_ccs_office_message_send_v1(uuid,uuid,text),public.buklod_ccs_office_threads_v1(),public.buklod_ccs_office_messages_v1(uuid,timestamptz,uuid),public.buklod_ccs_office_messages_read_v1(uuid,uuid[]) from public,anon,authenticated;
 grant execute on function public.buklod_ccs_office_message_send_v1(uuid,uuid,text),public.buklod_ccs_office_threads_v1(),public.buklod_ccs_office_messages_v1(uuid,timestamptz,uuid),public.buklod_ccs_office_messages_read_v1(uuid,uuid[]) to authenticated;
+-- Region coverage uses only independently reviewed canonical province mappings.
+-- No mutation of shared geography, no regional membership or appointment grant.
+create table buklod_ccs_private.region_coverage (
+ province_id uuid primary key references public.buklod_scopes(id),
+ region_code text not null check(region_code ~ '^[0-9]{2,10}$'),
+ region_name text not null check(char_length(region_name) between 2 and 120),
+ source_ref text not null check(char_length(source_ref) between 10 and 240),
+ submitted_by uuid not null references auth.users(id), approved_by uuid references auth.users(id),
+ version integer not null default 1, updated_at timestamptz not null default now(),
+ check(approved_by is null or approved_by<>submitted_by)
+);
+alter table buklod_ccs_private.region_coverage enable row level security;
+revoke all on buklod_ccs_private.region_coverage from public,anon,authenticated;
+create function public.buklod_ccs_region_submit_v1(p_province uuid,p_code text,p_name text,p_source text) returns void
+language plpgsql security definer set search_path='' as $region$
+declare u uuid:=auth.uid(); c text:=btrim(p_code); n text:=btrim(p_name); s text:=btrim(p_source);
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ if not exists(select 1 from public.buklod_scopes where id=p_province and scope_type='LOCAL' and geo_level='PROVINCE') then raise exception 'Canonical province required';end if;
+ if c is null or c !~ '^[0-9]{2,10}$' or n is null or char_length(n) not between 2 and 120 or s is null or char_length(s) not between 10 and 240 then raise exception 'Documented official region mapping required';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-region-coverage',0));
+ if exists(select 1 from buklod_ccs_private.region_coverage where province_id=p_province and region_code=c and region_name=n and source_ref=s and submitted_by=u) then return;end if;
+ insert into buklod_ccs_private.region_coverage(province_id,region_code,region_name,source_ref,submitted_by) values(p_province,c,n,s,u)
+ on conflict(province_id) do update set region_code=excluded.region_code,region_name=excluded.region_name,source_ref=excluded.source_ref,submitted_by=u,approved_by=null,version=buklod_ccs_private.region_coverage.version+1,updated_at=now();
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'REGION_MAPPING_SUBMITTED',p_province);
+end $region$;
+create function public.buklod_ccs_region_approve_v1(p_province uuid,p_version integer) returns void
+language plpgsql security definer set search_path='' as $approve$
+declare u uuid:=auth.uid(); mapping buklod_ccs_private.region_coverage%rowtype;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-region-coverage',0));
+ select * into mapping from buklod_ccs_private.region_coverage where province_id=p_province for update;
+ if not found or mapping.submitted_by=u or mapping.version is distinct from p_version then raise exception 'Independent current-version review required' using errcode='42501';end if;
+ if mapping.approved_by=u then return;end if;
+ if mapping.approved_by is not null then raise exception 'Mapping already approved';end if;
+ if not exists(select 1 from public.buklod_scopes where id=p_province and scope_type='LOCAL' and geo_level='PROVINCE') then raise exception 'Canonical province unavailable';end if;
+ if exists(select 1 from buklod_ccs_private.region_coverage rc where rc.region_code=mapping.region_code and rc.region_name<>mapping.region_name and rc.approved_by is not null) then raise exception 'Region name conflicts with approved mapping';end if;
+ update buklod_ccs_private.region_coverage set approved_by=u,updated_at=now() where province_id=p_province;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'REGION_MAPPING_APPROVED',p_province);
+end $approve$;
+create function public.buklod_ccs_region_dashboard_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $dashboard$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ return jsonb_build_object('unmapped_provinces',(select count(*) from public.buklod_scopes s where s.scope_type='LOCAL' and s.geo_level='PROVINCE' and not exists(select 1 from buklod_ccs_private.region_coverage rc where rc.province_id=s.id and rc.approved_by is not null)),
+ 'provinces',coalesce((select jsonb_agg(to_jsonb(x)) from (select s.id,s.name,rc.region_code,rc.region_name,rc.source_ref,rc.version,rc.approved_by is not null as approved from public.buklod_scopes s left join buklod_ccs_private.region_coverage rc on rc.province_id=s.id where s.scope_type='LOCAL' and s.geo_level='PROVINCE' order by s.name,s.id limit 500)x),'[]'::jsonb),
+ 'regions',coalesce((with recursive coverage(region_code,region_name,scope_id) as (
+ select rc.region_code,rc.region_name,rc.province_id from buklod_ccs_private.region_coverage rc join public.buklod_scopes s on s.id=rc.province_id and s.scope_type='LOCAL' and s.geo_level='PROVINCE' where rc.approved_by is not null
+ union select c.region_code,c.region_name,s.id from coverage c join public.buklod_scopes s on s.parent_scope_id=c.scope_id where s.scope_type='LOCAL' and s.geo_level in ('MUNICIPALITY_CITY','BARANGAY')
+ ), result as (select c.region_code,c.region_name,s.geo_level,count(*) as total_scopes,count(*) filter(where exists(select 1 from buklod_ccs_private.appointments a where a.scope_id=c.scope_id and buklod_ccs_private.active_holder(a.holder,a.id))) as active_seats from coverage c join public.buklod_scopes s on s.id=c.scope_id group by c.region_code,c.region_name,s.geo_level)
+ select jsonb_agg(to_jsonb(result)) from result),'[]'::jsonb));
+end $dashboard$;
+revoke all on function public.buklod_ccs_region_submit_v1(uuid,text,text,text),public.buklod_ccs_region_approve_v1(uuid,integer),public.buklod_ccs_region_dashboard_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_region_submit_v1(uuid,text,text,text),public.buklod_ccs_region_approve_v1(uuid,integer),public.buklod_ccs_region_dashboard_v1() to authenticated;
+-- Internal leadership certificate, not an Academy academic credential.
+create table buklod_ccs_private.leadership_credentials (
+ holder uuid not null references auth.users(id), curriculum_version text not null,
+ portfolio_id uuid not null references buklod_ccs_private.leadership_portfolios(id),
+ verification_code uuid unique not null default gen_random_uuid(), enabled boolean not null default true,
+ issued_at timestamptz not null default now(), primary key(holder,curriculum_version)
+);
+alter table buklod_ccs_private.leadership_credentials enable row level security;
+revoke all on buklod_ccs_private.leadership_credentials from public,anon,authenticated;
+create function public.buklod_ccs_leadership_credential_v1(p_portfolio uuid) returns uuid
+language plpgsql security definer set search_path='' as $credential$
+declare u uuid:=auth.uid(); cert uuid; portfolio buklod_ccs_private.leadership_portfolios%rowtype;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ select * into portfolio from buklod_ccs_private.leadership_portfolios where id=p_portfolio and holder=u and status='VERIFIED' for update;
+ if not found or portfolio.reviewer is null or portfolio.reviewer=u or not exists(select 1 from public.profiles where id=u and is_active) or not exists(select 1 from buklod_ccs_private.orientation_completion where holder=u and version='CCS-ORIENTATION-1') then raise exception 'Verified own competency portfolio required' using errcode='42501';end if;
+ insert into buklod_ccs_private.leadership_credentials(holder,curriculum_version,portfolio_id) values(u,portfolio.curriculum_version,p_portfolio)
+ on conflict(holder,curriculum_version) do update set enabled=true,portfolio_id=excluded.portfolio_id,verification_code=case when buklod_ccs_private.leadership_credentials.enabled then buklod_ccs_private.leadership_credentials.verification_code else gen_random_uuid() end,issued_at=case when buklod_ccs_private.leadership_credentials.enabled then buklod_ccs_private.leadership_credentials.issued_at else now() end
+ returning verification_code into cert;
+ return cert;
+end $credential$;
+create function public.buklod_ccs_leadership_revoke_v1() returns void
+language plpgsql security definer set search_path='' as $revoke$
+begin
+ if auth.uid() is null then raise exception 'Forbidden' using errcode='42501';end if;
+ update buklod_ccs_private.leadership_credentials set enabled=false where holder=auth.uid();
+end $revoke$;
+create function public.buklod_ccs_leadership_verify_v1(p_code uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $verify$
+declare result jsonb;
+begin
+ if auth.uid() is null then raise exception 'Sign in required' using errcode='42501';end if;
+ select jsonb_build_object('valid',true,'display_name',coalesce(nullif(btrim(p.full_name),''),'BUKLOD participant'),'curriculum_version',lc.curriculum_version,'issued_at',lc.issued_at,'issuer','BUKLOD Community Leadership Network','credential_type','INTERNAL_LEADERSHIP_COMPLETION','academic_credit',false)
+ into result from buklod_ccs_private.leadership_credentials lc join public.profiles p on p.id=lc.holder and p.is_active
+ join buklod_ccs_private.leadership_portfolios lp on lp.id=lc.portfolio_id and lp.holder=lc.holder and lp.status='VERIFIED' and lp.curriculum_version=lc.curriculum_version
+ join buklod_ccs_private.campaigns c on c.id=lp.campaign_id and c.status='VERIFIED' and c.owner_id=lc.holder
+ where lc.verification_code=p_code and lc.enabled;
+ return coalesce(result,jsonb_build_object('valid',false));
+end $verify$;
+revoke all on function public.buklod_ccs_leadership_credential_v1(uuid),public.buklod_ccs_leadership_revoke_v1(),public.buklod_ccs_leadership_verify_v1(uuid) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_leadership_credential_v1(uuid),public.buklod_ccs_leadership_revoke_v1(),public.buklod_ccs_leadership_verify_v1(uuid) to authenticated;
 commit;
