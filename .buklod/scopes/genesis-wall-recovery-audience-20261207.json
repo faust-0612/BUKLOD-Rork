@@ -1,0 +1,53 @@
+{
+  "contractVersion": 2,
+  "objective": "Prevent saved PUBLIC Wall draft recovery into another audience or clearing a newer composer after a stale alert.",
+  "baseRef": "df5375455032350bc3f34f07cd015327c3744b28",
+  "productionBaselineEvidence": "Inspected latest consolidated candidate: recovery permits current group/local audience and captures latest revision ref instead of confirmation closure. Current public journal contract does not store scoped audience or creative metadata.",
+  "chosenApproach": "Require current PUBLIC selection, capture actual render revision before async work, include audience/group/church in revision, explicitly reset saved snapshot to basic public contract. Preserve explicit retry and all existing outbox security fences.",
+  "selectionRationale": "Avoid new journal schema or cross-scope replay. Reject stale confirmations rather than guessing user intent.",
+  "preserveBehaviors": [
+    "Normal fresh scoped publication stays unchanged; saved drafts remain explicit native-only public retry; uncertain server status remains blocked.",
+    "Existing account check, media validation, canonical quota, per-attempt storage paths, ad and point policy retained."
+  ],
+  "alternativeApproaches": [
+    "Always force public regardless of current composer selection: surprising user context.",
+    "Persist group or local audience in v1 journal: unsafe migration outside approved public recovery."
+  ],
+  "riskAreas": [
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/buklod.tsx",
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs",
+    ".buklod/scopes/genesis-wall-recovery-audience-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Source regression checks stale closure before any async work, audience/group revision dependency and canonical public restore; exact MAIN CI required.",
+    "No automatic upload resumption or device verification claimed."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Protect saved draft audience and stale confirmation.",
+      "preservedBehaviors": [
+        "Existing normal and recovery media/point paths unchanged except explicit public fence."
+      ],
+      "tests": [
+        "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Prevent stale confirmation clearing current composer; keep owner and scope checks.",
+      "preservedBehaviors": [
+        "Existing auth guard and navigation unchanged."
+      ],
+      "tests": [
+        "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+      ]
+    }
+  ]
+}
