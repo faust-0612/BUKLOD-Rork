@@ -2,8 +2,8 @@
   "contractVersion": 2,
   "scopeManifestPath": ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
   "objective": "Connect confirmed server cursor and alert synchronization; prevent duplicate cluster requests; preserve independent MAIN and Standalone release identity",
-  "baseRef": "c8df3593361163a6503e1e750cdd26c343c7352e",
-  "productionBaselineEvidence": "2026-12-06 read-only production schema and aggregate audit: 870 stale message alerts and 62 excess active join request records; no live mutations or production artifact verified. MAIN integration reconciliation: all three existing client blobs match the original PR #1269 base exactly; six other scoped paths absent on integration. No standalone source or release configuration carried forward.",
+  "baseRef": "b678b61f3b8f0bf79291294cde27a11d05d42ec6",
+  "productionBaselineEvidence": "2026-12-06 read-only production schema and aggregate audit: 870 stale message alerts and 62 excess active join request records; no live mutations or production artifact verified. MAIN integration reconciliation: all three existing client blobs match the original PR #1269 base exactly; six other scoped paths absent on integration. No standalone source or release configuration carried forward. Concurrent Finance-only integration was checked: zero overlap with the nine notification paths.",
   "chosenApproach": "Review-only SQL and account-scoped notification refresh, no new public RPC or polling",
   "riskAreas": [
     "connect",
