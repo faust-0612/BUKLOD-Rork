@@ -72,8 +72,8 @@ test('Genesis preview alone mounts real cinematic; production retains preexistin
  assert.match(intro,/<GenesisCinematicStartup>\{children\}<\/GenesisCinematicStartup>/);
  assert.match(intro,/return <LegacyBrandIntro>\{children\}<\/LegacyBrandIntro>/);
  assert.match(scene,/genesis-green-b-transparent\.png/);
- assert.match(scene,/<CreationUniverse\/>/);
- assert.match(scene,/<FirstLightBurst phase=\{reveal\}\/>/);
+ assert.match(scene,/<CreationUniverse lightweight=\{lightweight\}\/>/);
+ assert.match(scene,/<FirstLightBurst phase=\{phase\} lightweight=\{lightweight\}\/>/);
  assert.match(scene,/markBuklodStartupChromeReady/);
  assert.match(scene,/subscribeBuklodStartupChromeReady/);
  assert.match(scene,/isReduceMotionEnabled/);
