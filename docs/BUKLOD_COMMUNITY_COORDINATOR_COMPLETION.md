@@ -64,3 +64,5 @@ Owner-only campaign milestone projection uses canonical CCS rows, active appoint
 
 ## R4 voluntary in-app milestone reminders
 Optional owner-only per-milestone reminder state, seven-day pause/mute/resume, due-within-three-days/overdue prompt using server Manila date. No background push, supervisor escalation, financial penalty or generic LOCAL permissions. Isolated tests exercise repeated mute, resume, pause, rejected foreign and admin writes, anon denial and closed/review denial. Full scheduled reminder delivery and delegated assignments remain outstanding. No live change.
+
+R3 reconciliation retains the guarded personal Action Tracker projection and reminder preferences on QA. Office now clears revoked selections and checks the original signed-in account immediately before a write. Cross-account/stale selected-thread regression tests are retained alongside existing Action Tracker tests. No activation.

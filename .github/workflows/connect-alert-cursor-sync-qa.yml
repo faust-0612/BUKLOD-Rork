@@ -1,7 +1,7 @@
 name: Connect alert cursor isolated QA
 on:
   pull_request:
-    branches: [qa/genesis-206-coordinated-final-20261206, dev/connect-standalone-read-inbox-sync-20261204]
+    branches: [integration/genesis-206-final-activation-20261203, qa/genesis-206-coordinated-final-20261206, dev/connect-standalone-read-inbox-sync-20261204]
     paths:
       - 'scripts/db-reconcile/connect_alert_read_sync_v1_candidate.sql'
       - 'tests/connect-notification-alert-sync-20261206.test.mjs'

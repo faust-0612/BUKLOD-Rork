@@ -29,7 +29,9 @@ test('approved Community Wall composer, Marites, location tabs and media path st
     '<KabihasnangLigawWallCard />',
     '<BuklodMaritesBoard',
     '<BuklodPublicLocationChips',
-    'Encourage, connect and grow together.',
+    'accessibilityLabel="Write a Community post"',
+    'accessibilityLabel="Add photos or video to Community post"',
+    'accessibilityLabel="Add music to Community post"',
     'Share with your Community...',
     'wallComposerTone.surface',
   ]) assert.ok(wall.includes(anchor), 'Missing locked Wall anchor: ' + anchor);
@@ -37,20 +39,25 @@ test('approved Community Wall composer, Marites, location tabs and media path st
   assert.match(wall, /CommunityVideo/);
 });
 
-test('card financial privacy, monthly/lifetime separation, noncash guidance and navigation stay unchanged', () => {
+test('card preserves financial privacy, finalized/estimated separation, BP guidance and navigation', () => {
   for (const anchor of [
     'YOUR COMMUNITY CONTRIBUTION',
-    'THIS MONTH QMP',
+    'USEFUL POSTS',
     'MEANINGFUL REPLIES',
-    'QUALIFIED CONTENT',
-    'Lifetime QMP:',
+    'QUALIFIED VIDEOS',
+    'View my BP · Period:',
+    'TOTAL AVAILABLE REVENUE',
+    'Finalized balance · Carries forward monthly · Excludes reserved and paid',
     'ESTIMATED REVENUE SHARE',
-    'No safe estimate yet',
+    'No fresh estimate',
     'Estimate only · Not final · Not withdrawable',
     'HOW CAN I INCREASE MY SHARE?',
     "router.push('/community-contribution?guide=1'",
   ]) assert.ok(card.includes(anchor), 'Missing preserved contribution-card contract: ' + anchor);
   assert.match(card, /setData\(null\); \/\/ Never reuse another account's financial preview/);
   assert.match(card, /loadMyCommunityContribution\(\)/);
-  assert.match(card, /loadMyCommunityQmpHistory\(\)/);
+  assert.doesNotMatch(card, /loadMyCommunityQmpHistory\(|THIS MONTH QMP|Lifetime QMP:|data\.this_month_qmp/);
+  assert.match(card, /key=\{userId\}/);
+  assert.match(card, /router\.push\('\/points'/);
+  assert.match(card, /composeCurrentMonthProjectedBalance\(monthly, data\)/);
 });

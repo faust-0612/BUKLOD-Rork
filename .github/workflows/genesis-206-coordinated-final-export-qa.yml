@@ -63,6 +63,9 @@ jobs:
           export PGLITE_ENTRY="$BUKLOD_PGLITE_PACKAGE_DIR/dist/index.js"
           node scripts/db-reconcile/test-community-coordinator-r1.mjs
           node scripts/db-reconcile/test-community-coordinator-standby.mjs
+          node scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs
+          node scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs
+          node --test scripts/db-reconcile/run-connect-alert-cursor-isolated-qa.mjs
           node --experimental-strip-types --test tests/community-coordinator-marketing.test.mjs tests/community-coordinator-navigation-auth-offline.test.mjs
   client:
     runs-on: ubuntu-latest
@@ -101,6 +104,8 @@ jobs:
         run: node --experimental-strip-types --test tests/community-wall-fair-session.test.mjs tests/community-wall-v8-navigation-access.test.mjs tests/community-wall-performance-r2.test.mjs tests/community-wall-performance-pagination.test.mjs tests/wall-media-tus-acknowledgement-recovery-20261206.test.mjs tests/connect-bible-punchlines-gif.test.mjs
       - name: Re-run exact consolidated safety regressions
         run: node --experimental-strip-types --test tests/genesis-wall-comment-budget-release-security.test.mjs tests/genesis-wall-outbox-composer-navigation.test.mjs tests/genesis-word-monthly-progress-faith-navigation.test.mjs tests/academy-qr-browser-security.test.mjs tests/genesis-android-production-promotion.test.cjs
+      - name: Verify member finance display and MAIN Connect cursor
+        run: node --experimental-strip-types --test tests/buklod-daily-earnings-member.test.mjs tests/buklod-qmp-lifetime-visibility.test.mjs tests/connect-notification-alert-sync-20261206.test.mjs tests/community-contribution-home-placement-wall-lock-20261107.test.mjs tests/qmp-monthly-reset-clarity-20261102.test.mjs
       - name: Verify ABAKA credential-only behavior
         run: node --test tests/genesis-abaka-standby-auth-security.test.mjs
       - name: Verify narrow-screen Notifications and protected controls
@@ -127,3 +132,33 @@ jobs:
           path: rc/
           retention-days: 3
           if-no-files-found: error
+
+  cumulative-regressions:
+    name: Exact cumulative regression summary (no release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run every changed dependency-free Node regression against immutable main
+        shell: bash
+        run: |
+          set -euo pipefail
+          main=7660dc1e7a509f8ca1ccf148b81a8e8f14cce190
+          test "$(git rev-parse origin/main)" = "$main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mapfile -d '' files < <(git diff --name-only --diff-filter=ACMR -z "$main" HEAD -- tests/ __tests__/)
+          tests=()
+          for path in "${files[@]}"; do
+            [[ "$path" =~ ^(tests|__tests__)/.+\.test\.(mjs|cjs)$ ]] && tests+=("$path")
+          done
+          test "${#tests[@]}" -gt 0
+          printf 'Exact changed Node test files: %s\n' "${#tests[@]}"
+          node --experimental-strip-types --test --test-reporter=tap "${tests[@]}" | awk '/^not ok / || /^# (tests|pass|fail|cancelled|skipped) /'

@@ -51,3 +51,28 @@ test('CCS reminders are optional, owner-only and no new background notification 
  assert.doesNotMatch(fn,/notifications|cron\.|buklod_points_ledger|payment_/);
  assert.match(route,/no background notification or penalty/);assert.match(route,/buklod_ccs_action_reminder_v1/);assert.match(route,/writeLock.current/);
 });
+
+test('coordinator writes and office reads check the original session; stale threads cannot overwrite the selected one',()=>{
+ const route=readFileSync('src/app/community-coordinator.tsx','utf8');
+ assert.match(route,/async function requireCurrentOwner\(\).*data.session\?\.user.id!==owner/);
+ for(const name of ['submit','queryAction']){
+  const fn=route.slice(route.indexOf('async function '+name),route.indexOf('async function ',route.indexOf('async function '+name)+15));
+  assert.ok(fn.indexOf('await requireCurrentOwner()')>=0);
+  assert.ok(fn.indexOf('await requireCurrentOwner()')<fn.indexOf('supabase.rpc(name,args)'));
+ }
+ assert.match(route,/gen===officeThreadGeneration.current&&selectedOfficeThread.current===target/);
+ assert.match(route,/if\(selectedOfficeThread.current===target\)\{setOfficeMessageDraft/);
+});
+
+test('coordinator checks the session again before showing late results or calling a completion callback',()=>{
+ const route=readFileSync('src/app/community-coordinator.tsx','utf8');
+ const office=route.slice(route.indexOf('async function loadOfficeThread'),route.indexOf('async function submit'));
+ assert.match(office,/buklod_ccs_office_messages_v1[^;]+;await requireCurrentOwner\(\);if\(!current\(\)\)return/);
+ for(const [start,end] of [['submit','queryAction'],['queryAction','exportPoster']]){
+  const fn=route.slice(route.indexOf('async function '+start),route.indexOf('async function '+end));
+  assert.match(fn,/supabase\.rpc\(name,args\)[\s\S]*await requireCurrentOwner\(\)[\s\S]*done\(/);
+ }
+ const hub=route.slice(route.indexOf('async function load()'),route.indexOf(' useEffect',route.indexOf('async function load()')));
+ assert.match(hub,/buklod_ccs_term_hub_v1[^;]+;await requireCurrentOwner\(\);if\(!active\.current/);
+ assert.match(hub,/buklod_ccs_region_dashboard_v1[^;]+;await requireCurrentOwner\(\);if\(!active\.current/);
+});

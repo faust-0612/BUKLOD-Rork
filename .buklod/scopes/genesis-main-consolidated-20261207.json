@@ -13,6 +13,7 @@
     ".buklod/scopes/community-coordinator-welfare-20261207.json",
     ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
     ".buklod/scopes/connect-bounded-offline-read-20261206.json",
+    ".buklod/scopes/daily-qmp-bp-coverage-20261207.json",
     ".buklod/scopes/faith-offline-word-continuity-20261202.json",
     ".buklod/scopes/genesis-206-academy-exact-qa-20261204.json",
     ".buklod/scopes/genesis-206-after-mentoring-exact-export-20261203.json",
@@ -52,8 +53,10 @@
     ".buklod/scopes/genesis-conso-wall-qa-20261206.json",
     ".buklod/scopes/genesis-coordinated-android-production-20261206.json",
     ".buklod/scopes/genesis-coordinated-release-cutover-switchboard-20261206.json",
+    ".buklod/scopes/genesis-coordinator-office-owner-fence-20261207.json",
     ".buklod/scopes/genesis-estate-asset-customization-20261121.json",
     ".buklod/scopes/genesis-expanded-sound-styles-20261206.json",
+    ".buklod/scopes/genesis-finance-regression-reconcile-20261207.json",
     ".buklod/scopes/genesis-full-staging-godot-ota-206-20261123.json",
     ".buklod/scopes/genesis-galaxy-contrast-20261120.json",
     ".buklod/scopes/genesis-global-ad-coverage-recovery-20261130.json",
@@ -68,6 +71,7 @@
     ".buklod/scopes/genesis-individual-points-claim-visibility-20261206.json",
     ".buklod/scopes/genesis-library-204-conso-ota-20261122.json",
     ".buklod/scopes/genesis-living-world-20261129.json",
+    ".buklod/scopes/genesis-local-government-verified-feed-20261204.json",
     ".buklod/scopes/genesis-main-home-no-empire-20261124.json",
     ".buklod/scopes/genesis-main-legacy-contract-reconciliation-20261207.json",
     ".buklod/scopes/genesis-massive-asset-acquisition-20261129.json",
@@ -117,6 +121,7 @@
     ".buklod/scopes/genesis-wall-receipt-retired-gif-policy-20261206.json",
     ".buklod/scopes/genesis-wall-recovery-audience-20261207.json",
     ".buklod/scopes/genesis-wall-v8-coordinated-20261206.json",
+    ".buklod/scopes/genesis-wall-v8-cutover-hardening-20261207.json",
     ".buklod/scopes/genesis-word-monthly-progress-20261207.json",
     ".buklod/scopes/kl-gemini-transient-failover-20261125.json",
     ".buklod/scopes/mentor-submit-feedback-20261120.json",
@@ -189,6 +194,7 @@
     "supabase/tests/buklod_bible_v4_reviewed_equivalent_answers_20261126.sql",
     "supabase/tests/buklod_estate_progression_authority_20261121.sql",
     "supabase/tests/buklod_genesis_qmp_v4_verified_preview.sql",
+    "supabase/tests/buklod_government_feed_snapshot_acl.sql",
     "supabase/tests/candidates/buklod_revenue_balances_v1.sql",
     "supabase/tests/candidates/buklod_revenue_preview_v1.sql",
     "supabase/tests/children_teaching_behavior_isolated_20261126.sql",
@@ -209,10 +215,13 @@
     "supabase/tests/smart_drawer_cloud_behavior_20261201.sql",
     "supabase/tests/sos_urgent_responder_security_20261121.sql",
     "tests/academy-qr-upstream-security.test.mjs",
+    "tests/buklod-daily-qmp-finance-security.test.mjs",
+    "tests/buklod-faith-participation-qmp.test.mjs",
     "tests/community-coordinator-marketing.test.mjs",
     "tests/community-coordinator-navigation-auth-offline.test.mjs",
     "tests/community-fullscreen-video-ota-20261111.test.mjs",
     "tests/connect-inbox-ads-guard-20261123.test.mjs",
+    "tests/connect-notification-alert-sync-20261206.test.mjs",
     "tests/dashboard-navigation-auth-20261117.test.mjs",
     "tests/engineering-regression-gate.test.mjs",
     "tests/genesis-ad-coverage-database-security.test.mjs",
@@ -229,8 +238,7 @@
     "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
     "tests/kl-generator-supabase-security-failover.test.mjs",
     "tests/protected-feature-lock.test.mjs",
-    "tests/quiz-central-entry-retired-backend.test.cjs",
-    "supabase/tests/buklod_government_feed_snapshot_acl.sql"
+    "tests/quiz-central-entry-retired-backend.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -245,6 +253,7 @@
     ".buklod/scopes/community-coordinator-welfare-20261207.json",
     ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
     ".buklod/scopes/connect-bounded-offline-read-20261206.json",
+    ".buklod/scopes/daily-qmp-bp-coverage-20261207.json",
     ".buklod/scopes/faith-offline-word-continuity-20261202.json",
     ".buklod/scopes/genesis-206-academy-exact-qa-20261204.json",
     ".buklod/scopes/genesis-206-after-mentoring-exact-export-20261203.json",
@@ -284,8 +293,10 @@
     ".buklod/scopes/genesis-conso-wall-qa-20261206.json",
     ".buklod/scopes/genesis-coordinated-android-production-20261206.json",
     ".buklod/scopes/genesis-coordinated-release-cutover-switchboard-20261206.json",
+    ".buklod/scopes/genesis-coordinator-office-owner-fence-20261207.json",
     ".buklod/scopes/genesis-estate-asset-customization-20261121.json",
     ".buklod/scopes/genesis-expanded-sound-styles-20261206.json",
+    ".buklod/scopes/genesis-finance-regression-reconcile-20261207.json",
     ".buklod/scopes/genesis-full-staging-godot-ota-206-20261123.json",
     ".buklod/scopes/genesis-galaxy-contrast-20261120.json",
     ".buklod/scopes/genesis-global-ad-coverage-recovery-20261130.json",
@@ -300,6 +311,7 @@
     ".buklod/scopes/genesis-individual-points-claim-visibility-20261206.json",
     ".buklod/scopes/genesis-library-204-conso-ota-20261122.json",
     ".buklod/scopes/genesis-living-world-20261129.json",
+    ".buklod/scopes/genesis-local-government-verified-feed-20261204.json",
     ".buklod/scopes/genesis-main-consolidated-20261207.json",
     ".buklod/scopes/genesis-main-home-no-empire-20261124.json",
     ".buklod/scopes/genesis-main-legacy-contract-reconciliation-20261207.json",
@@ -350,6 +362,7 @@
     ".buklod/scopes/genesis-wall-receipt-retired-gif-policy-20261206.json",
     ".buklod/scopes/genesis-wall-recovery-audience-20261207.json",
     ".buklod/scopes/genesis-wall-v8-coordinated-20261206.json",
+    ".buklod/scopes/genesis-wall-v8-cutover-hardening-20261207.json",
     ".buklod/scopes/genesis-word-monthly-progress-20261207.json",
     ".buklod/scopes/kl-gemini-transient-failover-20261125.json",
     ".buklod/scopes/mentor-submit-feedback-20261120.json",
@@ -394,6 +407,7 @@
     ".github/workflows/connect-alert-cursor-sync-qa.yml",
     ".github/workflows/connect-bounded-read-qa.yml",
     ".github/workflows/engineering-accountability.yml",
+    ".github/workflows/finance-daily-qmp-isolated-qa.yml",
     ".github/workflows/genesis-205-expo-cloud-readonly-receipt-20261123.yml",
     ".github/workflows/genesis-205-godot-strict-headless-qa-20261123.yml",
     ".github/workflows/genesis-205-local-eas-signed-apk-20261123.yml",
@@ -1218,6 +1232,7 @@
     "docs/BUKLOD_ARENA_GODOT_NATIVE_MIGRATION_20261122.md",
     "docs/BUKLOD_ARENA_PREMIUM_VISUAL_BACKEND_DEV_20261122.md",
     "docs/BUKLOD_COMMUNITY_COORDINATOR_COMPLETION.md",
+    "docs/BUKLOD_DAILY_QMP_REVENUE_20261207.md",
     "docs/BUKLOD_EMPIRE_ARENA_LOGIC_V1_20261121.md",
     "docs/BUKLOD_GENESIS_APK_FIRST_OTA_AFTER_20261120.md",
     "docs/BUKLOD_GENESIS_CONSO_STAGING_OTA_PREP_20261120.md",
@@ -1543,6 +1558,8 @@
     "scripts/db-reconcile/saliksik_r4_service_claim_compatibility_candidate.sql",
     "scripts/db-reconcile/test-community-coordinator-r1.mjs",
     "scripts/db-reconcile/test-community-coordinator-standby.mjs",
+    "scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs",
+    "scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs",
     "scripts/db-reconcile/test-genesis-backend-contract-local.sh",
     "scripts/db-reconcile/test-genesis-full-fixture-local.sh",
     "scripts/db-reconcile/test-main-package-policy-local.sh",
@@ -1675,6 +1692,7 @@
     "src/app/children-stories/[id].tsx",
     "src/app/clusters/[id].tsx",
     "src/app/clusters/index.tsx",
+    "src/app/community-contribution.tsx",
     "src/app/community-coordinator.tsx",
     "src/app/community-village.tsx",
     "src/app/connect/community/[scopeId].tsx",
@@ -1884,6 +1902,7 @@
     "src/components/kabihasnang-ligaw/KlSeriesShelf.tsx",
     "src/components/motion/BuklodMicroMotionHost.tsx",
     "src/components/points/BuklodCircleRankBadge.tsx",
+    "src/components/points/BuklodEconomyDashboard.tsx",
     "src/components/points/BuklodPointsRewardsScreen.tsx",
     "src/components/points/BuklodRankProfileFrame.tsx",
     "src/components/points/BuklodS2AllItemsBadgesGuide.tsx",
@@ -2092,6 +2111,7 @@
     "src/lib/buklodConnectGifCatalog.ts",
     "src/lib/buklodConnectMessageHistory.ts",
     "src/lib/buklodConnectSuggestedContacts.ts",
+    "src/lib/buklodDailyEarnings.ts",
     "src/lib/buklodDzasRadio.ts",
     "src/lib/buklodFaithOfflineWarmup.ts",
     "src/lib/buklodFormationProgress.ts",
@@ -2231,6 +2251,16 @@
     "supabase/drafts/rank-bonus-ssv/verify.mjs",
     "supabase/drafts/wall-audio-independent/audio-mix.sql",
     "supabase/drafts/wall-audio-independent/wall-styles.sql",
+    "supabase/finance-dev/admob_full_date_batch_candidate.sql",
+    "supabase/finance-dev/bp_qmp_coverage_audit.sql",
+    "supabase/finance-dev/daily_qmp_preview_contract.sql",
+    "supabase/finance-dev/daily_qmp_preview_v1.sql",
+    "supabase/finance-dev/faith_participation_qmp_candidate.sql",
+    "supabase/finance-dev/faith_qmp_dispatch_candidate.sql",
+    "supabase/finance-dev/member_daily_earnings_candidate.sql",
+    "supabase/finance-dev/monthly_daily_weight_reconciliation_contract.sql",
+    "supabase/finance-dev/monthly_daily_weight_reconciliation_v1.sql",
+    "supabase/finance-dev/monthly_daily_weight_settlement_candidate.sql",
     "supabase/functions/_shared/academy-paper-verification.mjs",
     "supabase/functions/_shared/hybrid-free-only.mjs",
     "supabase/functions/buklod-abaka-auto-v1/index.ts",
@@ -2241,6 +2271,7 @@
     "supabase/functions/buklod-academy-verify-paper-v1/index.ts",
     "supabase/functions/buklod-academy-verify-paper-v2/index.ts",
     "supabase/functions/buklod-action-intake-v1/index.ts",
+    "supabase/functions/buklod-admob-revenue-preview-sync/daily-report-coverage.mjs",
     "supabase/functions/buklod-admob-revenue-preview-sync/gateway-service-role.mjs",
     "supabase/functions/buklod-admob-revenue-preview-sync/index.ts",
     "supabase/functions/buklod-admob-revenue-preview-sync/report-totals.mjs",
@@ -2314,13 +2345,20 @@
     "supabase/tests/academy_qr_lookup_budget_access.sql",
     "supabase/tests/academy_verified_uc_isolated_20261126.sql",
     "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
+    "supabase/tests/buklod_admob_full_date_batch_v1.sql",
     "supabase/tests/buklod_bible_v4_acts15_semantic_20261119.sql",
     "supabase/tests/buklod_bible_v4_auto_essay_rubrics_20261118.sql",
     "supabase/tests/buklod_bible_v4_enumeration_equivalence_20261118.sql",
     "supabase/tests/buklod_bible_v4_essay_antifarm_20261118.sql",
     "supabase/tests/buklod_bible_v4_reviewed_equivalent_answers_20261126.sql",
+    "supabase/tests/buklod_daily_earnings_member_acl.sql",
+    "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+    "supabase/tests/buklod_daily_qmp_finance_security.sql",
     "supabase/tests/buklod_estate_progression_authority_20261121.sql",
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
     "supabase/tests/buklod_genesis_qmp_v4_verified_preview.sql",
+    "supabase/tests/buklod_government_feed_snapshot_acl.sql",
     "supabase/tests/candidates/buklod_revenue_balances_v1.sql",
     "supabase/tests/candidates/buklod_revenue_preview_v1.sql",
     "supabase/tests/children_teaching_behavior_isolated_20261126.sql",
@@ -2396,6 +2434,12 @@
     "tests/buklod-bible-v4-historical-regrade-20261118.test.mjs",
     "tests/buklod-call-token-expiry-20261122.test.mjs",
     "tests/buklod-connect-stable-inbox-render.test.mjs",
+    "tests/buklod-daily-admob-batch-integration.test.mjs",
+    "tests/buklod-daily-admob-report-coverage.test.mjs",
+    "tests/buklod-daily-earnings-member.test.mjs",
+    "tests/buklod-daily-qmp-finance-security.test.mjs",
+    "tests/buklod-faith-participation-qmp.test.mjs",
+    "tests/buklod-faith-qmp-dispatch.test.mjs",
     "tests/buklod-genesis-living-engine.test.mjs",
     "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
     "tests/buklod-incoming-call-push-20261201.test.cjs",
@@ -2406,6 +2450,7 @@
     "tests/buklod-profile-connect-home-ads.test.mjs",
     "tests/buklod-ptt-preferences-and-switching.test.mjs",
     "tests/buklod-qmp-farming-monitor-20261129.test.mjs",
+    "tests/buklod-qmp-lifetime-visibility.test.mjs",
     "tests/buklod-referral-bcu-antifarming-20261129.test.mjs",
     "tests/buklod-season2-production-embargo-20261118.test.mjs",
     "tests/buklod-season2-production-explicit-hold-20261122.test.cjs",
@@ -2791,8 +2836,7 @@
     "tests/word-bible-navigation-20261123.test.cjs",
     "tests/word-scripture-link-20261123.test.cjs",
     "tests/world-core-invariants.test.mjs",
-    "tests/world-png-sprite-progress-20261121.test.mjs",
-    "supabase/tests/buklod_government_feed_snapshot_acl.sql"
+    "tests/world-png-sprite-progress-20261121.test.mjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -2802,7 +2846,8 @@
     "CCS is mandatory scope, not optional standby at publication: matching CommunityCoordinator evidence required by both publisher and switchboard. Historical V1 staging and Arena receipt metadata normalized without altering historical hold evidence.",
     "Personal Action Tracker displays owner-only active CCS campaign milestones with bounded pages and guarded account switch; SQL fixtures exercise foreign user/admin, anonymous denial and resignation; no new generic Action Tracker authority or production activation.",
     "Voluntary personal CCS milestone reminders: own active open milestone, server Manila date, mute/resume/seven-day pause; no push or penalty. Exact cumulative MAIN Node regression suite installs locked dependencies instead of failing missing TypeScript. All prior tests still run; remaining historical assertions need explicit reconciliation.",
-    "Reconciled latest verified Wall V8 snapshot safety and Quezon City official RSS into consolidated MAIN source; retain PIA regional/city-only locality matching and newer Coordinator milestone workflow; rerun exact candidate CI and build, no prior artifact reuse."
+    "Reconciled latest verified Wall V8 snapshot safety and Quezon City official RSS into consolidated MAIN source; retain PIA regional/city-only locality matching and newer Coordinator milestone workflow; rerun exact candidate CI and build, no prior artifact reuse.",
+    "After bringing in the latest MAIN-only Coordinator Office and private Finance/QMP and Connect candidate sources, retain account-switch, isolated database and release-gate QA for the exact cumulative SHA."
   ],
   "lockedFeatureChanges": [
     {
@@ -2835,9 +2880,9 @@
         "Preserve signed-in ownership, first-paint navigation, mandatory update scope and consent."
       ],
       "tests": [
+        "tests/community-coordinator-navigation-auth-offline.test.mjs",
         "tests/dashboard-navigation-auth-20261117.test.mjs",
-        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
-        "tests/community-coordinator-navigation-auth-offline.test.mjs"
+        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
       ]
     },
     {
@@ -2847,8 +2892,9 @@
         "Preserve PTT and calls; no standalone-only release or restoration of retired first-view ad inventory."
       ],
       "tests": [
-        "tests/genesis-connect-shared-reconciliation-20261203.test.mjs",
-        "tests/connect-inbox-ads-guard-20261123.test.mjs"
+        "tests/connect-inbox-ads-guard-20261123.test.mjs",
+        "tests/connect-notification-alert-sync-20261206.test.mjs",
+        "tests/genesis-connect-shared-reconciliation-20261203.test.mjs"
       ]
     },
     {
@@ -2858,6 +2904,7 @@
         "Preserve existing approved ad safety, live point policy and historical balances; no automatic reward activation."
       ],
       "tests": [
+        "tests/buklod-daily-qmp-finance-security.test.mjs",
         "tests/genesis-ad-coverage-database-security.test.mjs",
         "tests/genesis-mentoring-finance-standby-security.test.mjs",
         "tests/genesis-wall-comment-budget-release-security.test.mjs"
@@ -2902,10 +2949,11 @@
         "Preserve RLS, private finance receipts, account isolation, standby flags and rollback."
       ],
       "tests": [
-        "tests/genesis-mentoring-finance-standby-security.test.mjs",
+        "supabase/tests/buklod_government_feed_snapshot_acl.sql",
         "tests/academy-qr-upstream-security.test.mjs",
+        "tests/buklod-daily-qmp-finance-security.test.mjs",
         "tests/genesis-ad-coverage-database-security.test.mjs",
-        "supabase/tests/buklod_government_feed_snapshot_acl.sql"
+        "tests/genesis-mentoring-finance-standby-security.test.mjs"
       ]
     },
     {
