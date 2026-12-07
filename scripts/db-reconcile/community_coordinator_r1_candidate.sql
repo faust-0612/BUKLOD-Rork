@@ -924,4 +924,91 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_volunteer_invite_v1(uuid,boolean),public.buklod_ccs_volunteer_preview_v1(uuid),public.buklod_ccs_volunteer_join_v1(uuid,text,boolean),public.buklod_ccs_volunteer_leave_v1(uuid),public.buklod_ccs_volunteer_hub_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_volunteer_invite_v1(uuid,boolean),public.buklod_ccs_volunteer_preview_v1(uuid),public.buklod_ccs_volunteer_join_v1(uuid,text,boolean),public.buklod_ccs_volunteer_leave_v1(uuid),public.buklod_ccs_volunteer_hub_v1() to authenticated;
+-- Geographic campaign milestones. Separate from organization-only Action Tracker ACL.
+create table buklod_ccs_private.campaign_milestones (
+ id uuid primary key, campaign_id uuid not null references buklod_ccs_private.campaigns(id),
+ title text not null check(char_length(title) between 5 and 160), deliverable text not null check(char_length(deliverable) between 10 and 2000),
+ due_date date not null, status text not null default 'OPEN' check(status in ('OPEN','SUBMITTED','RETURNED','VERIFIED','CANCELLED')),
+ outcome text, review_note text, version integer not null default 1, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create index ccs_milestone_campaign on buklod_ccs_private.campaign_milestones(campaign_id,due_date);
+alter table buklod_ccs_private.campaign_milestones enable row level security;
+revoke all on buklod_ccs_private.campaign_milestones from public,anon,authenticated;
+create function public.buklod_ccs_milestone_create_v1(p_id uuid,p_campaign uuid,p_title text,p_deliverable text,p_due date) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype; t text:=btrim(p_title); d text:=btrim(p_deliverable); existing buklod_ccs_private.campaign_milestones%rowtype;
+begin
+ select * into c from buklod_ccs_private.campaigns where id=p_campaign for update;
+ if u is null or not found or c.owner_id<>u or not buklod_ccs_private.active_holder(u,c.appointment_id) then raise exception 'Forbidden' using errcode='42501';end if;
+ if p_id is null or t is null or char_length(t) not between 5 and 160 or d is null or char_length(d) not between 10 and 2000 or p_due is null then raise exception 'Invalid milestone';end if;
+ select * into existing from buklod_ccs_private.campaign_milestones where id=p_id;
+ if found then
+  if existing.campaign_id=p_campaign and existing.title=t and existing.deliverable=d and existing.due_date=p_due then return p_id;end if;
+  raise exception 'Request conflict';
+ end if;
+ if c.status not in ('PLANNED','RETURNED') or p_due<(now() at time zone 'Asia/Manila')::date or p_due>(now() at time zone 'Asia/Manila')::date+366 then raise exception 'Campaign or deadline unavailable';end if;
+ if (select count(*) from buklod_ccs_private.campaign_milestones where campaign_id=p_campaign)>=30 then raise exception 'Milestone limit reached';end if;
+ insert into buklod_ccs_private.campaign_milestones(id,campaign_id,title,deliverable,due_date) values(p_id,p_campaign,t,d,p_due);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'MILESTONE_CREATE',p_id);
+ return p_id;
+end $$;
+create function public.buklod_ccs_milestone_transition_v1(p_id uuid,p_version integer,p_action text,p_note text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); m buklod_ccs_private.campaign_milestones%rowtype; c buklod_ccs_private.campaigns%rowtype; n text:=btrim(p_note); next_state text;
+begin
+ select * into m from buklod_ccs_private.campaign_milestones where id=p_id for update;
+ if u is null or not found then raise exception 'Forbidden' using errcode='42501';end if;
+ select * into c from buklod_ccs_private.campaigns where id=m.campaign_id;
+ if p_version is distinct from m.version then raise exception 'Reload changed milestone' using errcode='40001';end if;
+ if n is null or char_length(n) not between 10 and 2000 then raise exception 'Reason or outcome required';end if;
+ if c.owner_id=u and buklod_ccs_private.active_holder(u,c.appointment_id) and m.status in ('OPEN','RETURNED') and c.status in ('PLANNED','RETURNED') then
+  if p_action='SUBMIT' then next_state:='SUBMITTED';elsif p_action='CANCEL' then next_state:='CANCELLED';end if;
+ elsif c.owner_id<>u and coalesce(public.buklod_is_system_admin(),false) and m.status='SUBMITTED' then
+  if p_action='VERIFY' then next_state:='VERIFIED';elsif p_action='RETURN' then next_state:='RETURNED';end if;
+ end if;
+ if next_state is null then raise exception 'Transition not allowed' using errcode='42501';end if;
+ update buklod_ccs_private.campaign_milestones set status=next_state,version=version+1,updated_at=now(),
+ outcome=case when next_state='SUBMITTED' then n else outcome end,review_note=case when next_state in ('VERIFIED','RETURNED','CANCELLED') then n else null end where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'MILESTONE_'||next_state,p_id);
+end $$;
+create function public.buklod_ccs_milestones_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return jsonb_build_object(
+ 'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select m.*,c.title as campaign_title from buklod_ccs_private.campaign_milestones m join buklod_ccs_private.campaigns c on c.id=m.campaign_id where c.owner_id=u order by m.due_date,m.id limit 100)x),'[]'::jsonb),
+ 'review',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select m.*,c.title as campaign_title from buklod_ccs_private.campaign_milestones m join buklod_ccs_private.campaigns c on c.id=m.campaign_id where c.owner_id<>u and m.status='SUBMITTED' order by m.due_date,m.id limit 100)x),'[]'::jsonb) else '[]'::jsonb end);
+end $$;
+revoke all on function public.buklod_ccs_milestone_create_v1(uuid,uuid,text,text,date),public.buklod_ccs_milestone_transition_v1(uuid,integer,text,text),public.buklod_ccs_milestones_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_milestone_create_v1(uuid,uuid,text,text,date),public.buklod_ccs_milestone_transition_v1(uuid,integer,text,text),public.buklod_ccs_milestones_v1() to authenticated;
+-- Owner-written development plan and optional reflection. No penalty, automatic rank or pay.
+create table buklod_ccs_private.development_plans (
+ holder uuid not null references auth.users(id), month date not null check(extract(day from month)=1),
+ goals text not null check(char_length(goals) between 10 and 2000),
+ reflection text check(char_length(reflection)<=2000), updated_at timestamptz not null default now(),
+ primary key(holder,month)
+);
+alter table buklod_ccs_private.development_plans enable row level security;
+revoke all on buklod_ccs_private.development_plans from public,anon,authenticated;
+create function public.buklod_ccs_development_save_v1(p_month date,p_goals text,p_reflection text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); g text:=btrim(p_goals); f text:=nullif(btrim(p_reflection),''); current_month date:=date_trunc('month',now() at time zone 'Asia/Manila')::date;
+begin
+ if u is null or not exists(select 1 from buklod_ccs_private.appointments where holder=u and status in ('ACTIVE','LEAVE') and expires_at>now()) then raise exception 'Appointment required' using errcode='42501';end if;
+ if p_month is null or p_month not in (current_month,(current_month-interval '1 month')::date) or g is null or char_length(g) not between 10 and 2000 or char_length(f)>2000 then raise exception 'Invalid plan';end if;
+ insert into buklod_ccs_private.development_plans(holder,month,goals,reflection) values(u,p_month,g,f)
+ on conflict(holder,month) do update set goals=excluded.goals,reflection=excluded.reflection,updated_at=now();
+end $$;
+create function public.buklod_ccs_development_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ return jsonb_build_object('month',date_trunc('month',now() at time zone 'Asia/Manila')::date,
+ 'plans',coalesce((select jsonb_agg(to_jsonb(x)) from (select month,goals,reflection,updated_at from buklod_ccs_private.development_plans where holder=u order by month desc limit 12)x),'[]'::jsonb));
+end $$;
+revoke all on function public.buklod_ccs_development_save_v1(date,text,text),public.buklod_ccs_development_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_development_save_v1(date,text,text),public.buklod_ccs_development_v1() to authenticated;
 commit;
