@@ -47,7 +47,8 @@
     "Before release: isolated SQL integration, device-specific execution, durable verification, expiry handling and recurrence tests.",
     "Reject other-device and legacy poll/verification of targeted commands; fail expired runs; retry verification acknowledgement without replaying business actions. SQL execution remains an independent gate.",
     "Disposable PostgreSQL 17 executes exact SQL candidate against synthetic schema fixture; verify deduplication, account/device isolation, legacy rejection, cooldown, terminal receipt replay and grants.",
-    "Restart-safe account-scoped verification receipt persists before delivery and is removed only after matching terminal server receipt. No business replay."
+    "Restart-safe account-scoped verification receipt persists before delivery and is removed only after matching terminal server receipt. No business replay.",
+    "Automatic closure only for untouched auto-generated cases after successful initial evidence and positive same-device 24h retest; never close assigned, human conversation, mixed-device, incident-linked or recurring cases."
   ],
   "lockedFeatureChanges": [
     {

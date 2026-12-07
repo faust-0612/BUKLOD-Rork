@@ -11,3 +11,6 @@ Main sync/auth commands target the health event's opaque device hash. Legacy v1 
 
 ## Durable receipt queue
 Sanitized account-scoped verification proposals are persisted before delivery; retry on restart/foreground until expiry, delete only on matching terminal acknowledgement. No repair execution on receipt retry. A crash before verification evidence is persisted fails closed; it never implies recovery.
+
+## Conservative automatic resolution
+Only untouched automatic cases may resolve after an accepted initial recovery and a positive same-device fresh auth/scope (and empty account sync queue for sync) retest after 24h. Human conversations, attachments, assigned cases, release tracking, mixed-device evidence and recurrence stay open. Local device probes are authenticated client evidence, not independent proof of every business transaction. Historical duplicate tickets are not deleted or silently resolved. Existing health ingestion dedupe now separates MAIN auth/sync events by reporting device, platform and environment.

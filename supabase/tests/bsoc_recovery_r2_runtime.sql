@@ -58,4 +58,23 @@ BEGIN
  x:=public.buklod_record_recovery_verification_v2(run_id,'SYNC_ACK',true,'SYNC_HANDLER_RECEIPTS_V2','device-first-fixture','{"server_ack":true,"pending_work_count":1,"remaining_pending_count":0}'::jsonb);
  IF x->>'verified' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'valid receipt rejected'; END IF;
 END $$;
+-- Retest must be positive and later than the observation interval.
+DO $test$
+DECLARE run_id uuid; result jsonb; cid uuid; rejected boolean:=false;
+BEGIN
+ SELECT id INTO run_id FROM public.bsoc_recovery_runs WHERE target_user_id=auth.uid();
+ SELECT e.support_case_id INTO cid FROM public.bsoc_health_events e JOIN public.bsoc_recovery_runs r ON r.event_id=e.id WHERE r.id=run_id;
+ BEGIN PERFORM public.buklod_bsoc_confirm_recovery_followup_v2(run_id,'device-first-fixture',true); EXCEPTION WHEN OTHERS THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'premature closure'; END IF;
+ UPDATE public.bsoc_recovery_runs SET started_at=now()-interval '25 hours',finished_at=now()-interval '24 hours 1 minute' WHERE id=run_id;
+ UPDATE public.bsoc_health_events SET last_seen_at=now()-interval '26 hours' WHERE user_id=auth.uid();
+ INSERT INTO public.bsoc_case_messages(case_id) VALUES(cid);
+ result:=public.buklod_bsoc_confirm_recovery_followup_v2(run_id,'device-first-fixture',true);
+ IF result->>'reason' IS DISTINCT FROM 'HUMAN_REVIEW_REQUIRED' THEN RAISE EXCEPTION 'human case was not protected: %',result; END IF;
+ DELETE FROM public.bsoc_case_messages WHERE case_id=cid;
+ IF (SELECT count(*) FROM public.buklod_bsoc_recovery_followups_v2('device-other-fixture'))<>0 THEN RAISE EXCEPTION 'followup device leak'; END IF;
+ IF (SELECT count(*) FROM public.buklod_bsoc_recovery_followups_v2('device-first-fixture'))<>1 THEN RAISE EXCEPTION 'eligible followup not listed'; END IF;
+ result:=public.buklod_bsoc_confirm_recovery_followup_v2(run_id,'device-first-fixture',true);
+ IF result->>'resolved' IS DISTINCT FROM 'true' OR (SELECT status FROM public.user_feedback WHERE id=cid)<>'resolved' THEN RAISE EXCEPTION 'positive follow-up did not resolve: %',result; END IF;
+END $test$;
 ROLLBACK;

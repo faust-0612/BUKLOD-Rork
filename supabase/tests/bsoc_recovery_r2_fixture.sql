@@ -1353,3 +1353,192 @@ REVOKE EXECUTE ON FUNCTION public.buklod_bsoc_system_escalate_health_event_v1(uu
 GRANT EXECUTE ON FUNCTION public.buklod_bsoc_system_escalate_health_event_v1(uuid,text),public.buklod_bsoc_process_closed_loop_v1(integer) TO service_role;
 REVOKE EXECUTE ON FUNCTION public.buklod_record_recovery_verification_v1(uuid,text,boolean,text,jsonb), public.buklod_poll_recovery_commands_v1(text,integer),public.buklod_bsoc_escalate_health_event_v1(uuid,text),public.buklod_bsoc_orchestrate_recovery_v1(uuid,boolean,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.buklod_record_recovery_verification_v1(uuid,text,boolean,text,jsonb), public.buklod_poll_recovery_commands_v1(text,integer),public.buklod_bsoc_escalate_health_event_v1(uuid,text),public.buklod_bsoc_orchestrate_recovery_v1(uuid,boolean,text) TO authenticated;
+
+CREATE TABLE public.profiles(id uuid PRIMARY KEY,is_active boolean DEFAULT true);
+CREATE TABLE public.bsoc_case_messages(case_id uuid NOT NULL);
+CREATE TABLE public.bsoc_case_attachments(case_id uuid NOT NULL);
+CREATE TABLE public.bsoc_case_fix_tracking(case_id uuid PRIMARY KEY);
+CREATE OR REPLACE FUNCTION public.buklod_record_health_event_v1(p_client_event_id text, p_app_id text, p_app_version text, p_platform text, p_environment text, p_route_module text, p_health_category text, p_severity text, p_safe_error_code text, p_error_signature text, p_device_ref text, p_session_ref text, p_network_state text, p_auth_state text, p_sync_state text, p_local_storage_state text, p_notification_state text, p_last_successful_action text, p_pending_work_count integer, p_known_incident_hint text, p_local_self_heal_attempted boolean, p_local_self_heal_result text, p_correlation_key text, p_privacy_classification text, p_detected_at timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  actor uuid := auth.uid();
+  contract public.bsoc_app_health_contracts%rowtype;
+  app_key text := upper(trim(coalesce(p_app_id,'')));
+  category_key text := upper(trim(coalesce(p_health_category,'')));
+  severity_key text := upper(trim(coalesce(p_severity,'')));
+  platform_key text := lower(trim(coalesce(p_platform,'')));
+  env_key text := lower(trim(coalesce(p_environment,'')));
+  err_code text := upper(trim(coalesce(p_safe_error_code,'')));
+  signature text := upper(trim(coalesce(p_error_signature,'')));
+  corr text := upper(trim(coalesce(p_correlation_key,'')));
+  local_result text := upper(trim(coalesce(p_local_self_heal_result,'NOT_ATTEMPTED')));
+  privacy_key text := upper(trim(coalesce(p_privacy_classification,'OPERATIONAL')));
+  existing_id uuid;
+  new_id uuid;
+  deduped boolean := false;
+  detected timestamptz := coalesce(p_detected_at,now());
+  now_ts timestamptz := now();
+begin
+  if actor is null then raise exception 'Authentication required'; end if;
+
+  if not exists(
+    select 1 from public.profiles p
+    where p.id=actor and coalesce(p.is_active,true)
+  ) then
+    raise exception 'Active BUKLOD account required';
+  end if;
+
+  select * into contract
+  from public.bsoc_app_health_contracts c
+  where c.app_id=app_key and c.enabled;
+
+  if not found then raise exception 'Unknown or disabled BUKLOD health contract'; end if;
+  if not (category_key = any(contract.accepted_categories)) then
+    raise exception 'Unsupported health category';
+  end if;
+  if env_key not in ('production','staging','development') then raise exception 'Invalid environment'; end if;
+  if platform_key not in ('android','ios','web','desktop','server','other') then raise exception 'Invalid platform'; end if;
+  if severity_key not in ('INFO','WARNING','ERROR','CRITICAL') then raise exception 'Invalid severity'; end if;
+  if local_result not in ('NOT_ATTEMPTED','SUCCESS','FAILED','INELIGIBLE','UNKNOWN') then raise exception 'Invalid local recovery result'; end if;
+  if privacy_key not in ('OPERATIONAL','MINIMAL','SECURITY_REVIEW_REQUIRED') then raise exception 'Invalid privacy classification'; end if;
+  if detected > now_ts + interval '5 minutes'
+     or detected < now_ts - make_interval(secs => contract.max_event_age_seconds) then
+    raise exception 'Health event timestamp outside accepted window';
+  end if;
+
+  if err_code !~ '^[A-Z0-9_.:-]{2,96}$'
+     or signature !~ '^[A-Z0-9_.:-]{2,120}$'
+     or corr !~ '^[A-Z0-9_.:-]{2,160}$' then
+    raise exception 'Health codes must use privacy-safe stable identifiers';
+  end if;
+
+  if nullif(trim(coalesce(p_route_module,'')),'') is not null
+     and trim(p_route_module) !~ '^[A-Za-z0-9_./:-]{1,160}$' then
+    raise exception 'Route/module must be a safe identifier';
+  end if;
+
+  if nullif(trim(coalesce(p_last_successful_action,'')),'') is not null
+     and upper(trim(p_last_successful_action)) !~ '^[A-Z0-9_.:-]{2,96}$' then
+    raise exception 'Last successful action must be a safe code';
+  end if;
+
+  if nullif(trim(coalesce(p_known_incident_hint,'')),'') is not null
+     and upper(trim(p_known_incident_hint)) !~ '^[A-Z0-9_.:-]{2,96}$' then
+    raise exception 'Known incident hint must be a safe code';
+  end if;
+
+  if coalesce(p_pending_work_count,0) < 0 or coalesce(p_pending_work_count,0) > 1000000 then
+    raise exception 'Invalid pending work count';
+  end if;
+
+  if nullif(trim(coalesce(p_client_event_id,'')),'') is not null then
+    select e.id into existing_id
+    from public.bsoc_health_events e
+    where e.user_id=actor
+      and e.app_id=app_key
+      and e.client_event_id=left(trim(p_client_event_id),120)
+    limit 1;
+
+    if existing_id is not null then
+      return jsonb_build_object('event_id',existing_id,'deduped',true,'reason','CLIENT_EVENT_ID');
+    end if;
+  end if;
+
+  select e.id into existing_id
+  from public.bsoc_health_events e
+  where e.user_id=actor
+    and e.app_id=app_key
+    and e.error_signature=signature
+    and e.correlation_key=corr
+    and e.last_seen_at >= now_ts - make_interval(secs => contract.dedupe_window_seconds)
+  order by e.last_seen_at desc
+  limit 1
+  for update;
+
+  if existing_id is not null then
+    update public.bsoc_health_events e
+    set last_seen_at=greatest(e.last_seen_at,detected),
+        repeat_count=e.repeat_count+1,
+        severity=case
+          when e.severity='CRITICAL' or severity_key='CRITICAL' then 'CRITICAL'
+          when e.severity='ERROR' or severity_key='ERROR' then 'ERROR'
+          when e.severity='WARNING' or severity_key='WARNING' then 'WARNING'
+          else 'INFO'
+        end,
+        network_state=coalesce(nullif(upper(trim(coalesce(p_network_state,''))),''),e.network_state),
+        auth_state=coalesce(nullif(upper(trim(coalesce(p_auth_state,''))),''),e.auth_state),
+        sync_state=coalesce(nullif(upper(trim(coalesce(p_sync_state,''))),''),e.sync_state),
+        local_storage_state=coalesce(nullif(upper(trim(coalesce(p_local_storage_state,''))),''),e.local_storage_state),
+        notification_state=coalesce(nullif(upper(trim(coalesce(p_notification_state,''))),''),e.notification_state),
+        pending_work_count=greatest(e.pending_work_count,coalesce(p_pending_work_count,0)),
+        local_self_heal_attempted=e.local_self_heal_attempted or coalesce(p_local_self_heal_attempted,false),
+        local_self_heal_result=case
+          when local_result='SUCCESS' then 'SUCCESS'
+          when local_result='FAILED' and e.local_self_heal_result<>'SUCCESS' then 'FAILED'
+          else e.local_self_heal_result
+        end,
+        lifecycle_state=case
+          when coalesce(p_local_self_heal_attempted,false) then 'LOCAL_RECOVERY_ATTEMPTED'
+          else e.lifecycle_state
+        end,
+        updated_at=now_ts
+    where e.id=existing_id;
+    deduped:=true;
+    new_id:=existing_id;
+  else
+    insert into public.bsoc_health_events(
+      client_event_id,occurred_at,user_id,user_ref,device_ref_hash,session_ref_hash,
+      app_id,app_version,platform,environment,route_module,health_category,severity,
+      safe_error_code,error_signature,network_state,auth_state,sync_state,
+      local_storage_state,notification_state,last_successful_action,pending_work_count,
+      known_incident_hint,local_self_heal_attempted,local_self_heal_result,
+      correlation_key,privacy_classification,first_seen_at,last_seen_at,lifecycle_state
+    )
+    values(
+      nullif(left(trim(coalesce(p_client_event_id,'')),120),''),
+      detected,
+      actor,
+      substr(md5(actor::text),1,16),
+      case when nullif(trim(coalesce(p_device_ref,'')),'') is null then null else md5(trim(p_device_ref)) end,
+      case when nullif(trim(coalesce(p_session_ref,'')),'') is null then null else md5(trim(p_session_ref)) end,
+      app_key,
+      nullif(left(trim(coalesce(p_app_version,'')),80),''),
+      platform_key,
+      env_key,
+      nullif(left(trim(coalesce(p_route_module,'')),160),''),
+      category_key,
+      severity_key,
+      err_code,
+      signature,
+      nullif(upper(left(trim(coalesce(p_network_state,'')),40)),''),
+      nullif(upper(left(trim(coalesce(p_auth_state,'')),40)),''),
+      nullif(upper(left(trim(coalesce(p_sync_state,'')),40)),''),
+      nullif(upper(left(trim(coalesce(p_local_storage_state,'')),40)),''),
+      nullif(upper(left(trim(coalesce(p_notification_state,'')),40)),''),
+      nullif(upper(left(trim(coalesce(p_last_successful_action,'')),96)),''),
+      coalesce(p_pending_work_count,0),
+      nullif(upper(left(trim(coalesce(p_known_incident_hint,'')),96)),''),
+      coalesce(p_local_self_heal_attempted,false),
+      local_result,
+      corr,
+      privacy_key,
+      detected,
+      detected,
+      case when coalesce(p_local_self_heal_attempted,false)
+           then 'LOCAL_RECOVERY_ATTEMPTED' else 'DETECTED' end
+    )
+    returning id into new_id;
+  end if;
+
+  return jsonb_build_object(
+    'event_id',new_id,
+    'deduped',deduped,
+    'local_self_heal_result',local_result,
+    'support_case_created',false
+  );
+end;
+$function$;

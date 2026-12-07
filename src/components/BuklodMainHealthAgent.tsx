@@ -12,6 +12,8 @@ import {
   flushBuklodMainHealthQueue,
   pollBuklodMainRecoveryCommands,
   verifyBuklodMainRecovery,
+  getBuklodRecoveryFollowups,
+  confirmBuklodRecoveryFollowup,
 } from '@/lib/buklodMainHealth';
 import { supabase } from '@/lib/supabase';
 import { persistRecoveryReceipt, flushRecoveryReceipts } from '@/lib/bsocRecoveryReceiptQueue';
@@ -79,6 +81,7 @@ export default function BuklodMainHealthAgent() {
   const lastAuthRecoveryRef = useRef(0);
   const userIdRef = useRef<string | null>(null);
   const localSyncRunning = useRef(false);
+  const lastFollowup = useRef<{account:string;at:number}|null>(null);
   const statusRef = useRef(status);
   statusRef.current = status;
 
@@ -351,6 +354,25 @@ export default function BuklodMainHealthAgent() {
       if (!pollingUserId) return;
       await flushReceipts(pollingUserId);
       if (userIdRef.current!==pollingUserId) return;
+      // Bounded, low-frequency positive retest; never infer health from silence.
+      if(lastFollowup.current?.account!==pollingUserId||Date.now()-lastFollowup.current.at>=15*60_000){
+        lastFollowup.current={account:pollingUserId,at:Date.now()};
+        try{
+          const candidates=await getBuklodRecoveryFollowups(pollingUserId);
+          if(candidates.length&&userIdRef.current===pollingUserId){
+            const verified=await withBuklodTimeout(supabase.auth.getUser(),8000,'Follow-up authenticated heartbeat');
+            const scopes=await withBuklodTimeout(getMyBuklodScopes({fresh:true,expectedUserId:pollingUserId}),8000,'Follow-up protected scope');
+            if(!verified.error&&verified.data.user?.id===pollingUserId&&scopes.some(row=>row.scope_type==='PUBLIC')){
+              for(const candidate of candidates){
+                if(userIdRef.current!==pollingUserId)break;
+                if(!['SYNC_ACK','AUTH_HEARTBEAT'].includes(candidate.verification_type))continue;
+                const healthy=candidate.verification_type==='AUTH_HEARTBEAT'||(await getAccountRecoveryItems(pollingUserId)).length===0;
+                await confirmBuklodRecoveryFollowup(pollingUserId,candidate.recovery_run_id,healthy);
+              }
+            }
+          }
+        }catch{ /* no fresh positive proof, no automatic resolution */ }
+      }
       const commands =
         (await pollBuklodMainRecoveryCommands()) as RecoveryCommand[];
 

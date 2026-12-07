@@ -110,3 +110,12 @@ test('receipt queue rejects expired evidence and keeps first terminal proposal',
   await api.persistRecoveryReceipt(account,Date.now()+60000,{...input,success:true});
   await api.flushRecoveryReceipts(account,async()=>true,async(row)=>{assert.equal(row.success,false);return {recovery_run_id:id,state:'RECOVERY_FAILED'};});
 });
+
+test('positive same-device follow-up required for automatic support closure',()=>{
+ const sql=read('docs/BSOC_CLOSED_LOOP_RECOVERY_R2.sql');
+ assert.match(sql,/r.finished_at>now\(\)-interval '24 hours'/);
+ assert.match(sql,/HUMAN_REVIEW_REQUIRED/);
+ assert.match(sql,/INITIAL_PROOF_MISSING/);
+ assert.match(sql,/RECURRENCE_OR_UNHEALTHY/);
+ assert.match(sql,/SAME_DEVICE_POST_RECOVERY_PROBE/);
+});
