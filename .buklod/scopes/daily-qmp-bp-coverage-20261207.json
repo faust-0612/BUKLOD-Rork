@@ -33,7 +33,9 @@
     "tests/buklod-daily-earnings-member.test.mjs",
     "supabase/tests/buklod_daily_earnings_member_acl.sql",
     "supabase/tests/buklod_faith_participation_qmp_v1.sql",
-    "tests/buklod-faith-participation-qmp.test.mjs"
+    "tests/buklod-faith-participation-qmp.test.mjs",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+    "tests/buklod-faith-qmp-dispatch.test.mjs"
   ],
   "allowedPaths": [
     "src/app/community-contribution.tsx",
@@ -66,7 +68,10 @@
     "supabase/finance-dev/faith_participation_qmp_candidate.sql",
     "supabase/tests/buklod_faith_participation_qmp_v1.sql",
     "scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs",
-    "tests/buklod-faith-participation-qmp.test.mjs"
+    "tests/buklod-faith-participation-qmp.test.mjs",
+    "supabase/finance-dev/faith_qmp_dispatch_candidate.sql",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+    "tests/buklod-faith-qmp-dispatch.test.mjs"
   ],
   "acceptanceChecks": [
     "All member UI paths and API minimization verified before release",
@@ -75,7 +80,8 @@
     "Isolated full-date batch validator and writer replay/rollback, stale response and missing day checks; preserve legacy scheduler until explicit opt-in deployment, test current and previous month.",
     "Execute isolated PGlite PostgreSQL fixture with synthetic records; actual candidate batch, preview and reconciliation SQL tested, legacy monthly writer is a boundary stub. No live database connection or secrets.",
     "Verify authenticated self-only daily estimate RPC on synthetic separate identities; no QMP payload and no withdrawal entitlement. Keep cutover disabled until all member and admin summary paths agree.",
-    "Faith reading and word adapters execute against isolated source evidence; private policy unseeded; canonical recorder integration, invalidation settlement holds and audited reversals are separate mandatory gates."
+    "Faith reading and word adapters execute against isolated source evidence; private policy unseeded; canonical recorder integration, invalidation settlement holds and audited reversals are separate mandatory gates.",
+    "Verify transactional post-cutover capture, bounded trusted dispatch, replay and review states in isolated database; no scheduling or activation until coverage and unresolved evidence review are wired to release/settlement gates."
   ],
   "lockedFeatureChanges": [
     {
@@ -98,7 +104,9 @@
         "tests/buklod-daily-earnings-member.test.mjs",
         "supabase/tests/buklod_daily_earnings_member_acl.sql",
         "supabase/tests/buklod_faith_participation_qmp_v1.sql",
-        "tests/buklod-faith-participation-qmp.test.mjs"
+        "tests/buklod-faith-participation-qmp.test.mjs",
+        "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+        "tests/buklod-faith-qmp-dispatch.test.mjs"
       ]
     },
     {
@@ -121,7 +129,9 @@
         "tests/buklod-daily-earnings-member.test.mjs",
         "supabase/tests/buklod_daily_earnings_member_acl.sql",
         "supabase/tests/buklod_faith_participation_qmp_v1.sql",
-        "tests/buklod-faith-participation-qmp.test.mjs"
+        "tests/buklod-faith-participation-qmp.test.mjs",
+        "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+        "tests/buklod-faith-qmp-dispatch.test.mjs"
       ]
     },
     {
@@ -143,7 +153,9 @@
         "tests/buklod-daily-earnings-member.test.mjs",
         "supabase/tests/buklod_daily_earnings_member_acl.sql",
         "supabase/tests/buklod_faith_participation_qmp_v1.sql",
-        "tests/buklod-faith-participation-qmp.test.mjs"
+        "tests/buklod-faith-participation-qmp.test.mjs",
+        "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+        "tests/buklod-faith-qmp-dispatch.test.mjs"
       ]
     }
   ]

@@ -8,7 +8,8 @@ const read=p=>readFileSync(p,'utf8');
 try{
  await db.exec(`
  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
- CREATE SCHEMA private;
+ CREATE SCHEMA private; CREATE SCHEMA auth;
+ CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $role$ SELECT current_setting('fixture.actor',true) $role$;
  CREATE TABLE private.buklod_community_qmp_rule_versions(rule_version text PRIMARY KEY,config jsonb);
  CREATE TABLE private.buklod_community_settlement_periods(id uuid PRIMARY KEY,period_key text UNIQUE,status text,rule_version text);
  CREATE TABLE private.buklod_pf_daily_weight_cutover_v1(singleton boolean PRIMARY KEY,first_period_key text,enabled boolean);
@@ -40,6 +41,8 @@ try{
  await db.exec(migration.slice(start,end+'$function$;'.length));
  await db.exec(read('supabase/finance-dev/faith_participation_qmp_candidate.sql'));
  await db.exec(read('supabase/tests/buklod_faith_participation_qmp_v1.sql'));
+ await db.exec(read('supabase/finance-dev/faith_qmp_dispatch_candidate.sql'));
+ await db.exec(read('supabase/tests/buklod_faith_qmp_dispatch_v1.sql'));
  const q=async(sql,args=[]) => (await db.query(sql,args)).rows;
  const u='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002',official='00000000-0000-4000-8000-000000000099';
  const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -119,5 +122,25 @@ try{
  await q('update public.member_lesson_attempts set is_active_attempt=false,reset_at=now() where id=$1',[id(50)]);
  assert.equal(await holds(),4);
  assert.equal(Number((await q('select count(*) n from private.buklod_community_qmp_events'))[0].n),6);
+ // Dispatcher capture is enabled only for new receipts, not the earlier fixture history.
+ const dispatch=async(limit=20)=>(await q('select public.buklod_dispatch_faith_qmp_v1($1) result',[limit]))[0].result;
+ await db.exec("set fixture.actor='authenticated'");
+ await assert.rejects(dispatch(),/Trusted dispatch required/);
+ await db.exec("set fixture.actor='service_role'");
+ assert.equal((await dispatch()).status,'DISABLED');
+ assert.equal(Number((await q('select count(*) n from private.buklod_faith_qmp_dispatch_queue_v1'))[0].n),0);
+ await db.exec("update private.buklod_faith_qmp_dispatch_control_v1 set enabled=true,effective_at=now(); update private.buklod_community_qmp_rule_versions set config=jsonb_build_object('activation',jsonb_build_object('event_recording_enabled',true))");
+ const queued=await reading(60,u);
+ const invalid=await reading(61,other,'rejected');
+ const pending=async()=>Number((await q("select private.buklod_faith_qmp_dispatch_holds_v1(to_char(now() at time zone 'Asia/Manila','YYYY-MM')) n"))[0].n);
+ assert.equal(await pending(),2);
+ assert.equal((await dispatch(1)).processed,1);
+ assert.equal((await dispatch()).processed,1);
+ assert.equal((await dispatch()).processed,0);
+ assert.equal(await pending(),1);
+ assert.equal((await q('select state from private.buklod_faith_qmp_dispatch_queue_v1 where bp_id=$1',[queued]))[0].state,'RECORDED');
+ assert.equal((await q('select state from private.buklod_faith_qmp_dispatch_queue_v1 where bp_id=$1',[invalid]))[0].state,'REVIEW');
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),55);
+ console.log('PASS: transactional dispatch capture, disabled control, bounded processing, replay, source review and service-only access');
  console.log('PASS: standby policy, verified reading and word receipt, ownership, identity, duplicate, old date and invalidation detection (actual canonical recorder and account ledger)');
 }finally{await db.close()}
