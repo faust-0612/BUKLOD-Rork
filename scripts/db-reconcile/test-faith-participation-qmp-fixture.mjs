@@ -19,6 +19,7 @@ try{
  CREATE TABLE private.buklod_pf_persons(person_id uuid PRIMARY KEY,current_user_id uuid,risk_status text);
  CREATE TABLE private.buklod_pf_user_links(user_id uuid,person_id uuid);
  CREATE TABLE public.buklod_points_ledger(id uuid PRIMARY KEY,user_id uuid,direction text,points int,activity_type text,source_key text,source_id uuid,created_at timestamptz,claim_state text);
+ CREATE TABLE public.buklod_abc_growth_progress(user_id uuid,lesson_id text,completed_at timestamptz,point_ledger_id uuid UNIQUE,source_key text,PRIMARY KEY(user_id,lesson_id));
  CREATE TABLE public.daily_bible_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz);
  CREATE TABLE public.devotional_reward_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz,completion_id uuid,devotional_id uuid);
  CREATE TABLE public.devotional_completions(id uuid PRIMARY KEY,user_id uuid,devotional_id uuid,completed_at timestamptz);
@@ -64,7 +65,7 @@ try{
  await db.exec("update private.buklod_pf_daily_weight_cutover_v1 set enabled=true,first_period_key=to_char(now() at time zone 'Asia/Manila','YYYY-MM')");
  assert.equal(await award(valid),'POLICY_NOT_ACTIVE');
  // Arbitrary fixture-only weights; not production policy or a BP conversion.
- await db.exec("insert into private.buklod_faith_qmp_policy_v1 values('fixture','daily_bible',7,true),('fixture','devotional',11,true),('fixture','kl_episode_completion',13,true),('fixture','learning_progress_verification',17,true)");
+ await db.exec("insert into private.buklod_faith_qmp_policy_v1 values('fixture','daily_bible',7,true),('fixture','devotional',11,true),('fixture','kl_episode_completion',13,true),('fixture','learning_progress_verification',17,true),('fixture','abc_growth_lesson',19,true)");
  assert.equal(await award(valid),'RECORDED:QUALIFIED');
  assert.equal(await award(valid),'ALREADY_RECORDED:QUALIFIED');
  assert.equal(await award(await reading(21,u,'rejected')),'SOURCE_NOT_VERIFIED');
@@ -106,13 +107,23 @@ try{
  const approver=await learning(53,other,u);
  await q("update public.buklod_points_ledger set source_key=$1 where id=$2",['verification:learning:approver:'+other+':'+id(253),approver]);
  assert.equal(await award(approver),'SOURCE_NOT_VERIFIED');
+ const abc=async(n,actor,owner=actor,matching=true)=>{
+  await q("insert into public.buklod_abc_growth_progress values($1,$2,now()-interval '1 second',$3,$4)",[owner,'lesson-'+n,id(n+100),'abc:'+n]);
+  await q("insert into public.buklod_points_ledger values($1,$2,'credit',5,'abc_growth_lesson',$3,null,now(),'pending')",[id(n+100),actor,matching?'abc:'+n:'unmatched:'+n]);
+  return id(n+100);
+ };
+ const abc1=await abc(70,u);
+ assert.equal(await award(abc1),'RECORDED:QUALIFIED');
+ assert.equal(await award(abc1),'ALREADY_RECORDED:QUALIFIED');
+ assert.equal(await award(await abc(71,u,other)),'SOURCE_NOT_VERIFIED');
+ assert.equal(await award(await abc(72,u,u,false)),'SOURCE_NOT_VERIFIED');
  const ledger=await q('select total_qmp from private.buklod_community_qmp_events order by total_qmp');
- assert.deepEqual(ledger.map(x=>Number(x.total_qmp)),[7,11,13,13,17]);
- assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
+ assert.deepEqual(ledger.map(x=>Number(x.total_qmp)),[7,11,13,13,17,19]);
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),67);
  // Canonical recorder must reject a velocity-limited award without adding to the account.
  await db.exec("update private.buklod_community_qmp_rule_versions set config=config || '{\"caps\":{\"hourly_velocity_hold\":1}}'::jsonb");
  assert.equal(await award(await reading(26,u)),'RECORDED:DISQUALIFIED');
- assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),67);
  const holds=async()=>Number((await q("select private.buklod_faith_qmp_evidence_holds_v1(to_char(now() at time zone 'Asia/Manila','YYYY-MM')) n"))[0].n);
  assert.equal(await holds(),0);
  await q("update public.daily_bible_submissions set status='rejected' where id=$1",[id(20)]);
@@ -123,7 +134,9 @@ try{
  assert.equal(await holds(),3);
  await q('update public.member_lesson_attempts set is_active_attempt=false,reset_at=now() where id=$1',[id(50)]);
  assert.equal(await holds(),4);
- assert.equal(Number((await q('select count(*) n from private.buklod_community_qmp_events'))[0].n),6);
+ await q('delete from public.buklod_abc_growth_progress where point_ledger_id=$1',[abc1]);
+ assert.equal(await holds(),5);
+ assert.equal(Number((await q('select count(*) n from private.buklod_community_qmp_events'))[0].n),7);
  // Dispatcher capture is enabled only for new receipts, not the earlier fixture history.
  const dispatch=async(limit=20)=>(await q('select public.buklod_dispatch_faith_qmp_v1($1) result',[limit]))[0].result;
  await db.exec("set fixture.actor='authenticated'");
@@ -142,7 +155,7 @@ try{
  assert.equal(await pending(),1);
  assert.equal((await q('select state from private.buklod_faith_qmp_dispatch_queue_v1 where bp_id=$1',[queued]))[0].state,'RECORDED');
  assert.equal((await q('select state from private.buklod_faith_qmp_dispatch_queue_v1 where bp_id=$1',[invalid]))[0].state,'REVIEW');
- assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),55);
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),74);
  const resolve=async(bp)=>(await q("select public.admin_resolve_buklod_faith_qmp_voided_v1($1,'Fixture authoritative void') result",[bp]))[0].result;
  await db.exec("set fixture.actor='authenticated'");
  await q("select set_config('fixture.uid',$1,false)",[u]);
@@ -152,13 +165,18 @@ try{
  await q("update public.buklod_points_ledger set claim_state='voided' where id=$1",[queued]);
  assert.equal(await resolve(queued),'REVERSED');
  assert.equal(await resolve(queued),'ALREADY_RESOLVED');
- assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),67);
  assert.equal(Number((await q('select reversed_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].reversed_qmp),7);
  await q("update public.buklod_points_ledger set claim_state='voided' where id=$1",[invalid]);
  assert.equal(await resolve(invalid),'EXCLUDED');
  assert.equal(await pending(),0);
  await assert.rejects(db.exec("delete from private.buklod_faith_qmp_void_audit_v1"),/immutable/);
  assert.equal(Number((await q('select count(*) n from private.buklod_faith_qmp_void_audit_v1'))[0].n),2);
+ await q("update public.buklod_points_ledger set claim_state='voided' where id=$1",[abc1]);
+ assert.equal(await resolve(abc1),'REVERSED');
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
+ assert.equal(Number((await q('select reversed_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].reversed_qmp),26);
+ console.log('PASS: ABC exact receipt and void reversal with null source_id');
  console.log('PASS: admin-only audited void, exact QMP reversal, replay and queue resolution');
  console.log('PASS: transactional dispatch capture, disabled control, bounded processing, replay, source review and service-only access');
  console.log('PASS: standby policy, verified reading and word receipt, ownership, identity, duplicate, old date and invalidation detection (actual canonical recorder and account ledger)');

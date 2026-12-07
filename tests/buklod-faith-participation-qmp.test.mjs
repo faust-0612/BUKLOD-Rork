@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 test('faith adapters require private configuration, exact source ownership, canonical recorder and no backfill',()=>{
  const s=readFileSync('supabase/finance-dev/faith_participation_qmp_candidate.sql','utf8');
  assert.match(s,/enabled boolean NOT NULL DEFAULT false/);
- assert.match(s,/l.activity_type NOT IN \('daily_bible','devotional','kl_episode_completion','learning_progress_verification'\)/);
+ assert.match(s,/l.activity_type NOT IN \('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson'\)/);
  assert.match(s,/s.id=l.source_id AND s.user_id=l.user_id/);
  assert.match(s,/c.id=s.completion_id AND c.user_id=s.user_id/);
  assert.match(s,/CORRECTION_REQUIRED/);
@@ -27,7 +27,7 @@ test('KL requires the canonical per-reader receipt and a completed verified quiz
  const s=readFileSync('supabase/finance-dev/faith_participation_qmp_candidate.sql','utf8');
  assert.match(s,/l.source_key='kl:episode:'\|\|l.user_id::text\|\|':'\|\|l.source_id::text/);
  assert.match(s,/a.user_id=s.user_id AND a.verified_at<=s.completed_at/);
- assert.match(s,/then l.user_id::text\|\|':' else '' end/);
+ assert.match(s,/then l.user_id::text\|\|':'\|\|l.source_id::text else l.source_id::text end/);
 });
 
 test('learning qualification excludes repeat attempts, approver receipts and invalidated attempts',()=>{
@@ -36,4 +36,11 @@ test('learning qualification excludes repeat attempts, approver receipts and inv
  assert.match(s,/a.review_status='approved' AND a.is_active_attempt AND a.reset_at IS NULL/);
  assert.match(s,/a.supersedes_attempt_id IS NULL AND a.repeat_request_id IS NULL/);
  assert.match(s,/l.source_key='verification:learning:learner:'/);
+});
+
+test('ABC requires an exact progress-to-BP receipt binding, even with null source_id',()=>{
+ const s=readFileSync('supabase/finance-dev/faith_participation_qmp_candidate.sql','utf8');
+ assert.match(s,/a.point_ledger_id=l.id AND a.user_id=l.user_id/);
+ assert.match(s,/a.source_key=l.source_key/);
+ assert.match(s,/when l.activity_type='abc_growth_lesson' then l.id::text/);
 });
