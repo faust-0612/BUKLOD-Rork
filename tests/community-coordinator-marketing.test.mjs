@@ -50,3 +50,14 @@ test('manual settlement uses durable funded batch and does not generate new paym
 
 import {buildCoordinatorInviteUrl} from '../src/lib/communityCoordinatorMarketing.ts';
 test('QR uses same canonical referral URL without third-party QR service',()=>{assert.equal(buildCoordinatorInviteUrl('abc12345'),'https://buklod.expo.app/register?ref=ABC12345');assert.equal(buildCoordinatorInviteUrl('bad?redirect=evil'),null);const s=readFileSync('src/app/community-coordinator.tsx','utf8');assert.match(s,/BuklodQrMatrix value=\{inviteUrl\}/);assert.match(s,/outcomes\[x.id\]/);assert.match(s,/buklod_ccs_campaign_schedule_v1/);assert.match(s,/buklod_ccs_welfare_checkin_v1/);});
+
+import {COORDINATOR_ORIENTATION,normalizeCoordinatorCredential} from '../src/lib/communityCoordinatorOrientation.ts';
+test('coordinator ID input is constrained and orientation does not mint academic credits',()=>{
+ assert.equal(normalizeCoordinatorCredential('BUKLOD-CCS:00000000-0000-4000-8000-000000000001'),'00000000-0000-4000-8000-000000000001');
+ assert.equal(normalizeCoordinatorCredential('https://example.com'),null);
+ assert.equal(COORDINATOR_ORIENTATION.length,4);
+ const src=readFileSync('src/app/community-coordinator.tsx','utf8');
+ assert.match(src,/buklod_ccs_verify_credential_v1/);
+ assert.match(src,/buklod_ccs_orientation_submit_v1/);
+ assert.match(src,/not Academy UC/);
+});

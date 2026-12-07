@@ -534,4 +534,83 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_welfare_preference_v1(boolean),public.buklod_ccs_welfare_checkin_v1(),public.buklod_ccs_welfare_status_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_welfare_preference_v1(boolean),public.buklod_ccs_welfare_checkin_v1(),public.buklod_ccs_welfare_status_v1() to authenticated;
+-- Consent-based, revocable BUKLOD credential. Not a government ID.
+create table buklod_ccs_private.appointment_credentials (
+ appointment_id uuid primary key references buklod_ccs_private.appointments(id),
+ verification_code uuid unique not null default gen_random_uuid(),
+ enabled boolean not null default true, issued_at timestamptz not null default now()
+);
+alter table buklod_ccs_private.appointment_credentials enable row level security;
+revoke all on buklod_ccs_private.appointment_credentials from public,anon,authenticated;
+create function public.buklod_ccs_issue_credential_v1(p_appointment uuid) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); code uuid;
+begin
+ if u is null or not buklod_ccs_private.active_holder(u,p_appointment) then raise exception 'Active appointment required' using errcode='42501'; end if;
+ perform 1 from buklod_ccs_private.appointments where id=p_appointment and holder=u for update;
+ if not buklod_ccs_private.active_holder(u,p_appointment) then raise exception 'Appointment inactive'; end if;
+ insert into buklod_ccs_private.appointment_credentials(appointment_id) values(p_appointment)
+ on conflict(appointment_id) do update set enabled=true,verification_code=case when buklod_ccs_private.appointment_credentials.enabled then buklod_ccs_private.appointment_credentials.verification_code else gen_random_uuid() end,issued_at=case when buklod_ccs_private.appointment_credentials.enabled then buklod_ccs_private.appointment_credentials.issued_at else now() end
+ returning verification_code into code;
+ return code;
+end $$;
+create function public.buklod_ccs_revoke_credential_v1(p_appointment uuid) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not exists(select 1 from buklod_ccs_private.appointments where id=p_appointment and holder=u) then raise exception 'Forbidden' using errcode='42501'; end if;
+ perform 1 from buklod_ccs_private.appointments where id=p_appointment and holder=u for update;
+ update buklod_ccs_private.appointment_credentials set enabled=false where appointment_id=p_appointment;
+end $$;
+create function public.buklod_ccs_verify_credential_v1(p_code uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); result jsonb;
+begin
+ if u is null then raise exception 'Sign in required' using errcode='42501'; end if;
+ select jsonb_build_object('valid',true,'display_name',coalesce(nullif(btrim(p.full_name),''),'BUKLOD Coordinator'),'territory',s.name,'geo_level',s.geo_level,'expires_at',a.expires_at,'appointed_at',a.appointed_at,'issuer','BUKLOD','credential_type','COMMUNITY_COORDINATOR')
+ into result from buklod_ccs_private.appointment_credentials c join buklod_ccs_private.appointments a on a.id=c.appointment_id
+ join public.buklod_scopes s on s.id=a.scope_id join public.profiles p on p.id=a.holder
+ where c.verification_code=p_code and c.enabled and p.is_active and buklod_ccs_private.active_holder(a.holder,a.id);
+ return coalesce(result,jsonb_build_object('valid',false));
+end $$;
+revoke all on function public.buklod_ccs_issue_credential_v1(uuid),public.buklod_ccs_revoke_credential_v1(uuid),public.buklod_ccs_verify_credential_v1(uuid) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_issue_credential_v1(uuid),public.buklod_ccs_revoke_credential_v1(uuid),public.buklod_ccs_verify_credential_v1(uuid) to authenticated;
+-- Orientation completion is a local CCS learning record, never an Academy UC or award.
+create table buklod_ccs_private.orientation_completion (
+ holder uuid not null references auth.users(id), version text not null, completed_at timestamptz not null default now(),
+ primary key(holder,version)
+);
+alter table buklod_ccs_private.orientation_completion enable row level security;
+revoke all on buklod_ccs_private.orientation_completion from public,anon,authenticated;
+create table buklod_ccs_private.orientation_attempts (
+ holder uuid not null references auth.users(id), attempted_at timestamptz not null default now()
+);
+create index ccs_orientation_attempts_holder on buklod_ccs_private.orientation_attempts(holder,attempted_at);
+alter table buklod_ccs_private.orientation_attempts enable row level security;
+revoke all on buklod_ccs_private.orientation_attempts from public,anon,authenticated;
+create function public.buklod_ccs_orientation_submit_v1(p_answers integer[]) returns boolean
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); passed boolean;
+begin
+ if u is null or not (exists(select 1 from buklod_ccs_private.applications where applicant=u and status in ('PENDING','APPROVED')) or exists(select 1 from buklod_ccs_private.appointments where holder=u)) then raise exception 'Applicant or coordinator required' using errcode='42501'; end if;
+ if p_answers is null or cardinality(p_answers)<>4 or exists(select 1 from unnest(p_answers) a where a is null or a not between 0 and 2) then raise exception 'Four valid answers required'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-orientation:'||u::text,0));
+ if exists(select 1 from buklod_ccs_private.orientation_completion where holder=u and version='CCS-ORIENTATION-1') then return true; end if;
+ if (select count(*) from buklod_ccs_private.orientation_attempts where holder=u and attempted_at>now()-interval '1 day')>=5 then raise exception 'Daily practice limit reached'; end if;
+ insert into buklod_ccs_private.orientation_attempts(holder) values(u);
+ passed:=p_answers=array[1,0,2,1];
+ if passed then insert into buklod_ccs_private.orientation_completion(holder,version) values(u,'CCS-ORIENTATION-1') on conflict do nothing; end if;
+ return passed;
+end $$;
+create function public.buklod_ccs_orientation_status_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); eligible boolean; completed timestamptz;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ eligible:=exists(select 1 from buklod_ccs_private.applications where applicant=u and status in ('PENDING','APPROVED')) or exists(select 1 from buklod_ccs_private.appointments where holder=u);
+ select completed_at into completed from buklod_ccs_private.orientation_completion where holder=u and version='CCS-ORIENTATION-1';
+ return jsonb_build_object('eligible',eligible,'completed',completed is not null,'completed_at',completed,'version','CCS-ORIENTATION-1');
+end $$;
+revoke all on function public.buklod_ccs_orientation_submit_v1(integer[]),public.buklod_ccs_orientation_status_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_orientation_submit_v1(integer[]),public.buklod_ccs_orientation_status_v1() to authenticated;
 commit;

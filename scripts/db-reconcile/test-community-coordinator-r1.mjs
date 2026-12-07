@@ -7,6 +7,8 @@ await db.exec(`create role anon;create role authenticated;create schema auth;cre
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 grant usage on schema auth to authenticated,anon;
 create function public.buklod_is_system_admin() returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid$$;
+create table public.profiles(id uuid primary key,full_name text,is_active boolean);
+insert into public.profiles values ('${u}','Synthetic Coordinator',true),('${v}','Synthetic Applicant',true);
 create table public.buklod_scopes(id uuid primary key,name text,scope_type text,geo_level text,parent_scope_id uuid);
 create table public.buklod_scope_memberships(user_id uuid,scope_id uuid,membership_status text);
 insert into public.buklod_scope_memberships values ('${u}','${scope}','ACTIVE'),('${v}','${scope}','ACTIVE');
@@ -27,7 +29,19 @@ try{
  await as(v);assert.equal((await home()).applications.length,0);assert.equal((await home()).review_applications.length,0);
  await rpc('apply',[other,scope,'I also want to serve']);
  await as(admin);await rpc('decide',[app,true,'Approved after review']);await assert.rejects(rpc('decide',[other,true,'Duplicate seat']));
- await as(u);const appointment=(await home()).appointments[0].id;await rpc('case',[c,appointment,'LEAVE','Request family leave']);await rpc('case',[c,appointment,'LEAVE','Request family leave']);
+ await as(u);const appointment=(await home()).appointments[0].id;
+ assert.equal((await rpc('orientation_submit',[[0,0,0,0]])).rows[0].result,false);
+ assert.equal((await rpc('orientation_submit',[[1,0,2,1]])).rows[0].result,true);
+ assert.equal((await rpc('orientation_status')).rows[0].result.completed,true);
+ const credential=(await rpc('issue_credential',[appointment])).rows[0].result;
+ assert.equal((await rpc('issue_credential',[appointment])).rows[0].result,credential);
+ await as(v);assert.equal((await rpc('verify_credential',[credential])).rows[0].result.display_name,'Synthetic Coordinator');
+ assert.equal((await rpc('orientation_status')).rows[0].result.completed,false);
+ await assert.rejects(rpc('issue_credential',[appointment]));await assert.rejects(rpc('revoke_credential',[appointment]));
+ await as('', 'anon');await assert.rejects(rpc('verify_credential',[credential]));
+ await as(u);await rpc('revoke_credential',[appointment]);assert.equal((await rpc('verify_credential',[credential])).rows[0].result.valid,false);
+ const renewed=(await rpc('issue_credential',[appointment])).rows[0].result;assert.notEqual(renewed,credential);
+ await rpc('case',[c,appointment,'LEAVE','Request family leave']);await rpc('case',[c,appointment,'LEAVE','Request family leave']);
  await as(v);await assert.rejects(rpc('case',[c,appointment,'LEAVE','Request family leave']));assert.equal((await home()).cases.length,0);
  await as(u);
  const campaign='00000000-0000-4000-8000-000000000009';
@@ -54,7 +68,7 @@ try{
  await rpc('campaign_review',[campaign,true,'Reviewed outcome']);
  await as(u);assert.equal((await rpc('campaigns')).rows[0].result.mine.find(x=>x.id===campaign).status,'VERIFIED');
  await as(admin);assert.equal((await home()).review_cases.length,1);await rpc('resolve',[c,true,'Leave approved']);
- await as(u);assert.equal((await home()).appointments[0].status,'LEAVE');assert.equal((await home()).cases[0].status,'RESOLVED');
+ await as(u);assert.equal((await home()).appointments[0].status,'LEAVE');assert.equal((await rpc('verify_credential',[renewed])).rows[0].result.valid,false);assert.equal((await home()).cases[0].status,'RESOLVED');
  await assert.rejects(rpc('campaign_create',[other,appointment,'PROMOTION','Leave campaign','Cannot run while on leave']));
  await db.exec('reset role');
  const barangay='00000000-0000-4000-8000-000000000010',province='00000000-0000-4000-8000-000000000011',person='00000000-0000-4000-8000-000000000012',payment='00000000-0000-4000-8000-000000000013';
@@ -102,6 +116,6 @@ try{
  await as(v);assert.deepEqual((await rpc('marketing_dashboard')).rows[0].result.coverage,[]);
  await rpc('withdraw_application',[other]);assert.equal((await home()).applications[0].status,'WITHDRAWN');
  await assert.rejects(rpc('self_status',[appointment,'RESIGN','Not my appointment']));
- await as(u);await rpc('self_status',[appointment,'RESIGN','Voluntary personal choice']);assert.equal((await home()).appointments[0].status,'RESIGNED');
+ await as(u);await rpc('self_status',[appointment,'RESIGN','Voluntary personal choice']);assert.equal((await home()).appointments[0].status,'RESIGNED');assert.equal((await rpc('verify_credential',[renewed])).rows[0].result.valid,false);
  console.log('CCS isolated authorization, seat uniqueness, idempotency and welfare lifecycle PASS');
 }finally{await db.close()}
