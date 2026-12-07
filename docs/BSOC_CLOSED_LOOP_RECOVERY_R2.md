@@ -5,3 +5,6 @@ Existing AUTH/SYNC playbooks are SHADOW; QA and executor readiness are not set. 
 - Auth uses server heartbeat. Sync requires an explicit serverAcknowledged receipt after the registered feature RPC confirms its outcome. ABAKA and Children Story handlers supply that receipt; future handlers default to unverified. Independent server-side case evidence and cross-domain idempotency still require QA.
 - Before enabling: device-specific binding (v1 polls by account), run expiration/retry and durable verification receipts, permission and concurrency tests, case-level closure/recurrence tests, exact runtime QA. No forced logout or clear data.
 - SQL candidate in docs, not automatically migrated. Supabase migration CLI unavailable; generate normal migration after isolated testing.
+
+## R2 device binding candidate
+Main sync/auth commands target the health event's opaque device hash. Legacy v1 polling/verification cannot execute targeted commands. V2 requires matching device reference, delivered state and unexpired command; duplicate verification returns the recorded terminal state. Existing scheduler recognizes already-expired commands. Client retries verification receipts in memory until expiry without rerunning action. Crash-durable receipt queue, isolated SQL integration, case-level closure and production activation remain unverified. No playbooks enabled.

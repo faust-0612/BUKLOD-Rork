@@ -29,7 +29,8 @@
     "src/components/BuklodMainHealthAgent.tsx",
     "src/components/BuklodSyncCoordinator.tsx",
     "src/lib/offlineSyncQueue.ts",
-    "tests/bsoc-closed-loop-recovery-20261207.test.cjs"
+    "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
+    "src/lib/buklodMainHealth.ts"
   ],
   "regressionTests": [
     "tests/bsoc-closed-loop-recovery-20261207.test.cjs"
@@ -37,7 +38,8 @@
   "acceptanceChecks": [
     "Run focused queue tests including explicit acknowledgement, no-op, failed handler, account isolation and concurrent edit.",
     "Verify source security and scope gates without changing governance workflow.",
-    "Before release: isolated SQL integration, device-specific execution, durable verification, expiry handling and recurrence tests."
+    "Before release: isolated SQL integration, device-specific execution, durable verification, expiry handling and recurrence tests.",
+    "Reject other-device and legacy poll/verification of targeted commands; fail expired runs; retry verification acknowledgement without replaying business actions. SQL execution remains an independent gate."
   ],
   "lockedFeatureChanges": [
     {

@@ -96,6 +96,7 @@ export default function BuklodMainHealthAgent() {
     [online],
   );
 
+  const verificationRetryRef = useRef(new Map<string,{account:string; expires:number; input:Parameters<typeof verifyBuklodMainRecovery>[0]}>());
   const verifyCommand = useCallback(
     async (
       command: RecoveryCommand,
@@ -109,13 +110,15 @@ export default function BuklodMainHealthAgent() {
       ).trim();
       if (!recoveryRunId) return;
 
-      await verifyBuklodMainRecovery({
-        recoveryRunId,
-        verificationType,
-        success,
-        evidenceCode,
-        safeMetrics,
-      }).catch(() => undefined);
+      const account = userIdRef.current;
+      const expires = Date.parse(String(command.expires_at ?? ''));
+      if (!account || !Number.isFinite(expires) || expires<=Date.now()) return;
+      const input = {recoveryRunId,verificationType,success,evidenceCode,safeMetrics};
+      verificationRetryRef.current.set(recoveryRunId,{account,expires,input});
+      try {
+        await verifyBuklodMainRecovery(input);
+        verificationRetryRef.current.delete(recoveryRunId);
+      } catch { /* bounded retry on next foreground poll; never re-execute command */ }
     },
     [],
   );
@@ -156,7 +159,7 @@ export default function BuklodMainHealthAgent() {
 
           if (success) {
             const verified = await withBuklodTimeout(supabase.auth.getUser(), 8_000, 'Authenticated server heartbeat');
-            const scopes = await withBuklodTimeout(getMyBuklodScopes(), 8_000, 'Protected scope heartbeat');
+            const scopes = await withBuklodTimeout(getMyBuklodScopes({fresh:true,expectedUserId:initialUserId}), 8_000, 'Protected scope heartbeat');
             success = !verified.error && verified.data.user?.id === initialUserId && scopes.some(row => row.scope_type === 'PUBLIC') && (await stillSameAccount());
             if (success) await withBuklodTimeout(Promise.all([refreshProfile(), refreshRoles(), refreshMembership()]), 8_000, 'User context refresh');
             success = success && (await stillSameAccount());
@@ -334,6 +337,11 @@ export default function BuklodMainHealthAgent() {
     executingRef.current = true;
     const pollingUserId = userIdRef.current;
     try {
+      for (const [runId,receipt] of verificationRetryRef.current) {
+        if (receipt.account!==pollingUserId || receipt.expires<=Date.now()) { verificationRetryRef.current.delete(runId); continue; }
+        if (userIdRef.current!==pollingUserId) return;
+        try { await verifyBuklodMainRecovery(receipt.input); verificationRetryRef.current.delete(runId); } catch { /* bounded by expiry */ }
+      }
       const commands =
         (await pollBuklodMainRecoveryCommands()) as RecoveryCommand[];
 
@@ -352,7 +360,7 @@ export default function BuklodMainHealthAgent() {
 
         await executeCommand(command);
 
-        if (!userIdRef.current) break;
+        if (userIdRef.current!==pollingUserId) break;
       }
     } catch {
       // BSOC is optional. Main must continue to operate when it is down.

@@ -58,9 +58,23 @@ test('auth and sync verification reject legacy boolean-only evidence',()=>{
   assert.match(a,/before > 0 && after === 0 && original.every\(hasOfflineRecoveryReceipt\)/);
   assert.doesNotMatch(a,/after <= before/);
   assert.match(a,/supabase.auth.getUser\(\)/);
-  assert.match(a,/getMyBuklodScopes\(\)/);
+  assert.match(a,/getMyBuklodScopes\(\{fresh:true,expectedUserId:initialUserId\}\)/);
   const sql=read('docs/BSOC_CLOSED_LOOP_RECOVERY_R2.sql');
   assert.match(sql,/pg_advisory_xact_lock/);
   assert.match(sql,/SYNC_EVIDENCE_INSUFFICIENT/);
   assert.match(sql,/AUTH_EVIDENCE_INSUFFICIENT/);
+});
+
+test('device-scoped polling, expiry, idempotent receipt and no legacy bypass contracts',()=>{
+  const sql=read('docs/BSOC_CLOSED_LOOP_RECOVERY_R2.sql');
+  const h=read('src/lib/buklodMainHealth.ts');
+  assert.match(sql,/c\.action_payload->>'target_device_ref_hash'=md5\(trim\(p_device_ref\)\)/);
+  assert.match(sql,/not \(c\.action_payload \? 'target_device_ref_hash'\)/);
+  assert.match(sql,/Recovery device mismatch/);
+  assert.match(sql,/target_command\.expires_at<=now\(\)/);
+  assert.match(sql,/'replayed',true/);
+  assert.match(sql,/c\.status in \('PENDING','DELIVERED','EXPIRED'\)/);
+  assert.match(h,/buklod_poll_recovery_commands_v2/);
+  assert.match(h,/buklod_record_recovery_verification_v2/);
+  assert.match(h,/p_device_ref: await getOrCreateDeviceRef\(\)/);
 });

@@ -224,7 +224,7 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.buklod_record_recovery_verification_v1(p_recovery_run_id uuid, p_verification_type text, p_success boolean, p_evidence_code text, p_safe_metrics jsonb DEFAULT '{}'::jsonb)
+CREATE OR REPLACE FUNCTION private.buklod_record_recovery_verification_r2(p_recovery_run_id uuid, p_verification_type text, p_success boolean, p_evidence_code text, p_safe_metrics jsonb, p_device_ref text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -237,6 +237,7 @@ declare
   metrics jsonb := coalesce(p_safe_metrics,'{}'::jsonb);
   forbidden_key text;
   final_state text;
+  target_command public.bsoc_recovery_commands%rowtype;
 begin
   if actor is null then raise exception 'Authentication required'; end if;
 
@@ -247,8 +248,24 @@ begin
   if not found then raise exception 'Recovery run not found'; end if;
   if r.target_user_id<>actor then raise exception 'Recovery run belongs to another user'; end if;
   if r.mode<>'ENABLED' then raise exception 'Shadow runs cannot be marked AUTO_HEALED'; end if;
+  select c.* into target_command from public.bsoc_recovery_commands c
+  where c.recovery_run_id=r.id order by c.created_at desc limit 1 for update;
+  if not found then raise exception 'Recovery command missing'; end if;
+  if (r.app_id='BUKLOD_MAIN' and target_command.action_kind in ('REQUEST_CLIENT_SESSION_REFRESH','REQUEST_CLIENT_SYNC_RESUME'))
+     or target_command.action_payload ? 'target_device_ref_hash' then
+    if p_device_ref is null or length(p_device_ref) not between 12 and 160
+       or target_command.action_payload->>'target_device_ref_hash' is distinct from md5(trim(p_device_ref)) then
+      raise exception 'Recovery device mismatch';
+    end if;
+  end if;
+  if r.state in ('AUTO_HEALED','RECOVERY_FAILED') then
+    return jsonb_build_object('recovery_run_id',r.id,'state',r.state,'verified',r.state='AUTO_HEALED','replayed',true);
+  end if;
   if r.state not in ('REMOTE_RECOVERY_RUNNING','VERIFYING') then
     raise exception 'Recovery run is not awaiting verification';
+  end if;
+  if target_command.status<>'DELIVERED' or target_command.expires_at<=now() then
+    raise exception 'Command not delivered or expired';
   end if;
 
   select * into pb
@@ -277,7 +294,7 @@ begin
     raise exception 'Unsupported verification metric key: %',forbidden_key;
   end if;
 
-  if coalesce(p_success,false) and upper(pb.verification_type)='SYNC_ACK' then
+  if r.app_id='BUKLOD_MAIN' and coalesce(p_success,false) and upper(pb.verification_type)='SYNC_ACK' then
     if p_evidence_code is distinct from 'SYNC_HANDLER_RECEIPTS_V2'
        or metrics->'server_ack' is distinct from 'true'::jsonb
        or metrics->'remaining_pending_count' is distinct from '0'::jsonb
@@ -286,7 +303,7 @@ begin
     elsif (metrics->>'pending_work_count')::numeric<=0 then
       p_success:=false; p_evidence_code:='SYNC_EVIDENCE_INSUFFICIENT';
     end if;
-  elsif coalesce(p_success,false) and upper(pb.verification_type)='AUTH_HEARTBEAT' then
+  elsif r.app_id='BUKLOD_MAIN' and coalesce(p_success,false) and upper(pb.verification_type)='AUTH_HEARTBEAT' then
     if p_evidence_code is distinct from 'AUTH_SERVER_HEARTBEAT_V2'
        or metrics->'protected_route_ok' is distinct from 'true'::jsonb
        or metrics->'user_context_ok' is distinct from 'true'::jsonb then
@@ -450,7 +467,7 @@ begin
     and r.playbook_id=pb.playbook_id
     and r.app_id=e.app_id
     and r.started_at >= now() - make_interval(secs=>pb.cooldown_seconds)
-    and r.mode='ENABLED';
+    and (r.mode='ENABLED' or pb.mode='SHADOW');
 
   if recent_count>0 then
     return jsonb_build_object(
@@ -515,6 +532,10 @@ begin
     );
   end if;
 
+  if e.app_id='BUKLOD_MAIN' and e.error_signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') and e.device_ref_hash is null then
+    return jsonb_build_object('event_id',e.id,'state','RECOVERY_FAILED','reason','DEVICE_EVIDENCE_MISSING','recovery_started',false);
+  end if;
+
   if pb.mode<>'ENABLED' or pb.kill_switch then
     raise exception 'Playbook is not enabled for execution';
   end if;
@@ -558,8 +579,8 @@ begin
       'event_id',e.id,
       'timeout_seconds',pb.timeout_seconds,
       'action_spec',pb.action_spec
-    ),
-    now()+make_interval(secs=>pb.timeout_seconds)
+    ) || case when e.app_id='BUKLOD_MAIN' and e.error_signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') then jsonb_build_object('target_device_ref_hash',e.device_ref_hash) else '{}'::jsonb end,
+    now()+make_interval(secs=>greatest(pb.timeout_seconds,120))
   );
 
   update public.bsoc_health_events
@@ -592,4 +613,659 @@ begin
   );
 end;
 $function$;
+CREATE OR REPLACE FUNCTION public.buklod_poll_recovery_commands_v1(p_app_id text, p_limit integer DEFAULT 5)
+ RETURNS TABLE(command_id uuid, recovery_run_id uuid, action_kind text, action_payload jsonb, expires_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  actor uuid := auth.uid();
+  app_key text := upper(trim(coalesce(p_app_id,'')));
+  lim integer := greatest(1,least(coalesce(p_limit,5),20));
+begin
+  if actor is null then raise exception 'Authentication required'; end if;
+  if not exists(
+    select 1 from public.bsoc_app_health_contracts
+    where app_id=app_key and enabled
+  ) then
+    raise exception 'Unknown app health contract';
+  end if;
+
+  update public.bsoc_recovery_commands c
+  set status='EXPIRED'
+  where c.target_user_id=actor
+    and c.app_id=app_key
+    and c.status in ('PENDING','DELIVERED')
+    and c.expires_at<=now();
+
+  return query
+  with chosen as (
+    select c.id
+    from public.bsoc_recovery_commands c
+    where c.target_user_id=actor
+      and c.app_id=app_key
+      and c.status='PENDING'
+      and not (c.action_payload ? 'target_device_ref_hash')
+      and not (c.app_id='BUKLOD_MAIN' and c.action_kind in ('REQUEST_CLIENT_SESSION_REFRESH','REQUEST_CLIENT_SYNC_RESUME'))
+      and c.expires_at>now()
+    order by c.created_at
+    limit lim
+    for update skip locked
+  ),
+  delivered as (
+    update public.bsoc_recovery_commands c
+    set status='DELIVERED',delivered_at=now()
+    from chosen x
+    where c.id=x.id
+    returning c.*
+  )
+  select d.id,d.recovery_run_id,d.action_kind,d.action_payload,d.expires_at
+  from delivered d
+  order by d.created_at;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.buklod_poll_recovery_commands_v2(p_app_id text, p_device_ref text, p_limit integer DEFAULT 5)
+ RETURNS TABLE(command_id uuid, recovery_run_id uuid, action_kind text, action_payload jsonb, expires_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  actor uuid := auth.uid();
+  app_key text := upper(trim(coalesce(p_app_id,'')));
+  lim integer := greatest(1,least(coalesce(p_limit,5),20));
+begin
+  if actor is null then raise exception 'Authentication required'; end if;
+  if p_device_ref is null or length(p_device_ref) not between 12 and 160 then raise exception 'Device reference required'; end if;
+  if not exists(
+    select 1 from public.bsoc_app_health_contracts
+    where app_id=app_key and enabled
+  ) then
+    raise exception 'Unknown app health contract';
+  end if;
+
+  update public.bsoc_recovery_commands c
+  set status='EXPIRED'
+  where c.target_user_id=actor
+    and c.app_id=app_key
+    and c.status in ('PENDING','DELIVERED')
+    and c.expires_at<=now();
+
+  return query
+  with chosen as (
+    select c.id
+    from public.bsoc_recovery_commands c
+    where c.target_user_id=actor
+      and c.app_id=app_key
+      and c.status='PENDING'
+      and (case when c.app_id='BUKLOD_MAIN' and c.action_kind in ('REQUEST_CLIENT_SESSION_REFRESH','REQUEST_CLIENT_SYNC_RESUME') or c.action_payload ? 'target_device_ref_hash'
+        then c.action_payload->>'target_device_ref_hash'=md5(trim(p_device_ref))
+        else true end)
+      and c.expires_at>now()
+    order by c.created_at
+    limit lim
+    for update skip locked
+  ),
+  delivered as (
+    update public.bsoc_recovery_commands c
+    set status='DELIVERED',delivered_at=now()
+    from chosen x
+    where c.id=x.id
+    returning c.*
+  )
+  select d.id,d.recovery_run_id,d.action_kind,d.action_payload-'target_device_ref_hash',d.expires_at
+  from delivered d
+  order by d.created_at;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.buklod_bsoc_process_closed_loop_v1(p_limit integer DEFAULT 200)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  lim integer:=greatest(1,least(coalesce(p_limit,200),1000));
+  action_whitelist text[]:=array[
+    'REQUEST_CLIENT_SESSION_REFRESH',
+    'REQUEST_CLIENT_SYNC_RESUME',
+    'REQUEST_CLIENT_ROUTE_RECOVERY',
+    'REQUEST_CLIENT_PUSH_REFRESH',
+    'REQUEST_CLIENT_ORG_RERESOLVE'
+  ];
+  v_expired integer:=0;
+  v_shadow integer:=0;
+  v_remote_started integer:=0;
+  v_escalated integer:=0;
+  v_skipped integer:=0;
+  v_run_id uuid;
+  v_recent integer;
+  v_attempts integer;
+  v_case uuid;
+  v_corr jsonb;
+  e public.bsoc_health_events%rowtype;
+  pb public.bsoc_recovery_playbooks%rowtype;
+  expired_run record;
+begin
+  /*
+   * First correlate shared failures so individual users do not create a
+   * recovery or support storm while one system incident is active.
+   */
+  v_corr:=public.buklod_bsoc_correlate_health_incidents_system_v1(20,5);
+
+  /*
+   * Commands that passed their verified execution window fail closed.
+   * No timeout can become AUTO_HEALED.
+   */
+  for expired_run in
+    select
+      r.id as recovery_run_id,
+      r.event_id,
+      r.target_user_id,
+      r.app_id,
+      r.route_module,
+      r.playbook_id,
+      r.playbook_version,
+      r.before_state,
+      r.proposed_actions,
+      r.started_at,
+      r.attempt_count
+    from public.bsoc_recovery_runs r
+    where r.state in ('REMOTE_RECOVERY_RUNNING','VERIFYING')
+      and exists (
+        select 1
+        from public.bsoc_recovery_commands c
+        where c.recovery_run_id=r.id
+          and c.status in ('PENDING','DELIVERED','EXPIRED')
+          and c.expires_at<=now()
+      )
+    order by r.started_at
+    limit lim
+    for update of r skip locked
+  loop
+    update public.bsoc_recovery_commands
+    set status='EXPIRED'
+    where recovery_run_id=expired_run.recovery_run_id
+      and status in ('PENDING','DELIVERED');
+
+    update public.bsoc_recovery_runs
+    set state='RECOVERY_FAILED',
+        verification_result='FAIL',
+        failure_reason='RECOVERY_TIMEOUT',
+        finished_at=now(),
+        updated_at=now()
+    where id=expired_run.recovery_run_id
+      and state in ('REMOTE_RECOVERY_RUNNING','VERIFYING');
+
+    update public.bsoc_health_events
+    set lifecycle_state='RECOVERY_FAILED',
+        updated_at=now()
+    where id=expired_run.event_id
+      and lifecycle_state not in ('AUTO_HEALED','LINKED_TO_INCIDENT');
+
+    insert into public.bsoc_recovery_audit(
+      initiator_id,
+      target_user_id,
+      app_id,
+      route_module,
+      playbook_id,
+      playbook_version,
+      recovery_run_id,
+      event_id,
+      reason,
+      before_state,
+      actions,
+      after_state,
+      verification_result,
+      duration_ms,
+      attempt_count
+    )
+    values(
+      null,
+      expired_run.target_user_id,
+      expired_run.app_id,
+      expired_run.route_module,
+      expired_run.playbook_id,
+      expired_run.playbook_version,
+      expired_run.recovery_run_id,
+      expired_run.event_id,
+      'remote recovery timed out before verification proof',
+      expired_run.before_state,
+      expired_run.proposed_actions,
+      jsonb_build_object('failure_reason','RECOVERY_TIMEOUT'),
+      'FAIL',
+      greatest(
+        0,
+        (extract(epoch from (now()-expired_run.started_at))*1000)::integer
+      ),
+      expired_run.attempt_count
+    );
+
+    v_expired:=v_expired+1;
+  end loop;
+
+  /*
+   * Process only unresolved, non-incident health events. Local SUCCESS is
+   * intentionally left alone: no support case, no remote action, no fake
+   * AUTO_HEALED transition.
+   */
+  for e in
+    select he.*
+    from public.bsoc_health_events he
+    where he.incident_id is null
+      and he.support_case_id is null
+      and he.lifecycle_state in (
+        'DETECTED',
+        'LOCAL_RECOVERY_ATTEMPTED',
+        'REMOTE_RECOVERY_ELIGIBLE',
+        'RECOVERY_FAILED'
+      )
+    order by
+      case he.severity
+        when 'CRITICAL' then 1
+        when 'ERROR' then 2
+        when 'WARNING' then 3
+        else 4
+      end,
+      he.last_seen_at
+    limit lim
+    for update skip locked
+  loop
+    if e.local_self_heal_result='SUCCESS' then
+      v_skipped:=v_skipped+1;
+      continue;
+    end if;
+
+    if e.privacy_classification='SECURITY_REVIEW_REQUIRED'
+       or e.auth_state='LOCKED'
+       or e.error_signature like 'FINANCE%'
+       or e.error_signature like 'PAYOUT%'
+       or e.error_signature like 'ROLE_%'
+       or e.error_signature like 'ACCOUNT_DELETE%'
+       or e.error_signature like 'SECURITY_%'
+       or e.error_signature like 'OWNERSHIP_%'
+       or e.error_signature like 'BREAK_GLASS%' then
+      v_case:=public.buklod_bsoc_system_escalate_health_event_v1(
+        e.id,
+        'Human-controlled safety boundary. Automatic recovery prohibited.'
+      );
+
+      if v_case is not null then
+        v_escalated:=v_escalated+1;
+      end if;
+
+      continue;
+    end if;
+
+    pb:=null;
+
+    select p.*
+    into pb
+    from public.bsoc_recovery_playbooks p
+    where p.health_category=e.health_category
+      and p.error_signature=e.error_signature
+      and (p.app_id is null or p.app_id=e.app_id)
+      and p.risk_level='LOW'
+      and p.action_kind=any(action_whitelist)
+      and not p.kill_switch
+      and p.mode<>'DISABLED'
+    order by
+      case when p.app_id=e.app_id then 0 else 1 end,
+      p.version desc
+    limit 1;
+
+    if not found then
+      if e.lifecycle_state='RECOVERY_FAILED'
+         or e.last_seen_at<=now()-interval '2 minutes' then
+        v_case:=public.buklod_bsoc_system_escalate_health_event_v1(
+          e.id,
+          'No eligible LOW-risk automatic recovery playbook.'
+        );
+
+        if v_case is not null then
+          v_escalated:=v_escalated+1;
+        end if;
+      else
+        v_skipped:=v_skipped+1;
+      end if;
+
+      continue;
+    end if;
+
+    select count(*)
+    into v_attempts
+    from public.bsoc_recovery_runs r
+    where r.event_id=e.id
+      and r.playbook_id=pb.playbook_id;
+
+    if v_attempts>=pb.max_attempts then
+      v_case:=public.buklod_bsoc_system_escalate_health_event_v1(
+        e.id,
+        'Automatic recovery reached the playbook max-attempt limit.'
+      );
+
+      if v_case is not null then
+        v_escalated:=v_escalated+1;
+      end if;
+
+      continue;
+    end if;
+
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+      concat_ws('|','BSOC_RECOVERY',e.user_id::text,e.app_id,pb.playbook_id),0));
+    select count(*)
+    into v_recent
+    from public.bsoc_recovery_runs r
+    where r.target_user_id=e.user_id
+      and r.playbook_id=pb.playbook_id
+      and r.app_id=e.app_id
+      and r.started_at>=now()-make_interval(secs=>pb.cooldown_seconds);
+
+    if v_recent>0 then
+      if pb.mode='SHADOW'
+         and e.last_seen_at<=now()-interval '2 minutes' then
+        v_case:=public.buklod_bsoc_system_escalate_health_event_v1(
+          e.id,
+          'Playbook remains in SHADOW and the user is still unresolved.'
+        );
+
+        if v_case is not null then
+          v_escalated:=v_escalated+1;
+        end if;
+      else
+        v_skipped:=v_skipped+1;
+      end if;
+
+      continue;
+    end if;
+
+    if pb.mode='SHADOW' then
+      insert into public.bsoc_recovery_runs(
+        event_id,
+        playbook_id,
+        playbook_version,
+        mode,
+        state,
+        initiated_by,
+        target_user_id,
+        app_id,
+        route_module,
+        attempt_count,
+        before_state,
+        proposed_actions,
+        verification_result
+      )
+      values(
+        e.id,
+        pb.playbook_id,
+        pb.version,
+        'SHADOW',
+        'SHADOW_PROPOSED',
+        null,
+        e.user_id,
+        e.app_id,
+        e.route_module,
+        0,
+        jsonb_build_object(
+          'auth_state',e.auth_state,
+          'sync_state',e.sync_state,
+          'network_state',e.network_state,
+          'pending_work_count',e.pending_work_count,
+          'lifecycle_state',e.lifecycle_state
+        ),
+        jsonb_build_array(jsonb_build_object(
+          'would_execute',pb.action_kind,
+          'timeout_seconds',pb.timeout_seconds
+        )),
+        'NOT_RUN'
+      )
+      returning id into v_run_id;
+
+      update public.bsoc_health_events
+      set lifecycle_state='REMOTE_RECOVERY_ELIGIBLE',
+          updated_at=now()
+      where id=e.id;
+
+      insert into public.bsoc_recovery_audit(
+        initiator_id,
+        target_user_id,
+        app_id,
+        route_module,
+        playbook_id,
+        playbook_version,
+        recovery_run_id,
+        event_id,
+        reason,
+        before_state,
+        actions,
+        verification_result,
+        attempt_count
+      )
+      values(
+        null,
+        e.user_id,
+        e.app_id,
+        e.route_module,
+        pb.playbook_id,
+        pb.version,
+        v_run_id,
+        e.id,
+        'automatic SHADOW evaluation; no mutation executed',
+        jsonb_build_object(
+          'auth_state',e.auth_state,
+          'sync_state',e.sync_state,
+          'network_state',e.network_state,
+          'pending_work_count',e.pending_work_count
+        ),
+        jsonb_build_array(jsonb_build_object('would_execute',pb.action_kind)),
+        'NOT_RUN',
+        0
+      );
+
+      v_shadow:=v_shadow+1;
+
+      /*
+       * SHADOW proves decision quality but does not heal a user. After a
+       * short grace window unresolved users are routed to human support.
+       */
+      if e.last_seen_at<=now()-interval '2 minutes' then
+        v_case:=public.buklod_bsoc_system_escalate_health_event_v1(
+          e.id,
+          'Playbook is in SHADOW. User remains unresolved and requires support.'
+        );
+
+        if v_case is not null then
+          v_escalated:=v_escalated+1;
+        end if;
+      end if;
+
+      continue;
+    end if;
+
+    if e.app_id='BUKLOD_MAIN' and e.error_signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') and e.device_ref_hash is null and pb.mode='ENABLED' then
+      v_case:=public.buklod_bsoc_system_escalate_health_event_v1(e.id,'Device evidence missing; remote execution withheld.');
+      if v_case is not null then v_escalated:=v_escalated+1; end if;
+      continue;
+    end if;
+
+    if pb.mode='ENABLED'
+       and pb.qa_verified_at is not null
+       and pb.executor_ready then
+      insert into public.bsoc_recovery_runs(
+        event_id,
+        playbook_id,
+        playbook_version,
+        mode,
+        state,
+        initiated_by,
+        target_user_id,
+        app_id,
+        route_module,
+        attempt_count,
+        before_state,
+        proposed_actions,
+        verification_result
+      )
+      values(
+        e.id,
+        pb.playbook_id,
+        pb.version,
+        'ENABLED',
+        'REMOTE_RECOVERY_RUNNING',
+        null,
+        e.user_id,
+        e.app_id,
+        e.route_module,
+        1,
+        jsonb_build_object(
+          'auth_state',e.auth_state,
+          'sync_state',e.sync_state,
+          'network_state',e.network_state,
+          'pending_work_count',e.pending_work_count,
+          'lifecycle_state',e.lifecycle_state
+        ),
+        jsonb_build_array(jsonb_build_object(
+          'action_kind',pb.action_kind,
+          'action_spec',pb.action_spec
+        )),
+        'PENDING'
+      )
+      returning id into v_run_id;
+
+      insert into public.bsoc_recovery_commands(
+        recovery_run_id,
+        target_user_id,
+        app_id,
+        action_kind,
+        action_payload,
+        expires_at
+      )
+      values(
+        v_run_id,
+        e.user_id,
+        e.app_id,
+        pb.action_kind,
+        jsonb_build_object(
+          'playbook_id',pb.playbook_id,
+          'playbook_version',pb.version,
+          'event_id',e.id,
+          'timeout_seconds',pb.timeout_seconds,
+          'action_spec',pb.action_spec
+        ) || case when e.app_id='BUKLOD_MAIN' and e.error_signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') then jsonb_build_object('target_device_ref_hash',e.device_ref_hash) else '{}'::jsonb end,
+        now()+make_interval(secs=>greatest(pb.timeout_seconds,120))
+      );
+
+      update public.bsoc_health_events
+      set lifecycle_state='REMOTE_RECOVERY_RUNNING',
+          updated_at=now()
+      where id=e.id;
+
+      insert into public.bsoc_recovery_audit(
+        initiator_id,
+        target_user_id,
+        app_id,
+        route_module,
+        playbook_id,
+        playbook_version,
+        recovery_run_id,
+        event_id,
+        reason,
+        before_state,
+        actions,
+        verification_result,
+        attempt_count
+      )
+      values(
+        null,
+        e.user_id,
+        e.app_id,
+        e.route_module,
+        pb.playbook_id,
+        pb.version,
+        v_run_id,
+        e.id,
+        'automatic verified LOW-risk recovery queued',
+        jsonb_build_object(
+          'auth_state',e.auth_state,
+          'sync_state',e.sync_state,
+          'network_state',e.network_state,
+          'pending_work_count',e.pending_work_count
+        ),
+        jsonb_build_array(jsonb_build_object('queued',pb.action_kind)),
+        'PENDING',
+        1
+      );
+
+      v_remote_started:=v_remote_started+1;
+      continue;
+    end if;
+
+    /*
+     * RESTRICTED or not-yet-verified executors never mutate automatically.
+     */
+    if e.lifecycle_state='RECOVERY_FAILED'
+       or e.last_seen_at<=now()-interval '2 minutes' then
+      v_case:=public.buklod_bsoc_system_escalate_health_event_v1(
+        e.id,
+        'Automatic playbook is restricted or not fully verified/executor-ready.'
+      );
+
+      if v_case is not null then
+        v_escalated:=v_escalated+1;
+      end if;
+    else
+      v_skipped:=v_skipped+1;
+    end if;
+  end loop;
+
+  /*
+   * A timeout from an ENABLED remote recovery is unresolved and must be
+   * escalated unless incident correlation already absorbed it.
+   */
+  for e in
+    select he.*
+    from public.bsoc_health_events he
+    where he.lifecycle_state='RECOVERY_FAILED'
+      and he.incident_id is null
+      and he.support_case_id is null
+      and he.updated_at<=now()-interval '15 seconds'
+    order by he.updated_at
+    limit lim
+    for update skip locked
+  loop
+    v_case:=public.buklod_bsoc_system_escalate_health_event_v1(
+      e.id,
+      'Verified remote recovery failed or timed out.'
+    );
+
+    if v_case is not null then
+      v_escalated:=v_escalated+1;
+    end if;
+  end loop;
+
+  return jsonb_build_object(
+    'processed_at',now(),
+    'correlation',v_corr,
+    'expired_recoveries',v_expired,
+    'shadow_proposals',v_shadow,
+    'remote_recoveries_started',v_remote_started,
+    'support_escalations',v_escalated,
+    'skipped_or_waiting',v_skipped
+  );
+end;
+$function$;
+REVOKE ALL ON FUNCTION private.buklod_record_recovery_verification_r2(uuid,text,boolean,text,jsonb,text) FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public.buklod_record_recovery_verification_v1(p_recovery_run_id uuid, p_verification_type text, p_success boolean, p_evidence_code text, p_safe_metrics jsonb DEFAULT '{}'::jsonb)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $
+  SELECT private.buklod_record_recovery_verification_r2(p_recovery_run_id,p_verification_type,p_success,p_evidence_code,p_safe_metrics,null);
+$;
+CREATE OR REPLACE FUNCTION public.buklod_record_recovery_verification_v2(p_recovery_run_id uuid,p_verification_type text,p_success boolean,p_evidence_code text,p_device_ref text,p_safe_metrics jsonb DEFAULT '{}'::jsonb)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $
+  SELECT private.buklod_record_recovery_verification_r2(p_recovery_run_id,p_verification_type,p_success,p_evidence_code,p_safe_metrics,p_device_ref);
+$;
+REVOKE ALL ON FUNCTION public.buklod_record_recovery_verification_v2(uuid,text,boolean,text,text,jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.buklod_record_recovery_verification_v2(uuid,text,boolean,text,text,jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.buklod_poll_recovery_commands_v2(text,text,integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.buklod_poll_recovery_commands_v2(text,text,integer) TO authenticated;
 commit;

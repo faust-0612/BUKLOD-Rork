@@ -177,12 +177,18 @@ function randomOpaqueRef(prefix: string) {
   return `${prefix}-${partB}-${partA}`;
 }
 
+let deviceRefPromise: Promise<string> | null = null;
 async function getOrCreateDeviceRef() {
-  const existing = await AsyncStorage.getItem(DEVICE_REF_KEY);
-  if (existing) return existing;
-  const next = randomOpaqueRef('device');
-  await AsyncStorage.setItem(DEVICE_REF_KEY, next);
-  return next;
+  if (!deviceRefPromise) {
+    deviceRefPromise = (async () => {
+      const existing = await AsyncStorage.getItem(DEVICE_REF_KEY);
+      if (existing) return existing;
+      const next = randomOpaqueRef('device');
+      await AsyncStorage.setItem(DEVICE_REF_KEY, next);
+      return next;
+    })().catch(error => { deviceRefPromise = null; throw error; });
+  }
+  return deviceRefPromise;
 }
 
 async function getOrCreateSessionRef(userId: string) {
@@ -525,8 +531,9 @@ export async function pollBuklodMainRecoveryCommands() {
     data: unknown;
     error: unknown | null;
   }>(
-    (supabase as any).rpc('buklod_poll_recovery_commands_v1', {
+    (supabase as any).rpc('buklod_poll_recovery_commands_v2', {
       p_app_id: APP_ID,
+      p_device_ref: await getOrCreateDeviceRef(),
       p_limit: 5,
     }),
     8_000,
@@ -585,8 +592,9 @@ export async function verifyBuklodMainRecovery(input: {
     error: unknown | null;
   }>(
     (supabase as any).rpc(
-      'buklod_record_recovery_verification_v1',
+      'buklod_record_recovery_verification_v2',
       {
+        p_device_ref: await getOrCreateDeviceRef(),
         p_recovery_run_id: input.recoveryRunId,
         p_verification_type: cleanCode(
           input.verificationType,
