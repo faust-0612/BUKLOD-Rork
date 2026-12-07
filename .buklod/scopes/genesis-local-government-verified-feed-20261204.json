@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
   "objective": "Add a verified official locality feed beyond Tanay without claiming all LGUs have feeds.",
-  "baseRef": "23ab2bb23df1f8d05abbb563a57487bbe99a17c0",
-  "productionBaselineEvidence": "Read-only production Government Updates returned four DOST headlines with partial sources and no locality. The direct Quezon City RSS returned HTTP 200 and recent articles with its own host.",
+  "baseRef": "31764b43631e65068ada179080f22db740a38b90",
+  "productionBaselineEvidence": "Read-only production Government Updates returned four DOST headlines with partial sources and no locality. The direct Quezon City RSS returned HTTP 200 and recent articles with its own host. Exact scoped PR changes reconciled against current integration baseline.",
   "chosenApproach": "Add a fixed same-host RSS reader and use the municipal issuer only when a direct item has no dateline.",
   "selectionRationale": "Allows a real non-Tanay locality without trusting arbitrary URLs or overriding article-specific geography.",
   "alternativeApproaches": [
