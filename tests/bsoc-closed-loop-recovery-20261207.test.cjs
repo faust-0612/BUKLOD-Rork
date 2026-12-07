@@ -78,3 +78,35 @@ test('device-scoped polling, expiry, idempotent receipt and no legacy bypass con
   assert.match(h,/buklod_record_recovery_verification_v2/);
   assert.match(h,/p_device_ref: await getOrCreateDeviceRef\(\)/);
 });
+
+function receiptApi(storage){
+  const code=stripTypeScriptTypes(read('src/lib/bsocRecoveryReceiptQueue.ts')).replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'');
+  return new Function('AsyncStorage',code+'\nreturn {persistRecoveryReceipt,flushRecoveryReceipts};')(storage);
+}
+test('persisted verification retries after restart without re-execution or cross-account delivery',async()=>{
+  const map=new Map();const storage={getItem:async k=>map.get(k)??null,setItem:async(k,v)=>{map.set(k,v);}};
+  const account='00000000-0000-4000-8000-000000000002',other='00000000-0000-4000-8000-000000000003',id='10000000-0000-4000-8000-000000000001';
+  const input={recoveryRunId:id,verificationType:'SYNC_ACK',success:true,evidenceCode:'SYNC_HANDLER_RECEIPTS_V2',safeMetrics:{server_ack:true,private_text:'no',pending_work_count:1,remaining_pending_count:0}};
+  const api=receiptApi(storage);
+  await api.persistRecoveryReceipt(account,Date.now()+60000,input);
+  await api.flushRecoveryReceipts(account,async()=>true,async()=>{throw Error('network');});
+  const restarted=receiptApi(storage);let sent=0;
+  await restarted.flushRecoveryReceipts(other,async()=>true,async()=>{sent++;});
+  await restarted.flushRecoveryReceipts(account,async()=>false,async()=>{sent++;});
+  assert.equal(sent,0);
+  await restarted.flushRecoveryReceipts(account,async()=>true,async(receipt)=>{
+    sent++;assert.equal(receipt.safeMetrics.private_text,undefined);
+    return {recovery_run_id:id,state:'AUTO_HEALED'};
+  });
+  await restarted.flushRecoveryReceipts(account,async()=>true,async()=>{sent++;});
+  assert.equal(sent,1);
+});
+test('receipt queue rejects expired evidence and keeps first terminal proposal',async()=>{
+  const map=new Map();const storage={getItem:async k=>map.get(k)??null,setItem:async(k,v)=>{map.set(k,v);}};
+  const api=receiptApi(storage),account='00000000-0000-4000-8000-000000000002',id='10000000-0000-4000-8000-000000000001';
+  const input={recoveryRunId:id,verificationType:'SYNC_ACK',success:false,evidenceCode:'SYNC_RECOVERY_FAILED'};
+  await api.persistRecoveryReceipt(account,Date.now()-1000,input);
+  await api.persistRecoveryReceipt(account,Date.now()+60000,input);
+  await api.persistRecoveryReceipt(account,Date.now()+60000,{...input,success:true});
+  await api.flushRecoveryReceipts(account,async()=>true,async(row)=>{assert.equal(row.success,false);return {recovery_run_id:id,state:'RECOVERY_FAILED'};});
+});

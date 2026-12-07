@@ -14,6 +14,7 @@ import {
   verifyBuklodMainRecovery,
 } from '@/lib/buklodMainHealth';
 import { supabase } from '@/lib/supabase';
+import { persistRecoveryReceipt, flushRecoveryReceipts } from '@/lib/bsocRecoveryReceiptQueue';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import {
   getAccountRecoveryItems,
@@ -96,10 +97,16 @@ export default function BuklodMainHealthAgent() {
     [online],
   );
 
-  const verificationRetryRef = useRef(new Map<string,{account:string; expires:number; input:Parameters<typeof verifyBuklodMainRecovery>[0]}>());
+  const flushReceipts = useCallback(async(account:string)=>{
+    await flushRecoveryReceipts(account,async()=>{
+      const {data,error}=await withBuklodTimeout(supabase.auth.getSession(),1500,'Recovery receipt account');
+      return !error&&userIdRef.current===account&&data.session?.user?.id===account;
+    },input=>verifyBuklodMainRecovery(input,account));
+  },[]);
   const verifyCommand = useCallback(
     async (
       command: RecoveryCommand,
+      expectedAccount: string,
       verificationType: string,
       success: boolean,
       evidenceCode: string,
@@ -110,17 +117,15 @@ export default function BuklodMainHealthAgent() {
       ).trim();
       if (!recoveryRunId) return;
 
-      const account = userIdRef.current;
       const expires = Date.parse(String(command.expires_at ?? ''));
-      if (!account || !Number.isFinite(expires) || expires<=Date.now()) return;
+      if (userIdRef.current!==expectedAccount || !Number.isFinite(expires) || expires<=Date.now()) return;
       const input = {recoveryRunId,verificationType,success,evidenceCode,safeMetrics};
-      verificationRetryRef.current.set(recoveryRunId,{account,expires,input});
       try {
-        await verifyBuklodMainRecovery(input);
-        verificationRetryRef.current.delete(recoveryRunId);
-      } catch { /* bounded retry on next foreground poll; never re-execute command */ }
+        await persistRecoveryReceipt(expectedAccount,expires,input);
+        await flushReceipts(expectedAccount);
+      } catch { /* fail closed; no proof persisted means no verified closure */ }
     },
-    [],
+    [flushReceipts],
   );
 
   const executeCommand = useCallback(
@@ -170,6 +175,7 @@ export default function BuklodMainHealthAgent() {
 
         await verifyCommand(
           command,
+          initialUserId,
           'AUTH_HEARTBEAT',
           success,
           success
@@ -203,6 +209,7 @@ export default function BuklodMainHealthAgent() {
 
         await verifyCommand(
           command,
+          initialUserId,
           'SYNC_ACK',
           success,
           success
@@ -252,6 +259,7 @@ export default function BuklodMainHealthAgent() {
 
         await verifyCommand(
           command,
+          initialUserId,
           'ORG_CONTEXT',
           success,
           success
@@ -274,6 +282,7 @@ export default function BuklodMainHealthAgent() {
          */
         await verifyCommand(
           command,
+          initialUserId,
           'ROUTE_RENDER',
           false,
           'ROUTE_RECOVERY_REQUIRES_LOCAL_CONTEXT',
@@ -292,6 +301,7 @@ export default function BuklodMainHealthAgent() {
          */
         await verifyCommand(
           command,
+          initialUserId,
           'PUSH_REGISTRATION',
           false,
           'PUSH_REFRESH_EXECUTOR_NOT_READY',
@@ -305,6 +315,7 @@ export default function BuklodMainHealthAgent() {
 
       await verifyCommand(
         command,
+        initialUserId,
         'UNKNOWN',
         false,
         'UNSUPPORTED_RECOVERY_COMMAND',
@@ -337,11 +348,9 @@ export default function BuklodMainHealthAgent() {
     executingRef.current = true;
     const pollingUserId = userIdRef.current;
     try {
-      for (const [runId,receipt] of verificationRetryRef.current) {
-        if (receipt.account!==pollingUserId || receipt.expires<=Date.now()) { verificationRetryRef.current.delete(runId); continue; }
-        if (userIdRef.current!==pollingUserId) return;
-        try { await verifyBuklodMainRecovery(receipt.input); verificationRetryRef.current.delete(runId); } catch { /* bounded by expiry */ }
-      }
+      if (!pollingUserId) return;
+      await flushReceipts(pollingUserId);
+      if (userIdRef.current!==pollingUserId) return;
       const commands =
         (await pollBuklodMainRecoveryCommands()) as RecoveryCommand[];
 
@@ -352,7 +361,7 @@ export default function BuklodMainHealthAgent() {
           String(command.expires_at ?? ''),
         );
         if (
-          Number.isFinite(expiresAt) &&
+          !Number.isFinite(expiresAt) ||
           expiresAt <= Date.now()
         ) {
           continue;
@@ -367,7 +376,7 @@ export default function BuklodMainHealthAgent() {
     } finally {
       executingRef.current = false;
     }
-  }, [executeCommand, online]);
+  }, [executeCommand, online, flushReceipts]);
 
   useEffect(() => {
     activeRef.current = true;

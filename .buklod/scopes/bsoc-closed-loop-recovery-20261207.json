@@ -33,7 +33,8 @@
     "src/lib/buklodMainHealth.ts",
     "supabase/tests/bsoc_recovery_r2_fixture.sql",
     "supabase/tests/bsoc_recovery_r2_runtime.sql",
-    ".github/workflows/bsoc-recovery-db-qa-20261207.yml"
+    ".github/workflows/bsoc-recovery-db-qa-20261207.yml",
+    "src/lib/bsocRecoveryReceiptQueue.ts"
   ],
   "regressionTests": [
     "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
@@ -45,7 +46,8 @@
     "Verify source security and scope gates without changing governance workflow.",
     "Before release: isolated SQL integration, device-specific execution, durable verification, expiry handling and recurrence tests.",
     "Reject other-device and legacy poll/verification of targeted commands; fail expired runs; retry verification acknowledgement without replaying business actions. SQL execution remains an independent gate.",
-    "Disposable PostgreSQL 17 executes exact SQL candidate against synthetic schema fixture; verify deduplication, account/device isolation, legacy rejection, cooldown, terminal receipt replay and grants."
+    "Disposable PostgreSQL 17 executes exact SQL candidate against synthetic schema fixture; verify deduplication, account/device isolation, legacy rejection, cooldown, terminal receipt replay and grants.",
+    "Restart-safe account-scoped verification receipt persists before delivery and is removed only after matching terminal server receipt. No business replay."
   ],
   "lockedFeatureChanges": [
     {

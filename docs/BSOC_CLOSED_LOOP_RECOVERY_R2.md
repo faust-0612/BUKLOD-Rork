@@ -8,3 +8,6 @@ Existing AUTH/SYNC playbooks are SHADOW; QA and executor readiness are not set. 
 
 ## R2 device binding candidate
 Main sync/auth commands target the health event's opaque device hash. Legacy v1 polling/verification cannot execute targeted commands. V2 requires matching device reference, delivered state and unexpired command; duplicate verification returns the recorded terminal state. Existing scheduler recognizes already-expired commands. Client retries verification receipts in memory until expiry without rerunning action. Crash-durable receipt queue, isolated SQL integration, case-level closure and production activation remain unverified. No playbooks enabled.
+
+## Durable receipt queue
+Sanitized account-scoped verification proposals are persisted before delivery; retry on restart/foreground until expiry, delete only on matching terminal acknowledgement. No repair execution on receipt retry. A crash before verification evidence is persisted fails closed; it never implies recovery.

@@ -553,7 +553,11 @@ export async function verifyBuklodMainRecovery(input: {
     string,
     string | number | boolean | null
   >;
-}) {
+}, expectedUserId?: string) {
+  if (expectedUserId) {
+    const {data,error}=await withBuklodTimeout(supabase.auth.getSession(),1500,'Recovery receipt account');
+    if(error||data.session?.user?.id!==expectedUserId)throw new Error('Recovery account changed');
+  }
   const safeMetrics = Object.fromEntries(
     Object.entries(input.safeMetrics ?? {})
       .filter(([key, value]) => {
