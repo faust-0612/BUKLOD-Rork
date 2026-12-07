@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+if(!process.env.PGLITE_ENTRY) throw Error('Isolated PostgreSQL runtime required');
+const {PGlite}=await import(pathToFileURL(process.env.PGLITE_ENTRY).href);
+const db=new PGlite();
+const read=p=>readFileSync(p,'utf8');
+try {
+ await db.exec(`
+ CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+ CREATE SCHEMA private; CREATE SCHEMA auth;
+ CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT current_setting('fixture.actor',true) $$;
+ CREATE TABLE private.buklod_community_settlement_periods(id uuid PRIMARY KEY,period_key text UNIQUE,status text,starts_at timestamptz,ends_at timestamptz);
+ CREATE TABLE private.buklod_community_admob_estimate_snapshots(period_key text PRIMARY KEY,observed_at timestamptz,amount_minor bigint);
+ CREATE TABLE private.buklod_admob_daily_preview_v1(report_date date PRIMARY KEY,period_key text,amount_minor bigint,source_reference text,reporting_time_zone text,observed_at timestamptz);
+ -- Stub only the legacy monthly writer boundary, not candidate business logic.
+ CREATE FUNCTION public.admin_set_buklod_community_admob_estimate_v1(text,numeric,text,text,timestamptz) RETURNS jsonb LANGUAGE plpgsql AS $$
+ BEGIN
+ IF $3='fixture-fail' THEN RAISE EXCEPTION 'fixture legacy writer failed'; END IF;
+ INSERT INTO private.buklod_community_admob_estimate_snapshots VALUES($1,$5,round($2*100)::bigint)
+ ON CONFLICT(period_key) DO UPDATE SET observed_at=excluded.observed_at,amount_minor=excluded.amount_minor;
+ RETURN '{}'::jsonb; END $$;
+ CREATE TABLE public.profiles(id uuid PRIMARY KEY,is_active boolean,user_deactivated_at timestamptz);
+ CREATE TABLE private.buklod_community_qmp_events(user_id uuid,created_at timestamptz,total_qmp bigint,settlement_period_id uuid,state text,qualification_state text);
+ CREATE TABLE private.buklod_community_qmp_accounts(user_id uuid,settlement_period_id uuid,qualified_qmp bigint);
+ CREATE TABLE private.buklod_pf_user_links(user_id uuid,person_id uuid);
+ CREATE TABLE private.buklod_pf_persons(person_id uuid,current_user_id uuid,risk_status text);
+ CREATE TABLE private.buklod_pf_config(singleton boolean PRIMARY KEY,user_pool_bps integer);
+ CREATE FUNCTION private.buklod_is_platform_official_v1(uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT $1='00000000-0000-4000-8000-000000000099'::uuid $$;
+ INSERT INTO private.buklod_pf_config VALUES(true,3000);
+ `);
+ for(const path of ['admob_full_date_batch_candidate.sql','daily_qmp_preview_v1.sql','monthly_daily_weight_reconciliation_v1.sql'])
+  await db.exec(read('supabase/finance-dev/'+path));
+ await db.exec(read('supabase/tests/buklod_admob_full_date_batch_v1.sql'));
+ await db.exec(read('supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql'));
+ const query=async(q,args=[]) => (await db.query(q,args)).rows;
+ const [{start,end,key}]=await query("select (date_trunc('month',now() at time zone 'Asia/Manila')-interval '1 month')::date::text start,(date_trunc('month',now() at time zone 'Asia/Manila')::date-1)::text \"end\",to_char(date_trunc('month',now() at time zone 'Asia/Manila')-interval '1 month','YYYY-MM') key");
+ const period='00000000-0000-4000-8000-000000000010',u1='00000000-0000-4000-8000-000000000001',u2='00000000-0000-4000-8000-000000000002',official='00000000-0000-4000-8000-000000000099';
+ await query("insert into private.buklod_community_settlement_periods values($1,$2,'OPEN',$3::date::timestamp at time zone 'Asia/Manila',($4::date+1)::timestamp at time zone 'Asia/Manila')",[period,key,start,end]);
+ for(const [u,w] of [[u1,1],[u2,3],[official,999]]){
+  await query("insert into public.profiles values($1,true,null)",[u]);
+  await query("insert into private.buklod_pf_user_links values($1,$1)",[u]);
+  await query("insert into private.buklod_pf_persons values($1,$1,'CLEAR')",[u]);
+  await query("insert into private.buklod_community_qmp_events values($1,$2::date::timestamp at time zone 'Asia/Manila',$3,$4,'QUALIFIED','QUALIFIED')",[u,start,w,period]);
+  await query("insert into private.buklod_community_qmp_accounts values($1,$2,$3)",[u,period,w]);
+ }
+ const days=(await query("select to_char(d,'YYYY-MM-DD') as \"reportDate\",case when d::date=$1::date then '10000000' else '0' end as \"earningsMicros\" from generate_series($1::date,$2::date,interval '1 day') d",[start,end]));
+ const call=async(payload,offset=0,source='fixture-ok',tz='Asia/Manila')=>(await query("select public.buklod_write_admob_report_batch_v1($1,$2,$3::jsonb,$4,$5,now()-($6::integer*interval '1 second')) as result",[key,end,JSON.stringify(payload),source,tz,offset]))[0].result;
+ const rows=async()=>query('select activity_date::text,person_id,estimated_share_centavos::text,status from private.buklod_pf_daily_qmp_preview_v1($1) order by activity_date,person_id',[key]);
+ const count=async()=>Number((await query('select count(*) n from private.buklod_admob_daily_report_batches_v1'))[0].n);
+ await db.exec("set fixture.actor='authenticated'");
+ await assert.rejects(call(days,100),/Trusted AdMob scheduler/);
+ await db.exec("set fixture.actor='service_role'");
+ await assert.rejects(call(days,100,'fixture-ok','UTC'),/Invalid report identity/);
+ // Fixed timestamp per transaction guarantees meaningful replay and conflict tests.
+ await db.exec('BEGIN');
+ assert.equal((await call(days,100)).status,'PRELIMINARY_ONLY');
+ assert.equal((await call(days,100)).idempotent_replay,true);
+ const corrected=days.map((d,i)=>i===0?{...d,earningsMicros:'20000000'}:d);
+ // SQL error aborts a transaction; savepoints isolate deliberate rejection.
+ await db.exec('SAVEPOINT conflict');
+ await assert.rejects(call(corrected,100),/Conflicting report replay/);
+ await db.exec('ROLLBACK TO SAVEPOINT conflict');
+ assert.equal(await count(),1);
+ assert.equal((await call(days,110)).status,'OLDER_REPORT_IGNORED');
+ let first=(await rows()).filter(r=>r.activity_date===start);
+ assert.deepEqual(first.map(r=>Number(r.estimated_share_centavos)),[75,225]);
+ assert.equal(first.length,2);
+ const missing=days.map((d,i)=>i===0?{...d,earningsMicros:null}:d);
+ assert.equal((await call(missing,90)).missing_days,1);
+ first=(await rows()).filter(r=>r.activity_date===start);
+ assert.ok(first.every(r=>r.status==='MISSING_OR_INVALID_REPORT'&&r.estimated_share_centavos===null));
+ assert.equal(Number((await query('select amount_minor from private.buklod_community_admob_estimate_snapshots'))[0].amount_minor),1000);
+ await db.exec('SAVEPOINT failed_writer');
+ await assert.rejects(call(corrected,80,'fixture-fail'),/fixture legacy writer failed/);
+ await db.exec('ROLLBACK TO SAVEPOINT failed_writer');
+ assert.equal(await count(),2);
+ assert.equal((await call(corrected,70)).missing_days,0);
+ first=(await rows()).filter(r=>r.activity_date===start);
+ assert.deepEqual(first.map(r=>Number(r.estimated_share_centavos)),[150,450]);
+ assert.equal(await count(),3);
+ const allocation=await query("select person_id,final_centavos from private.buklod_pf_closed_month_daily_reconciliation_preview_v1($1,1000) order by person_id nulls last",[key]);
+ assert.deepEqual(allocation.map(r=>Number(r.final_centavos)),[250,750,0]);
+ await db.exec('SAVEPOINT immutable_history');
+ await assert.rejects(db.exec("update private.buklod_admob_daily_report_batches_v1 set source_reference='tampered'"),/immutable/);
+ await db.exec('ROLLBACK TO SAVEPOINT immutable_history');
+ await query("update private.buklod_community_settlement_periods set status='FINALIZED' where id=$1",[period]);
+ await db.exec('SAVEPOINT closed_month');
+ await assert.rejects(call(days,60),/Open QMP period required/);
+ await db.exec('ROLLBACK TO SAVEPOINT closed_month');
+ await db.exec('ROLLBACK');
+ console.log('PASS: isolated report validation, trusted-role boundary, replay, stale response, missing day, immutable history, atomic rollback, cross-user allocation, official exclusion and finalized-period protection');
+}finally{await db.close()}

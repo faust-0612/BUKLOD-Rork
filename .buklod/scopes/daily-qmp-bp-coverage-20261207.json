@@ -52,13 +52,16 @@
     "supabase/functions/buklod-admob-revenue-preview-sync/index.ts",
     "supabase/finance-dev/admob_full_date_batch_candidate.sql",
     "supabase/tests/buklod_admob_full_date_batch_v1.sql",
-    "tests/buklod-daily-admob-batch-integration.test.mjs"
+    "tests/buklod-daily-admob-batch-integration.test.mjs",
+    "scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs",
+    ".github/workflows/finance-daily-qmp-isolated-qa.yml"
   ],
   "acceptanceChecks": [
     "All member UI paths and API minimization verified before release",
     "Private verified qualification mapping for all eligible groups; daily pool conservation and reversal tests",
     "Exact RC and backend gates; no standalone or production publication",
-    "Isolated full-date batch validator and writer replay/rollback, stale response and missing day checks; preserve legacy scheduler until explicit opt-in deployment, test current and previous month."
+    "Isolated full-date batch validator and writer replay/rollback, stale response and missing day checks; preserve legacy scheduler until explicit opt-in deployment, test current and previous month.",
+    "Execute isolated PGlite PostgreSQL fixture with synthetic records; actual candidate batch, preview and reconciliation SQL tested, legacy monthly writer is a boundary stub. No live database connection or secrets."
   ],
   "lockedFeatureChanges": [
     {

@@ -35,3 +35,6 @@ Release gates:
 ## Full-date AdMob batch DEV candidate
 - Install batch candidate before daily preview and month reconciliation; worker batch path is opt-in and defaults to existing v2 behavior. Batch records all requested dates, including missing vs confirmed zero; immutable revisions and no stale per-day fallback in new estimator. Store raw micros, not rounded daily pesos. Current and immediately preceding month refresh supported by trusted scheduler. No production deployment or flag change.
 - Isolated database writer concurrency, failed batch rollback, missing date corrections, scheduler month-boundary dispatch and complete member RPC/coverage remain required. The new worker must be deployed only with matching private SQL and explicit opt-in. Existing legacy snapshots remain available; they are not a substitute for new batch evidence.
+
+## Isolated report and daily allocation QA
+A pinned PGlite fixture now executes the actual batch writer, report reader, preview and reconciliation candidate SQL with synthetic records, a stub for the legacy monthly estimate writer only, and explicit replay/rollback, missing data, official exclusion, pool conservation and closed-month tests. Full canonical settlement, real scheduler and all-source QMP credit/reversal integration are separate release gates.

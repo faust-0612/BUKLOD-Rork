@@ -21,3 +21,5 @@ BEGIN
  OR has_table_privilege('authenticated','private.buklod_admob_daily_report_batches_v1','SELECT')
  THEN RAISE EXCEPTION 'Unexpected batch ACL'; END IF;
 END $test$;
+
+-- The coordinated isolated fixture additionally exercises actual writer replay and transaction rollback.
