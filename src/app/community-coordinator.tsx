@@ -32,7 +32,7 @@ export default function CoordinatorScreen(){
  const {session,loading}=useAuth(); const {theme}=useBuklodTheme();
  if(loading&&!session)return <ActivityIndicator color={theme.accent}/>;
  if(!session)return <Redirect href="/(auth)/login"/>;
- if(!COORDINATOR_RELEASE_ENABLED)return <View style={{flex:1,padding:24,justifyContent:'center',gap:16,backgroundColor:theme.background}}><Text style={{color:theme.textPrimary,fontSize:18}}>Community Coordinator is not yet available.</Text><Text style={{color:theme.textMuted}}>This feature requires a verified service rollout. No application or reward request has been submitted.</Text><Pressable accessibilityRole="button" onPress={()=>router.replace('/buklod' as any)}><Text style={{color:theme.accent}}>Return to Community Wall</Text></Pressable></View>;
+ if(!COORDINATOR_RELEASE_ENABLED)return <View style={{flex:1,padding:24,justifyContent:'center',gap:16,backgroundColor:theme.canvas}}><Text style={{color:theme.textPrimary,fontSize:18}}>Community Coordinator is not yet available.</Text><Text style={{color:theme.textMuted}}>This feature requires a verified service rollout. No application or reward request has been submitted.</Text><Pressable accessibilityRole="button" onPress={()=>router.replace('/buklod' as any)}><Text style={{color:theme.accent}}>Return to Community Wall</Text></Pressable></View>;
  return <CoordinatorHub key={session.user.id}/>;
 }
 function CoordinatorHub(){
