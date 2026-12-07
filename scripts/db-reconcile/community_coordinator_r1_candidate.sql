@@ -849,4 +849,79 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.buklod_ccs_acknowledge_rights_v1(),public.buklod_ccs_rights_status_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_acknowledge_rights_v1(),public.buklod_ccs_rights_status_v1() to authenticated;
+-- Campaign volunteers join only by their own consent. No personal contact data or cash effects.
+create table buklod_ccs_private.volunteer_invites (
+ campaign_id uuid primary key references buklod_ccs_private.campaigns(id),
+ code uuid unique not null default gen_random_uuid(), enabled boolean not null default true,
+ expires_at timestamptz not null, updated_at timestamptz not null default now()
+);
+create table buklod_ccs_private.volunteers (
+ campaign_id uuid not null references buklod_ccs_private.campaigns(id),
+ volunteer uuid not null references auth.users(id), role text not null check(role in ('WELCOME','DEMO','PARTNERSHIP','EVENT_SUPPORT','DIGITAL_OUTREACH')),
+ joined_at timestamptz not null default now(), status text not null default 'JOINED' check(status in ('JOINED','LEFT')),
+ consent_version text not null, primary key(campaign_id,volunteer)
+);
+alter table buklod_ccs_private.volunteer_invites enable row level security;
+alter table buklod_ccs_private.volunteers enable row level security;
+revoke all on buklod_ccs_private.volunteer_invites,buklod_ccs_private.volunteers from public,anon,authenticated;
+create function public.buklod_ccs_volunteer_invite_v1(p_campaign uuid,p_enabled boolean) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype; token uuid;
+begin
+ select * into c from buklod_ccs_private.campaigns where id=p_campaign for update;
+ if u is null or not found or c.owner_id<>u or not buklod_ccs_private.active_holder(u,c.appointment_id) or p_enabled is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ if not p_enabled then update buklod_ccs_private.volunteer_invites set enabled=false,updated_at=now() where campaign_id=p_campaign;return null; end if;
+ if c.status not in ('PLANNED','RETURNED') then raise exception 'Campaign not open'; end if;
+ insert into buklod_ccs_private.volunteer_invites(campaign_id,expires_at) values(p_campaign,now()+interval '30 days')
+ on conflict(campaign_id) do update set code=case when buklod_ccs_private.volunteer_invites.enabled and buklod_ccs_private.volunteer_invites.expires_at>now() then buklod_ccs_private.volunteer_invites.code else gen_random_uuid() end,
+ enabled=true,expires_at=case when buklod_ccs_private.volunteer_invites.enabled and buklod_ccs_private.volunteer_invites.expires_at>now() then buklod_ccs_private.volunteer_invites.expires_at else now()+interval '30 days' end,updated_at=now()
+ returning code into token;
+ return token;
+end $$;
+create function public.buklod_ccs_volunteer_preview_v1(p_code uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); rec jsonb;
+begin
+ if u is null then raise exception 'Sign in required' using errcode='42501'; end if;
+ select jsonb_build_object('available',true,'title',c.title,'kind',c.kind,'territory',s.name,'scheduled_at',c.scheduled_at,'venue',c.venue)
+ into rec from buklod_ccs_private.volunteer_invites i join buklod_ccs_private.campaigns c on c.id=i.campaign_id join public.buklod_scopes s on s.id=c.scope_id
+ where i.code=p_code and i.enabled and i.expires_at>now() and c.status in ('PLANNED','RETURNED') and c.owner_id<>u and buklod_ccs_private.active_holder(c.owner_id,c.appointment_id);
+ return coalesce(rec,jsonb_build_object('available',false));
+end $$;
+create function public.buklod_ccs_volunteer_join_v1(p_code uuid,p_role text,p_consent boolean) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype; prior buklod_ccs_private.volunteers%rowtype;
+begin
+ if u is null or p_consent is distinct from true or p_role is null or p_role not in ('WELCOME','DEMO','PARTNERSHIP','EVENT_SUPPORT','DIGITAL_OUTREACH') then raise exception 'Explicit consent and valid role required'; end if;
+ -- In-person and digital outreach participation restricted to adult accounts in R1.
+ if not exists(select 1 from public.profiles p where p.id=u and p.is_active and p.birth_date<=current_date-interval '18 years') then raise exception 'Adult active account required'; end if;
+ select c0.* into c from buklod_ccs_private.campaigns c0 join buklod_ccs_private.volunteer_invites i on i.campaign_id=c0.id where i.code=p_code and i.enabled and i.expires_at>now() for update of c0;
+ if not found or c.owner_id=u or c.status not in ('PLANNED','RETURNED') or not buklod_ccs_private.active_holder(c.owner_id,c.appointment_id) then raise exception 'Invitation unavailable' using errcode='42501'; end if;
+ select * into prior from buklod_ccs_private.volunteers where campaign_id=c.id and volunteer=u;
+ if found and prior.status='JOINED' and prior.role=p_role then return c.id; end if;
+ if (not found or prior.status<>'JOINED') and (select count(*) from buklod_ccs_private.volunteers where campaign_id=c.id and status='JOINED')>=200 then raise exception 'Campaign volunteer capacity reached'; end if;
+ insert into buklod_ccs_private.volunteers(campaign_id,volunteer,role,consent_version) values(c.id,u,p_role,'CCS-VOLUNTEER-1')
+ on conflict(campaign_id,volunteer) do update set status='JOINED',role=excluded.role,consent_version=excluded.consent_version,joined_at=now();
+ return c.id;
+end $$;
+create function public.buklod_ccs_volunteer_leave_v1(p_campaign uuid) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ perform 1 from buklod_ccs_private.campaigns where id=p_campaign for update;
+ update buklod_ccs_private.volunteers set status='LEFT' where campaign_id=p_campaign and volunteer=u;
+ if not found then raise exception 'Volunteer membership not found' using errcode='42501'; end if;
+end $$;
+create function public.buklod_ccs_volunteer_hub_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ return jsonb_build_object(
+ 'joined',coalesce((select jsonb_agg(to_jsonb(x)) from (select v.campaign_id,v.role,c.title,s.name as territory,c.scheduled_at,c.venue,c.status as campaign_status from buklod_ccs_private.volunteers v join buklod_ccs_private.campaigns c on c.id=v.campaign_id join public.buklod_scopes s on s.id=c.scope_id where v.volunteer=u and v.status='JOINED' and buklod_ccs_private.active_holder(c.owner_id,c.appointment_id) order by v.joined_at desc limit 50)x),'[]'::jsonb),
+ 'teams',coalesce((select jsonb_agg(to_jsonb(x)) from (select c.id as campaign_id,c.title,c.status,count(v.volunteer) filter(where v.status='JOINED') as volunteers from buklod_ccs_private.campaigns c left join buklod_ccs_private.volunteers v on v.campaign_id=c.id where c.owner_id=u and buklod_ccs_private.active_holder(u,c.appointment_id) group by c.id,c.title,c.status,c.created_at order by c.created_at desc limit 50)x),'[]'::jsonb));
+end $$;
+revoke all on function public.buklod_ccs_volunteer_invite_v1(uuid,boolean),public.buklod_ccs_volunteer_preview_v1(uuid),public.buklod_ccs_volunteer_join_v1(uuid,text,boolean),public.buklod_ccs_volunteer_leave_v1(uuid),public.buklod_ccs_volunteer_hub_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_volunteer_invite_v1(uuid,boolean),public.buklod_ccs_volunteer_preview_v1(uuid),public.buklod_ccs_volunteer_join_v1(uuid,text,boolean),public.buklod_ccs_volunteer_leave_v1(uuid),public.buklod_ccs_volunteer_hub_v1() to authenticated;
 commit;

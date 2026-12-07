@@ -2,7 +2,7 @@
   "contractVersion": 2,
   "objective": "Owner-approved marketing-first geographic coordinator system with confidential welfare and promotion tools, DEV only.",
   "baseRef": "26abc36520e24de0bf6a94bbba77c9b8168d1ffd",
-  "productionBaselineEvidence": "Genesis integration source at 26abc365 inspected; R1 isolated PGlite QA run 47718746578 passed; production runtime and database catalog not independently verified. No production activation. Read-only production config has 2000 centavos, LOCAL hierarchy BARANGAY/MUNICIPALITY_CITY/PROVINCE/COUNTRY; no region observed. Prior engineering gate passed; campaign SQL delimiter QA failure corrected in candidate. Canonical referral attach function stores per-row one_time_reward_centavos; risk_status CLEAR and AUTO_ADDRESS source observed read-only. Prior campaign test failed because fixture used foreign user; corrected actor without weakening authorization. R1 isolated QA run 47720139606 PASS. Registration completion calls buklod_sync_local_memberships; first location source AUTO_ADDRESS. Read-only confirmed canonical persons and auth confirmation metadata, no user details. Exact preceding source 22c283db passed all 3 CI workflows (47720334971, 47720335075, 47720334935). Production pg_cron 1.6.4 verified read-only. All three CI workflows passed at 2a0e29bc (47721530151,47721530140,47721530162). Exact 13b9cdaf all three workflows passed (47722854310,47722854297,47722854413). Existing Academy award engine inspected: requires verified UC and credential evidence. 0f758ac isolated QA and Engineering Accountability passed (47723412953,47723413268); integration QA in progress at inspection. Existing Action Tracker mine route inspected; no new permissions granted. 0e62fb03 isolated QA and Engineering Accountability passed (47723692346,47723692470); Main integration still running.",
+  "productionBaselineEvidence": "Genesis integration source at 26abc365 inspected; R1 isolated PGlite QA run 47718746578 passed; production runtime and database catalog not independently verified. No production activation. Read-only production config has 2000 centavos, LOCAL hierarchy BARANGAY/MUNICIPALITY_CITY/PROVINCE/COUNTRY; no region observed. Prior engineering gate passed; campaign SQL delimiter QA failure corrected in candidate. Canonical referral attach function stores per-row one_time_reward_centavos; risk_status CLEAR and AUTO_ADDRESS source observed read-only. Prior campaign test failed because fixture used foreign user; corrected actor without weakening authorization. R1 isolated QA run 47720139606 PASS. Registration completion calls buklod_sync_local_memberships; first location source AUTO_ADDRESS. Read-only confirmed canonical persons and auth confirmation metadata, no user details. Exact preceding source 22c283db passed all 3 CI workflows (47720334971, 47720335075, 47720334935). Production pg_cron 1.6.4 verified read-only. All three CI workflows passed at 2a0e29bc (47721530151,47721530140,47721530162). Exact 13b9cdaf all three workflows passed (47722854310,47722854297,47722854413). Existing Academy award engine inspected: requires verified UC and credential evidence. 0f758ac isolated QA and Engineering Accountability passed (47723412953,47723413268); integration QA in progress at inspection. Existing Action Tracker mine route inspected; no new permissions granted. 0e62fb03 isolated QA and Engineering Accountability passed (47723692346,47723692470); Main integration still running. e19f5960 isolated QA and Engineering Accountability PASS (47724165563,47724165614); Main integration in progress.",
   "chosenApproach": "Reuse geographic memberships and existing referral identity; isolate campaign and welfare records in private schema with explicit RPC authorization.",
   "selectionRationale": "Avoid duplicate location data, financial side effects, and member surveillance; keep release gates intact.",
   "acceptanceChecks": [
@@ -16,7 +16,8 @@
     "Campaign scheduling and partnership authorization, account-scoped welfare prompt, no third-party QR, separately gated scheduler candidate.",
     "Revocable opt-in ID, authenticated verification, inactive seat denial and orientation account isolation with no Academy award mutation.",
     "Sequential career recognition without financial authority, owner-only appointment record, scoped office bulletins, idempotent read receipts and unauthorized denial.",
-    "Protection/appeal details excluded from broad admin queue; assigned reviewer only, recusal prevents reassign and resolve, versioned non-waiver acknowledgment."
+    "Protection/appeal details excluded from broad admin queue; assigned reviewer only, recusal prevents reassign and resolve, versioned non-waiver acknowledgment.",
+    "Voluntary campaign join/leave, revoked invite, duplicate-safe consent and aggregate visibility, local QR poster export without third-party service."
   ],
   "preserveBehaviors": [
     "Existing navigation, referral financial rules, authentication and membership isolation remain unchanged.",
@@ -49,7 +50,8 @@
     "scripts/db-reconcile/community_coordinator_enrollment_standby.sql",
     "scripts/db-reconcile/test-community-coordinator-standby.mjs",
     "scripts/db-reconcile/community_coordinator_scheduler_standby.sql",
-    "src/lib/communityCoordinatorOrientation.ts"
+    "src/lib/communityCoordinatorOrientation.ts",
+    "src/lib/communityCoordinatorVolunteer.ts"
   ],
   "lockedFeatureChanges": [
     {

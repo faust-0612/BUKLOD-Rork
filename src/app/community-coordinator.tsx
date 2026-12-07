@@ -1,8 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Pressable,ScrollView,Share,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Platform,Pressable,ScrollView,Share,Text,TextInput,View} from 'react-native';
 import {Redirect,router} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
+import * as QRCode from 'qrcode';
+import {File,Paths} from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import {VOLUNTEER_ROLES,parseVolunteerCode,buildCoordinatorPoster} from '@/lib/communityCoordinatorVolunteer';
 import {supabase} from '@/lib/supabase';
 import {useAuth} from '@/providers/AuthProvider';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
@@ -42,11 +46,12 @@ function CoordinatorHub(){
  const bulletinRequest=useRef<{id:string;expiry:string}|null>(null);
  const [appointmentRecord,setAppointmentRecord]=useState<{appointment_id:string;name:string;territory:string;geo_level:string;appointed_at:string;expires_at:string;status:string}|null>(null);
  const [protection,setProtection]=useState<{mine:{id:string;category:string;message:string;status:string;resolution?:string;assigned:boolean}[];assigned:{id:string;category:string;message:string}[];queue:{id:string;category:string;reviewer?:string}[];reviewers:{user_id:string;enabled:boolean}[]}|null>(null),[reviewerId,setReviewerId]=useState(''),[protectionNotes,setProtectionNotes]=useState<Record<string,string>>({}),[rightsAccepted,setRightsAccepted]=useState(false);
+ const [volunteerHub,setVolunteerHub]=useState<{joined:{campaign_id:string;title:string;role:string;territory:string;scheduled_at?:string;venue?:string;campaign_status:string}[];teams:{campaign_id:string;title:string;status:string;volunteers:number}[]}|null>(null),[volunteerCode,setVolunteerCode]=useState(''),[volunteerPreview,setVolunteerPreview]=useState<{available:boolean;title?:string;territory?:string;scheduled_at?:string;venue?:string}|null>(null),[volunteerRole,setVolunteerRole]=useState<string>('WELCOME'),[volunteerConsent,setVolunteerConsent]=useState(false),[teamInvite,setTeamInvite]=useState<{campaign:string;code:string}|null>(null);
  const [scheduleDrafts,setScheduleDrafts]=useState<Record<string,{date:string;venue:string}>>({});
  const campaignKey=useRef('');
  const active=useRef(true),locked=useRef(false),appKey=useRef(''),caseKey=useRef('');
  const loadGeneration=useRef(0);
- async function load(){const generation=++loadGeneration.current;try{const [{data,error:e},marketing,balance,marketingDashboard,myPayments,welfareStatus,orientationStatus,careerStatus,officeStatus,protectionStatus,rightsStatus]=await Promise.all([supabase.rpc('buklod_ccs_home_v1'),supabase.rpc('buklod_ccs_campaigns_v1'),supabase.rpc('buklod_ccs_territorial_balance_v1'),supabase.rpc('buklod_ccs_marketing_dashboard_v1'),supabase.rpc('buklod_ccs_my_payments_v1'),supabase.rpc('buklod_ccs_welfare_status_v1'),supabase.rpc('buklod_ccs_orientation_status_v1'),supabase.rpc('buklod_ccs_career_v1'),supabase.rpc('buklod_ccs_office_v1'),supabase.rpc('buklod_ccs_protection_hub_v1'),supabase.rpc('buklod_ccs_rights_status_v1')]);if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e;setHub(data as Hub);if((data as Hub).admin){const [queue,funds,rankQueue]=await Promise.all([supabase.rpc('buklod_ccs_admin_payout_queue_v1'),supabase.rpc('buklod_ccs_admin_funding_summary_v1'),supabase.rpc('buklod_ccs_admin_career_queue_v1')]);if(!active.current||generation!==loadGeneration.current)return;setPayoutQueue(queue.error?[]:queue.data??[]);setFunding(funds.error?null:funds.data);setCareerQueue(rankQueue.error?[]:rankQueue.data??[]);}else{setPayoutQueue([]);setPayoutBatch(null);setFunding(null);setCareerQueue([]);}setTerritorialBalance(balance.error?null:balance.data);setDashboard(marketingDashboard.error?null:marketingDashboard.data);setPayments(myPayments.error?[]:myPayments.data??[]);setWelfare(welfareStatus.error?null:welfareStatus.data);setOrientation(orientationStatus.error?null:orientationStatus.data);setCareer(careerStatus.error?null:careerStatus.data);setOffice(officeStatus.error?[]:officeStatus.data??[]);setProtection(protectionStatus.error?null:protectionStatus.data);setRightsAccepted(!rightsStatus.error&&rightsStatus.data===true);setCredential(old=>old&&(data as Hub).appointments.some(x=>x.id===old.appointment&&canPlanCampaign(x.status))?old:null);if(!(data as Hub).appointments.some(x=>canPlanCampaign(x.status)))setInviteUrl('');setCampaigns(marketing.error?null:marketing.data as Campaigns);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setDashboard(null);setPayments([]);setFunding(null);setTerritorialBalance(null);setCampaigns(null);setError('Coordinator service unavailable. Retry when connected.');}}}
+ async function load(){const generation=++loadGeneration.current;try{const [{data,error:e},marketing,balance,marketingDashboard,myPayments,welfareStatus,orientationStatus,careerStatus,officeStatus,protectionStatus,rightsStatus,volunteerStatus]=await Promise.all([supabase.rpc('buklod_ccs_home_v1'),supabase.rpc('buklod_ccs_campaigns_v1'),supabase.rpc('buklod_ccs_territorial_balance_v1'),supabase.rpc('buklod_ccs_marketing_dashboard_v1'),supabase.rpc('buklod_ccs_my_payments_v1'),supabase.rpc('buklod_ccs_welfare_status_v1'),supabase.rpc('buklod_ccs_orientation_status_v1'),supabase.rpc('buklod_ccs_career_v1'),supabase.rpc('buklod_ccs_office_v1'),supabase.rpc('buklod_ccs_protection_hub_v1'),supabase.rpc('buklod_ccs_rights_status_v1'),supabase.rpc('buklod_ccs_volunteer_hub_v1')]);if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e;setHub(data as Hub);if((data as Hub).admin){const [queue,funds,rankQueue]=await Promise.all([supabase.rpc('buklod_ccs_admin_payout_queue_v1'),supabase.rpc('buklod_ccs_admin_funding_summary_v1'),supabase.rpc('buklod_ccs_admin_career_queue_v1')]);if(!active.current||generation!==loadGeneration.current)return;setPayoutQueue(queue.error?[]:queue.data??[]);setFunding(funds.error?null:funds.data);setCareerQueue(rankQueue.error?[]:rankQueue.data??[]);}else{setPayoutQueue([]);setPayoutBatch(null);setFunding(null);setCareerQueue([]);}setTerritorialBalance(balance.error?null:balance.data);setDashboard(marketingDashboard.error?null:marketingDashboard.data);setPayments(myPayments.error?[]:myPayments.data??[]);setWelfare(welfareStatus.error?null:welfareStatus.data);setOrientation(orientationStatus.error?null:orientationStatus.data);setCareer(careerStatus.error?null:careerStatus.data);setOffice(officeStatus.error?[]:officeStatus.data??[]);setProtection(protectionStatus.error?null:protectionStatus.data);setRightsAccepted(!rightsStatus.error&&rightsStatus.data===true);setVolunteerHub(volunteerStatus.error?null:volunteerStatus.data);setCredential(old=>old&&(data as Hub).appointments.some(x=>x.id===old.appointment&&canPlanCampaign(x.status))?old:null);if(!(data as Hub).appointments.some(x=>canPlanCampaign(x.status)))setInviteUrl('');setCampaigns(marketing.error?null:marketing.data as Campaigns);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setDashboard(null);setPayments([]);setFunding(null);setTerritorialBalance(null);setCampaigns(null);setError('Coordinator service unavailable. Retry when connected.');}}}
  useEffect(()=>{active.current=true;void load();return()=>{active.current=false;}},[]);
  async function submit(name:string,args:Record<string,unknown>,done:()=>void){
   if(locked.current)return;locked.current=true;setBusy(true);setError('');
@@ -59,6 +64,19 @@ function CoordinatorHub(){
   try{const result=await supabase.rpc(name,args);if(result.error)throw result.error;if(active.current)done(result.data);}
   catch{if(active.current)setError('Request unavailable. Please retry online.');}
   finally{locked.current=false;if(active.current)setBusy(false);}
+ }
+ async function exportPoster(){
+  if(locked.current)return;locked.current=true;setBusy(true);setError('');
+  let file:File|null=null;
+  try{const referral=await loadMyBuklodReferralReconciliationV1();const url=buildCoordinatorInviteUrl(referral.referral_code);if(!url)throw Error('Invalid invite');
+   const qr=QRCode.create(url,{errorCorrectionLevel:'M'});const svg=buildCoordinatorPoster(referral.referral_code,qr.modules);
+   if(!svg||!active.current)throw Error('Poster unavailable');
+   if(Platform.OS==='web'){
+    const href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+    try{const a=document.createElement('a');a.href=href;a.download='BUKLOD-invitation.svg';a.click();}finally{URL.revokeObjectURL(href);}
+   }else{if(!await Sharing.isAvailableAsync())throw Error('Sharing unavailable');file=new File(Paths.cache,'BUKLOD-invitation-'+Crypto.randomUUID()+'.svg');file.create();file.write(svg);await Sharing.shareAsync(file.uri,{mimeType:'image/svg+xml',dialogTitle:'Share BUKLOD invitation poster'});}
+  }catch{if(active.current)setError('Poster export unavailable. You may share the invitation text or QR instead.');}
+  finally{try{if(file?.exists)file.delete();}catch{}locked.current=false;if(active.current)setBusy(false);}
  }
  const txt=(s:string)=> <Text style={{color:theme.textPrimary,fontSize:16}}>{s}</Text>;
  const heading=(s:string)=><Text style={{color:theme.textPrimary,fontSize:20,fontWeight:'700',marginTop:12}}>{s}</Text>;
@@ -75,6 +93,7 @@ function CoordinatorHub(){
  {hub.appointments.some(x=>canPlanCampaign(x.status))&&<>
  {heading('Share approved introduction messages')}
  {MARKETING_MATERIALS.map(m=><View key={m.id}>{button(m.label,()=>{if(locked.current)return;locked.current=true;setBusy(true);void (async()=>{try{const referral=await loadMyBuklodReferralReconciliationV1();if(!active.current)return;const text=buildCoordinatorShareMessage(m.id,referral.referral_code);if(!text)throw Error('Invalid invite');await Share.share({message:text});}catch{if(active.current)setError('Invite unavailable. Please retry.');}finally{locked.current=false;if(active.current)setBusy(false);}})();})}</View>)}
+ {button('Export print-ready invitation poster (SVG)',()=>void exportPoster())}
  {button('Show my invitation QR',()=>{if(locked.current)return;locked.current=true;setBusy(true);void (async()=>{try{const referral=await loadMyBuklodReferralReconciliationV1();const url=buildCoordinatorInviteUrl(referral.referral_code);if(!url)throw Error('Invalid code');if(active.current)setInviteUrl(url);}catch{if(active.current)setError('Invitation QR unavailable.');}finally{locked.current=false;if(active.current)setBusy(false);}})();})}
  {!!inviteUrl&&<View style={{alignItems:'center',gap:8}}><BuklodQrMatrix value={inviteUrl}/>{txt(inviteUrl)}{button('Hide invitation QR',()=>setInviteUrl(''))}</View>}
  {txt('Sharing uses your existing referral code. No separate coordinator payout or campaign conversion is implied.')}
@@ -101,6 +120,19 @@ function CoordinatorHub(){
  {button('Verify outcome',()=>void submit('buklod_ccs_campaign_review_v1',{p_id:x.id,p_accept:true,p_note:campaignNote},()=>setCampaignNote('')),campaignNote.trim().length<5)}
  {button('Return for improvement',()=>void submit('buklod_ccs_campaign_review_v1',{p_id:x.id,p_accept:false,p_note:campaignNote},()=>setCampaignNote('')),campaignNote.trim().length<5)}
  </View>)}</>}
+ </>}
+ {volunteerHub&&<>{heading('Volunteer opportunities')}
+ {txt('Join an outreach campaign voluntarily. Adult active accounts only. No payment promise, contact-list collection, or compulsory participation. Leave whenever you wish.')}
+ {field(volunteerCode,s=>{setVolunteerCode(s);setVolunteerPreview(null);setVolunteerConsent(false);},'Paste BUKLOD-VOLUNTEER invitation code',64)}
+ {button('Preview volunteer opportunity',()=>{const code=parseVolunteerCode(volunteerCode);if(code){setVolunteerPreview(null);void queryAction('buklod_ccs_volunteer_preview_v1',{p_code:code},setVolunteerPreview);}},!parseVolunteerCode(volunteerCode))}
+ {volunteerPreview&&<>{txt(volunteerPreview.available?(volunteerPreview.title??'')+' • '+(volunteerPreview.territory??''):'Invitation unavailable.')}
+ {volunteerPreview.available&&<>{!!volunteerPreview.scheduled_at&&txt(new Date(volunteerPreview.scheduled_at).toLocaleString()+' • '+(volunteerPreview.venue??''))}
+ {VOLUNTEER_ROLES.map(role=><View key={role}>{button((role===volunteerRole?'Selected: ':'')+role,()=>setVolunteerRole(role))}</View>)}
+ {button(volunteerConsent?'Consent confirmed (tap to undo)':'I voluntarily agree to join this campaign',()=>setVolunteerConsent(!volunteerConsent))}
+ {button('Join volunteer campaign',()=>void submit('buklod_ccs_volunteer_join_v1',{p_code:parseVolunteerCode(volunteerCode),p_role:volunteerRole,p_consent:volunteerConsent},()=>{setVolunteerCode('');setVolunteerPreview(null);setVolunteerConsent(false);}),!volunteerConsent)}</>}</>}
+ {volunteerHub.joined.map(v=><View key={v.campaign_id} style={{gap:6}}>{txt(v.title+' • '+v.role+' • '+v.campaign_status)}{!!v.scheduled_at&&txt(new Date(v.scheduled_at).toLocaleString()+' • '+(v.venue??''))}{button('Leave volunteer campaign',()=>void submit('buklod_ccs_volunteer_leave_v1',{p_campaign:v.campaign_id},()=>{}))}</View>)}
+ {volunteerHub.teams.map(t=><View key={t.campaign_id} style={{gap:6}}>{txt(t.title+' • '+t.volunteers+' opted-in volunteers')}{['PLANNED','RETURNED'].includes(t.status)&&button('Create / show volunteer invitation',()=>void queryAction('buklod_ccs_volunteer_invite_v1',{p_campaign:t.campaign_id,p_enabled:true},data=>{const code=parseVolunteerCode(String(data??''));if(code)setTeamInvite({campaign:t.campaign_id,code});}))}{button('Disable volunteer invitation',()=>void submit('buklod_ccs_volunteer_invite_v1',{p_campaign:t.campaign_id,p_enabled:false},()=>setTeamInvite(null)))}</View>)}
+ {teamInvite&&<View style={{alignItems:'center',gap:6}}><BuklodQrMatrix value={'BUKLOD-VOLUNTEER:'+teamInvite.code}/>{txt('BUKLOD-VOLUNTEER:'+teamInvite.code)}{button('Share volunteer invitation',()=>void Share.share({message:'Open BUKLOD Coordinator Hub and preview this voluntary outreach opportunity: BUKLOD-VOLUNTEER:'+teamInvite.code}))}{button('Hide volunteer code',()=>setTeamInvite(null))}</View>}
  </>}
  {heading('Apply to serve')}{local.length===0&&txt('No eligible local membership found. Set up your location first.')}
  {local.map(s=><View key={s.scope_id}>{button((territory===s.scope_id?'Selected: ':'')+s.name,()=>{setTerritory(s.scope_id);appKey.current='';})}</View>)}
