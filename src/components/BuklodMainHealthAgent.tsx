@@ -16,7 +16,7 @@ import {
   confirmBuklodRecoveryFollowup,
 } from '@/lib/buklodMainHealth';
 import { supabase } from '@/lib/supabase';
-import { persistRecoveryReceipt, flushRecoveryReceipts } from '@/lib/bsocRecoveryReceiptQueue';
+import { persistRecoveryReceipt, flushRecoveryReceipts, claimRecoveryExecution } from '@/lib/bsocRecoveryReceiptQueue';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import {
   getAccountRecoveryItems,
@@ -389,6 +389,10 @@ export default function BuklodMainHealthAgent() {
           continue;
         }
 
+        // Fence before side effects, including after restart or lost verification response.
+        const runId=String(command.recovery_run_id??'').trim();
+        if (!(await claimRecoveryExecution(pollingUserId,runId,expiresAt))) continue;
+        if (!activeRef.current || userIdRef.current!==pollingUserId || expiresAt<=Date.now()) break;
         await executeCommand(command);
 
         if (userIdRef.current!==pollingUserId) break;

@@ -58,3 +58,23 @@ export async function flushRecoveryReceipts(account:string,stillCurrent:()=>Prom
     }
   }finally{flushing.delete(account);}
 }
+
+// Durable account-bound fence survives a crash before evidence is saved.
+// Never replay a possibly executed operation; the server expires the run.
+const EXECUTION_PREFIX = '@buklod/bsoc-recovery-executions-v2/';
+export async function claimRecoveryExecution(account:string,runId:string,expires:number):Promise<boolean>{
+  if(!UUID.test(account)||!UUID.test(runId)||!Number.isFinite(expires)||expires<=Date.now())return false;
+  return serial(async()=>{
+    const key=EXECUTION_PREFIX+account;
+    const raw=await AsyncStorage.getItem(key);
+    const parsed:unknown=raw?JSON.parse(raw):[];
+    if(!Array.isArray(parsed))throw new Error('Invalid recovery execution storage');
+    const now=Date.now();
+    if(expires<=now)return false;
+    const active=parsed.filter(r=>r&&UUID.test(r.runId)&&Number.isFinite(r.expires)&&r.expires>now);
+    if(active.some(r=>r.runId===runId)||(await read(account)).some(r=>r.input.recoveryRunId===runId))return false;
+    if(active.length>=MAX_RECEIPTS)return false;
+    await AsyncStorage.setItem(key,JSON.stringify([...active,{runId,expires}]));
+    return true;
+  });
+}

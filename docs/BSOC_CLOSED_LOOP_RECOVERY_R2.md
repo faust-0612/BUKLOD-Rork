@@ -14,3 +14,6 @@ Sanitized account-scoped verification proposals are persisted before delivery; r
 
 ## Conservative automatic resolution
 Only untouched automatic cases may resolve after an accepted initial recovery and a positive same-device fresh auth/scope (and empty account sync queue for sync) retest after 24h. Human conversations, attachments, assigned cases, release tracking, mixed-device evidence and recurrence stay open. Local device probes are authenticated client evidence, not independent proof of every business transaction. Historical duplicate tickets are not deleted or silently resolved. Existing health ingestion dedupe now separates MAIN auth/sync events by reporting device, platform and environment.
+
+## Durable execution fence
+Persist an account/run/expiry execution claim before side effects; repeated delivery, foreground retry, and app restart cannot replay that run. Storage failure or a crash before evidence remains unverified until the server expires the run. Prior pending receipts also block execution. No production activation.
