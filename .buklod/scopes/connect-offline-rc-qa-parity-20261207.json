@@ -1,0 +1,37 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/connect-offline-rc-qa-parity-20261207.json",
+  "objective": "Restore the existing EAS RC compiler phase to the verified Standalone isolated Jest harness before any RC publication.",
+  "baseRef": "4d90fb40c70618709ab9a2fc885140d09c2bccfa",
+  "productionBaselineEvidence": "PR #1270 verified three workflows and merged 4d90fb40; native export 47728189429 is separate. No production update authorized by this change.",
+  "chosenApproach": "Use pinned Jest 29 with the same existing local QA harness in a temporary directory; include approved offline tests in the RC source phase.",
+  "selectionRationale": "The previous EAS RC script still invoked the missing Expo preset after the GitHub workflow was corrected. Reconcile only the compiler and focused tests.",
+  "alternativeApproaches": [
+    "Install new production dependencies: rejected as unnecessary.",
+    "Skip storage tests: rejected because runtime verification must remain executable."
+  ],
+  "preserveBehaviors": [
+    "Exact isolated Connect RC project and channel checks, no channel remap or production publishing.",
+    "All five original storage/send/history/read unit suites must execute successfully, not skip.",
+    "Existing runtime 1.0.1 and 1.0.2 exports, source and server readback gates remain unchanged."
+  ],
+  "riskAreas": [
+    "release-identity",
+    "connect"
+  ],
+  "acceptanceChecks": [
+    "Source and shell syntax checks; execute original five unit suites and TypeScript using RC compiler command.",
+    "Production remains blocked until exact backend readiness, signed RC acceptance and server readback.",
+    "Existing production publisher paths are unchanged; protected-feature classifier has no matching protected path in this RC compiler-only diff."
+  ],
+  "allowedPaths": [
+    "scripts/publish-connect-offline-r2-rc-20261206.sh",
+    "tests/connect-offline-rc-release-qa-20261207.test.mjs",
+    ".github/workflows/connect-offline-rc-qa-parity.yml",
+    ".buklod/scopes/connect-offline-rc-qa-parity-20261207.json"
+  ],
+  "regressionTests": [
+    "tests/connect-offline-rc-release-qa-20261207.test.mjs"
+  ],
+  "lockedFeatureChanges": []
+}

@@ -73,12 +73,15 @@ NODE
 if [[ "$phase" == all || "$phase" == source ]]; then
 node scripts/connect-official-branding.cjs --check
 node --test tests/connect-location-message-only-20261203.test.mjs tests/connect-stable-navigator-20261203.test.mjs tests/connect-loading-recovery-20261203.test.mjs tests/connect-qa-channel-recovery-20261203.test.mjs tests/buklod-connect-standalone.test.mjs tests/connect-direct-latest-apple-green-20261203.test.mjs tests/connect-alerts-cluster-navigation-20261203.test.mjs tests/connect-suggested-avatar-rail-20261203.test.mjs tests/connect-hamburger-menu-20261203.test.mjs tests/connect-four-primary-tabs-20261203.test.mjs tests/connect-all-location-rooms-20261203.test.mjs tests/connect-project-push-isolation-20261203.test.mjs tests/connect-cluster-open-latest-20261123.test.mjs tests/buklod-incoming-call-push-20261201.test.cjs tests/buklod-ptt-call-isolation.test.cjs
-node --test tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-offline-retry-photo-20261206.test.mjs tests/connect-text-outbox-20261201.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-file-retry-navigation-20261130.test.mjs tests/connect-thread-library-20261201.test.mjs
+node --test tests/connect-offline-notification-navigation-ads-20261206.test.mjs tests/connect-notification-alert-sync-20261206.test.mjs tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-offline-retry-photo-20261206.test.mjs tests/connect-text-outbox-20261201.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-file-retry-navigation-20261130.test.mjs tests/connect-thread-library-20261201.test.mjs
 echo CONNECT_PROD_RC_SOURCE_PASS
 fi
 if [[ "$phase" == all || "$phase" == compile ]]; then
-npx tsc --noEmit
-npx jest --runInBand --runTestsByPath __tests__/connectTextOutbox.test.ts __tests__/connectSendReceipt.test.ts __tests__/connectChatWindow.test.ts __tests__/connectThreadLibrary.test.ts __tests__/connectReadSync.test.ts
+npx --no-install tsc --noEmit
+qa_tools=$(mktemp -d)
+trap 'rm -rf "$qa_tools"' EXIT
+npm install --prefix "$qa_tools" --ignore-scripts --no-audit --no-fund jest@29.7.0
+node "$qa_tools/node_modules/jest/bin/jest.js" --config scripts/connect-qa/jest.config.cjs --runInBand --runTestsByPath __tests__/connectTextOutbox.test.ts __tests__/connectSendReceipt.test.ts __tests__/connectChatWindow.test.ts __tests__/connectThreadLibrary.test.ts __tests__/connectReadSync.test.ts
 echo CONNECT_PROD_RC_TYPESCRIPT_PASS
 fi
 if [[ "$phase" == all || "$phase" == export ]]; then
