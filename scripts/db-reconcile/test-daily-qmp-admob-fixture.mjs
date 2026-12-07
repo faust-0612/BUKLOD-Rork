@@ -9,6 +9,9 @@ try {
  await db.exec(`
  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE SCHEMA private; CREATE SCHEMA auth;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $ SELECT nullif(current_setting('fixture.uid',true),'')::uuid $;
+ CREATE TABLE private.buklod_pf_daily_weight_cutover_v1(singleton boolean PRIMARY KEY,first_period_key text,enabled boolean);
+ INSERT INTO private.buklod_pf_daily_weight_cutover_v1 VALUES(true,null,false);
  CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT current_setting('fixture.actor',true) $$;
  CREATE TABLE private.buklod_community_settlement_periods(id uuid PRIMARY KEY,period_key text UNIQUE,status text,starts_at timestamptz,ends_at timestamptz);
  CREATE TABLE private.buklod_community_admob_estimate_snapshots(period_key text PRIMARY KEY,observed_at timestamptz,amount_minor bigint);
@@ -29,10 +32,11 @@ try {
  CREATE FUNCTION private.buklod_is_platform_official_v1(uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT $1='00000000-0000-4000-8000-000000000099'::uuid $$;
  INSERT INTO private.buklod_pf_config VALUES(true,3000);
  `);
- for(const path of ['admob_full_date_batch_candidate.sql','daily_qmp_preview_v1.sql','monthly_daily_weight_reconciliation_v1.sql'])
+ for(const path of ['admob_full_date_batch_candidate.sql','daily_qmp_preview_v1.sql','monthly_daily_weight_reconciliation_v1.sql','member_daily_earnings_candidate.sql'])
   await db.exec(read('supabase/finance-dev/'+path));
  await db.exec(read('supabase/tests/buklod_admob_full_date_batch_v1.sql'));
  await db.exec(read('supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql'));
+ await db.exec(read('supabase/tests/buklod_daily_earnings_member_acl.sql'));
  const query=async(q,args=[]) => (await db.query(q,args)).rows;
  const [{start,end,key}]=await query("select (date_trunc('month',now() at time zone 'Asia/Manila')-interval '1 month')::date::text start,(date_trunc('month',now() at time zone 'Asia/Manila')::date-1)::text \"end\",to_char(date_trunc('month',now() at time zone 'Asia/Manila')-interval '1 month','YYYY-MM') key");
  const period='00000000-0000-4000-8000-000000000010',u1='00000000-0000-4000-8000-000000000001',u2='00000000-0000-4000-8000-000000000002',official='00000000-0000-4000-8000-000000000099';
@@ -79,6 +83,22 @@ try {
  first=(await rows()).filter(r=>r.activity_date===start);
  assert.deepEqual(first.map(r=>Number(r.estimated_share_centavos)),[150,450]);
  assert.equal(await count(),3);
+ await db.exec("set fixture.actor='authenticated'");
+ await query("select set_config('fixture.uid',$1,false)",[u1]);
+ const member=async()=>(await query('select public.get_my_buklod_daily_earnings_v1($1) as result',[key]))[0].result;
+ assert.equal((await member()).status,'NOT_ACTIVE');
+ await query('update private.buklod_pf_daily_weight_cutover_v1 set enabled=true,first_period_key=$1',[key]);
+ let self=await member();
+ assert.equal(self.status,'PRELIMINARY');
+ assert.equal(self.estimated_total_minor,150);
+ assert.equal(self.days[0].estimated_minor,150);
+ assert.deepEqual(Object.keys(self).sort(),['days','estimated_total_minor','period_key','status','withdrawable']);
+ assert.deepEqual(Object.keys(self.days[0]).sort(),['date','estimated_minor','status']);
+ await query("select set_config('fixture.uid',$1,false)",[u2]);
+ self=await member(); assert.equal(self.estimated_total_minor,450);
+ await query("select set_config('fixture.uid',$1,false)",[official]);
+ assert.equal((await member()).status,'UNAVAILABLE');
+ await db.exec("set fixture.actor='service_role'");
  const allocation=await query("select person_id,final_centavos from private.buklod_pf_closed_month_daily_reconciliation_preview_v1($1,1000) order by person_id nulls last",[key]);
  assert.deepEqual(allocation.map(r=>Number(r.final_centavos)),[250,750,0]);
  await db.exec('SAVEPOINT immutable_history');

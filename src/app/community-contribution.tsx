@@ -4,6 +4,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/providers/AuthProvider';
+import { loadMyDailyEarnings, type DailyEarnings } from '@/lib/buklodDailyEarnings';
 
 import {
   formatMinorPhp, formatQuotaBytes, loadMyCommunityContribution,
@@ -25,11 +26,16 @@ export default function CommunityContributionScreen() {
   const data = report?.owner === userId ? report.value : null;
   const [monthlyReport, setMonthlyReport] = useState<{owner:string;value:BuklodMonthlyEarnings}|null>(null);
   const monthly = monthlyReport?.owner === userId ? monthlyReport.value : null;
+  const [dailyReport,setDailyReport]=useState<{owner:string;value:DailyEarnings|null}|null>(null);
+  const daily=dailyReport?.owner===userId?dailyReport.value:null;
   const requestId = useRef(0);
   const [busy,setBusy]=useState(true); const [refreshing,setRefreshing]=useState(false);
   const load=useCallback(async(silent=false)=>{
     if(!userId){setBusy(false);return;}
     const request=++requestId.current;
+    void loadMyDailyEarnings().then(value=>{
+      if(request===requestId.current)setDailyReport({owner:userId,value});
+    }).catch(()=>{if(request===requestId.current)setDailyReport({owner:userId,value:null});});
     void loadMyBuklodMonthlyEarnings()
       .then(next => {
         if(request===requestId.current)setMonthlyReport({owner:userId,value:next});
@@ -80,6 +86,13 @@ export default function CommunityContributionScreen() {
         </>
       ) : <Text style={s.note}>Finalized monthly history unavailable. No cash amount has been assumed.</Text>}
     </Card>
+    {daily&&daily.status!=='NOT_ACTIVE'&&<Card title="DAILY EARNINGS · YOUR ACCOUNT ONLY">
+      <Text style={s.note}>Preliminary daily estimates. Monthly funded settlement determines final earnings. Individual rounded days may not add up exactly to the rounded monthly estimate.</Text>
+      {daily.status==='UNAVAILABLE'?<Text style={s.note}>Daily earnings unavailable.</Text>:<>
+      <Row label="Current month daily estimate" value={daily.estimated_total_minor==null?'Incomplete report':formatMinorPhp(daily.estimated_total_minor)}/>
+      {daily.days?.map(day=><Row key={day.date} label={day.date} value={day.estimated_minor==null?'Unavailable':formatMinorPhp(day.estimated_minor)}/>)}
+      </>}
+    </Card>}
     <Card title="YOUR EARNINGS">
       <Row label="Estimated share" value={data.estimated_share_minor===null?'Not available':data.estimate_below_cent?'Below ₱0.01':formatMinorPhp(data.estimated_share_minor)}/>
       <Text style={s.warn}>Estimate only · not yet withdrawable. Your amount may change until finalized.</Text>

@@ -38,3 +38,6 @@ Release gates:
 
 ## Isolated report and daily allocation QA
 A pinned PGlite fixture now executes the actual batch writer, report reader, preview and reconciliation candidate SQL with synthetic records, a stub for the legacy monthly estimate writer only, and explicit replay/rollback, missing data, official exclusion, pool conservation and closed-month tests. Full canonical settlement, real scheduler and all-source QMP credit/reversal integration are separate release gates.
+
+## Member daily earnings candidate
+Self-only daily estimates are returned without QMP weights or personal identifiers. The endpoint is gated by the existing disabled settlement cutover and only supports current/previous open periods. The detail screen handles unavailable or partial days without inventing amounts; existing monthly wallet remains separate. Full member Home/Finance summary parity and legacy RPC minimization remain required before enabling. The isolated fixture verifies separate accounts, admin exclusion, disabled flag and ACL.

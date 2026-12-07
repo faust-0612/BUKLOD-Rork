@@ -29,7 +29,9 @@
     "supabase/tests/buklod_daily_qmp_finance_security.sql",
     "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
     "supabase/tests/buklod_admob_full_date_batch_v1.sql",
-    "tests/buklod-daily-admob-batch-integration.test.mjs"
+    "tests/buklod-daily-admob-batch-integration.test.mjs",
+    "tests/buklod-daily-earnings-member.test.mjs",
+    "supabase/tests/buklod_daily_earnings_member_acl.sql"
   ],
   "allowedPaths": [
     "src/app/community-contribution.tsx",
@@ -54,14 +56,19 @@
     "supabase/tests/buklod_admob_full_date_batch_v1.sql",
     "tests/buklod-daily-admob-batch-integration.test.mjs",
     "scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs",
-    ".github/workflows/finance-daily-qmp-isolated-qa.yml"
+    ".github/workflows/finance-daily-qmp-isolated-qa.yml",
+    "supabase/finance-dev/member_daily_earnings_candidate.sql",
+    "src/lib/buklodDailyEarnings.ts",
+    "tests/buklod-daily-earnings-member.test.mjs",
+    "supabase/tests/buklod_daily_earnings_member_acl.sql"
   ],
   "acceptanceChecks": [
     "All member UI paths and API minimization verified before release",
     "Private verified qualification mapping for all eligible groups; daily pool conservation and reversal tests",
     "Exact RC and backend gates; no standalone or production publication",
     "Isolated full-date batch validator and writer replay/rollback, stale response and missing day checks; preserve legacy scheduler until explicit opt-in deployment, test current and previous month.",
-    "Execute isolated PGlite PostgreSQL fixture with synthetic records; actual candidate batch, preview and reconciliation SQL tested, legacy monthly writer is a boundary stub. No live database connection or secrets."
+    "Execute isolated PGlite PostgreSQL fixture with synthetic records; actual candidate batch, preview and reconciliation SQL tested, legacy monthly writer is a boundary stub. No live database connection or secrets.",
+    "Verify authenticated self-only daily estimate RPC on synthetic separate identities; no QMP payload and no withdrawal entitlement. Keep cutover disabled until all member and admin summary paths agree."
   ],
   "lockedFeatureChanges": [
     {
@@ -80,7 +87,9 @@
         "supabase/tests/buklod_daily_qmp_finance_security.sql",
         "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
         "supabase/tests/buklod_admob_full_date_batch_v1.sql",
-        "tests/buklod-daily-admob-batch-integration.test.mjs"
+        "tests/buklod-daily-admob-batch-integration.test.mjs",
+        "tests/buklod-daily-earnings-member.test.mjs",
+        "supabase/tests/buklod_daily_earnings_member_acl.sql"
       ]
     },
     {
@@ -99,7 +108,9 @@
         "supabase/tests/buklod_daily_qmp_finance_security.sql",
         "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
         "supabase/tests/buklod_admob_full_date_batch_v1.sql",
-        "tests/buklod-daily-admob-batch-integration.test.mjs"
+        "tests/buklod-daily-admob-batch-integration.test.mjs",
+        "tests/buklod-daily-earnings-member.test.mjs",
+        "supabase/tests/buklod_daily_earnings_member_acl.sql"
       ]
     },
     {
@@ -117,7 +128,9 @@
         "supabase/tests/buklod_daily_qmp_finance_security.sql",
         "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
         "supabase/tests/buklod_admob_full_date_batch_v1.sql",
-        "tests/buklod-daily-admob-batch-integration.test.mjs"
+        "tests/buklod-daily-admob-batch-integration.test.mjs",
+        "tests/buklod-daily-earnings-member.test.mjs",
+        "supabase/tests/buklod_daily_earnings_member_acl.sql"
       ]
     }
   ]
