@@ -7,11 +7,11 @@ await db.exec(`create role anon;create role authenticated;create schema auth;cre
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 grant usage on schema auth to authenticated,anon;
 create function public.buklod_is_system_admin() returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid$$;
-create table public.buklod_scopes(id uuid primary key,name text,scope_type text,geo_level text);
+create table public.buklod_scopes(id uuid primary key,name text,scope_type text,geo_level text,parent_scope_id uuid);
 create table public.buklod_scope_memberships(user_id uuid,scope_id uuid,membership_status text);
 insert into public.buklod_scope_memberships values ('${u}','${scope}','ACTIVE'),('${v}','${scope}','ACTIVE');
 insert into auth.users values ('${u}'),('${v}'),('${admin}');
-insert into public.buklod_scopes values ('${scope}','Town','LOCAL','MUNICIPALITY_CITY'),('${org}','Org','ORGANIZATION','BARANGAY');`.replaceAll('\\',''));
+insert into public.buklod_scopes values ('${scope}','Town','LOCAL','MUNICIPALITY_CITY',null),('${org}','Org','ORGANIZATION','BARANGAY',null);`.replaceAll('\\',''));
 await db.exec(readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8'));
 async function as(id,role='authenticated'){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);await db.exec('set role '+role)}
 const rpc=(name,args=[])=>db.query('select public.buklod_ccs_'+name+'_v1('+args.map((_,i)=>'$'+(i+1)).join(',')+') as result',args);
@@ -44,5 +44,24 @@ try{
  await as(admin);assert.equal((await home()).review_cases.length,1);await rpc('resolve',[c,true,'Leave approved']);
  await as(u);assert.equal((await home()).appointments[0].status,'LEAVE');assert.equal((await home()).cases[0].status,'RESOLVED');
  await assert.rejects(rpc('campaign_create',[other,appointment,'PROMOTION','Leave campaign','Cannot run while on leave']));
+ await db.exec('reset role');
+ const barangay='00000000-0000-4000-8000-000000000010',province='00000000-0000-4000-8000-000000000011',person='00000000-0000-4000-8000-000000000012',payment='00000000-0000-4000-8000-000000000013';
+ await db.query("insert into public.buklod_scopes values ($1,'Village','LOCAL','BARANGAY',$2),($3,'Province','LOCAL','PROVINCE',null)",[barangay,scope,province]);
+ await db.query("update public.buklod_scopes set parent_scope_id=$1 where id=$2",[province,scope]);
+ await db.query("insert into public.buklod_scope_memberships values ($1,$2,'ACTIVE')",[v,barangay]);
+ await db.query("update buklod_ccs_private.appointments set status='ACTIVE' where id=$1",[appointment]);
+ const signup=(await db.query('select now()::text as at')).rows[0].at;
+ await as(v);await assert.rejects(db.query('select buklod_ccs_private.record_verified_enrollment($1,$2,$3,$4)',[person,v,barangay,signup]));
+ await db.exec('reset role');
+ const enroll=()=>db.query('select buklod_ccs_private.record_verified_enrollment($1,$2,$3,$4) as n',[person,v,barangay,signup]);
+ assert.equal((await enroll()).rows[0].n,1);assert.equal((await enroll()).rows[0].n,0);
+ const credit=(await db.query('select id,amount_centavos from buklod_ccs_private.territorial_credits')).rows[0];assert.equal(credit.amount_centavos,50);
+ await as(u);assert.equal((await rpc('territorial_balance')).rows[0].result.accrued_centavos,50);
+ await assert.rejects(rpc('record_territorial_payment',[payment,u,[credit.id],50,'MANUAL-TEST-001']));
+ await as(v);assert.equal((await rpc('territorial_balance')).rows[0].result.accrued_centavos,0);
+ await as(admin);await assert.rejects(rpc('record_territorial_payment',[payment,u,[credit.id],100,'MANUAL-TEST-001']));
+ await rpc('record_territorial_payment',[payment,u,[credit.id],50,'MANUAL-TEST-001']);
+ await rpc('record_territorial_payment',[payment,u,[credit.id],50,'MANUAL-TEST-001']);
+ await as(u);assert.equal((await rpc('territorial_balance')).rows[0].result.paid_centavos,50);
  console.log('CCS isolated authorization, seat uniqueness, idempotency and welfare lifecycle PASS');
 }finally{await db.close()}

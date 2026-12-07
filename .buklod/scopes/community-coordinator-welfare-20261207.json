@@ -2,17 +2,19 @@
   "contractVersion": 2,
   "objective": "Owner-approved marketing-first geographic coordinator system with confidential welfare and promotion tools, DEV only.",
   "baseRef": "26abc36520e24de0bf6a94bbba77c9b8168d1ffd",
-  "productionBaselineEvidence": "Genesis integration source at 26abc365 inspected; R1 isolated PGlite QA run 47718746578 passed; production runtime and database catalog not independently verified. No production activation.",
+  "productionBaselineEvidence": "Genesis integration source at 26abc365 inspected; R1 isolated PGlite QA run 47718746578 passed; production runtime and database catalog not independently verified. No production activation. Read-only production config has 2000 centavos, LOCAL hierarchy BARANGAY/MUNICIPALITY_CITY/PROVINCE/COUNTRY; no region observed. Prior engineering gate passed; campaign SQL delimiter QA failure corrected in candidate.",
   "chosenApproach": "Reuse geographic memberships and existing referral identity; isolate campaign and welfare records in private schema with explicit RPC authorization.",
   "selectionRationale": "Avoid duplicate location data, financial side effects, and member surveillance; keep release gates intact.",
   "acceptanceChecks": [
     "Isolated DB verifies authorization, case lifecycle, campaign lifecycle and idempotency.",
     "Marketing message tests verify canonical link and active appointment eligibility.",
-    "No production migration or OTA."
+    "No production migration or OTA.",
+    "Exact territorial rates, private ingestion, duplicate prevention, admin-only manual payment and per-holder balance tested in disposable DB; canonical referral integration remains gated."
   ],
   "preserveBehaviors": [
     "Existing navigation, referral financial rules, authentication and membership isolation remain unchanged.",
-    "Welfare case privacy and existing app features retained."
+    "Welfare case privacy and existing app features retained.",
+    "Ordinary PHP20 direct referral configuration, AdMob/BP/QMP and payout ledger unchanged."
   ],
   "alternativeApproaches": [
     "Reject new referral ledger; existing attribution remains authoritative.",
@@ -34,7 +36,8 @@
     "tests/community-coordinator-marketing.test.mjs",
     ".github/workflows/community-coordinator-r1-qa.yml",
     "src/lib/buklodNavigationV2.ts",
-    ".buklod/scopes/community-coordinator-welfare-20261207.json"
+    ".buklod/scopes/community-coordinator-welfare-20261207.json",
+    "src/lib/communityCoordinatorCashPolicy.ts"
   ],
   "lockedFeatureChanges": [
     {

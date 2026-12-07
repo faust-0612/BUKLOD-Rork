@@ -138,12 +138,12 @@ create index ccs_campaign_review on buklod_ccs_private.campaigns(status,created_
 alter table buklod_ccs_private.campaigns enable row level security;
 revoke all on buklod_ccs_private.campaigns from public,anon,authenticated;
 create function buklod_ccs_private.active_holder(p_holder uuid,p_appointment uuid) returns boolean
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $$
  select exists(select 1 from buklod_ccs_private.appointments a join public.buklod_scope_memberships m on m.scope_id=a.scope_id and m.user_id=a.holder and m.membership_status='ACTIVE'
  where a.id=p_appointment and a.holder=p_holder and a.status='ACTIVE' and a.expires_at>now())
-$;
+$$;
 create function public.buklod_ccs_campaign_create_v1(p_id uuid,p_appointment uuid,p_kind text,p_title text,p_plan text) returns uuid
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); t text:=btrim(p_title); p text:=btrim(p_plan); c buklod_ccs_private.campaigns%rowtype; s uuid;
 begin
  if u is null or not buklod_ccs_private.active_holder(u,p_appointment) then raise exception 'Active appointment required' using errcode='42501'; end if;
@@ -159,9 +159,9 @@ begin
  insert into buklod_ccs_private.campaigns(id,appointment_id,owner_id,scope_id,kind,title,plan) values(p_id,p_appointment,u,s,p_kind,t,p);
  insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'CAMPAIGN_CREATE',p_id);
  return p_id;
-end $;
+end $$;
 create function public.buklod_ccs_campaign_submit_v1(p_id uuid,p_outcome text) returns void
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype; n text:=btrim(p_outcome);
 begin
  select * into c from buklod_ccs_private.campaigns where id=p_id for update;
@@ -171,9 +171,9 @@ begin
  if c.status not in ('PLANNED','RETURNED') then raise exception 'Campaign not editable'; end if;
  update buklod_ccs_private.campaigns set status='SUBMITTED',outcome=n,review_note=null,reviewed_by=null,updated_at=now() where id=p_id;
  insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'CAMPAIGN_SUBMIT',p_id);
-end $;
+end $$;
 create function public.buklod_ccs_campaign_review_v1(p_id uuid,p_accept boolean,p_note text) returns void
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype; n text:=btrim(p_note);
 begin
  if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501'; end if;
@@ -182,9 +182,9 @@ begin
  if p_accept is null or n is null or char_length(n) not between 5 and 2000 or c.status<>'SUBMITTED' then raise exception 'Invalid review'; end if;
  update buklod_ccs_private.campaigns set status=case when p_accept then 'VERIFIED' else 'RETURNED' end,review_note=n,reviewed_by=u,updated_at=now() where id=p_id;
  insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'CAMPAIGN_REVIEW',p_id);
-end $;
+end $$;
 create function public.buklod_ccs_campaigns_v1() returns jsonb
-language plpgsql stable security definer set search_path='' as $
+language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=auth.uid(); admin boolean;
 begin
  if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
@@ -192,8 +192,100 @@ begin
  return jsonb_build_object(
  'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select id,appointment_id,kind,title,plan,status,outcome,review_note from buklod_ccs_private.campaigns where owner_id=u order by created_at desc limit 50)x),'[]'::jsonb),
  'review',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select c.id,c.kind,c.title,c.plan,c.outcome,s.name as territory from buklod_ccs_private.campaigns c join public.buklod_scopes s on s.id=c.scope_id where c.status='SUBMITTED' and c.owner_id<>u order by c.created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end);
-end $;
+end $$;
 revoke all on function buklod_ccs_private.active_holder(uuid,uuid) from public,anon,authenticated;
 revoke all on function public.buklod_ccs_campaign_create_v1(uuid,uuid,text,text,text),public.buklod_ccs_campaign_submit_v1(uuid,text),public.buklod_ccs_campaign_review_v1(uuid,boolean,text),public.buklod_ccs_campaigns_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_campaign_create_v1(uuid,uuid,text,text,text),public.buklod_ccs_campaign_submit_v1(uuid,text),public.buklod_ccs_campaign_review_v1(uuid,boolean,text),public.buklod_ccs_campaigns_v1() to authenticated;
+-- Administrative marketing incentives. No AdMob, BP or QMP ledger mutations.
+create table buklod_ccs_private.territorial_enrollments (
+ person_id uuid primary key,
+ enrolled_user uuid not null references auth.users(id),
+ barangay_id uuid not null references public.buklod_scopes(id),
+ verified_signup_at timestamptz not null,
+ recorded_at timestamptz not null default now()
+);
+create table buklod_ccs_private.territorial_payments (
+ id uuid primary key, holder uuid not null references auth.users(id),
+ amount_centavos bigint not null check(amount_centavos>0),
+ external_ref text unique not null check(char_length(external_ref) between 5 and 120),
+ recorded_by uuid not null, recorded_at timestamptz not null default now()
+);
+create table buklod_ccs_private.territorial_credits (
+ id uuid primary key default gen_random_uuid(),
+ person_id uuid not null references buklod_ccs_private.territorial_enrollments(person_id),
+ appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ holder uuid not null references auth.users(id), scope_id uuid not null references public.buklod_scopes(id),
+ level text not null check(level in ('BARANGAY','MUNICIPALITY_CITY','PROVINCE')),
+ amount_centavos integer not null,
+ status text not null default 'ACCRUED' check(status in ('ACCRUED','PAID','VOID','PAID_REVIEW')),
+ payment_id uuid references buklod_ccs_private.territorial_payments(id),
+ created_at timestamptz not null default now(),
+ unique(person_id,level),
+ check((level='BARANGAY' and amount_centavos=100) or (level='MUNICIPALITY_CITY' and amount_centavos=50) or (level='PROVINCE' and amount_centavos=30))
+);
+create index ccs_territorial_holder on buklod_ccs_private.territorial_credits(holder,status);
+alter table buklod_ccs_private.territorial_enrollments enable row level security;
+alter table buklod_ccs_private.territorial_payments enable row level security;
+alter table buklod_ccs_private.territorial_credits enable row level security;
+revoke all on buklod_ccs_private.territorial_enrollments,buklod_ccs_private.territorial_payments,buklod_ccs_private.territorial_credits from public,anon,authenticated;
+-- Only the future trusted verified-enrollment pipeline may invoke this private function.
+-- Never grant to authenticated, anon or a client. Canonical person ID and first verified
+-- signup timestamp must come from server reconciliation, not profile fields or GPS.
+create function buklod_ccs_private.record_verified_enrollment(p_person uuid,p_user uuid,p_barangay uuid,p_signup timestamptz) returns integer
+language plpgsql security definer set search_path='' as $$
+declare b uuid; m uuid; p uuid; n integer; e buklod_ccs_private.territorial_enrollments%rowtype;
+begin
+ if p_person is null or p_user is null or p_signup is null or p_signup>now() or p_signup<now()-interval '7 days' then raise exception 'Invalid verified enrollment'; end if;
+ select s.id,s.parent_scope_id into b,m from public.buklod_scopes s where s.id=p_barangay and s.scope_type='LOCAL' and s.geo_level='BARANGAY';
+ select s.parent_scope_id into p from public.buklod_scopes s where s.id=m and s.scope_type='LOCAL' and s.geo_level='MUNICIPALITY_CITY';
+ if b is null or m is null or p is null or not exists(select 1 from public.buklod_scopes s where s.id=p and s.scope_type='LOCAL' and s.geo_level='PROVINCE') then raise exception 'Unresolved geographic hierarchy'; end if;
+ if not exists(select 1 from public.buklod_scope_memberships where user_id=p_user and scope_id=b and membership_status='ACTIVE') then raise exception 'Verified location membership required'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-enroll:'||p_person::text,0));
+ select * into e from buklod_ccs_private.territorial_enrollments where person_id=p_person;
+ if found then
+  if e.enrolled_user=p_user and e.barangay_id=b and e.verified_signup_at=p_signup then return 0; end if;
+  raise exception 'Enrollment already recorded; review required';
+ end if;
+ insert into buklod_ccs_private.territorial_enrollments(person_id,enrolled_user,barangay_id,verified_signup_at) values(p_person,p_user,b,p_signup);
+ insert into buklod_ccs_private.territorial_credits(person_id,appointment_id,holder,scope_id,level,amount_centavos)
+ select p_person,a.id,a.holder,a.scope_id,x.level,x.cents
+ from (values (b,'BARANGAY',100),(m,'MUNICIPALITY_CITY',50),(p,'PROVINCE',30)) x(scope_id,level,cents)
+ join buklod_ccs_private.appointments a on a.scope_id=x.scope_id
+ where a.status='ACTIVE' and a.appointed_at<=p_signup and a.expires_at>p_signup and a.holder<>p_user
+ and buklod_ccs_private.active_holder(a.holder,a.id);
+ get diagnostics n=row_count;
+ return n;
+end $$;
+revoke all on function buklod_ccs_private.record_verified_enrollment(uuid,uuid,uuid,timestamptz) from public,anon,authenticated;
+-- Record an already completed external transfer only; never initiates payment.
+create function public.buklod_ccs_record_territorial_payment_v1(p_id uuid,p_holder uuid,p_credit_ids uuid[],p_amount_centavos bigint,p_external_ref text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); ref text:=btrim(p_external_ref); n integer; cents bigint; existing buklod_ccs_private.territorial_payments%rowtype;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_holder is null or p_holder=u then raise exception 'Forbidden' using errcode='42501'; end if;
+ if p_id is null or p_credit_ids is null or cardinality(p_credit_ids) not between 1 and 500 or p_amount_centavos is null or p_amount_centavos<=0 or ref is null or char_length(ref) not between 5 and 120 then raise exception 'Invalid payment'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-pay:'||p_holder::text,0));
+ select * into existing from buklod_ccs_private.territorial_payments where id=p_id;
+ if found then
+  if existing.holder=p_holder and existing.amount_centavos=p_amount_centavos and existing.external_ref=ref and (select count(*) from buklod_ccs_private.territorial_credits where payment_id=p_id and id=any(p_credit_ids))=cardinality(p_credit_ids) and (select count(*) from buklod_ccs_private.territorial_credits where payment_id=p_id)=cardinality(p_credit_ids) then return; end if;
+  raise exception 'Payment conflict';
+ end if;
+ select count(*),coalesce(sum(amount_centavos),0) into n,cents from
+ (select id,amount_centavos from buklod_ccs_private.territorial_credits where id=any(p_credit_ids) and holder=p_holder and status='ACCRUED' for update) locked;
+ if n<>cardinality(p_credit_ids) or cents<>p_amount_centavos then raise exception 'Credit selection or amount mismatch'; end if;
+ insert into buklod_ccs_private.territorial_payments(id,holder,amount_centavos,external_ref,recorded_by) values(p_id,p_holder,p_amount_centavos,ref,u);
+ update buklod_ccs_private.territorial_credits set status='PAID',payment_id=p_id where id=any(p_credit_ids);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'TERRITORIAL_PAYMENT_RECORDED',p_id);
+end $$;
+create function public.buklod_ccs_territorial_balance_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ return jsonb_build_object('accrued_centavos',coalesce((select sum(amount_centavos) from buklod_ccs_private.territorial_credits where holder=u and status='ACCRUED'),0),
+ 'paid_centavos',coalesce((select sum(amount_centavos) from buklod_ccs_private.territorial_credits where holder=u and status='PAID'),0),
+ 'under_review_centavos',coalesce((select sum(amount_centavos) from buklod_ccs_private.territorial_credits where holder=u and status='PAID_REVIEW'),0));
+end $$;
+revoke all on function public.buklod_ccs_record_territorial_payment_v1(uuid,uuid,uuid[],bigint,text),public.buklod_ccs_territorial_balance_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_record_territorial_payment_v1(uuid,uuid,uuid[],bigint,text),public.buklod_ccs_territorial_balance_v1() to authenticated;
 commit;

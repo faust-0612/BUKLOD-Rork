@@ -24,11 +24,12 @@ export default function CoordinatorScreen(){
 function CoordinatorHub(){
  const {theme}=useBuklodTheme();const insets=useSafeAreaInsets();const {scopes}=useBuklodScope();
  const [hub,setHub]=useState<Hub|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[territory,setTerritory]=useState(''),[statement,setStatement]=useState(''),[appointment,setAppointment]=useState(''),[category,setCategory]=useState('SUPPORT'),[message,setMessage]=useState(''),[note,setNote]=useState('');
+ const [territorialBalance,setTerritorialBalance]=useState<{accrued_centavos:number;paid_centavos:number;under_review_centavos:number}|null>(null);
  const [campaigns,setCampaigns]=useState<Campaigns|null>(null),[kind,setKind]=useState<string>('PROMOTION'),[title,setTitle]=useState(''),[plan,setPlan]=useState(''),[outcome,setOutcome]=useState(''),[campaignNote,setCampaignNote]=useState('');
  const campaignKey=useRef('');
  const active=useRef(true),locked=useRef(false),appKey=useRef(''),caseKey=useRef('');
  const loadGeneration=useRef(0);
- async function load(){const generation=++loadGeneration.current;try{const [{data,error:e},marketing]=await Promise.all([supabase.rpc('buklod_ccs_home_v1'),supabase.rpc('buklod_ccs_campaigns_v1')]);if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e;setHub(data as Hub);setCampaigns(marketing.error?null:marketing.data as Campaigns);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setCampaigns(null);setError('Coordinator service unavailable. Retry when connected.');}}}
+ async function load(){const generation=++loadGeneration.current;try{const [{data,error:e},marketing,balance]=await Promise.all([supabase.rpc('buklod_ccs_home_v1'),supabase.rpc('buklod_ccs_campaigns_v1'),supabase.rpc('buklod_ccs_territorial_balance_v1')]);if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e;setHub(data as Hub);setTerritorialBalance(balance.error?null:balance.data);setCampaigns(marketing.error?null:marketing.data as Campaigns);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setTerritorialBalance(null);setCampaigns(null);setError('Coordinator service unavailable. Retry when connected.');}}}
  useEffect(()=>{active.current=true;void load();return()=>{active.current=false;}},[]);
  async function submit(name:string,args:Record<string,unknown>,done:()=>void){
   if(locked.current)return;locked.current=true;setBusy(true);setError('');
@@ -77,6 +78,8 @@ function CoordinatorHub(){
  {hub.applications.map(x=><View key={x.id}>{txt((x.territory??'')+' — '+x.status)}{!!x.decision_note&&txt(x.decision_note)}</View>)}
  {heading('My appointments')}{hub.appointments.length===0&&txt('No appointment yet.')}
  {hub.appointments.map(x=><View key={x.id}>{button((appointment===x.id?'Selected: ':'')+(x.territory??'')+' — '+x.status,()=>{setAppointment(x.id);caseKey.current='';campaignKey.current='';})}{txt('Term ends '+(x.expires_at??'').slice(0,10))}</View>)}
+ {heading('Coordinator incentives')}{txt('Approved target: ₱30 per qualified direct referral. Territorial reward: ₱1 barangay, ₱0.50 city/municipality, ₱0.30 province. Separate from AdMob; Admin records manual payments. Activation pending finance verification.')}
+ {territorialBalance&&<>{txt('Territorial accrued: ₱'+(territorialBalance.accrued_centavos/100).toFixed(2))}{txt('Recorded paid: ₱'+(territorialBalance.paid_centavos/100).toFixed(2))}{txt('Under review: ₱'+(territorialBalance.under_review_centavos/100).toFixed(2))}</>}
  {heading('Welfare & protection')}{txt('Confidential request to central administration. No guaranteed financial assistance. No emergency dispatch; contact local emergency services if immediate danger.')}
  {hub.appointments.length>0&&<>{categories.map(c=><View key={c}>{button((c===category?'Selected: ':'')+c,()=>{setCategory(c);caseKey.current='';})}</View>)}
  {field(message,s=>{setMessage(s);caseKey.current='';},'Describe the concern. Share only necessary information.',4000)}

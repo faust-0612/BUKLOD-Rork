@@ -25,3 +25,13 @@ test('marketing is first and existing welfare remains in the authenticated route
  assert.match(src,/Share.share/);
  assert.match(src,/buklod_ccs_case_v1/);
 });
+
+import {COORDINATOR_REFERRAL_TARGET_CENTAVOS,COORDINATOR_TERRITORY_CENTAVOS,coordinatorReferralIncrement} from '../src/lib/communityCoordinatorCashPolicy.ts';
+test('cash policy is exact centavos, not additive double referral',()=>{
+ assert.equal(COORDINATOR_REFERRAL_TARGET_CENTAVOS,3000);
+ assert.deepEqual(COORDINATOR_TERRITORY_CENTAVOS,{BARANGAY:100,MUNICIPALITY_CITY:50,PROVINCE:30});
+ assert.equal(coordinatorReferralIncrement(2000),1000);
+ assert.equal(coordinatorReferralIncrement(3000),0);
+ assert.throws(()=>coordinatorReferralIncrement(3001));
+ assert.throws(()=>coordinatorReferralIncrement(-1));
+});
