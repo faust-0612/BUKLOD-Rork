@@ -210,6 +210,21 @@ create table buklod_ccs_private.territorial_payments (
  external_ref text unique not null check(char_length(external_ref) between 5 and 120),
  recorded_by uuid not null, recorded_at timestamptz not null default now()
 );
+-- Reserved manual settlement batches and evidence-backed funding records.
+create table buklod_ccs_private.funding_receipts (
+ id uuid primary key default gen_random_uuid(), amount_centavos bigint not null check(amount_centavos between 1 and 1000000000),
+ funding_ref text unique not null check(char_length(funding_ref) between 5 and 120),
+ recorded_by uuid not null, created_at timestamptz not null default now()
+);
+create table buklod_ccs_private.payout_reservations (
+ id uuid primary key default gen_random_uuid(), holder uuid not null references auth.users(id),
+ amount_centavos bigint not null check(amount_centavos>0), status text not null default 'OPEN' check(status in ('OPEN','PAID','CANCELLED')),
+ prepared_by uuid not null, created_at timestamptz not null default now(), closed_at timestamptz, close_reason text
+);
+create unique index ccs_one_open_reservation on buklod_ccs_private.payout_reservations(holder) where status='OPEN';
+alter table buklod_ccs_private.funding_receipts enable row level security;
+alter table buklod_ccs_private.payout_reservations enable row level security;
+revoke all on buklod_ccs_private.funding_receipts,buklod_ccs_private.payout_reservations from public,anon,authenticated;
 create table buklod_ccs_private.territorial_credits (
  id uuid primary key default gen_random_uuid(),
  person_id uuid not null references buklod_ccs_private.territorial_enrollments(person_id),
@@ -217,8 +232,9 @@ create table buklod_ccs_private.territorial_credits (
  holder uuid not null references auth.users(id), scope_id uuid not null references public.buklod_scopes(id),
  level text not null check(level in ('BARANGAY','MUNICIPALITY_CITY','PROVINCE')),
  amount_centavos integer not null,
- status text not null default 'ACCRUED' check(status in ('ACCRUED','PAID','VOID','PAID_REVIEW')),
+ status text not null default 'ACCRUED' check(status in ('ACCRUED','RESERVED','PAID','VOID','PAID_REVIEW')),
  payment_id uuid references buklod_ccs_private.territorial_payments(id),
+ reservation_id uuid references buklod_ccs_private.payout_reservations(id),
  created_at timestamptz not null default now(),
  unique(person_id,level),
  check((level='BARANGAY' and amount_centavos=100) or (level='MUNICIPALITY_CITY' and amount_centavos=50) or (level='PROVINCE' and amount_centavos=30))
@@ -264,17 +280,20 @@ declare u uuid:=auth.uid(); ref text:=btrim(p_external_ref); n integer; cents bi
 begin
  if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_holder is null or p_holder=u then raise exception 'Forbidden' using errcode='42501'; end if;
  if p_id is null or p_credit_ids is null or cardinality(p_credit_ids) not between 1 and 500 or p_amount_centavos is null or p_amount_centavos<=0 or ref is null or char_length(ref) not between 5 and 120 then raise exception 'Invalid payment'; end if;
- perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-pay:'||p_holder::text,0));
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-territorial-funding',0));
  select * into existing from buklod_ccs_private.territorial_payments where id=p_id;
  if found then
   if existing.holder=p_holder and existing.amount_centavos=p_amount_centavos and existing.external_ref=ref and (select count(*) from buklod_ccs_private.territorial_credits where payment_id=p_id and id=any(p_credit_ids))=cardinality(p_credit_ids) and (select count(*) from buklod_ccs_private.territorial_credits where payment_id=p_id)=cardinality(p_credit_ids) then return; end if;
   raise exception 'Payment conflict';
  end if;
+ if not exists(select 1 from buklod_ccs_private.payout_reservations where id=p_id and holder=p_holder and status='OPEN' and amount_centavos=p_amount_centavos) then raise exception 'Funded reservation required'; end if;
+ if (select count(*) from buklod_ccs_private.territorial_credits where reservation_id=p_id and status='RESERVED')<>cardinality(p_credit_ids) then raise exception 'Incomplete reserved batch'; end if;
  select count(*),coalesce(sum(amount_centavos),0) into n,cents from
- (select id,amount_centavos from buklod_ccs_private.territorial_credits where id=any(p_credit_ids) and holder=p_holder and status='ACCRUED' for update) locked;
+ (select id,amount_centavos from buklod_ccs_private.territorial_credits where id=any(p_credit_ids) and holder=p_holder and status='RESERVED' and reservation_id=p_id for update) locked;
  if n<>cardinality(p_credit_ids) or cents<>p_amount_centavos then raise exception 'Credit selection or amount mismatch'; end if;
  insert into buklod_ccs_private.territorial_payments(id,holder,amount_centavos,external_ref,recorded_by) values(p_id,p_holder,p_amount_centavos,ref,u);
  update buklod_ccs_private.territorial_credits set status='PAID',payment_id=p_id where id=any(p_credit_ids);
+ update buklod_ccs_private.payout_reservations set status='PAID',closed_at=now() where id=p_id;
  insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'TERRITORIAL_PAYMENT_RECORDED',p_id);
 end $$;
 create function public.buklod_ccs_territorial_balance_v1() returns jsonb
@@ -283,6 +302,7 @@ declare u uuid:=auth.uid();
 begin
  if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
  return jsonb_build_object('accrued_centavos',coalesce((select sum(amount_centavos) from buklod_ccs_private.territorial_credits where holder=u and status='ACCRUED'),0),
+ 'reserved_centavos',coalesce((select sum(amount_centavos) from buklod_ccs_private.territorial_credits where holder=u and status='RESERVED'),0),
  'paid_centavos',coalesce((select sum(amount_centavos) from buklod_ccs_private.territorial_credits where holder=u and status='PAID'),0),
  'under_review_centavos',coalesce((select sum(amount_centavos) from buklod_ccs_private.territorial_credits where holder=u and status='PAID_REVIEW'),0));
 end $$;
@@ -296,17 +316,73 @@ begin
  if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501'; end if;
  return coalesce((select jsonb_agg(to_jsonb(q)) from (
  select holder,count(*) as credit_count,sum(amount_centavos) as amount_centavos
- from buklod_ccs_private.territorial_credits where status='ACCRUED' and holder<>u
+ from buklod_ccs_private.territorial_credits where status in ('ACCRUED','RESERVED') and holder<>u
  group by holder order by holder limit 100) q),'[]'::jsonb);
 end $$;
 create function public.buklod_ccs_admin_payout_batch_v1(p_holder uuid) returns jsonb
-language plpgsql stable security definer set search_path='' as $$
-declare u uuid:=auth.uid();
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); batch uuid; ids uuid[]; cents bigint; funded bigint; spent bigint; held bigint;
 begin
  if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_holder is null or p_holder=u then raise exception 'Forbidden' using errcode='42501'; end if;
- return (select jsonb_build_object('credit_ids',coalesce(jsonb_agg(id),'[]'::jsonb),'amount_centavos',coalesce(sum(amount_centavos),0),'credit_count',count(*))
- from (select id,amount_centavos from buklod_ccs_private.territorial_credits where holder=p_holder and status='ACCRUED' order by created_at,id limit 500)x);
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-territorial-funding',0));
+ select id into batch from buklod_ccs_private.payout_reservations where holder=p_holder and status='OPEN';
+ if batch is null then
+  select array_agg(id order by created_at,id),coalesce(sum(amount_centavos),0) into ids,cents
+  from (select id,amount_centavos,created_at from buklod_ccs_private.territorial_credits where holder=p_holder and status='ACCRUED' order by created_at,id limit 500 for update)x;
+  if cents=0 then raise exception 'No available credits'; end if;
+  select coalesce(sum(amount_centavos),0) into funded from buklod_ccs_private.funding_receipts;
+  select coalesce(sum(amount_centavos),0) into spent from buklod_ccs_private.territorial_payments;
+  select coalesce(sum(amount_centavos),0) into held from buklod_ccs_private.payout_reservations where status='OPEN';
+  if cents>funded-spent-held then raise exception 'Insufficient recorded funding'; end if;
+  insert into buklod_ccs_private.payout_reservations(holder,amount_centavos,prepared_by) values(p_holder,cents,u) returning id into batch;
+  update buklod_ccs_private.territorial_credits set status='RESERVED',reservation_id=batch where id=any(ids);
+  insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'PAYOUT_RESERVED',batch);
+ end if;
+ return (select jsonb_build_object('batch_id',batch,'credit_ids',coalesce(jsonb_agg(id order by created_at,id),'[]'::jsonb),'amount_centavos',coalesce(sum(amount_centavos),0),'credit_count',count(*))
+ from buklod_ccs_private.territorial_credits where reservation_id=batch and status='RESERVED');
 end $$;
+create function public.buklod_ccs_admin_record_funding_v1(p_amount_centavos bigint,p_ref text) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); f text:=upper(btrim(p_ref)); rec buklod_ccs_private.funding_receipts%rowtype;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501'; end if;
+ if p_amount_centavos is null or p_amount_centavos not between 1 and 1000000000 or f is null or char_length(f) not between 5 and 120 then raise exception 'Invalid funding evidence'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-territorial-funding',0));
+ select * into rec from buklod_ccs_private.funding_receipts where funding_ref=f;
+ if found then
+  if rec.amount_centavos=p_amount_centavos then return rec.id; end if;
+  raise exception 'Funding reference conflict';
+ end if;
+ insert into buklod_ccs_private.funding_receipts(amount_centavos,funding_ref,recorded_by) values(p_amount_centavos,f,u) returning * into rec;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'FUNDING_RECORDED',rec.id);
+ return rec.id;
+end $$;
+create function public.buklod_ccs_admin_funding_summary_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); f bigint; s bigint; h bigint;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501'; end if;
+ select coalesce(sum(amount_centavos),0) into f from buklod_ccs_private.funding_receipts;
+ select coalesce(sum(amount_centavos),0) into s from buklod_ccs_private.territorial_payments;
+ select coalesce(sum(amount_centavos),0) into h from buklod_ccs_private.payout_reservations where status='OPEN';
+ return jsonb_build_object('recorded_centavos',f,'paid_centavos',s,'reserved_centavos',h,'available_centavos',f-s-h);
+end $$;
+create function public.buklod_ccs_admin_cancel_batch_v1(p_id uuid,p_reason text,p_confirm_no_transfer boolean) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); rec buklod_ccs_private.payout_reservations%rowtype; reason text:=btrim(p_reason);
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_confirm_no_transfer is distinct from true or reason is null or char_length(reason) not between 10 and 1000 then raise exception 'Confirmation and reason required' using errcode='42501'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-territorial-funding',0));
+ select * into rec from buklod_ccs_private.payout_reservations where id=p_id for update;
+ if not found or rec.holder=u then raise exception 'Forbidden' using errcode='42501'; end if;
+ if rec.status='CANCELLED' then return; end if;
+ if rec.status<>'OPEN' then raise exception 'Reservation already settled'; end if;
+ update buklod_ccs_private.territorial_credits set status='ACCRUED',reservation_id=null where reservation_id=p_id and status='RESERVED';
+ update buklod_ccs_private.payout_reservations set status='CANCELLED',closed_at=now(),close_reason=reason where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'PAYOUT_RESERVATION_CANCELLED',p_id);
+end $$;
+revoke all on function public.buklod_ccs_admin_record_funding_v1(bigint,text),public.buklod_ccs_admin_funding_summary_v1(),public.buklod_ccs_admin_cancel_batch_v1(uuid,text,boolean) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_admin_record_funding_v1(bigint,text),public.buklod_ccs_admin_funding_summary_v1(),public.buklod_ccs_admin_cancel_batch_v1(uuid,text,boolean) to authenticated;
 create function public.buklod_ccs_admin_void_credit_v1(p_id uuid,p_reason text) returns void
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); c buklod_ccs_private.territorial_credits%rowtype; reason text:=btrim(p_reason);
@@ -315,6 +391,7 @@ begin
  select * into c from buklod_ccs_private.territorial_credits where id=p_id for update;
  if not found or c.holder=u then raise exception 'Forbidden' using errcode='42501'; end if;
  if c.status in ('VOID','PAID_REVIEW') then return; end if;
+ if c.status='RESERVED' then raise exception 'Reconcile the reserved batch before invalidation'; end if;
  update buklod_ccs_private.territorial_credits set status=case when c.status='PAID' then 'PAID_REVIEW' else 'VOID' end where id=p_id;
  insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'TERRITORIAL_CREDIT_INVALIDATED',p_id);
  insert into buklod_ccs_private.credit_review_notes(credit_id,actor,reason) values(p_id,u,reason);
@@ -338,4 +415,61 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_my_payments_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_my_payments_v1() to authenticated;
+-- Voluntary exit and leave return do not depend on a supervisor approving resignation.
+create function public.buklod_ccs_withdraw_application_v1(p_id uuid) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); a buklod_ccs_private.applications%rowtype;
+begin
+ select * into a from buklod_ccs_private.applications where id=p_id for update;
+ if u is null or not found or a.applicant<>u then raise exception 'Forbidden' using errcode='42501'; end if;
+ if a.status='WITHDRAWN' then return; end if;
+ if a.status<>'PENDING' then raise exception 'Application already decided'; end if;
+ update buklod_ccs_private.applications set status='WITHDRAWN',decided_at=now(),decided_by=u,decision_note='Voluntarily withdrawn' where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'APPLICATION_WITHDRAWN',p_id);
+end $$;
+create function public.buklod_ccs_self_status_v1(p_id uuid,p_action text,p_reason text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); a buklod_ccs_private.appointments%rowtype; n text:=btrim(p_reason);
+begin
+ select * into a from buklod_ccs_private.appointments where id=p_id for update;
+ if u is null or not found or a.holder<>u then raise exception 'Forbidden' using errcode='42501'; end if;
+ if p_action is null or p_action not in ('RETURN','RESIGN') or n is null or char_length(n) not between 5 and 1000 then raise exception 'Invalid status request'; end if;
+ if p_action='RESIGN' and a.status='RESIGNED' then return; end if;
+ if p_action='RETURN' and a.status='ACTIVE' and a.expires_at>now() then return; end if;
+ if a.status not in ('ACTIVE','LEAVE') or a.expires_at<=now() then raise exception 'Appointment no longer active'; end if;
+ if p_action='RETURN' and (a.status<>'LEAVE' or not exists(select 1 from public.buklod_scope_memberships where user_id=u and scope_id=a.scope_id and membership_status='ACTIVE')) then raise exception 'Active location membership required'; end if;
+ update buklod_ccs_private.appointments set status=case when p_action='RETURN' then 'ACTIVE' else 'RESIGNED' end where id=p_id;
+ insert into buklod_ccs_private.appointment_status_notes(appointment_id,actor,action,reason) values(p_id,u,p_action,n);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'SELF_'||p_action,p_id);
+end $$;
+create table buklod_ccs_private.appointment_status_notes (
+ id bigint generated always as identity primary key, appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ actor uuid not null, action text not null, reason text not null, created_at timestamptz not null default now()
+);
+alter table buklod_ccs_private.appointment_status_notes enable row level security;
+revoke all on buklod_ccs_private.appointment_status_notes from public,anon,authenticated;
+revoke all on function public.buklod_ccs_withdraw_application_v1(uuid),public.buklod_ccs_self_status_v1(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_withdraw_application_v1(uuid),public.buklod_ccs_self_status_v1(uuid,text,text) to authenticated;
+-- Aggregate marketing dashboard: no member identities or private welfare cases.
+create function public.buklod_ccs_marketing_dashboard_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return (with recursive territory(id) as (
+ select s.id from public.buklod_scopes s where s.scope_type='LOCAL' and (administrator or exists(select 1 from buklod_ccs_private.appointments a where a.holder=u and a.scope_id=s.id and buklod_ccs_private.active_holder(u,a.id)))
+ union
+ select s.id from public.buklod_scopes s join territory t on s.parent_scope_id=t.id where s.scope_type='LOCAL'
+ ), coverage as (
+ select s.geo_level,count(*) as total_scopes,count(*) filter(where exists(select 1 from buklod_ccs_private.appointments a where a.scope_id=s.id and buklod_ccs_private.active_holder(a.holder,a.id))) as active_seats
+ from public.buklod_scopes s join territory t on t.id=s.id where s.geo_level in ('BARANGAY','MUNICIPALITY_CITY','PROVINCE','REGION') group by s.geo_level
+ ), campaign_counts as (
+ select c.status,count(*) as count from buklod_ccs_private.campaigns c join territory t on t.id=c.scope_id group by c.status
+ )
+ select jsonb_build_object('coverage',coalesce((select jsonb_agg(to_jsonb(coverage)) from coverage),'[]'::jsonb),
+ 'campaigns',coalesce((select jsonb_agg(to_jsonb(campaign_counts)) from campaign_counts),'[]'::jsonb)));
+end $$;
+revoke all on function public.buklod_ccs_marketing_dashboard_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_marketing_dashboard_v1() to authenticated;
 commit;

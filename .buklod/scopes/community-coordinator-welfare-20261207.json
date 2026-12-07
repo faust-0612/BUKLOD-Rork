@@ -2,7 +2,7 @@
   "contractVersion": 2,
   "objective": "Owner-approved marketing-first geographic coordinator system with confidential welfare and promotion tools, DEV only.",
   "baseRef": "26abc36520e24de0bf6a94bbba77c9b8168d1ffd",
-  "productionBaselineEvidence": "Genesis integration source at 26abc365 inspected; R1 isolated PGlite QA run 47718746578 passed; production runtime and database catalog not independently verified. No production activation. Read-only production config has 2000 centavos, LOCAL hierarchy BARANGAY/MUNICIPALITY_CITY/PROVINCE/COUNTRY; no region observed. Prior engineering gate passed; campaign SQL delimiter QA failure corrected in candidate. Canonical referral attach function stores per-row one_time_reward_centavos; risk_status CLEAR and AUTO_ADDRESS source observed read-only. Prior campaign test failed because fixture used foreign user; corrected actor without weakening authorization. R1 isolated QA run 47720139606 PASS. Registration completion calls buklod_sync_local_memberships; first location source AUTO_ADDRESS. Read-only confirmed canonical persons and auth confirmation metadata, no user details.",
+  "productionBaselineEvidence": "Genesis integration source at 26abc365 inspected; R1 isolated PGlite QA run 47718746578 passed; production runtime and database catalog not independently verified. No production activation. Read-only production config has 2000 centavos, LOCAL hierarchy BARANGAY/MUNICIPALITY_CITY/PROVINCE/COUNTRY; no region observed. Prior engineering gate passed; campaign SQL delimiter QA failure corrected in candidate. Canonical referral attach function stores per-row one_time_reward_centavos; risk_status CLEAR and AUTO_ADDRESS source observed read-only. Prior campaign test failed because fixture used foreign user; corrected actor without weakening authorization. R1 isolated QA run 47720139606 PASS. Registration completion calls buklod_sync_local_memberships; first location source AUTO_ADDRESS. Read-only confirmed canonical persons and auth confirmation metadata, no user details. Exact preceding source 22c283db passed all 3 CI workflows (47720334971, 47720335075, 47720334935). Production pg_cron 1.6.4 verified read-only.",
   "chosenApproach": "Reuse geographic memberships and existing referral identity; isolate campaign and welfare records in private schema with explicit RPC authorization.",
   "selectionRationale": "Avoid duplicate location data, financial side effects, and member surveillance; keep release gates intact.",
   "acceptanceChecks": [
@@ -11,7 +11,8 @@
     "No production migration or OTA.",
     "Exact territorial rates, private ingestion, duplicate prevention, admin-only manual payment and per-holder balance tested in disposable DB; canonical referral integration remains gated.",
     "Manual payout queue and exact credit batch, owner history, invalidation and no client payment tested in isolated DB; referral standby is disabled by default.",
-    "Separate standby fixture exercises default-disabled referral, enabled per-row amount, first-location snapshot, private worker and dedupe."
+    "Separate standby fixture exercises default-disabled referral, enabled per-row amount, first-location snapshot, private worker and dedupe.",
+    "Funded reservation fails without recorded funds, same batch resumes, cancellation requires attestation, no direct settlement without reservation; voluntary exit and aggregate coverage tested."
   ],
   "preserveBehaviors": [
     "Existing navigation, referral financial rules, authentication and membership isolation remain unchanged.",
