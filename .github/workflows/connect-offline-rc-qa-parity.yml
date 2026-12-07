@@ -1,0 +1,24 @@
+name: Connect RC executable QA parity
+on:
+  pull_request:
+    branches: [dev/connect-offline-r2-20261206]
+    paths:
+      - 'scripts/publish-connect-offline-r2-rc-20261206.sh'
+      - 'tests/connect-offline-rc-release-qa-20261207.test.mjs'
+      - '.github/workflows/connect-offline-rc-qa-parity.yml'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/connect-offline-rc-release-qa-20261207.test.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: bash scripts/publish-connect-offline-r2-rc-20261206.sh compile
