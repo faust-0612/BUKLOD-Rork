@@ -10,6 +10,8 @@ try{
  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE SCHEMA private; CREATE SCHEMA auth;
  CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $role$ SELECT current_setting('fixture.actor',true) $role$;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $uid$ SELECT nullif(current_setting('fixture.uid',true),'')::uuid $uid$;
+ CREATE FUNCTION public.buklod_is_system_admin() RETURNS boolean LANGUAGE sql STABLE AS $admin$ SELECT auth.uid()='00000000-0000-4000-8000-000000000099'::uuid $admin$;
  CREATE TABLE private.buklod_community_qmp_rule_versions(rule_version text PRIMARY KEY,config jsonb);
  CREATE TABLE private.buklod_community_settlement_periods(id uuid PRIMARY KEY,period_key text UNIQUE,status text,rule_version text);
  CREATE TABLE private.buklod_pf_daily_weight_cutover_v1(singleton boolean PRIMARY KEY,first_period_key text,enabled boolean);
@@ -141,6 +143,23 @@ try{
  assert.equal((await q('select state from private.buklod_faith_qmp_dispatch_queue_v1 where bp_id=$1',[queued]))[0].state,'RECORDED');
  assert.equal((await q('select state from private.buklod_faith_qmp_dispatch_queue_v1 where bp_id=$1',[invalid]))[0].state,'REVIEW');
  assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),55);
+ const resolve=async(bp)=>(await q("select public.admin_resolve_buklod_faith_qmp_voided_v1($1,'Fixture authoritative void') result",[bp]))[0].result;
+ await db.exec("set fixture.actor='authenticated'");
+ await q("select set_config('fixture.uid',$1,false)",[u]);
+ await assert.rejects(resolve(queued),/System Admin required/);
+ await q("select set_config('fixture.uid',$1,false)",[official]);
+ assert.equal(await resolve(queued),'VOIDED_RECEIPT_REQUIRED');
+ await q("update public.buklod_points_ledger set claim_state='voided' where id=$1",[queued]);
+ assert.equal(await resolve(queued),'REVERSED');
+ assert.equal(await resolve(queued),'ALREADY_RESOLVED');
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
+ assert.equal(Number((await q('select reversed_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].reversed_qmp),7);
+ await q("update public.buklod_points_ledger set claim_state='voided' where id=$1",[invalid]);
+ assert.equal(await resolve(invalid),'EXCLUDED');
+ assert.equal(await pending(),0);
+ await assert.rejects(db.exec("delete from private.buklod_faith_qmp_void_audit_v1"),/immutable/);
+ assert.equal(Number((await q('select count(*) n from private.buklod_faith_qmp_void_audit_v1'))[0].n),2);
+ console.log('PASS: admin-only audited void, exact QMP reversal, replay and queue resolution');
  console.log('PASS: transactional dispatch capture, disabled control, bounded processing, replay, source review and service-only access');
  console.log('PASS: standby policy, verified reading and word receipt, ownership, identity, duplicate, old date and invalidation detection (actual canonical recorder and account ledger)');
 }finally{await db.close()}

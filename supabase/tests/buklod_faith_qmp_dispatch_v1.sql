@@ -9,3 +9,11 @@ BEGIN
  WHERE has_table_privilege(r,'private.buklod_faith_qmp_dispatch_queue_v1','SELECT,INSERT,UPDATE,DELETE'))
  THEN RAISE EXCEPTION 'Unsafe dispatch ACL'; END IF;
 END $acl$;
+
+DO $audit$
+BEGIN
+ IF has_table_privilege('authenticated','private.buklod_faith_qmp_void_audit_v1','SELECT,INSERT,UPDATE,DELETE')
+ OR has_function_privilege('anon','public.admin_resolve_buklod_faith_qmp_voided_v1(uuid,text)','EXECUTE')
+ OR has_function_privilege('service_role','public.admin_resolve_buklod_faith_qmp_voided_v1(uuid,text)','EXECUTE')
+ THEN RAISE EXCEPTION 'Unsafe void review ACL'; END IF;
+END $audit$;

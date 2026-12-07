@@ -41,7 +41,7 @@ try {
  CREATE FUNCTION private.buklod_is_platform_official_v1(uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT $1='00000000-0000-4000-8000-000000000099'::uuid $$;
  INSERT INTO private.buklod_pf_config VALUES(true,3000);
  `);
- for(const path of ['admob_full_date_batch_candidate.sql','faith_participation_qmp_candidate.sql','daily_qmp_preview_v1.sql','monthly_daily_weight_reconciliation_v1.sql','member_daily_earnings_candidate.sql'])
+ for(const path of ['admob_full_date_batch_candidate.sql','faith_participation_qmp_candidate.sql','faith_qmp_dispatch_candidate.sql','daily_qmp_preview_v1.sql','monthly_daily_weight_reconciliation_v1.sql','member_daily_earnings_candidate.sql'])
   await db.exec(read('supabase/finance-dev/'+path));
  await db.exec(read('supabase/tests/buklod_admob_full_date_batch_v1.sql'));
  await db.exec(read('supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql'));
@@ -113,6 +113,13 @@ try {
  // Invalidated or missing authoritative evidence must make the month unavailable,
  // including member estimates, rather than quietly settling with unsafe weights.
  await qmpEvidenceHold();
+ await db.exec('SAVEPOINT dispatch_hold');
+ await query('insert into private.buklod_faith_qmp_dispatch_queue_v1(bp_id,activity_date) values($1,$2)',[u1,start]);
+ assert.ok((await rows()).every(r=>r.status==='SOURCE_DISPATCH_REVIEW_REQUIRED'&&r.estimated_share_centavos===null));
+ await db.exec('SAVEPOINT blocked_dispatch_settlement');
+ await assert.rejects(query('select * from private.buklod_pf_closed_month_daily_reconciliation_preview_v1($1,1000)',[key]),/Incomplete or unreconciled daily evidence/);
+ await db.exec('ROLLBACK TO SAVEPOINT blocked_dispatch_settlement');
+ await db.exec('ROLLBACK TO SAVEPOINT dispatch_hold');
  async function qmpEvidenceHold(){
   await db.exec('SAVEPOINT source_hold');
   await query("update private.buklod_community_qmp_events set source_event_key='fixture-orphan',metadata=jsonb_build_object('adapter','faith-v1','bp_ledger_id','not-a-uuid') where user_id=$1",[u1]);
