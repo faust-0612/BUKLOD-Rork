@@ -17,3 +17,13 @@ BEGIN
  OR has_function_privilege('service_role','public.admin_resolve_buklod_faith_qmp_voided_v1(uuid,text)','EXECUTE')
  THEN RAISE EXCEPTION 'Unsafe void review ACL'; END IF;
 END $audit$;
+
+-- The V4 extension must not permit any caller to activate or enqueue credits directly.
+DO $quiz_dispatch_acl$
+BEGIN
+ IF EXISTS(SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) r
+ WHERE has_table_privilege(r,'private.buklod_faith_qmp_dispatch_control_v1','SELECT,INSERT,UPDATE,DELETE')
+ OR has_function_privilege(r,'private.buklod_capture_faith_qmp_dispatch_v1()','EXECUTE')
+ OR has_function_privilege(r,'private.buklod_faith_qmp_dispatch_holds_v1(text)','EXECUTE'))
+ THEN RAISE EXCEPTION 'Unsafe V4 dispatch control or capture ACL'; END IF;
+END $quiz_dispatch_acl$;

@@ -36,7 +36,9 @@
     "tests/buklod-faith-participation-qmp.test.mjs",
     "docs/BUKLOD_DAILY_QMP_REVENUE_20261207.md",
     ".buklod/scopes/genesis-qmp-verified-quiz-continuation-20261207.json",
-    "supabase/tests/buklod_faith_participation_qmp_v1.sql"
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "tests/buklod-faith-qmp-dispatch.test.mjs",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql"
   ],
   "acceptanceChecks": [
     "Isolated DB actual canonical recorder, V4 ownership, point mismatch, replay, dispatch, reversal and unchanged daily allocation tests. Disabled policy and cutover; legacy mismatches reviewed, not credited."
