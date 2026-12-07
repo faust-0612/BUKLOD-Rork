@@ -31,7 +31,9 @@
     "supabase/tests/buklod_admob_full_date_batch_v1.sql",
     "tests/buklod-daily-admob-batch-integration.test.mjs",
     "tests/buklod-daily-earnings-member.test.mjs",
-    "supabase/tests/buklod_daily_earnings_member_acl.sql"
+    "supabase/tests/buklod_daily_earnings_member_acl.sql",
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "tests/buklod-faith-participation-qmp.test.mjs"
   ],
   "allowedPaths": [
     "src/app/community-contribution.tsx",
@@ -60,7 +62,11 @@
     "supabase/finance-dev/member_daily_earnings_candidate.sql",
     "src/lib/buklodDailyEarnings.ts",
     "tests/buklod-daily-earnings-member.test.mjs",
-    "supabase/tests/buklod_daily_earnings_member_acl.sql"
+    "supabase/tests/buklod_daily_earnings_member_acl.sql",
+    "supabase/finance-dev/faith_participation_qmp_candidate.sql",
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs",
+    "tests/buklod-faith-participation-qmp.test.mjs"
   ],
   "acceptanceChecks": [
     "All member UI paths and API minimization verified before release",
@@ -68,7 +74,8 @@
     "Exact RC and backend gates; no standalone or production publication",
     "Isolated full-date batch validator and writer replay/rollback, stale response and missing day checks; preserve legacy scheduler until explicit opt-in deployment, test current and previous month.",
     "Execute isolated PGlite PostgreSQL fixture with synthetic records; actual candidate batch, preview and reconciliation SQL tested, legacy monthly writer is a boundary stub. No live database connection or secrets.",
-    "Verify authenticated self-only daily estimate RPC on synthetic separate identities; no QMP payload and no withdrawal entitlement. Keep cutover disabled until all member and admin summary paths agree."
+    "Verify authenticated self-only daily estimate RPC on synthetic separate identities; no QMP payload and no withdrawal entitlement. Keep cutover disabled until all member and admin summary paths agree.",
+    "Faith reading and word adapters execute against isolated source evidence; private policy unseeded; canonical recorder integration, invalidation settlement holds and audited reversals are separate mandatory gates."
   ],
   "lockedFeatureChanges": [
     {
@@ -89,7 +96,9 @@
         "supabase/tests/buklod_admob_full_date_batch_v1.sql",
         "tests/buklod-daily-admob-batch-integration.test.mjs",
         "tests/buklod-daily-earnings-member.test.mjs",
-        "supabase/tests/buklod_daily_earnings_member_acl.sql"
+        "supabase/tests/buklod_daily_earnings_member_acl.sql",
+        "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+        "tests/buklod-faith-participation-qmp.test.mjs"
       ]
     },
     {
@@ -110,7 +119,9 @@
         "supabase/tests/buklod_admob_full_date_batch_v1.sql",
         "tests/buklod-daily-admob-batch-integration.test.mjs",
         "tests/buklod-daily-earnings-member.test.mjs",
-        "supabase/tests/buklod_daily_earnings_member_acl.sql"
+        "supabase/tests/buklod_daily_earnings_member_acl.sql",
+        "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+        "tests/buklod-faith-participation-qmp.test.mjs"
       ]
     },
     {
@@ -130,7 +141,9 @@
         "supabase/tests/buklod_admob_full_date_batch_v1.sql",
         "tests/buklod-daily-admob-batch-integration.test.mjs",
         "tests/buklod-daily-earnings-member.test.mjs",
-        "supabase/tests/buklod_daily_earnings_member_acl.sql"
+        "supabase/tests/buklod_daily_earnings_member_acl.sql",
+        "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+        "tests/buklod-faith-participation-qmp.test.mjs"
       ]
     }
   ]
