@@ -25,7 +25,7 @@ revoke all on buklod_ccs_private.service_bp_config,buklod_ccs_private.service_bp
 create function public.buklod_ccs_admin_award_service_bp_v1(p_holder uuid,p_kind text,p_source uuid,p_note text) returns uuid
 language plpgsql security definer set search_path='' as $award$
 declare u uuid:=auth.uid(); cfg buklod_ccs_private.service_bp_config%rowtype; c buklod_ccs_private.campaigns%rowtype;
- k text; activity text; pts integer; evidence_at timestamptz; rule_row public.buklod_point_rules%rowtype; e record; exceptional boolean:=false; l_id uuid; prior buklod_ccs_private.service_bp_receipts%rowtype; n text:=btrim(p_note);
+ k text; activity text; pts integer; evidence_at timestamptz; rule_row public.buklod_point_rules%rowtype; evidence_row record; exceptional boolean:=false; l_id uuid; prior buklod_ccs_private.service_bp_receipts%rowtype; n text:=btrim(p_note);
 begin
  if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_holder is null or p_holder=u or coalesce(public.buklod_is_official_system_admin(p_holder),true) then raise exception 'Forbidden' using errcode='42501';end if;
  if n is null or char_length(n) not between 20 and 2000 then raise exception 'Verified evidence note required';end if;
@@ -52,16 +52,16 @@ begin
  if p_kind='ACTIVITY' then
   select * into c from buklod_ccs_private.campaigns where id=p_source for update;
   if not found or c.owner_id<>p_holder or c.kind<>'COMMUNITY_EVENT' or c.status<>'VERIFIED' or c.reviewed_by is null or c.reviewed_by=p_holder or c.created_at<cfg.activated_at then raise exception 'Verified post-activation activity required';end if;
-  if exists(select 1 from buklod_ccs_private.service_evidence_requests e where e.campaign_id=p_source and e.status in ('PENDING','VERIFIED')) then raise exception 'Campaign reserved for other service evidence';end if;
+  if exists(select 1 from buklod_ccs_private.service_evidence_requests pending_evidence where pending_evidence.campaign_id=p_source and pending_evidence.status in ('PENDING','VERIFIED')) then raise exception 'Campaign reserved for other service evidence';end if;
   evidence_at:=c.updated_at;
  elsif p_kind='ORIENTATION' then
   select completed_at into evidence_at from buklod_ccs_private.orientation_completion where holder=p_holder and version='CCS-ORIENTATION-1';
  else
-  select * into e from buklod_ccs_private.service_evidence_requests where id=p_source for update;
-  if not found or e.holder<>p_holder or e.kind<>p_kind or e.proposed_bp<>pts or e.status<>'VERIFIED' or e.reviewer is null or e.reviewer in (u,p_holder) or e.created_at<cfg.activated_at or not buklod_ccs_private.active_holder(p_holder,e.appointment_id) then raise exception 'Independently verified post-activation service evidence required';end if;
-  if e.campaign_id is not null and (not exists(select 1 from buklod_ccs_private.campaigns c where c.id=e.campaign_id and c.owner_id=p_holder and c.appointment_id=e.appointment_id and c.status='VERIFIED' and c.created_at>=cfg.activated_at) or exists(select 1 from buklod_ccs_private.service_bp_receipts r where r.holder=p_holder and r.source_id=e.campaign_id)) then raise exception 'Campaign evidence unavailable';end if;
-  if p_kind='VOLUNTEER_DEVELOPMENT' and not exists(select 1 from buklod_ccs_private.volunteers v where v.campaign_id=e.campaign_id) then raise exception 'Volunteer evidence unavailable';end if;
-  evidence_at:=e.reviewed_at;
+  select * into evidence_row from buklod_ccs_private.service_evidence_requests where id=p_source for update;
+  if not found or evidence_row.holder<>p_holder or evidence_row.kind<>p_kind or evidence_row.proposed_bp<>pts or evidence_row.status<>'VERIFIED' or evidence_row.reviewer is null or evidence_row.reviewer in (u,p_holder) or evidence_row.created_at<cfg.activated_at or not buklod_ccs_private.active_holder(p_holder,evidence_row.appointment_id) then raise exception 'Independently verified post-activation service evidence required';end if;
+  if evidence_row.campaign_id is not null and (not exists(select 1 from buklod_ccs_private.campaigns c where c.id=evidence_row.campaign_id and c.owner_id=p_holder and c.appointment_id=evidence_row.appointment_id and c.status='VERIFIED' and c.created_at>=cfg.activated_at) or exists(select 1 from buklod_ccs_private.service_bp_receipts r where r.holder=p_holder and r.source_id=evidence_row.campaign_id)) then raise exception 'Campaign evidence unavailable';end if;
+  if p_kind='VOLUNTEER_DEVELOPMENT' and not exists(select 1 from buklod_ccs_private.volunteers v where v.campaign_id=evidence_row.campaign_id) then raise exception 'Volunteer evidence unavailable';end if;
+  evidence_at:=evidence_row.reviewed_at;
  end if;
  if evidence_at is null or evidence_at<cfg.activated_at or evidence_at>now() then raise exception 'Verified post-activation evidence required';end if;
  select * into rule_row from public.buklod_point_rules where activity_type=activity and is_active and base_points=pts and coalesce(max_points_per_event,pts)>=pts;

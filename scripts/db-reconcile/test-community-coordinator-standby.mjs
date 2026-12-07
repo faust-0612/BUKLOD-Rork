@@ -145,10 +145,6 @@ await evidence(monthly,'MONTHLY_REPORT',priorMonth,null,null);
 await evidence(concern,'RESOLVED_CONCERN',null,null,'COMMUNITY-CASE-002');
 await evidence(volunteer,'VOLUNTEER_DEVELOPMENT',null,volCampaign,null);
 await evidence(outstanding,'OUTSTANDING_MONTHLY',priorMonth,null,null);
-// Respect daily evidence submission cap in synthetic data.
-await db.exec("update buklod_ccs_private.service_evidence_requests set created_at=now()-interval '1 minute' where status='VERIFIED' or status='WITHDRAWN'");
-await db.exec("update buklod_ccs_private.service_bp_config set activated_at=now()-interval '3 days'");
-await db.query("update buklod_ccs_private.service_evidence_requests set created_at=now()-interval '25 hours' where id in ($1,$2)",[reportId,evidenceId]);
 await evidence(exceptional,'EXCEPTIONAL_PROJECT',null,projectCampaign,null);
 await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
 for(const eid of [monthly,concern,volunteer,outstanding,exceptional])await db.query("select public.buklod_ccs_review_service_evidence_v1($1,true,'Verified by an independent authorized reviewer')",[eid]);
