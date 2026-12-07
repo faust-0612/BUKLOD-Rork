@@ -11,8 +11,9 @@ const admin = read('src/app/admin/economy-operations.tsx');
 
  test('member screens display personal contributions and estimates, not underlying revenue math', () => {
   assert.match(home, /YOUR ESTIMATED REVENUE SHARE/);
-  assert.match(home, /THIS MONTH QMP/);
-  assert.match(home, /QUALIFIED CONTENT/);
+  assert.match(home, /View my BP · Period:/);
+  assert.match(home, /USEFUL POSTS/);
+  assert.match(home, /QUALIFIED VIDEOS/);
   assert.match(home, /MEANINGFUL REPLIES/);
   assert.match(home, /NOT WITHDRAWABLE/i);
   assert.match(details, /YOUR EARNINGS/);
@@ -23,7 +24,7 @@ const admin = read('src/app/admin/economy-operations.tsx');
     assert.doesNotMatch(text, /memberPoolFraction|memberGrossFraction|revenue\.grossMinor|revenue\.poolMinor|data\.estimate_label/);
     assert.doesNotMatch(text, /getCommunityRevenueBreakdown/);
   }
-  assert.doesNotMatch(home + details, /SHARE WEIGHT|Share-weight trend|pp share-weight trend/);
+  assert.doesNotMatch(home + details, /THIS MONTH QMP|SHARE WEIGHT|Share-weight trend|pp share-weight trend|qmp[_ ]conversion/i);
 });
 
 test('financial source processing and system admin inspection remain intact', () => {

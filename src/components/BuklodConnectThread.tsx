@@ -145,6 +145,7 @@ import {
   connectPhotoSlots,
   connectScrollAction,
   connectFollowingLatest,
+  connectCanConfirmLatestJump,
   connectOlderPrependScrollOffset,
   connectSignedUrlNeedsRefresh,
   connectThreadSessionKey,
@@ -1332,11 +1333,14 @@ const [
   const latestVisibleMessageIdRef = useRef<string | null>(null);
   latestVisibleMessageIdRef.current = latestVisibleMessageId;
   const viewableMessageIdsRef = useRef(new Set<string>());
+  const explicitLatestJumpRef = useRef<{ session: string; atEnd: boolean } | null>(null);
+  const confirmExplicitLatestRef = useRef<() => void>(() => {});
   const requestOpenAnchorRef = useRef<() => void>(() => {});
   const latestViewabilityConfig = useRef({ itemVisiblePercentThreshold: 1 }).current;
   const onLatestViewabilityChanged = useCallback(({ viewableItems }: { viewableItems: Array<{ item: Message; isViewable: boolean }> }) => {
     viewableMessageIdsRef.current = new Set(viewableItems.filter(row => row.isViewable).map(row => row.item.id));
     requestOpenAnchorRef.current();
+    confirmExplicitLatestRef.current();
   }, []);
 
   const nearBottomRef =
@@ -1468,6 +1472,7 @@ const [
     setHistoryLoadError(null);
     listAnchoredRef.current = false;
     pendingVisibleReadRef.current = null;
+    explicitLatestJumpRef.current = null;
     setAwayFromLatest(false);
     setNewWhileAway(0);
     setFailedAttachmentPaths({});
@@ -1885,6 +1890,20 @@ const [
 
       void loadPeerRead();
     })();
+  };
+
+  // Scroll and viewability callbacks can arrive in either order.
+  confirmExplicitLatestRef.current = () => {
+    const jump = explicitLatestJumpRef.current;
+    if (!jump || jump.session !== currentLoadSessionRef.current || !connectCanConfirmLatestJump({
+      anchored: listAnchoredRef.current,
+      atEnd: jump.atEnd,
+      latestMessageId: latestVisibleMessageIdRef.current,
+      viewableIds: viewableMessageIdsRef.current,
+    })) return;
+    explicitLatestJumpRef.current = null;
+    pendingLatestScrollRef.current = false;
+    markVisibleRoomRead('returned-to-latest');
   };
 
   // An imperative scroll request is not evidence that Android/Web has reached
@@ -2708,10 +2727,9 @@ const [
       }
     };
 
-  const handleAttachPress =
-    () => {
-      setOptionMenu('attach');
-    };
+  const handleAttachPress = () => {
+    setOptionMenu('attach');
+  };
 
   const openMessageActions =
     (
@@ -4066,7 +4084,11 @@ const [
         key={threadSessionKeyValue}
         ref={listRef}
         onLayout={(event) => {
-          viewportHeightRef.current = event.nativeEvent.layout.height;
+          const height = event.nativeEvent.layout.height;
+          if (explicitLatestJumpRef.current && viewportHeightRef.current !== height) {
+            explicitLatestJumpRef.current.atEnd = false;
+          }
+          viewportHeightRef.current = height;
           if (pinLatestOnOpenRef.current) {
             scheduleInitialAnchor();
             return;
@@ -4153,6 +4175,7 @@ const [
         }
         onContentSizeChange={(_width, height) => {
           const previous = contentHeightRef.current;
+          if (explicitLatestJumpRef.current && previous !== height) explicitLatestJumpRef.current.atEnd = false;
           const delta = previous > 0 ? height - previous : 0;
           contentHeightRef.current = height;
 
@@ -4333,8 +4356,13 @@ const [
             distanceFromBottom <= CONNECT_NEAR_BOTTOM_PX;
           const wasNearLatest = nearBottomRef.current;
           nearBottomRef.current = nearBottom;
+          const explicitJump = explicitLatestJumpRef.current;
+          if (explicitJump) {
+            explicitJump.atEnd = contentSize.height > 0 && layoutMeasurement.height > 0 && distanceFromBottom <= 2;
+            confirmExplicitLatestRef.current();
+          }
           if (nearBottom && listAnchoredRef.current) {
-            pendingLatestScrollRef.current = false;
+            if (!explicitJump) pendingLatestScrollRef.current = false;
             if (!userDraggingRef.current && !userMomentumRef.current) {
               userScrolledUpRef.current = false;
             }
@@ -4342,6 +4370,7 @@ const [
 
           if (
             nearBottom &&
+            !explicitJump &&
             !wasNearLatest &&
             listAnchoredRef.current
           ) {
@@ -4375,7 +4404,11 @@ const [
           }
         }}
         scrollEventThrottle={16}
-        onScrollBeginDrag={() => { userDraggingRef.current = true; }}
+        onScrollBeginDrag={() => {
+          userDraggingRef.current = true;
+          if (explicitLatestJumpRef.current) pendingLatestScrollRef.current = false;
+          explicitLatestJumpRef.current = null;
+        }}
         onScrollEndDrag={() => { userDraggingRef.current = false; }}
         onMomentumScrollBegin={() => { userMomentumRef.current = true; }}
         onMomentumScrollEnd={() => { userMomentumRef.current = false; }}
@@ -4895,8 +4928,8 @@ const [
             pendingLatestScrollRef.current = true;
             setAwayFromLatest(false);
             setNewWhileAway(0);
-            // Only a real onScroll to the bottom can confirm read visibility.
-            pendingVisibleReadRef.current = 'returned-to-latest';
+            // Follow list reflow until the newest row is actually visible at the end.
+            explicitLatestJumpRef.current = { session: threadSessionKeyValue, atEnd: false };
             listRef.current?.scrollToEnd({ animated: false });
           }}
           style={{
@@ -6498,98 +6531,3 @@ function createThreadStyles(theme: ConnectThemeRoles) {
     },
 
     optionRow: {
-      minHeight: 58,
-      marginBottom: 7,
-      paddingHorizontal:
-        12,
-      paddingVertical: 9,
-      flexDirection:
-        'row',
-      alignItems:
-        'center',
-      gap: 7,
-      borderWidth: 1,
-      borderColor:
-        theme.border,
-      borderRadius: 13,
-      backgroundColor:
-        theme.surface,
-    },
-
-    optionRowSelected: {
-      borderColor:
-        theme.accent,
-      backgroundColor:
-        theme.accentMuted,
-      borderWidth: 2,
-    },
-
-    optionEmoji: {
-      width: 30,
-      textAlign: 'center',
-      fontSize: 21,
-    },
-
-    optionTitle: {
-      color: theme.textPrimary,
-      fontSize: 14,
-      fontWeight: '900',
-    },
-
-    optionSub: {
-      marginTop: 2,
-      color: theme.textMuted,
-      fontSize: 12,
-      lineHeight: 12,
-    },
-
-    cancelRow: {
-      minHeight: 48,
-      marginTop: 3,
-      alignItems:
-        'center',
-      justifyContent:
-        'center',
-    },
-
-    cancelText: {
-      color: theme.textMuted,
-      fontSize: 13.5,
-      fontWeight: '900',
-    },
-  
-  messageSenderAvatar: {
-    position: 'absolute',
-    left: 0,
-    top: 2,
-    zIndex: 6,
-  },
-  messageSenderAvatarOwn: {
-    left: undefined,
-    right: 0,
-  },
-  bubbleWithSenderAvatar: {
-    marginLeft: 44,
-  },
-  bubbleWithSenderAvatarOwn: {
-    marginRight: 44,
-  },
-});
-}
-
-
-
-
-export default function BuklodConnectThread(props: Props) {
-  return (
-    <ConnectThemeProvider>
-      <ChatBackgroundProvider
-        threadId={props.containerId}
-      >
-        <BuklodConnectThreadInner {...props} />
-      </ChatBackgroundProvider>
-    </ConnectThemeProvider>
-  );
-}
-
-

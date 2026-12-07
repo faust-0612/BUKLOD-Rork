@@ -346,6 +346,16 @@ export function connectScrollAction(args: {
  * measured height inserted before the visible history. Do this ONCE for a
  * history prepend; ordinary media/layout updates must never adjust the list.
  */
+export function connectCanConfirmLatestJump(args: {
+  anchored: boolean;
+  atEnd: boolean;
+  latestMessageId: string | null;
+  viewableIds: ReadonlySet<string>;
+}): boolean {
+  return args.anchored && args.atEnd && args.latestMessageId !== null &&
+    args.viewableIds.has(args.latestMessageId);
+}
+
 /** Follow the last row through keyboard reflows unless the user is scrolling. */
 export function connectFollowingLatest(args: {
   composerFocused: boolean;
