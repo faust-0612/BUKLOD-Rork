@@ -1,0 +1,9 @@
+# Genesis Mentoring finance standby package
+
+Candidate only. Not a production migration or activation. The Dec 7 read-only production catalog showed the two admin operator functions and reward dispatcher still match the reviewed original function bodies; the new extended reversal functions and tables are absent. The finance operator, dispatch flag and cron are OFF.
+
+Generate: `node scripts/db-reconcile/compose-genesis-mentoring-finance-standby.mjs` (stdout only; never executes SQL). The transaction verifies exact catalog definition fingerprints, role ACLs, absence of new objects, and locks the coordinated release and standby flags. It installs Faithful, shares and the scanner in dependency order, then verifies ACLs, RLS, empty receipts and unchanged standby flags. Any drift, timeout or failed verification must roll back the entire transaction. Do not automatically refresh fingerprints to get around drift.
+
+This is not the coordinated activation receipt. Before execution require protected review of exact artifact and baseline, backup and rollback plan, independent production-equivalent finance/authorization checks and approved deployment privilege. The existing protected release workflow must still verify actual delivered client identity before enabling finance and workers. Do not test using live user financial records. Do not drop audit receipts after use; rollback must disable financial paths and preserve valid history.
+
+The isolated rehearsal runs the actual generated transaction, checks exact catalog fingerprints, rejects changed ACL/active scheduler, injects late postflight failure and verifies zero ledger mutations; after success it runs the three existing behavioral fixture suites against the installed schema. This does not establish live privilege or delivery authorization.
