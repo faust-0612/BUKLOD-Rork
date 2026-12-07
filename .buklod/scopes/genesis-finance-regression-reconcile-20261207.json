@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
   "objective": "Reconcile two legacy member contribution source tests with owner-approved BP-first privacy; preserve Wall composer, earnings and account boundaries",
-  "baseRef": "b678b61f3b8f0bf79291294cde27a11d05d42ec6",
-  "productionBaselineEvidence": "Verified finance standby merged into integration b678b61f; previous coordinated RC exact CI 47748492686 failed legacy card string assertions; no production change or release.",
+  "baseRef": "d3dd112a3c2a1fe3278e41d31a96b8f4a5913507",
+  "productionBaselineEvidence": "Verified finance standby merged into integration b678b61f; previous coordinated RC exact CI 47748492686 failed legacy card string assertions; no production change or release. Reconciled newer Genesis integration d3dd112 after verified notification #1295; no overlapping changed paths. Focused tests passed before base reconciliation; rerun exact CI.",
   "chosenApproach": "Replace obsolete visible QMP and old UI copy assertions with stricter hidden-QMP, BP route, authentic estimate and composer-action assertions.",
   "selectionRationale": "Owner-approved member QMP privacy supersedes former display contract; no regression bypass or runtime modification.",
   "alternativeApproaches": [
