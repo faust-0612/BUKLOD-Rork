@@ -57,6 +57,9 @@ jobs:
           for task in run-mentoring-pglite-qa run-mentoring-lifecycle-pglite-qa run-mentoring-finance-pglite-qa; do
             node "scripts/db-reconcile/$task.mjs"
           done
+          node scripts/db-reconcile/run-genesis-mentoring-finance-standby-fixture.mjs
+          node scripts/db-reconcile/run-genesis-ad-coverage-fixture.mjs
+          node scripts/db-reconcile/run-genesis-wall-comment-budget-fixture.mjs
   client:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -92,6 +95,8 @@ jobs:
         run: node --test tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs tests/genesis-global-ad-coverage-recovery-20261129.test.mjs tests/genesis-android-ota-artifact-gate.test.cjs
       - name: Verify Wall chronology, anonymous masking, media resume and GIF catalog
         run: node --experimental-strip-types --test tests/community-wall-fair-session.test.mjs tests/community-wall-v8-navigation-access.test.mjs tests/community-wall-performance-r2.test.mjs tests/community-wall-performance-pagination.test.mjs tests/wall-media-tus-acknowledgement-recovery-20261206.test.mjs tests/connect-bible-punchlines-gif.test.mjs
+      - name: Re-run exact consolidated safety regressions
+        run: node --experimental-strip-types --test tests/genesis-wall-comment-budget-release-security.test.mjs tests/genesis-wall-outbox-composer-navigation.test.mjs tests/genesis-word-monthly-progress-faith-navigation.test.mjs tests/academy-qr-browser-security.test.mjs tests/genesis-android-production-promotion.test.cjs
       - name: Verify ABAKA credential-only behavior
         run: node --test tests/genesis-abaka-standby-auth-security.test.mjs
       - name: Verify narrow-screen Notifications and protected controls
