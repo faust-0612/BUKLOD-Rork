@@ -1,3 +1,4 @@
+import {COORDINATOR_RELEASE_ENABLED} from '@/lib/communityCoordinatorMarketing';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { buklodVisual } from '@/lib/buklodVisual';
@@ -1385,6 +1386,7 @@ function ConnectScreenInner({
           <ConnectThemeSelectorButton />
         </View>
       </View>
+      {COORDINATOR_RELEASE_ENABLED&&profileId&&!query.trim()&&<Pressable accessibilityRole="button" onPress={()=>router.push('/community-coordinator' as any)} style={{paddingHorizontal:16,paddingVertical:12}}><Text style={{color:theme.accent,fontWeight:'700'}}>Community Coordinator Office</Text></Pressable>}
       <ConnectInboxTabs
         tab={tab}
         requestCount={requestThreads.length}

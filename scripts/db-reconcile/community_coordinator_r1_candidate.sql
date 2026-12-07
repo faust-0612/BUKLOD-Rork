@@ -1224,4 +1224,268 @@ begin
 end $hub$;
 revoke all on function public.buklod_ccs_portfolio_submit_v1(uuid,uuid,uuid,text,text,text),public.buklod_ccs_portfolio_review_v1(uuid,integer,integer,integer,integer,text),public.buklod_ccs_portfolio_revise_v1(uuid,integer,text,text,text),public.buklod_ccs_portfolio_hub_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_portfolio_submit_v1(uuid,uuid,uuid,text,text,text),public.buklod_ccs_portfolio_review_v1(uuid,integer,integer,integer,integer,text),public.buklod_ccs_portfolio_revise_v1(uuid,integer,text,text,text),public.buklod_ccs_portfolio_hub_v1() to authenticated;
+-- Dedicated coordinator operational office; never joins ordinary Connect/private chat tables.
+create table buklod_ccs_private.office_messages (
+ id uuid primary key, appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ sender uuid not null references auth.users(id), sender_role text not null check(sender_role in ('COORDINATOR','CENTRAL')),
+ body text not null check(char_length(body) between 2 and 2000), created_at timestamptz not null default now()
+);
+create index ccs_office_message_thread on buklod_ccs_private.office_messages(appointment_id,created_at desc,id);
+create table buklod_ccs_private.office_message_reads (
+ message_id uuid not null references buklod_ccs_private.office_messages(id), reader uuid not null references auth.users(id),
+ read_at timestamptz not null default now(), primary key(message_id,reader)
+);
+alter table buklod_ccs_private.office_messages enable row level security;
+alter table buklod_ccs_private.office_message_reads enable row level security;
+revoke all on buklod_ccs_private.office_messages,buklod_ccs_private.office_message_reads from public,anon,authenticated;
+create function buklod_ccs_private.office_thread_access(p_user uuid,p_appointment uuid) returns boolean
+language sql stable security definer set search_path='' as $access$
+ select p_user is not null and exists(select 1 from buklod_ccs_private.appointments a where a.id=p_appointment and
+ ((a.holder=p_user and a.status in ('ACTIVE','LEAVE') and a.expires_at>now()) or (p_user=auth.uid() and coalesce(public.buklod_is_system_admin(),false) and a.holder<>p_user)))
+$access$;
+revoke all on function buklod_ccs_private.office_thread_access(uuid,uuid) from public,anon,authenticated;
+create function public.buklod_ccs_office_message_send_v1(p_id uuid,p_appointment uuid,p_body text) returns uuid
+language plpgsql security definer set search_path='' as $send$
+declare u uuid:=auth.uid(); b text:=btrim(p_body); prior buklod_ccs_private.office_messages%rowtype; seat buklod_ccs_private.appointments%rowtype; role_name text;
+begin
+ if u is null or not buklod_ccs_private.office_thread_access(u,p_appointment) then raise exception 'Forbidden' using errcode='42501';end if;
+ if p_id is null or b is null or char_length(b) not between 2 and 2000 then raise exception 'Invalid message';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-office-message:'||u::text,0));
+ select * into seat from buklod_ccs_private.appointments where id=p_appointment for update;
+ if not found or seat.status not in ('ACTIVE','LEAVE') or seat.expires_at<=now() then raise exception 'Appointment inactive';end if;
+ if not buklod_ccs_private.office_thread_access(u,p_appointment) then raise exception 'Forbidden' using errcode='42501';end if;
+ role_name:=case when seat.holder=u then 'COORDINATOR' else 'CENTRAL' end;
+ select * into prior from buklod_ccs_private.office_messages where id=p_id;
+ if found then
+  if prior.sender=u and prior.appointment_id=p_appointment and prior.body=b then return p_id;end if;
+  raise exception 'Request conflict';
+ end if;
+ if (select count(*) from buklod_ccs_private.office_messages where sender=u and created_at>now()-interval '1 minute')>=10 then raise exception 'Message rate limit';end if;
+ insert into buklod_ccs_private.office_messages(id,appointment_id,sender,sender_role,body) values(p_id,p_appointment,u,role_name,b);
+ return p_id;
+end $send$;
+create function public.buklod_ccs_office_threads_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $threads$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return coalesce((select jsonb_agg(to_jsonb(x)) from (
+ select a.id as appointment_id,s.name as territory,a.status,
+ case when administrator then coalesce(p.full_name,'Coordinator') else 'Central Coordinator Office' end as title,
+ (select max(m.created_at) from buklod_ccs_private.office_messages m where m.appointment_id=a.id) as last_at,
+ (select count(*) from buklod_ccs_private.office_messages m where m.appointment_id=a.id and m.sender_role=case when administrator then 'COORDINATOR' else 'CENTRAL' end and not exists(select 1 from buklod_ccs_private.office_message_reads rr where rr.message_id=m.id and rr.reader=u)) as unread
+ from buklod_ccs_private.appointments a join public.buklod_scopes s on s.id=a.scope_id left join public.profiles p on p.id=a.holder
+ where (administrator and a.holder<>u and (a.status in ('ACTIVE','LEAVE') or exists(select 1 from buklod_ccs_private.office_messages m where m.appointment_id=a.id))) or (not administrator and a.holder=u and a.status in ('ACTIVE','LEAVE') and a.expires_at>now())
+ order by last_at desc nulls last,a.id limit 100)x),'[]'::jsonb);
+end $threads$;
+create function public.buklod_ccs_office_messages_v1(p_appointment uuid,p_before timestamptz default null,p_before_id uuid default null) returns jsonb
+language plpgsql stable security definer set search_path='' as $page$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not buklod_ccs_private.office_thread_access(u,p_appointment) then raise exception 'Forbidden' using errcode='42501';end if;
+ if (p_before is null)<>(p_before_id is null) then raise exception 'Invalid cursor';end if;
+ return coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at,x.id) from (
+ select m.id,m.sender_role,m.body,m.created_at,m.sender=u as mine from buklod_ccs_private.office_messages m
+ where m.appointment_id=p_appointment and (p_before is null or (m.created_at,m.id)<(p_before,p_before_id))
+ order by m.created_at desc,m.id desc limit 50)x),'[]'::jsonb);
+end $page$;
+create function public.buklod_ccs_office_messages_read_v1(p_appointment uuid,p_ids uuid[]) returns void
+language plpgsql security definer set search_path='' as $read$
+declare u uuid:=auth.uid(); role_name text;
+begin
+ if u is null or not buklod_ccs_private.office_thread_access(u,p_appointment) or p_ids is null or cardinality(p_ids) not between 1 and 50 then raise exception 'Forbidden' using errcode='42501';end if;
+ select case when a.holder=u then 'CENTRAL' else 'COORDINATOR' end into role_name from buklod_ccs_private.appointments a where a.id=p_appointment;
+ insert into buklod_ccs_private.office_message_reads(message_id,reader)
+ select m.id,u from buklod_ccs_private.office_messages m where m.appointment_id=p_appointment and m.id=any(p_ids) and m.sender_role=role_name on conflict do nothing;
+end $read$;
+revoke all on function public.buklod_ccs_office_message_send_v1(uuid,uuid,text),public.buklod_ccs_office_threads_v1(),public.buklod_ccs_office_messages_v1(uuid,timestamptz,uuid),public.buklod_ccs_office_messages_read_v1(uuid,uuid[]) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_office_message_send_v1(uuid,uuid,text),public.buklod_ccs_office_threads_v1(),public.buklod_ccs_office_messages_v1(uuid,timestamptz,uuid),public.buklod_ccs_office_messages_read_v1(uuid,uuid[]) to authenticated;
+-- Region coverage uses only independently reviewed canonical province mappings.
+-- No mutation of shared geography, no regional membership or appointment grant.
+create table buklod_ccs_private.region_coverage (
+ province_id uuid primary key references public.buklod_scopes(id),
+ region_code text not null check(region_code ~ '^[0-9]{2,10}$'),
+ region_name text not null check(char_length(region_name) between 2 and 120),
+ source_ref text not null check(char_length(source_ref) between 10 and 240),
+ submitted_by uuid not null references auth.users(id), approved_by uuid references auth.users(id),
+ version integer not null default 1, updated_at timestamptz not null default now(),
+ check(approved_by is null or approved_by<>submitted_by)
+);
+alter table buklod_ccs_private.region_coverage enable row level security;
+revoke all on buklod_ccs_private.region_coverage from public,anon,authenticated;
+create function public.buklod_ccs_region_submit_v1(p_province uuid,p_code text,p_name text,p_source text) returns void
+language plpgsql security definer set search_path='' as $region$
+declare u uuid:=auth.uid(); c text:=btrim(p_code); n text:=btrim(p_name); s text:=btrim(p_source);
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ if not exists(select 1 from public.buklod_scopes where id=p_province and scope_type='LOCAL' and geo_level='PROVINCE') then raise exception 'Canonical province required';end if;
+ if c is null or c !~ '^[0-9]{2,10}$' or n is null or char_length(n) not between 2 and 120 or s is null or char_length(s) not between 10 and 240 then raise exception 'Documented official region mapping required';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-region-coverage',0));
+ if exists(select 1 from buklod_ccs_private.region_coverage where province_id=p_province and region_code=c and region_name=n and source_ref=s and submitted_by=u) then return;end if;
+ insert into buklod_ccs_private.region_coverage(province_id,region_code,region_name,source_ref,submitted_by) values(p_province,c,n,s,u)
+ on conflict(province_id) do update set region_code=excluded.region_code,region_name=excluded.region_name,source_ref=excluded.source_ref,submitted_by=u,approved_by=null,version=buklod_ccs_private.region_coverage.version+1,updated_at=now();
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'REGION_MAPPING_SUBMITTED',p_province);
+end $region$;
+create function public.buklod_ccs_region_approve_v1(p_province uuid,p_version integer) returns void
+language plpgsql security definer set search_path='' as $approve$
+declare u uuid:=auth.uid(); mapping buklod_ccs_private.region_coverage%rowtype;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-region-coverage',0));
+ select * into mapping from buklod_ccs_private.region_coverage where province_id=p_province for update;
+ if not found or mapping.submitted_by=u or mapping.version is distinct from p_version then raise exception 'Independent current-version review required' using errcode='42501';end if;
+ if mapping.approved_by=u then return;end if;
+ if mapping.approved_by is not null then raise exception 'Mapping already approved';end if;
+ if not exists(select 1 from public.buklod_scopes where id=p_province and scope_type='LOCAL' and geo_level='PROVINCE') then raise exception 'Canonical province unavailable';end if;
+ if exists(select 1 from buklod_ccs_private.region_coverage rc where rc.region_code=mapping.region_code and rc.region_name<>mapping.region_name and rc.approved_by is not null) then raise exception 'Region name conflicts with approved mapping';end if;
+ update buklod_ccs_private.region_coverage set approved_by=u,updated_at=now() where province_id=p_province;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'REGION_MAPPING_APPROVED',p_province);
+end $approve$;
+create function public.buklod_ccs_region_dashboard_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $dashboard$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ return jsonb_build_object('unmapped_provinces',(select count(*) from public.buklod_scopes s where s.scope_type='LOCAL' and s.geo_level='PROVINCE' and not exists(select 1 from buklod_ccs_private.region_coverage rc where rc.province_id=s.id and rc.approved_by is not null)),
+ 'provinces',coalesce((select jsonb_agg(to_jsonb(x)) from (select s.id,s.name,rc.region_code,rc.region_name,rc.source_ref,rc.version,rc.approved_by is not null as approved from public.buklod_scopes s left join buklod_ccs_private.region_coverage rc on rc.province_id=s.id where s.scope_type='LOCAL' and s.geo_level='PROVINCE' order by s.name,s.id limit 500)x),'[]'::jsonb),
+ 'regions',coalesce((with recursive coverage(region_code,region_name,scope_id) as (
+ select rc.region_code,rc.region_name,rc.province_id from buklod_ccs_private.region_coverage rc join public.buklod_scopes s on s.id=rc.province_id and s.scope_type='LOCAL' and s.geo_level='PROVINCE' where rc.approved_by is not null
+ union select c.region_code,c.region_name,s.id from coverage c join public.buklod_scopes s on s.parent_scope_id=c.scope_id where s.scope_type='LOCAL' and s.geo_level in ('MUNICIPALITY_CITY','BARANGAY')
+ ), result as (select c.region_code,c.region_name,s.geo_level,count(*) as total_scopes,count(*) filter(where exists(select 1 from buklod_ccs_private.appointments a where a.scope_id=c.scope_id and buklod_ccs_private.active_holder(a.holder,a.id))) as active_seats from coverage c join public.buklod_scopes s on s.id=c.scope_id group by c.region_code,c.region_name,s.geo_level)
+ select jsonb_agg(to_jsonb(result)) from result),'[]'::jsonb));
+end $dashboard$;
+revoke all on function public.buklod_ccs_region_submit_v1(uuid,text,text,text),public.buklod_ccs_region_approve_v1(uuid,integer),public.buklod_ccs_region_dashboard_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_region_submit_v1(uuid,text,text,text),public.buklod_ccs_region_approve_v1(uuid,integer),public.buklod_ccs_region_dashboard_v1() to authenticated;
+-- Internal leadership certificate, not an Academy academic credential.
+create table buklod_ccs_private.leadership_credentials (
+ holder uuid not null references auth.users(id), curriculum_version text not null,
+ portfolio_id uuid not null references buklod_ccs_private.leadership_portfolios(id),
+ verification_code uuid unique not null default gen_random_uuid(), enabled boolean not null default true,
+ issued_at timestamptz not null default now(), primary key(holder,curriculum_version)
+);
+alter table buklod_ccs_private.leadership_credentials enable row level security;
+revoke all on buklod_ccs_private.leadership_credentials from public,anon,authenticated;
+create function public.buklod_ccs_leadership_credential_v1(p_portfolio uuid) returns uuid
+language plpgsql security definer set search_path='' as $credential$
+declare u uuid:=auth.uid(); cert uuid; portfolio buklod_ccs_private.leadership_portfolios%rowtype;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ select * into portfolio from buklod_ccs_private.leadership_portfolios where id=p_portfolio and holder=u and status='VERIFIED' for update;
+ if not found or portfolio.reviewer is null or portfolio.reviewer=u or not exists(select 1 from public.profiles where id=u and is_active) or not exists(select 1 from buklod_ccs_private.orientation_completion where holder=u and version='CCS-ORIENTATION-1') then raise exception 'Verified own competency portfolio required' using errcode='42501';end if;
+ insert into buklod_ccs_private.leadership_credentials(holder,curriculum_version,portfolio_id) values(u,portfolio.curriculum_version,p_portfolio)
+ on conflict(holder,curriculum_version) do update set enabled=true,portfolio_id=excluded.portfolio_id,verification_code=case when buklod_ccs_private.leadership_credentials.enabled then buklod_ccs_private.leadership_credentials.verification_code else gen_random_uuid() end,issued_at=case when buklod_ccs_private.leadership_credentials.enabled then buklod_ccs_private.leadership_credentials.issued_at else now() end
+ returning verification_code into cert;
+ return cert;
+end $credential$;
+create function public.buklod_ccs_leadership_revoke_v1() returns void
+language plpgsql security definer set search_path='' as $revoke$
+begin
+ if auth.uid() is null then raise exception 'Forbidden' using errcode='42501';end if;
+ update buklod_ccs_private.leadership_credentials set enabled=false where holder=auth.uid();
+end $revoke$;
+create function public.buklod_ccs_leadership_verify_v1(p_code uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $verify$
+declare result jsonb;
+begin
+ if auth.uid() is null then raise exception 'Sign in required' using errcode='42501';end if;
+ select jsonb_build_object('valid',true,'display_name',coalesce(nullif(btrim(p.full_name),''),'BUKLOD participant'),'curriculum_version',lc.curriculum_version,'issued_at',lc.issued_at,'issuer','BUKLOD Community Leadership Network','credential_type','INTERNAL_LEADERSHIP_COMPLETION','academic_credit',false)
+ into result from buklod_ccs_private.leadership_credentials lc join public.profiles p on p.id=lc.holder and p.is_active
+ join buklod_ccs_private.leadership_portfolios lp on lp.id=lc.portfolio_id and lp.holder=lc.holder and lp.status='VERIFIED' and lp.curriculum_version=lc.curriculum_version
+ join buklod_ccs_private.campaigns c on c.id=lp.campaign_id and c.status='VERIFIED' and c.owner_id=lc.holder
+ where lc.verification_code=p_code and lc.enabled;
+ return coalesce(result,jsonb_build_object('valid',false));
+end $verify$;
+revoke all on function public.buklod_ccs_leadership_credential_v1(uuid),public.buklod_ccs_leadership_revoke_v1(),public.buklod_ccs_leadership_verify_v1(uuid) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_leadership_credential_v1(uuid),public.buklod_ccs_leadership_revoke_v1(),public.buklod_ccs_leadership_verify_v1(uuid) to authenticated;
+-- Appointment lifecycle: renewal is voluntary; revocation requires notice and independent decision.
+create table buklod_ccs_private.term_reviews (
+ id uuid primary key, appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ kind text not null check(kind in ('RENEW','REVOKE')), requester uuid not null references auth.users(id),
+ reason text not null check(char_length(reason) between 20 and 2000),
+ status text not null default 'PENDING' check(status in ('PENDING','APPROVED','DECLINED','WITHDRAWN')),
+ response text check(char_length(response) between 10 and 2000), responded_at timestamptz,
+ reviewer uuid references auth.users(id), decision_note text, decided_at timestamptz,
+ expected_expiry timestamptz not null, created_at timestamptz not null default now(),
+ check(reviewer is null or reviewer<>requester)
+);
+create unique index ccs_one_term_review on buklod_ccs_private.term_reviews(appointment_id) where status='PENDING';
+alter table buklod_ccs_private.term_reviews enable row level security;
+revoke all on buklod_ccs_private.term_reviews from public,anon,authenticated;
+create function public.buklod_ccs_term_request_v1(p_id uuid,p_appointment uuid,p_kind text,p_reason text) returns uuid
+language plpgsql security definer set search_path='' as $term$
+declare u uuid:=auth.uid(); n text:=btrim(p_reason); seat buklod_ccs_private.appointments%rowtype; prior buklod_ccs_private.term_reviews%rowtype;
+begin
+ if u is null or p_id is null or p_kind is null or p_kind not in ('RENEW','REVOKE') or n is null or char_length(n) not between 20 and 2000 then raise exception 'Valid term request required';end if;
+ select * into seat from buklod_ccs_private.appointments where id=p_appointment for update;
+ if not found or (p_kind='RENEW' and seat.holder<>u) or (p_kind='REVOKE' and (seat.holder=u or not coalesce(public.buklod_is_system_admin(),false))) then raise exception 'Forbidden' using errcode='42501';end if;
+ select * into prior from buklod_ccs_private.term_reviews where id=p_id;
+ if found then
+  if prior.appointment_id=p_appointment and prior.kind=p_kind and prior.requester=u and prior.reason=n then return p_id;end if;
+  raise exception 'Request conflict';
+ end if;
+ if seat.status not in ('ACTIVE','LEAVE') or seat.expires_at<=now() then raise exception 'Current appointment required';end if;
+ if p_kind='RENEW' and (seat.expires_at>now()+interval '90 days' or not exists(select 1 from public.buklod_scope_memberships where user_id=u and scope_id=seat.scope_id and membership_status='ACTIVE')) then raise exception 'Renewal window or location eligibility not met';end if;
+ if p_kind='REVOKE' and seat.expires_at<now()+interval '7 days' then raise exception 'Term expires before standard notice period';end if;
+ insert into buklod_ccs_private.term_reviews(id,appointment_id,kind,requester,reason,expected_expiry) values(p_id,p_appointment,p_kind,u,n,seat.expires_at);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'TERM_'||p_kind||'_REQUESTED',p_id);
+ return p_id;
+end $term$;
+create function public.buklod_ccs_term_respond_v1(p_id uuid,p_response text) returns void
+language plpgsql security definer set search_path='' as $response$
+declare u uuid:=auth.uid(); n text:=btrim(p_response);
+begin
+ if u is null or n is null or char_length(n) not between 10 and 2000 then raise exception 'Response required';end if;
+ update buklod_ccs_private.term_reviews tr set response=n,responded_at=now()
+ where tr.id=p_id and tr.kind='REVOKE' and tr.status='PENDING' and exists(select 1 from buklod_ccs_private.appointments a where a.id=tr.appointment_id and a.holder=u);
+ if not found then raise exception 'Own pending notice required' using errcode='42501';end if;
+end $response$;
+create function public.buklod_ccs_term_decide_v1(p_id uuid,p_accept boolean,p_note text) returns void
+language plpgsql security definer set search_path='' as $decision$
+declare u uuid:=auth.uid(); n text:=btrim(p_note); tr buklod_ccs_private.term_reviews%rowtype; seat buklod_ccs_private.appointments%rowtype; target uuid;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_accept is null or n is null or char_length(n) not between 20 and 2000 then raise exception 'Independent decision required' using errcode='42501';end if;
+ select appointment_id into target from buklod_ccs_private.term_reviews where id=p_id;
+ select * into seat from buklod_ccs_private.appointments where id=target for update;
+ if not found or seat.holder=u then raise exception 'Forbidden' using errcode='42501';end if;
+ select * into tr from buklod_ccs_private.term_reviews where id=p_id for update;
+ if not found or tr.requester=u then raise exception 'Independent reviewer required' using errcode='42501';end if;
+ if tr.status<>'PENDING' then
+  if tr.reviewer=u and tr.decision_note=n and tr.status=(case when p_accept then 'APPROVED' else 'DECLINED' end) then return;end if;
+  raise exception 'Review already closed';
+ end if;
+ if p_accept then
+  if seat.status not in ('ACTIVE','LEAVE') or seat.expires_at<=now() or seat.expires_at is distinct from tr.expected_expiry then raise exception 'Appointment changed; review cannot be applied';end if;
+  if tr.kind='RENEW' then
+   if not exists(select 1 from public.buklod_scope_memberships where user_id=seat.holder and scope_id=seat.scope_id and membership_status='ACTIVE') then raise exception 'Active location membership required';end if;
+   update buklod_ccs_private.appointments set expires_at=seat.expires_at+interval '1 year' where id=seat.id;
+  else
+   -- No early revocation even if a response was submitted. Ordinary notice period is seven days.
+   if tr.created_at>now()-interval '7 days' then raise exception 'Seven-day notice period not completed';end if;
+   update buklod_ccs_private.appointments set status='REVOKED' where id=seat.id;
+   update buklod_ccs_private.appointment_credentials set enabled=false where appointment_id=seat.id;
+  end if;
+ end if;
+ update buklod_ccs_private.term_reviews set status=case when p_accept then 'APPROVED' else 'DECLINED' end,reviewer=u,decision_note=n,decided_at=now() where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'TERM_DECISION',p_id);
+end $decision$;
+create function public.buklod_ccs_term_withdraw_v1(p_id uuid) returns void
+language plpgsql security definer set search_path='' as $withdraw$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ update buklod_ccs_private.term_reviews set status='WITHDRAWN' where id=p_id and requester=u and status='PENDING';
+ if not found and not exists(select 1 from buklod_ccs_private.term_reviews where id=p_id and requester=u and status='WITHDRAWN') then raise exception 'Own pending request required' using errcode='42501';end if;
+end $withdraw$;
+create function public.buklod_ccs_term_hub_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $hub$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return jsonb_build_object('mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select tr.id,tr.appointment_id,tr.kind,tr.status,tr.reason,tr.response,tr.decision_note,tr.created_at,s.name as territory from buklod_ccs_private.term_reviews tr join buklod_ccs_private.appointments a on a.id=tr.appointment_id join public.buklod_scopes s on s.id=a.scope_id where a.holder=u or tr.requester=u order by tr.created_at desc limit 50)x),'[]'::jsonb),
+ 'review',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select tr.id,tr.appointment_id,tr.kind,tr.status,tr.reason,tr.response,tr.created_at,s.name as territory from buklod_ccs_private.term_reviews tr join buklod_ccs_private.appointments a on a.id=tr.appointment_id join public.buklod_scopes s on s.id=a.scope_id where tr.status='PENDING' and tr.requester<>u and a.holder<>u order by tr.created_at limit 100)x),'[]'::jsonb) else '[]'::jsonb end);
+end $hub$;
+revoke all on function public.buklod_ccs_term_request_v1(uuid,uuid,text,text),public.buklod_ccs_term_respond_v1(uuid,text),public.buklod_ccs_term_decide_v1(uuid,boolean,text),public.buklod_ccs_term_withdraw_v1(uuid),public.buklod_ccs_term_hub_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_term_request_v1(uuid,uuid,text,text),public.buklod_ccs_term_respond_v1(uuid,text),public.buklod_ccs_term_decide_v1(uuid,boolean,text),public.buklod_ccs_term_withdraw_v1(uuid),public.buklod_ccs_term_hub_v1() to authenticated;
 commit;
