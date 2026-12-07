@@ -60,3 +60,6 @@ Dispatch queue hold now feeds daily estimates and month-close eligibility. Added
 
 ## ABC growth participation (DEV standby)
 161/161 recent ABC growth BP receipts matched completed progress by exact point_ledger_id, same user, source_key and completion time. Extend verified adapter, dispatch and audited void reversal to this null-source-ID group; deduplicate by the authoritative BP receipt ID. No retroactive awards or public rates. Weekly Tip: 3/17 Dugtong and 0/12 reaction receipts matched the current canonical interaction/key/time query; retain for evidence reconciliation rather than grant unverified awards. No changes to existing BP.
+
+## V4 daily Bible Quiz participation (post-#1294 DEV continuation)
+Read-only 30-day production aggregate: 192 daily quiz BP receipts; 123 linked to completed same-owner V4 attempts with matching difficulty, of which 71 also have exact recorded awarded BP. Remaining mismatches and legacy-only records require reconciliation; not evidence of fraud. New guarded path covers exact V4 receipt matches for easy/medium/hard, using the actual award ID, canonical local-day key and private source evidence. No Arena, retrospective awards, or private policy weights committed. Same queue and authoritative void correction pathway; all activation switches remain disabled.
