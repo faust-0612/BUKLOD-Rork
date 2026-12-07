@@ -66,5 +66,8 @@ test('career recognition and office retain separate geographic and financial aut
 
 test('protected complaint content is not exposed in ordinary admin review',()=>{const sql=readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8');assert.match(sql,/Independent protection workflow required/);assert.match(sql,/category not in \('PROTECTION','APPEAL'\)/);assert.match(sql,/protection_recusals/);assert.match(sql,/Assigned independent reviewer required/);});
 
-import {parseVolunteerCode,buildCoordinatorPoster} from '../src/lib/communityCoordinatorVolunteer.ts';
+import {parseVolunteerCode} from '../src/lib/communityCoordinatorVolunteer.ts';
+import {buildCoordinatorPoster} from '../src/lib/communityCoordinatorMarketing.ts';
 test('volunteer invitation and print poster use local, validated data',()=>{assert.equal(parseVolunteerCode('BUKLOD-VOLUNTEER:00000000-0000-4000-8000-000000000001'),'00000000-0000-4000-8000-000000000001');assert.equal(parseVolunteerCode('https://evil.example'),null);const matrix={size:21,data:new Uint8Array(441).fill(1)};const svg=buildCoordinatorPoster('abc12345',matrix);assert.match(svg,/https:\/\/buklod\.expo\.app\/register\?ref=ABC12345/);assert.doesNotMatch(svg,/<script|<image|foreignObject/);assert.equal(buildCoordinatorPoster('bad<script>',matrix),null);});
+
+test('automatic enrollment adapter rejects other-account membership manipulation and ambiguous identity',()=>{const sql=readFileSync('scripts/db-reconcile/community_coordinator_enrollment_standby.sql','utf8');assert.match(sql,/auth\.uid\(\) is distinct from new\.user_id/);assert.match(sql,/geo_key=address_key/);assert.match(sql,/MULTIPLE_CANONICAL_IDENTITIES/);assert.match(sql,/risk_status is distinct from 'CLEAR'/);});
