@@ -1,0 +1,60 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-wall-v8-cutover-hardening-20261207.json",
+  "objective": "Harden coordinated Wall v8 candidate against hidden special content and excessive snapshot churn while preserving legacy APIs",
+  "baseRef": "26abc36520e24de0bf6a94bbba77c9b8168d1ffd",
+  "productionBaselineEvidence": "Exact Genesis integration includes coordinated standby candidate; no proof of live v8, no production DDL authorized in this DEV patch.",
+  "chosenApproach": "Shared Wall eligibility filters, account-serialized creation throttle, bounded skip-locked expired-snapshot cleanup, disposable fixture regression.",
+  "selectionRationale": "Avoid wasted visible slots and avoid unbounded private snapshot storage/work without changing v7 or media engine.",
+  "alternativeApproaches": [
+    "Remove legacy v7 (rejected)",
+    "Unbounded global delete (rejected)",
+    "Grant production endpoints before gates (rejected)"
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media"
+  ],
+  "preserveBehaviors": [
+    "Preserve standby ACL, anonymous masking, stable paging, media hydration, ad placement, old clients and independent story/Reels surfaces."
+  ],
+  "regressionTests": [
+    "scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs",
+    "tests/fixtures/genesis-wall-v8-promotion-fixture.sql",
+    "tests/community-wall-v8-navigation-access.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/genesis_wall_v8_promotion_candidate.sql",
+    "scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs",
+    "tests/fixtures/genesis-wall-v8-promotion-fixture.sql",
+    "tests/community-wall-v8-navigation-access.test.mjs",
+    "docs/genesis-wall-v8-cutover.md",
+    ".buklod/scopes/genesis-wall-v8-cutover-hardening-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Run isolated coordinated SQL fixture and protected-feature gate on exact head; verify production-schema and query plans before activation."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "wall-media",
+      "reason": "Avoid spending Wall feed slots on independently rendered posts",
+      "preservedBehaviors": [
+        "No media renderer or ads changed; v7 preserved"
+      ],
+      "tests": [
+        "tests/community-wall-v8-navigation-access.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Preserve page reads while limiting only new snapshots",
+      "preservedBehaviors": [
+        "Keep scope and account isolation, existing cursor stable"
+      ],
+      "tests": [
+        "tests/community-wall-v8-navigation-access.test.mjs"
+      ]
+    }
+  ],
+  "publicationStatus": "DEV_ONLY_STANDBY"
+}

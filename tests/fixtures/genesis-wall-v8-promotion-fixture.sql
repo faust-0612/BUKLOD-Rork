@@ -47,3 +47,8 @@ where cp.id=p and viewer.is_active and cp.is_hidden=false and cp.deleted_at is n
 and (not coalesce(cp.author_only,false) or cp.user_id=auth.uid())
 and cp.audience='public')
 $$;
+
+-- Wall must not spend its candidate slots on content owned by other surfaces.
+update public.community_posts set is_reel=true where id='20000000-0000-0000-0000-000000000254';
+update public.community_posts set body=chr(8203)||chr(8204)||chr(8205)||chr(8288)||body where id='20000000-0000-0000-0000-000000000253';
+update public.community_posts set media_path='fixture/marites-old.jpg' where id='20000000-0000-0000-0000-000000000252';

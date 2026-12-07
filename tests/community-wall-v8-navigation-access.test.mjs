@@ -18,3 +18,13 @@ test('new pager passes opaque cursor and signed-in view identity during mode cha
  assert.match(wall,/wallFeedIdentityRef\.current !== wallFeedIdentity \|\| session\.active !== pageToken/);
  assert.match(wall,/finishWallPage\(session, pageToken\)/);
 });
+
+test('Wall candidate excludes canonical special-post markers and bounds session churn',()=>{
+ const sql=read('scripts/db-reconcile/genesis_wall_v8_promotion_candidate.sql');
+ assert.match(sql,/not coalesce\(p\.is_reel,false\)/);
+ assert.match(sql,/chr\(8203\)\|\|chr\(8204\)\|\|chr\(8205\)\|\|chr\(8288\)/);
+ assert.match(sql,/strpos\(coalesce\(p\.media_path,''\),'marites-'\)=0/);
+ assert.match(sql,/pg_advisory_xact_lock[\s\S]+interval '10 seconds'\)>=4/);
+ assert.match(sql,/limit 100 for update skip locked/);
+ assert.match(sql,/errcode='PT429'/);
+});

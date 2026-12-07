@@ -24,6 +24,10 @@ returns boolean language sql stable security definer set search_path='' as $$
     left join public.buklod_community_root_owners o on o.post_id=p.id
     where p.id=p_post and p.audience='public' and p.scope_id is null
       and p.deleted_at is null and p.is_hidden=false
+      -- Wall-specific rows only; preserve independent Today’s Best/Reels surfaces and v7.
+      and not coalesce(p.is_reel,false)
+      and strpos(coalesce(p.body,''),chr(8203)||chr(8204)||chr(8205)||chr(8288))=0
+      and strpos(coalesce(p.media_path,''),'marites-')=0
       and coalesce(m.moderation_state,'approved')<>'blocked'
       and coalesce(m.privacy,'public') in ('public','anonymous')
       and (not coalesce(p.author_only,false) or
@@ -83,6 +87,19 @@ begin
     if page_offset<>0 then raise exception 'New feed requires offset zero' using errcode='22023'; end if;
     -- Serialize creation per account; cap storage and clean expired snapshots.
     perform pg_advisory_xact_lock(hashtextextended(v_actor::text,8218));
+    -- Only costly snapshot creation is throttled; existing pages remain readable.
+    -- Keep the last four snapshots so the throttle cannot be bypassed by pruning.
+    if (select count(*) from private.buklod_wall_feed_sessions_v8 s
+        where s.actor=v_actor and s.created_at>clock_timestamp()-interval '10 seconds')>=4 then
+      raise exception 'Please retry Wall refresh shortly' using errcode='PT429';
+    end if;
+    -- Opportunistic global expiry maintenance, bounded and nonblocking across accounts.
+    -- No member content is deleted; only expired private snapshot IDs are removed.
+    delete from private.buklod_wall_feed_sessions_v8 s where s.id in (
+      select expired.id from private.buklod_wall_feed_sessions_v8 expired
+      where expired.created_at<=clock_timestamp()-interval '30 minutes'
+      order by expired.created_at,expired.id limit 100 for update skip locked
+    );
     delete from private.buklod_wall_feed_sessions_v8 s where s.actor=v_actor and
       (s.created_at<=now()-interval '30 minutes' or s.id in (
         select old.id from private.buklod_wall_feed_sessions_v8 old where old.actor=v_actor
