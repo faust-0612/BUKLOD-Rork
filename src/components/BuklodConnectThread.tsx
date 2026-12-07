@@ -6531,3 +6531,98 @@ function createThreadStyles(theme: ConnectThemeRoles) {
     },
 
     optionRow: {
+      minHeight: 58,
+      marginBottom: 7,
+      paddingHorizontal:
+        12,
+      paddingVertical: 9,
+      flexDirection:
+        'row',
+      alignItems:
+        'center',
+      gap: 7,
+      borderWidth: 1,
+      borderColor:
+        theme.border,
+      borderRadius: 13,
+      backgroundColor:
+        theme.surface,
+    },
+
+    optionRowSelected: {
+      borderColor:
+        theme.accent,
+      backgroundColor:
+        theme.accentMuted,
+      borderWidth: 2,
+    },
+
+    optionEmoji: {
+      width: 30,
+      textAlign: 'center',
+      fontSize: 21,
+    },
+
+    optionTitle: {
+      color: theme.textPrimary,
+      fontSize: 14,
+      fontWeight: '900',
+    },
+
+    optionSub: {
+      marginTop: 2,
+      color: theme.textMuted,
+      fontSize: 12,
+      lineHeight: 12,
+    },
+
+    cancelRow: {
+      minHeight: 48,
+      marginTop: 3,
+      alignItems:
+        'center',
+      justifyContent:
+        'center',
+    },
+
+    cancelText: {
+      color: theme.textMuted,
+      fontSize: 13.5,
+      fontWeight: '900',
+    },
+  
+  messageSenderAvatar: {
+    position: 'absolute',
+    left: 0,
+    top: 2,
+    zIndex: 6,
+  },
+  messageSenderAvatarOwn: {
+    left: undefined,
+    right: 0,
+  },
+  bubbleWithSenderAvatar: {
+    marginLeft: 44,
+  },
+  bubbleWithSenderAvatarOwn: {
+    marginRight: 44,
+  },
+});
+}
+
+
+
+
+export default function BuklodConnectThread(props: Props) {
+  return (
+    <ConnectThemeProvider>
+      <ChatBackgroundProvider
+        threadId={props.containerId}
+      >
+        <BuklodConnectThreadInner {...props} />
+      </ChatBackgroundProvider>
+    </ConnectThemeProvider>
+  );
+}
+
+
