@@ -20,6 +20,7 @@ try{
  CREATE TABLE private.buklod_pf_user_links(user_id uuid,person_id uuid);
  CREATE TABLE public.buklod_points_ledger(id uuid PRIMARY KEY,user_id uuid,direction text,points int,activity_type text,source_key text,source_id uuid,created_at timestamptz,claim_state text);
  CREATE TABLE public.buklod_abc_growth_progress(user_id uuid,lesson_id text,completed_at timestamptz,point_ledger_id uuid UNIQUE,source_key text,PRIMARY KEY(user_id,lesson_id));
+ CREATE TABLE private.buklod_bible_v4_attempts(id uuid PRIMARY KEY,user_id uuid,local_date date,difficulty text,state text,points_awarded integer,ledger_id uuid UNIQUE,completed_at timestamptz);
  CREATE TABLE public.daily_bible_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz);
  CREATE TABLE public.devotional_reward_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz,completion_id uuid,devotional_id uuid);
  CREATE TABLE public.devotional_completions(id uuid PRIMARY KEY,user_id uuid,devotional_id uuid,completed_at timestamptz);
@@ -65,7 +66,7 @@ try{
  await db.exec("update private.buklod_pf_daily_weight_cutover_v1 set enabled=true,first_period_key=to_char(now() at time zone 'Asia/Manila','YYYY-MM')");
  assert.equal(await award(valid),'POLICY_NOT_ACTIVE');
  // Arbitrary fixture-only weights; not production policy or a BP conversion.
- await db.exec("insert into private.buklod_faith_qmp_policy_v1 values('fixture','daily_bible',7,true),('fixture','devotional',11,true),('fixture','kl_episode_completion',13,true),('fixture','learning_progress_verification',17,true),('fixture','abc_growth_lesson',19,true)");
+ await db.exec("insert into private.buklod_faith_qmp_policy_v1 values('fixture','daily_bible',7,true),('fixture','devotional',11,true),('fixture','kl_episode_completion',13,true),('fixture','learning_progress_verification',17,true),('fixture','abc_growth_lesson',19,true),('fixture','bible_quiz_easy',23,true),('fixture','bible_quiz_medium',23,true),('fixture','bible_quiz_hard',23,true)");
  assert.equal(await award(valid),'RECORDED:QUALIFIED');
  assert.equal(await award(valid),'ALREADY_RECORDED:QUALIFIED');
  assert.equal(await award(await reading(21,u,'rejected')),'SOURCE_NOT_VERIFIED');
@@ -176,6 +177,23 @@ try{
  assert.equal(await resolve(abc1),'REVERSED');
  assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
  assert.equal(Number((await q('select reversed_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].reversed_qmp),26);
+ const quiz=async(n,actor,points=5,owner=actor,state='completed',difficulty='hard')=>{
+  await q("insert into private.buklod_bible_v4_attempts values($1,$2,(now() at time zone 'Asia/Manila')::date,$3,$4,$5,$6,now())",[id(n),owner,difficulty,state,points,id(n+100)]);
+  await q("insert into public.buklod_points_ledger values($1,$2,'credit',5,'bible_quiz_hard','bible_quiz:r3:'||to_char(now() at time zone 'Asia/Manila','YYYY-MM-DD'),null,now(),'pending')",[id(n+100),actor]);
+  return id(n+100);
+ };
+ const quiz1=await quiz(80,u);
+ await db.exec("set fixture.actor='service_role'");
+ assert.equal((await dispatch()).processed,1);
+ assert.equal(await award(quiz1),'ALREADY_RECORDED:QUALIFIED');
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),71);
+ const mismatch=await quiz(81,other,6);
+ assert.equal(await award(mismatch),'SOURCE_NOT_VERIFIED');
+ await q("update public.buklod_points_ledger set claim_state='voided' where id=$1",[quiz1]);
+ await db.exec("set fixture.actor='authenticated'");
+ assert.equal(await resolve(quiz1),'REVERSED');
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
+ console.log('PASS: V4 daily quiz exact receipt, mismatch exclusion, dispatch and reversal');
  console.log('PASS: ABC exact receipt and void reversal with null source_id');
  console.log('PASS: admin-only audited void, exact QMP reversal, replay and queue resolution');
  console.log('PASS: transactional dispatch capture, disabled control, bounded processing, replay, source review and service-only access');

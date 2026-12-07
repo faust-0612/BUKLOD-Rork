@@ -47,3 +47,15 @@ test('the exact Genesis export workflow includes controlled Government locality 
   assert.match(source,/pg_virtualenv/);
   assert.ok(source.includes('supabase/tests/genesis_government_locality_snapshot_security.sql'));
 });
+
+test('exact consolidated QA covers all product changes and integrated standby fixtures',()=>{
+  const source=readFileSync(new URL('../.github/workflows/genesis-206-final-reconciliation-qa.yml',import.meta.url),'utf8');
+  const triggers=source.slice(0,source.indexOf('permissions:'));
+  for(const path of ["src/**","supabase/**","scripts/**","tests/**","assets/**","modules/**","plugins/**","app.config.js","eas.json","package.json","package-lock.json",".github/workflows/**"]) assert.ok(triggers.includes("- '"+path+"'"),path);
+  const isolated=source.slice(source.indexOf('  integrated-standby:'),source.indexOf('  client:'));
+  assert.match(isolated,/git rev-parse HEAD/);
+  for(const script of ['test-daily-qmp-admob-fixture.mjs','test-faith-participation-qmp-fixture.mjs','test-community-coordinator-r1.mjs','test-community-coordinator-standby.mjs','run-genesis-wall-v8-coordinated-fixture.mjs','run-connect-alert-cursor-isolated-qa.mjs','buklod-faith-qmp-dispatch.test.mjs','community-coordinator-navigation-auth-offline.test.mjs','buklod-qmp-lifetime-visibility.test.mjs']) assert.ok(isolated.includes(script),script);
+  assert.doesNotMatch(isolated,/secrets\.|continue-on-error|\|\| true|eas-cli|supabase db push/);
+  assert.match(source,/genesis-206-ci-export.cjs --consolidated-qa/);
+  assert.match(source,/name: Read-only authenticated production channel and runtime inventory/);
+});

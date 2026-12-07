@@ -2,7 +2,7 @@
 -- Approval-source adapter, NOT a generic positive-BP conversion.
 CREATE TABLE IF NOT EXISTS private.buklod_faith_qmp_policy_v1(
  rule_version text NOT NULL REFERENCES private.buklod_community_qmp_rule_versions(rule_version),
- activity_type text NOT NULL CHECK(activity_type IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson')),
+ activity_type text NOT NULL CHECK(activity_type IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard')),
  qmp_weight bigint NOT NULL CHECK(qmp_weight>0),
  enabled boolean NOT NULL DEFAULT false,
  PRIMARY KEY(rule_version,activity_type)
@@ -23,7 +23,7 @@ DECLARE
  v_day date := (now() at time zone 'Asia/Manila')::date;
 BEGIN
  SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id;
- IF NOT FOUND OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson') OR (l.source_id IS NULL AND l.activity_type<>'abc_growth_lesson')
+ IF NOT FOUND OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard') OR (l.source_id IS NULL AND l.activity_type NOT IN ('abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard'))
    OR l.source_key IS NULL THEN RETURN 'UNSUPPORTED_SOURCE'; END IF;
  -- Disabled monthly cutover and unseeded per-rule policy both fail closed.
  IF NOT EXISTS(SELECT 1 FROM private.buklod_pf_daily_weight_cutover_v1 c
@@ -36,13 +36,13 @@ BEGIN
  -- Follow period -> per-person adapter -> ledger -> policy -> source order.
  PERFORM pg_advisory_xact_lock(hashtextextended('buklod:faith-qmp:'||l.user_id::text,0));
  SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id FOR SHARE;
- IF NOT FOUND OR l.user_id IS DISTINCT FROM v_initial_user OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson') OR (l.source_id IS NULL AND l.activity_type<>'abc_growth_lesson')
+ IF NOT FOUND OR l.user_id IS DISTINCT FROM v_initial_user OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard') OR (l.source_id IS NULL AND l.activity_type NOT IN ('abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard'))
   OR l.source_key IS NULL OR l.direction<>'credit' OR l.points<=0
   OR l.claim_state NOT IN ('pending','claimed') THEN RETURN 'INVALID_BP_RECEIPT'; END IF;
  SELECT w.qmp_weight INTO v_weight FROM private.buklod_faith_qmp_policy_v1 w
   WHERE w.rule_version=p.rule_version AND w.activity_type=l.activity_type AND w.enabled FOR SHARE;
  IF v_weight IS NULL THEN RETURN 'POLICY_NOT_ACTIVE'; END IF;
- v_key:='faith-qmp:'||l.activity_type||':'||case when l.activity_type='abc_growth_lesson' then l.id::text when l.activity_type='kl_episode_completion' then l.user_id::text||':'||l.source_id::text else l.source_id::text end;
+ v_key:='faith-qmp:'||l.activity_type||':'||case when l.activity_type IN ('abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard') then l.id::text when l.activity_type='kl_episode_completion' then l.user_id::text||':'||l.source_id::text else l.source_id::text end;
  SELECT e.id,e.state INTO v_event,v_state FROM private.buklod_community_qmp_events e
   WHERE e.source_event_key=v_key AND e.user_id=l.user_id;
  IF FOUND THEN RETURN 'ALREADY_RECORDED:'||v_state; END IF;
@@ -86,11 +86,19 @@ BEGIN
     AND a.supersedes_attempt_id IS NULL AND a.repeat_request_id IS NULL
     AND l.source_key='verification:learning:learner:'||l.user_id::text||':'||a.lesson_id::text
    FOR SHARE;
- ELSE
+ ELSIF l.activity_type='abc_growth_lesson' THEN
    -- ABC progress stores the actual BP receipt ID, not a UUID source_id.
    SELECT true,a.completed_at INTO v_approved,v_approved_at
    FROM public.buklod_abc_growth_progress a WHERE a.point_ledger_id=l.id AND a.user_id=l.user_id
     AND a.source_key=l.source_key AND a.completed_at IS NOT NULL FOR SHARE;
+ ELSE
+   -- Only finalized V4 daily quiz evidence (not Arena, legacy R2/R3, or a raw score).
+   SELECT true,a.completed_at INTO v_approved,v_approved_at
+   FROM private.buklod_bible_v4_attempts a WHERE a.ledger_id=l.id AND a.user_id=l.user_id
+     AND a.state='completed' AND l.activity_type='bible_quiz_'||a.difficulty
+     AND a.points_awarded=l.points AND a.points_awarded>0
+     AND l.source_key='bible_quiz:r3:'||a.local_date::text
+   FOR SHARE;
  END IF;
  IF NOT coalesce(v_approved,false) OR v_approved_at IS NULL OR v_approved_at>l.created_at
    OR l.created_at>=v_approved_at+interval '5 minutes' THEN RETURN 'SOURCE_NOT_VERIFIED'; END IF;
@@ -119,7 +127,7 @@ RETURNS bigint LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $holds
  AND (
  l.id IS NULL OR l.user_id IS DISTINCT FROM e.user_id OR l.direction IS DISTINCT FROM 'credit'
  OR l.claim_state NOT IN ('pending','claimed')
- OR e.source_event_key IS DISTINCT FROM 'faith-qmp:'||l.activity_type||':'||case when l.activity_type='abc_growth_lesson' then l.id::text when l.activity_type='kl_episode_completion' then l.user_id::text||':'||l.source_id::text else l.source_id::text end
+ OR e.source_event_key IS DISTINCT FROM 'faith-qmp:'||l.activity_type||':'||case when l.activity_type IN ('abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard') then l.id::text when l.activity_type='kl_episode_completion' then l.user_id::text||':'||l.source_id::text else l.source_id::text end
  OR EXISTS(SELECT 1 FROM public.buklod_points_ledger x WHERE x.user_id=l.user_id AND x.source_id=l.source_id AND x.direction='debit')
  OR NOT (
   (l.activity_type='daily_bible' AND EXISTS(SELECT 1 FROM public.daily_bible_submissions s WHERE s.id=l.source_id AND s.user_id=l.user_id AND s.status='approved'))
@@ -139,6 +147,11 @@ RETURNS bigint LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $holds
     AND l.source_key='verification:learning:learner:'||l.user_id::text||':'||a.lesson_id::text))
   OR (l.activity_type='abc_growth_lesson' AND EXISTS(SELECT 1 FROM public.buklod_abc_growth_progress a
     WHERE a.point_ledger_id=l.id AND a.user_id=l.user_id AND a.source_key=l.source_key
+    AND a.completed_at<=l.created_at AND l.created_at<a.completed_at+interval '5 minutes'))
+  OR (l.activity_type IN ('bible_quiz_easy','bible_quiz_medium','bible_quiz_hard') AND EXISTS(SELECT 1 FROM private.buklod_bible_v4_attempts a
+    WHERE a.ledger_id=l.id AND a.user_id=l.user_id AND a.state='completed'
+    AND l.activity_type='bible_quiz_'||a.difficulty AND a.points_awarded=l.points AND a.points_awarded>0
+    AND l.source_key='bible_quiz:r3:'||a.local_date::text
     AND a.completed_at<=l.created_at AND l.created_at<a.completed_at+interval '5 minutes'))
  ))
 $holds$;

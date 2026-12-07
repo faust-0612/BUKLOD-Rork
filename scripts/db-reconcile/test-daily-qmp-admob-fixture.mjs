@@ -17,6 +17,7 @@ try {
  CREATE TABLE private.buklod_community_settlement_periods(id uuid PRIMARY KEY,period_key text UNIQUE,status text,starts_at timestamptz,ends_at timestamptz,rule_version text);
  CREATE TABLE public.buklod_points_ledger(id uuid PRIMARY KEY,user_id uuid,direction text,points int,activity_type text,source_key text,source_id uuid,created_at timestamptz,claim_state text);
  CREATE TABLE public.buklod_abc_growth_progress(user_id uuid,lesson_id text,completed_at timestamptz,point_ledger_id uuid UNIQUE,source_key text,PRIMARY KEY(user_id,lesson_id));
+ CREATE TABLE private.buklod_bible_v4_attempts(id uuid PRIMARY KEY,user_id uuid,local_date date,difficulty text,state text,points_awarded integer,ledger_id uuid UNIQUE,completed_at timestamptz);
  CREATE TABLE public.daily_bible_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz);
  CREATE TABLE public.devotional_reward_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz,completion_id uuid,devotional_id uuid);
  CREATE TABLE public.devotional_completions(id uuid PRIMARY KEY,user_id uuid,devotional_id uuid,completed_at timestamptz);
