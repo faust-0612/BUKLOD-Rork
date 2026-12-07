@@ -1,0 +1,39 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-wall-v8-cutover-hardening-20261207.json",
+  "objective": "Harden coordinated Wall v8 candidate against hidden special content and excessive snapshot churn while preserving legacy APIs",
+  "baseRef": "31764b43631e65068ada179080f22db740a38b90",
+  "productionBaselineEvidence": "Exact Genesis integration includes coordinated standby candidate; no proof of live v8, no production DDL authorized in this DEV patch. Exact Wall PR diff reconciled against current integration baseline; previously integrated coordinator scope excluded.",
+  "chosenApproach": "Shared Wall eligibility filters, account-serialized creation throttle, bounded skip-locked expired-snapshot cleanup, disposable fixture regression.",
+  "selectionRationale": "Avoid wasted visible slots and avoid unbounded private snapshot storage/work without changing v7 or media engine.",
+  "alternativeApproaches": [
+    "Remove legacy v7 (rejected)",
+    "Unbounded global delete (rejected)",
+    "Grant production endpoints before gates (rejected)"
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media"
+  ],
+  "preserveBehaviors": [
+    "Preserve standby ACL, anonymous masking, stable paging, media hydration, ad placement, old clients and independent story/Reels surfaces.",
+    "Existing Wall media and navigation regression assertions remain mandatory; standby scripts and fixture do not change protected runtime paths."
+  ],
+  "regressionTests": [
+    "tests/community-wall-v8-navigation-access.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/genesis_wall_v8_promotion_candidate.sql",
+    "scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs",
+    "tests/fixtures/genesis-wall-v8-promotion-fixture.sql",
+    "tests/community-wall-v8-navigation-access.test.mjs",
+    "docs/genesis-wall-v8-cutover.md",
+    ".buklod/scopes/genesis-wall-v8-cutover-hardening-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Run isolated coordinated SQL fixture and protected-feature gate on exact head; verify production-schema and query plans before activation.",
+    "Required coordinated fixture workflow separately executes scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs and tests/fixtures/genesis-wall-v8-promotion-fixture.sql; keep both allowed and unchanged by this metadata correction."
+  ],
+  "lockedFeatureChanges": [],
+  "publicationStatus": "DEV_ONLY_STANDBY"
+}
