@@ -47,3 +47,5 @@ Owner requested inclusion of the entire coordinator subsystem in the consolidate
 
 ## R2 completion DEV
 Dedicated two-way operational Coordinator Office conversations, appointment ACL, idempotent messages, rate limits, keyset pages, per-reader unread and explicit read receipts. Main Connect entry uses the shared disabled release guard; no access to ordinary Connect private/organization chats. Protected cases continue via separate workflows. No push/realtime/offline message delivery yet. No live database or OTA changes.
+
+R2 isolated database authorization QA passed. Corrected governance feature declaration to existing navigation-auth policy and fixed UI pagination to continue after first 50-message page. Final exact Main and governance checks still required.
