@@ -20,8 +20,6 @@
     "Existing Wall media and navigation regression assertions remain mandatory; standby scripts and fixture do not change protected runtime paths."
   ],
   "regressionTests": [
-    "scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs",
-    "tests/fixtures/genesis-wall-v8-promotion-fixture.sql",
     "tests/community-wall-v8-navigation-access.test.mjs"
   ],
   "allowedPaths": [
@@ -33,7 +31,8 @@
     ".buklod/scopes/genesis-wall-v8-cutover-hardening-20261207.json"
   ],
   "acceptanceChecks": [
-    "Run isolated coordinated SQL fixture and protected-feature gate on exact head; verify production-schema and query plans before activation."
+    "Run isolated coordinated SQL fixture and protected-feature gate on exact head; verify production-schema and query plans before activation.",
+    "Required coordinated fixture workflow separately executes scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs and tests/fixtures/genesis-wall-v8-promotion-fixture.sql; keep both allowed and unchanged by this metadata correction."
   ],
   "lockedFeatureChanges": [],
   "publicationStatus": "DEV_ONLY_STANDBY"
