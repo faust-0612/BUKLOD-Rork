@@ -32,16 +32,5 @@
     "Exact live function fingerprint, synthetic daily/creator cap and invalid source/role/snapshot guards; final workflow reruns existing critical regression suites.",
     "Fixture does not prove live concurrency or reaction per-action policy. No production activation."
   ],
-  "lockedFeatureChanges": [
-    {
-      "id": "production-release",
-      "reason": "Retain approved critical isolated regressions in exact consolidated artifact gate.",
-      "preservedBehaviors": [
-        "All previous nonpublishing QA gates retained; no publisher or runtime changes."
-      ],
-      "tests": [
-        "tests/genesis-wall-comment-budget-release-security.test.mjs"
-      ]
-    }
-  ]
+  "lockedFeatureChanges": []
 }
