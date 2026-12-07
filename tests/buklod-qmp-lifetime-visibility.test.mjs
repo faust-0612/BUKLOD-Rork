@@ -63,3 +63,11 @@ test('Member contribution and economy views hide internal weights while retainin
  assert.match(card,/View my BP/);
  assert.doesNotMatch(card,/setData\(\{[^}]*this_month_qmp:\s*0/);
 });
+
+test('private historical parser never includes held points in the qualified total or passes through unknown finance fields',()=>{
+ const row={period_key:'2026-12',qualified_qmp:3,held_qmp:9,status:'OPEN',estimated_share_minor:123};
+ const input={lifetime_qmp:3,periods:[row],private_weight:12};
+ assert.deepEqual(parseCommunityQmpHistory(input),{lifetime_qmp:3,periods:[{period_key:'2026-12',qualified_qmp:3,held_qmp:9,status:'OPEN'}]});
+ assert.equal(parseCommunityQmpHistory({...input,lifetime_qmp:12}),null);
+ assert.equal(parseCommunityQmpHistory({...input,periods:[{...row,held_qmp:'9'}]}),null);
+});
