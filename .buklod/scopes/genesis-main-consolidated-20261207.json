@@ -9,6 +9,7 @@
     ".buklod/scopes/arena-300-match-pickups-20261122.json",
     ".buklod/scopes/arena-library-character-kit-20261122.json",
     ".buklod/scopes/arena-premium-hud-20261121.json",
+    ".buklod/scopes/bsoc-closed-loop-recovery-20261207.json",
     ".buklod/scopes/cluster-most-opened-20261201.json",
     ".buklod/scopes/community-coordinator-welfare-20261207.json",
     ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
@@ -161,7 +162,8 @@
     "Preserve RLS, private finance receipts, account isolation, standby flags and rollback.",
     "Preserve protected environment approval, exact runtime, legacy OTA and separate mandatory cutoff.",
     "Preserve all existing checks, protected regression tests and rejection of missing or extra paths.",
-    "Guarded R1/R2 coordinator intake: no financial, welfare, academic or private message activation; preserve existing MAIN Connect and all account isolation."
+    "Guarded R1/R2 coordinator intake: no financial, welfare, academic or private message activation; preserve existing MAIN Connect and all account isolation.",
+    "Do not replay recovery commands or close human-assigned/recurring cases; keep all recovery playbook activation outside this source-only review."
   ],
   "alternativeApproaches": [
     "Blind direct main merge would bypass cumulative scope and regression review.",
@@ -188,6 +190,8 @@
     "supabase/tests/academy_qr_ingress_v2_role_contract.sql",
     "supabase/tests/academy_qr_lookup_budget_access.sql",
     "supabase/tests/academy_verified_uc_isolated_20261126.sql",
+    "supabase/tests/bsoc_recovery_r2_fixture.sql",
+    "supabase/tests/bsoc_recovery_r2_runtime.sql",
     "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
     "supabase/tests/buklod_bible_v4_acts15_semantic_20261119.sql",
     "supabase/tests/buklod_bible_v4_auto_essay_rubrics_20261118.sql",
@@ -219,6 +223,7 @@
     "supabase/tests/smart_drawer_cloud_behavior_20261201.sql",
     "supabase/tests/sos_urgent_responder_security_20261121.sql",
     "tests/academy-qr-upstream-security.test.mjs",
+    "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
     "tests/buklod-daily-qmp-finance-security.test.mjs",
     "tests/buklod-faith-participation-qmp.test.mjs",
     "tests/buklod-faith-qmp-dispatch.test.mjs",
@@ -255,6 +260,7 @@
     ".buklod/scopes/arena-300-match-pickups-20261122.json",
     ".buklod/scopes/arena-library-character-kit-20261122.json",
     ".buklod/scopes/arena-premium-hud-20261121.json",
+    ".buklod/scopes/bsoc-closed-loop-recovery-20261207.json",
     ".buklod/scopes/cluster-most-opened-20261201.json",
     ".buklod/scopes/community-coordinator-welfare-20261207.json",
     ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
@@ -406,6 +412,7 @@
     ".github/workflows/arena-godot-art-native-qa-20261122.yml",
     ".github/workflows/arena-godot-native-dev-qa-20261122.yml",
     ".github/workflows/arena-godot-vendor-assets-20261122.yml",
+    ".github/workflows/bsoc-recovery-db-qa-20261207.yml",
     ".github/workflows/buklod-arena-inapp-dev-qa.yml",
     ".github/workflows/buklod-arena-ranked-dev-qa.yml",
     ".github/workflows/community-coordinator-r1-qa.yml",
@@ -1237,6 +1244,8 @@
     "design-library/genesis/rank-and-achievements/tabler-shield-check.svg",
     "design-library/genesis/rank-and-achievements/tabler-star-half.svg",
     "design-library/genesis/rank-and-achievements/tabler-trophy.svg",
+    "docs/BSOC_CLOSED_LOOP_RECOVERY_R2.md",
+    "docs/BSOC_CLOSED_LOOP_RECOVERY_R2.sql",
     "docs/BUKLOD_ARENA_GODOT_NATIVE_MIGRATION_20261122.md",
     "docs/BUKLOD_ARENA_PREMIUM_VISUAL_BACKEND_DEV_20261122.md",
     "docs/BUKLOD_COMMUNITY_COORDINATOR_COMPLETION.md",
@@ -1677,6 +1686,7 @@
     "src/app/admin/academy-recipients.tsx",
     "src/app/admin/academy-research-review.tsx",
     "src/app/admin/bible-v4-events.tsx",
+    "src/app/admin/bsoc-conversations.tsx",
     "src/app/admin/bsoc-support.tsx",
     "src/app/admin/churches.tsx",
     "src/app/admin/content-reports.tsx",
@@ -1817,6 +1827,7 @@
     "src/components/BuklodLivingWallArt.tsx",
     "src/components/BuklodMainBrandIntro.tsx",
     "src/components/BuklodMainBrandIntro.web.tsx",
+    "src/components/BuklodMainHealthAgent.tsx",
     "src/components/BuklodMaritesBoard.tsx",
     "src/components/BuklodMaritesBoard.web.tsx",
     "src/components/BuklodMenteeProgressCard.tsx",
@@ -2094,6 +2105,7 @@
     "src/lib/attendance/followUp.ts",
     "src/lib/attendance/narrative.ts",
     "src/lib/attendance/types.ts",
+    "src/lib/bsocRecoveryReceiptQueue.ts",
     "src/lib/buklodAbakaEvidence.ts",
     "src/lib/buklodAdCoverageTelemetry.ts",
     "src/lib/buklodAds.ts",
@@ -2132,6 +2144,7 @@
     "src/lib/buklodKingdomCoreAtlasArt.ts",
     "src/lib/buklodKingdomRoutePolicy.ts",
     "src/lib/buklodLifeLanguage.ts",
+    "src/lib/buklodMainHealth.ts",
     "src/lib/buklodMaritesBoard.ts",
     "src/lib/buklodMentoringSubmission.ts",
     "src/lib/buklodMessagesStatusNote.ts",
@@ -2210,6 +2223,7 @@
     "src/lib/myJourney/export.ts",
     "src/lib/myJourney/model.ts",
     "src/lib/offlineCache.ts",
+    "src/lib/offlineSyncQueue.ts",
     "src/lib/saliksikClient.ts",
     "src/lib/saliksikMastery.mjs",
     "src/lib/season2/buklodDailyProverbsR1.ts",
@@ -2352,6 +2366,8 @@
     "supabase/tests/academy_qr_ingress_v2_role_contract.sql",
     "supabase/tests/academy_qr_lookup_budget_access.sql",
     "supabase/tests/academy_verified_uc_isolated_20261126.sql",
+    "supabase/tests/bsoc_recovery_r2_fixture.sql",
+    "supabase/tests/bsoc_recovery_r2_runtime.sql",
     "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
     "supabase/tests/buklod_admob_full_date_batch_v1.sql",
     "supabase/tests/buklod_bible_v4_acts15_semantic_20261119.sql",
@@ -2417,6 +2433,7 @@
     "tests/arena-protected-feature-lock-20261121.test.mjs",
     "tests/attendance-theme-safe-area-20261203.test.mjs",
     "tests/bible-navigation.test.cjs",
+    "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
     "tests/buklod-abaka-original-evidence-20261129.test.mjs",
     "tests/buklod-academy-automated-oversight.test.mjs",
     "tests/buklod-academy-genesis-isolation.test.mjs",
@@ -2855,19 +2872,24 @@
     "Personal Action Tracker displays owner-only active CCS campaign milestones with bounded pages and guarded account switch; SQL fixtures exercise foreign user/admin, anonymous denial and resignation; no new generic Action Tracker authority or production activation.",
     "Voluntary personal CCS milestone reminders: own active open milestone, server Manila date, mute/resume/seven-day pause; no push or penalty. Exact cumulative MAIN Node regression suite installs locked dependencies instead of failing missing TypeScript. All prior tests still run; remaining historical assertions need explicit reconciliation.",
     "Reconciled latest verified Wall V8 snapshot safety and Quezon City official RSS into consolidated MAIN source; retain PIA regional/city-only locality matching and newer Coordinator milestone workflow; rerun exact candidate CI and build, no prior artifact reuse.",
-    "After bringing in the latest MAIN-only Coordinator Office and private Finance/QMP and Connect candidate sources, retain account-switch, isolated database and release-gate QA for the exact cumulative SHA."
+    "After bringing in the latest MAIN-only Coordinator Office and private Finance/QMP and Connect candidate sources, retain account-switch, isolated database and release-gate QA for the exact cumulative SHA.",
+    "BSOC #1299 exact dfacba90 passed Engineering, MAIN and isolated PostgreSQL QA; merged integration 110d6c01 and RC intake 510e46bf; reverify combined scope, receipt and device/account isolation before any backend activation."
   ],
   "lockedFeatureChanges": [
     {
       "id": "app-runtime",
       "reason": "Integrate the reviewed cumulative Genesis MAIN client and backend source; no change to signed native compatibility contract.",
       "preservedBehaviors": [
-        "Preserve legacy account, consent, runtime and scoped access boundaries; retain existing isolated regression evidence."
+        "Preserve legacy account, consent, runtime and scoped access boundaries; retain existing isolated regression evidence.",
+        "BSOC recovery stays account/device scoped, deduplicated and evidence-gated; review-only SQL and production SHADOW modes are preserved."
       ],
       "tests": [
-        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
+        "supabase/tests/bsoc_recovery_r2_fixture.sql",
+        "supabase/tests/bsoc_recovery_r2_runtime.sql",
+        "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
+        "tests/community-coordinator-marketing.test.mjs",
         "tests/genesis-wall-outbox-media-security.test.mjs",
-        "tests/community-coordinator-marketing.test.mjs"
+        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
       ]
     },
     {
@@ -2956,11 +2978,15 @@
       "id": "backend-security",
       "reason": "Integrate reviewed backend candidate SQL and Edge source; deployment remains separate.",
       "preservedBehaviors": [
-        "Preserve RLS, private finance receipts, account isolation, standby flags and rollback."
+        "Preserve RLS, private finance receipts, account isolation, standby flags and rollback.",
+        "BSOC recovery stays account/device scoped, deduplicated and evidence-gated; review-only SQL and production SHADOW modes are preserved."
       ],
       "tests": [
+        "supabase/tests/bsoc_recovery_r2_fixture.sql",
+        "supabase/tests/bsoc_recovery_r2_runtime.sql",
         "supabase/tests/buklod_government_feed_snapshot_acl.sql",
         "tests/academy-qr-upstream-security.test.mjs",
+        "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
         "tests/buklod-daily-qmp-finance-security.test.mjs",
         "tests/genesis-ad-coverage-database-security.test.mjs",
         "tests/genesis-mentoring-finance-standby-security.test.mjs"
