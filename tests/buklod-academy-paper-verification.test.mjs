@@ -71,10 +71,11 @@ test("web page sends only the proof in the POST body and renders status text", a
   ]) {
     const output = { textContent: "" };
     await runInNewContext(client, {
-      document: { getElementById: () => output },
+      document: { getElementById: () => output, querySelector:()=>({content:'https://buklod-academy-qr.vercel.app/api/verify-academy-qr'}) },
       location: link,
       AbortSignal,
       fetch: async (url, opts) => {
+        assert.equal(url, 'https://buklod-academy-qr.vercel.app/api/verify-academy-qr');
         assert.equal(new URL(url).search, "");
         assert.ok(!url.includes(proof));
         assert.equal(opts.method, "POST");
