@@ -10,6 +10,7 @@
     ".buklod/scopes/arena-library-character-kit-20261122.json",
     ".buklod/scopes/arena-premium-hud-20261121.json",
     ".buklod/scopes/cluster-most-opened-20261201.json",
+    ".buklod/scopes/community-coordinator-welfare-20261207.json",
     ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
     ".buklod/scopes/connect-bounded-offline-read-20261206.json",
     ".buklod/scopes/faith-offline-word-continuity-20261202.json",
@@ -152,7 +153,8 @@
     "Preserve native ABI and historical DEV assets without restoring production Arena entry.",
     "Preserve RLS, private finance receipts, account isolation, standby flags and rollback.",
     "Preserve protected environment approval, exact runtime, legacy OTA and separate mandatory cutoff.",
-    "Preserve all existing checks, protected regression tests and rejection of missing or extra paths."
+    "Preserve all existing checks, protected regression tests and rejection of missing or extra paths.",
+    "Guarded R1/R2 coordinator intake: no financial, welfare, academic or private message activation; preserve existing MAIN Connect and all account isolation."
   ],
   "alternativeApproaches": [
     "Blind direct main merge would bypass cumulative scope and regression review.",
@@ -207,6 +209,8 @@
     "supabase/tests/smart_drawer_cloud_behavior_20261201.sql",
     "supabase/tests/sos_urgent_responder_security_20261121.sql",
     "tests/academy-qr-upstream-security.test.mjs",
+    "tests/community-coordinator-marketing.test.mjs",
+    "tests/community-coordinator-navigation-auth-offline.test.mjs",
     "tests/community-fullscreen-video-ota-20261111.test.mjs",
     "tests/connect-inbox-ads-guard-20261123.test.mjs",
     "tests/dashboard-navigation-auth-20261117.test.mjs",
@@ -237,6 +241,7 @@
     ".buklod/scopes/arena-library-character-kit-20261122.json",
     ".buklod/scopes/arena-premium-hud-20261121.json",
     ".buklod/scopes/cluster-most-opened-20261201.json",
+    ".buklod/scopes/community-coordinator-welfare-20261207.json",
     ".buklod/scopes/connect-alert-cursor-sync-20261206.json",
     ".buklod/scopes/connect-bounded-offline-read-20261206.json",
     ".buklod/scopes/faith-offline-word-continuity-20261202.json",
@@ -381,6 +386,7 @@
     ".github/workflows/arena-godot-vendor-assets-20261122.yml",
     ".github/workflows/buklod-arena-inapp-dev-qa.yml",
     ".github/workflows/buklod-arena-ranked-dev-qa.yml",
+    ".github/workflows/community-coordinator-r1-qa.yml",
     ".github/workflows/community-wall-fair-feed.yml",
     ".github/workflows/community-wall-feed-v8-qa.yml",
     ".github/workflows/community-wall-performance-r2.yml",
@@ -1210,6 +1216,7 @@
     "design-library/genesis/rank-and-achievements/tabler-trophy.svg",
     "docs/BUKLOD_ARENA_GODOT_NATIVE_MIGRATION_20261122.md",
     "docs/BUKLOD_ARENA_PREMIUM_VISUAL_BACKEND_DEV_20261122.md",
+    "docs/BUKLOD_COMMUNITY_COORDINATOR_COMPLETION.md",
     "docs/BUKLOD_EMPIRE_ARENA_LOGIC_V1_20261121.md",
     "docs/BUKLOD_GENESIS_APK_FIRST_OTA_AFTER_20261120.md",
     "docs/BUKLOD_GENESIS_CONSO_STAGING_OTA_PREP_20261120.md",
@@ -1462,6 +1469,11 @@
     "scripts/configure-academy-qr-web-export.mjs",
     "scripts/db-reconcile/academy_hybrid_budget_standby_candidate.sql",
     "scripts/db-reconcile/academy_verified_assessment_guard_candidate.sql",
+    "scripts/db-reconcile/community_coordinator_bp_standby.sql",
+    "scripts/db-reconcile/community_coordinator_enrollment_standby.sql",
+    "scripts/db-reconcile/community_coordinator_r1_candidate.sql",
+    "scripts/db-reconcile/community_coordinator_referral_standby.sql",
+    "scripts/db-reconcile/community_coordinator_scheduler_standby.sql",
     "scripts/db-reconcile/community_wall_feed_v8_candidate.sql",
     "scripts/db-reconcile/compose-genesis-coordinated-cutover.mjs",
     "scripts/db-reconcile/compose-genesis-mentoring-finance-standby.mjs",
@@ -1528,6 +1540,8 @@
     "scripts/db-reconcile/saliksik_r4_release_preflight.sql",
     "scripts/db-reconcile/saliksik_r4_request_quota_serialization_candidate.sql",
     "scripts/db-reconcile/saliksik_r4_service_claim_compatibility_candidate.sql",
+    "scripts/db-reconcile/test-community-coordinator-r1.mjs",
+    "scripts/db-reconcile/test-community-coordinator-standby.mjs",
     "scripts/db-reconcile/test-genesis-backend-contract-local.sh",
     "scripts/db-reconcile/test-genesis-full-fixture-local.sh",
     "scripts/db-reconcile/test-main-package-policy-local.sh",
@@ -1660,6 +1674,7 @@
     "src/app/children-stories/[id].tsx",
     "src/app/clusters/[id].tsx",
     "src/app/clusters/index.tsx",
+    "src/app/community-coordinator.tsx",
     "src/app/community-village.tsx",
     "src/app/connect/community/[scopeId].tsx",
     "src/app/devotional/[id].tsx",
@@ -2134,6 +2149,10 @@
     "src/lib/buklodWallPublishFenceStore.ts",
     "src/lib/buklodWordBibleReference.ts",
     "src/lib/buklodWordSchedule.ts",
+    "src/lib/communityCoordinatorCashPolicy.ts",
+    "src/lib/communityCoordinatorMarketing.ts",
+    "src/lib/communityCoordinatorOrientation.ts",
+    "src/lib/communityCoordinatorVolunteer.ts",
     "src/lib/communityMediaPrefetch.ts",
     "src/lib/communityWallFairRanking.mjs",
     "src/lib/communityWallPageSession.ts",
@@ -2399,6 +2418,8 @@
     "tests/cluster-home-access-theme-20261203.test.mjs",
     "tests/cluster-most-opened-navigation.test.mjs",
     "tests/community-contribution-home-placement-wall-lock-20261107.test.mjs",
+    "tests/community-coordinator-marketing.test.mjs",
+    "tests/community-coordinator-navigation-auth-offline.test.mjs",
     "tests/community-fullscreen-video-ota-20261111.test.mjs",
     "tests/community-revenue-member-ui-20261109.test.mjs",
     "tests/community-video-ad-layout-20261107.test.mjs",
@@ -2774,7 +2795,8 @@
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
     "Run original protected feature and engineering regression gates, all changed Node regressions, and existing main-target CI. Do not exempt failing suites.",
-    "Use fresh exact nonpublishing Android artifact after source changes; protected credentials, prepared backend receipt and rollback required for publication. Manual functional verification follows OTA."
+    "Use fresh exact nonpublishing Android artifact after source changes; protected credentials, prepared backend receipt and rollback required for publication. Manual functional verification follows OTA.",
+    "Exact CCS R1/R2 isolated database and client regression checks run on the final coordinated Android artifact. Standby intake is not complete CCS release."
   ],
   "lockedFeatureChanges": [
     {
@@ -2785,7 +2807,8 @@
       ],
       "tests": [
         "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
-        "tests/genesis-wall-outbox-media-security.test.mjs"
+        "tests/genesis-wall-outbox-media-security.test.mjs",
+        "tests/community-coordinator-marketing.test.mjs"
       ]
     },
     {
@@ -2807,7 +2830,8 @@
       ],
       "tests": [
         "tests/dashboard-navigation-auth-20261117.test.mjs",
-        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
+        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
+        "tests/community-coordinator-navigation-auth-offline.test.mjs"
       ]
     },
     {

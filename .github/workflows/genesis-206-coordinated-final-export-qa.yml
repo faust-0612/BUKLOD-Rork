@@ -60,6 +60,10 @@ jobs:
           node scripts/db-reconcile/run-genesis-mentoring-finance-standby-fixture.mjs
           node scripts/db-reconcile/run-genesis-ad-coverage-fixture.mjs
           node scripts/db-reconcile/run-genesis-wall-comment-budget-fixture.mjs
+          export PGLITE_ENTRY="$BUKLOD_PGLITE_PACKAGE_DIR/dist/index.js"
+          node scripts/db-reconcile/test-community-coordinator-r1.mjs
+          node scripts/db-reconcile/test-community-coordinator-standby.mjs
+          node --experimental-strip-types --test tests/community-coordinator-marketing.test.mjs tests/community-coordinator-navigation-auth-offline.test.mjs
   client:
     runs-on: ubuntu-latest
     timeout-minutes: 35
