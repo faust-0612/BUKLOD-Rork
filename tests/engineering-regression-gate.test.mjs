@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { assessChanges } from '../scripts/engineering-regression-gate.mjs';
+import { assessChanges, validateGenesisMainScope } from '../scripts/engineering-regression-gate.mjs';
 
 const goodManifest = {
   contractVersion: 2, objective: 'Prevent regressions', baseRef: 'abc123',
@@ -228,4 +228,18 @@ test('Nov16 cumulative source reconciles exactly declared component manifests an
  assert.deepEqual(assessChanges(files,manifest,{consolidatedRc:true}).failures,[]);
  assert.match(assessChanges([...files,'.buklod/scopes/undeclared.json'],manifest,{consolidatedRc:true}).failures.join(' '),/enumerate every changed component scope/);
  assert.ok(fs.readFileSync(new URL('../scripts/engineering-regression-gate.mjs',import.meta.url),'utf8').includes("'integration/nov16-current-wall-ads-zoom-rc-safe'"));
+});
+
+
+test('Genesis MAIN cumulative review pins base and exact paths without publication authorization',()=>{
+ const scope=JSON.parse(fs.readFileSync(new URL('../.buklod/scopes/genesis-main-consolidated-20261207.json',import.meta.url),'utf8'));
+ const sha='7660dc1e7a509f8ca1ccf148b81a8e8f14cce190';
+ const paths=scope.allowedPaths;
+ assert.deepEqual(validateGenesisMainScope(paths,scope,sha),[]);
+ assert.deepEqual(assessChanges(paths,scope,{consolidatedRc:true,requireScope:true}).failures,[]);
+ assert.match(validateGenesisMainScope(paths,scope,'0'.repeat(40)).join(' '),/baseline changed/);
+ assert.match(validateGenesisMainScope([...paths,'src/unreviewed.ts'],scope,sha).join(' '),/inventory mismatch/);
+ assert.match(validateGenesisMainScope(paths.slice(1),scope,sha).join(' '),/inventory mismatch/);
+ assert.match(validateGenesisMainScope(paths,{...scope,productionOtaAuthorized:true},sha).join(' '),/source-only/);
+ assert.match(assessChanges(paths,scope,{consolidatedRc:false,requireScope:true}).failures.join(' '),/Only one new scope/);
 });

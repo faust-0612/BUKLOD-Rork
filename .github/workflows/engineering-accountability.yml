@@ -30,6 +30,13 @@ jobs:
           PR_BASE: ${{ github.base_ref || 'main' }}
         run: |
           case "$PR_HEAD" in
+            qa/genesis-206-coordinated-final-20261206)
+              # Exact cumulative MAIN source review only. No publisher permission.
+              if [ "$PR_BASE" = "main" ]; then
+                test "$(git rev-parse main)" = "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190"
+                echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/genesis-main-consolidated-20261207.json" >> "$GITHUB_ENV"
+                echo "BUKLOD_CONSOLIDATED_RC_GATE=true" >> "$GITHUB_ENV"
+              fi;;
             dev/genesis-responsive-interactions-20261201)
               if [ "$PR_BASE" = "dev/genesis-connect-messenger-reliability-20261130" ]; then
                 echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/genesis-responsive-interactions-20261201.json" >> "$GITHUB_ENV"

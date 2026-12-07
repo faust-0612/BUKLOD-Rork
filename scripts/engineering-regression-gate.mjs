@@ -95,6 +95,23 @@ export function assessChanges(changedPaths, manifest = null, { consolidatedRc = 
   return { failures, requiredAreas: requiredAreas.map(a => a.id), modifiedProduct, modifiedTests };
 }
 
+// Exact Genesis MAIN inventory is deliberately stricter than ordinary workstream allowlists.
+export function validateGenesisMainScope(paths, manifest, baseSha) {
+  const errors=[];
+  if(baseSha !== '7660dc1e7a509f8ca1ccf148b81a8e8f14cce190' || manifest?.baseRef !== baseSha)
+    errors.push('Genesis MAIN comparison baseline changed');
+  if(manifest?.scopeManifestPath !== '.buklod/scopes/genesis-main-consolidated-20261207.json' ||
+     manifest?.productionOtaAuthorized !== false || manifest?.signedReleaseReady !== false ||
+     manifest?.releaseStatus !== 'SOURCE_REVIEW_ONLY_NO_PUBLICATION')
+    errors.push('Genesis MAIN manifest is not a source-only review');
+  const allowed=manifest?.allowedPaths;
+  const actual=new Set(paths);
+  if(!Array.isArray(allowed) || new Set(allowed).size !== allowed.length ||
+     allowed.length !== actual.size || allowed.some(p=>!actual.has(p)))
+    errors.push('Genesis MAIN exact path inventory mismatch');
+  return errors;
+}
+
 export function changedPathsSince(baseRef) {
   if (!baseRef || !/^[\w./-]+$/.test(baseRef) || baseRef.startsWith('-')) throw new Error('Explicit safe baseline reference required.');
   const raw = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMRD', baseRef + '...HEAD', '--'], { encoding: 'utf8' });
@@ -128,7 +145,12 @@ function runCli() {
     process.env.BUKLOD_CONSOLIDATED_RC_GATE === 'true' &&
     base === 'main' &&
     ['integration/buklod-nov10-single-source-ota', 'integration/buklod-nov11-postprod-conso-ota', 'integration/buklod-nov11-complete-source-hold-20261111', 'integration/buklod-nov11-reconciled-ota-candidate', 'integration/buklod-nov11-igpat-marites-wonder-qmp-kingdommap-rc', 'release/buklod-prod-rc-staging-20261114', 'integration/nov16-current-wall-ads-zoom-rc-safe'].includes(process.env.GITHUB_HEAD_REF);
-  const cumulativeRc = cumulativeMainRc || stagingSourceHold || nativeGodotSourceHold;
+  const genesisMainSourceReview =
+    process.env.BUKLOD_CONSOLIDATED_RC_GATE === 'true' &&
+    base === 'main' &&
+    process.env.GITHUB_HEAD_REF === 'qa/genesis-206-coordinated-final-20261206' &&
+    process.env.BUKLOD_SCOPE_MANIFEST === '.buklod/scopes/genesis-main-consolidated-20261207.json';
+  const cumulativeRc = cumulativeMainRc || stagingSourceHold || nativeGodotSourceHold || genesisMainSourceReview;
   const manifestPath = process.env.BUKLOD_SCOPE_MANIFEST;
   if (changedScope.length === 1 || (cumulativeRc && changedScope.includes(manifestPath))) {
     const selected = changedScope.length === 1 ? changedScope[0] : manifestPath;
@@ -150,6 +172,11 @@ function runCli() {
         console.error('REGRESSION BLOCK: component scope must be v2: ' + scopedPath); process.exitCode = 1; return;
       }
     }
+  }
+  if(genesisMainSourceReview){
+    const baseSha=execFileSync('git',['rev-parse',base],{encoding:'utf8'}).trim();
+    const failures=validateGenesisMainScope(paths,manifest,baseSha);
+    if(failures.length){for(const e of failures)console.error('REGRESSION BLOCK:',e);process.exitCode=1;return;}
   }
   const result = assessChanges(paths, manifest, { consolidatedRc: cumulativeRc, requireScope: true });
   for (const failure of result.failures) console.error('REGRESSION BLOCK:', failure);

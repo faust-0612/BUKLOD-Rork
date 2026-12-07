@@ -147,3 +147,16 @@ test('Genesis contrast workflow addition preserves existing mandatory guards', (
   assert.match(workflow, /node scripts\/protected-feature-lock\.mjs/);
   assert.match(workflow, /node scripts\/engineering-accountability-gate\.mjs/);
 });
+
+
+test('Genesis MAIN cumulative scope retains every protected feature declaration',()=>{
+ const scope=JSON.parse(readFileSync(new URL('../.buklod/scopes/genesis-main-consolidated-20261207.json',import.meta.url),'utf8'));
+ const entries=scope.allowedPaths.map(path=>({status:'M',path}));
+ assert.deepEqual(assessProtectedFeatureLock(entries,scope).failures,[]);
+ assert.equal(scope.lockedFeatureChanges.length,11);
+ assert.equal(scope.productionOtaAuthorized,false);
+ assert.match(assessProtectedFeatureLock([...entries,{status:'M',path:'src/unreviewed.ts'}],scope).failures.join(' '),/outside work scope/);
+ const workflow=readFileSync(new URL('../.github/workflows/engineering-accountability.yml',import.meta.url),'utf8');
+ assert.match(workflow,/qa\/genesis-206-coordinated-final-20261206\)/);
+ assert.ok(workflow.includes('7660dc1e7a509f8ca1ccf148b81a8e8f14cce190'));
+});
