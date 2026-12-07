@@ -1151,4 +1151,77 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_service_evidence_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_service_evidence_v1() to authenticated;
+-- Neutral competency portfolio: no academic credit or certificate issuance.
+create table buklod_ccs_private.leadership_portfolios (
+ id uuid primary key, holder uuid not null references auth.users(id),
+ appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ campaign_id uuid not null references buklod_ccs_private.campaigns(id),
+ curriculum_version text not null default 'CCS-LEADERSHIP-1',
+ outreach text not null check(char_length(outreach) between 50 and 2000),
+ consent text not null check(char_length(consent) between 50 and 2000),
+ reflection text not null check(char_length(reflection) between 50 and 2000),
+ status text not null default 'PENDING' check(status in ('PENDING','VERIFIED','RETURNED')),
+ reviewer uuid references auth.users(id), review_note text, score integer check(score between 0 and 100),
+ version integer not null default 1, created_at timestamptz not null default now(),
+ reviewed_at timestamptz, check(reviewer is null or reviewer<>holder),
+ unique(holder,curriculum_version,campaign_id)
+);
+alter table buklod_ccs_private.leadership_portfolios enable row level security;
+revoke all on buklod_ccs_private.leadership_portfolios from public,anon,authenticated;
+create function public.buklod_ccs_portfolio_submit_v1(p_id uuid,p_appointment uuid,p_campaign uuid,p_outreach text,p_consent text,p_reflection text) returns uuid
+language plpgsql security definer set search_path='' as $portfolio$
+declare u uuid:=auth.uid(); a text:=btrim(p_outreach); b text:=btrim(p_consent); c text:=btrim(p_reflection); prior buklod_ccs_private.leadership_portfolios%rowtype;
+begin
+ if u is null or not buklod_ccs_private.active_holder(u,p_appointment) then raise exception 'Active appointment required' using errcode='42501';end if;
+ if p_id is null or a is null or b is null or c is null or char_length(a) not between 50 and 2000 or char_length(b) not between 50 and 2000 or char_length(c) not between 50 and 2000 then raise exception 'Complete all competency evidence';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-portfolio:'||u::text,0));
+ select * into prior from buklod_ccs_private.leadership_portfolios where id=p_id;
+ if found then
+  if prior.holder=u and prior.appointment_id=p_appointment and prior.campaign_id=p_campaign and prior.outreach=a and prior.consent=b and prior.reflection=c then return p_id;end if;
+  raise exception 'Request conflict';
+ end if;
+ if not exists(select 1 from buklod_ccs_private.orientation_completion where holder=u and version='CCS-ORIENTATION-1') then raise exception 'Complete orientation first';end if;
+ if not exists(select 1 from buklod_ccs_private.campaigns where id=p_campaign and owner_id=u and appointment_id=p_appointment and status='VERIFIED' and reviewed_by is not null and reviewed_by<>u) then raise exception 'Verified own campaign required';end if;
+ if (select count(*) from buklod_ccs_private.leadership_portfolios where holder=u and created_at>now()-interval '30 days')>=3 then raise exception 'Portfolio submission limit';end if;
+ insert into buklod_ccs_private.leadership_portfolios(id,holder,appointment_id,campaign_id,outreach,consent,reflection) values(p_id,u,p_appointment,p_campaign,a,b,c);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'LEADERSHIP_PORTFOLIO_SUBMITTED',p_id);
+ return p_id;
+end $portfolio$;
+create function public.buklod_ccs_portfolio_review_v1(p_id uuid,p_version integer,p_outreach integer,p_consent integer,p_planning integer,p_note text) returns text
+language plpgsql security definer set search_path='' as $review$
+declare u uuid:=auth.uid(); p buklod_ccs_private.leadership_portfolios%rowtype; n text:=btrim(p_note); total integer; decision text;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ if p_outreach is null or p_consent is null or p_planning is null or p_outreach not between 0 and 100 or p_consent not between 0 and 100 or p_planning not between 0 and 100 or n is null or char_length(n) not between 30 and 2000 then raise exception 'Rubric and documented review required';end if;
+ select * into p from buklod_ccs_private.leadership_portfolios where id=p_id for update;
+ if not found or p.holder=u then raise exception 'Independent review required' using errcode='42501';end if;
+ if p_version is distinct from p.version or p.status<>'PENDING' then raise exception 'Reload changed portfolio' using errcode='40001';end if;
+ total:=(p_outreach*30+p_consent*40+p_planning*30+50)/100;
+ decision:=case when total>=80 and least(p_outreach,p_consent,p_planning)>=70 and p_consent>=80 then 'VERIFIED' else 'RETURNED' end;
+ if not exists(select 1 from buklod_ccs_private.campaigns where id=p.campaign_id and owner_id=p.holder and status='VERIFIED') then raise exception 'Campaign no longer verified';end if;
+ update buklod_ccs_private.leadership_portfolios set status=decision,reviewer=u,review_note=n,score=total,reviewed_at=now(),version=version+1 where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'LEADERSHIP_PORTFOLIO_'||decision,p_id);
+ return decision;
+end $review$;
+create function public.buklod_ccs_portfolio_revise_v1(p_id uuid,p_version integer,p_outreach text,p_consent text,p_reflection text) returns void
+language plpgsql security definer set search_path='' as $revise$
+declare u uuid:=auth.uid(); a text:=btrim(p_outreach); b text:=btrim(p_consent); c text:=btrim(p_reflection);
+begin
+ if u is null or a is null or b is null or c is null or char_length(a) not between 50 and 2000 or char_length(b) not between 50 and 2000 or char_length(c) not between 50 and 2000 then raise exception 'Complete all competency evidence';end if;
+ update buklod_ccs_private.leadership_portfolios set outreach=a,consent=b,reflection=c,status='PENDING',reviewer=null,review_note=null,score=null,reviewed_at=null,version=version+1 where id=p_id and holder=u and version=p_version and status='RETURNED' and buklod_ccs_private.active_holder(u,appointment_id);
+ if not found then raise exception 'Own returned portfolio required' using errcode='42501';end if;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'LEADERSHIP_PORTFOLIO_REVISED',p_id);
+end $revise$;
+create function public.buklod_ccs_portfolio_hub_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $hub$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return jsonb_build_object('academy_credit_enabled',false,'curriculum_version','CCS-LEADERSHIP-1',
+ 'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select p.id,p.campaign_id,c.title as campaign_title,p.status,p.version,p.score,p.review_note,p.outreach,p.consent,p.reflection from buklod_ccs_private.leadership_portfolios p join buklod_ccs_private.campaigns c on c.id=p.campaign_id where p.holder=u order by p.created_at desc limit 30)x),'[]'::jsonb),
+ 'review',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select p.id,p.holder,p.campaign_id,c.title as campaign_title,p.status,p.version,p.outreach,p.consent,p.reflection from buklod_ccs_private.leadership_portfolios p join buklod_ccs_private.campaigns c on c.id=p.campaign_id where p.holder<>u and p.status='PENDING' order by p.created_at limit 100)x),'[]'::jsonb) else '[]'::jsonb end);
+end $hub$;
+revoke all on function public.buklod_ccs_portfolio_submit_v1(uuid,uuid,uuid,text,text,text),public.buklod_ccs_portfolio_review_v1(uuid,integer,integer,integer,integer,text),public.buklod_ccs_portfolio_revise_v1(uuid,integer,text,text,text),public.buklod_ccs_portfolio_hub_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_portfolio_submit_v1(uuid,uuid,uuid,text,text,text),public.buklod_ccs_portfolio_review_v1(uuid,integer,integer,integer,integer,text),public.buklod_ccs_portfolio_revise_v1(uuid,integer,text,text,text),public.buklod_ccs_portfolio_hub_v1() to authenticated;
 commit;

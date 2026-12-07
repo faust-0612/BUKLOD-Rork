@@ -25,7 +25,8 @@
     "Disabled-by-default canonical BP adapter with verified source, active rule, idempotency, independent pending invalidation and claimed finance hold.",
     "Six additional service evidence categories with period, reference and campaign uniqueness, independent evidence-only review, no automatic issuance; canonical award UI respects disabled flag.",
     "Eight canonical service award categories, distinct evidence reviewer/award operator, canonical rule caps, separately gated exceptional awards, source-kind idempotency, no live activation.",
-    "Activity evidence SQL alias cannot shadow PL/pgSQL award evidence record; regression fixture retains all eight award assertions."
+    "Activity evidence SQL alias cannot shadow PL/pgSQL award evidence record; regression fixture retains all eight award assertions.",
+    "Neutral leadership portfolio with verified owned campaign, orientation, consent-weighted rubric, isolated owner and independent admin review/revision; no Academy UC."
   ],
   "preserveBehaviors": [
     "Existing navigation, referral financial rules, authentication and membership isolation remain unchanged.",
