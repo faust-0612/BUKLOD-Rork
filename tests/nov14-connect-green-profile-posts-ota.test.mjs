@@ -27,9 +27,10 @@ test('filtered Marites cannot starve owner post preview and account filters rema
  assert.ok(lib.includes("if (rows.length < pageSize) break;"));
 });
 test('dark HIBLA header stays visible with transparent, aligned contact avatars',()=>{
- assert.ok(connect.includes('backgroundColor: HIBLA.pine'));
- assert.ok(connect.includes('color: HIBLA.gold'));
- assert.ok(connect.includes("color: '#FFFFFF',\n      fontSize: buklodVisual.type.title"));
+ assert.match(connect,/backgroundColor: theme.headerSurface/);
+ assert.match(connect,/color: theme.accent/);
+ assert.match(connect,/color: theme.textPrimary,\s*fontSize: buklodVisual.type.title/);
+ assert.match(connect,/backgroundColor: isGenesisPreviewBuild\(\) && theme.canvas===/);
  assert.ok(connect.includes('borderBottomLeftRadius: 25'));
  assert.match(connect, /searchDock:\s*\{[\s\S]*?marginTop:\s*4/);
  assert.ok(!connect.includes('marginTop: -12'));
@@ -43,11 +44,15 @@ test('dark HIBLA header stays visible with transparent, aligned contact avatars'
 test('Connect navigation tabs stay before people and ad inventory',()=>{
  const tab=connect.indexOf('<ConnectInboxTabs\n');
  const people=connect.indexOf('<ConnectSuggestedContacts\n');
- const ad=connect.indexOf('<BuklodFirstViewAd\n',connect.indexOf('const renderHiblaHeader'));
+ const ad=connect.indexOf('<BuklodAdMobBanner placement="messages"');
  assert.ok(tab>0 && people>tab && ad>people);
  assert.equal(connect.split('<ConnectInboxTabs\n').length-1,1);
- for(const id of ['connect_personal_first_view','connect_community_first_view','connect_personal_inline_4','connect_community_inline_4'])
-  assert.ok(connect.includes(id),id);
- for(const preserved of ['onTabChange={setTab}','openPersonalThread','openCommunityRoom'])
+ assert.match(connect,/enabled: !isSearching && !query.trim\(\) && tab !== 'requests' && inboxFilter === 'all'/);
+ assert.match(connect,/namespace: tab === 'community' \? `community_\$\{communityFilter\}` : 'personal'/);
+ const cadence=read('src/lib/connectInboxAdCadence.ts');
+ assert.match(cadence,/CONNECT_INBOX_AD_INTERVAL = 5/);
+ assert.match(cadence,/\(index \+ 1\) % CONNECT_INBOX_AD_INTERVAL === 0/);
+ assert.match(connect,/onTabChange=\{next=>\{setTab\(next\);setInboxFilter\('all'\);\}\}/);
+ for(const preserved of ['openPersonalThread','openCommunityRoom'])
   assert.ok(connect.includes(preserved),preserved);
 });

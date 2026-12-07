@@ -29,3 +29,10 @@ test('one-time handoff rejects legacy, arbitrary or token-in-query destinations'
   assert.match(entry,/destination\.hash !== '#buklod_quiz_token_hash='/);
   assert.match(entry,/await Linking\.openURL\(launchUrl\)/);
 });
+
+test('Quiz workflows require central v2 and preserve the destination validator exception only',()=>{
+ for(const path of ['.github/workflows/quiz_sso_pr_qa.yml','.github/workflows/my_classroom_pr_qa.yml']){
+  const w=read(path);assert.match(w,/node --test tests\/quiz-central-entry-retired-backend.test.cjs/);assert.match(w,/grep -F 'buklod-quiz-entry-v2'/);assert.doesNotMatch(w,/grep -F 'buklod-quiz-main-entry-v1'/);
+ }
+ assert.match(read('.github/workflows/quiz_sso_pr_qa.yml'),/--exclude=buklodQuizEntry.ts/);
+});

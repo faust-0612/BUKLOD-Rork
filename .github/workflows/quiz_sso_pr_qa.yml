@@ -41,7 +41,8 @@ jobs:
           set -euo pipefail
 
           grep -F 'BUKLOD_QUIZ_UNIFIED_MAIN_ENTRY_R21' 'src/lib/buklodQuizEntry.ts'
-          grep -F 'buklod-quiz-main-entry-v1' 'src/lib/buklodQuizEntry.ts'
+          node --test tests/quiz-central-entry-retired-backend.test.cjs
+          grep -F 'buklod-quiz-entry-v2' 'src/lib/buklodQuizEntry.ts'
           grep -F 'supabase.auth.getUser(accessToken)' 'src/lib/buklodQuizEntry.ts'
           grep -F 'supabase.auth.refreshSession()' 'src/lib/buklodQuizEntry.ts'
           grep -F 'await Linking.openURL(launchUrl)' 'src/lib/buklodQuizEntry.ts'
@@ -53,7 +54,8 @@ jobs:
           grep -F "source: 'buklod-main-faculty-examiner'" 'src/app/profile/buklod-faculty.tsx'
           grep -F "source: 'buklod-main-faculty-results'" 'src/app/profile/buklod-faculty-quiz-results.tsx'
 
-          if grep -R -n -F 'https://buklod-quiz.expo.app' src; then
+          # The canonical validator must know the exact permitted origin. Other callers may not hardcode it.
+          if grep -R -n -F --exclude=buklodQuizEntry.ts 'https://buklod-quiz.expo.app' src; then
             echo 'ERROR: client-side bare BUKLOD Quiz URL detected. Use openBuklodQuizFromMain().' >&2
             exit 1
           fi

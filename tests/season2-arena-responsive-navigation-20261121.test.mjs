@@ -25,7 +25,7 @@ test('game controls and actors respect short landscape height', () => {
 test('global nav, ads and floating map return never cover the Arena', () => {
   assert.match(shell, /immersiveArena = normalizeBuklodPathname\(pathname\) === '\/games\/empire-arena'/);
   assert.match(shell, /!immersiveIgpat && !immersiveArena \? <BuklodFocusAppAdStrip/);
-  assert.match(shell, /!immersiveArena && !keyboardVisible/);
+  assert.match(shell, /immersiveIgpat \|\| immersiveArena \|\| immersiveConversation\s*\? 0\s*: keyboardVisible\s*\? 0/);
   assert.match(shell, /!immersiveIgpat && !immersiveConversation && rawNavOccupied > 0 && !immersiveArena/);
 });
 test('practice remains isolated from reward balances and ranked stays gated', () => {

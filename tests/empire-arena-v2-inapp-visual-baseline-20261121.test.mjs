@@ -14,8 +14,9 @@ const portal = readFileSync(join(ROOT, 'src/features/season2/genesis/GenesisKing
 const baseline = readFileSync(join(ROOT, 'src/features/games/empire/arenaVisualBaseline.ts'), 'utf8');
 const engine = readFileSync(join(ROOT, 'experiments/empire-arena-v2/arena-v2-engine.mjs'), 'utf8');
 
-test('Arena is an Expo Router screen inside the ONE BUKLOD app, using original offline engine', () => {
-  assert.match(portal, /router\.push\('\/games\/empire-arena'/);
+test('Arena is excluded from MAIN entry while retained offline development engine is unchanged', () => {
+  assert.doesNotMatch(portal, /\/games\/empire-arena/);
+  assert.match(route, /if \(process.env.EXPO_PUBLIC_APP_ENV === 'production' \|\| process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC === 'true' \|\| !isGenesisPreviewBuild\(\)\) return <Redirect href="\/\(tabs\)\/buklod"\/>/);
   assert.match(route, /createPractice/);
   assert.match(route, /command\(game, localSeat, action\)/);
   assert.match(route, /tick\(state\)/);

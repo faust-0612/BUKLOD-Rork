@@ -1007,7 +1007,9 @@ export default function EmpireArenaRouteGuard() {
   const {user,loading,profile}=useAuth();
   const {requiresAcceptance}=useCompliance();
   const {config}=useRuntimeConfig();
-  if (!isGenesisPreviewBuild()) return <Redirect href="/(tabs)/buklod"/>;
+  // The shared Genesis predicate also includes the production RC flag. Never
+  // let a direct URL restore the explicitly retired MAIN Arena surface.
+  if (process.env.EXPO_PUBLIC_APP_ENV === 'production' || process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC === 'true' || !isGenesisPreviewBuild()) return <Redirect href="/(tabs)/buklod"/>;
   if (loading && !user) return <View style={{flex:1,backgroundColor:'#071523'}}/>;
   if (!user) return <Redirect href="/(auth)/login"/>;
   if (config?.maintenance_mode) return <Redirect href="/system/maintenance"/>;
