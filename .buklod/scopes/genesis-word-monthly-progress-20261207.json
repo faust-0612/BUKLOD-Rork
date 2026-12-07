@@ -41,8 +41,8 @@
       ]
     },
     {
-      "id": "navigation-auth",
-      "reason": "Independent focus refresh and owner-bound status cache with stale result rejection.",
+      "id": "cluster-faith",
+      "reason": "Account-scoped confirmed Word progress within existing Faith and Cluster membership access boundary.",
       "preservedBehaviors": [
         "Existing Bible/Word navigation and cluster gate remain unchanged."
       ],
