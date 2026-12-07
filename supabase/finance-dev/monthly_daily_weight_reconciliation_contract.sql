@@ -2,7 +2,7 @@
 DO $test$ DECLARE got bigint[]; BEGIN
  SELECT array_agg(r.final_centavos ORDER BY r.person_id NULLS LAST) INTO got
  FROM private.buklod_pf_reconcile_daily_weights_v1('[{"person_id":"00000000-0000-4000-8000-000000000001","estimated_centavos":50000},{"person_id":"00000000-0000-4000-8000-000000000002","estimated_centavos":30000},{"person_id":"00000000-0000-4000-8000-000000000003","estimated_centavos":20000},{"person_id":"00000000-0000-4000-8000-000000000004","estimated_centavos":10000}]'::jsonb,0,100000) r;
- IF got IS DISTINCT FROM ARRAY[45455,27273,18182,9090,0]::bigint[] THEN RAISE EXCEPTION 'Failed: downward'; END IF;
+ IF got IS DISTINCT FROM ARRAY[45454,27273,18182,9091,0]::bigint[] THEN RAISE EXCEPTION 'Failed: downward'; END IF;
  SELECT array_agg(r.final_centavos ORDER BY r.person_id NULLS LAST) INTO got
  FROM private.buklod_pf_reconcile_daily_weights_v1('[{"person_id":"00000000-0000-4000-8000-000000000001","estimated_centavos":50000},{"person_id":"00000000-0000-4000-8000-000000000002","estimated_centavos":30000},{"person_id":"00000000-0000-4000-8000-000000000003","estimated_centavos":20000},{"person_id":"00000000-0000-4000-8000-000000000004","estimated_centavos":10000}]'::jsonb,0,121000) r;
  IF got IS DISTINCT FROM ARRAY[55000,33000,22000,11000,0]::bigint[] THEN RAISE EXCEPTION 'Failed: upward'; END IF;

@@ -38,8 +38,8 @@ BEGIN
  from buckets b cross join totals t cross join args a
 ), ranked as (
  select *,sum(base) over() as base_total,
-   row_number() over(order by remainder desc,person_id asc nulls last) as rn
- from portions
+   row_number() over(order by p.remainder desc,p.person_id asc nulls last) as rn
+ from portions p
 )
 select ranked.person_id,ranked.estimated_centavos,
  base+case when rn<=final_pool-base_total then 1 else 0 end as final_centavos
