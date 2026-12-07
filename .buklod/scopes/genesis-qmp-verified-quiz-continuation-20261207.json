@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
   "objective": "Extend integrated guarded Finance QMP source verification to exact V4 daily quiz receipts",
-  "baseRef": "b678b61f3b8f0bf79291294cde27a11d05d42ec6",
-  "productionBaselineEvidence": "PR #1294 merged at b678b61 with all three CI successful on 16565da. Read-only aggregate V4 evidence checked 2026-12-07. No production cash/OTA changes.",
+  "baseRef": "d3dd112a3c2a1fe3278e41d31a96b8f4a5913507",
+  "productionBaselineEvidence": "PR #1294 merged at b678b61 with all three CI successful on 16565da. Read-only aggregate V4 evidence checked 2026-12-07. No production cash/OTA changes. Reconciled newer Genesis integration d3dd112 after verified notification #1295; no overlapping changed paths. Focused tests and isolated DB QA passed before base reconciliation; rerun exact CI.",
   "chosenApproach": "Extend the exact evidence adapter and existing queue/reversal tests; no new ledger or rates",
   "selectionRationale": "No duplicate ledger or broad financial migration; avoids speculative conversion.",
   "alternativeApproaches": [
