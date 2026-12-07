@@ -10,7 +10,7 @@ create table if not exists private.buklod_ad_coverage_v2 (
 );
 create index if not exists buklod_ad_coverage_v2_received_idx on private.buklod_ad_coverage_v2(received_at);
 alter table private.buklod_ad_coverage_v2 enable row level security;
-revoke all on private.buklod_ad_coverage_v2 from public, anon, authenticated;
+revoke all on private.buklod_ad_coverage_v2 from public, anon, authenticated, service_role;
 -- Internal account-based abuse limiter only; telemetry table has no account ID.
 create table if not exists private.buklod_ad_coverage_rate_v2 (
   account_id uuid primary key,
@@ -18,7 +18,8 @@ create table if not exists private.buklod_ad_coverage_rate_v2 (
   used integer not null check (used between 0 and 240)
 );
 alter table private.buklod_ad_coverage_rate_v2 enable row level security;
-revoke all on private.buklod_ad_coverage_rate_v2 from public, anon, authenticated;
+revoke all on private.buklod_ad_coverage_rate_v2 from public, anon, authenticated, service_role;
+create index if not exists buklod_ad_coverage_rate_v2_bucket_idx on private.buklod_ad_coverage_rate_v2(bucket);
 create or replace function public.record_buklod_ad_coverage_v2(p_events jsonb)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare
@@ -34,6 +35,11 @@ begin
   if v_n < 1 or v_n > 20 or octet_length(p_events::text) > 16000 then raise exception 'Invalid event batch size'; end if;
   if exists (select 1 from jsonb_array_elements(p_events) as e where
     jsonb_typeof(e) is distinct from 'object' or
+    case when jsonb_typeof(e)='object' then e - array['event_key','placement_id','outcome','runtime_version'] <> '{}'::jsonb else true end or
+    jsonb_typeof(e->'event_key') is distinct from 'string' or
+    jsonb_typeof(e->'placement_id') is distinct from 'string' or
+    jsonb_typeof(e->'outcome') is distinct from 'string' or
+    jsonb_typeof(e->'runtime_version') is distinct from 'string' or
     coalesce(e->>'event_key','') !~ '^cov2-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+$' or
     length(coalesce(e->>'event_key','')) > 100 or
     coalesce(e->>'placement_id','') not in ('new_home_first_view','profile_first_view','connect_personal_first_view','connect_community_first_view','public_wall_entry','organization_scope_home_first_view','organization_scope_home_mid_view','cluster_scope_home_first_view','cluster_scope_home_mid_view','cluster_command_first_view','cluster_command_mid_view','cluster_directory_first_view','org_wall_entry','cluster_wall_entry','scope_wall_entry','home_bottom_banner','home_generic','profile_generic','cluster_generic','bible_generic','devotion_generic','devotional_reflection_before_submit','learning_directory_banner','abaka_directory_banner','kl_chapter_directory_banner','special_events_directory_banner','academy_pathways_banner','community_post_detail_native','home_native_sponsored','profile_native_sponsored','connect_native_sponsored','connect_inbox_banner') or
@@ -55,9 +61,26 @@ begin
   return v_inserted;
 end;
 $$;
-revoke all on function public.record_buklod_ad_coverage_v2(jsonb) from public, anon;
+revoke all on function public.record_buklod_ad_coverage_v2(jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.record_buklod_ad_coverage_v2(jsonb) to authenticated;
+-- Maintenance is explicit and bounded. No cron is created or activated here.
+create function private.buklod_prune_ad_coverage_v2(p_limit integer default 5000)
+returns jsonb language plpgsql security invoker set search_path='' as $prune$
+declare lim int:=greatest(1,least(coalesce(p_limit,5000),5000)); events int; limits int;
+begin
+ with expired as (
+  select event_key from private.buklod_ad_coverage_v2 where received_at<now()-interval '30 days'
+  order by received_at,event_key limit lim for update skip locked
+ ) delete from private.buklod_ad_coverage_v2 e using expired x where e.event_key=x.event_key;
+ get diagnostics events=row_count;
+ with expired as (
+  select account_id from private.buklod_ad_coverage_rate_v2 where bucket<now()-interval '48 hours'
+  order by bucket,account_id limit lim for update skip locked
+ ) delete from private.buklod_ad_coverage_rate_v2 r using expired x where r.account_id=x.account_id;
+ get diagnostics limits=row_count;
+ return jsonb_build_object('events',events,'limiter_rows',limits);
+end $prune$;
+revoke all on function private.buklod_prune_ad_coverage_v2(integer) from public,anon,authenticated,service_role;
 commit;
--- Release gate: validate on isolated DB (anon denied, authenticated bounded,
--- replay idempotent, malformed batch rejected, direct tables denied), configure
--- scheduled retention (coverage 30d, stale limiter rows 48h), inspect grants.
+-- Schedule this private bounded cleanup only under the approved operator role,
+-- after isolated QA and explicit backend release gate. No v1 changes.
