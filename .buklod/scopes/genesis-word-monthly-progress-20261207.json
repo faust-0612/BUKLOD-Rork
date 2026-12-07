@@ -1,0 +1,54 @@
+{
+  "contractVersion": 2,
+  "objective": "Expose confirmed monthly Word progress independently of stale reading content; handle Philippine date rollover and offline last-confirmed display.",
+  "baseRef": "350d043a4877ca58fc7b2ee5ea458e6adc67727e",
+  "productionBaselineEvidence": "Read-only production aggregate Dec 1–7: one published Word each day and 17 approved submissions all have completion and scope-report rows. Original per-member stuck-progress report not reproduced; Word screen currently has no monthly confirmed status and skips content fetch for up to six hours.",
+  "chosenApproach": "Bounded exact-count queries for published month and own canonical submission status, deduplicate dates, separate account-scoped aggregate cache and focus/day/foreground refresh; display last confirmed state offline.",
+  "selectionRationale": "Avoid changing rewards, reports or publication schedule. No invented approval or new backend API.",
+  "preserveBehaviors": [
+    "Existing Cluster gate, Word schedule, exact Bible links, offline reading and navigation unchanged.",
+    "No points or completion writes, no new permissions, no private reflection text cached."
+  ],
+  "alternativeApproaches": [
+    "Count opened/read cached Word as complete: not authoritative.",
+    "Reuse content cache TTL for progress: stale after submission."
+  ],
+  "riskAreas": [
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/genesis-word-monthly-progress-navigation.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/word/index.tsx",
+    "src/lib/buklodWordSchedule.ts",
+    "tests/genesis-word-monthly-progress-navigation.test.mjs",
+    ".buklod/scopes/genesis-word-monthly-progress-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Test month rollover, duplicate dates, future exclusions, pending/revision vs approved, refreshed confirmed state and account guard.",
+    "Production member-specific issue still requires authenticated verification; no device test or production changes."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Expose confirmed own monthly progress on existing Word route without altering reading or rewards.",
+      "preservedBehaviors": [
+        "Existing content cache and cluster access remain; no new native dependency."
+      ],
+      "tests": [
+        "tests/genesis-word-monthly-progress-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Independent focus refresh and owner-bound status cache with stale result rejection.",
+      "preservedBehaviors": [
+        "Existing Bible/Word navigation and cluster gate remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-word-monthly-progress-navigation.test.mjs"
+      ]
+    }
+  ]
+}
