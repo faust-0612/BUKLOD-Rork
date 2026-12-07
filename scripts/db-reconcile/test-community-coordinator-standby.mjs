@@ -13,7 +13,7 @@ create function public.buklod_is_official_system_admin(uuid) returns boolean lan
 create table public.profiles(id uuid primary key,is_active boolean);
 create table public.buklod_scopes(id uuid primary key,name text,scope_type text,geo_level text,parent_scope_id uuid,geo_key text);
 create table public.buklod_user_addresses(user_id uuid primary key,country text,province text,city_municipality text,barangay text,address_completed boolean);
-create function public.buklod_normalize_geo_piece(text) returns text language sql immutable as $select lower(btrim($1))$;
+create function public.buklod_normalize_geo_piece(text) returns text language sql immutable as $geo$select lower(btrim($1))$geo$;
 create table public.buklod_scope_memberships(user_id uuid,scope_id uuid,membership_status text,membership_source text);
 create table private.buklod_pf_persons(person_id uuid primary key,current_user_id uuid,risk_status text,recreation_count integer,created_at timestamptz);
 create table private.buklod_pf_referrals(referral_id uuid default gen_random_uuid(),referrer_person_id uuid,referred_person_id uuid,status text,one_time_reward_centavos bigint,metadata jsonb);
@@ -42,7 +42,30 @@ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
 assert.equal((await db.query("select public.buklod_ccs_admin_enrollment_health_v1() as state")).rows[0].state.credited,1);
 await db.query("select set_config('request.jwt.claim.sub',$1,false)",[member]);
 await assert.rejects(db.query("select public.buklod_ccs_admin_enrollment_health_v1()"));
-const credits=(await db.query("select amount_centavos,holder from buklod_ccs_private.territorial_credits")).rows;
+// Exercise ambiguous identities and all three geographic rates using fictional records.
+const newMember=id(20),newPerson=id(21),otherPerson=id(22),townHolder=id(23),provinceHolder=id(24);
+await db.query("insert into auth.users values($1,now()-interval '1 minute',now(),null),($2,now()-interval '2 days',now(),null),($3,now()-interval '2 days',now(),null)",[newMember,townHolder,provinceHolder]);
+await db.query("insert into public.profiles values($1,true)",[newMember]);
+await db.query("insert into public.buklod_user_addresses values($1,'Philippines','Province','Town','Village',true)",[newMember]);
+for(const [owner,scope,application] of [[townHolder,town,id(25)],[provinceHolder,province,id(26)]]){
+ await db.query("insert into public.buklod_scope_memberships values($1,$2,'ACTIVE','AUTO_ADDRESS')",[owner,scope]);
+ await db.query("insert into buklod_ccs_private.applications(id,applicant,scope_id,statement) values($1,$2,$3,'Synthetic eligible application')",[application,owner,scope]);
+ await db.query("insert into buklod_ccs_private.appointments(application_id,holder,scope_id,appointed_at,expires_at,appointed_by) values($1,$2,$3,now()-interval '1 day',now()+interval '1 year',$4)",[application,owner,scope,admin]);
+}
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[newMember]);
+await db.query("insert into private.buklod_pf_persons values($1,$2,'CLEAR',0,now()),($3,$2,'CLEAR',0,now())",[newPerson,newMember,otherPerson]);
+await db.query("insert into public.buklod_scope_memberships values($1,$2,'ACTIVE','AUTO_ADDRESS')",[newMember,village]);
+assert.equal((await db.query("select buklod_ccs_private.process_signup_candidates(100) as n")).rows[0].n,0);
+assert.equal((await db.query("select reason from buklod_ccs_private.signup_candidates where user_id=$1",[newMember])).rows[0].reason,'MULTIPLE_CANONICAL_IDENTITIES');
+assert.equal((await db.query("select count(*)::int as n from buklod_ccs_private.signup_seats where user_id=$1",[newMember])).rows[0].n,3);
+await db.query("delete from private.buklod_pf_persons where person_id=$1",[otherPerson]);
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
+await db.query("select public.buklod_ccs_admin_retry_enrollment_v1($1,'Canonical identity duplicate corrected')",[newMember]);
+assert.equal((await db.query("select buklod_ccs_private.process_signup_candidates(100) as n")).rows[0].n,1);
+assert.deepEqual((await db.query("select amount_centavos from buklod_ccs_private.territorial_credits where person_id=$1 order by amount_centavos",[newPerson])).rows.map(x=>x.amount_centavos),[30,50,100]);
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[newMember]);
+await assert.rejects(db.query("select public.buklod_ccs_admin_retry_enrollment_v1($1,'Unauthorized retry attempt')",[newMember]));
+const credits=(await db.query("select amount_centavos,holder from buklod_ccs_private.territorial_credits where person_id='00000000-0000-4000-8000-000000000008'")).rows;
 assert.deepEqual(credits,[{amount_centavos:100,holder}]);
 await db.exec("set role authenticated");
 await assert.rejects(db.query("select buklod_ccs_private.process_signup_candidates(100)"));

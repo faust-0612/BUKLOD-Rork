@@ -111,5 +111,18 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_admin_enrollment_health_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_admin_enrollment_health_v1() to authenticated;
+-- Retry only after corrected evidence; worker repeats all qualification checks.
+create function public.buklod_ccs_admin_retry_enrollment_v1(p_user uuid,p_reason text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); n text:=btrim(p_reason);
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_user is null or p_user=u then raise exception 'Forbidden' using errcode='42501';end if;
+ if n is null or char_length(n) not between 10 and 2000 then raise exception 'Review reason required';end if;
+ update buklod_ccs_private.signup_candidates set status='PENDING',checked_at=null,reason=null where user_id=p_user and status='REVIEW';
+ if not found then raise exception 'Candidate not in review';end if;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'ENROLLMENT_RETRY',p_user);
+end $$;
+revoke all on function public.buklod_ccs_admin_retry_enrollment_v1(uuid,text) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_admin_retry_enrollment_v1(uuid,text) to authenticated;
 commit;
 -- Production scheduler intentionally NOT installed; verify real registration and funding first.

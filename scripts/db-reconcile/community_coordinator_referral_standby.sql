@@ -18,10 +18,10 @@ declare referrer_user uuid; referred_user uuid; effective_at timestamptz;
 begin
  select activated_at into effective_at from buklod_ccs_private.cash_activation where singleton and referral_enabled;
  if effective_at is null or now()<effective_at then return new; end if;
- if new.status<>'PENDING' or new.one_time_reward_centavos<>2000 or new.referrer_person_id=new.referred_person_id then return new; end if;
+ if new.status is distinct from 'PENDING' or new.one_time_reward_centavos is distinct from 2000 or new.referrer_person_id=new.referred_person_id then return new; end if;
  select current_user_id into referrer_user from private.buklod_pf_persons where person_id=new.referrer_person_id and risk_status='CLEAR';
  select current_user_id into referred_user from private.buklod_pf_persons where person_id=new.referred_person_id and risk_status='CLEAR' and recreation_count=0 and created_at>=effective_at;
- if referrer_user is null or referred_user is null or referrer_user=referred_user or public.buklod_is_official_system_admin(referrer_user) or public.buklod_is_official_system_admin(referred_user) then return new; end if;
+ if referrer_user is null or referred_user is null or referrer_user=referred_user or coalesce(public.buklod_is_official_system_admin(referrer_user),true) or coalesce(public.buklod_is_official_system_admin(referred_user),true) then return new; end if;
  if exists(select 1 from buklod_ccs_private.appointments a where a.holder=referrer_user and a.appointed_at<=now() and buklod_ccs_private.active_holder(referrer_user,a.id)) then
   new.one_time_reward_centavos:=3000;
   new.metadata:=coalesce(new.metadata,'{}'::jsonb)||jsonb_build_object('ccs_rate_version','CCS_30_V1');
