@@ -1,9 +1,9 @@
 {
   "contractVersion": 2,
-  "objective": "Expose confirmed monthly Word progress independently of stale reading content; handle Philippine date rollover and offline last-confirmed display.",
+  "objective": "Expose confirmed monthly Word progress independently of stale reading content; handle Philippine date rollover and offline last-confirmed display. Harden offline Faith membership and scope preference account isolation and bounded verification.",
   "baseRef": "350d043a4877ca58fc7b2ee5ea458e6adc67727e",
   "productionBaselineEvidence": "Read-only production aggregate Dec 1–7: one published Word each day and 17 approved submissions all have completion and scope-report rows. Original per-member stuck-progress report not reproduced; Word screen currently has no monthly confirmed status and skips content fetch for up to six hours.",
-  "chosenApproach": "Bounded exact-count queries for published month and own canonical submission status, deduplicate dates, separate account-scoped aggregate cache and focus/day/foreground refresh; display last confirmed state offline.",
+  "chosenApproach": "Bounded exact-count queries for published month and own canonical submission status, deduplicate dates, separate account-scoped aggregate cache and focus/day/foreground refresh; display last confirmed state offline. Preserve current authorization rules while guarding exposed scope state by owner, key membership gate by account, cancel late responses and offer retry for unknown preferences.",
   "selectionRationale": "Avoid changing rewards, reports or publication schedule. No invented approval or new backend API.",
   "preserveBehaviors": [
     "Existing Cluster gate, Word schedule, exact Bible links, offline reading and navigation unchanged.",
@@ -17,37 +17,43 @@
     "navigation-scroll"
   ],
   "regressionTests": [
-    "tests/genesis-word-monthly-progress-navigation.test.mjs"
+    "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
   ],
   "allowedPaths": [
     "src/app/word/index.tsx",
     "src/lib/buklodWordSchedule.ts",
-    "tests/genesis-word-monthly-progress-navigation.test.mjs",
-    ".buklod/scopes/genesis-word-monthly-progress-20261207.json"
+    "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
+    ".buklod/scopes/genesis-word-monthly-progress-20261207.json",
+    "src/providers/BuklodScopeProvider.tsx",
+    "src/components/BuklodClusterMembershipGate.tsx",
+    "src/components/BuklodFaithRouteBoundary.tsx"
   ],
   "acceptanceChecks": [
     "Test month rollover, duplicate dates, future exclusions, pending/revision vs approved, refreshed confirmed state and account guard.",
-    "Production member-specific issue still requires authenticated verification; no device test or production changes."
+    "Production member-specific issue still requires authenticated verification; no device test or production changes.",
+    "Membership gate remounts on account change, rejects stale async results, bounds remote wait; no indefinite spinner on unknown preference."
   ],
   "lockedFeatureChanges": [
     {
       "id": "app-runtime",
       "reason": "Expose confirmed own monthly progress on existing Word route without altering reading or rewards.",
       "preservedBehaviors": [
-        "Existing content cache and cluster access remain; no new native dependency."
+        "Existing content cache and cluster access remain; no new native dependency.",
+        "Unknown or opted-out Faith access remains denied; no previous owner context shown."
       ],
       "tests": [
-        "tests/genesis-word-monthly-progress-navigation.test.mjs"
+        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
       ]
     },
     {
       "id": "cluster-faith",
       "reason": "Account-scoped confirmed Word progress within existing Faith and Cluster membership access boundary.",
       "preservedBehaviors": [
-        "Existing Bible/Word navigation and cluster gate remain unchanged."
+        "Existing Bible/Word navigation and cluster gate remain unchanged.",
+        "Unknown or opted-out Faith access remains denied; no previous owner context shown."
       ],
       "tests": [
-        "tests/genesis-word-monthly-progress-navigation.test.mjs"
+        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
       ]
     }
   ]

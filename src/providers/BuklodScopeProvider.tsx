@@ -796,26 +796,29 @@ export function BuklodScopeProvider({
       [user?.id, online]
     );
 
+  // Never expose the previous owner's render state while the new account's
+  // asynchronous scope refresh is still loading.
+  const scopeOwnerMatches = Boolean(user?.id && scopeOwnerRef.current === user.id);
   const featureEnabled =
     useCallback(
       (featureKey: string) =>
         Boolean(
-          activeScope
+          scopeOwnerMatches && activeScope
             ?.feature_keys
             ?.includes(
               featureKey
             )
         ),
-      [activeScope]
+      [activeScope, scopeOwnerMatches]
     );
 
   const value =
     useMemo<BuklodScopeContextValue>(
       () => ({
-        scopes,
-        activeScope,
-        loading,
-        error,
+        scopes: scopeOwnerMatches ? scopes : [],
+        activeScope: scopeOwnerMatches ? activeScope : null,
+        loading: Boolean(user?.id) && (loading || (scopeOwnerRef.current !== user.id && currentAccountRef.current !== user.id)),
+        error: scopeOwnerMatches ? error : null,
         refresh,
         selectScope,
         featureEnabled,
@@ -828,6 +831,8 @@ export function BuklodScopeProvider({
         refresh,
         selectScope,
         featureEnabled,
+        scopeOwnerMatches,
+        user?.id,
       ]
     );
 
