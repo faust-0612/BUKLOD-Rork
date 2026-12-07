@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
   "objective": "Single daily QMP pool, source coverage audit and BP-focused MAIN member earnings UI",
-  "baseRef": "31764b43631e65068ada179080f22db740a38b90",
-  "productionBaselineEvidence": "Read-only production schema and aggregate BP/QMP activity inventory verified 2026-12-07; served OTA identity not independently verified.",
+  "baseRef": "c8df3593361163a6503e1e750cdd26c343c7352e",
+  "productionBaselineEvidence": "Read-only production schema and aggregate BP/QMP activity inventory verified 2026-12-07; served OTA identity not independently verified. Verified Wall and Government source inclusion at current integration base; no overlap with Finance PR paths.",
   "chosenApproach": "Remove visible internal metrics without breaking old API contract, audit source keys before qualification integration, keep preview isolated.",
   "selectionRationale": "No duplicate ledger or broad financial migration; avoids speculative conversion.",
   "alternativeApproaches": [
@@ -27,7 +27,9 @@
     "tests/buklod-daily-admob-report-coverage.test.mjs",
     "tests/buklod-daily-qmp-finance-security.test.mjs",
     "supabase/tests/buklod_daily_qmp_finance_security.sql",
-    "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql"
+    "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+    "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+    "tests/buklod-daily-admob-batch-integration.test.mjs"
   ],
   "allowedPaths": [
     "src/app/community-contribution.tsx",
@@ -46,12 +48,17 @@
     "supabase/finance-dev/monthly_daily_weight_settlement_candidate.sql",
     "tests/buklod-daily-qmp-finance-security.test.mjs",
     "supabase/tests/buklod_daily_qmp_finance_security.sql",
-    "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql"
+    "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+    "supabase/functions/buklod-admob-revenue-preview-sync/index.ts",
+    "supabase/finance-dev/admob_full_date_batch_candidate.sql",
+    "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+    "tests/buklod-daily-admob-batch-integration.test.mjs"
   ],
   "acceptanceChecks": [
     "All member UI paths and API minimization verified before release",
     "Private verified qualification mapping for all eligible groups; daily pool conservation and reversal tests",
-    "Exact RC and backend gates; no standalone or production publication"
+    "Exact RC and backend gates; no standalone or production publication",
+    "Isolated full-date batch validator and writer replay/rollback, stale response and missing day checks; preserve legacy scheduler until explicit opt-in deployment, test current and previous month."
   ],
   "lockedFeatureChanges": [
     {
@@ -68,7 +75,9 @@
         "tests/buklod-daily-admob-report-coverage.test.mjs",
         "tests/buklod-daily-qmp-finance-security.test.mjs",
         "supabase/tests/buklod_daily_qmp_finance_security.sql",
-        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql"
+        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+        "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+        "tests/buklod-daily-admob-batch-integration.test.mjs"
       ]
     },
     {
@@ -85,7 +94,9 @@
         "tests/buklod-daily-admob-report-coverage.test.mjs",
         "tests/buklod-daily-qmp-finance-security.test.mjs",
         "supabase/tests/buklod_daily_qmp_finance_security.sql",
-        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql"
+        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+        "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+        "tests/buklod-daily-admob-batch-integration.test.mjs"
       ]
     },
     {
@@ -101,7 +112,9 @@
         "tests/buklod-daily-admob-report-coverage.test.mjs",
         "tests/buklod-daily-qmp-finance-security.test.mjs",
         "supabase/tests/buklod_daily_qmp_finance_security.sql",
-        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql"
+        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+        "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+        "tests/buklod-daily-admob-batch-integration.test.mjs"
       ]
     }
   ]

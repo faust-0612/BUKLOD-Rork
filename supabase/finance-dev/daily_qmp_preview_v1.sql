@@ -49,22 +49,19 @@ with period as (
   from monthly_event e full join monthly_account a using(user_id)
 ), day_data as (
   select d.activity_date, coalesce(t.qmp,0)::bigint as total_qmp,
-    case when r.reporting_time_zone='Asia/Manila' and r.amount_minor>=0
-      then r.amount_minor end as reported_revenue_centavos,
-    case when r.reporting_time_zone='Asia/Manila' and r.amount_minor>=0
-      then r.amount_minor::numeric * cfg.user_pool_bps / 10000 end as pool_centavos,
+    case when r.earnings_micros>=0 then round(r.earnings_micros::numeric/10000)::bigint end as reported_revenue_centavos,
+    case when r.earnings_micros>=0 then r.earnings_micros::numeric * cfg.user_pool_bps / 100000000 end as pool_centavos,
     r.observed_at,
     case when rec.mismatches<>0 then 'QMP_LEDGER_MISMATCH'
       when coalesce(s.qmp,0)<>coalesce(t.qmp,0) then 'IDENTITY_REVIEW_REQUIRED'
-      when r.report_date is null or r.reporting_time_zone is distinct from 'Asia/Manila'
-        or r.amount_minor<0 then 'MISSING_OR_INVALID_REPORT'
+      when r.report_date is null or r.earnings_micros is null or r.earnings_micros<0 then 'MISSING_OR_INVALID_REPORT'
       when coalesce(t.qmp,0)=0 then 'NO_QUALIFIED_QMP'
       when d.activity_date=(now() at time zone 'Asia/Manila')::date then 'PRELIMINARY_TODAY'
       else 'PRELIMINARY_CLOSED_DAY' end as status
   from days d
   cross join reconciliation rec
   join private.buklod_pf_config cfg on cfg.singleton=true
-  left join private.buklod_admob_daily_preview_v1 r on r.report_date=d.activity_date and r.period_key=d.period_key
+  left join private.buklod_latest_admob_report_days_v1(p_period_key) r on r.report_date=d.activity_date
   left join eligible_totals s on s.activity_date=d.activity_date
   left join mapped_totals t on t.activity_date=d.activity_date
 )

@@ -31,3 +31,7 @@ Release gates:
 
 ## Canonical settlement candidate
 `monthly_daily_weight_settlement_candidate.sql` provides the disabled-by-default cutover, immutable month evidence/allocation snapshot and targeted canonical finalizer branch using existing monthly source/profit guards, reserve and idempotent ledger event key. It is not installed. It must be exercised against an isolated database, including concurrent report sync, late QMP corrections, historical and zero-weight months, before migration packaging. Independent per-day immutable correction history, full-date refresh and member-facing estimates still gate activation. Do not expose the private finance tables to clients.
+
+## Full-date AdMob batch DEV candidate
+- Install batch candidate before daily preview and month reconciliation; worker batch path is opt-in and defaults to existing v2 behavior. Batch records all requested dates, including missing vs confirmed zero; immutable revisions and no stale per-day fallback in new estimator. Store raw micros, not rounded daily pesos. Current and immediately preceding month refresh supported by trusted scheduler. No production deployment or flag change.
+- Isolated database writer concurrency, failed batch rollback, missing date corrections, scheduler month-boundary dispatch and complete member RPC/coverage remain required. The new worker must be deployed only with matching private SQL and explicit opt-in. Existing legacy snapshots remain available; they are not a substitute for new batch evidence.
