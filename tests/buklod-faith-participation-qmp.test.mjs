@@ -13,3 +13,12 @@ test('faith adapters require private configuration, exact source ownership, cano
  assert.doesNotMatch(s,/INSERT INTO private.buklod_faith_qmp_policy_v1/i);
  assert.doesNotMatch(s,/GRANT EXECUTE/i);
 });
+
+test('evidence hold propagates into private daily estimator and prevents month close',()=>{
+ const p=readFileSync('supabase/finance-dev/daily_qmp_preview_v1.sql','utf8');
+ assert.match(p,/buklod_faith_qmp_evidence_holds_v1\(p_period_key\)/);
+ assert.match(p,/SOURCE_EVIDENCE_REVIEW_REQUIRED/);
+ const r=readFileSync('scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs','utf8');
+ assert.match(r,/20261111082405_buklod_qmp_automatic_qualification_v2\.sql/);
+ assert.match(r,/qualified_qmp/);
+});

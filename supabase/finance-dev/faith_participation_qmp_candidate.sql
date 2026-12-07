@@ -18,7 +18,7 @@ RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $award$
 DECLARE
  l public.buklod_points_ledger%rowtype;
  p private.buklod_community_settlement_periods%rowtype;
- v_weight bigint; v_key text; v_event uuid; v_state text;
+ v_weight bigint; v_key text; v_event uuid; v_state text; v_initial_user uuid;
  v_approved_at timestamptz; v_approved boolean;
  v_day date := (now() at time zone 'Asia/Manila')::date;
 BEGIN
@@ -32,15 +32,16 @@ BEGIN
  SELECT * INTO p FROM private.buklod_community_settlement_periods
   WHERE period_key=to_char(v_day,'YYYY-MM') AND status='OPEN' FOR UPDATE;
  IF NOT FOUND THEN RETURN 'PERIOD_NOT_OPEN'; END IF;
+ v_initial_user:=l.user_id;
+ -- Follow period -> per-person adapter -> ledger -> policy -> source order.
+ PERFORM pg_advisory_xact_lock(hashtextextended('buklod:faith-qmp:'||l.user_id::text,0));
+ SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id FOR SHARE;
+ IF NOT FOUND OR l.user_id IS DISTINCT FROM v_initial_user OR l.activity_type NOT IN ('daily_bible','devotional') OR l.source_id IS NULL
+  OR l.source_key IS NULL OR l.direction<>'credit' OR l.points<=0
+  OR l.claim_state NOT IN ('pending','claimed') THEN RETURN 'INVALID_BP_RECEIPT'; END IF;
  SELECT w.qmp_weight INTO v_weight FROM private.buklod_faith_qmp_policy_v1 w
   WHERE w.rule_version=p.rule_version AND w.activity_type=l.activity_type AND w.enabled FOR SHARE;
  IF v_weight IS NULL THEN RETURN 'POLICY_NOT_ACTIVE'; END IF;
- -- Follow period -> per-person adapter -> ledger -> source order.
- PERFORM pg_advisory_xact_lock(hashtextextended('buklod:faith-qmp:'||l.user_id::text,0));
- SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id FOR SHARE;
- IF NOT FOUND OR l.activity_type NOT IN ('daily_bible','devotional') OR l.source_id IS NULL
-  OR l.source_key IS NULL OR l.direction<>'credit' OR l.points<=0
-  OR l.claim_state NOT IN ('pending','claimed') THEN RETURN 'INVALID_BP_RECEIPT'; END IF;
  v_key:='faith-qmp:'||l.activity_type||':'||l.source_id::text;
  SELECT e.id,e.state INTO v_event,v_state FROM private.buklod_community_qmp_events e
   WHERE e.source_event_key=v_key AND e.user_id=l.user_id;
@@ -88,7 +89,7 @@ CREATE OR REPLACE FUNCTION private.buklod_faith_qmp_evidence_holds_v1(p_period_k
 RETURNS bigint LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $holds$
  SELECT count(*) FROM private.buklod_community_qmp_events e
  JOIN private.buklod_community_settlement_periods p ON p.id=e.settlement_period_id
- LEFT JOIN public.buklod_points_ledger l ON l.id::text=e.metadata->>'bp_ledger_id'
+ LEFT JOIN public.buklod_points_ledger l ON l.id=CASE WHEN coalesce(e.metadata->>'bp_ledger_id','') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (e.metadata->>'bp_ledger_id')::uuid END
  WHERE p.period_key=p_period_key AND e.metadata->>'adapter'='faith-v1' AND e.state='QUALIFIED'
  AND (
  l.id IS NULL OR l.user_id IS DISTINCT FROM e.user_id OR l.direction IS DISTINCT FROM 'credit'

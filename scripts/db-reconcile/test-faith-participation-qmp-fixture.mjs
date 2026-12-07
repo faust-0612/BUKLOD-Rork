@@ -9,7 +9,7 @@ try{
  await db.exec(`
  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE SCHEMA private;
- CREATE TABLE private.buklod_community_qmp_rule_versions(rule_version text PRIMARY KEY);
+ CREATE TABLE private.buklod_community_qmp_rule_versions(rule_version text PRIMARY KEY,config jsonb);
  CREATE TABLE private.buklod_community_settlement_periods(id uuid PRIMARY KEY,period_key text UNIQUE,status text,rule_version text);
  CREATE TABLE private.buklod_pf_daily_weight_cutover_v1(singleton boolean PRIMARY KEY,first_period_key text,enabled boolean);
  CREATE TABLE public.profiles(id uuid PRIMARY KEY,is_active boolean,user_deactivated_at timestamptz);
@@ -19,20 +19,21 @@ try{
  CREATE TABLE public.daily_bible_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz);
  CREATE TABLE public.devotional_reward_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz,completion_id uuid,devotional_id uuid);
  CREATE TABLE public.devotional_completions(id uuid PRIMARY KEY,user_id uuid,devotional_id uuid,completed_at timestamptz);
- CREATE TABLE private.buklod_community_qmp_events(id uuid PRIMARY KEY,user_id uuid,source_event_key text UNIQUE,settlement_period_id uuid,state text,metadata jsonb,total_qmp bigint);
+ CREATE TABLE private.buklod_community_qmp_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,content_id uuid,source_event_key text UNIQUE,contribution_type text,base_qmp bigint,bonus_qmp bigint,total_qmp bigint,settlement_period_id uuid,rule_version text,state text,qualification_state text,reason_code text,metadata jsonb,created_at timestamptz DEFAULT now());
+ CREATE TABLE private.buklod_community_qmp_accounts(user_id uuid,settlement_period_id uuid,qualified_qmp bigint,held_qmp bigint,reversed_qmp bigint,updated_at timestamptz,PRIMARY KEY(user_id,settlement_period_id));
  CREATE FUNCTION private.buklod_is_platform_official_v1(uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $official$ SELECT $1='00000000-0000-4000-8000-000000000099'::uuid $official$;
- -- Boundary stub: existing canonical recorder has its own tests. Verify caller parameters and deduplication, not the canonical ledger implementation here.
- CREATE FUNCTION private.buklod_community_qmp_record_event_v1(uuid,uuid,text,text,bigint,bigint,text,text,text,jsonb)
- RETURNS uuid LANGUAGE plpgsql AS $recorder$
- DECLARE v_id uuid:=gen_random_uuid();
- BEGIN
- INSERT INTO private.buklod_community_qmp_events VALUES(v_id,$1,$3,(SELECT id FROM private.buklod_community_settlement_periods WHERE status='OPEN'),$7,$10,$5+$6);
- RETURN v_id;
- END $recorder$;
- INSERT INTO private.buklod_community_qmp_rule_versions VALUES('fixture');
+ -- Only period creation is stubbed; the real canonical recorder is loaded below.
+ CREATE FUNCTION private.buklod_community_qmp_ensure_period_v1() RETURNS private.buklod_community_settlement_periods
+ LANGUAGE sql STABLE AS $period$ SELECT * FROM private.buklod_community_settlement_periods WHERE status='OPEN' LIMIT 1 $period$;
+ INSERT INTO private.buklod_community_qmp_rule_versions VALUES('fixture','{"activation":{"event_recording_enabled":true}}');
  INSERT INTO private.buklod_community_settlement_periods VALUES('00000000-0000-4000-8000-000000000010',to_char(now() at time zone 'Asia/Manila','YYYY-MM'),'OPEN','fixture');
  INSERT INTO private.buklod_pf_daily_weight_cutover_v1 VALUES(true,null,false);
  `);
+ const migration=read('supabase/migrations/20261111082405_buklod_qmp_automatic_qualification_v2.sql');
+ const start=migration.indexOf('CREATE OR REPLACE FUNCTION private.buklod_community_qmp_record_event_v1(');
+ const end=migration.indexOf('$function$;',start);
+ assert.ok(start>=0&&end>start,'canonical recorder definition missing');
+ await db.exec(migration.slice(start,end+'$function$;'.length));
  await db.exec(read('supabase/finance-dev/faith_participation_qmp_candidate.sql'));
  await db.exec(read('supabase/tests/buklod_faith_participation_qmp_v1.sql'));
  const q=async(sql,args=[]) => (await db.query(sql,args)).rows;
@@ -70,12 +71,17 @@ try{
  assert.equal(await award(id(132)),'RECORDED:QUALIFIED');
  const ledger=await q('select total_qmp from private.buklod_community_qmp_events order by total_qmp');
  assert.deepEqual(ledger.map(x=>Number(x.total_qmp)),[7,11]);
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),18);
+ // Canonical recorder must reject a velocity-limited award without adding to the account.
+ await db.exec("update private.buklod_community_qmp_rule_versions set config=config || '{\"caps\":{\"hourly_velocity_hold\":1}}'::jsonb");
+ assert.equal(await award(await reading(26,u)),'RECORDED:DISQUALIFIED');
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),18);
  const holds=async()=>Number((await q("select private.buklod_faith_qmp_evidence_holds_v1(to_char(now() at time zone 'Asia/Manila','YYYY-MM')) n"))[0].n);
  assert.equal(await holds(),0);
  await q("update public.daily_bible_submissions set status='rejected' where id=$1",[id(20)]);
  assert.equal(await holds(),1);
  await q("update public.buklod_points_ledger set claim_state='voided' where id=$1",[id(132)]);
  assert.equal(await holds(),2);
- assert.equal((await q('select count(*) n from private.buklod_community_qmp_events'))[0].n,2);
- console.log('PASS: standby policy, verified reading and word receipt, ownership, identity, duplicate, old date and invalidation detection (canonical recorder stub)');
+ assert.equal(Number((await q('select count(*) n from private.buklod_community_qmp_events'))[0].n),3);
+ console.log('PASS: standby policy, verified reading and word receipt, ownership, identity, duplicate, old date and invalidation detection (actual canonical recorder and account ledger)');
 }finally{await db.close()}

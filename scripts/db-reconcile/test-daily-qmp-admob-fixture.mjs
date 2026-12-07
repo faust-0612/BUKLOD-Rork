@@ -13,7 +13,12 @@ try {
  CREATE TABLE private.buklod_pf_daily_weight_cutover_v1(singleton boolean PRIMARY KEY,first_period_key text,enabled boolean);
  INSERT INTO private.buklod_pf_daily_weight_cutover_v1 VALUES(true,null,false);
  CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT current_setting('fixture.actor',true) $$;
- CREATE TABLE private.buklod_community_settlement_periods(id uuid PRIMARY KEY,period_key text UNIQUE,status text,starts_at timestamptz,ends_at timestamptz);
+ CREATE TABLE private.buklod_community_qmp_rule_versions(rule_version text PRIMARY KEY);
+ CREATE TABLE private.buklod_community_settlement_periods(id uuid PRIMARY KEY,period_key text UNIQUE,status text,starts_at timestamptz,ends_at timestamptz,rule_version text);
+ CREATE TABLE public.buklod_points_ledger(id uuid PRIMARY KEY,user_id uuid,direction text,points int,activity_type text,source_key text,source_id uuid,created_at timestamptz,claim_state text);
+ CREATE TABLE public.daily_bible_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz);
+ CREATE TABLE public.devotional_reward_submissions(id uuid PRIMARY KEY,user_id uuid,status text,reviewed_at timestamptz,completion_id uuid,devotional_id uuid);
+ CREATE TABLE public.devotional_completions(id uuid PRIMARY KEY,user_id uuid,devotional_id uuid,completed_at timestamptz);
  CREATE TABLE private.buklod_community_admob_estimate_snapshots(period_key text PRIMARY KEY,observed_at timestamptz,amount_minor bigint);
  CREATE TABLE private.buklod_admob_daily_preview_v1(report_date date PRIMARY KEY,period_key text,amount_minor bigint,source_reference text,reporting_time_zone text,observed_at timestamptz);
  -- Stub only the legacy monthly writer boundary, not candidate business logic.
@@ -24,7 +29,7 @@ try {
  ON CONFLICT(period_key) DO UPDATE SET observed_at=excluded.observed_at,amount_minor=excluded.amount_minor;
  RETURN '{}'::jsonb; END $$;
  CREATE TABLE public.profiles(id uuid PRIMARY KEY,is_active boolean,user_deactivated_at timestamptz);
- CREATE TABLE private.buklod_community_qmp_events(user_id uuid,created_at timestamptz,total_qmp bigint,settlement_period_id uuid,state text,qualification_state text);
+ CREATE TABLE private.buklod_community_qmp_events(user_id uuid,created_at timestamptz,total_qmp bigint,settlement_period_id uuid,state text,qualification_state text,source_event_key text,metadata jsonb);
  CREATE TABLE private.buklod_community_qmp_accounts(user_id uuid,settlement_period_id uuid,qualified_qmp bigint);
  CREATE TABLE private.buklod_pf_user_links(user_id uuid,person_id uuid);
  CREATE TABLE private.buklod_pf_persons(person_id uuid,current_user_id uuid,risk_status text);
@@ -32,7 +37,7 @@ try {
  CREATE FUNCTION private.buklod_is_platform_official_v1(uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT $1='00000000-0000-4000-8000-000000000099'::uuid $$;
  INSERT INTO private.buklod_pf_config VALUES(true,3000);
  `);
- for(const path of ['admob_full_date_batch_candidate.sql','daily_qmp_preview_v1.sql','monthly_daily_weight_reconciliation_v1.sql','member_daily_earnings_candidate.sql'])
+ for(const path of ['admob_full_date_batch_candidate.sql','faith_participation_qmp_candidate.sql','daily_qmp_preview_v1.sql','monthly_daily_weight_reconciliation_v1.sql','member_daily_earnings_candidate.sql'])
   await db.exec(read('supabase/finance-dev/'+path));
  await db.exec(read('supabase/tests/buklod_admob_full_date_batch_v1.sql'));
  await db.exec(read('supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql'));
@@ -40,12 +45,12 @@ try {
  const query=async(q,args=[]) => (await db.query(q,args)).rows;
  const [{start,end,key}]=await query("select (date_trunc('month',now() at time zone 'Asia/Manila')-interval '1 month')::date::text start,(date_trunc('month',now() at time zone 'Asia/Manila')::date-1)::text \"end\",to_char(date_trunc('month',now() at time zone 'Asia/Manila')-interval '1 month','YYYY-MM') key");
  const period='00000000-0000-4000-8000-000000000010',u1='00000000-0000-4000-8000-000000000001',u2='00000000-0000-4000-8000-000000000002',official='00000000-0000-4000-8000-000000000099';
- await query("insert into private.buklod_community_settlement_periods values($1,$2,'OPEN',$3::date::timestamp at time zone 'Asia/Manila',($4::date+1)::timestamp at time zone 'Asia/Manila')",[period,key,start,end]);
+ await query("insert into private.buklod_community_settlement_periods(id,period_key,status,starts_at,ends_at) values($1,$2,'OPEN',$3::date::timestamp at time zone 'Asia/Manila',($4::date+1)::timestamp at time zone 'Asia/Manila')",[period,key,start,end]);
  for(const [u,w] of [[u1,1],[u2,3],[official,999]]){
   await query("insert into public.profiles values($1,true,null)",[u]);
   await query("insert into private.buklod_pf_user_links values($1,$1)",[u]);
   await query("insert into private.buklod_pf_persons values($1,$1,'CLEAR')",[u]);
-  await query("insert into private.buklod_community_qmp_events values($1,$2::date::timestamp at time zone 'Asia/Manila',$3,$4,'QUALIFIED','QUALIFIED')",[u,start,w,period]);
+  await query("insert into private.buklod_community_qmp_events(user_id,created_at,total_qmp,settlement_period_id,state,qualification_state) values($1,$2::date::timestamp at time zone 'Asia/Manila',$3,$4,'QUALIFIED','QUALIFIED')",[u,start,w,period]);
   await query("insert into private.buklod_community_qmp_accounts values($1,$2,$3)",[u,period,w]);
  }
  const days=(await query("select to_char(d,'YYYY-MM-DD') as \"reportDate\",case when d::date=$1::date then '10000000' else '0' end as \"earningsMicros\" from generate_series($1::date,$2::date,interval '1 day') d",[start,end]));
@@ -101,6 +106,19 @@ try {
  await db.exec("set fixture.actor='service_role'");
  const allocation=await query("select person_id,final_centavos from private.buklod_pf_closed_month_daily_reconciliation_preview_v1($1,1000) order by person_id nulls last",[key]);
  assert.deepEqual(allocation.map(r=>Number(r.final_centavos)),[250,750,0]);
+ // Invalidated or missing authoritative evidence must make the month unavailable,
+ // including member estimates, rather than quietly settling with unsafe weights.
+ await qmpEvidenceHold();
+ async function qmpEvidenceHold(){
+  await db.exec('SAVEPOINT source_hold');
+  await query("update private.buklod_community_qmp_events set source_event_key='fixture-orphan',metadata=jsonb_build_object('adapter','faith-v1','bp_ledger_id','not-a-uuid') where user_id=$1",[u1]);
+  assert.ok((await rows()).every(r=>r.status==='SOURCE_EVIDENCE_REVIEW_REQUIRED'&&r.estimated_share_centavos===null));
+  await db.exec('SAVEPOINT blocked_settlement');
+  await assert.rejects(query("select * from private.buklod_pf_closed_month_daily_reconciliation_preview_v1($1,1000)",[key]),/Incomplete or unreconciled daily evidence/);
+  await db.exec('ROLLBACK TO SAVEPOINT blocked_settlement');
+  await db.exec('ROLLBACK TO SAVEPOINT source_hold');
+ }
+
  await db.exec('SAVEPOINT immutable_history');
  await assert.rejects(db.exec("update private.buklod_admob_daily_report_batches_v1 set source_reference='tampered'"),/immutable/);
  await db.exec('ROLLBACK TO SAVEPOINT immutable_history');
