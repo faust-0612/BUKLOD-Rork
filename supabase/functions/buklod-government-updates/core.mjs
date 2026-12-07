@@ -2,6 +2,7 @@
 export const SOURCES = [
  ['tanay','Municipality of Tanay','Local','tanay.gov.ph'],
  ['rizal','Rizal Provincial Government','Local','rizalprovince.ph'],
+ ['quezon-city','Quezon City Government','Local','quezoncity.gov.ph'],
  ['dost4a','DOST CALABARZON','Science','region4a.dost.gov.ph'],
  ['dost','DOST','Science','dost.gov.ph'],
  ['pagasa','DOST-PAGASA','Safety','pagasa.dost.gov.ph'],
@@ -111,6 +112,7 @@ export function mergeItems(items) {
 
 // Fixed endpoints; never fetch arbitrary URLs supplied by readers.
 export const DIRECT_RSS = Object.freeze({
+ 'quezon-city':'https://quezoncity.gov.ph/feed/',
  dost:'https://www.dost.gov.ph/index.php?format=feed&type=rss',
  deped:'https://www.deped.gov.ph/feed/',
  dost4a:'https://region4a.dost.gov.ph/feed/',
@@ -134,7 +136,10 @@ export function directRss(xml,source,allowFull=false,now=Date.now()){
  // Descriptions are frequently excerpts. Never call one a complete article.
  const content=allowFull?textOnly(tag(block,'content:encoded')):'';
  const full=content.length>0&&content.length<=60000;
- return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...directLocalities(source.id,tag(block,'description'),tag(block,'content:encoded')),url,publishedAt}];
+ const places=directLocalities(source.id,tag(block,'description'),tag(block,'content:encoded'));
+ // Explicit dateline wins over the verified direct LGU issuer fallback.
+ const cityBulletin=!places.localities && source.id==='quezon-city' && source.host==='quezoncity.gov.ph' && ownedUrl(url,'quezoncity.gov.ph');
+ return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...(cityBulletin?{localities:[{municipality:'Quezon City',province:'NCR'}]}:places),url,publishedAt}];
  }).slice(0,8);
 }
 
@@ -144,7 +149,7 @@ export function sourceHealth(id,results) {
  return {id,state:successful.length===0?'unavailable':successful.length<results.length?'partial':count?'available':'empty',count};
 }
 export function localSourceCoverage(checks) {
- const direct=(Array.isArray(checks)?checks:[]).filter(x=>x&&['pia','tanay','rizal'].includes(x.id)&&Array.isArray(x.results)&&x.results.length);
+ const direct=(Array.isArray(checks)?checks:[]).filter(x=>x&&['pia','tanay','rizal','quezon-city'].includes(x.id)&&Array.isArray(x.results)&&x.results.length);
  const configured=direct.length;
  const outcomes=direct.flatMap(x=>x.results);
  const successful=outcomes.filter(x=>x?.status==='fulfilled').length;

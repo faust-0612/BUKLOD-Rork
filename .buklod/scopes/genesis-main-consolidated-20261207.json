@@ -229,7 +229,8 @@
     "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
     "tests/kl-generator-supabase-security-failover.test.mjs",
     "tests/protected-feature-lock.test.mjs",
-    "tests/quiz-central-entry-retired-backend.test.cjs"
+    "tests/quiz-central-entry-retired-backend.test.cjs",
+    "supabase/tests/buklod_government_feed_snapshot_acl.sql"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2790,7 +2791,8 @@
     "tests/word-bible-navigation-20261123.test.cjs",
     "tests/word-scripture-link-20261123.test.cjs",
     "tests/world-core-invariants.test.mjs",
-    "tests/world-png-sprite-progress-20261121.test.mjs"
+    "tests/world-png-sprite-progress-20261121.test.mjs",
+    "supabase/tests/buklod_government_feed_snapshot_acl.sql"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -2799,7 +2801,8 @@
     "Exact CCS R1/R2 isolated database and client regression checks run on the final coordinated Android artifact. Standby intake is not complete CCS release.",
     "CCS is mandatory scope, not optional standby at publication: matching CommunityCoordinator evidence required by both publisher and switchboard. Historical V1 staging and Arena receipt metadata normalized without altering historical hold evidence.",
     "Personal Action Tracker displays owner-only active CCS campaign milestones with bounded pages and guarded account switch; SQL fixtures exercise foreign user/admin, anonymous denial and resignation; no new generic Action Tracker authority or production activation.",
-    "Voluntary personal CCS milestone reminders: own active open milestone, server Manila date, mute/resume/seven-day pause; no push or penalty. Exact cumulative MAIN Node regression suite installs locked dependencies instead of failing missing TypeScript. All prior tests still run; remaining historical assertions need explicit reconciliation."
+    "Voluntary personal CCS milestone reminders: own active open milestone, server Manila date, mute/resume/seven-day pause; no push or penalty. Exact cumulative MAIN Node regression suite installs locked dependencies instead of failing missing TypeScript. All prior tests still run; remaining historical assertions need explicit reconciliation.",
+    "Reconciled latest verified Wall V8 snapshot safety and Quezon City official RSS into consolidated MAIN source; retain PIA regional/city-only locality matching and newer Coordinator milestone workflow; rerun exact candidate CI and build, no prior artifact reuse."
   ],
   "lockedFeatureChanges": [
     {
@@ -2901,7 +2904,8 @@
       "tests": [
         "tests/genesis-mentoring-finance-standby-security.test.mjs",
         "tests/academy-qr-upstream-security.test.mjs",
-        "tests/genesis-ad-coverage-database-security.test.mjs"
+        "tests/genesis-ad-coverage-database-security.test.mjs",
+        "supabase/tests/buklod_government_feed_snapshot_acl.sql"
       ]
     },
     {
