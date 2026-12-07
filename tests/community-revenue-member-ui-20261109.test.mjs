@@ -33,3 +33,15 @@ test('financial source processing and system admin inspection remain intact', ()
   assert.match(earnings, /get_buklod_scope_revenue_fund_summary_v1/);
   assert.match(earnings, /router.push\('\/bayanihan\/payout-profile'/);
 });
+
+ test('Home primary revenue is canonical cumulative available cash, independent of QMP month', () => {
+  assert.match(home, /loadMyBuklodMonthlyEarnings\(\)/);
+  assert.match(home, /formatMinorPhp\(monthly\.available_finalized_minor\)/);
+  assert.match(home, /TOTAL AVAILABLE REVENUE[\s\S]{0,120}estimateValue\}>\{available\}/);
+  assert.match(home, /AWAITING_FINALIZATION/);
+  assert.match(home, /Unavailable · tap to retry/);
+  assert.match(home, /key=\{userId\}/);
+  assert.match(home, /composeCurrentMonthProjectedBalance\(monthly, data\)/);
+  assert.match(home, /Estimate only · Not final · Not withdrawable/);
+  assert.doesNotMatch(home, /available_finalized_minor\s*\+\s*monthly\.reserved_for_payout_minor/);
+});
