@@ -1,0 +1,56 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/bsoc-closed-loop-recovery-20261207.json",
+  "objective": "BSOC authorized recovery, account-scoped offline replay and duplicate escalation evidence gates",
+  "baseRef": "7c3d0d250ac7dd0c5e9e12f37b449aa82a0364c1",
+  "productionBaselineEvidence": "Read-only production Supabase inspection on Dec 7: SYNC_QUEUE_STUCK and AUTH_SESSION_STALE playbooks SHADOW, executor readiness false, QA timestamp null. Existing escalation creates a case per event. Genesis integration baseline verified at 7c3d0d250ac7dd0c5e9e12f37b449aa82a0364c1; installed OTA identity not verified. No production mutation.",
+  "chosenApproach": "Reuse existing permission-checked recovery RPC, account-scoped replay, explicit feature server acknowledgements, and a staged SQL deduplication candidate.",
+  "selectionRationale": "Conservative evidence and isolated source change avoid deleting user work or incorrectly closing cases.",
+  "alternativeApproaches": [
+    "Enable SHADOW playbooks directly: rejected because device targeting and QA are incomplete.",
+    "Suppress duplicate client telemetry: rejected because it loses evidence."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "bsoc",
+    "offline-sync",
+    "privacy",
+    "backend-security"
+  ],
+  "preserveBehaviors": [
+    "Retain offline pending actions, account isolation, existing support permissions and finance logic.",
+    "Keep production playbooks disabled until verified device and database gates pass."
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/bsoc-closed-loop-recovery-20261207.json",
+    "docs/BSOC_CLOSED_LOOP_RECOVERY_R2.md",
+    "docs/BSOC_CLOSED_LOOP_RECOVERY_R2.sql",
+    "src/app/admin/bsoc-conversations.tsx",
+    "src/components/BuklodMainHealthAgent.tsx",
+    "src/components/BuklodSyncCoordinator.tsx",
+    "src/lib/offlineSyncQueue.ts",
+    "tests/bsoc-closed-loop-recovery-20261207.test.cjs"
+  ],
+  "regressionTests": [
+    "tests/bsoc-closed-loop-recovery-20261207.test.cjs"
+  ],
+  "acceptanceChecks": [
+    "Run focused queue tests including explicit acknowledgement, no-op, failed handler, account isolation and concurrent edit.",
+    "Verify source security and scope gates without changing governance workflow.",
+    "Before release: isolated SQL integration, device-specific execution, durable verification, expiry handling and recurrence tests."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Improve existing health agent and offline replay verification without changing business logic.",
+      "preservedBehaviors": [
+        "Maintain account-scoped replay and preserve newer unsynced edits."
+      ],
+      "tests": [
+        "tests/bsoc-closed-loop-recovery-20261207.test.cjs"
+      ]
+    }
+  ],
+  "releaseMode": "DEV_SOURCE_ONLY",
+  "releaseAuthorized": false
+}
