@@ -34,7 +34,7 @@ import {
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
-import { warmPublishedWordsOffline } from '@/lib/buklodFaithOfflineWarmup';
+import { isSameSignedInAccount, warmPublishedWordsOffline } from '@/lib/buklodFaithOfflineWarmup';
 import {
   selectCurrentWeekWord,
   selectPreviousWords,
@@ -42,6 +42,8 @@ import {
   wordPublicationWeekStart,
   nextWordPublicationBoundary,
   visibleWordOfflineIds,
+  summarizeWordMonth,
+  type WordMonthlyProgress,
 } from '@/lib/buklodWordSchedule';
 
 type WordItem = {
@@ -90,11 +92,54 @@ export default function WordScreen() {
   const accountId = user?.id ?? '';
   const { online } = useNetwork();
   const request = useRef(0);
+  const progressRequest = useRef(0);
+  const [progress, setProgress] = useState<{owner:string;value:WordMonthlyProgress;saved:boolean}|null>(null);
+  const [progressError,setProgressError] = useState('');
+  const [progressLoading,setProgressLoading] = useState(false);
   const [items, setItems] = useState<WordItem[]>([]);
   const [itemsOwner, setItemsOwner] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const visibleItems = itemsOwner === accountId ? items : [];
+
+  const loadProgress = useCallback(async () => {
+    const token=++progressRequest.current;
+    const today=wordPublicationDateKey(new Date()), month=today.slice(0,7);
+    const current=()=>token===progressRequest.current&&wordPublicationDateKey(new Date())===today;
+    if(!accountId){setProgress(null);setProgressError('');setProgressLoading(false);return;}
+    setProgressLoading(true);setProgressError('');
+    const key='word-month-progress-v1:'+month;
+    const cached=await getOfflineCache<WordMonthlyProgress>(key,{userId:accountId,allowStale:true});
+    if(!current())return;
+    if(cached?.data?.month===month&&cached.data.through<=today){
+      setProgress({owner:accountId,value:cached.data,saved:true});
+    }
+    if(!online){setProgressLoading(false);return;}
+    try{
+      if(!await isSameSignedInAccount(accountId)||!current())return;
+      // Progress refreshes independently of the long-lived reading content cache.
+      const published=await supabase.from('devotionals').select('id,publish_date',{count:'exact'})
+        .eq('is_published',true).gte('publish_date',month+'-01').lte('publish_date',today).limit(100);
+      if(published.error||!Array.isArray(published.data)||published.count!==published.data.length)throw Error('Incomplete published Word list');
+      if(!current()||!await isSameSignedInAccount(accountId))return;
+      const ids=published.data.map(w=>w.id);
+      let submissions:Array<{devotional_id:string;status:string}>=[];
+      if(ids.length){
+        const result=await supabase.from('devotional_reward_submissions').select('devotional_id,status',{count:'exact'})
+          .eq('user_id',accountId).in('devotional_id',ids).limit(100);
+        if(result.error||!Array.isArray(result.data)||result.count!==result.data.length)throw Error('Incomplete confirmed Word status');
+        submissions=result.data;
+      }
+      if(!current()||!await isSameSignedInAccount(accountId)||!current())return;
+      const value=summarizeWordMonth(published.data,submissions,today);
+      setProgress({owner:accountId,value,saved:false});
+      void setOfflineCache(key,value,{userId:accountId,ttlMs:24*60*60*1000}).catch(()=>undefined);
+    }catch{
+      if(current())setProgressError('Could not refresh confirmed monthly progress.');
+    }finally{
+      if(current())setProgressLoading(false);
+    }
+  },[accountId,online]);
 
   const load = useCallback(async () => {
     const token = ++request.current;
@@ -177,15 +222,17 @@ export default function WordScreen() {
       dailyRefreshTimer = setTimeout(() => {
         if (!active) return;
         void load();
+        void loadProgress();
         scheduleNextDayRefresh();
       }, Math.max(1000, nextDay - now.getTime()));
     };
 
     void load();
+    void loadProgress();
     scheduleNextDayRefresh();
 
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') void load();
+      if (state === 'active') { void load(); void loadProgress(); }
     });
 
     return () => {
@@ -193,11 +240,13 @@ export default function WordScreen() {
       if (dailyRefreshTimer) clearTimeout(dailyRefreshTimer);
       subscription.remove();
       request.current += 1;
+      progressRequest.current += 1;
     };
-  }, [load]));
+  }, [load, loadProgress]));
 
   const todayKey = wordPublicationDateKey(new Date());
   const mondayKey = wordPublicationWeekStart(new Date());
+  const monthly=progress?.owner===accountId&&progress.value.month===todayKey.slice(0,7)?progress:null;
 
   const weeklyWord = useMemo(
     () => selectCurrentWeekWord(visibleItems, mondayKey, todayKey),
@@ -239,6 +288,21 @@ export default function WordScreen() {
           </Text>
           <Text style={{ color: '#186342', fontWeight: '900' }}>›</Text>
         </Pressable>
+      </View>
+      <View style={{paddingHorizontal:16,paddingTop:12}}>
+        <Card>
+          <Text style={shared.h2}>Monthly Word progress · {todayKey.slice(0,7)}</Text>
+          {monthly ? <>
+            <Text style={shared.body}>{monthly.value.approved} / {monthly.value.published} published days approved</Text>
+            <Text style={shared.muted}>{monthly.value.pending} under review · {monthly.value.revision} needs revision</Text>
+            {(monthly.saved||!online||!!progressError||monthly.value.through!==todayKey)&&
+              <Text style={shared.muted}>Last confirmed through {monthly.value.through}. Offline readings do not count as approved.</Text>}
+          </> : <Text style={shared.muted}>{progressLoading?'Checking confirmed submissions…':'No confirmed progress snapshot for this month.'}</Text>}
+          {!!progressError&&<Text style={shared.muted}>{progressError}</Text>}
+          {online&&<Pressable accessibilityRole="button" disabled={progressLoading} onPress={()=>void loadProgress()} style={{minHeight:44,justifyContent:'center'}}>
+            <Text style={[shared.body,{fontWeight:'800'}]}>{progressLoading?'Refreshing…':'Refresh progress'}</Text>
+          </Pressable>}
+        </Card>
       </View>
       {!!loadError && <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
         <Text style={shared.muted}>{loadError}</Text>

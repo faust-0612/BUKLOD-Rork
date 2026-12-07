@@ -98,6 +98,7 @@ export function BuklodScopeProvider({
 
   const [loading, setLoading] =
     useState(true);
+  const [resolvedOwner,setResolvedOwner] = useState<string | null>(null);
 
   const [error, setError] =
     useState<string | null>(null);
@@ -129,6 +130,7 @@ export function BuklodScopeProvider({
         setScopes([]);
         setActiveScope(null);
         setError(null);
+        setResolvedOwner(null);
         setLoading(false);
         return;
       }
@@ -216,6 +218,7 @@ export function BuklodScopeProvider({
       if (!isCurrent()) return;
       if (!online) {
         setError(null);
+        setResolvedOwner(owner);
         setLoading(false);
         return;
       }
@@ -225,7 +228,7 @@ export function BuklodScopeProvider({
        * indicator forever if a browser/network request never settles.
        */
       const loadingWatchdog = setTimeout(() => {
-        if (isCurrent()) setLoading(false);
+        if (isCurrent()) { setResolvedOwner(owner); setLoading(false); }
       }, SCOPE_LOADING_WATCHDOG_MS);
 
       try {
@@ -663,7 +666,7 @@ export function BuklodScopeProvider({
         }
       } finally {
         clearTimeout(loadingWatchdog);
-        if (isCurrent()) setLoading(false);
+        if (isCurrent()) { setResolvedOwner(owner); setLoading(false); }
       }
     }, [user?.id, online]);
 
@@ -796,26 +799,29 @@ export function BuklodScopeProvider({
       [user?.id, online]
     );
 
+  // Never expose the previous owner's render state while the new account's
+  // asynchronous scope refresh is still loading.
+  const scopeOwnerMatches = Boolean(user?.id && scopeOwnerRef.current === user.id);
   const featureEnabled =
     useCallback(
       (featureKey: string) =>
         Boolean(
-          activeScope
+          scopeOwnerMatches && activeScope
             ?.feature_keys
             ?.includes(
               featureKey
             )
         ),
-      [activeScope]
+      [activeScope, scopeOwnerMatches]
     );
 
   const value =
     useMemo<BuklodScopeContextValue>(
       () => ({
-        scopes,
-        activeScope,
-        loading,
-        error,
+        scopes: scopeOwnerMatches ? scopes : [],
+        activeScope: scopeOwnerMatches ? activeScope : null,
+        loading: Boolean(user?.id) && (loading || (!scopeOwnerMatches && resolvedOwner !== user?.id)),
+        error: scopeOwnerMatches || resolvedOwner === user?.id ? error : null,
         refresh,
         selectScope,
         featureEnabled,
@@ -828,6 +834,9 @@ export function BuklodScopeProvider({
         refresh,
         selectScope,
         featureEnabled,
+        scopeOwnerMatches,
+        resolvedOwner,
+        user?.id,
       ]
     );
 
