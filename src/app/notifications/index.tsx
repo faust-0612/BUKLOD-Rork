@@ -157,7 +157,7 @@ export default function NotificationCenter(){
     ItemSeparatorComponent={()=><View style={s.separator}/>}
     ListHeaderComponent={
      <View style={s.header}>
-      <View style={s.heading}>
+      <View>
        <Text style={[s.headingTitle,{color:theme.textPrimary}]}>Notifications</Text>
        <Text style={[s.headingSub,{color:theme.textMuted}]}>{unreadCount} unread</Text>
       </View>
@@ -203,12 +203,11 @@ export default function NotificationCenter(){
 }
 const s=StyleSheet.create({
  content:{paddingHorizontal:16,paddingTop:10},
- header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12},
- heading:{flex:1,minWidth:0},
+ header:{flexDirection:'column',alignItems:'stretch',gap:8,marginBottom:12},
  headingTitle:{fontSize:24,lineHeight:29,fontWeight:'900'},
  headingSub:{fontSize:13,lineHeight:19,marginTop:1},
- markRead:{minHeight:44,paddingHorizontal:12,borderRadius:11,borderWidth:1,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6},
- markReadText:{fontSize:12,fontWeight:'800'},
+ markRead:{alignSelf:'flex-end',maxWidth:'100%',minHeight:44,paddingHorizontal:12,borderRadius:11,borderWidth:1,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6},
+ markReadText:{flexShrink:1,fontSize:12,fontWeight:'800'},
  separator:{height:8},
  card:{borderRadius:14,paddingHorizontal:13,paddingVertical:11},
  notificationPress:{minHeight:44,justifyContent:'center'},
