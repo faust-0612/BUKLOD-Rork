@@ -1,0 +1,30 @@
+name: Genesis Wall live budget isolated QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'tests/fixtures/genesis-wall-comment-budget-live-definition.sql'
+      - 'scripts/db-reconcile/run-genesis-wall-comment-budget-fixture.mjs'
+      - 'tests/genesis-wall-comment-budget-release-security.test.mjs'
+      - '.github/workflows/genesis-206-coordinated-final-export-qa.yml'
+      - '.github/workflows/genesis-wall-comment-budget-qa.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify live definition snapshot in synthetic database only
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/wall-fixture" @electric-sql/pglite@0.3.15
+          export BUKLOD_PGLITE_PACKAGE_DIR="$RUNNER_TEMP/wall-fixture/node_modules/@electric-sql/pglite"
+          node --test tests/genesis-wall-comment-budget-release-security.test.mjs
+          node scripts/db-reconcile/run-genesis-wall-comment-budget-fixture.mjs
