@@ -31,6 +31,9 @@ export default function BsocInbox(){
  const [linkedCase,setLinkedCase]=useState<Case|null>(null);
  const [canRead,setCanRead]=useState<boolean|null>(null);
  const [canManage,setCanManage]=useState(false);
+ const [canRecover,setCanRecover]=useState(false);
+ const [recoveryBusy,setRecoveryBusy]=useState(false);
+ const [recoveryResult,setRecoveryResult]=useState('');
  const [cases,setCases]=useState<Case[]>([]);
  const queueGeneration=useRef(0);
  const [moreAvailable,setMoreAvailable]=useState(false);
@@ -104,10 +107,12 @@ export default function BsocInbox(){
      supabase.rpc('buklod_bsoc_can',{p_permission_key:'bsoc.support.read'}),
      supabase.rpc('buklod_bsoc_can',{p_permission_key:'bsoc.support.manage'}),
      supabase.auth.getUser(),
-   ]).then(([read,manage,auth])=>{
+     supabase.rpc('buklod_bsoc_can',{p_permission_key:'bsoc.safe_recovery.execute'}),
+   ]).then(([read,manage,auth,recover])=>{
      if(!alive)return;
      setCanRead(!read.error&&read.data===true);
      setCanManage(!manage.error&&manage.data===true);
+     setCanRecover(!recover.error&&recover.data===true);
      setUid(auth.data.user?.id||null);
    }).catch(()=>{if(alive)setCanRead(false);});
    return ()=>{alive=false;};
@@ -119,7 +124,7 @@ export default function BsocInbox(){
    setLinkedCase(null);
    retryMessage.current=null;
    setMessages([]);setFiles([]);setHealthEvidence([]);setRenderDetails({});setDraft('');setError('');
-   setGptAdvice('');setGptError('');setCaseId(id);
+   setGptAdvice('');setGptError('');setRecoveryResult('');setCaseId(id);
  },[]);
  // Strictly Admin-only direct lookup supports older priority cases not present
  // in the bounded 100-row support queue, without weakening message RLS.
@@ -184,7 +189,7 @@ export default function BsocInbox(){
    queueGeneration.current+=1;
    currentCase.current='';
    lastLinkedCase.current='';
-   setCanRead(null);setCanManage(false);setUid(null);
+   setCanRead(null);setCanManage(false);setCanRecover(false);setRecoveryResult('');setUid(null);
    setCases([]);setMoreAvailable(false);setQueueLoaded(false);setLoadingOlder(false);
    retryMessage.current=null;
    setLinkedCase(null);setCaseId('');setMessages([]);setFiles([]);setHealthEvidence([]);setRenderDetails({});setDraft('');
@@ -246,6 +251,18 @@ export default function BsocInbox(){
     if(currentCase.current===expected)setGptError('GPT analysis unavailable. Continue manual investigation; no fix is verified.');
   }finally{setGptBusy(false);}
  };
+ const requestRecovery=async()=>{
+   const event=healthEvidence.find(h=>['SYNC_QUEUE_STUCK','AUTH_SESSION_STALE'].includes(h.error_signature));
+   const expected=caseId;
+   if(!canRead||!canRecover||!event||recoveryBusy||currentCase.current!==expected)return;
+   setRecoveryBusy(true);setRecoveryResult('');
+   try {
+     const {data,error}=await (supabase as any).rpc('buklod_bsoc_orchestrate_recovery_v1',{p_event_id:event.id,p_execute:true,p_reason:'Authorized BSOC case recovery'});
+     if(error)throw error;
+     if(currentCase.current===expected)setRecoveryResult(data?.recovery_started?'Recovery queued; awaiting device and verified evidence.':'Not executed: '+String(data?.reason||data?.state||'Unavailable')+'. No fix verified.');
+   }catch{if(currentCase.current===expected)setRecoveryResult('Recovery unavailable or not authorized. No fix verified.');}
+   finally{setRecoveryBusy(false);}
+ };
  const selected=cases.find(c=>c.feedback_id===caseId)??(linkedCase?.feedback_id===caseId?linkedCase:null);
  const triage=selected?triageBsoCase(selected):null;
  const intervention=selected?bsoCaseIntervention(selected):null;
@@ -285,6 +302,12 @@ export default function BsocInbox(){
          </View>}
        </View>)}
        <Text style={styles.muted}>Legacy cases may not have crash-time OTA evidence; compare authorized release records before attributing to any OTA. Never mark an incident fixed from a hash alone.</Text>
+     </View>}
+     {canRecover&&selected.status!=='closed'&&selected.status!=='resolved'&&healthEvidence.some(h=>['SYNC_QUEUE_STUCK','AUTH_SESSION_STALE'].includes(h.error_signature))&&<View style={styles.origin}>
+       <Text style={styles.h2}>Authorized safe recovery</Text>
+       <Pressable accessibilityRole="button" disabled={recoveryBusy} onPress={()=>void requestRecovery()} style={styles.secondary}><Text style={styles.link}>{recoveryBusy?'Requesting…':'Trigger recovery on affected account'}</Text></Pressable>
+       <Text style={styles.muted}>A queued or shadow command is not a verified fix. Never clear pending data or force sign-out.</Text>
+       {!!recoveryResult&&<Text style={styles.body}>{recoveryResult}</Text>}
      </View>}
      <View style={styles.origin}>
        <Text style={styles.h2}>Preliminary technical triage · NOT verified</Text>

@@ -64,6 +64,16 @@ const listeners = new Set<(snapshot: OfflineQueueSnapshot) => void>();
 
 let mutationChain: Promise<unknown> = Promise.resolve();
 let draining: Promise<OfflineQueueSnapshot> | null = null;
+const recoveryReceipts = new Map<string, number>();
+export function hasOfflineRecoveryReceipt(item: OfflineQueueItem): boolean {
+  return recoveryReceipts.get(item.id) === item.updatedAt;
+}
+export async function getAccountRecoveryItems(userId: string): Promise<OfflineQueueItem[]> {
+  const raw = await AsyncStorage.getItem(QUEUE_KEY);
+  const parsed: unknown = raw ? JSON.parse(raw) : [];
+  if (!Array.isArray(parsed)) throw new Error('Invalid offline queue storage');
+  return (parsed as OfflineQueueItem[]).filter(item => item.userId === userId);
+}
 
 function queueMutation<T>(fn: () => Promise<T>): Promise<T> {
   const next = mutationChain.then(fn, fn);
@@ -225,7 +235,18 @@ async function processOne(item: OfflineQueueItem): Promise<void> {
 
   try {
     await handler(item);
-    await removeOfflineQueueItem(item.id);
+    // A successful older replay must not remove a newly edited action.
+    await queueMutation(async () => {
+      const items = await readQueue();
+      const current = items.find(row => row.id === item.id);
+      if (!current || current.updatedAt !== item.updatedAt) return;
+      await writeQueue(items.filter(row => row.id !== item.id));
+      recoveryReceipts.set(item.id, item.updatedAt);
+      if (recoveryReceipts.size > 1000) {
+        const oldest = recoveryReceipts.keys().next().value;
+        if (oldest !== undefined) recoveryReceipts.delete(oldest);
+      }
+    });
   } catch (error) {
     if (error instanceof OfflineQueueDeferredError) return;
     await queueMutation(async () => {
