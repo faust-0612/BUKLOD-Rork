@@ -2,7 +2,7 @@
   "contractVersion": 2,
   "scopeManifestPath": ".buklod/scopes/bsoc-closed-loop-recovery-20261207.json",
   "objective": "BSOC authorized recovery, account-scoped offline replay and duplicate escalation evidence gates",
-  "baseRef": "7c3d0d250ac7dd0c5e9e12f37b449aa82a0364c1",
+  "baseRef": "4b445d629b6f267713d529eb92f9e5420d9299b4",
   "productionBaselineEvidence": "Read-only production Supabase inspection on Dec 7: SYNC_QUEUE_STUCK and AUTH_SESSION_STALE playbooks SHADOW, executor readiness false, QA timestamp null. Existing escalation creates a case per event. Genesis integration baseline verified at 7c3d0d250ac7dd0c5e9e12f37b449aa82a0364c1; installed OTA identity not verified. No production mutation.",
   "chosenApproach": "Reuse existing permission-checked recovery RPC, account-scoped replay, explicit feature server acknowledgements, and a staged SQL deduplication candidate.",
   "selectionRationale": "Conservative evidence and isolated source change avoid deleting user work or incorrectly closing cases.",
@@ -37,7 +37,9 @@
     "src/lib/bsocRecoveryReceiptQueue.ts"
   ],
   "regressionTests": [
-    "tests/bsoc-closed-loop-recovery-20261207.test.cjs"
+    "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
+    "supabase/tests/bsoc_recovery_r2_fixture.sql",
+    "supabase/tests/bsoc_recovery_r2_runtime.sql"
   ],
   "acceptanceChecks": [
     "Run focused queue tests including explicit acknowledgement, no-op, failed handler, account isolation and concurrent edit.",
@@ -48,7 +50,7 @@
     "Restart-safe account-scoped verification receipt persists before delivery and is removed only after matching terminal server receipt. No business replay.",
     "Automatic closure only for untouched auto-generated cases after successful initial evidence and positive same-device 24h retest; never close assigned, human conversation, mixed-device, incident-linked or recurring cases.",
     "Persist account/run execution fence before action; reject duplicate delivery, restart replay, invalid expiry and storage failure.",
-    "For this execution-fence follow-up PR, the two unchanged SQL suites remain mandatory in the parent BSOC isolated PostgreSQL gate; this manifest declares the changed behavioral regression test only."
+    "After DEV baseline synchronization, run the combined behavioral and isolated PostgreSQL regression suites for the complete BSOC parent PR."
   ],
   "lockedFeatureChanges": [
     {
