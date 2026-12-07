@@ -9,7 +9,7 @@ try {
  await db.exec(`
  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE SCHEMA private; CREATE SCHEMA auth;
- CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $ SELECT nullif(current_setting('fixture.uid',true),'')::uuid $;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $uid$ SELECT nullif(current_setting('fixture.uid',true),'')::uuid $uid$;
  CREATE TABLE private.buklod_pf_daily_weight_cutover_v1(singleton boolean PRIMARY KEY,first_period_key text,enabled boolean);
  INSERT INTO private.buklod_pf_daily_weight_cutover_v1 VALUES(true,null,false);
  CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT current_setting('fixture.actor',true) $$;
