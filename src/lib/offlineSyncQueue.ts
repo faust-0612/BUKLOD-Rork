@@ -33,7 +33,7 @@ export type OfflineQueueSnapshot = {
 
 export type OfflineQueueHandler = (
   item: OfflineQueueItem,
-) => Promise<void>;
+) => Promise<void | { serverAcknowledged: true }>;
 
 export class OfflineQueuePermanentError extends Error {
   constructor(message: string) {
@@ -234,14 +234,14 @@ async function processOne(item: OfflineQueueItem): Promise<void> {
   }
 
   try {
-    await handler(item);
+    const result = await handler(item);
     // A successful older replay must not remove a newly edited action.
     await queueMutation(async () => {
       const items = await readQueue();
       const current = items.find(row => row.id === item.id);
       if (!current || current.updatedAt !== item.updatedAt) return;
       await writeQueue(items.filter(row => row.id !== item.id));
-      recoveryReceipts.set(item.id, item.updatedAt);
+      if (result?.serverAcknowledged === true) recoveryReceipts.set(item.id, item.updatedAt);
       if (recoveryReceipts.size > 1000) {
         const oldest = recoveryReceipts.keys().next().value;
         if (oldest !== undefined) recoveryReceipts.delete(oldest);
