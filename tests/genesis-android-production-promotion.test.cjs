@@ -92,3 +92,16 @@ test('direct production path never stages or republishes an Expo group',()=>{
  const rehearsal=workflow.split('\n  direct-artifact-qa:')[1].split('\n  promote:')[0];
  assert.doesNotMatch(rehearsal,/EXPO_TOKEN|BUKLOD_GENESIS_BACKEND_CUTOVER_JSON|environment: production/);
 });
+
+test('protected backend approval binds exact prepared receipt and all mandatory automated evidence',()=>{
+ const {validateBackendReceipt,backendChecks}=require('../scripts/promote-protected-genesis-android.cjs');
+ const now=Date.parse('2026-12-07T00:00:00Z');
+ const ota={sourceSha:'a'.repeat(40),archiveSha256:'b'.repeat(64),bundleSha256:'c'.repeat(64),backendReceiptId:'synthetic-prepare-receipt'};
+ const releaseSha='d'.repeat(40);
+ const receipt={...ota,releaseSha,receiptId:ota.backendReceiptId,runtime:'2.0.6-genesis-production-rc',state:'release-ready',cutoverPhase:'prepared',rollbackReady:true,cutoffDisabled:true,legacyManifestId:'11111111-1111-1111-1111-111111111111',verifiedAt:new Date(now).toISOString(),evidence:Object.fromEntries(backendChecks.map(x=>[x,'fixture-only:'+x]))};
+ assert.doesNotThrow(()=>validateBackendReceipt(ota,receipt,releaseSha,now));
+ for(const name of backendChecks){const incomplete={...receipt,evidence:{...receipt.evidence}};delete incomplete.evidence[name];assert.throws(()=>validateBackendReceipt(ota,incomplete,releaseSha,now),/Incomplete/);}
+ for(const patch of [{bundleSha256:'e'.repeat(64)},{cutoverPhase:'standby'},{legacyManifestId:'not-a-manifest'},{rollbackReady:false},{cutoffDisabled:false},{releaseSha:'e'.repeat(40)}])assert.throws(()=>validateBackendReceipt(ota,{...receipt,...patch},releaseSha,now),/Matching prepared/);
+ assert.throws(()=>validateBackendReceipt(ota,receipt,releaseSha,now+3600001),/expired/);
+ const source=fs.readFileSync('scripts/promote-protected-genesis-android.cjs','utf8');assert.match(source,/prior.id===backend.legacyManifestId/);
+});

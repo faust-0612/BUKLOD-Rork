@@ -43,3 +43,5 @@ or rollback claims. The actual archive SHA, cutoff state, provider
 configuration, release privilege and rollback credential must be checked
 outside SQL, then bound to the same exact release. No data-plane test runs
 against real-member or production user records.
+
+The protected Android publisher and switchboard now require the same 16 evidence identities, including MentoringFinance, MentoringExtendedReversal, AdMob, InstantNavigation and Rollback. The manual phone-test waiver does not waive automated evidence. The protected backend approval must bind the exact reviewed bundle hash, prepared cutover phase and legacy manifest ID, in addition to the archive/source/release identity. The publisher independently compares the actual legacy manifest before writing. No synthetic evidence may be used for authorization.
