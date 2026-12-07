@@ -23,6 +23,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dependencies for exact cumulative MAIN Node regressions
+        if: github.head_ref == 'qa/genesis-206-coordinated-final-20261206' && github.base_ref == 'main'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Select isolated workstream scope manifest
         shell: bash
         env:

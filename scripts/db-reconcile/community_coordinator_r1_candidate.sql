@@ -1488,6 +1488,31 @@ begin
 end $hub$;
 revoke all on function public.buklod_ccs_term_request_v1(uuid,uuid,text,text),public.buklod_ccs_term_respond_v1(uuid,text),public.buklod_ccs_term_decide_v1(uuid,boolean,text),public.buklod_ccs_term_withdraw_v1(uuid),public.buklod_ccs_term_hub_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_term_request_v1(uuid,uuid,text,text),public.buklod_ccs_term_respond_v1(uuid,text),public.buklod_ccs_term_decide_v1(uuid,boolean,text),public.buklod_ccs_term_withdraw_v1(uuid),public.buklod_ccs_term_hub_v1() to authenticated;
+-- Optional personal milestone reminders; no background delivery, penalties or member tracking.
+create table buklod_ccs_private.action_reminder_preferences(
+ milestone_id uuid primary key references buklod_ccs_private.campaign_milestones(id) on delete cascade,
+ holder uuid not null references auth.users(id),
+ muted boolean not null default false, pause_until date,
+ updated_at timestamptz not null default now()
+);
+alter table buklod_ccs_private.action_reminder_preferences enable row level security;
+revoke all on buklod_ccs_private.action_reminder_preferences from public,anon,authenticated;
+create function public.buklod_ccs_action_reminder_v1(p_id uuid,p_mode text) returns void
+language plpgsql security definer set search_path='' as $reminder$
+declare u uuid:=auth.uid(); today date:=(now() at time zone 'Asia/Manila')::date;
+begin
+ if u is null or p_mode is null or p_mode not in ('MUTE','RESUME','PAUSE_7_DAYS') then raise exception 'Invalid reminder request' using errcode='42501';end if;
+ if not exists(select 1 from buklod_ccs_private.campaign_milestones m join buklod_ccs_private.campaigns c on c.id=m.campaign_id
+  where m.id=p_id and m.status in ('OPEN','RETURNED') and c.owner_id=u and buklod_ccs_private.active_holder(u,c.appointment_id)
+  and exists(select 1 from public.profiles p where p.id=u and p.is_active)) then raise exception 'Own open campaign milestone required' using errcode='42501';end if;
+ insert into buklod_ccs_private.action_reminder_preferences(milestone_id,holder,muted,pause_until)
+ values(p_id,u,p_mode='MUTE',case when p_mode='PAUSE_7_DAYS' then today+7 else null end)
+ on conflict(milestone_id) do update set muted=excluded.muted,pause_until=excluded.pause_until,updated_at=now()
+ where buklod_ccs_private.action_reminder_preferences.holder=u;
+ if not found then raise exception 'Reminder ownership conflict' using errcode='42501';end if;
+end $reminder$;
+revoke all on function public.buklod_ccs_action_reminder_v1(uuid,text) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_action_reminder_v1(uuid,text) to authenticated;
 -- Personal Action Tracker projection, not a second assignment ledger.
 -- No LOCAL permission expansion, other-member data, welfare or finance data.
 create function public.buklod_ccs_my_action_tasks_v1(p_filter text default 'open',p_offset integer default 0) returns jsonb
@@ -1499,8 +1524,11 @@ begin
  off:=p_offset;
  return (with eligible as (
   select m.id,c.title as campaign_title,m.title,m.deliverable,m.due_date,m.status,
-   (m.status in ('OPEN','RETURNED') and m.due_date<today) as overdue
+   (m.status in ('OPEN','RETURNED') and m.due_date<today) as overdue,
+   coalesce(r.muted,false) as reminder_muted,r.pause_until,
+   (m.status in ('OPEN','RETURNED') and m.due_date<=today+3 and not coalesce(r.muted,false) and (r.pause_until is null or r.pause_until<=today)) as reminder_due
   from buklod_ccs_private.campaign_milestones m join buklod_ccs_private.campaigns c on c.id=m.campaign_id
+  left join buklod_ccs_private.action_reminder_preferences r on r.milestone_id=m.id and r.holder=u
   where c.owner_id=u and buklod_ccs_private.active_holder(u,c.appointment_id)
    and exists(select 1 from public.profiles p where p.id=u and p.is_active)
    and (p_filter='all' or (p_filter='open' and m.status in ('OPEN','RETURNED'))

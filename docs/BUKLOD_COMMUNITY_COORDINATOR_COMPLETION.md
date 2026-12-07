@@ -61,3 +61,6 @@ Exact R1/R2 source from integration merge 31764b43631e65068ada179080f22db740a38b
 
 ## R3 personal Action Tracker integration
 Owner-only campaign milestone projection uses canonical CCS rows, active appointment and active profile checks, server Manila-date filters, bounded 50-row pages, and account-bound read-only UI on personal Action Tracker. No broad LOCAL authority, private organization tasks, duplicate task ledger, or welfare/finance exposure. Both source and SQL fixtures cover foreign users, admin with no own seat, anonymous denial, filter/page validation, review state, and resignation. Existing canonical CCS transition screen remains the write path. Targeted reminders, escalation, delegated assignment and cross-module scheduling remain incomplete. Release guard remains OFF; no production mutation.
+
+## R4 voluntary in-app milestone reminders
+Optional owner-only per-milestone reminder state, seven-day pause/mute/resume, due-within-three-days/overdue prompt using server Manila date. No background push, supervisor escalation, financial penalty or generic LOCAL permissions. Isolated tests exercise repeated mute, resume, pause, rejected foreign and admin writes, anon denial and closed/review denial. Full scheduled reminder delivery and delegated assignments remain outstanding. No live change.

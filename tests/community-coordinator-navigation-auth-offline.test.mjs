@@ -42,3 +42,12 @@ test('personal Action Tracker coordinator projection remains guarded, isolated a
  assert.match(fn,/grant execute on function public.buklod_ccs_my_action_tasks_v1\(text,integer\) to authenticated/);
  assert.doesNotMatch(fn,/welfare_|funding_|payment_|owner_id as|review_note|insert into|update buklod/);
 });
+
+
+test('CCS reminders are optional, owner-only and no new background notification path',()=>{
+ const route=readFileSync('src/app/scope/action-tracker.tsx','utf8');const sql=readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8');
+ const fn=sql.slice(sql.indexOf('create function public.buklod_ccs_action_reminder_v1'),sql.indexOf('-- Personal Action Tracker projection'));
+ assert.match(fn,/c.owner_id=u and buklod_ccs_private.active_holder/);assert.match(fn,/m.status in \('OPEN','RETURNED'\)/);assert.match(fn,/where buklod_ccs_private.action_reminder_preferences.holder=u/);assert.match(fn,/today\+7/);
+ assert.doesNotMatch(fn,/notifications|cron\.|buklod_points_ledger|payment_/);
+ assert.match(route,/no background notification or penalty/);assert.match(route,/buklod_ccs_action_reminder_v1/);assert.match(route,/writeLock.current/);
+});

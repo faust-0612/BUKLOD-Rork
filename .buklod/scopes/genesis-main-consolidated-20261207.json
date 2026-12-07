@@ -2798,7 +2798,8 @@
     "Use fresh exact nonpublishing Android artifact after source changes; protected credentials, prepared backend receipt and rollback required for publication. Manual functional verification follows OTA.",
     "Exact CCS R1/R2 isolated database and client regression checks run on the final coordinated Android artifact. Standby intake is not complete CCS release.",
     "CCS is mandatory scope, not optional standby at publication: matching CommunityCoordinator evidence required by both publisher and switchboard. Historical V1 staging and Arena receipt metadata normalized without altering historical hold evidence.",
-    "Personal Action Tracker displays owner-only active CCS campaign milestones with bounded pages and guarded account switch; SQL fixtures exercise foreign user/admin, anonymous denial and resignation; no new generic Action Tracker authority or production activation."
+    "Personal Action Tracker displays owner-only active CCS campaign milestones with bounded pages and guarded account switch; SQL fixtures exercise foreign user/admin, anonymous denial and resignation; no new generic Action Tracker authority or production activation.",
+    "Voluntary personal CCS milestone reminders: own active open milestone, server Manila date, mute/resume/seven-day pause; no push or penalty. Exact cumulative MAIN Node regression suite installs locked dependencies instead of failing missing TypeScript. All prior tests still run; remaining historical assertions need explicit reconciliation."
   ],
   "lockedFeatureChanges": [
     {

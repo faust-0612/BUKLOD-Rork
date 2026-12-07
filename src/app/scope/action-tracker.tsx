@@ -33,7 +33,7 @@ function csvSafe(v:string){return /^[\s]*[=+\-@\t\r]/.test(v)?"'"+v:v;}
 function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){const shared=useThemedShared();const {theme}=useBuklodTheme();
  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:10,marginVertical:3,borderWidth:1,borderColor:theme.border,backgroundColor:theme.surface,borderRadius:10,opacity:disabled?0.45:1}}><Text style={shared.body}>{label}</Text></Pressable>;
 }
-type CoordinatorActionPage={total:number;tasks:{id:string;campaign_title:string;title:string;deliverable:string;due_date:string;status:string;overdue:boolean}[]};
+type CoordinatorActionPage={total:number;tasks:{id:string;campaign_title:string;title:string;deliverable:string;due_date:string;status:string;overdue:boolean;reminder_muted:boolean;pause_until:string|null;reminder_due:boolean}[]};
 /** Separate, account-bound read projection. No generic Action Tracker write or ACL changes. */
 function CoordinatorPersonalActions({owner,filter}:{owner:string;filter:Filter}){
  const shared=useThemedShared();
@@ -42,6 +42,23 @@ function CoordinatorPersonalActions({owner,filter}:{owner:string;filter:Filter})
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
  const [attempt,setAttempt]=useState(0);
+ const [saving,setSaving]=useState(false);
+ const writeLock=useRef(false);
+ const visible=useRef(false);
+ useFocusEffect(useCallback(()=>{
+  visible.current=true;
+  return()=>{visible.current=false;};
+ },[]));
+ const setReminder=async(id:string,mode:'MUTE'|'RESUME'|'PAUSE_7_DAYS')=>{
+  if(writeLock.current||!visible.current)return;
+  writeLock.current=true;setSaving(true);
+  try{
+   if(!await isSameSignedInAccount(owner)||!visible.current)return;
+   await rpc<void>('buklod_ccs_action_reminder_v1',{p_id:id,p_mode:mode});
+   if(visible.current&&await isSameSignedInAccount(owner)&&visible.current)setAttempt(a=>a+1);
+  }catch(e){if(visible.current)setError('Could not save coordinator reminder preference.');}
+  finally{writeLock.current=false;if(visible.current)setSaving(false);}
+ };
  useFocusEffect(useCallback(()=>{
   let active=true;
   setLoading(true);setError('');setResult(null);
@@ -59,10 +76,10 @@ function CoordinatorPersonalActions({owner,filter}:{owner:string;filter:Filter})
  const page=result?.owner===owner&&result.filter===filter&&result.offset===offset?result.page:null;
  if(page?.total===0&&!offset)return null;
  return <Card><Text style={shared.h2}>Community Coordinator · My campaign tasks</Text>
-  <Text style={shared.muted}>Personal campaign milestones only. No welfare records or other members’ tasks.</Text>
+  <Text style={shared.muted}>Personal campaign milestones only. Due-date reminders appear here; no background notification or penalty.</Text>
   {loading?<ActivityIndicator/>:null}
   {!!error?<><Text style={shared.muted}>{error}</Text><Action label="Retry coordinator tasks" onPress={()=>setAttempt(a=>a+1)}/></>:null}
-  {page?.tasks.map(t=><View key={t.id} style={{marginVertical:6}}><Text style={shared.h2}>{t.title}</Text><Text style={shared.muted}>{t.campaign_title} · {t.status} · {t.due_date}{t.overdue?' · Overdue':''}</Text><Text style={shared.body}>{t.deliverable}</Text></View>)}
+  {page?.tasks.map(t=><View key={t.id} style={{marginVertical:6}}><Text style={shared.h2}>{t.title}</Text><Text style={shared.muted}>{t.campaign_title} · {t.status} · {t.due_date}{t.overdue?' · Overdue':''}</Text><Text style={shared.body}>{t.deliverable}</Text>{['OPEN','RETURNED'].includes(t.status)?<View><Text style={shared.muted}>{t.reminder_muted?'Reminder muted':t.pause_until?'Paused until '+t.pause_until:t.reminder_due?'Reminder: due within 3 days or overdue':'Reminder active'}</Text><Action label="Mute reminder" disabled={saving||loading} onPress={()=>void setReminder(t.id,'MUTE')}/><Action label="Pause for 7 days" disabled={saving||loading} onPress={()=>void setReminder(t.id,'PAUSE_7_DAYS')}/><Action label="Resume reminder" disabled={saving||loading} onPress={()=>void setReminder(t.id,'RESUME')}/></View>:null}</View>)}
   {page?<><Action label="Previous coordinator page" disabled={!offset||loading} onPress={()=>setOffset(v=>Math.max(0,v-50))}/><Action label="Next coordinator page" disabled={offset+50>=page.total||loading} onPress={()=>setOffset(v=>v+50)}/><Action label="Manage milestones in Coordinator Office" onPress={()=>router.push('/community-coordinator' as any)}/></>:null}
  </Card>;
 }
