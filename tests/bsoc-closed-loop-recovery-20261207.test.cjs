@@ -81,7 +81,7 @@ test('device-scoped polling, expiry, idempotent receipt and no legacy bypass con
 
 function receiptApi(storage){
   const code=stripTypeScriptTypes(read('src/lib/bsocRecoveryReceiptQueue.ts')).replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'');
-  return new Function('AsyncStorage',code+'\nreturn {persistRecoveryReceipt,flushRecoveryReceipts};')(storage);
+  return new Function('AsyncStorage',code+'\nreturn {persistRecoveryReceipt,flushRecoveryReceipts,claimRecoveryExecution};')(storage);
 }
 test('persisted verification retries after restart without re-execution or cross-account delivery',async()=>{
   const map=new Map();const storage={getItem:async k=>map.get(k)??null,setItem:async(k,v)=>{map.set(k,v);}};
@@ -118,4 +118,29 @@ test('positive same-device follow-up required for automatic support closure',()=
  assert.match(sql,/INITIAL_PROOF_MISSING/);
  assert.match(sql,/RECURRENCE_OR_UNHEALTHY/);
  assert.match(sql,/SAME_DEVICE_POST_RECOVERY_PROBE/);
+});
+
+
+test('execution fence is durable, account scoped, atomic, and rejects invalid or expired commands',async()=>{
+  const map=new Map();const storage={getItem:async k=>map.get(k)??null,setItem:async(k,v)=>{map.set(k,v);}};
+  const account='00000000-0000-4000-8000-000000000002',other='00000000-0000-4000-8000-000000000003',id='10000000-0000-4000-8000-000000000001';
+  const api=receiptApi(storage),expires=Date.now()+60000;
+  assert.deepEqual(await Promise.all([api.claimRecoveryExecution(account,id,expires),api.claimRecoveryExecution(account,id,expires)]),[true,false]);
+  const restarted=receiptApi(storage);
+  assert.equal(await restarted.claimRecoveryExecution(account,id,expires),false);
+  assert.equal(await restarted.claimRecoveryExecution(other,id,expires),true);
+  assert.equal(await restarted.claimRecoveryExecution(account,'bad',expires),false);
+  assert.equal(await restarted.claimRecoveryExecution(account,id,NaN),false);
+  assert.equal(await restarted.claimRecoveryExecution(account,id,Date.now()-1),false);
+});
+test('an earlier persisted receipt fences execution and storage failure rejects the claim',async()=>{
+  const map=new Map();const storage={getItem:async k=>map.get(k)??null,setItem:async(k,v)=>{map.set(k,v);}};
+  const account='00000000-0000-4000-8000-000000000002',id='10000000-0000-4000-8000-000000000001',expires=Date.now()+60000;
+  const api=receiptApi(storage);
+  await api.persistRecoveryReceipt(account,expires,{recoveryRunId:id,verificationType:'SYNC_ACK',success:true,evidenceCode:'SYNC_HANDLER_RECEIPTS_V2'});
+  assert.equal(await api.claimRecoveryExecution(account,id,expires),false);
+  const unavailable=receiptApi({getItem:async()=>null,setItem:async()=>{throw Error('disk failure');}});
+  await assert.rejects(unavailable.claimRecoveryExecution(account,id,expires),/disk failure/);
+  const a=read('src/components/BuklodMainHealthAgent.tsx');
+  assert.ok(a.indexOf('await claimRecoveryExecution(pollingUserId,runId,expiresAt)')<a.indexOf('await executeCommand(command)'));
 });
