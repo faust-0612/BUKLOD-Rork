@@ -1,0 +1,34 @@
+{
+  "contractVersion": 2,
+  "objective": "Reconcile two legacy member contribution source tests with owner-approved BP-first privacy; preserve Wall composer, earnings and account boundaries",
+  "baseRef": "b678b61f3b8f0bf79291294cde27a11d05d42ec6",
+  "productionBaselineEvidence": "Verified finance standby merged into integration b678b61f; previous coordinated RC exact CI 47748492686 failed legacy card string assertions; no production change or release.",
+  "chosenApproach": "Replace obsolete visible QMP and old UI copy assertions with stricter hidden-QMP, BP route, authentic estimate and composer-action assertions.",
+  "selectionRationale": "Owner-approved member QMP privacy supersedes former display contract; no regression bypass or runtime modification.",
+  "alternativeApproaches": [
+    "Restore QMP display (rejected: violates owner-approved privacy)",
+    "Skip legacy test files (rejected: loses coverage)"
+  ],
+  "preserveBehaviors": [
+    "Home placement, Wall composer/media actions, private account-scoped estimates, finalized versus projected earnings, lifetime history ledger read-only"
+  ],
+  "riskAreas": [
+    "finance",
+    "privacy",
+    "wall"
+  ],
+  "regressionTests": [
+    "tests/community-contribution-home-placement-wall-lock-20261107.test.mjs",
+    "tests/qmp-monthly-reset-clarity-20261102.test.mjs",
+    "tests/buklod-qmp-lifetime-visibility.test.mjs"
+  ],
+  "allowedPaths": [
+    "tests/community-contribution-home-placement-wall-lock-20261107.test.mjs",
+    "tests/qmp-monthly-reset-clarity-20261102.test.mjs",
+    ".buklod/scopes/genesis-finance-regression-reconcile-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Execute both updated suites and existing QMP visibility suite. No deletion or skipping of tests."
+  ],
+  "lockedFeatureChanges": []
+}
