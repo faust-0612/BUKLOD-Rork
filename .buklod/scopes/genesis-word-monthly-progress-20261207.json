@@ -14,7 +14,8 @@
     "Reuse content cache TTL for progress: stale after submission."
   ],
   "riskAreas": [
-    "navigation-scroll"
+    "navigation-scroll",
+    "faith-cluster"
   ],
   "regressionTests": [
     "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
