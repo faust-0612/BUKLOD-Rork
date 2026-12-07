@@ -1257,13 +1257,13 @@ end;
 $function$;
 REVOKE ALL ON FUNCTION private.buklod_record_recovery_verification_r2(uuid,text,boolean,text,jsonb,text) FROM PUBLIC, anon, authenticated;
 CREATE OR REPLACE FUNCTION public.buklod_record_recovery_verification_v1(p_recovery_run_id uuid, p_verification_type text, p_success boolean, p_evidence_code text, p_safe_metrics jsonb DEFAULT '{}'::jsonb)
-RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $wrapper$
   SELECT private.buklod_record_recovery_verification_r2(p_recovery_run_id,p_verification_type,p_success,p_evidence_code,p_safe_metrics,null);
-$;
+$wrapper$;
 CREATE OR REPLACE FUNCTION public.buklod_record_recovery_verification_v2(p_recovery_run_id uuid,p_verification_type text,p_success boolean,p_evidence_code text,p_device_ref text,p_safe_metrics jsonb DEFAULT '{}'::jsonb)
-RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $wrapper$
   SELECT private.buklod_record_recovery_verification_r2(p_recovery_run_id,p_verification_type,p_success,p_evidence_code,p_safe_metrics,p_device_ref);
-$;
+$wrapper$;
 REVOKE ALL ON FUNCTION public.buklod_record_recovery_verification_v2(uuid,text,boolean,text,text,jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.buklod_record_recovery_verification_v2(uuid,text,boolean,text,text,jsonb) TO authenticated;
 REVOKE ALL ON FUNCTION public.buklod_poll_recovery_commands_v2(text,text,integer) FROM PUBLIC, anon;
