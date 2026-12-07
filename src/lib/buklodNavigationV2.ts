@@ -5,8 +5,10 @@ export type BuklodFeatureLink = {
   route: string;
   aliases: readonly string[];
 };
+/** Keep hidden while the guarded coordinator route and backend are in standby. */
+export const COORDINATOR_NAVIGATION_ENABLED: boolean = false;
 export const BUKLOD_FEATURE_LINKS: readonly BuklodFeatureLink[] = [
-  { id: 'coordinator', title: 'Community Coordinator', route: '/community-coordinator', aliases: ['coordinator','barangay coordinator','municipal coordinator','welfare','leadership'] },
+  ...(COORDINATOR_NAVIGATION_ENABLED ? [{ id: 'coordinator', title: 'Community Coordinator', route: '/community-coordinator', aliases: ['coordinator','barangay coordinator','municipal coordinator','welfare','leadership'] }] : []),
   { id: 'wall', title: 'Community Wall', route: '/buklod', aliases: ['post', 'magpost', 'community', 'feed', 'photo'] },
   { id: 'connect', title: 'Connect', route: '/messages', aliases: ['chat', 'message', 'usapan', 'mensahe', 'tawag'] },
   { id: 'cluster', title: 'My Cluster', route: '/clusters', aliases: ['grupo', 'members', 'kasapi', 'how to join cluster', 'paano sumali sa cluster'] },

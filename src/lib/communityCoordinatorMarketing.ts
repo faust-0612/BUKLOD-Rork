@@ -1,3 +1,5 @@
+/** Consolidated source standby. Do not enable until backend, policy and runtime gates are verified. */
+export const COORDINATOR_RELEASE_ENABLED: boolean = false;
 export const CAMPAIGN_KINDS = ['PROMOTION','ONBOARDING','PARTNERSHIP','COMMUNITY_EVENT','DIGITAL_CAMPAIGN'] as const;
 export const MARKETING_MATERIALS = [
  {id:'intro',label:'Community introduction',message:'Join BUKLOD, a community platform where people can connect, collaborate and grow. Different People. One Community.'},
