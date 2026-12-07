@@ -16,5 +16,39 @@
     "Legacy non-Genesis note indicator",
     "Connect Notes and Wall note chip",
     "No reward minting"
-  ]
+  ],
+  "contractVersion": 2,
+  "historicalMetadataNormalization": true,
+  "objective": "Weekly performance reconciliation historical source receipt",
+  "baseRef": "5a844349a8c83c607952c915513a4c69a436df85",
+  "productionBaselineEvidence": "Historical source receipt only. Shared MAIN project catalog returned no weekly performance RPCs on 2026-12-02",
+  "chosenApproach": "Existing weekly performance read-only RPC candidate; retain no reward minting and prior backend/OTA hold.",
+  "selectionRationale": "Normalize archival metadata for cumulative source review only; original evidence and hold status remain unchanged.",
+  "preserveBehaviors": [
+    "Rank frame and live-avatar refresh",
+    "Legacy non-Genesis note indicator",
+    "Connect Notes and Wall note chip",
+    "No reward minting"
+  ],
+  "alternativeApproaches": [
+    "Discard historical record: loses traceability.",
+    "Treat historical record as live approval: rejected."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "acceptanceChecks": [
+    "Review/adapt candidate SQL against current shared schema and authorization",
+    "Install verified read-only RPCs under authorized release gate",
+    "Enable production Genesis client gating only under verified release identity",
+    "Run focused tests, TypeScript, device and OTA verification"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-206-weekly-performance-reconciliation-20261202.json",
+    "tests/genesis-206-release-guard.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-release-guard.test.mjs"
+  ],
+  "productionOtaAuthorized": false
 }

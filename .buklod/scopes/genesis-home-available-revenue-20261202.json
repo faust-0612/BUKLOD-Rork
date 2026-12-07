@@ -18,5 +18,21 @@
     "tests/community-revenue-member-ui-20261109.test.mjs",
     "tests/buklod-monthly-earnings-carryforward-20261111.test.mjs"
   ],
-  "native_change": false
+  "native_change": false,
+  "contractVersion": 2,
+  "historicalMetadataNormalization": true,
+  "chosenApproach": "Preserve canonical available finalized amount and distinction from nonwithdrawable estimates.",
+  "selectionRationale": "Normalize archival metadata for cumulative source review only; original evidence and hold status remain unchanged.",
+  "preserveBehaviors": [
+    "Preserve canonical available finalized amount and distinction from nonwithdrawable estimates.",
+    "No production authorization inferred."
+  ],
+  "alternativeApproaches": [
+    "Discard historical record: loses traceability.",
+    "Treat historical record as live approval: rejected."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "productionOtaAuthorized": false
 }

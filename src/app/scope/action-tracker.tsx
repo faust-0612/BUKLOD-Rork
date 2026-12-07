@@ -8,6 +8,7 @@ import { Card, SectionTitle, useThemedShared } from '@/components/UI';
 import { shareCsv } from '@/lib/reports/export';
 import { useAuth } from '@/providers/AuthProvider';
 import { isSameSignedInAccount } from '@/lib/buklodFaithOfflineWarmup';
+import {COORDINATOR_RELEASE_ENABLED} from '@/lib/communityCoordinatorMarketing';
 
 type Task = { id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string; reminder_enabled:boolean; reminder_muted:boolean; reminder_pause_until:string|null };
 type Scope = { id:string; name:string; type:string; parent_scope_id:string|null; open:number; overdue:number; review:number; completed:number };
@@ -31,6 +32,39 @@ function message(e:unknown){return typeof e==='object'&&e!==null&&'message' in e
 function csvSafe(v:string){return /^[\s]*[=+\-@\t\r]/.test(v)?"'"+v:v;}
 function Action({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){const shared=useThemedShared();const {theme}=useBuklodTheme();
  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:10,marginVertical:3,borderWidth:1,borderColor:theme.border,backgroundColor:theme.surface,borderRadius:10,opacity:disabled?0.45:1}}><Text style={shared.body}>{label}</Text></Pressable>;
+}
+type CoordinatorActionPage={total:number;tasks:{id:string;campaign_title:string;title:string;deliverable:string;due_date:string;status:string;overdue:boolean}[]};
+/** Separate, account-bound read projection. No generic Action Tracker write or ACL changes. */
+function CoordinatorPersonalActions({owner,filter}:{owner:string;filter:Filter}){
+ const shared=useThemedShared();
+ const [offset,setOffset]=useState(0);
+ const [result,setResult]=useState<{owner:string;filter:Filter;offset:number;page:CoordinatorActionPage}|null>(null);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState('');
+ const [attempt,setAttempt]=useState(0);
+ useFocusEffect(useCallback(()=>{
+  let active=true;
+  setLoading(true);setError('');setResult(null);
+  void (async()=>{
+   try{
+    if(!await isSameSignedInAccount(owner)||!active)return;
+    const page=await rpc<CoordinatorActionPage>('buklod_ccs_my_action_tasks_v1',{p_filter:filter,p_offset:offset});
+    if(!active||!await isSameSignedInAccount(owner)||!active)return;
+    setResult({owner,filter,offset,page});
+   }catch(e){if(active)setError('Coordinator tasks unavailable.');}
+   finally{if(active)setLoading(false);}
+  })();
+  return()=>{active=false;};
+ },[owner,filter,offset,attempt]));
+ const page=result?.owner===owner&&result.filter===filter&&result.offset===offset?result.page:null;
+ if(page?.total===0&&!offset)return null;
+ return <Card><Text style={shared.h2}>Community Coordinator · My campaign tasks</Text>
+  <Text style={shared.muted}>Personal campaign milestones only. No welfare records or other members’ tasks.</Text>
+  {loading?<ActivityIndicator/>:null}
+  {!!error?<><Text style={shared.muted}>{error}</Text><Action label="Retry coordinator tasks" onPress={()=>setAttempt(a=>a+1)}/></>:null}
+  {page?.tasks.map(t=><View key={t.id} style={{marginVertical:6}}><Text style={shared.h2}>{t.title}</Text><Text style={shared.muted}>{t.campaign_title} · {t.status} · {t.due_date}{t.overdue?' · Overdue':''}</Text><Text style={shared.body}>{t.deliverable}</Text></View>)}
+  {page?<><Action label="Previous coordinator page" disabled={!offset||loading} onPress={()=>setOffset(v=>Math.max(0,v-50))}/><Action label="Next coordinator page" disabled={offset+50>=page.total||loading} onPress={()=>setOffset(v=>v+50)}/><Action label="Manage milestones in Coordinator Office" onPress={()=>router.push('/community-coordinator' as any)}/></>:null}
+ </Card>;
 }
 export default function ActionTracker(){
  const params=useLocalSearchParams<{scopeId?:string;sourceKind?:string}>();
@@ -163,6 +197,7 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
   {feedback?.key===sessionKey?<Text accessibilityLiveRegion="polite" style={shared.body}>{feedback.text}</Text>:null}
   {loading?<ActivityIndicator/>:null}
   {!!error?<Card><Text style={shared.body}>{error}</Text><Action label="Retry" onPress={()=>void load()}/></Card>:null}
+  {COORDINATOR_RELEASE_ENABLED&&scopeId==='mine'&&user?.id?<CoordinatorPersonalActions key={user.id+':'+filter} owner={user.id} filter={filter}/>:null}
   {dashboard?<><SectionTitle>{dashboard.admin?'WORKSPACE REPORTS':'MGA DAPAT KONG TAPUSIN'}</SectionTitle>
    {dashboard.scopes.map(s=><Card key={s.id}><Text style={shared.h2}>{s.name}</Text><Text style={shared.muted}>{s.type==='ORGANIZATION'&&s.parent_scope_id?'Sub-organization':s.type} · Open {s.open} · Overdue {s.overdue} · Review {s.review} · Completed {s.completed}</Text>
    {dashboard.admin?<View><Action label="Faith Monitoring report" onPress={()=>router.push({pathname:'/scope/faith-monitoring/report' as any,params:{scopeId:s.id}})}/><Action label="Attendance report" onPress={()=>router.push({pathname:'/scope/attendance/report' as any,params:{scopeId:s.id}})}/><Action label="BUKLOD Report" onPress={()=>router.push({pathname:'/reports' as any,params:{scopeId:s.id}})}/><Action label="Assign in this workspace" onPress={()=>{setTarget(s.id);setSelected([]);setPreview(false);}}/></View>:null}</Card>)}

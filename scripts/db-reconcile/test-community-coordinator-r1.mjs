@@ -160,7 +160,18 @@ try{
  await rpc('milestone_create',[milestone,partnership,'Prepare local demo','Prepare voluntary outreach and presentation',today]);
  await rpc('milestone_create',[milestone,partnership,'Prepare local demo','Prepare voluntary outreach and presentation',today]);
  await assert.rejects(rpc('milestone_transition',[milestone,1,'VERIFY','Self verification is prohibited']));
+ const ownerTasks=(await rpc('my_action_tasks',['open',0])).rows[0].result;
+ assert.equal(ownerTasks.total,1);assert.equal(ownerTasks.tasks[0].id,milestone);
+ assert.deepEqual(Object.keys(ownerTasks.tasks[0]).sort(),['campaign_title','deliverable','due_date','id','overdue','status','title'].sort());
+ assert.equal((await rpc('my_action_tasks',['open',50])).rows[0].result.tasks.length,0);
+ await assert.rejects(rpc('my_action_tasks',['bad',0]));await assert.rejects(rpc('my_action_tasks',['all',-1]));
+ await as(v);assert.equal((await rpc('my_action_tasks',['all',0])).rows[0].result.total,0);
+ await as(admin);assert.equal((await rpc('my_action_tasks',['all',0])).rows[0].result.total,0);
+ await as('', 'anon');await assert.rejects(rpc('my_action_tasks',['all',0]));
+ await as(u);
  await rpc('milestone_transition',[milestone,1,'SUBMIT','Demo materials prepared and shared']);
+ assert.equal((await rpc('my_action_tasks',['review',0])).rows[0].result.total,1);
+ assert.equal((await rpc('my_action_tasks',['open',0])).rows[0].result.total,0);
  await assert.rejects(rpc('milestone_transition',[milestone,1,'SUBMIT','Stale version must be rejected']));
  const month=(await rpc('development')).rows[0].result.month;
  await rpc('development_save',[month,'Develop respectful local partnerships','Private personal reflection']);
@@ -251,6 +262,6 @@ try{
  await as(v);assert.deepEqual((await rpc('marketing_dashboard')).rows[0].result.coverage,[]);
  await rpc('withdraw_application',[other]);assert.equal((await home()).applications[0].status,'WITHDRAWN');
  await assert.rejects(rpc('self_status',[appointment,'RESIGN','Not my appointment']));
- await as(u);await rpc('self_status',[appointment,'RESIGN','Voluntary personal choice']);assert.equal((await home()).appointments[0].status,'RESIGNED');assert.equal((await rpc('verify_credential',[renewed])).rows[0].result.valid,false);
+ await as(u);await rpc('self_status',[appointment,'RESIGN','Voluntary personal choice']);assert.equal((await home()).appointments[0].status,'RESIGNED');assert.equal((await rpc('my_action_tasks',['all',0])).rows[0].result.total,0);assert.equal((await rpc('verify_credential',[renewed])).rows[0].result.valid,false);
  console.log('CCS isolated authorization, seat uniqueness, idempotency and welfare lifecycle PASS');
 }finally{await db.close()}

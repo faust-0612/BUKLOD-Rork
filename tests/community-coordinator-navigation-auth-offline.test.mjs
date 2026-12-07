@@ -28,3 +28,17 @@ test('guarded MAIN Connect navigation retains authenticated entry and original-a
  assert.ok(sync.indexOf('if(result.error)throw result.error')<sync.indexOf('AsyncStorage.removeItem'));
  assert.doesNotMatch(sync,/welfare|payout|office_message_send/);
 });
+
+
+test('personal Action Tracker coordinator projection remains guarded, isolated and read-only',()=>{
+ const route=readFileSync('src/app/scope/action-tracker.tsx','utf8');
+ const sql=readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8');
+ assert.match(route,/COORDINATOR_RELEASE_ENABLED&&scopeId==='mine'&&user\?\.id/);
+ const bridge=route.slice(route.indexOf('function CoordinatorPersonalActions'),route.indexOf('export default function ActionTracker'));
+ assert.match(bridge,/isSameSignedInAccount\(owner\)/);assert.match(bridge,/active=false/);
+ assert.match(bridge,/buklod_ccs_my_action_tasks_v1/);assert.doesNotMatch(bridge,/buklod_action_assign|buklod_action_transition|AsyncStorage/);
+ const fn=sql.slice(sql.indexOf('create function public.buklod_ccs_my_action_tasks_v1'));
+ assert.match(fn,/c.owner_id=u and buklod_ccs_private.active_holder/);assert.match(fn,/offset off limit 50/);
+ assert.match(fn,/grant execute on function public.buklod_ccs_my_action_tasks_v1\(text,integer\) to authenticated/);
+ assert.doesNotMatch(fn,/welfare_|funding_|payment_|owner_id as|review_note|insert into|update buklod/);
+});

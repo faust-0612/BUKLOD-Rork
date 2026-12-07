@@ -139,7 +139,7 @@
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
-  "productionBaselineEvidence": "Read-only main ref and PR #1291 base verified as 7660dc1e7a509f8ca1ccf148b81a8e8f14cce190; previous coordinated candidate 90c8a14a exact Android QA run 47729202911 PASS; #1293 all four CI PASS; final source differs and requires a new exact artifact. Main ancestry is not a proof of live deployment. Inventory sourced from all paginated changed filenames of #1291 at 3d338ac1c71743e02f90c46b580fe4fca7be95cf. Historical component V1 and schemaVersion1 identified by exact main CI/read-only inventory, normalized as archival V2 metadata without claiming actual verification.",
+  "productionBaselineEvidence": "Read-only main ref and PR #1291 base verified as 7660dc1e7a509f8ca1ccf148b81a8e8f14cce190; previous coordinated candidate 90c8a14a exact Android QA run 47729202911 PASS; #1293 all four CI PASS; final source differs and requires a new exact artifact. Main ancestry is not a proof of live deployment. Inventory sourced from all paginated changed filenames of #1291 at 3d338ac1c71743e02f90c46b580fe4fca7be95cf. Historical component V1 and schemaVersion1 identified by exact main CI/read-only inventory, normalized as archival V2 metadata without claiming actual verification. Six historical pre-V2 component metadata records identified by CI 47738543118 have been normalized, retaining original source, holds, pending checks and no-production status. No independent approval inferred.",
   "chosenApproach": "Use the existing named cumulative RC mechanism for this exact main-target branch with all component scopes and exact path inventory, keep the full regression gate and protected publisher intact.",
   "selectionRationale": "Avoid replay of individually merged work or unreviewed main changes; verify all cumulative components and rerun the exact artifact. This manifest is a scope inventory, not independent review or permission.",
   "preserveBehaviors": [
@@ -2797,7 +2797,8 @@
     "Run original protected feature and engineering regression gates, all changed Node regressions, and existing main-target CI. Do not exempt failing suites.",
     "Use fresh exact nonpublishing Android artifact after source changes; protected credentials, prepared backend receipt and rollback required for publication. Manual functional verification follows OTA.",
     "Exact CCS R1/R2 isolated database and client regression checks run on the final coordinated Android artifact. Standby intake is not complete CCS release.",
-    "CCS is mandatory scope, not optional standby at publication: matching CommunityCoordinator evidence required by both publisher and switchboard. Historical V1 staging and Arena receipt metadata normalized without altering historical hold evidence."
+    "CCS is mandatory scope, not optional standby at publication: matching CommunityCoordinator evidence required by both publisher and switchboard. Historical V1 staging and Arena receipt metadata normalized without altering historical hold evidence.",
+    "Personal Action Tracker displays owner-only active CCS campaign milestones with bounded pages and guarded account switch; SQL fixtures exercise foreign user/admin, anonymous denial and resignation; no new generic Action Tracker authority or production activation."
   ],
   "lockedFeatureChanges": [
     {

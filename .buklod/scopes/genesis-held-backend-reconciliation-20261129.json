@@ -34,5 +34,32 @@
     "native PTT and ads/navigation device acceptance",
     "production AAB configuration"
   ],
-  "publicationStatus": "DEV_ONLY"
+  "publicationStatus": "DEV_ONLY",
+  "contractVersion": 2,
+  "historicalMetadataNormalization": true,
+  "baseRef": "35ec264015e36b108027655663b9e335af56089d",
+  "productionBaselineEvidence": "Historical source receipt only. Original no-mutation/hold fields retained. No live release evidence inferred.",
+  "chosenApproach": "Preserve point anti-farming patch evidence and prior backend and publication holds.",
+  "selectionRationale": "Normalize archival metadata for cumulative source review only; original evidence and hold status remain unchanged.",
+  "preserveBehaviors": [
+    "Preserve point anti-farming patch evidence and prior backend and publication holds.",
+    "No production authorization inferred."
+  ],
+  "alternativeApproaches": [
+    "Discard historical record: loses traceability.",
+    "Treat historical record as live approval: rejected."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "acceptanceChecks": [
+    "isolated fixtures",
+    "full schema integration and worker checks",
+    "native PTT and ads/navigation device acceptance",
+    "production AAB configuration"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-comment-budget-release-security.test.mjs"
+  ],
+  "productionOtaAuthorized": false
 }

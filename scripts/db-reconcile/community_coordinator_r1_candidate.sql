@@ -1488,4 +1488,29 @@ begin
 end $hub$;
 revoke all on function public.buklod_ccs_term_request_v1(uuid,uuid,text,text),public.buklod_ccs_term_respond_v1(uuid,text),public.buklod_ccs_term_decide_v1(uuid,boolean,text),public.buklod_ccs_term_withdraw_v1(uuid),public.buklod_ccs_term_hub_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_term_request_v1(uuid,uuid,text,text),public.buklod_ccs_term_respond_v1(uuid,text),public.buklod_ccs_term_decide_v1(uuid,boolean,text),public.buklod_ccs_term_withdraw_v1(uuid),public.buklod_ccs_term_hub_v1() to authenticated;
+-- Personal Action Tracker projection, not a second assignment ledger.
+-- No LOCAL permission expansion, other-member data, welfare or finance data.
+create function public.buklod_ccs_my_action_tasks_v1(p_filter text default 'open',p_offset integer default 0) returns jsonb
+language plpgsql stable security definer set search_path='' as $tasks$
+declare u uuid:=auth.uid(); today date:=(now() at time zone 'Asia/Manila')::date; off integer;
+begin
+ if u is null then raise exception 'Sign in required' using errcode='42501';end if;
+ if p_filter is null or p_filter not in ('all','open','overdue','review','completed','closed') or p_offset is null or p_offset<0 or p_offset>10000 then raise exception 'Invalid task filter or page';end if;
+ off:=p_offset;
+ return (with eligible as (
+  select m.id,c.title as campaign_title,m.title,m.deliverable,m.due_date,m.status,
+   (m.status in ('OPEN','RETURNED') and m.due_date<today) as overdue
+  from buklod_ccs_private.campaign_milestones m join buklod_ccs_private.campaigns c on c.id=m.campaign_id
+  where c.owner_id=u and buklod_ccs_private.active_holder(u,c.appointment_id)
+   and exists(select 1 from public.profiles p where p.id=u and p.is_active)
+   and (p_filter='all' or (p_filter='open' and m.status in ('OPEN','RETURNED'))
+    or (p_filter='overdue' and m.status in ('OPEN','RETURNED') and m.due_date<today)
+    or (p_filter='review' and m.status='SUBMITTED') or (p_filter='completed' and m.status='VERIFIED')
+    or (p_filter='closed' and m.status='CANCELLED'))
+ ), page as (select * from eligible order by due_date,id offset off limit 50)
+ select jsonb_build_object('total',(select count(*) from eligible),
+ 'tasks',coalesce((select jsonb_agg(to_jsonb(page) order by due_date,id) from page),'[]'::jsonb)));
+end $tasks$;
+revoke all on function public.buklod_ccs_my_action_tasks_v1(text,integer) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_my_action_tasks_v1(text,integer) to authenticated;
 commit;

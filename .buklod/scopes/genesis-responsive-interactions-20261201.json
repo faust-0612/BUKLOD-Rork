@@ -18,5 +18,24 @@
     "Optimistic photo feedback and scoped rollback; stale Connect read and account/session guards",
     "Valid-release navigation, authorized scope switching, existing visible ads and speculative warmup preserved",
     "Run responsive-interactions source regressions, TypeScript, existing CI contracts, and device latency and ad acceptance before release"
-  ]
+  ],
+  "contractVersion": 2,
+  "historicalMetadataNormalization": true,
+  "chosenApproach": "Retain independent reaction guards, scoped rollback and account-safe navigation.",
+  "selectionRationale": "Normalize archival metadata for cumulative source review only; original evidence and hold status remain unchanged.",
+  "preserveBehaviors": [
+    "Retain independent reaction guards, scoped rollback and account-safe navigation.",
+    "No production authorization inferred."
+  ],
+  "alternativeApproaches": [
+    "Discard historical record: loses traceability.",
+    "Treat historical record as live approval: rejected."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/responsive-interactions-20261201.test.mjs"
+  ],
+  "productionOtaAuthorized": false
 }

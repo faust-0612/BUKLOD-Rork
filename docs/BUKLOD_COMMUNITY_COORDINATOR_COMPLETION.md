@@ -58,3 +58,6 @@ R2 appointment lifecycle: voluntary 90-day renewal window, annual extension only
 
 ## Coordinated candidate intake
 Exact R1/R2 source from integration merge 31764b43631e65068ada179080f22db740a38b90 is forward-ported into the consolidated candidate. Newer MAIN inbox and navigation are preserved by applying only the guarded shortcut hunks. Standby inclusion is not complete CCS release; no financial or academic activation. Owner deferred manual actual verification until after OTA.
+
+## R3 personal Action Tracker integration
+Owner-only campaign milestone projection uses canonical CCS rows, active appointment and active profile checks, server Manila-date filters, bounded 50-row pages, and account-bound read-only UI on personal Action Tracker. No broad LOCAL authority, private organization tasks, duplicate task ledger, or welfare/finance exposure. Both source and SQL fixtures cover foreign users, admin with no own seat, anonymous denial, filter/page validation, review state, and resignation. Existing canonical CCS transition screen remains the write path. Targeted reminders, escalation, delegated assignment and cross-module scheduling remain incomplete. Release guard remains OFF; no production mutation.
