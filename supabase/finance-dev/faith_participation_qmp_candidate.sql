@@ -2,7 +2,7 @@
 -- Approval-source adapter, NOT a generic positive-BP conversion.
 CREATE TABLE IF NOT EXISTS private.buklod_faith_qmp_policy_v1(
  rule_version text NOT NULL REFERENCES private.buklod_community_qmp_rule_versions(rule_version),
- activity_type text NOT NULL CHECK(activity_type IN ('daily_bible','devotional')),
+ activity_type text NOT NULL CHECK(activity_type IN ('daily_bible','devotional','kl_episode_completion')),
  qmp_weight bigint NOT NULL CHECK(qmp_weight>0),
  enabled boolean NOT NULL DEFAULT false,
  PRIMARY KEY(rule_version,activity_type)
@@ -23,7 +23,7 @@ DECLARE
  v_day date := (now() at time zone 'Asia/Manila')::date;
 BEGIN
  SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id;
- IF NOT FOUND OR l.activity_type NOT IN ('daily_bible','devotional') OR l.source_id IS NULL
+ IF NOT FOUND OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion') OR l.source_id IS NULL
    OR l.source_key IS NULL THEN RETURN 'UNSUPPORTED_SOURCE'; END IF;
  -- Disabled monthly cutover and unseeded per-rule policy both fail closed.
  IF NOT EXISTS(SELECT 1 FROM private.buklod_pf_daily_weight_cutover_v1 c
@@ -36,13 +36,13 @@ BEGIN
  -- Follow period -> per-person adapter -> ledger -> policy -> source order.
  PERFORM pg_advisory_xact_lock(hashtextextended('buklod:faith-qmp:'||l.user_id::text,0));
  SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id FOR SHARE;
- IF NOT FOUND OR l.user_id IS DISTINCT FROM v_initial_user OR l.activity_type NOT IN ('daily_bible','devotional') OR l.source_id IS NULL
+ IF NOT FOUND OR l.user_id IS DISTINCT FROM v_initial_user OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion') OR l.source_id IS NULL
   OR l.source_key IS NULL OR l.direction<>'credit' OR l.points<=0
   OR l.claim_state NOT IN ('pending','claimed') THEN RETURN 'INVALID_BP_RECEIPT'; END IF;
  SELECT w.qmp_weight INTO v_weight FROM private.buklod_faith_qmp_policy_v1 w
   WHERE w.rule_version=p.rule_version AND w.activity_type=l.activity_type AND w.enabled FOR SHARE;
  IF v_weight IS NULL THEN RETURN 'POLICY_NOT_ACTIVE'; END IF;
- v_key:='faith-qmp:'||l.activity_type||':'||l.source_id::text;
+ v_key:='faith-qmp:'||l.activity_type||':'||case when l.activity_type='kl_episode_completion' then l.user_id::text||':' else '' end||l.source_id::text;
  SELECT e.id,e.state INTO v_event,v_state FROM private.buklod_community_qmp_events e
   WHERE e.source_event_key=v_key AND e.user_id=l.user_id;
  IF FOUND THEN RETURN 'ALREADY_RECORDED:'||v_state; END IF;
@@ -61,11 +61,22 @@ BEGIN
  IF l.activity_type='daily_bible' THEN
    SELECT s.status='approved',s.reviewed_at INTO v_approved,v_approved_at
    FROM public.daily_bible_submissions s WHERE s.id=l.source_id AND s.user_id=l.user_id FOR SHARE;
- ELSE
+ ELSIF l.activity_type='devotional' THEN
    SELECT s.status='approved',s.reviewed_at INTO v_approved,v_approved_at
    FROM public.devotional_reward_submissions s
    JOIN public.devotional_completions c ON c.id=s.completion_id AND c.user_id=s.user_id AND c.devotional_id=s.devotional_id
    WHERE s.id=l.source_id AND s.user_id=l.user_id AND c.completed_at IS NOT NULL FOR SHARE OF s,c;
+ ELSE
+   -- A released chapter may be shared by many members. The canonical BP key
+   -- includes the reader; verify that reader's completed session and quiz.
+   SELECT true,s.completed_at INTO v_approved,v_approved_at
+   FROM public.kl_reading_sessions s JOIN public.kl_episodes k ON k.id=s.episode_id
+   WHERE s.user_id=l.user_id AND s.episode_id=l.source_id AND s.completed_at IS NOT NULL
+     AND k.status='approved' AND k.approved_at IS NOT NULL AND k.release_at<=s.completed_at
+     AND l.source_key='kl:episode:'||l.user_id::text||':'||l.source_id::text
+     AND EXISTS(SELECT 1 FROM public.kl_quiz_attempts a WHERE a.episode_id=s.episode_id
+       AND a.user_id=s.user_id AND a.verified_at<=s.completed_at)
+   FOR SHARE OF s,k;
  END IF;
  IF NOT coalesce(v_approved,false) OR v_approved_at IS NULL OR v_approved_at>l.created_at
    OR l.created_at>=v_approved_at+interval '5 minutes' THEN RETURN 'SOURCE_NOT_VERIFIED'; END IF;
@@ -94,13 +105,19 @@ RETURNS bigint LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $holds
  AND (
  l.id IS NULL OR l.user_id IS DISTINCT FROM e.user_id OR l.direction IS DISTINCT FROM 'credit'
  OR l.claim_state NOT IN ('pending','claimed')
- OR e.source_event_key IS DISTINCT FROM 'faith-qmp:'||l.activity_type||':'||l.source_id::text
+ OR e.source_event_key IS DISTINCT FROM 'faith-qmp:'||l.activity_type||':'||case when l.activity_type='kl_episode_completion' then l.user_id::text||':' else '' end||l.source_id::text
  OR EXISTS(SELECT 1 FROM public.buklod_points_ledger x WHERE x.user_id=l.user_id AND x.source_id=l.source_id AND x.direction='debit')
  OR NOT (
   (l.activity_type='daily_bible' AND EXISTS(SELECT 1 FROM public.daily_bible_submissions s WHERE s.id=l.source_id AND s.user_id=l.user_id AND s.status='approved'))
   OR (l.activity_type='devotional' AND EXISTS(SELECT 1 FROM public.devotional_reward_submissions s JOIN public.devotional_completions c
     ON c.id=s.completion_id AND c.user_id=s.user_id AND c.devotional_id=s.devotional_id AND c.completed_at IS NOT NULL
     WHERE s.id=l.source_id AND s.user_id=l.user_id AND s.status='approved'))
+  OR (l.activity_type='kl_episode_completion' AND EXISTS(SELECT 1 FROM public.kl_reading_sessions s
+    JOIN public.kl_episodes k ON k.id=s.episode_id WHERE s.user_id=l.user_id AND s.episode_id=l.source_id
+    AND s.completed_at IS NOT NULL AND k.status='approved' AND k.approved_at IS NOT NULL AND k.release_at<=s.completed_at
+    AND l.source_key='kl:episode:'||l.user_id::text||':'||l.source_id::text
+    AND EXISTS(SELECT 1 FROM public.kl_quiz_attempts a WHERE a.episode_id=s.episode_id AND a.user_id=s.user_id
+      AND a.verified_at<=s.completed_at)))
  ))
 $holds$;
 REVOKE ALL ON FUNCTION private.buklod_faith_qmp_evidence_holds_v1(text) FROM PUBLIC,anon,authenticated,service_role;

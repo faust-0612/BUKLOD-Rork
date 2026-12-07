@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 test('faith adapters require private configuration, exact source ownership, canonical recorder and no backfill',()=>{
  const s=readFileSync('supabase/finance-dev/faith_participation_qmp_candidate.sql','utf8');
  assert.match(s,/enabled boolean NOT NULL DEFAULT false/);
- assert.match(s,/l.activity_type NOT IN \('daily_bible','devotional'\)/);
+ assert.match(s,/l.activity_type NOT IN \('daily_bible','devotional','kl_episode_completion'\)/);
  assert.match(s,/s.id=l.source_id AND s.user_id=l.user_id/);
  assert.match(s,/c.id=s.completion_id AND c.user_id=s.user_id/);
  assert.match(s,/CORRECTION_REQUIRED/);
@@ -21,4 +21,11 @@ test('evidence hold propagates into private daily estimator and prevents month c
  const r=readFileSync('scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs','utf8');
  assert.match(r,/20261111082405_buklod_qmp_automatic_qualification_v2\.sql/);
  assert.match(r,/qualified_qmp/);
+});
+
+test('KL requires the canonical per-reader receipt and a completed verified quiz',()=>{
+ const s=readFileSync('supabase/finance-dev/faith_participation_qmp_candidate.sql','utf8');
+ assert.match(s,/l.source_key='kl:episode:'\|\|l.user_id::text\|\|':'\|\|l.source_id::text/);
+ assert.match(s,/a.user_id=s.user_id AND a.verified_at<=s.completed_at/);
+ assert.match(s,/then l.user_id::text\|\|':' else '' end/);
 });
