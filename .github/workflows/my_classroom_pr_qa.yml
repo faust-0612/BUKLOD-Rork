@@ -43,7 +43,8 @@ jobs:
           grep -F "openBuklodQuizFromMain" 'src/components/classroom/BuklodQuizStudentEntry.tsx'
           grep -F "source: 'buklod-main-classroom-student'" 'src/components/classroom/BuklodQuizStudentEntry.tsx'
           grep -F 'BUKLOD_QUIZ_UNIFIED_MAIN_ENTRY_R21' 'src/lib/buklodQuizEntry.ts'
-          grep -F 'buklod-quiz-main-entry-v1' 'src/lib/buklodQuizEntry.ts'
+          node --test tests/quiz-central-entry-retired-backend.test.cjs
+          grep -F 'buklod-quiz-entry-v2' 'src/lib/buklodQuizEntry.ts'
           ! grep -F "https://buklod-quiz.expo.app" 'src/components/classroom/BuklodQuizStudentEntry.tsx'
           ! grep -F 'access_token=' 'src/components/classroom/BuklodQuizStudentEntry.tsx'
           ! grep -F 'refresh_token=' 'src/components/classroom/BuklodQuizStudentEntry.tsx'

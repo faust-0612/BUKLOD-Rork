@@ -1,0 +1,25 @@
+name: Genesis MAIN legacy contract reconciliation QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'tests/**'
+      - 'src/app/games/empire-arena.tsx'
+      - '.github/workflows/quiz_sso_pr_qa.yml'
+      - '.github/workflows/my_classroom_pr_qa.yml'
+      - '.github/workflows/genesis-main-legacy-contract-reconciliation-qa.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exercise reconciled source contracts without publication
+        run: node --test tests/appwide-compact-density-20261116.test.mjs tests/messenger-navigation-scroll-20261117.test.mjs tests/messenger-wall-nav-density-20261117.test.mjs tests/navigation-scroll-density-20261116.test.mjs tests/nov14-connect-green-profile-posts-ota.test.mjs tests/nov16-wall-connect-dynamic-note-rail.test.mjs tests/community-fullscreen-video-ota-20261111.test.mjs tests/empire-arena-v2-inapp-visual-baseline-20261121.test.mjs tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs tests/season2-arena-responsive-navigation-20261121.test.mjs tests/quiz-central-entry-retired-backend.test.cjs
