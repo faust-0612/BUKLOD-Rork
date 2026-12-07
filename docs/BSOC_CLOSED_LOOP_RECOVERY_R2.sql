@@ -580,7 +580,7 @@ begin
       'timeout_seconds',pb.timeout_seconds,
       'action_spec',pb.action_spec
     ) || case when e.app_id='BUKLOD_MAIN' and e.error_signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') then jsonb_build_object('target_device_ref_hash',e.device_ref_hash) else '{}'::jsonb end,
-    now()+make_interval(secs=>greatest(pb.timeout_seconds,120))
+    now()+make_interval(secs=>case when e.app_id='BUKLOD_MAIN' and e.error_signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') then greatest(pb.timeout_seconds,120) else pb.timeout_seconds end)
   );
 
   update public.bsoc_health_events
@@ -1153,7 +1153,7 @@ begin
           'timeout_seconds',pb.timeout_seconds,
           'action_spec',pb.action_spec
         ) || case when e.app_id='BUKLOD_MAIN' and e.error_signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') then jsonb_build_object('target_device_ref_hash',e.device_ref_hash) else '{}'::jsonb end,
-        now()+make_interval(secs=>greatest(pb.timeout_seconds,120))
+        now()+make_interval(secs=>case when e.app_id='BUKLOD_MAIN' and e.error_signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') then greatest(pb.timeout_seconds,120) else pb.timeout_seconds end)
       );
 
       update public.bsoc_health_events
