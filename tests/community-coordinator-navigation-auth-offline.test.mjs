@@ -28,3 +28,15 @@ test('guarded MAIN Connect navigation retains authenticated entry and original-a
  assert.ok(sync.indexOf('if(result.error)throw result.error')<sync.indexOf('AsyncStorage.removeItem'));
  assert.doesNotMatch(sync,/welfare|payout|office_message_send/);
 });
+
+test('coordinator writes and office reads check the original session; stale threads cannot overwrite the selected one',()=>{
+ const route=readFileSync('src/app/community-coordinator.tsx','utf8');
+ assert.match(route,/async function requireCurrentOwner\(\).*data.session\?\.user.id!==owner/);
+ for(const name of ['submit','queryAction']){
+  const fn=route.slice(route.indexOf('async function '+name),route.indexOf('async function ',route.indexOf('async function '+name)+15));
+  assert.ok(fn.indexOf('await requireCurrentOwner()')>=0);
+  assert.ok(fn.indexOf('await requireCurrentOwner()')<fn.indexOf('supabase.rpc(name,args)'));
+ }
+ assert.match(route,/gen===officeThreadGeneration.current&&selectedOfficeThread.current===target/);
+ assert.match(route,/if\(selectedOfficeThread.current===target\)\{setOfficeMessageDraft/);
+});

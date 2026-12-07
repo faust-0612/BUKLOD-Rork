@@ -93,3 +93,10 @@ test('dedicated office messages retain appointment ACL and guarded Connect entry
 test('regional coverage and leadership credentials are isolated from shared geographic or academic authority',()=>{const sql=readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8');assert.match(sql,/Independent current-version review required/);assert.match(sql,/region_coverage/);assert.match(sql,/'credential_type','INTERNAL_LEADERSHIP_COMPLETION','academic_credit',false/);assert.doesNotMatch(sql,/insert into public\.buklod_university_uc_ledger/i);});
 
 test('ordinary appointment termination requires notice and independent review',()=>{const s=readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8');assert.match(s,/Seven-day notice period not completed/);assert.match(s,/tr.requester=u/);assert.match(s,/seat.expires_at is distinct from tr.expected_expiry/);assert.match(s,/ccs_one_term_review/);});
+
+test('office refresh fails closed when the server no longer confirms a selected appointment',()=>{
+ const s=readFileSync('src/app/community-coordinator.tsx','utf8');
+ assert.match(s,/confirmedThreads\.some\(\(t:\{appointment_id:string\}\)=>t.appointment_id===selectedOfficeThread.current\)\)clearOfficeThread\(\)/);
+ assert.match(s,/function clearOfficeThread\(\)\{selectedOfficeThread.current='';\+\+officeThreadGeneration.current;officeMessageKey.current='';setOfficeThread\(''\);setOfficeMessages\(\[\]\);/);
+ assert.match(s,/catch\{if\(current\(\)\)\{clearOfficeThread\(\);/);
+});
