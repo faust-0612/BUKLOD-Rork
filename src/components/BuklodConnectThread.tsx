@@ -61,6 +61,8 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '@/lib/supabase';
 import { notifyConnectRead } from '@/lib/connectReadSync';
+import { latestVisibleConnectReadReceipt } from '@/lib/connectReadReceiptIdentity.mjs';
+import { requestConnectReadReceipt,queueConnectReadReceipt } from '@/lib/connectReadReceipt';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
 import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, runConnectTextOutboxDrain, focusConnectOutboxRoom, subscribeConnectOutboxReceipt, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
@@ -1861,6 +1863,7 @@ const [
       ]
     );
 
+  const lastReadIntentRef=useRef<{session:string;messageId:string}|null>(null);
   const markVisibleRoomRead = (
     reason: ConnectReadCursorReason
   ) => {
@@ -1878,30 +1881,27 @@ const [
       return;
     }
 
-    if (isBuklodConnectStandalone && !onlineRef.current) return;
+    const receipt=latestVisibleConnectReadReceipt({userId:profileId,mode,containerId:effectiveContainerId},messagesRef.current,viewableMessageIdsRef.current);
+    if(!receipt)return;
+    const readSession=threadSessionKeyValue;
+    if(lastReadIntentRef.current?.session===readSession&&lastReadIntentRef.current.messageId===receipt.messageId)return;
+    lastReadIntentRef.current={session:readSession,messageId:receipt.messageId};
     pendingVisibleReadRef.current = null;
 
     const containerId = effectiveContainerId;
     const readMode = mode;
-    const readSession = threadSessionKeyValue;
-
+    const persist=()=>queueConnectReadReceipt(receipt).catch(()=>{
+      if(lastReadIntentRef.current?.session===readSession&&lastReadIntentRef.current.messageId===receipt.messageId)lastReadIntentRef.current=null;
+      console.warn('Connect read receipt could not be saved');
+    });
+    if(!onlineRef.current){void persist();return;}
     void (async () => {
-      const result = await (supabase as any).rpc(
-        readMode === 'direct'
-          ? 'buklod_connect_mark_direct_read'
-          : 'buklod_connect_mark_scope_read',
-        readMode === 'direct'
-          ? { _thread_id: containerId }
-          : { _scope_id: containerId }
-      );
-
+      const result = await requestConnectReadReceipt(receipt);
       if (result.error) {
-        console.warn(
-          'Connect mark read:',
-          result.error.message
-        );
+        await persist();
         return;
       }
+      if(result.data?.status!=='confirmed')return;
 
       // Only a confirmed database cursor update may clear unread UI.
       notifyConnectRead(profileId);
@@ -2488,7 +2488,7 @@ const [
   useEffect(() => {
     if (!isBuklodConnectStandalone || online || !offlineHydrated) return;
     initialLoadSettledRef.current = true;
-    scheduleInitialAnchor(false);
+    scheduleInitialAnchor(true);
   }, [offlineHydrated, online, threadSessionKeyValue]);
 
   const cachedPhotoLookupsRef=useRef(new Set<string>());

@@ -55,7 +55,9 @@ test('standalone root, shared drain lock, scoped cache and inbox guard are wired
 test('offline thread does not wait for remote requests; media signing bounded and session guarded',()=>{
   const s=readFileSync(new URL('../src/components/BuklodConnectThread.tsx',import.meta.url),'utf8');
   assert.match(s,/if \(isBuklodConnectStandalone && !online\) return;\s*void load\(\)/);
-  assert.match(s,/!offlineHydrated\) return;\s*initialLoadSettledRef.current = true;\s*scheduleInitialAnchor\(false\)/);
+  assert.match(s,/!offlineHydrated\) return;\s*initialLoadSettledRef.current = true;\s*scheduleInitialAnchor\(true\)/);
+  assert.match(s,/latestVisibleConnectReadReceipt\(/);
+  assert.match(s,/if\(!onlineRef.current\)\{void persist\(\);return;\}/);
   assert.match(s,/if \(existing\) return existing;/);
   assert.match(s,/attachmentSigningRef.current.size >= 4/);
   assert.match(s,/attachmentSigningRef.current !== signingMap/);

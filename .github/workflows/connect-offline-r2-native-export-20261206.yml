@@ -8,6 +8,8 @@ on:
       - '__tests__/connectTextOutbox.test.ts'
       - 'package.json'
       - 'package-lock.json'
+      - 'scripts/connect-qa/**'
+      - 'tests/connect-offline-executable-qa-20261206.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,13 +44,14 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bash scripts/publish-connect-conso-qa-20261203.sh source
-          node --test tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-offline-retry-photo-20261206.test.mjs tests/connect-text-outbox-20261201.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-file-retry-navigation-20261130.test.mjs tests/connect-thread-library-20261201.test.mjs tests/connect-loading-recovery-20261203.test.mjs
+          node --test tests/connect-offline-notification-navigation-ads-20261206.test.mjs tests/connect-account-outbox-r2-20261206.test.mjs tests/connect-media-outbox-r2-20261206.test.mjs tests/connect-offline-retry-photo-20261206.test.mjs tests/connect-text-outbox-20261201.test.mjs tests/connect-standalone-unread-sync-20261204.test.mjs tests/connect-file-retry-navigation-20261130.test.mjs tests/connect-thread-library-20261201.test.mjs tests/connect-loading-recovery-20261203.test.mjs
       - name: Install locked dependencies without EAS or native build scripts
         run: npm ci --ignore-scripts
       - name: Verify TypeScript and executable storage/send/history tests
         run: |
-          npx tsc --noEmit
-          npx jest --runInBand --runTestsByPath __tests__/connectTextOutbox.test.ts __tests__/connectSendReceipt.test.ts __tests__/connectChatWindow.test.ts __tests__/connectThreadLibrary.test.ts __tests__/connectReadSync.test.ts
+          npx --no-install tsc --noEmit
+          npm install --prefix "$RUNNER_TEMP/connect-jest-qa" --ignore-scripts --no-audit --no-fund jest@29.7.0
+          node "$RUNNER_TEMP/connect-jest-qa/node_modules/jest/bin/jest.js" --config scripts/connect-qa/jest.config.cjs --runInBand --runTestsByPath __tests__/connectTextOutbox.test.ts __tests__/connectSendReceipt.test.ts __tests__/connectChatWindow.test.ts __tests__/connectThreadLibrary.test.ts __tests__/connectReadSync.test.ts
       - name: Export exact standalone Android bundles, no publishing
         shell: bash
         run: |

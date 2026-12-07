@@ -38,7 +38,7 @@ function handler({ platform = 'android', type = 'CLUSTER', publicAvailable = tru
   const first = h.open('/messages'); const second = h.open('/buklod'); release(); await Promise.all([first, second]);
   assert.deepEqual(h.events.filter(x => x[0] === 'route'), [['route', '/buklod']], 'latest native tap wins while scope selection is pending');
   h = handler({ type: 'PUBLIC' }); await h.open('/me');
-  assert.equal(h.events.length, 0, 'same global destination is a no-op');
+  assert.deepEqual(h.events, [['pending', null]], 'same Public destination only clears pending, without navigation or scope changes');
   h = handler(); await h.open('/me');
   assert(h.events.some(x => x[0] === 'scope'), 'same route still exits managed scope');
   h = handler({ platform: 'web', wait: new Promise(resolve => { release = resolve; }) });
