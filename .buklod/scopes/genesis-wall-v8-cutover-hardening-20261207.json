@@ -2,8 +2,8 @@
   "contractVersion": 2,
   "scopeManifestPath": ".buklod/scopes/genesis-wall-v8-cutover-hardening-20261207.json",
   "objective": "Harden coordinated Wall v8 candidate against hidden special content and excessive snapshot churn while preserving legacy APIs",
-  "baseRef": "26abc36520e24de0bf6a94bbba77c9b8168d1ffd",
-  "productionBaselineEvidence": "Exact Genesis integration includes coordinated standby candidate; no proof of live v8, no production DDL authorized in this DEV patch.",
+  "baseRef": "31764b43631e65068ada179080f22db740a38b90",
+  "productionBaselineEvidence": "Exact Genesis integration includes coordinated standby candidate; no proof of live v8, no production DDL authorized in this DEV patch. Exact Wall PR diff reconciled against current integration baseline; previously integrated coordinator scope excluded.",
   "chosenApproach": "Shared Wall eligibility filters, account-serialized creation throttle, bounded skip-locked expired-snapshot cleanup, disposable fixture regression.",
   "selectionRationale": "Avoid wasted visible slots and avoid unbounded private snapshot storage/work without changing v7 or media engine.",
   "alternativeApproaches": [
