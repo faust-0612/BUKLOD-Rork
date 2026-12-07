@@ -40,7 +40,7 @@ test('explicit retry never assumes a prior non-overwriting storage object is com
 test('staging cannot clear a newer draft or retry a saved job after account switch',()=>{
  const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
  const p=wall.slice(wall.indexOf('const publish=async()=>'),wall.indexOf('/* BUKLOD_COMMUNITY_AUTHOR_FOLLOW_ALL_R2 */'));
- assert.match(p,/const submittedDraftRevision=wallDraftRevisionRef.current/);
+ assert.match(p,/const submittedDraftRevision=wallDraftRevision;/);
  assert.ok(p.indexOf('wallDraftRevisionRef.current!==submittedDraftRevision')<p.indexOf("setBody('')"));
  assert.match(wall,/if\(commentAccountIdRef.current===job.owner\)void publishSavedWallDraft\(job.operationId\)/);
  assert.ok(p.indexOf('finalPublishAuth.session?.user.id!==snapshot.userId')<p.indexOf('await createPost(uploaded[0]??null)'));
@@ -52,4 +52,15 @@ test('saved video restoration preserves measured duration, size and non-overwrit
  assert.match(wall,/durationSeconds=recovered.draft.videoDurationSeconds/);
  assert.match(wall,/snapshot.wallVideo=\{uri:savedVideo.uri,mimeType:savedVideo.mimeType,sizeBytes:savedVideo.sizeBytes,durationSeconds\}/);
  assert.match(wall,/post-video-\$\{stagedOperationId\}-\$\{uploadAttemptId\}/);
+});
+
+test('saved public retry rejects stale confirmation and never inherits another audience',()=>{
+ const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
+ const p=wall.slice(wall.indexOf('const publishSavedWallDraft=async'),wall.indexOf("setBody('')",wall.indexOf('const publishSavedWallDraft=async')));
+ assert.ok(p.indexOf('wallDraftRevisionRef.current!==submittedDraftRevision')<p.indexOf('readWallPublishCheckpoint'));
+ assert.match(p,/recovering&&audience!=='public'/);
+ const restore=p.slice(p.indexOf('const recovered=await outbox.restore'),p.indexOf('}else if(recovering)'));
+ for(const marker of ["snapshot.audience='public'","snapshot.groupId=null","snapshot.mentions=[]","snapshot.wallStyle=DEFAULT_WALL_POST_STYLE","snapshot.musicTrack=null","snapshot.motionPreset='none'"])assert.ok(restore.includes(marker),marker);
+ assert.match(wall,/wallDraftRevision=useMemo\(\(\)=>\(\{\}\),\[user\?\.id,audience,group\?\.id,profile\?\.church_id/);
+ assert.ok(p.indexOf("snapshot.audience!=='public'||body.trim()")<p.indexOf('await outbox.acquire'));
 });

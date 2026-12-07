@@ -3136,7 +3136,15 @@ const load=useCallback(async(options?:{
   if(!user || postingSubmissionRef.current)return;
   const recovering=typeof recoveryId==='string'&&!!recoveryId;
   if(photoBusy||videoBusy186O)return;
-  const submittedDraftRevision=wallDraftRevisionRef.current;
+  // The closure belongs to the render that opened the confirmation, not
+  // whatever draft happens to be current when an old alert is accepted.
+  const submittedDraftRevision=wallDraftRevision;
+  if(wallDraftRevisionRef.current!==submittedDraftRevision){
+   return Alert.alert('Draft changed','Your current draft was kept. Review it and try again.');
+  }
+  if(recovering&&audience!=='public'){
+   return Alert.alert('Saved public post','Select PUBLIC before retrying this saved upload. Nothing has been published.');
+  }
 
   if(communityGif){
    return Alert.alert(
@@ -3257,11 +3265,23 @@ const load=useCallback(async(options?:{
    const eligible=snapshot.audience==='public'&&(!snapshot.wallVideo||(['video/mp4','video/quicktime'].includes(snapshot.wallVideo.mimeType)&&Number.isSafeInteger(snapshot.wallVideo.durationSeconds)&&snapshot.wallVideo.durationSeconds>0&&snapshot.wallVideo.durationSeconds<=BUKLOD_WALL_VIDEO_MAX_DURATION_SECONDS))&&!snapshot.communityGif&&!snapshot.musicTrack&&snapshot.motionPreset==='none'&&isDefaultWallPostStyle(snapshot.wallStyle)&&snapshot.mentions.length===0&&snapshot.collageLayout==='grid'&&snapshot.photos.every(photo=>!!photo.mimeType);
    if(existing){
     if(!recovering||existing.operationId!==recoveryId||existing.phase!=='ready')throw Error('A saved upload requires attention.');
-    if(body.trim()||photos.length||wallVideo186O||communityGif||composerMusicTrack||composerMotionPreset!=='none'||!isDefaultWallPostStyle(draftWallStyle))throw Error('Finish or clear your current draft before recovering a saved upload.');
+    if(snapshot.audience!=='public'||body.trim()||photos.length||wallVideo186O||communityGif||mentions.length||composerMusicTrack||composerMotionPreset!=='none'||collageLayout!=='grid'||!isDefaultWallPostStyle(draftWallStyle))throw Error('Select PUBLIC and finish or clear your current draft before recovering a saved upload.');
     await outbox.acquire(submitOwner,existing.operationId);
     stagedOperationId=existing.operationId;stagedActive=true;
     const recovered=await outbox.restore(submitOwner,existing.operationId);
     if(recovered.draft.mentionIds.length||!['reflection','testimony','encouragement','discussion'].includes(recovered.draft.category))throw Error('Saved upload needs manual review.');
+    // The journal accepts only basic public drafts. Never inherit a scope,
+    // mentions or creative options from the currently open composer.
+    snapshot.audience='public';
+    snapshot.groupId=null;
+    snapshot.mentions=[];
+    snapshot.wallStyle=DEFAULT_WALL_POST_STYLE;
+    snapshot.musicTrack=null;
+    snapshot.motionPreset='none';
+    snapshot.clipStartSeconds=0;
+    snapshot.clipDurationSeconds=30;
+    snapshot.musicVolume=0.7;
+    snapshot.videoVolume=1;
     snapshot.body=recovered.draft.body;
     snapshot.category=recovered.draft.category as typeof snapshot.category;
     const savedVideo=recovered.assets.find(asset=>asset.mimeType.startsWith('video/'));
@@ -5699,7 +5719,7 @@ const communityFeedRows =
  const wallStyles=useWallPostStyles(user?.id,posts,communityComposerOpen);
  // Track edits by value/reference, not by ordinary unrelated renders. Never
  // clear a draft newer than the asynchronous staging operation.
- const wallDraftRevision=useMemo(()=>({}),[user?.id,body,photos,wallVideo186O,communityGif,mentions,category,collageLayout,composerMusicTrack,composerClipStartSeconds,composerClipDurationSeconds,composerMusicVolume,composerVideoVolume,composerMotionPreset,draftWallStyle]);
+ const wallDraftRevision=useMemo(()=>({}),[user?.id,audience,group?.id,profile?.church_id,body,photos,wallVideo186O,communityGif,mentions,category,collageLayout,composerMusicTrack,composerClipStartSeconds,composerClipDurationSeconds,composerMusicVolume,composerVideoVolume,composerMotionPreset,draftWallStyle]);
  const wallDraftRevisionRef=useRef(wallDraftRevision);
  wallDraftRevisionRef.current=wallDraftRevision;
  useEffect(()=>{setDraftWallStyle(DEFAULT_WALL_POST_STYLE);},[user?.id]);
