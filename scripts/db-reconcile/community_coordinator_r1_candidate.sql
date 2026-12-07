@@ -1398,4 +1398,94 @@ begin
 end $verify$;
 revoke all on function public.buklod_ccs_leadership_credential_v1(uuid),public.buklod_ccs_leadership_revoke_v1(),public.buklod_ccs_leadership_verify_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_ccs_leadership_credential_v1(uuid),public.buklod_ccs_leadership_revoke_v1(),public.buklod_ccs_leadership_verify_v1(uuid) to authenticated;
+-- Appointment lifecycle: renewal is voluntary; revocation requires notice and independent decision.
+create table buklod_ccs_private.term_reviews (
+ id uuid primary key, appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ kind text not null check(kind in ('RENEW','REVOKE')), requester uuid not null references auth.users(id),
+ reason text not null check(char_length(reason) between 20 and 2000),
+ status text not null default 'PENDING' check(status in ('PENDING','APPROVED','DECLINED','WITHDRAWN')),
+ response text check(char_length(response) between 10 and 2000), responded_at timestamptz,
+ reviewer uuid references auth.users(id), decision_note text, decided_at timestamptz,
+ expected_expiry timestamptz not null, created_at timestamptz not null default now(),
+ check(reviewer is null or reviewer<>requester)
+);
+create unique index ccs_one_term_review on buklod_ccs_private.term_reviews(appointment_id) where status='PENDING';
+alter table buklod_ccs_private.term_reviews enable row level security;
+revoke all on buklod_ccs_private.term_reviews from public,anon,authenticated;
+create function public.buklod_ccs_term_request_v1(p_id uuid,p_appointment uuid,p_kind text,p_reason text) returns uuid
+language plpgsql security definer set search_path='' as $term$
+declare u uuid:=auth.uid(); n text:=btrim(p_reason); seat buklod_ccs_private.appointments%rowtype; prior buklod_ccs_private.term_reviews%rowtype;
+begin
+ if u is null or p_id is null or p_kind is null or p_kind not in ('RENEW','REVOKE') or n is null or char_length(n) not between 20 and 2000 then raise exception 'Valid term request required';end if;
+ select * into seat from buklod_ccs_private.appointments where id=p_appointment for update;
+ if not found or (p_kind='RENEW' and seat.holder<>u) or (p_kind='REVOKE' and (seat.holder=u or not coalesce(public.buklod_is_system_admin(),false))) then raise exception 'Forbidden' using errcode='42501';end if;
+ select * into prior from buklod_ccs_private.term_reviews where id=p_id;
+ if found then
+  if prior.appointment_id=p_appointment and prior.kind=p_kind and prior.requester=u and prior.reason=n then return p_id;end if;
+  raise exception 'Request conflict';
+ end if;
+ if seat.status not in ('ACTIVE','LEAVE') or seat.expires_at<=now() then raise exception 'Current appointment required';end if;
+ if p_kind='RENEW' and (seat.expires_at>now()+interval '90 days' or not exists(select 1 from public.buklod_scope_memberships where user_id=u and scope_id=seat.scope_id and membership_status='ACTIVE')) then raise exception 'Renewal window or location eligibility not met';end if;
+ if p_kind='REVOKE' and seat.expires_at<now()+interval '7 days' then raise exception 'Term expires before standard notice period';end if;
+ insert into buklod_ccs_private.term_reviews(id,appointment_id,kind,requester,reason,expected_expiry) values(p_id,p_appointment,p_kind,u,n,seat.expires_at);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'TERM_'||p_kind||'_REQUESTED',p_id);
+ return p_id;
+end $term$;
+create function public.buklod_ccs_term_respond_v1(p_id uuid,p_response text) returns void
+language plpgsql security definer set search_path='' as $response$
+declare u uuid:=auth.uid(); n text:=btrim(p_response);
+begin
+ if u is null or n is null or char_length(n) not between 10 and 2000 then raise exception 'Response required';end if;
+ update buklod_ccs_private.term_reviews tr set response=n,responded_at=now()
+ where tr.id=p_id and tr.kind='REVOKE' and tr.status='PENDING' and exists(select 1 from buklod_ccs_private.appointments a where a.id=tr.appointment_id and a.holder=u);
+ if not found then raise exception 'Own pending notice required' using errcode='42501';end if;
+end $response$;
+create function public.buklod_ccs_term_decide_v1(p_id uuid,p_accept boolean,p_note text) returns void
+language plpgsql security definer set search_path='' as $decision$
+declare u uuid:=auth.uid(); n text:=btrim(p_note); tr buklod_ccs_private.term_reviews%rowtype; seat buklod_ccs_private.appointments%rowtype; target uuid;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_accept is null or n is null or char_length(n) not between 20 and 2000 then raise exception 'Independent decision required' using errcode='42501';end if;
+ select appointment_id into target from buklod_ccs_private.term_reviews where id=p_id;
+ select * into seat from buklod_ccs_private.appointments where id=target for update;
+ if not found or seat.holder=u then raise exception 'Forbidden' using errcode='42501';end if;
+ select * into tr from buklod_ccs_private.term_reviews where id=p_id for update;
+ if not found or tr.requester=u then raise exception 'Independent reviewer required' using errcode='42501';end if;
+ if tr.status<>'PENDING' then
+  if tr.reviewer=u and tr.decision_note=n and tr.status=(case when p_accept then 'APPROVED' else 'DECLINED' end) then return;end if;
+  raise exception 'Review already closed';
+ end if;
+ if p_accept then
+  if seat.status not in ('ACTIVE','LEAVE') or seat.expires_at<=now() or seat.expires_at is distinct from tr.expected_expiry then raise exception 'Appointment changed; review cannot be applied';end if;
+  if tr.kind='RENEW' then
+   if not exists(select 1 from public.buklod_scope_memberships where user_id=seat.holder and scope_id=seat.scope_id and membership_status='ACTIVE') then raise exception 'Active location membership required';end if;
+   update buklod_ccs_private.appointments set expires_at=seat.expires_at+interval '1 year' where id=seat.id;
+  else
+   -- No early revocation even if a response was submitted. Ordinary notice period is seven days.
+   if tr.created_at>now()-interval '7 days' then raise exception 'Seven-day notice period not completed';end if;
+   update buklod_ccs_private.appointments set status='REVOKED' where id=seat.id;
+   update buklod_ccs_private.appointment_credentials set enabled=false where appointment_id=seat.id;
+  end if;
+ end if;
+ update buklod_ccs_private.term_reviews set status=case when p_accept then 'APPROVED' else 'DECLINED' end,reviewer=u,decision_note=n,decided_at=now() where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'TERM_DECISION',p_id);
+end $decision$;
+create function public.buklod_ccs_term_withdraw_v1(p_id uuid) returns void
+language plpgsql security definer set search_path='' as $withdraw$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ update buklod_ccs_private.term_reviews set status='WITHDRAWN' where id=p_id and requester=u and status='PENDING';
+ if not found and not exists(select 1 from buklod_ccs_private.term_reviews where id=p_id and requester=u and status='WITHDRAWN') then raise exception 'Own pending request required' using errcode='42501';end if;
+end $withdraw$;
+create function public.buklod_ccs_term_hub_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $hub$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return jsonb_build_object('mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select tr.id,tr.appointment_id,tr.kind,tr.status,tr.reason,tr.response,tr.decision_note,tr.created_at,s.name as territory from buklod_ccs_private.term_reviews tr join buklod_ccs_private.appointments a on a.id=tr.appointment_id join public.buklod_scopes s on s.id=a.scope_id where a.holder=u or tr.requester=u order by tr.created_at desc limit 50)x),'[]'::jsonb),
+ 'review',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select tr.id,tr.appointment_id,tr.kind,tr.status,tr.reason,tr.response,tr.created_at,s.name as territory from buklod_ccs_private.term_reviews tr join buklod_ccs_private.appointments a on a.id=tr.appointment_id join public.buklod_scopes s on s.id=a.scope_id where tr.status='PENDING' and tr.requester<>u and a.holder<>u order by tr.created_at limit 100)x),'[]'::jsonb) else '[]'::jsonb end);
+end $hub$;
+revoke all on function public.buklod_ccs_term_request_v1(uuid,uuid,text,text),public.buklod_ccs_term_respond_v1(uuid,text),public.buklod_ccs_term_decide_v1(uuid,boolean,text),public.buklod_ccs_term_withdraw_v1(uuid),public.buklod_ccs_term_hub_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_term_request_v1(uuid,uuid,text,text),public.buklod_ccs_term_respond_v1(uuid,text),public.buklod_ccs_term_decide_v1(uuid,boolean,text),public.buklod_ccs_term_withdraw_v1(uuid),public.buklod_ccs_term_hub_v1() to authenticated;
 commit;
