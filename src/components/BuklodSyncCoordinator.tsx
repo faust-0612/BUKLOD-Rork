@@ -104,6 +104,7 @@ export default function BuklodSyncCoordinator() {
       await AsyncStorage.setItem(key, JSON.stringify(completed));
       await removeOfflineCache('faith-abc-progress:v1', item.userId)
         .catch(() => undefined);
+      return { serverAcknowledged: true as const };
     });
   }, [user?.id]);
 
@@ -128,6 +129,7 @@ export default function BuklodSyncCoordinator() {
         throw error;
       }
       if(data?.recorded!==true)throw new Error('Story completion was not confirmed.');
+      return { serverAcknowledged: true as const };
     });
   },[user?.id]);
 

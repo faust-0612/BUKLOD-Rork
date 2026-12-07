@@ -177,12 +177,18 @@ function randomOpaqueRef(prefix: string) {
   return `${prefix}-${partB}-${partA}`;
 }
 
+let deviceRefPromise: Promise<string> | null = null;
 async function getOrCreateDeviceRef() {
-  const existing = await AsyncStorage.getItem(DEVICE_REF_KEY);
-  if (existing) return existing;
-  const next = randomOpaqueRef('device');
-  await AsyncStorage.setItem(DEVICE_REF_KEY, next);
-  return next;
+  if (!deviceRefPromise) {
+    deviceRefPromise = (async () => {
+      const existing = await AsyncStorage.getItem(DEVICE_REF_KEY);
+      if (existing) return existing;
+      const next = randomOpaqueRef('device');
+      await AsyncStorage.setItem(DEVICE_REF_KEY, next);
+      return next;
+    })().catch(error => { deviceRefPromise = null; throw error; });
+  }
+  return deviceRefPromise;
 }
 
 async function getOrCreateSessionRef(userId: string) {
@@ -525,8 +531,9 @@ export async function pollBuklodMainRecoveryCommands() {
     data: unknown;
     error: unknown | null;
   }>(
-    (supabase as any).rpc('buklod_poll_recovery_commands_v1', {
+    (supabase as any).rpc('buklod_poll_recovery_commands_v2', {
       p_app_id: APP_ID,
+      p_device_ref: await getOrCreateDeviceRef(),
       p_limit: 5,
     }),
     8_000,
@@ -546,7 +553,11 @@ export async function verifyBuklodMainRecovery(input: {
     string,
     string | number | boolean | null
   >;
-}) {
+}, expectedUserId?: string) {
+  if (expectedUserId) {
+    const {data,error}=await withBuklodTimeout(supabase.auth.getSession(),1500,'Recovery receipt account');
+    if(error||data.session?.user?.id!==expectedUserId)throw new Error('Recovery account changed');
+  }
   const safeMetrics = Object.fromEntries(
     Object.entries(input.safeMetrics ?? {})
       .filter(([key, value]) => {
@@ -585,8 +596,9 @@ export async function verifyBuklodMainRecovery(input: {
     error: unknown | null;
   }>(
     (supabase as any).rpc(
-      'buklod_record_recovery_verification_v1',
+      'buklod_record_recovery_verification_v2',
       {
+        p_device_ref: await getOrCreateDeviceRef(),
         p_recovery_run_id: input.recoveryRunId,
         p_verification_type: cleanCode(
           input.verificationType,
@@ -608,6 +620,22 @@ export async function verifyBuklodMainRecovery(input: {
 
   if (error) throw error;
   return data;
+}
+
+export async function getBuklodRecoveryFollowups(expectedUserId:string) {
+  const device = await getOrCreateDeviceRef();
+  const {data:session,error:authError}=await withBuklodTimeout(supabase.auth.getSession(),1500,'Follow-up account');
+  if(authError||session.session?.user?.id!==expectedUserId)return [];
+  const {data,error}=await withBuklodTimeout<{data:unknown;error:unknown}>((supabase as any).rpc('buklod_bsoc_recovery_followups_v2',{p_device_ref:device}),5000,'Recovery follow-up');
+  if(error)throw error;
+  return Array.isArray(data)?data as {recovery_run_id:string;verification_type:string}[]:[];
+}
+export async function confirmBuklodRecoveryFollowup(expectedUserId:string,runId:string,healthy:boolean) {
+  const device=await getOrCreateDeviceRef();
+  const {data:session,error:authError}=await withBuklodTimeout(supabase.auth.getSession(),1500,'Follow-up account');
+  if(authError||session.session?.user?.id!==expectedUserId)return;
+  const {error}=await withBuklodTimeout<{error:unknown}>((supabase as any).rpc('buklod_bsoc_confirm_recovery_followup_v2',{p_recovery_run_id:runId,p_device_ref:device,p_healthy:healthy}),5000,'Confirm recovery follow-up');
+  if(error)throw error;
 }
 
 export const BUKLOD_MAIN_HEALTH_CONTRACT = {
