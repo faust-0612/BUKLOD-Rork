@@ -294,6 +294,7 @@ begin
  select count(*),coalesce(sum(amount_centavos),0) into n,cents from
  (select id,amount_centavos from buklod_ccs_private.territorial_credits where id=any(p_credit_ids) and holder=p_holder and status='RESERVED' and reservation_id=p_id for update) locked;
  if n<>cardinality(p_credit_ids) or cents<>p_amount_centavos then raise exception 'Credit selection or amount mismatch'; end if;
+ if exists(select 1 from buklod_ccs_private.welfare_assistance where settlement_ref=upper(btrim(p_external_ref))) then raise exception 'Payment reference already used for welfare';end if;
  insert into buklod_ccs_private.territorial_payments(id,holder,amount_centavos,external_ref,recorded_by) values(p_id,p_holder,p_amount_centavos,ref,u);
  update buklod_ccs_private.territorial_credits set status='PAID',payment_id=p_id where id=any(p_credit_ids);
  update buklod_ccs_private.payout_reservations set status='PAID',closed_at=now() where id=p_id;
@@ -356,6 +357,7 @@ begin
   if rec.amount_centavos=p_amount_centavos then return rec.id; end if;
   raise exception 'Funding reference conflict';
  end if;
+ if exists(select 1 from buklod_ccs_private.welfare_funding where funding_ref=f) then raise exception 'Receipt already used for welfare funds';end if;
  insert into buklod_ccs_private.funding_receipts(amount_centavos,funding_ref,recorded_by) values(p_amount_centavos,f,u) returning * into rec;
  insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'FUNDING_RECORDED',rec.id);
  return rec.id;
@@ -1011,4 +1013,142 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_development_save_v1(date,text,text),public.buklod_ccs_development_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_development_save_v1(date,text,text),public.buklod_ccs_development_v1() to authenticated;
+-- Separate welfare assistance, not referral money, AdMob, BP or QMP.
+-- No actual transfer and no promised benefit. Independent central reviewers required.
+create table buklod_ccs_private.welfare_funding (
+ id uuid primary key default gen_random_uuid(), funding_ref text unique not null,
+ amount_centavos bigint not null check(amount_centavos between 1 and 1000000000),
+ recorded_by uuid not null references auth.users(id), recorded_at timestamptz not null default now(),
+ approved_by uuid references auth.users(id), approved_at timestamptz,
+ check(approved_by is null or approved_by<>recorded_by)
+);
+create table buklod_ccs_private.welfare_assistance (
+ id uuid primary key, appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ holder uuid not null references auth.users(id),
+ category text not null check(category in ('EMERGENCY','MEDICAL','TRANSPORT','DATA','PROJECT','BEREAVEMENT','SCHOLARSHIP','ACCIDENT_INSURANCE')),
+ requested_centavos bigint not null check(requested_centavos between 1 and 100000000),
+ justification text not null check(char_length(justification) between 10 and 2000),
+ status text not null default 'REQUESTED' check(status in ('REQUESTED','RECOMMENDED','APPROVED','PAID','DECLINED','WITHDRAWN','CANCELLED')),
+ approved_centavos bigint check(approved_centavos between 1 and requested_centavos),
+ recommended_by uuid references auth.users(id), approved_by uuid references auth.users(id),
+ review_note text, settlement_ref text unique, settled_by uuid references auth.users(id), settled_at timestamptz,
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+ check(recommended_by is null or recommended_by<>holder),
+ check(approved_by is null or (approved_by<>holder and approved_by<>recommended_by)),
+ check(settled_by is null or settled_by<>holder),
+ check(status<>'PAID' or (settlement_ref is not null and settled_at is not null))
+);
+alter table buklod_ccs_private.welfare_funding enable row level security;
+alter table buklod_ccs_private.welfare_assistance enable row level security;
+revoke all on buklod_ccs_private.welfare_funding,buklod_ccs_private.welfare_assistance from public,anon,authenticated;
+create function buklod_ccs_private.welfare_available() returns bigint
+language sql stable security definer set search_path='' as $$
+ select coalesce((select sum(amount_centavos) from buklod_ccs_private.welfare_funding where approved_by is not null),0)::bigint
+ -coalesce((select sum(approved_centavos) from buklod_ccs_private.welfare_assistance where status in ('APPROVED','PAID')),0)::bigint
+$$;
+revoke all on function buklod_ccs_private.welfare_available() from public,anon,authenticated;
+create function public.buklod_ccs_welfare_funding_v1(p_amount bigint,p_ref text) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); f text:=upper(btrim(p_ref)); rec buklod_ccs_private.welfare_funding%rowtype;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ if f is null or char_length(f) not between 5 and 160 or p_amount is null or p_amount not between 1 and 1000000000 then raise exception 'Valid funding receipt required';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-territorial-funding',0));
+ select * into rec from buklod_ccs_private.welfare_funding where funding_ref=f;
+ if found then
+  if rec.amount_centavos=p_amount and rec.recorded_by=u then return rec.id;end if;
+  raise exception 'Receipt conflict';
+ end if;
+ if exists(select 1 from buklod_ccs_private.funding_receipts where funding_ref=f) then raise exception 'Receipt already used for territorial funds';end if;
+ insert into buklod_ccs_private.welfare_funding(funding_ref,amount_centavos,recorded_by) values(f,p_amount,u) returning * into rec;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'WELFARE_FUND_RECORDED',rec.id);
+ return rec.id;
+end $$;
+create function public.buklod_ccs_welfare_funding_approve_v1(p_id uuid) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); rec buklod_ccs_private.welfare_funding%rowtype;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-territorial-funding',0));
+ select * into rec from buklod_ccs_private.welfare_funding where id=p_id for update;
+ if not found or rec.recorded_by=u then raise exception 'Independent finance approval required';end if;
+ if rec.approved_by=u then return;end if;
+ if rec.approved_by is not null then raise exception 'Already approved';end if;
+ update buklod_ccs_private.welfare_funding set approved_by=u,approved_at=now() where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'WELFARE_FUND_APPROVED',p_id);
+end $$;
+create function public.buklod_ccs_assistance_request_v1(p_id uuid,p_appointment uuid,p_category text,p_amount bigint,p_reason text) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); n text:=btrim(p_reason); prior buklod_ccs_private.welfare_assistance%rowtype;
+begin
+ if u is null or p_id is null or p_category is null or p_category not in ('EMERGENCY','MEDICAL','TRANSPORT','DATA','PROJECT','BEREAVEMENT','SCHOLARSHIP','ACCIDENT_INSURANCE') or p_amount is null or p_amount not between 1 and 100000000 or n is null or char_length(n) not between 10 and 2000 then raise exception 'Invalid assistance request';end if;
+ if not exists(select 1 from buklod_ccs_private.appointments a where a.id=p_appointment and a.holder=u and a.status in ('ACTIVE','LEAVE') and a.expires_at>now()) then raise exception 'Eligible appointment required' using errcode='42501';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-welfare-request:'||u::text,0));
+ select * into prior from buklod_ccs_private.welfare_assistance where id=p_id;
+ if found then
+  if prior.holder=u and prior.appointment_id=p_appointment and prior.category=p_category and prior.requested_centavos=p_amount and prior.justification=n then return p_id;end if;
+  raise exception 'Request conflict';
+ end if;
+ if (select count(*) from buklod_ccs_private.welfare_assistance where holder=u and status in ('REQUESTED','RECOMMENDED','APPROVED'))>=5 then raise exception 'Open request limit';end if;
+ if (select count(*) from buklod_ccs_private.welfare_assistance where holder=u and created_at>now()-interval '1 day')>=5 then raise exception 'Daily request limit';end if;
+ insert into buklod_ccs_private.welfare_assistance(id,appointment_id,holder,category,requested_centavos,justification) values(p_id,p_appointment,u,p_category,p_amount,n);
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'WELFARE_ASSISTANCE_REQUEST',p_id);
+ return p_id;
+end $$;
+create function public.buklod_ccs_assistance_transition_v1(p_id uuid,p_action text,p_amount bigint,p_note text,p_ref text default null,p_no_transfer boolean default false) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); w buklod_ccs_private.welfare_assistance%rowtype; n text:=btrim(p_note); f text:=upper(btrim(p_ref)); administrator boolean;
+begin
+ if u is null or n is null or char_length(n) not between 10 and 2000 then raise exception 'Reason required';end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-territorial-funding',0));
+ select * into w from buklod_ccs_private.welfare_assistance where id=p_id for update;
+ if not found then raise exception 'Forbidden' using errcode='42501';end if;
+ if p_action='WITHDRAW' and w.holder=u and w.status in ('REQUESTED','RECOMMENDED') then
+  update buklod_ccs_private.welfare_assistance set status='WITHDRAWN',updated_at=now() where id=p_id;
+ elsif administrator and w.holder<>u then
+  if p_action='RECOMMEND' and w.status='REQUESTED' and p_amount between 1 and w.requested_centavos then
+   update buklod_ccs_private.welfare_assistance set status='RECOMMENDED',approved_centavos=p_amount,recommended_by=u,review_note=n,updated_at=now() where id=p_id;
+  elsif p_action='APPROVE' and w.status='RECOMMENDED' and w.recommended_by<>u and p_amount=w.approved_centavos then
+   if buklod_ccs_private.welfare_available()<w.approved_centavos then raise exception 'Insufficient independently approved welfare funds';end if;
+   update buklod_ccs_private.welfare_assistance set status='APPROVED',approved_by=u,review_note=n,updated_at=now() where id=p_id;
+  elsif p_action='DECLINE' and w.status in ('REQUESTED','RECOMMENDED') then
+   update buklod_ccs_private.welfare_assistance set status='DECLINED',review_note=n,updated_at=now() where id=p_id;
+  elsif p_action='CANCEL' and w.status='APPROVED' and p_no_transfer is true and w.approved_by=u then
+   update buklod_ccs_private.welfare_assistance set status='CANCELLED',review_note=n,updated_at=now() where id=p_id;
+  elsif p_action='SETTLE' and w.status='APPROVED' and w.approved_by=u and p_amount=w.approved_centavos and f is not null and char_length(f) between 5 and 160 then
+   if exists(select 1 from buklod_ccs_private.territorial_payments where upper(btrim(external_ref))=f) then raise exception 'Payment reference already used';end if;
+   update buklod_ccs_private.welfare_assistance set status='PAID',settlement_ref=f,settled_by=u,settled_at=now(),review_note=n,updated_at=now() where id=p_id;
+  elsif p_action='SETTLE' and w.status='PAID' and w.settled_by=u and w.settlement_ref=f and w.approved_centavos=p_amount then return;
+  else raise exception 'Transition not allowed' using errcode='42501';end if;
+ else raise exception 'Forbidden' using errcode='42501';end if;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'WELFARE_'||p_action,p_id);
+end $$;
+create function public.buklod_ccs_assistance_hub_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return jsonb_build_object(
+ 'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select id,category,requested_centavos,approved_centavos,status,review_note,settlement_ref,created_at from buklod_ccs_private.welfare_assistance where holder=u order by created_at desc limit 50)x),'[]'::jsonb),
+ 'queue',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select id,category,requested_centavos,approved_centavos,status,justification,review_note,recommended_by,approved_by,holder,created_at from buklod_ccs_private.welfare_assistance where holder<>u and status in ('REQUESTED','RECOMMENDED','APPROVED') order by created_at limit 100)x),'[]'::jsonb) else '[]'::jsonb end,
+ 'funding',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select id,funding_ref,amount_centavos,recorded_by from buklod_ccs_private.welfare_funding where approved_by is null order by recorded_at limit 100)x),'[]'::jsonb) else '[]'::jsonb end,
+ 'available_centavos',case when administrator then buklod_ccs_private.welfare_available() else null end);
+end $$;
+revoke all on function public.buklod_ccs_welfare_funding_v1(bigint,text),public.buklod_ccs_welfare_funding_approve_v1(uuid),public.buklod_ccs_assistance_request_v1(uuid,uuid,text,bigint,text),public.buklod_ccs_assistance_transition_v1(uuid,text,bigint,text,text,boolean),public.buklod_ccs_assistance_hub_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_welfare_funding_v1(bigint,text),public.buklod_ccs_welfare_funding_approve_v1(uuid),public.buklod_ccs_assistance_request_v1(uuid,uuid,text,bigint,text),public.buklod_ccs_assistance_transition_v1(uuid,text,bigint,text,text,boolean),public.buklod_ccs_assistance_hub_v1() to authenticated;
+-- Read-only recognition eligibility. Never writes BP or invents an academic credential.
+create function public.buklod_ccs_service_evidence_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ return jsonb_build_object('reward_activation',false,'verified_activities',
+ coalesce((select jsonb_agg(to_jsonb(x)) from (select id,title,100 as proposed_bp from buklod_ccs_private.campaigns where owner_id=u and kind='COMMUNITY_EVENT' and status='VERIFIED' order by created_at desc limit 50)x),'[]'::jsonb),
+ 'orientation_completed',exists(select 1 from buklod_ccs_private.orientation_completion where holder=u and version='CCS-ORIENTATION-1'),
+ 'proposed_orientation_bp',50);
+end $$;
+revoke all on function public.buklod_ccs_service_evidence_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_service_evidence_v1() to authenticated;
 commit;
