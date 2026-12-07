@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 test('faith adapters require private configuration, exact source ownership, canonical recorder and no backfill',()=>{
  const s=readFileSync('supabase/finance-dev/faith_participation_qmp_candidate.sql','utf8');
  assert.match(s,/enabled boolean NOT NULL DEFAULT false/);
- assert.match(s,/l.activity_type NOT IN \('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson'\)/);
+ assert.match(s,/l.activity_type NOT IN \('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard'\)/);
  assert.match(s,/s.id=l.source_id AND s.user_id=l.user_id/);
  assert.match(s,/c.id=s.completion_id AND c.user_id=s.user_id/);
  assert.match(s,/CORRECTION_REQUIRED/);
@@ -42,5 +42,13 @@ test('ABC requires an exact progress-to-BP receipt binding, even with null sourc
  const s=readFileSync('supabase/finance-dev/faith_participation_qmp_candidate.sql','utf8');
  assert.match(s,/a.point_ledger_id=l.id AND a.user_id=l.user_id/);
  assert.match(s,/a.source_key=l.source_key/);
- assert.match(s,/when l.activity_type='abc_growth_lesson' then l.id::text/);
+ assert.match(s,/when l.activity_type IN \('abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard'\) then l.id::text/);
+});
+
+test('V4 daily quiz requires completed authoritative attempt with matching award and day key',()=>{
+ const s=readFileSync('supabase/finance-dev/faith_participation_qmp_candidate.sql','utf8');
+ assert.match(s,/private.buklod_bible_v4_attempts a WHERE a.ledger_id=l.id AND a.user_id=l.user_id/);
+ assert.match(s,/a.state='completed' AND l.activity_type='bible_quiz_'\|\|a.difficulty/);
+ assert.match(s,/a.points_awarded=l.points AND a.points_awarded>0/);
+ assert.match(s,/l.source_key='bible_quiz:r3:'\|\|a.local_date::text/);
 });

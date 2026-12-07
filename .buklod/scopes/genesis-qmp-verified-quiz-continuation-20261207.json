@@ -1,0 +1,62 @@
+{
+  "contractVersion": 2,
+  "objective": "Extend integrated guarded Finance QMP source verification to exact V4 daily quiz receipts",
+  "baseRef": "d3dd112a3c2a1fe3278e41d31a96b8f4a5913507",
+  "productionBaselineEvidence": "PR #1294 merged at b678b61 with all three CI successful on 16565da. Read-only aggregate V4 evidence checked 2026-12-07. No production cash/OTA changes. Reconciled newer Genesis integration d3dd112 after verified notification #1295; no overlapping changed paths. Focused tests and isolated DB QA passed before base reconciliation; rerun exact CI.",
+  "chosenApproach": "Extend the exact evidence adapter and existing queue/reversal tests; no new ledger or rates",
+  "selectionRationale": "No duplicate ledger or broad financial migration; avoids speculative conversion.",
+  "alternativeApproaches": [
+    "Client-side rates rejected because public and tamperable",
+    "Blind BP conversion rejected because evidence and deduplication missing"
+  ],
+  "preserveBehaviors": [
+    "One canonical revenue pool and ledger; no payout activation or cash changes",
+    "Historical QMP records and legacy API compatibility",
+    "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+    "No native dependency or runtime change; no secret rates in public source"
+  ],
+  "riskAreas": [
+    "finance",
+    "privacy",
+    "account isolation",
+    "settlement",
+    "backend"
+  ],
+  "regressionTests": [
+    "tests/buklod-faith-participation-qmp.test.mjs",
+    "tests/buklod-faith-qmp-dispatch.test.mjs",
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql"
+  ],
+  "allowedPaths": [
+    "supabase/finance-dev/faith_participation_qmp_candidate.sql",
+    "supabase/finance-dev/faith_qmp_dispatch_candidate.sql",
+    "scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs",
+    "scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs",
+    "tests/buklod-faith-participation-qmp.test.mjs",
+    "docs/BUKLOD_DAILY_QMP_REVENUE_20261207.md",
+    ".buklod/scopes/genesis-qmp-verified-quiz-continuation-20261207.json",
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "tests/buklod-faith-qmp-dispatch.test.mjs",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql"
+  ],
+  "acceptanceChecks": [
+    "Isolated DB actual canonical recorder, V4 ownership, point mismatch, replay, dispatch, reversal and unchanged daily allocation tests. Disabled policy and cutover; legacy mismatches reviewed, not credited."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Exact V4 source qualification and private ledger regression only; no client or release change",
+      "preservedBehaviors": [
+        "One canonical revenue pool and ledger; no payout activation or cash changes",
+        "Historical QMP records and legacy API compatibility",
+        "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+        "No native dependency or runtime change; no secret rates in public source"
+      ],
+      "tests": [
+        "tests/buklod-faith-participation-qmp.test.mjs",
+        "supabase/tests/buklod_faith_participation_qmp_v1.sql"
+      ]
+    }
+  ]
+}

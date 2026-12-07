@@ -55,6 +55,7 @@
     ".buklod/scopes/genesis-coordinated-release-cutover-switchboard-20261206.json",
     ".buklod/scopes/genesis-coordinator-office-owner-fence-20261207.json",
     ".buklod/scopes/genesis-estate-asset-customization-20261121.json",
+    ".buklod/scopes/genesis-exact-conso-coverage-20261207.json",
     ".buklod/scopes/genesis-expanded-sound-styles-20261206.json",
     ".buklod/scopes/genesis-finance-regression-reconcile-20261207.json",
     ".buklod/scopes/genesis-full-staging-godot-ota-206-20261123.json",
@@ -95,6 +96,7 @@
     ".buklod/scopes/genesis-premium-visual-assets-20261129.json",
     ".buklod/scopes/genesis-protected-direct-android-ota-20261206.json",
     ".buklod/scopes/genesis-qmp-verified-preview-20261129.json",
+    ".buklod/scopes/genesis-qmp-verified-quiz-continuation-20261207.json",
     ".buklod/scopes/genesis-release-evidence-alignment-20261207.json",
     ".buklod/scopes/genesis-responsive-interactions-20261201.json",
     ".buklod/scopes/genesis-saliksik-provider-recovery-20261203.json",
@@ -193,6 +195,8 @@
     "supabase/tests/buklod_bible_v4_essay_antifarm_20261118.sql",
     "supabase/tests/buklod_bible_v4_reviewed_equivalent_answers_20261126.sql",
     "supabase/tests/buklod_estate_progression_authority_20261121.sql",
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
     "supabase/tests/buklod_genesis_qmp_v4_verified_preview.sql",
     "supabase/tests/buklod_government_feed_snapshot_acl.sql",
     "supabase/tests/candidates/buklod_revenue_balances_v1.sql",
@@ -217,6 +221,7 @@
     "tests/academy-qr-upstream-security.test.mjs",
     "tests/buklod-daily-qmp-finance-security.test.mjs",
     "tests/buklod-faith-participation-qmp.test.mjs",
+    "tests/buklod-faith-qmp-dispatch.test.mjs",
     "tests/community-coordinator-marketing.test.mjs",
     "tests/community-coordinator-navigation-auth-offline.test.mjs",
     "tests/community-fullscreen-video-ota-20261111.test.mjs",
@@ -224,6 +229,7 @@
     "tests/connect-notification-alert-sync-20261206.test.mjs",
     "tests/dashboard-navigation-auth-20261117.test.mjs",
     "tests/engineering-regression-gate.test.mjs",
+    "tests/genesis-206-release-guard.test.mjs",
     "tests/genesis-ad-coverage-database-security.test.mjs",
     "tests/genesis-ad-navigation-kl-directory-20261130.test.mjs",
     "tests/genesis-android-production-promotion.test.cjs",
@@ -295,6 +301,7 @@
     ".buklod/scopes/genesis-coordinated-release-cutover-switchboard-20261206.json",
     ".buklod/scopes/genesis-coordinator-office-owner-fence-20261207.json",
     ".buklod/scopes/genesis-estate-asset-customization-20261121.json",
+    ".buklod/scopes/genesis-exact-conso-coverage-20261207.json",
     ".buklod/scopes/genesis-expanded-sound-styles-20261206.json",
     ".buklod/scopes/genesis-finance-regression-reconcile-20261207.json",
     ".buklod/scopes/genesis-full-staging-godot-ota-206-20261123.json",
@@ -336,6 +343,7 @@
     ".buklod/scopes/genesis-premium-visual-assets-20261129.json",
     ".buklod/scopes/genesis-protected-direct-android-ota-20261206.json",
     ".buklod/scopes/genesis-qmp-verified-preview-20261129.json",
+    ".buklod/scopes/genesis-qmp-verified-quiz-continuation-20261207.json",
     ".buklod/scopes/genesis-release-evidence-alignment-20261207.json",
     ".buklod/scopes/genesis-responsive-interactions-20261201.json",
     ".buklod/scopes/genesis-saliksik-provider-recovery-20261203.json",
@@ -2905,6 +2913,8 @@
       ],
       "tests": [
         "tests/buklod-daily-qmp-finance-security.test.mjs",
+        "tests/buklod-faith-participation-qmp.test.mjs",
+        "tests/buklod-faith-qmp-dispatch.test.mjs",
         "tests/genesis-ad-coverage-database-security.test.mjs",
         "tests/genesis-mentoring-finance-standby-security.test.mjs",
         "tests/genesis-wall-comment-budget-release-security.test.mjs"
@@ -2963,6 +2973,7 @@
         "Preserve protected environment approval, exact runtime, legacy OTA and separate mandatory cutoff."
       ],
       "tests": [
+        "tests/genesis-206-release-guard.test.mjs",
         "tests/genesis-android-production-promotion.test.cjs",
         "tests/genesis-wall-comment-budget-release-security.test.mjs"
       ]

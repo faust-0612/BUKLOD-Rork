@@ -26,7 +26,7 @@ CREATE OR REPLACE FUNCTION private.buklod_capture_faith_qmp_dispatch_v1()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $capture$
 BEGIN
  IF NEW.direction='credit' AND NEW.points>0 AND NEW.claim_state IN ('pending','claimed')
- AND NEW.activity_type IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson')
+ AND NEW.activity_type IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard')
  AND EXISTS(SELECT 1 FROM private.buklod_faith_qmp_dispatch_control_v1 c
  WHERE c.singleton AND c.enabled AND NEW.created_at>=c.effective_at)
  THEN
@@ -125,8 +125,8 @@ BEGIN
  IF EXISTS(SELECT 1 FROM private.buklod_faith_qmp_void_audit_v1 a WHERE a.bp_id=p_bp_id)
  THEN RETURN 'ALREADY_RESOLVED'; END IF;
  SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id;
- IF NOT FOUND OR l.direction<>'credit' OR l.claim_state<>'voided' OR (l.source_id IS NULL AND l.activity_type<>'abc_growth_lesson')
- OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson')
+ IF NOT FOUND OR l.direction<>'credit' OR l.claim_state<>'voided' OR (l.source_id IS NULL AND l.activity_type NOT IN ('abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard'))
+ OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard')
  THEN RETURN 'VOIDED_RECEIPT_REQUIRED'; END IF;
  IF l.user_id=v_actor THEN RETURN 'SELF_REVIEW_FORBIDDEN'; END IF;
  v_day:=(l.created_at at time zone 'Asia/Manila')::date;
@@ -139,12 +139,12 @@ BEGIN
  v_queued:=FOUND;
  SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id FOR SHARE;
  IF NOT FOUND OR l.user_id IS DISTINCT FROM v_original_user OR l.claim_state<>'voided'
- OR l.direction<>'credit' OR (l.source_id IS NULL AND l.activity_type<>'abc_growth_lesson') OR (l.created_at at time zone 'Asia/Manila')::date<>v_day
- OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson')
+ OR l.direction<>'credit' OR (l.source_id IS NULL AND l.activity_type NOT IN ('abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard')) OR (l.created_at at time zone 'Asia/Manila')::date<>v_day
+ OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification','abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard')
  THEN RETURN 'VOIDED_RECEIPT_REQUIRED'; END IF;
  IF EXISTS(SELECT 1 FROM private.buklod_faith_qmp_void_audit_v1 a WHERE a.bp_id=p_bp_id)
  THEN RETURN 'ALREADY_RESOLVED'; END IF;
- v_key:='faith-qmp:'||l.activity_type||':'||case when l.activity_type='abc_growth_lesson' then l.id::text when l.activity_type='kl_episode_completion' then l.user_id::text||':'||l.source_id::text else l.source_id::text end;
+ v_key:='faith-qmp:'||l.activity_type||':'||case when l.activity_type IN ('abc_growth_lesson','bible_quiz_easy','bible_quiz_medium','bible_quiz_hard') then l.id::text when l.activity_type='kl_episode_completion' then l.user_id::text||':'||l.source_id::text else l.source_id::text end;
  SELECT * INTO q FROM private.buklod_community_qmp_events WHERE source_event_key=v_key FOR UPDATE;
  IF FOUND THEN
   IF q.user_id IS DISTINCT FROM l.user_id OR q.settlement_period_id IS DISTINCT FROM p.id

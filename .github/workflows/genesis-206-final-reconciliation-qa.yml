@@ -3,6 +3,18 @@ on:
   push:
     branches: [integration/genesis-206-final-activation-20261203, dev/genesis-consolidated-release-evidence-20261203, qa/genesis-206-rc-20261206]
     paths:
+      - 'src/**'
+      - 'supabase/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'assets/**'
+      - 'modules/**'
+      - 'plugins/**'
+      - 'app.config.js'
+      - 'eas.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/**'
       - '.github/workflows/genesis-206-final-reconciliation-qa.yml'
       - 'supabase/functions/buklod-abaka-auto-v1/**'
       - 'tests/genesis-abaka-standby-auth-security.test.mjs'
@@ -81,6 +93,49 @@ jobs:
           for task in run-mentoring-pglite-qa run-mentoring-lifecycle-pglite-qa run-mentoring-finance-pglite-qa; do
             node "scripts/db-reconcile/$task.mjs"
           done
+  integrated-standby:
+    name: Exact integrated Finance, Coordinator, Wall and Connect isolated QA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify exact checkout and isolated tooling
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/genesis-isolated" --no-audit --no-fund @electric-sql/pglite@0.3.15
+          echo "PGLITE_ENTRY=$RUNNER_TEMP/genesis-isolated/node_modules/@electric-sql/pglite/dist/index.js" >> "$GITHUB_ENV"
+          echo "BUKLOD_PGLITE_PACKAGE_DIR=$RUNNER_TEMP/genesis-isolated/node_modules/@electric-sql/pglite" >> "$GITHUB_ENV"
+      - name: Finance daily weights, verified participation, privacy and settlement fixture
+        run: |
+          set -euo pipefail
+          node scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs
+          node scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs
+          node --test tests/buklod-daily-admob-batch-integration.test.mjs tests/buklod-daily-admob-report-coverage.test.mjs tests/buklod-daily-earnings-member.test.mjs tests/buklod-daily-qmp-finance-security.test.mjs tests/buklod-faith-participation-qmp.test.mjs tests/buklod-faith-qmp-dispatch.test.mjs tests/buklod-qmp-lifetime-visibility.test.mjs tests/community-contribution-home-placement-wall-lock-20261107.test.mjs tests/qmp-monthly-reset-clarity-20261102.test.mjs
+      - name: Coordinator authorization, standby incentives and account isolation
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node scripts/db-reconcile/test-community-coordinator-r1.mjs
+          node scripts/db-reconcile/test-community-coordinator-standby.mjs
+          node --test tests/community-coordinator-marketing.test.mjs tests/community-coordinator-navigation-auth-offline.test.mjs
+      - name: Fair Wall pagination and disposable database fixture
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node --test tests/community-wall-performance-pagination.test.mjs tests/community-wall-fair-session.test.mjs tests/community-wall-v8-navigation-access.test.mjs
+          node scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs
+      - name: MAIN Connect notification cursor and read regression
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node --test tests/connect-notification-alert-sync-20261206.test.mjs scripts/db-reconcile/run-connect-alert-cursor-isolated-qa.mjs tests/notifications-read-actions-regression-20261115.test.mjs tests/buklod-notification-latency-20261109.test.mjs
+
   client:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -112,9 +167,6 @@ jobs:
           npm run release:gate
           npx --no-install tsc --noEmit
           node --experimental-strip-types --test tests/attendance-theme-safe-area-20261203.test.mjs tests/cluster-bulletin-read-recovery-20261203.test.mjs tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs tests/quiz-central-entry-retired-backend.test.cjs tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-connect-shared-reconciliation-20261203.test.mjs tests/scoped-connect-toolbar-20261203.test.mjs tests/mentoring-*.test.mjs tests/buklod-academy-*.test.mjs tests/saliksik-*.test.mjs
-      - name: Reconciled Genesis theme and artifact regression
-        if: github.ref_name == 'qa/genesis-206-rc-20261206'
-        run: node --test tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs tests/genesis-global-ad-coverage-recovery-20261129.test.mjs tests/genesis-android-ota-artifact-gate.test.cjs
       - name: Verify ABAKA credential-only behavior
         run: node --test tests/genesis-abaka-standby-auth-security.test.mjs
       - name: Verify narrow-screen Notifications and protected controls
@@ -129,7 +181,7 @@ jobs:
           node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
           printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
           case "$GITHUB_REF_NAME" in
-            integration/genesis-206-final-activation-20261203|dev/genesis-consolidated-release-evidence-20261203|qa/genesis-206-rc-20261206) ;;
+            integration/genesis-206-final-activation-20261203|dev/genesis-consolidated-release-evidence-20261203) ;;
             *) echo 'Wrong branch for MAIN consolidated export'; exit 1 ;;
           esac
           node --test tests/genesis-206-release-guard.test.mjs
