@@ -12,6 +12,7 @@ on:
       - 'src/app/community-coordinator.tsx'
       - 'src/lib/communityCoordinator*.ts'
       - 'tests/community-coordinator-marketing.test.mjs'
+      - 'tests/community-coordinator-navigation-auth-offline.test.mjs'
       - '.github/workflows/community-coordinator-r1-qa.yml'
 permissions:
   contents: read
@@ -31,4 +32,4 @@ jobs:
           export PGLITE_ENTRY="$RUNNER_TEMP/ccs/node_modules/@electric-sql/pglite/dist/index.js"
           node scripts/db-reconcile/test-community-coordinator-r1.mjs
           node scripts/db-reconcile/test-community-coordinator-standby.mjs
-          node --test tests/community-coordinator-marketing.test.mjs
+          node --test tests/community-coordinator-marketing.test.mjs tests/community-coordinator-navigation-auth-offline.test.mjs
