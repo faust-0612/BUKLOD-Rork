@@ -39,7 +39,7 @@ test('actual dispatcher prerequisites and operator flag are included in exact re
  assert.ok(flags.includes('buklod_mentoring_share_cutover_v1'));assert.ok(flags.includes('buklod_mentoring_extended_reward_cutover_v1'));
  for(const f of flags)assert.ok(s.includes("'"+f+"'"),f);
  assert.match(s,/'buklod_mentoring_finance_operator_cutover_v1'/);
- assert.match(s,/'MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','Rollback'/);
+ assert.match(s,/'MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','CommunityCoordinator','Rollback'/);
 });
 
 test('publisher and database require identical evidence identities',async()=>{

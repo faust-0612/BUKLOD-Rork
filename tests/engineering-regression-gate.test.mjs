@@ -243,3 +243,16 @@ test('Genesis MAIN cumulative review pins base and exact paths without publicati
  assert.match(validateGenesisMainScope(paths,{...scope,productionOtaAuthorized:true},sha).join(' '),/source-only/);
  assert.match(assessChanges(paths,scope,{consolidatedRc:false,requireScope:true}).failures.join(' '),/Only one new scope/);
 });
+
+
+test('historical Genesis MAIN component metadata does not convert standby into release approval',()=>{
+ for(const path of ['.buklod/scopes/arena-library-character-kit-20261122.json','.buklod/scopes/genesis-conso-staging-ota-20261120.json']){
+  const receipt=JSON.parse(fs.readFileSync(new URL('../'+path,import.meta.url),'utf8'));
+  assert.equal(receipt.contractVersion,2);
+  assert.ok(receipt.historicalContractVersion===1||receipt.historicalSchemaVersion===1);
+  assert.notEqual(receipt.productionOtaAuthorized,true);
+ }
+ const old=JSON.parse(fs.readFileSync(new URL('../.buklod/scopes/genesis-conso-staging-ota-20261120.json',import.meta.url),'utf8'));
+ assert.equal(old.gates.release,'HOLD_NO_OTA_PUBLISHED');
+ assert.equal(old.base.artifactDeviceAttestation,'NOT_REVALIDATED_IN_THIS_PREPARATION');
+});

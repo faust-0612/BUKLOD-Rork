@@ -53,5 +53,36 @@
     "AdMobFirstViewAndNavigation": "NOT_VERIFIED",
     "release": "HOLD_NO_OTA_PUBLISHED"
   },
-  "requiredAction": "No EAS OTA command is authorized by this preparation artifact. After focused CI, source+installed APK compatibility and Android/AdMob QA, publish only by separately authorized staging release."
+  "requiredAction": "No EAS OTA command is authorized by this preparation artifact. After focused CI, source+installed APK compatibility and Android/AdMob QA, publish only by separately authorized staging release.",
+  "contractVersion": 2,
+  "historicalSchemaVersion": 1,
+  "objective": "Preserve historical November 20 staging preparation receipt without treating it as current approval.",
+  "baseRef": "5bd80dbcafd85b0e8dc3c78f8d555b4aff2193d0",
+  "productionBaselineEvidence": "Original record explicitly states NOT_REVALIDATED_IN_THIS_PREPARATION and HOLD_NO_OTA_PUBLISHED; it describes old staging runtime, not current production.",
+  "chosenApproach": "Retain all original signed APK identity, included/excluded features and historical hold status; add cumulative V2 metadata without editing historical evidence.",
+  "selectionRationale": "Current exact MAIN candidate supersedes old staging packaging, not the original hold.",
+  "preserveBehaviors": [
+    "No EAS OTA command is authorized by this preparation artifact. After focused CI, source+installed APK compatibility and Android/AdMob QA, publish only by separately authorized staging release.",
+    "Do not change existing signed native runtime or infer production authorization."
+  ],
+  "alternativeApproaches": [
+    "Discard receipt: loses traceability.",
+    "Reuse staging approval as production approval: rejected."
+  ],
+  "acceptanceChecks": [
+    "Original staging gates remain unchanged; current exact Android and protected production review independently required."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-cinematic-startup-release-identity-20261120.test.mjs",
+    "tests/genesis-android-compile-smoke-release-20261120.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-conso-staging-ota-20261120.json",
+    "tests/genesis-cinematic-startup-release-identity-20261120.test.mjs",
+    "tests/genesis-android-compile-smoke-release-20261120.test.mjs"
+  ],
+  "productionOtaAuthorized": false
 }

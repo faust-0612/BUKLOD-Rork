@@ -45,3 +45,5 @@ outside SQL, then bound to the same exact release. No data-plane test runs
 against real-member or production user records.
 
 The protected Android publisher and switchboard now require the same 16 evidence identities, including MentoringFinance, MentoringExtendedReversal, AdMob, InstantNavigation and Rollback. The manual phone-test waiver does not waive automated evidence. The protected backend approval must bind the exact reviewed bundle hash, prepared cutover phase and legacy manifest ID, in addition to the archive/source/release identity. The publisher independently compares the actual legacy manifest before writing. No synthetic evidence may be used for authorization.
+
+The owner explicitly requires complete Community Coordinator System (CCS) within the consolidated release. Both publisher and switchboard require a seventeenth `CommunityCoordinator` proof identity. This cannot be substituted with the source-only R1/R2 standby receipt. Remaining coordinator implementation and actual authorized installation/configuration must be completed; manual user functional checks can follow OTA. The added proof name alone does not install or enable CCS.

@@ -8,7 +8,7 @@ const rows=(q,p)=>db.query(q,p).then(x=>x.rows);
 const receipt={
  releaseSha:'a'.repeat(40),artifactSourceSha:'b'.repeat(40),bundleSha256:'c'.repeat(64),
  runtime:'2.0.6-genesis-production-rc',legacyManifestId:'11111111-1111-1111-1111-111111111111',
- legacyCutoffDisabled:true,proofs:Object.fromEntries(['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','GovernmentUpdates','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','Rollback'].map(n=>[n,'fixture-only:'+n]))
+ legacyCutoffDisabled:true,proofs:Object.fromEntries(['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','GovernmentUpdates','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','CommunityCoordinator','Rollback'].map(n=>[n,'fixture-only:'+n]))
 };
 const live={runtime:receipt.runtime,bundleSha256:receipt.bundleSha256,legacyManifestId:receipt.legacyManifestId,genesisManifestId:'22222222-2222-2222-2222-222222222222'};
 const call=(phase,manifest=receipt,observed=null)=>rows('select private.buklod_genesis_switchboard_v1($1,$2,$3) result',[phase,manifest,observed]).then(x=>x[0].result);
@@ -54,7 +54,7 @@ try {
  assert.deepEqual(await rows("select public.submit_formation_mission_journal_v1('{}') as member"),[{member:fixtureMember}]);
  await db.exec('reset role');
  await assert.rejects(call('prepare', {...receipt,proofs:{Wall:'fixture-only:Wall'}}),/Missing authenticated cutover evidence/);
- for(const name of ['MentoringExtendedReversal','MentoringFinance','AdMob','InstantNavigation']){
+ for(const name of ['MentoringExtendedReversal','MentoringFinance','AdMob','InstantNavigation','CommunityCoordinator']){
   const incomplete={...receipt,proofs:{...receipt.proofs}};delete incomplete.proofs[name];
   await assert.rejects(call('prepare',incomplete),new RegExp('Missing authenticated cutover evidence for '+name));
  }

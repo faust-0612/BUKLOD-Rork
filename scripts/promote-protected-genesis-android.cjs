@@ -43,7 +43,7 @@ function selectExactPlayProfile() {
   const result=parseToolJson(execFileSync('npx',['--no-install','expo','config','--type','public','--json'],{encoding:'utf8',timeout:25000,stdio:['ignore','pipe','pipe']}),'Expo config');
   genericAssert(result.runtimeVersion===runtime&&result.android?.package===app&&result.extra?.eas?.projectId===project,'Expo config diverged from signed Genesis Play profile');
 }
-const backendChecks=Object.freeze(["Wall","SALIKSIK","Academy","AcademyQR","Mentoring","ABAKA","Journal","Utos","Reporting","GovernmentUpdates","Notifications","MentoringFinance","MentoringExtendedReversal","AdMob","InstantNavigation","Rollback"]);
+const backendChecks=Object.freeze(["Wall","SALIKSIK","Academy","AcademyQR","Mentoring","ABAKA","Journal","Utos","Reporting","GovernmentUpdates","Notifications","MentoringFinance","MentoringExtendedReversal","AdMob","InstantNavigation","CommunityCoordinator","Rollback"]);
 function validateBackendReceipt(ota,backend,releaseSha,now=Date.now()) {
   genericAssert(backend?.sourceSha===ota.sourceSha&&backend.releaseSha===releaseSha&&backend.runtime===runtime&&backend.archiveSha256===ota.archiveSha256&&backend.bundleSha256===ota.bundleSha256&&backend.receiptId===ota.backendReceiptId&&backend.state==='release-ready'&&backend.cutoverPhase==='prepared'&&backend.rollbackReady===true&&backend.cutoffDisabled===true&&uuid.test(backend.legacyManifestId||''),'Matching prepared backend, exact bundle, legacy baseline and rollback receipt required');
   genericAssert(backend.evidence&&typeof backend.evidence==='object'&&!Array.isArray(backend.evidence)&&backendChecks.every(k=>typeof backend.evidence[k]==='string'&&/^[a-zA-Z0-9_.:/-]{12,160}$/.test(backend.evidence[k])),'Incomplete coordinated backend evidence');

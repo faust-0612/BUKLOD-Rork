@@ -164,13 +164,18 @@ function runCli() {
         (nativeGodotSourceHold && manifest?.releaseStatus !== 'DEV_SOURCE_ONLY_NEW_SIGNED_GODOT_APK_AND_ISOLATED_BACKEND_REQUIRED')) {
       console.error('REGRESSION BLOCK: invalid consolidated release manifest selection'); process.exitCode = 1; return;
     }
+    const invalidComponents=[];
     for (const scopedPath of changedScope.filter(p => p !== manifestPath)) {
       let component;
       try { component = JSON.parse(fs.readFileSync(scopedPath, 'utf8')); }
       catch { console.error('REGRESSION BLOCK: invalid component manifest ' + scopedPath); process.exitCode = 1; return; }
       if (component.contractVersion !== 2) {
-        console.error('REGRESSION BLOCK: component scope must be v2: ' + scopedPath); process.exitCode = 1; return;
+        invalidComponents.push(scopedPath);
       }
+    }
+    if(invalidComponents.length){
+      for(const p of invalidComponents)console.error('REGRESSION BLOCK: component scope must be v2: '+p);
+      process.exitCode=1;return;
     }
   }
   if(genesisMainSourceReview){
