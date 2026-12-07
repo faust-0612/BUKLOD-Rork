@@ -25,7 +25,8 @@
   "regressionTests": [
     "tests/buklod-qmp-lifetime-visibility.test.mjs",
     "tests/buklod-daily-admob-report-coverage.test.mjs",
-    "tests/buklod-daily-qmp-finance-security.test.mjs"
+    "tests/buklod-daily-qmp-finance-security.test.mjs",
+    "supabase/tests/buklod_daily_qmp_finance_security.sql"
   ],
   "allowedPaths": [
     "src/app/community-contribution.tsx",
@@ -42,7 +43,8 @@
     "supabase/finance-dev/monthly_daily_weight_reconciliation_contract.sql",
     "supabase/finance-dev/monthly_daily_weight_reconciliation_v1.sql",
     "supabase/finance-dev/monthly_daily_weight_settlement_candidate.sql",
-    "tests/buklod-daily-qmp-finance-security.test.mjs"
+    "tests/buklod-daily-qmp-finance-security.test.mjs",
+    "supabase/tests/buklod_daily_qmp_finance_security.sql"
   ],
   "acceptanceChecks": [
     "All member UI paths and API minimization verified before release",
@@ -62,7 +64,8 @@
       "tests": [
         "tests/buklod-qmp-lifetime-visibility.test.mjs",
         "tests/buklod-daily-admob-report-coverage.test.mjs",
-        "tests/buklod-daily-qmp-finance-security.test.mjs"
+        "tests/buklod-daily-qmp-finance-security.test.mjs",
+        "supabase/tests/buklod_daily_qmp_finance_security.sql"
       ]
     },
     {
@@ -77,7 +80,8 @@
       "tests": [
         "tests/buklod-qmp-lifetime-visibility.test.mjs",
         "tests/buklod-daily-admob-report-coverage.test.mjs",
-        "tests/buklod-daily-qmp-finance-security.test.mjs"
+        "tests/buklod-daily-qmp-finance-security.test.mjs",
+        "supabase/tests/buklod_daily_qmp_finance_security.sql"
       ]
     },
     {
@@ -91,7 +95,8 @@
       ],
       "tests": [
         "tests/buklod-daily-admob-report-coverage.test.mjs",
-        "tests/buklod-daily-qmp-finance-security.test.mjs"
+        "tests/buklod-daily-qmp-finance-security.test.mjs",
+        "supabase/tests/buklod_daily_qmp_finance_security.sql"
       ]
     }
   ]
