@@ -1,0 +1,92 @@
+{
+  "contractVersion": 2,
+  "objective": "Single daily QMP pool, source coverage audit and BP-focused MAIN member earnings UI",
+  "baseRef": "31764b43631e65068ada179080f22db740a38b90",
+  "productionBaselineEvidence": "Read-only production schema and aggregate BP/QMP activity inventory verified 2026-12-07; served OTA identity not independently verified.",
+  "chosenApproach": "Remove visible internal metrics without breaking old API contract, audit source keys before qualification integration, keep preview isolated.",
+  "selectionRationale": "No duplicate ledger or broad financial migration; avoids speculative conversion.",
+  "alternativeApproaches": [
+    "Client-side rates rejected because public and tamperable",
+    "Blind BP conversion rejected because evidence and deduplication missing"
+  ],
+  "preserveBehaviors": [
+    "One canonical revenue pool and ledger; no payout activation or cash changes",
+    "Historical QMP records and legacy API compatibility",
+    "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+    "No native dependency or runtime change; no secret rates in public source"
+  ],
+  "riskAreas": [
+    "finance",
+    "privacy",
+    "account isolation",
+    "settlement",
+    "backend"
+  ],
+  "regressionTests": [
+    "tests/buklod-qmp-lifetime-visibility.test.mjs",
+    "tests/buklod-daily-admob-report-coverage.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/community-contribution.tsx",
+    "src/components/BuklodCommunityContributionCard.tsx",
+    "src/components/points/BuklodEconomyDashboard.tsx",
+    "tests/buklod-qmp-lifetime-visibility.test.mjs",
+    "docs/BUKLOD_DAILY_QMP_REVENUE_20261207.md",
+    "supabase/finance-dev/bp_qmp_coverage_audit.sql",
+    ".buklod/scopes/daily-qmp-bp-coverage-20261207.json",
+    "supabase/finance-dev/daily_qmp_preview_contract.sql",
+    "supabase/finance-dev/daily_qmp_preview_v1.sql",
+    "supabase/functions/buklod-admob-revenue-preview-sync/daily-report-coverage.mjs",
+    "tests/buklod-daily-admob-report-coverage.test.mjs",
+    "supabase/finance-dev/monthly_daily_weight_reconciliation_contract.sql",
+    "supabase/finance-dev/monthly_daily_weight_reconciliation_v1.sql"
+  ],
+  "acceptanceChecks": [
+    "All member UI paths and API minimization verified before release",
+    "Private verified qualification mapping for all eligible groups; daily pool conservation and reversal tests",
+    "Exact RC and backend gates; no standalone or production publication"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Scoped member UI and DEV finance preview",
+      "preservedBehaviors": [
+        "One canonical revenue pool and ledger; no payout activation or cash changes",
+        "Historical QMP records and legacy API compatibility",
+        "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+        "No native dependency or runtime change; no secret rates in public source"
+      ],
+      "tests": [
+        "tests/buklod-qmp-lifetime-visibility.test.mjs",
+        "tests/buklod-daily-admob-report-coverage.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Hide internal weights and retain earnings/BP",
+      "preservedBehaviors": [
+        "One canonical revenue pool and ledger; no payout activation or cash changes",
+        "Historical QMP records and legacy API compatibility",
+        "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+        "No native dependency or runtime change; no secret rates in public source"
+      ],
+      "tests": [
+        "tests/buklod-qmp-lifetime-visibility.test.mjs",
+        "tests/buklod-daily-admob-report-coverage.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Existing DEV AdMob coverage helper only; no migration or production changes",
+      "preservedBehaviors": [
+        "One canonical revenue pool and ledger; no payout activation or cash changes",
+        "Historical QMP records and legacy API compatibility",
+        "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+        "No native dependency or runtime change; no secret rates in public source"
+      ],
+      "tests": [
+        "tests/buklod-daily-admob-report-coverage.test.mjs"
+      ]
+    }
+  ]
+}

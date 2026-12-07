@@ -38,17 +38,28 @@ test('Private history RPC does not touch monthly settlement and payout logic',()
  assert.doesNotMatch(sql,/\bbuklod_r38_referral_withdrawals\b/);
 });
 
-test('Both contribution screens show real lifetime and historical monthly rows without changing money calculations',()=>{
+test('Member contribution and economy views hide internal weights while retaining earnings and account isolation',()=>{
  const card=read('src/components/BuklodCommunityContributionCard.tsx');
  const detail=read('src/app/community-contribution.tsx');
+ const dash=read('src/components/points/BuklodEconomyDashboard.tsx');
  const client=read('src/lib/buklodCommunityContributionEconomy.ts');
- assert.match(card,/Lifetime QMP: \{history \? history.lifetime_qmp.toLocaleString\(\) : '—'\}/);
- assert.match(detail,/label="LIFETIME QMP"/);
- assert.match(detail,/QMP HISTORY · ALL MONTHS/);
- assert.match(detail,/history.periods.map\(/);
+ for(const view of [card,detail,dash]){
+   assert.doesNotMatch(view,/\{[^\n]*(?:this_month_qmp|lifetime_qmp|qualified_qmp|share_weight|poolPct|\bqmp\b|engagement_breakdown)[^\n]*\}/i);
+   assert.doesNotMatch(view,/label="[^"]*QMP|loadMyCommunityQmpHistory\(/i);
+ }
  assert.match(client,/get_my_buklod_community_qmp_history_v1/);
- assert.match(card,/setHistory\(null\); \/\/ Account-scoped history/);
- assert.match(detail,/historyReport\?\.owner === userId/);
- assert.match(card,/never delay the existing Wall QMP paint/);
+ assert.match(card,/key=\{userId\}/);
+ assert.match(card,/if \(!alive\) return/);
+ assert.match(detail,/report\?\.owner === userId/);
+ assert.match(detail,/monthlyReport\?\.owner === userId/);
+ assert.match(detail,/request===requestId.current/);
+ assert.match(card,/composeCurrentMonthProjectedBalance\(monthly, data\)/);
+ assert.match(detail,/composeCurrentMonthProjectedBalance\(monthly,data\)/);
+ assert.match(card,/TOTAL AVAILABLE REVENUE/);
+ assert.match(detail,/Available finalized cash/);
+ assert.match(dash,/Estimated Bayanihan/);
+ assert.match(dash,/Finalized Bayanihan/);
+ assert.match(detail,/VIEW MY BP AND ACTIVITY/);
+ assert.match(card,/View my BP/);
  assert.doesNotMatch(card,/setData\(\{[^}]*this_month_qmp:\s*0/);
 });
