@@ -2,7 +2,7 @@
 -- Approval-source adapter, NOT a generic positive-BP conversion.
 CREATE TABLE IF NOT EXISTS private.buklod_faith_qmp_policy_v1(
  rule_version text NOT NULL REFERENCES private.buklod_community_qmp_rule_versions(rule_version),
- activity_type text NOT NULL CHECK(activity_type IN ('daily_bible','devotional','kl_episode_completion')),
+ activity_type text NOT NULL CHECK(activity_type IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification')),
  qmp_weight bigint NOT NULL CHECK(qmp_weight>0),
  enabled boolean NOT NULL DEFAULT false,
  PRIMARY KEY(rule_version,activity_type)
@@ -23,7 +23,7 @@ DECLARE
  v_day date := (now() at time zone 'Asia/Manila')::date;
 BEGIN
  SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id;
- IF NOT FOUND OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion') OR l.source_id IS NULL
+ IF NOT FOUND OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification') OR l.source_id IS NULL
    OR l.source_key IS NULL THEN RETURN 'UNSUPPORTED_SOURCE'; END IF;
  -- Disabled monthly cutover and unseeded per-rule policy both fail closed.
  IF NOT EXISTS(SELECT 1 FROM private.buklod_pf_daily_weight_cutover_v1 c
@@ -36,7 +36,7 @@ BEGIN
  -- Follow period -> per-person adapter -> ledger -> policy -> source order.
  PERFORM pg_advisory_xact_lock(hashtextextended('buklod:faith-qmp:'||l.user_id::text,0));
  SELECT * INTO l FROM public.buklod_points_ledger WHERE id=p_bp_id FOR SHARE;
- IF NOT FOUND OR l.user_id IS DISTINCT FROM v_initial_user OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion') OR l.source_id IS NULL
+ IF NOT FOUND OR l.user_id IS DISTINCT FROM v_initial_user OR l.activity_type NOT IN ('daily_bible','devotional','kl_episode_completion','learning_progress_verification') OR l.source_id IS NULL
   OR l.source_key IS NULL OR l.direction<>'credit' OR l.points<=0
   OR l.claim_state NOT IN ('pending','claimed') THEN RETURN 'INVALID_BP_RECEIPT'; END IF;
  SELECT w.qmp_weight INTO v_weight FROM private.buklod_faith_qmp_policy_v1 w
@@ -66,7 +66,7 @@ BEGIN
    FROM public.devotional_reward_submissions s
    JOIN public.devotional_completions c ON c.id=s.completion_id AND c.user_id=s.user_id AND c.devotional_id=s.devotional_id
    WHERE s.id=l.source_id AND s.user_id=l.user_id AND c.completed_at IS NOT NULL FOR SHARE OF s,c;
- ELSE
+ ELSIF l.activity_type='kl_episode_completion' THEN
    -- A released chapter may be shared by many members. The canonical BP key
    -- includes the reader; verify that reader's completed session and quiz.
    SELECT true,s.completed_at INTO v_approved,v_approved_at
@@ -77,6 +77,15 @@ BEGIN
      AND EXISTS(SELECT 1 FROM public.kl_quiz_attempts a WHERE a.episode_id=s.episode_id
        AND a.user_id=s.user_id AND a.verified_at<=s.completed_at)
    FOR SHARE OF s,k;
+ ELSE
+   -- Only the learner's original, approved active attempt. Approver rewards
+   -- and repeat attempts require separate mentoring/reward reconciliation.
+   SELECT true,a.admin_reviewed_at INTO v_approved,v_approved_at
+   FROM public.member_lesson_attempts a WHERE a.id=l.source_id AND a.user_id=l.user_id
+    AND a.review_status='approved' AND a.is_active_attempt AND a.reset_at IS NULL
+    AND a.supersedes_attempt_id IS NULL AND a.repeat_request_id IS NULL
+    AND l.source_key='verification:learning:learner:'||l.user_id::text||':'||a.lesson_id::text
+   FOR SHARE;
  END IF;
  IF NOT coalesce(v_approved,false) OR v_approved_at IS NULL OR v_approved_at>l.created_at
    OR l.created_at>=v_approved_at+interval '5 minutes' THEN RETURN 'SOURCE_NOT_VERIFIED'; END IF;
@@ -118,6 +127,11 @@ RETURNS bigint LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $holds
     AND l.source_key='kl:episode:'||l.user_id::text||':'||l.source_id::text
     AND EXISTS(SELECT 1 FROM public.kl_quiz_attempts a WHERE a.episode_id=s.episode_id AND a.user_id=s.user_id
       AND a.verified_at<=s.completed_at)))
+  OR (l.activity_type='learning_progress_verification' AND EXISTS(SELECT 1 FROM public.member_lesson_attempts a
+    WHERE a.id=l.source_id AND a.user_id=l.user_id AND a.review_status='approved'
+    AND a.is_active_attempt AND a.reset_at IS NULL AND a.supersedes_attempt_id IS NULL AND a.repeat_request_id IS NULL
+    AND a.admin_reviewed_at<=l.created_at AND l.created_at<a.admin_reviewed_at+interval '5 minutes'
+    AND l.source_key='verification:learning:learner:'||l.user_id::text||':'||a.lesson_id::text))
  ))
 $holds$;
 REVOKE ALL ON FUNCTION private.buklod_faith_qmp_evidence_holds_v1(text) FROM PUBLIC,anon,authenticated,service_role;

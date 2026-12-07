@@ -15,3 +15,9 @@ select bp.activity_type,count(*) as positive_bp_rows,
  count(*)-count(q.source_event_key) as requires_adapter_reconciliation
 from bp left join q on q.user_id=bp.user_id and q.source_event_key=bp.source_key
 group by bp.activity_type order by bp.activity_type;
+
+-- Scope attendance: canonical key alone is not evidence. Aggregate current source coverage.
+select count(*) as attendance_bp_receipts,
+ count(*) filter(where exists(select 1 from public.attendance_records r where r.user_id=l.user_id and r.event_id=l.source_id and r.status in ('present','late'))) as matching_member_records,
+ count(*) filter(where exists(select 1 from public.attendance_person_records r join public.attendance_people p on p.id=r.person_id where p.buklod_user_id=l.user_id and r.event_id=l.source_id and r.status in ('present','late'))) as matching_linked_person_records
+from public.buklod_points_ledger l where l.activity_type='scope_attendance' and l.direction='credit' and l.created_at>=now()-interval '30 days';

@@ -22,6 +22,7 @@ try {
  CREATE TABLE public.kl_episodes(id uuid PRIMARY KEY,status text,approved_at timestamptz,release_at timestamptz);
  CREATE TABLE public.kl_reading_sessions(user_id uuid,episode_id uuid,completed_at timestamptz,PRIMARY KEY(user_id,episode_id));
  CREATE TABLE public.kl_quiz_attempts(id uuid PRIMARY KEY,user_id uuid,episode_id uuid,verified_at timestamptz);
+ CREATE TABLE public.member_lesson_attempts(id uuid PRIMARY KEY,user_id uuid,lesson_id uuid,review_status text,admin_reviewed_at timestamptz,is_active_attempt boolean,reset_at timestamptz,supersedes_attempt_id uuid,repeat_request_id uuid);
  CREATE TABLE private.buklod_community_admob_estimate_snapshots(period_key text PRIMARY KEY,observed_at timestamptz,amount_minor bigint);
  CREATE TABLE private.buklod_admob_daily_preview_v1(report_date date PRIMARY KEY,period_key text,amount_minor bigint,source_reference text,reporting_time_zone text,observed_at timestamptz);
  -- Stub only the legacy monthly writer boundary, not candidate business logic.

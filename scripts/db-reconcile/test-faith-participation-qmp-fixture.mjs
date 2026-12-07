@@ -22,6 +22,7 @@ try{
  CREATE TABLE public.kl_episodes(id uuid PRIMARY KEY,status text,approved_at timestamptz,release_at timestamptz);
  CREATE TABLE public.kl_reading_sessions(user_id uuid,episode_id uuid,completed_at timestamptz,PRIMARY KEY(user_id,episode_id));
  CREATE TABLE public.kl_quiz_attempts(id uuid PRIMARY KEY,user_id uuid,episode_id uuid,verified_at timestamptz);
+ CREATE TABLE public.member_lesson_attempts(id uuid PRIMARY KEY,user_id uuid,lesson_id uuid,review_status text,admin_reviewed_at timestamptz,is_active_attempt boolean,reset_at timestamptz,supersedes_attempt_id uuid,repeat_request_id uuid);
  CREATE TABLE private.buklod_community_qmp_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,content_id uuid,source_event_key text UNIQUE,contribution_type text,base_qmp bigint,bonus_qmp bigint,total_qmp bigint,settlement_period_id uuid,rule_version text,state text,qualification_state text,reason_code text,metadata jsonb,created_at timestamptz DEFAULT now());
  CREATE TABLE private.buklod_community_qmp_accounts(user_id uuid,settlement_period_id uuid,qualified_qmp bigint,held_qmp bigint,reversed_qmp bigint,updated_at timestamptz,PRIMARY KEY(user_id,settlement_period_id));
  CREATE FUNCTION private.buklod_is_platform_official_v1(uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $official$ SELECT $1='00000000-0000-4000-8000-000000000099'::uuid $official$;
@@ -58,7 +59,7 @@ try{
  await db.exec("update private.buklod_pf_daily_weight_cutover_v1 set enabled=true,first_period_key=to_char(now() at time zone 'Asia/Manila','YYYY-MM')");
  assert.equal(await award(valid),'POLICY_NOT_ACTIVE');
  // Arbitrary fixture-only weights; not production policy or a BP conversion.
- await db.exec("insert into private.buklod_faith_qmp_policy_v1 values('fixture','daily_bible',7,true),('fixture','devotional',11,true),('fixture','kl_episode_completion',13,true)");
+ await db.exec("insert into private.buklod_faith_qmp_policy_v1 values('fixture','daily_bible',7,true),('fixture','devotional',11,true),('fixture','kl_episode_completion',13,true),('fixture','learning_progress_verification',17,true)");
  assert.equal(await award(valid),'RECORDED:QUALIFIED');
  assert.equal(await award(valid),'ALREADY_RECORDED:QUALIFIED');
  assert.equal(await award(await reading(21,u,'rejected')),'SOURCE_NOT_VERIFIED');
@@ -87,13 +88,26 @@ try{
  assert.equal(await award(kl2),'SOURCE_NOT_VERIFIED');
  await q("insert into public.kl_quiz_attempts values($1,$2,$3,now()-interval '2 seconds')",[id(43),other,episode]);
  assert.equal(await award(kl2),'RECORDED:QUALIFIED');
+ const learning=async(n,actor,owner=actor,repeat=false)=>{
+  await q("insert into public.member_lesson_attempts values($1,$2,$3,'approved',now()-interval '1 second',true,null,$4,null)",[id(n),owner,id(n+200),repeat?id(999):null]);
+  await q("insert into public.buklod_points_ledger values($1,$2,'credit',5,'learning_progress_verification',$3,$4,now(),'claimed')",[id(n+100),actor,'verification:learning:learner:'+actor+':'+id(n+200),id(n)]);
+  return id(n+100);
+ };
+ const lesson=await learning(50,u);
+ assert.equal(await award(lesson),'RECORDED:QUALIFIED');
+ assert.equal(await award(lesson),'ALREADY_RECORDED:QUALIFIED');
+ assert.equal(await award(await learning(51,u,other)),'SOURCE_NOT_VERIFIED');
+ assert.equal(await award(await learning(52,u,u,true)),'SOURCE_NOT_VERIFIED');
+ const approver=await learning(53,other,u);
+ await q("update public.buklod_points_ledger set source_key=$1 where id=$2",['verification:learning:approver:'+other+':'+id(253),approver]);
+ assert.equal(await award(approver),'SOURCE_NOT_VERIFIED');
  const ledger=await q('select total_qmp from private.buklod_community_qmp_events order by total_qmp');
- assert.deepEqual(ledger.map(x=>Number(x.total_qmp)),[7,11,13,13]);
- assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),31);
+ assert.deepEqual(ledger.map(x=>Number(x.total_qmp)),[7,11,13,13,17]);
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
  // Canonical recorder must reject a velocity-limited award without adding to the account.
  await db.exec("update private.buklod_community_qmp_rule_versions set config=config || '{\"caps\":{\"hourly_velocity_hold\":1}}'::jsonb");
  assert.equal(await award(await reading(26,u)),'RECORDED:DISQUALIFIED');
- assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),31);
+ assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
  const holds=async()=>Number((await q("select private.buklod_faith_qmp_evidence_holds_v1(to_char(now() at time zone 'Asia/Manila','YYYY-MM')) n"))[0].n);
  assert.equal(await holds(),0);
  await q("update public.daily_bible_submissions set status='rejected' where id=$1",[id(20)]);
@@ -102,6 +116,8 @@ try{
  assert.equal(await holds(),2);
  await q('delete from public.kl_quiz_attempts where user_id=$1 and episode_id=$2',[other,episode]);
  assert.equal(await holds(),3);
- assert.equal(Number((await q('select count(*) n from private.buklod_community_qmp_events'))[0].n),5);
+ await q('update public.member_lesson_attempts set is_active_attempt=false,reset_at=now() where id=$1',[id(50)]);
+ assert.equal(await holds(),4);
+ assert.equal(Number((await q('select count(*) n from private.buklod_community_qmp_events'))[0].n),6);
  console.log('PASS: standby policy, verified reading and word receipt, ownership, identity, duplicate, old date and invalidation detection (actual canonical recorder and account ledger)');
 }finally{await db.close()}
