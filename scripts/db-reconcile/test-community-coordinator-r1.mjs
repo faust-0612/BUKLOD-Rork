@@ -52,7 +52,7 @@ try{
  await assert.rejects(rpc('campaign_create',[other,appointment,'PROMOTION','Fake campaign','Attempt foreign appointment']));
  await as(admin);assert.equal((await rpc('campaigns')).rows[0].result.review.length,1);
  await rpc('campaign_review',[campaign,true,'Reviewed outcome']);
- await as(u);assert.equal((await rpc('campaigns')).rows[0].result.mine[0].status,'VERIFIED');
+ await as(u);assert.equal((await rpc('campaigns')).rows[0].result.mine.find(x=>x.id===campaign).status,'VERIFIED');
  await as(admin);assert.equal((await home()).review_cases.length,1);await rpc('resolve',[c,true,'Leave approved']);
  await as(u);assert.equal((await home()).appointments[0].status,'LEAVE');assert.equal((await home()).cases[0].status,'RESOLVED');
  await assert.rejects(rpc('campaign_create',[other,appointment,'PROMOTION','Leave campaign','Cannot run while on leave']));
