@@ -29,6 +29,7 @@ try{
  await as(admin);await rpc('decide',[app,true,'Approved after review']);await assert.rejects(rpc('decide',[other,true,'Duplicate seat']));
  await as(u);const appointment=(await home()).appointments[0].id;await rpc('case',[c,appointment,'LEAVE','Request family leave']);await rpc('case',[c,appointment,'LEAVE','Request family leave']);
  await as(v);await assert.rejects(rpc('case',[c,appointment,'LEAVE','Request family leave']));assert.equal((await home()).cases.length,0);
+ await as(u);
  const campaign='00000000-0000-4000-8000-000000000009';
  await rpc('campaign_create',[campaign,appointment,'PROMOTION','Town launch','Invite consenting residents to a demo']);
  await rpc('campaign_create',[campaign,appointment,'PROMOTION','Town launch','Invite consenting residents to a demo']);
@@ -59,9 +60,14 @@ try{
  await as(u);assert.equal((await rpc('territorial_balance')).rows[0].result.accrued_centavos,50);
  await assert.rejects(rpc('record_territorial_payment',[payment,u,[credit.id],50,'MANUAL-TEST-001']));
  await as(v);assert.equal((await rpc('territorial_balance')).rows[0].result.accrued_centavos,0);
- await as(admin);await assert.rejects(rpc('record_territorial_payment',[payment,u,[credit.id],100,'MANUAL-TEST-001']));
+ await as(v);await assert.rejects(rpc('admin_payout_queue'));await assert.rejects(rpc('admin_payout_batch',[u]));
+ await as(admin);assert.equal((await rpc('admin_payout_queue')).rows[0].result[0].amount_centavos,50);const batch=(await rpc('admin_payout_batch',[u])).rows[0].result;assert.deepEqual(batch.credit_ids,[credit.id]);assert.equal(batch.amount_centavos,50);await assert.rejects(rpc('record_territorial_payment',[payment,u,[credit.id],100,'MANUAL-TEST-001']));
  await rpc('record_territorial_payment',[payment,u,[credit.id],50,'MANUAL-TEST-001']);
  await rpc('record_territorial_payment',[payment,u,[credit.id],50,'MANUAL-TEST-001']);
  await as(u);assert.equal((await rpc('territorial_balance')).rows[0].result.paid_centavos,50);
+ assert.equal((await rpc('my_payments')).rows[0].result.length,1);
+ await as(v);assert.equal((await rpc('my_payments')).rows[0].result.length,0);await assert.rejects(rpc('admin_void_credit',[credit.id,'Unauthorized invalidation']));
+ await as(admin);await rpc('admin_void_credit',[credit.id,'Verified duplicate identity']);await rpc('admin_void_credit',[credit.id,'Verified duplicate identity']);
+ await as(u);assert.equal((await rpc('territorial_balance')).rows[0].result.under_review_centavos,50);
  console.log('CCS isolated authorization, seat uniqueness, idempotency and welfare lifecycle PASS');
 }finally{await db.close()}

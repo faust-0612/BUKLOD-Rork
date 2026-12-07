@@ -288,4 +288,54 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_record_territorial_payment_v1(uuid,uuid,uuid[],bigint,text),public.buklod_ccs_territorial_balance_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_record_territorial_payment_v1(uuid,uuid,uuid[],bigint,text),public.buklod_ccs_territorial_balance_v1() to authenticated;
+-- Manual payout review: list bounded batches without exposing new-member identity.
+create function public.buklod_ccs_admin_payout_queue_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) then raise exception 'Forbidden' using errcode='42501'; end if;
+ return coalesce((select jsonb_agg(to_jsonb(q)) from (
+ select holder,count(*) as credit_count,sum(amount_centavos) as amount_centavos
+ from buklod_ccs_private.territorial_credits where status='ACCRUED' and holder<>u
+ group by holder order by holder limit 100) q),'[]'::jsonb);
+end $$;
+create function public.buklod_ccs_admin_payout_batch_v1(p_holder uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_holder is null or p_holder=u then raise exception 'Forbidden' using errcode='42501'; end if;
+ return (select jsonb_build_object('credit_ids',coalesce(jsonb_agg(id),'[]'::jsonb),'amount_centavos',coalesce(sum(amount_centavos),0),'credit_count',count(*))
+ from (select id,amount_centavos from buklod_ccs_private.territorial_credits where holder=p_holder and status='ACCRUED' order by created_at,id limit 500)x);
+end $$;
+create function public.buklod_ccs_admin_void_credit_v1(p_id uuid,p_reason text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.territorial_credits%rowtype; reason text:=btrim(p_reason);
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or reason is null or char_length(reason) not between 10 and 1000 then raise exception 'Forbidden or invalid reason' using errcode='42501'; end if;
+ select * into c from buklod_ccs_private.territorial_credits where id=p_id for update;
+ if not found or c.holder=u then raise exception 'Forbidden' using errcode='42501'; end if;
+ if c.status in ('VOID','PAID_REVIEW') then return; end if;
+ update buklod_ccs_private.territorial_credits set status=case when c.status='PAID' then 'PAID_REVIEW' else 'VOID' end where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'TERRITORIAL_CREDIT_INVALIDATED',p_id);
+ insert into buklod_ccs_private.credit_review_notes(credit_id,actor,reason) values(p_id,u,reason);
+end $$;
+create table buklod_ccs_private.credit_review_notes (
+ id bigint generated always as identity primary key,
+ credit_id uuid not null references buklod_ccs_private.territorial_credits(id),
+ actor uuid not null, reason text not null, created_at timestamptz not null default now()
+);
+alter table buklod_ccs_private.credit_review_notes enable row level security;
+revoke all on buklod_ccs_private.credit_review_notes from public,anon,authenticated;
+revoke all on function public.buklod_ccs_admin_payout_queue_v1(),public.buklod_ccs_admin_payout_batch_v1(uuid),public.buklod_ccs_admin_void_credit_v1(uuid,text) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_admin_payout_queue_v1(),public.buklod_ccs_admin_payout_batch_v1(uuid),public.buklod_ccs_admin_void_credit_v1(uuid,text) to authenticated;
+-- Owner can view own completed manual payment records, without recipient PII.
+create function public.buklod_ccs_my_payments_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ return coalesce((select jsonb_agg(to_jsonb(q)) from (select id,amount_centavos,external_ref,recorded_at from buklod_ccs_private.territorial_payments where holder=u order by recorded_at desc limit 50)q),'[]'::jsonb);
+end $$;
+revoke all on function public.buklod_ccs_my_payments_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_my_payments_v1() to authenticated;
 commit;

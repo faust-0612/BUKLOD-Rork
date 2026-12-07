@@ -35,3 +35,13 @@ test('cash policy is exact centavos, not additive double referral',()=>{
  assert.throws(()=>coordinatorReferralIncrement(3001));
  assert.throws(()=>coordinatorReferralIncrement(-1));
 });
+
+test('cash administration stays manual and standby referral is disabled by default',()=>{
+ const sql=readFileSync('scripts/db-reconcile/community_coordinator_referral_standby.sql','utf8');
+ assert.match(sql,/referral_enabled boolean not null default false/);
+ assert.match(sql,/new.one_time_reward_centavos:=3000/);
+ assert.doesNotMatch(sql,/update private\.buklod_pf_referrals/i);
+ const ui=readFileSync('src/app/community-coordinator.tsx','utf8');
+ assert.match(ui,/Record completed manual payment/);
+ assert.match(ui,/buklod_ccs_admin_payout_batch_v1/);
+});
