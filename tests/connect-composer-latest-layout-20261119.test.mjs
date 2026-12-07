@@ -20,7 +20,7 @@ test('own sends keep the keyboard open and supersede older-history position', ()
   assert.doesNotMatch(thread, /Keyboard\.dismiss\(\)/);
   assert.match(thread, /if \(followOwnSendRef\.current && pendingOlderAnchorRef\.current\)/);
   assert.match(thread, /const offset = connectOlderPrependScrollOffset\(anchor, height\)/);
-  assert.match(thread, /onScrollBeginDrag=\{\(\) => \{ userDraggingRef\.current = true; \}\}/);
+  assert.match(thread, /onScrollBeginDrag=\{\(\) => \{\s*userDraggingRef\.current = true;\s*if \(explicitLatestJumpRef\.current\) pendingLatestScrollRef\.current = false;\s*explicitLatestJumpRef\.current = null;\s*\}\}/);
   assert.match(thread, /composerFollowsLatestRef\.current = false;/);
 });
 
