@@ -1224,4 +1224,81 @@ begin
 end $hub$;
 revoke all on function public.buklod_ccs_portfolio_submit_v1(uuid,uuid,uuid,text,text,text),public.buklod_ccs_portfolio_review_v1(uuid,integer,integer,integer,integer,text),public.buklod_ccs_portfolio_revise_v1(uuid,integer,text,text,text),public.buklod_ccs_portfolio_hub_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_portfolio_submit_v1(uuid,uuid,uuid,text,text,text),public.buklod_ccs_portfolio_review_v1(uuid,integer,integer,integer,integer,text),public.buklod_ccs_portfolio_revise_v1(uuid,integer,text,text,text),public.buklod_ccs_portfolio_hub_v1() to authenticated;
+-- Dedicated coordinator operational office; never joins ordinary Connect/private chat tables.
+create table buklod_ccs_private.office_messages (
+ id uuid primary key, appointment_id uuid not null references buklod_ccs_private.appointments(id),
+ sender uuid not null references auth.users(id), sender_role text not null check(sender_role in ('COORDINATOR','CENTRAL')),
+ body text not null check(char_length(body) between 2 and 2000), created_at timestamptz not null default now()
+);
+create index ccs_office_message_thread on buklod_ccs_private.office_messages(appointment_id,created_at desc,id);
+create table buklod_ccs_private.office_message_reads (
+ message_id uuid not null references buklod_ccs_private.office_messages(id), reader uuid not null references auth.users(id),
+ read_at timestamptz not null default now(), primary key(message_id,reader)
+);
+alter table buklod_ccs_private.office_messages enable row level security;
+alter table buklod_ccs_private.office_message_reads enable row level security;
+revoke all on buklod_ccs_private.office_messages,buklod_ccs_private.office_message_reads from public,anon,authenticated;
+create function buklod_ccs_private.office_thread_access(p_user uuid,p_appointment uuid) returns boolean
+language sql stable security definer set search_path='' as $access$
+ select p_user is not null and exists(select 1 from buklod_ccs_private.appointments a where a.id=p_appointment and
+ ((a.holder=p_user and a.status in ('ACTIVE','LEAVE') and a.expires_at>now()) or (p_user=auth.uid() and coalesce(public.buklod_is_system_admin(),false) and a.holder<>p_user)))
+$access$;
+revoke all on function buklod_ccs_private.office_thread_access(uuid,uuid) from public,anon,authenticated;
+create function public.buklod_ccs_office_message_send_v1(p_id uuid,p_appointment uuid,p_body text) returns uuid
+language plpgsql security definer set search_path='' as $send$
+declare u uuid:=auth.uid(); b text:=btrim(p_body); prior buklod_ccs_private.office_messages%rowtype; seat buklod_ccs_private.appointments%rowtype; role_name text;
+begin
+ if u is null or not buklod_ccs_private.office_thread_access(u,p_appointment) then raise exception 'Forbidden' using errcode='42501';end if;
+ if p_id is null or b is null or char_length(b) not between 2 and 2000 then raise exception 'Invalid message';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-office-message:'||u::text,0));
+ select * into seat from buklod_ccs_private.appointments where id=p_appointment for update;
+ if not found or seat.status not in ('ACTIVE','LEAVE') or seat.expires_at<=now() then raise exception 'Appointment inactive';end if;
+ if not buklod_ccs_private.office_thread_access(u,p_appointment) then raise exception 'Forbidden' using errcode='42501';end if;
+ role_name:=case when seat.holder=u then 'COORDINATOR' else 'CENTRAL' end;
+ select * into prior from buklod_ccs_private.office_messages where id=p_id;
+ if found then
+  if prior.sender=u and prior.appointment_id=p_appointment and prior.body=b then return p_id;end if;
+  raise exception 'Request conflict';
+ end if;
+ if (select count(*) from buklod_ccs_private.office_messages where sender=u and created_at>now()-interval '1 minute')>=10 then raise exception 'Message rate limit';end if;
+ insert into buklod_ccs_private.office_messages(id,appointment_id,sender,sender_role,body) values(p_id,p_appointment,u,role_name,b);
+ return p_id;
+end $send$;
+create function public.buklod_ccs_office_threads_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $threads$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501';end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return coalesce((select jsonb_agg(to_jsonb(x)) from (
+ select a.id as appointment_id,s.name as territory,a.status,
+ case when administrator then coalesce(p.full_name,'Coordinator') else 'Central Coordinator Office' end as title,
+ (select max(m.created_at) from buklod_ccs_private.office_messages m where m.appointment_id=a.id) as last_at,
+ (select count(*) from buklod_ccs_private.office_messages m where m.appointment_id=a.id and m.sender_role=case when administrator then 'COORDINATOR' else 'CENTRAL' end and not exists(select 1 from buklod_ccs_private.office_message_reads rr where rr.message_id=m.id and rr.reader=u)) as unread
+ from buklod_ccs_private.appointments a join public.buklod_scopes s on s.id=a.scope_id left join public.profiles p on p.id=a.holder
+ where (administrator and a.holder<>u and (a.status in ('ACTIVE','LEAVE') or exists(select 1 from buklod_ccs_private.office_messages m where m.appointment_id=a.id))) or (not administrator and a.holder=u and a.status in ('ACTIVE','LEAVE') and a.expires_at>now())
+ order by last_at desc nulls last,a.id limit 100)x),'[]'::jsonb);
+end $threads$;
+create function public.buklod_ccs_office_messages_v1(p_appointment uuid,p_before timestamptz default null,p_before_id uuid default null) returns jsonb
+language plpgsql stable security definer set search_path='' as $page$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not buklod_ccs_private.office_thread_access(u,p_appointment) then raise exception 'Forbidden' using errcode='42501';end if;
+ if (p_before is null)<>(p_before_id is null) then raise exception 'Invalid cursor';end if;
+ return coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at,x.id) from (
+ select m.id,m.sender_role,m.body,m.created_at,m.sender=u as mine from buklod_ccs_private.office_messages m
+ where m.appointment_id=p_appointment and (p_before is null or (m.created_at,m.id)<(p_before,p_before_id))
+ order by m.created_at desc,m.id desc limit 50)x),'[]'::jsonb);
+end $page$;
+create function public.buklod_ccs_office_messages_read_v1(p_appointment uuid,p_ids uuid[]) returns void
+language plpgsql security definer set search_path='' as $read$
+declare u uuid:=auth.uid(); role_name text;
+begin
+ if u is null or not buklod_ccs_private.office_thread_access(u,p_appointment) or p_ids is null or cardinality(p_ids) not between 1 and 50 then raise exception 'Forbidden' using errcode='42501';end if;
+ select case when a.holder=u then 'CENTRAL' else 'COORDINATOR' end into role_name from buklod_ccs_private.appointments a where a.id=p_appointment;
+ insert into buklod_ccs_private.office_message_reads(message_id,reader)
+ select m.id,u from buklod_ccs_private.office_messages m where m.appointment_id=p_appointment and m.id=any(p_ids) and m.sender_role=role_name on conflict do nothing;
+end $read$;
+revoke all on function public.buklod_ccs_office_message_send_v1(uuid,uuid,text),public.buklod_ccs_office_threads_v1(),public.buklod_ccs_office_messages_v1(uuid,timestamptz,uuid),public.buklod_ccs_office_messages_read_v1(uuid,uuid[]) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_office_message_send_v1(uuid,uuid,text),public.buklod_ccs_office_threads_v1(),public.buklod_ccs_office_messages_v1(uuid,timestamptz,uuid),public.buklod_ccs_office_messages_read_v1(uuid,uuid[]) to authenticated;
 commit;
