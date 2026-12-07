@@ -77,4 +77,14 @@ BEGIN
  result:=public.buklod_bsoc_confirm_recovery_followup_v2(run_id,'device-first-fixture',true);
  IF result->>'resolved' IS DISTINCT FROM 'true' OR (SELECT status FROM public.user_feedback WHERE id=cid)<>'resolved' THEN RAISE EXCEPTION 'positive follow-up did not resolve: %',result; END IF;
 END $test$;
+-- Reports from two devices of one account must never share a health event.
+INSERT INTO public.profiles(id,is_active) VALUES(auth.uid(),true);
+DO $test$
+DECLARE one jsonb; two jsonb; repeat_one jsonb;
+BEGIN
+ one:=public.buklod_record_health_event_v1('ingest-device-a','BUKLOD_MAIN','2.0.6','android','production','buklod','SYNC','ERROR','SYNC-408','SYNC_QUEUE_STUCK','device-first-fixture',null,'ONLINE','AUTH_OK','STUCK','AVAILABLE',null,null,1,null,true,'FAILED','BSOC_DEVICE_FIXTURE','OPERATIONAL',now());
+ two:=public.buklod_record_health_event_v1('ingest-device-b','BUKLOD_MAIN','2.0.6','android','production','buklod','SYNC','ERROR','SYNC-408','SYNC_QUEUE_STUCK','device-other-fixture',null,'ONLINE','AUTH_OK','STUCK','AVAILABLE',null,null,1,null,true,'FAILED','BSOC_DEVICE_FIXTURE','OPERATIONAL',now());
+ repeat_one:=public.buklod_record_health_event_v1('ingest-device-a-repeat','BUKLOD_MAIN','2.0.6','android','production','buklod','SYNC','ERROR','SYNC-408','SYNC_QUEUE_STUCK','device-first-fixture',null,'ONLINE','AUTH_OK','STUCK','AVAILABLE',null,null,1,null,true,'FAILED','BSOC_DEVICE_FIXTURE','OPERATIONAL',now());
+ IF one->>'event_id' IS NULL OR one->>'event_id' IS NOT DISTINCT FROM two->>'event_id' OR one->>'event_id' IS DISTINCT FROM repeat_one->>'event_id' THEN RAISE EXCEPTION 'device event deduplication failure'; END IF;
+END $test$;
 ROLLBACK;

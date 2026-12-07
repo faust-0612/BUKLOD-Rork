@@ -1363,6 +1363,25 @@ begin
       concat_ws('|','BSOC_ACTIVE_CASE',actor::text,app_key,env_key,platform_key,signature),0));
   end if;
 
+  if app_key='BUKLOD_MAIN' and signature in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') then
+    -- Scheduler may hold the event row before the family lock. NOWAIT avoids
+    -- lock-order deadlock; the client retains the event for bounded retry.
+  select e.id into existing_id
+  from public.bsoc_health_events e
+  where e.user_id=actor
+    and e.app_id=app_key
+    and e.error_signature=signature
+    and e.correlation_key=corr
+    and (app_key<>'BUKLOD_MAIN' or signature not in ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE') or (
+      e.device_ref_hash is not distinct from case when nullif(trim(coalesce(p_device_ref,'')),'') is null then null else md5(trim(p_device_ref)) end
+      and e.environment=env_key and e.platform=platform_key
+      and e.lifecycle_state not in ('AUTO_HEALED','REMOTE_RECOVERY_RUNNING','VERIFYING')
+    ))
+    and e.last_seen_at >= now_ts - make_interval(secs => contract.dedupe_window_seconds)
+  order by e.last_seen_at desc
+  limit 1
+  for update nowait;
+  else
   select e.id into existing_id
   from public.bsoc_health_events e
   where e.user_id=actor
@@ -1378,6 +1397,7 @@ begin
   order by e.last_seen_at desc
   limit 1
   for update;
+  end if;
 
   if existing_id is not null then
     update public.bsoc_health_events e
@@ -1479,6 +1499,10 @@ LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $followups$
     AND e.error_signature IN ('SYNC_QUEUE_STUCK','AUTH_SESSION_STALE')
     AND f.status='new' AND f.assigned_to IS NULL AND f.resolution IS NULL
     AND f.diagnostics->>'source'='BSOC_CLOSED_LOOP_SELF_HEAL'
+    AND NOT EXISTS (SELECT 1 FROM public.bsoc_case_messages m WHERE m.case_id=f.id)
+    AND NOT EXISTS (SELECT 1 FROM public.bsoc_case_attachments a WHERE a.case_id=f.id)
+    AND NOT EXISTS (SELECT 1 FROM public.bsoc_case_fix_tracking t WHERE t.case_id=f.id)
+    AND e.device_ref_hash=md5(trim(p_device_ref))
     AND c.action_payload->>'target_device_ref_hash'=md5(trim(p_device_ref))
     AND length(p_device_ref) BETWEEN 12 AND 160
     AND NOT EXISTS (SELECT 1 FROM public.bsoc_recovery_verifications v WHERE v.recovery_run_id=r.id AND v.verification_type='RECOVERY_FOLLOWUP')
