@@ -48,9 +48,12 @@ function MembershipGateContent({
     setLoading(true);setUnavailable(false);
     try {
       // Formation access follows the user's single personal Cluster membership.
-      if (!await withBuklodTimeout(isSameSignedInAccount(ownerId),3000,'Account verification') || !current()) return;
+      if (!await withBuklodTimeout(isSameSignedInAccount(ownerId),3000,'Account verification')) { if(current()){setContext(null);setUnavailable(true);} return; }
+      if (!current()) return;
       const next = await withBuklodTimeout(fetchFormationContextResilient(null),7000,'Cluster membership');
-      if (!current() || !await withBuklodTimeout(isSameSignedInAccount(ownerId),3000,'Account verification') || !current()) return;
+      if (!current()) return;
+      if (!await withBuklodTimeout(isSameSignedInAccount(ownerId),3000,'Account verification')) { if(current()){setContext(null);setUnavailable(true);} return; }
+      if (!current()) return;
       setContext(next);
     } catch { if(current()){setContext(null);setUnavailable(true);} }
     finally {if(current())setLoading(false);}
