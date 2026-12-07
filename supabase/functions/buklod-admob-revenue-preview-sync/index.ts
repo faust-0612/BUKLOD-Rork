@@ -10,6 +10,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { hasGatewayVerifiedServiceRoleClaims, hasGatewayVerifiedServiceRoleSecretKey } from './gateway-service-role.mjs';
 import { summarizeDatedAdmobReport } from './report-totals.mjs';
+import { buildDailyReportCoverage } from './daily-report-coverage.mjs';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -112,9 +113,22 @@ Deno.serve(async (req: Request) => {
     );
     const timeZone = String(account?.reportingTimeZone || '');
     if (!timeZone || timeZone.length > 64) throw new Error('AdMob reporting timezone unavailable');
-    const date = dateParts(new Date(), timeZone);
-    const manila = dateParts(new Date(), 'Asia/Manila');
-    if (date.year !== manila.year || date.month !== manila.month)
+    const observedAt = new Date(); // Capture before report request; late responses cannot overwrite newer observations.
+    const batchEnabled = Deno.env.get('BUKLOD_DAILY_QMP_BATCH_PREVIEW_ENABLED') === 'true';
+    let date = dateParts(observedAt, timeZone);
+    const manila = dateParts(observedAt, 'Asia/Manila');
+    if (batchEnabled) {
+      if (timeZone !== 'Asia/Manila') throw new Error('Provider timezone does not match Manila');
+      const raw = await req.text();
+      const body = raw.trim() ? JSON.parse(raw) : {};
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return json({error:'Invalid report request'},400);
+      const currentKey = `${manila.year}-${String(manila.month).padStart(2,'0')}`;
+      const previousEnd = new Date(Date.UTC(manila.year,manila.month-1,0));
+      const previousKey = previousEnd.toISOString().slice(0,7);
+      if (body.period_key !== undefined && body.period_key !== currentKey && body.period_key !== previousKey) return json({error:'Invalid report period'},400);
+      if (body.period_key === previousKey) date = {year:previousEnd.getUTCFullYear(),month:previousEnd.getUTCMonth()+1,day:previousEnd.getUTCDate()};
+    }
+    if (!batchEnabled && (date.year !== manila.year || date.month !== manila.month))
       throw new Error('Provider and Manila QMP months disagree');
     const periodKey = `${date.year}-${String(date.month).padStart(2, '0')}`;
     const reportDate = `${periodKey}-${String(date.day).padStart(2, '0')}`;
@@ -133,6 +147,19 @@ Deno.serve(async (req: Request) => {
         } }),
       }, 20_000,
     );
+    if (batchEnabled) {
+      const coverage = buildDailyReportCoverage(report, appId, periodKey, reportDate, timeZone);
+      reportStage = 'storage';
+      const admin = createClient(url, serviceRole, { auth: { persistSession: false } });
+      const {data:result,error} = await admin.rpc('buklod_write_admob_report_batch_v1', {
+        p_period_key:periodKey,p_through_date:reportDate,p_days:coverage.days,
+        p_source_reference:`OFFICIAL_ADMOB_NETWORK:${publisherId}:${appId}:${periodKey}:PHP`,
+        p_reporting_time_zone:timeZone,p_observed_at:observedAt.toISOString(),
+      });
+      if(error || !['PRELIMINARY_ONLY','OLDER_REPORT_IGNORED'].includes(result?.status)) throw new Error('Batch storage failed');
+      return json({status:'PRELIMINARY_ONLY',period_key:periodKey,report_date:reportDate,
+        missing_dates:coverage.missingDates,result_status:result.status,finalized:false,cash_credited:false,withdrawable:false});
+    }
     const { totalMicros, dayMicros } = summarizeDatedAdmobReport(report, appId, reportDay);
     const amountPhp = Number(totalMicros) / 1_000_000;
     const todayPhp = Number(dayMicros) / 1_000_000;

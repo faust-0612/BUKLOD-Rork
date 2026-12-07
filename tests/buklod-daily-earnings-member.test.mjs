@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(p,'utf8');
+test('daily member earnings is self-only, gated and separate from finalized money',()=>{
+ const sql=read('supabase/finance-dev/member_daily_earnings_candidate.sql');
+ assert.match(sql,/v_actor uuid:=auth.uid\(\)/);
+ assert.match(sql,/p.current_user_id=v_actor/);
+ assert.match(sql,/c.enabled AND v_key>=c.first_period_key/);
+ assert.match(sql,/GRANT EXECUTE ON FUNCTION public.get_my_buklod_daily_earnings_v1\(text\) TO authenticated/);
+ assert.doesNotMatch(sql,/jsonb_build_object\([^;]*(?:'personal_qmp'|'total_qmp'|'person_id'|'pool_centavos')/i);
+ assert.match(sql,/'withdrawable',false/);
+ const ui=read('src/app/community-contribution.tsx'),client=read('src/lib/buklodDailyEarnings.ts');
+ assert.match(ui,/dailyReport\?\.owner===userId/);
+ assert.match(ui,/request===requestId.current\)setDailyReport/);
+ assert.match(ui,/DAILY EARNINGS · YOUR ACCOUNT ONLY/);
+ assert.match(ui,/Incomplete report/);
+ assert.match(client,/rpc\('get_my_buklod_daily_earnings_v1'\)/);
+ assert.match(client,/withdrawable!==false/);
+});
