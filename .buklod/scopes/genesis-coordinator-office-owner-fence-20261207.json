@@ -1,0 +1,55 @@
+{
+  "contractVersion": 2,
+  "objective": "Fail closed on coordinator office permission loss and fence coordinator RPCs to the original account",
+  "baseRef": "d3dd112a3c2a1fe3278e41d31a96b8f4a5913507",
+  "productionBaselineEvidence": "Integration d3dd112 verified after notification PR #1295 merged; coordinator remains guarded standby, no live runtime or DB activation. Existing source retained office rows after ACL loss and did not explicitly recheck session before generic writes.",
+  "chosenApproach": "Invalidate selected office generation when server list no longer confirms appointment; check active original account before RPCs; retain existing server ACL and offline draft policy.",
+  "selectionRationale": "Minimal screen-local guard; no new permissions, network writes or release switch.",
+  "alternativeApproaches": [
+    "Do not persist private office history offline",
+    "Reject weakening server ACL or introducing a new messaging system"
+  ],
+  "preserveBehaviors": [
+    "Existing appointment access, backend permissions, marketing draft idempotency, finance and private cases; release flag stays disabled"
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "navigation-auth",
+    "privacy"
+  ],
+  "allowedPaths": [
+    "src/app/community-coordinator.tsx",
+    "tests/community-coordinator-marketing.test.mjs",
+    "tests/community-coordinator-navigation-auth-offline.test.mjs",
+    ".buklod/scopes/genesis-coordinator-office-owner-fence-20261207.json"
+  ],
+  "regressionTests": [
+    "tests/community-coordinator-marketing.test.mjs",
+    "tests/community-coordinator-navigation-auth-offline.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Office refresh without access clears message state and invalidates in-flight results; generic operations require original session; existing isolated database and Main regression remain mandatory."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Screen-local account and permission fence",
+      "preservedBehaviors": [
+        "No release activation or backend changes"
+      ],
+      "tests": [
+        "tests/community-coordinator-marketing.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Guard original-session RPCs and selected office thread",
+      "preservedBehaviors": [
+        "Existing authorized navigation and independent MAIN Connect behavior unchanged"
+      ],
+      "tests": [
+        "tests/community-coordinator-navigation-auth-offline.test.mjs"
+      ]
+    }
+  ]
+}
