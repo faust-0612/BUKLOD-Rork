@@ -37,9 +37,7 @@
     "src/lib/bsocRecoveryReceiptQueue.ts"
   ],
   "regressionTests": [
-    "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
-    "supabase/tests/bsoc_recovery_r2_fixture.sql",
-    "supabase/tests/bsoc_recovery_r2_runtime.sql"
+    "tests/bsoc-closed-loop-recovery-20261207.test.cjs"
   ],
   "acceptanceChecks": [
     "Run focused queue tests including explicit acknowledgement, no-op, failed handler, account isolation and concurrent edit.",
@@ -49,7 +47,8 @@
     "Disposable PostgreSQL 17 executes exact SQL candidate against synthetic schema fixture; verify deduplication, account/device isolation, legacy rejection, cooldown, terminal receipt replay and grants.",
     "Restart-safe account-scoped verification receipt persists before delivery and is removed only after matching terminal server receipt. No business replay.",
     "Automatic closure only for untouched auto-generated cases after successful initial evidence and positive same-device 24h retest; never close assigned, human conversation, mixed-device, incident-linked or recurring cases.",
-    "Persist account/run execution fence before action; reject duplicate delivery, restart replay, invalid expiry and storage failure."
+    "Persist account/run execution fence before action; reject duplicate delivery, restart replay, invalid expiry and storage failure.",
+    "For this execution-fence follow-up PR, the two unchanged SQL suites remain mandatory in the parent BSOC isolated PostgreSQL gate; this manifest declares the changed behavioral regression test only."
   ],
   "lockedFeatureChanges": [
     {
