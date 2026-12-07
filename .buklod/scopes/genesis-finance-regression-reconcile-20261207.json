@@ -25,7 +25,8 @@
   "allowedPaths": [
     "tests/community-contribution-home-placement-wall-lock-20261107.test.mjs",
     "tests/qmp-monthly-reset-clarity-20261102.test.mjs",
-    ".buklod/scopes/genesis-finance-regression-reconcile-20261207.json"
+    ".buklod/scopes/genesis-finance-regression-reconcile-20261207.json",
+    "tests/buklod-qmp-lifetime-visibility.test.mjs"
   ],
   "acceptanceChecks": [
     "Execute both updated suites and existing QMP visibility suite. No deletion or skipping of tests."
