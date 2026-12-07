@@ -11,8 +11,8 @@ create function auth.uid() returns uuid language sql stable as $$select nullif(c
 create function public.buklod_is_system_admin() returns boolean language sql stable as $$select auth.uid() in ('${admin}'::uuid,'${secondAdmin}'::uuid)$$;
 create function public.buklod_is_official_system_admin(uuid) returns boolean language sql stable as $$select $1 in ('${admin}'::uuid,'${secondAdmin}'::uuid)$$;
 create table public.profiles(id uuid primary key,is_active boolean);
-create table public.buklod_point_rules(activity_type text primary key,base_points integer,is_active boolean,max_points_per_event integer);
-create table public.buklod_points_ledger(id uuid primary key default gen_random_uuid(),user_id uuid,direction text,points integer,activity_type text,source_key text,source_id uuid,description text,awarded_by uuid,claim_state text,unique(user_id,source_key));
+create table public.buklod_point_rules(activity_type text primary key,base_points integer,is_active boolean,max_points_per_event integer,daily_cap_points integer,weekly_cap_points integer);
+create table public.buklod_points_ledger(id uuid primary key default gen_random_uuid(),user_id uuid,direction text,points integer,activity_type text,source_key text,source_id uuid,description text,awarded_by uuid,claim_state text,created_at timestamptz default now(),unique(user_id,source_key));
 create table public.buklod_reward_events(id uuid primary key default gen_random_uuid(),user_id uuid,source_point_id uuid unique,claimed_at timestamptz);
 create function public.synthetic_reward_event() returns trigger language plpgsql as $trigger$ begin insert into public.buklod_reward_events(user_id,source_point_id) values(new.user_id,new.id);return new;end $trigger$;
 create trigger synthetic_reward_event after insert on public.buklod_points_ledger for each row execute function public.synthetic_reward_event();
@@ -82,7 +82,7 @@ const award=(kind,source)=>db.query("select public.buklod_ccs_admin_award_servic
 await assert.rejects(award('ACTIVITY',bpEvent),/Service BP disabled/);
 await db.exec("update buklod_ccs_private.service_bp_config set enabled=true,activated_at=now()-interval '1 hour'");
 await assert.rejects(award('ACTIVITY',bpEvent),/Canonical BP rule not approved/);
-await db.exec("insert into public.buklod_point_rules values('ccs_service_activity',100,true,100),('ccs_service_orientation',50,true,50)");
+await db.exec("insert into public.buklod_point_rules(activity_type,base_points,is_active,max_points_per_event) values('ccs_service_activity',100,true,100),('ccs_service_orientation',50,true,50)");
 const eventLedger=(await award('ACTIVITY',bpEvent)).rows[0].id;
 assert.equal((await award('ACTIVITY',bpEvent)).rows[0].id,eventLedger);
 const orientationLedger=(await award('ORIENTATION',null)).rows[0].id;
@@ -122,6 +122,48 @@ await assert.rejects(db.query("select public.buklod_ccs_withdraw_service_evidenc
 await db.query("select set_config('request.jwt.claim.sub',$1,false)",[holder]);
 await db.query("select public.buklod_ccs_withdraw_service_evidence_v1($1)",[evidenceId]);
 assert.equal((await db.query("select public.buklod_ccs_service_review_hub_v1() as h")).rows[0].h.mine.find(x=>x.id===reportId).status,'VERIFIED');
+// The six categories share the canonical ledger. Separate reviewer and award operator.
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
+await assert.rejects(award('WEEKLY_REPORT',reportId),/Independently verified/);
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[secondAdmin]);
+await assert.rejects(award('WEEKLY_REPORT',reportId),/Canonical BP rule not approved/);
+await db.exec("insert into public.buklod_point_rules(activity_type,base_points,is_active,max_points_per_event) values('ccs_service_weekly_report',20,true,20),('ccs_service_monthly_report',50,true,50),('ccs_service_resolved_concern',30,true,30),('ccs_service_volunteer_development',25,true,25),('ccs_service_outstanding_monthly',200,true,200),('ccs_service_exceptional_project',500,true,500)");
+await assert.rejects(award('WEEKLY_REPORT',reportId),/Service award cap reached/);
+await db.exec("update buklod_ccs_private.service_bp_receipts set created_at=now()-interval '8 days'");
+const weeklyLedger=(await award('WEEKLY_REPORT',reportId)).rows[0].id;
+assert.equal((await award('WEEKLY_REPORT',reportId)).rows[0].id,weeklyLedger);
+await assert.rejects(award('MONTHLY_REPORT',reportId),/Reward source conflict/);
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[holder]);
+const priorMonth=(await db.query("select (date_trunc('month',now() at time zone 'Asia/Manila')-interval '1 month')::date::text as d")).rows[0].d;
+await db.query("update buklod_ccs_private.appointments set appointed_at=now()-interval '70 days' where id=$1",[appointmentId]);
+const monthly=id(96),concern=id(97),volunteer=id(98),outstanding=id(99),exceptional=id(100),volCampaign=id(101),projectCampaign=id(102);
+await db.exec("update buklod_ccs_private.service_bp_config set activated_at=now()-interval '3 days'");
+await db.query("update buklod_ccs_private.service_evidence_requests set created_at=now()-interval '25 hours' where id in ($1,$2)",[reportId,evidenceId]);
+for(const cid of [volCampaign,projectCampaign])await db.query("insert into buklod_ccs_private.campaigns(id,appointment_id,owner_id,scope_id,kind,title,plan,status,outcome,reviewed_by) select $1,id,holder,scope_id,'PARTNERSHIP','Verified project','Synthetic verified partnership project','VERIFIED','Verified outcome',$2 from buklod_ccs_private.appointments where id=$3",[cid,admin,appointmentId]);
+await db.query("insert into buklod_ccs_private.volunteers(campaign_id,volunteer,role,consent_version) values($1,$2,'WELCOME','CCS-VOLUNTEER-1')",[volCampaign,member]);
+await evidence(monthly,'MONTHLY_REPORT',priorMonth,null,null);
+await evidence(concern,'RESOLVED_CONCERN',null,null,'COMMUNITY-CASE-002');
+await evidence(volunteer,'VOLUNTEER_DEVELOPMENT',null,volCampaign,null);
+await evidence(outstanding,'OUTSTANDING_MONTHLY',priorMonth,null,null);
+// Respect daily evidence submission cap in synthetic data.
+await db.exec("update buklod_ccs_private.service_evidence_requests set created_at=now()-interval '1 minute' where status='VERIFIED' or status='WITHDRAWN'");
+await db.exec("update buklod_ccs_private.service_bp_config set activated_at=now()-interval '3 days'");
+await db.query("update buklod_ccs_private.service_evidence_requests set created_at=now()-interval '25 hours' where id in ($1,$2)",[reportId,evidenceId]);
+await evidence(exceptional,'EXCEPTIONAL_PROJECT',null,projectCampaign,null);
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
+for(const eid of [monthly,concern,volunteer,outstanding,exceptional])await db.query("select public.buklod_ccs_review_service_evidence_v1($1,true,'Verified by an independent authorized reviewer')",[eid]);
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[secondAdmin]);
+for(const [kind,eid,pts] of [['MONTHLY_REPORT',monthly,50],['RESOLVED_CONCERN',concern,30],['VOLUNTEER_DEVELOPMENT',volunteer,25]]){
+ const ledger=(await award(kind,eid)).rows[0].id;
+ assert.equal((await db.query("select points from public.buklod_points_ledger where id=$1",[ledger])).rows[0].points,pts);
+}
+await assert.rejects(award('OUTSTANDING_MONTHLY',outstanding),/Exceptional service BP disabled/);
+await db.exec("update buklod_ccs_private.service_bp_config set exceptional_enabled=true");
+for(const [kind,eid,pts] of [['OUTSTANDING_MONTHLY',outstanding,200],['EXCEPTIONAL_PROJECT',exceptional,500]]){
+ const ledger=(await award(kind,eid)).rows[0].id;
+ assert.equal((await db.query("select points from public.buklod_points_ledger where id=$1",[ledger])).rows[0].points,pts);
+}
+assert.equal((await db.query("select count(*)::int as n from public.buklod_points_ledger")).rows[0].n,8);
 await db.exec("set role authenticated");
 await assert.rejects(db.query("select buklod_ccs_private.process_signup_candidates(100)"));
 console.log('CCS standby activation, canonical referral and first-location enrollment fixture PASS');

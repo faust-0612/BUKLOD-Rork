@@ -2,13 +2,16 @@
 begin;
 create table buklod_ccs_private.service_bp_config (
  singleton boolean primary key default true check(singleton), enabled boolean not null default false,
- activated_at timestamptz, check(not enabled or activated_at is not null)
+ activated_at timestamptz, exceptional_enabled boolean not null default false,
+ routine_daily_cap integer not null default 150 check(routine_daily_cap>0), routine_weekly_cap integer not null default 350 check(routine_weekly_cap>=routine_daily_cap),
+ exceptional_monthly_cap integer not null default 700 check(exceptional_monthly_cap>=0),
+ check(not enabled or activated_at is not null), check(not exceptional_enabled or enabled)
 );
 insert into buklod_ccs_private.service_bp_config(singleton) values(true);
 create table buklod_ccs_private.service_bp_receipts (
  id uuid primary key default gen_random_uuid(), holder uuid not null references auth.users(id),
- kind text not null check(kind in ('ACTIVITY','ORIENTATION')), source_key text not null,
- source_id uuid, points integer not null check(points in (50,100)),
+ kind text not null check(kind in ('ACTIVITY','ORIENTATION','WEEKLY_REPORT','MONTHLY_REPORT','RESOLVED_CONCERN','VOLUNTEER_DEVELOPMENT','OUTSTANDING_MONTHLY','EXCEPTIONAL_PROJECT')), source_key text not null,
+ source_id uuid, points integer not null check(points in (20,25,30,50,100,200,500)),
  ledger_id uuid unique not null references public.buklod_points_ledger(id),
  reviewed_by uuid not null, evidence_note text not null, created_at timestamptz not null default now(),
  state text not null default 'CREDITED' check(state in ('CREDITED','VOIDED','FINANCE_REVIEW')),
@@ -22,7 +25,7 @@ revoke all on buklod_ccs_private.service_bp_config,buklod_ccs_private.service_bp
 create function public.buklod_ccs_admin_award_service_bp_v1(p_holder uuid,p_kind text,p_source uuid,p_note text) returns uuid
 language plpgsql security definer set search_path='' as $award$
 declare u uuid:=auth.uid(); cfg buklod_ccs_private.service_bp_config%rowtype; c buklod_ccs_private.campaigns%rowtype;
- k text; activity text; pts integer; evidence_at timestamptz; l_id uuid; prior buklod_ccs_private.service_bp_receipts%rowtype; n text:=btrim(p_note);
+ k text; activity text; pts integer; evidence_at timestamptz; rule_row public.buklod_point_rules%rowtype; e record; exceptional boolean:=false; l_id uuid; prior buklod_ccs_private.service_bp_receipts%rowtype; n text:=btrim(p_note);
 begin
  if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_holder is null or p_holder=u or coalesce(public.buklod_is_official_system_admin(p_holder),true) then raise exception 'Forbidden' using errcode='42501';end if;
  if n is null or char_length(n) not between 20 and 2000 then raise exception 'Verified evidence note required';end if;
@@ -30,12 +33,20 @@ begin
   k:='ccs:activity:'||p_source::text; activity:='ccs_service_activity'; pts:=100;
  elsif p_kind='ORIENTATION' and p_source is null then
   k:='ccs:orientation:CCS-ORIENTATION-1';activity:='ccs_service_orientation';pts:=50;
+ elsif p_kind in ('WEEKLY_REPORT','MONTHLY_REPORT','RESOLVED_CONCERN','VOLUNTEER_DEVELOPMENT','OUTSTANDING_MONTHLY','EXCEPTIONAL_PROJECT') and p_source is not null then
+  k:='ccs:evidence:'||p_source::text;activity:='ccs_service_'||lower(p_kind);
+  pts:=case p_kind when 'WEEKLY_REPORT' then 20 when 'MONTHLY_REPORT' then 50 when 'RESOLVED_CONCERN' then 30 when 'VOLUNTEER_DEVELOPMENT' then 25 when 'OUTSTANDING_MONTHLY' then 200 when 'EXCEPTIONAL_PROJECT' then 500 end;
+  exceptional:=p_kind in ('OUTSTANDING_MONTHLY','EXCEPTIONAL_PROJECT');
  else raise exception 'Unsupported source';end if;
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ccs-service-bp:'||p_holder::text,0));
  select * into prior from buklod_ccs_private.service_bp_receipts where holder=p_holder and source_key=k;
- if found then return prior.ledger_id;end if;
+ if found then
+  if prior.kind<>p_kind or prior.source_id is distinct from p_source then raise exception 'Reward source conflict';end if;
+  return prior.ledger_id;
+ end if;
  select * into cfg from buklod_ccs_private.service_bp_config where singleton;
  if not coalesce(cfg.enabled,false) or cfg.activated_at is null or cfg.activated_at>now() then raise exception 'Service BP disabled';end if;
+ if exceptional and not cfg.exceptional_enabled then raise exception 'Exceptional service BP disabled';end if;
  perform 1 from public.profiles where id=p_holder and is_active for update;
  if not found or not exists(select 1 from buklod_ccs_private.appointments a where a.holder=p_holder and buklod_ccs_private.active_holder(p_holder,a.id)) then raise exception 'Active coordinator required';end if;
  if p_kind='ACTIVITY' then
@@ -43,14 +54,30 @@ begin
   if not found or c.owner_id<>p_holder or c.kind<>'COMMUNITY_EVENT' or c.status<>'VERIFIED' or c.reviewed_by is null or c.reviewed_by=p_holder or c.created_at<cfg.activated_at then raise exception 'Verified post-activation activity required';end if;
   if exists(select 1 from buklod_ccs_private.service_evidence_requests e where e.campaign_id=p_source and e.status in ('PENDING','VERIFIED')) then raise exception 'Campaign reserved for other service evidence';end if;
   evidence_at:=c.updated_at;
- else
+ elsif p_kind='ORIENTATION' then
   select completed_at into evidence_at from buklod_ccs_private.orientation_completion where holder=p_holder and version='CCS-ORIENTATION-1';
+ else
+  select * into e from buklod_ccs_private.service_evidence_requests where id=p_source for update;
+  if not found or e.holder<>p_holder or e.kind<>p_kind or e.proposed_bp<>pts or e.status<>'VERIFIED' or e.reviewer is null or e.reviewer in (u,p_holder) or e.created_at<cfg.activated_at or not buklod_ccs_private.active_holder(p_holder,e.appointment_id) then raise exception 'Independently verified post-activation service evidence required';end if;
+  if e.campaign_id is not null and (not exists(select 1 from buklod_ccs_private.campaigns c where c.id=e.campaign_id and c.owner_id=p_holder and c.appointment_id=e.appointment_id and c.status='VERIFIED' and c.created_at>=cfg.activated_at) or exists(select 1 from buklod_ccs_private.service_bp_receipts r where r.holder=p_holder and r.source_id=e.campaign_id)) then raise exception 'Campaign evidence unavailable';end if;
+  if p_kind='VOLUNTEER_DEVELOPMENT' and not exists(select 1 from buklod_ccs_private.volunteers v where v.campaign_id=e.campaign_id) then raise exception 'Volunteer evidence unavailable';end if;
+  evidence_at:=e.reviewed_at;
  end if;
  if evidence_at is null or evidence_at<cfg.activated_at or evidence_at>now() then raise exception 'Verified post-activation evidence required';end if;
- if not exists(select 1 from public.buklod_point_rules where activity_type=activity and is_active and base_points=pts and coalesce(max_points_per_event,pts)>=pts) then raise exception 'Canonical BP rule not approved';end if;
- -- Provisional service cap, includes voided receipts to prevent reward cycling.
- if coalesce((select sum(points) from buklod_ccs_private.service_bp_receipts where holder=p_holder and (created_at at time zone 'Asia/Manila')::date=(now() at time zone 'Asia/Manila')::date),0)+pts>150
- or coalesce((select sum(points) from buklod_ccs_private.service_bp_receipts where holder=p_holder and created_at>=date_trunc('week',now() at time zone 'Asia/Manila') at time zone 'Asia/Manila'),0)+pts>350 then raise exception 'Service award cap reached';end if;
+ select * into rule_row from public.buklod_point_rules where activity_type=activity and is_active and base_points=pts and coalesce(max_points_per_event,pts)>=pts;
+ if not found then raise exception 'Canonical BP rule not approved';end if;
+ -- Enforce canonical per-activity limits, including credits from any other writer.
+ if rule_row.daily_cap_points is not null and coalesce((select sum(points) from public.buklod_points_ledger where user_id=p_holder and direction='credit' and activity_type=activity and (created_at at time zone 'Asia/Manila')::date=(now() at time zone 'Asia/Manila')::date),0)+pts>rule_row.daily_cap_points then raise exception 'Canonical daily BP cap reached';end if;
+ if rule_row.weekly_cap_points is not null and coalesce((select sum(points) from public.buklod_points_ledger where user_id=p_holder and direction='credit' and activity_type=activity and created_at>=date_trunc('week',now() at time zone 'Asia/Manila') at time zone 'Asia/Manila'),0)+pts>rule_row.weekly_cap_points then raise exception 'Canonical weekly BP cap reached';end if;
+ -- Provisional caps are configurable only by release operator, not client RPCs.
+ -- Voided awards count toward limits to prevent cycling.
+ if exceptional then
+  if exists(select 1 from buklod_ccs_private.service_bp_receipts where holder=p_holder and kind=p_kind and created_at>=date_trunc('month',now() at time zone 'Asia/Manila') at time zone 'Asia/Manila')
+   or coalesce((select sum(points) from buklod_ccs_private.service_bp_receipts where holder=p_holder and kind in ('OUTSTANDING_MONTHLY','EXCEPTIONAL_PROJECT') and created_at>=date_trunc('month',now() at time zone 'Asia/Manila') at time zone 'Asia/Manila'),0)+pts>cfg.exceptional_monthly_cap then raise exception 'Exceptional monthly cap reached';end if;
+ else
+  if coalesce((select sum(points) from buklod_ccs_private.service_bp_receipts where holder=p_holder and kind not in ('OUTSTANDING_MONTHLY','EXCEPTIONAL_PROJECT') and (created_at at time zone 'Asia/Manila')::date=(now() at time zone 'Asia/Manila')::date),0)+pts>cfg.routine_daily_cap
+   or coalesce((select sum(points) from buklod_ccs_private.service_bp_receipts where holder=p_holder and kind not in ('OUTSTANDING_MONTHLY','EXCEPTIONAL_PROJECT') and created_at>=date_trunc('week',now() at time zone 'Asia/Manila') at time zone 'Asia/Manila'),0)+pts>cfg.routine_weekly_cap then raise exception 'Service award cap reached';end if;
+ end if;
  if exists(select 1 from public.buklod_points_ledger where user_id=p_holder and source_key=k) then raise exception 'Existing canonical source requires reconciliation';end if;
  -- Existing canonical triggers create the ordinary pending claim event.
  insert into public.buklod_points_ledger(user_id,direction,points,activity_type,source_key,source_id,description,awarded_by,claim_state)
@@ -154,7 +181,7 @@ begin
  if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_accept is null or n is null or char_length(n) not between 30 and 2000 then raise exception 'Independent documented review required' using errcode='42501';end if;
  select * into e from buklod_ccs_private.service_evidence_requests where id=p_id for update;
  if not found or e.holder=u then raise exception 'Forbidden' using errcode='42501';end if;
- if e.status=case when p_accept then 'VERIFIED' else 'DECLINED' end and e.reviewer=u and e.review_note=n then return;end if;
+ if e.status=(case when p_accept then 'VERIFIED' else 'DECLINED' end) and e.reviewer=u and e.review_note=n then return;end if;
  if e.status<>'PENDING' then raise exception 'Evidence already reviewed';end if;
  if p_accept and e.campaign_id is not null and (not exists(select 1 from buklod_ccs_private.campaigns c where c.id=e.campaign_id and c.owner_id=e.holder and c.status='VERIFIED') or exists(select 1 from buklod_ccs_private.service_bp_receipts r where r.holder=e.holder and r.source_id=e.campaign_id)) then raise exception 'Campaign evidence unavailable';end if;
  update buklod_ccs_private.service_evidence_requests set status=case when p_accept then 'VERIFIED' else 'DECLINED' end,reviewer=u,review_note=n,reviewed_at=now() where id=p_id;
@@ -176,12 +203,15 @@ begin
  administrator:=coalesce(public.buklod_is_system_admin(),false);
  return jsonb_build_object(
  'enabled',coalesce((select enabled from buklod_ccs_private.service_bp_config where singleton),false),
+ 'exceptional_enabled',coalesce((select exceptional_enabled from buklod_ccs_private.service_bp_config where singleton),false),
  'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select id,kind,period_start,campaign_id,evidence_ref,description,proposed_bp,status,review_note from buklod_ccs_private.service_evidence_requests where holder=u order by created_at desc limit 50)x),'[]'::jsonb),
  'review',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select id,kind,period_start,campaign_id,evidence_ref,description,proposed_bp,status,holder from buklod_ccs_private.service_evidence_requests where holder<>u and status='PENDING' order by created_at limit 100)x),'[]'::jsonb) else '[]'::jsonb end,
  'awardable',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (
  select c.owner_id as holder,'ACTIVITY'::text as kind,c.id as source_id,c.title as label,100 as points from buklod_ccs_private.campaigns c where c.kind='COMMUNITY_EVENT' and c.status='VERIFIED' and c.owner_id<>u and buklod_ccs_private.active_holder(c.owner_id,c.appointment_id) and not coalesce(public.buklod_is_official_system_admin(c.owner_id),true) and not exists(select 1 from buklod_ccs_private.service_bp_receipts r where r.holder=c.owner_id and r.source_key='ccs:activity:'||c.id::text)
  union all
  select o.holder,'ORIENTATION',null::uuid,'Leadership orientation',50 from buklod_ccs_private.orientation_completion o where o.version='CCS-ORIENTATION-1' and o.holder<>u and not coalesce(public.buklod_is_official_system_admin(o.holder),true) and exists(select 1 from buklod_ccs_private.appointments a where a.holder=o.holder and buklod_ccs_private.active_holder(o.holder,a.id)) and not exists(select 1 from buklod_ccs_private.service_bp_receipts r where r.holder=o.holder and r.source_key='ccs:orientation:CCS-ORIENTATION-1')
+ union all
+ select e.holder,e.kind,e.id,e.kind||' — verified evidence',e.proposed_bp from buklod_ccs_private.service_evidence_requests e where e.status='VERIFIED' and e.reviewer<>u and e.holder<>u and buklod_ccs_private.active_holder(e.holder,e.appointment_id) and not coalesce(public.buklod_is_official_system_admin(e.holder),true) and not exists(select 1 from buklod_ccs_private.service_bp_receipts r where r.holder=e.holder and r.source_key='ccs:evidence:'||e.id::text)
  limit 100)x),'[]'::jsonb) else '[]'::jsonb end,
  'awards',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select r.ledger_id,r.holder,r.kind,r.points,r.state,l.claim_state from buklod_ccs_private.service_bp_receipts r join public.buklod_points_ledger l on l.id=r.ledger_id where r.holder<>u and r.state='CREDITED' order by r.created_at desc limit 100)x),'[]'::jsonb) else '[]'::jsonb end);
 end $hub$;
