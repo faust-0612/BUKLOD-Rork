@@ -32,7 +32,8 @@
     "Legacy IGPAT production-marker assertions require explicit independent Connect runtimes and Genesis exclusion; no app config or publisher changes.",
     "Reconcile exact approved MAIN ad cadence with Standalone gate; preserve all unrelated ad tests and target isolation.",
     "Restore actual execution of the five original Connect unit suites using isolated pinned Jest 29 and TypeScript transform, without Expo preset or production dependency changes; both Android exports remain mandatory.",
-    "Forward-port exact offline message receipt client from Genesis #1272, with Standalone foreground recovery; shared backend candidate must be activated before either release."
+    "Forward-port exact offline message receipt client from Genesis #1272, with Standalone foreground recovery; shared backend candidate must be activated before either release.",
+    "Cached reveal uses measured viewability to queue exact visible message IDs, never a legacy time-now receipt; prior offline history and signing assertions retained."
   ],
   "allowedPaths": [
     "src/providers/NotificationProvider.tsx",
@@ -60,7 +61,8 @@
     "src/lib/connectReadReceiptIdentity.d.mts",
     "src/lib/connectReadReceipt.ts",
     "src/components/connect/ConnectReadReceiptRecovery.tsx",
-    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs",
+    "tests/connect-account-outbox-r2-20261206.test.mjs"
   ],
   "regressionTests": [
     "tests/connect-notification-alert-sync-20261206.test.mjs",
@@ -69,7 +71,8 @@
     "tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs",
     "tests/connect-offline-executable-qa-20261206.test.mjs",
     "__tests__/connectChatWindow.test.ts",
-    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+    "tests/connect-offline-notification-navigation-ads-20261206.test.mjs",
+    "tests/connect-account-outbox-r2-20261206.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -126,7 +129,8 @@
         "Existing Standalone outbox, PTT, calls and independent runtimes preserved. Same Public destination only clears pending, never navigates."
       ],
       "tests": [
-        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs"
+        "tests/connect-offline-notification-navigation-ads-20261206.test.mjs",
+        "tests/connect-account-outbox-r2-20261206.test.mjs"
       ]
     }
   ]
