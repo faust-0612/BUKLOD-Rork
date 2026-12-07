@@ -47,3 +47,6 @@ test('cash administration stays manual and standby referral is disabled by defau
 });
 
 test('manual settlement uses durable funded batch and does not generate new payment IDs',()=>{const src=readFileSync('src/app/community-coordinator.tsx','utf8');assert.match(src,/p_id:payoutBatch\.batch_id/);assert.match(src,/reservation remains/);assert.match(src,/p_confirm_no_transfer:true/);assert.match(src,/buklod_ccs_admin_record_funding_v1/);assert.match(src,/buklod_ccs_marketing_dashboard_v1/);});
+
+import {buildCoordinatorInviteUrl} from '../src/lib/communityCoordinatorMarketing.ts';
+test('QR uses same canonical referral URL without third-party QR service',()=>{assert.equal(buildCoordinatorInviteUrl('abc12345'),'https://buklod.expo.app/register?ref=ABC12345');assert.equal(buildCoordinatorInviteUrl('bad?redirect=evil'),null);const s=readFileSync('src/app/community-coordinator.tsx','utf8');assert.match(s,/BuklodQrMatrix value=\{inviteUrl\}/);assert.match(s,/outcomes\[x.id\]/);assert.match(s,/buklod_ccs_campaign_schedule_v1/);assert.match(s,/buklod_ccs_welfare_checkin_v1/);});

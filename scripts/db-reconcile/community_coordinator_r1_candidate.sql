@@ -131,6 +131,8 @@ create table buklod_ccs_private.campaigns (
  plan text not null check(char_length(plan) between 10 and 2000),
  status text not null default 'PLANNED' check(status in ('PLANNED','SUBMITTED','VERIFIED','RETURNED','CANCELLED')),
  outcome text check(char_length(outcome)<=2000), review_note text,
+ scheduled_at timestamptz, venue text check(char_length(venue)<=160), partnership_stage text check(partnership_stage in ('PROSPECT','CONTACTED','DISCUSSION','AGREED','CLOSED')),
+ check(partnership_stage is null or kind='PARTNERSHIP'),
  created_at timestamptz not null default now(), updated_at timestamptz not null default now(), reviewed_by uuid
 );
 create index ccs_campaign_owner on buklod_ccs_private.campaigns(owner_id,created_at desc);
@@ -190,8 +192,8 @@ begin
  if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
  admin:=coalesce(public.buklod_is_system_admin(),false);
  return jsonb_build_object(
- 'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select id,appointment_id,kind,title,plan,status,outcome,review_note from buklod_ccs_private.campaigns where owner_id=u order by created_at desc limit 50)x),'[]'::jsonb),
- 'review',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select c.id,c.kind,c.title,c.plan,c.outcome,s.name as territory from buklod_ccs_private.campaigns c join public.buklod_scopes s on s.id=c.scope_id where c.status='SUBMITTED' and c.owner_id<>u order by c.created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end);
+ 'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select id,appointment_id,kind,title,plan,status,outcome,review_note,scheduled_at,venue,partnership_stage from buklod_ccs_private.campaigns where owner_id=u order by created_at desc limit 50)x),'[]'::jsonb),
+ 'review',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select c.id,c.kind,c.title,c.plan,c.outcome,c.scheduled_at,c.venue,c.partnership_stage,s.name as territory from buklod_ccs_private.campaigns c join public.buklod_scopes s on s.id=c.scope_id where c.status='SUBMITTED' and c.owner_id<>u order by c.created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end);
 end $$;
 revoke all on function buklod_ccs_private.active_holder(uuid,uuid) from public,anon,authenticated;
 revoke all on function public.buklod_ccs_campaign_create_v1(uuid,uuid,text,text,text),public.buklod_ccs_campaign_submit_v1(uuid,text),public.buklod_ccs_campaign_review_v1(uuid,boolean,text),public.buklod_ccs_campaigns_v1() from public,anon,authenticated;
@@ -472,4 +474,64 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_marketing_dashboard_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_marketing_dashboard_v1() to authenticated;
+-- Marketing schedule and partnership tracking; no unsolicited outreach or personal contact collection.
+create function public.buklod_ccs_campaign_schedule_v1(p_id uuid,p_at timestamptz,p_venue text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype; v text:=nullif(btrim(p_venue),'');
+begin
+ select * into c from buklod_ccs_private.campaigns where id=p_id for update;
+ if u is null or not found or c.owner_id<>u or not buklod_ccs_private.active_holder(u,c.appointment_id) then raise exception 'Forbidden' using errcode='42501'; end if;
+ if c.status not in ('PLANNED','RETURNED') or p_at is null or p_at<now() or p_at>now()+interval '1 year' or char_length(v)>160 then raise exception 'Invalid schedule'; end if;
+ if c.scheduled_at=p_at and c.venue is not distinct from v then return; end if;
+ update buklod_ccs_private.campaigns set scheduled_at=p_at,venue=v,updated_at=now() where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'CAMPAIGN_SCHEDULE',p_id);
+end $$;
+create function public.buklod_ccs_partnership_stage_v1(p_id uuid,p_stage text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.campaigns%rowtype;
+begin
+ select * into c from buklod_ccs_private.campaigns where id=p_id for update;
+ if u is null or not found or c.owner_id<>u or not buklod_ccs_private.active_holder(u,c.appointment_id) then raise exception 'Forbidden' using errcode='42501'; end if;
+ if c.kind<>'PARTNERSHIP' or c.status not in ('PLANNED','RETURNED') or p_stage is null or p_stage not in ('PROSPECT','CONTACTED','DISCUSSION','AGREED','CLOSED') then raise exception 'Invalid partnership stage'; end if;
+ if c.partnership_stage=p_stage then return; end if;
+ update buklod_ccs_private.campaigns set partnership_stage=p_stage,updated_at=now() where id=p_id;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'PARTNERSHIP_STAGE',p_id);
+end $$;
+revoke all on function public.buklod_ccs_campaign_schedule_v1(uuid,timestamptz,text),public.buklod_ccs_partnership_stage_v1(uuid,text) from public,anon,authenticated;
+grant execute on function public.buklod_ccs_campaign_schedule_v1(uuid,timestamptz,text),public.buklod_ccs_partnership_stage_v1(uuid,text) to authenticated;
+-- Opt-in welfare check-ins: no penalty, rank or compensation changes.
+create table buklod_ccs_private.welfare_preferences (
+ holder uuid primary key references auth.users(id), enabled boolean not null default false,
+ changed_at timestamptz not null default now(), last_checkin_at timestamptz
+);
+alter table buklod_ccs_private.welfare_preferences enable row level security;
+revoke all on buklod_ccs_private.welfare_preferences from public,anon,authenticated;
+create function public.buklod_ccs_welfare_preference_v1(p_enabled boolean) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null or p_enabled is null or not exists(select 1 from buklod_ccs_private.appointments where holder=u) then raise exception 'Forbidden' using errcode='42501'; end if;
+ insert into buklod_ccs_private.welfare_preferences(holder,enabled) values(u,p_enabled)
+ on conflict(holder) do update set enabled=excluded.enabled,changed_at=case when buklod_ccs_private.welfare_preferences.enabled<>excluded.enabled then now() else buklod_ccs_private.welfare_preferences.changed_at end;
+end $$;
+create function public.buklod_ccs_welfare_checkin_v1() returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ update buklod_ccs_private.welfare_preferences set last_checkin_at=now() where holder=u and enabled;
+ if not found then raise exception 'Check-ins are not enabled'; end if;
+end $$;
+create function public.buklod_ccs_welfare_status_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); pref buklod_ccs_private.welfare_preferences%rowtype; days integer;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ select * into pref from buklod_ccs_private.welfare_preferences where holder=u;
+ if not found or not pref.enabled then return jsonb_build_object('enabled',false,'due_days',0); end if;
+ days:=greatest(0,floor(extract(epoch from now()-greatest(pref.changed_at,coalesce(pref.last_checkin_at,pref.changed_at)))/86400)::integer);
+ return jsonb_build_object('enabled',true,'due_days',case when days>=14 then 14 when days>=7 then 7 else 0 end);
+end $$;
+revoke all on function public.buklod_ccs_welfare_preference_v1(boolean),public.buklod_ccs_welfare_checkin_v1(),public.buklod_ccs_welfare_status_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_welfare_preference_v1(boolean),public.buklod_ccs_welfare_checkin_v1(),public.buklod_ccs_welfare_status_v1() to authenticated;
 commit;
