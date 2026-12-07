@@ -24,7 +24,8 @@
   ],
   "regressionTests": [
     "tests/buklod-qmp-lifetime-visibility.test.mjs",
-    "tests/buklod-daily-admob-report-coverage.test.mjs"
+    "tests/buklod-daily-admob-report-coverage.test.mjs",
+    "tests/buklod-daily-qmp-finance-security.test.mjs"
   ],
   "allowedPaths": [
     "src/app/community-contribution.tsx",
@@ -39,7 +40,9 @@
     "supabase/functions/buklod-admob-revenue-preview-sync/daily-report-coverage.mjs",
     "tests/buklod-daily-admob-report-coverage.test.mjs",
     "supabase/finance-dev/monthly_daily_weight_reconciliation_contract.sql",
-    "supabase/finance-dev/monthly_daily_weight_reconciliation_v1.sql"
+    "supabase/finance-dev/monthly_daily_weight_reconciliation_v1.sql",
+    "supabase/finance-dev/monthly_daily_weight_settlement_candidate.sql",
+    "tests/buklod-daily-qmp-finance-security.test.mjs"
   ],
   "acceptanceChecks": [
     "All member UI paths and API minimization verified before release",
@@ -58,7 +61,8 @@
       ],
       "tests": [
         "tests/buklod-qmp-lifetime-visibility.test.mjs",
-        "tests/buklod-daily-admob-report-coverage.test.mjs"
+        "tests/buklod-daily-admob-report-coverage.test.mjs",
+        "tests/buklod-daily-qmp-finance-security.test.mjs"
       ]
     },
     {
@@ -72,12 +76,13 @@
       ],
       "tests": [
         "tests/buklod-qmp-lifetime-visibility.test.mjs",
-        "tests/buklod-daily-admob-report-coverage.test.mjs"
+        "tests/buklod-daily-admob-report-coverage.test.mjs",
+        "tests/buklod-daily-qmp-finance-security.test.mjs"
       ]
     },
     {
       "id": "backend-security",
-      "reason": "Existing DEV AdMob coverage helper only; no migration or production changes",
+      "reason": "Private DEV settlement candidate, immutable month lock, disabled cutover and provider coverage helper; no production migration.",
       "preservedBehaviors": [
         "One canonical revenue pool and ledger; no payout activation or cash changes",
         "Historical QMP records and legacy API compatibility",
@@ -85,7 +90,8 @@
         "No native dependency or runtime change; no secret rates in public source"
       ],
       "tests": [
-        "tests/buklod-daily-admob-report-coverage.test.mjs"
+        "tests/buklod-daily-admob-report-coverage.test.mjs",
+        "tests/buklod-daily-qmp-finance-security.test.mjs"
       ]
     }
   ]
