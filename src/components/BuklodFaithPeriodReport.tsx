@@ -61,6 +61,7 @@ function MemberRow({ member, expected, start, through, scheduled, duplicateName 
       <Text style={styles.memberRate}>Reading {percentage(member.reading_approved_days, expected)}%</Text>
       <Text style={styles.memberRate}>Devotion {percentage(member.devotion_completed_days, expected)}%</Text>
       <Text style={styles.memberRate}>BUKLOD Lessons {member.lesson_approved_count}</Text>
+      <Text style={styles.memberRate}>SALIKSIK {displayAccomplishment(member.saliksik_completed_count)}</Text>
     </View>
     {expanded ? <View style={styles.details}>
       <Text style={styles.detail}>Account reference: …{member.user_id.slice(-8)}</Text>
