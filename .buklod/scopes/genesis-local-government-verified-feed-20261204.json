@@ -23,12 +23,14 @@
     "official-local-feed-verification"
   ],
   "regressionTests": [
-    "tests/genesis-government-feed-security-release.test.mjs"
+    "tests/genesis-government-feed-security-release.test.mjs",
+    "supabase/tests/buklod_government_feed_snapshot_acl.sql"
   ],
   "allowedPaths": [
     "supabase/functions/buklod-government-updates/core.mjs",
     "tests/genesis-government-feed-security-release.test.mjs",
-    ".buklod/scopes/genesis-local-government-verified-feed-20261204.json"
+    ".buklod/scopes/genesis-local-government-verified-feed-20261204.json",
+    "supabase/tests/buklod_government_feed_snapshot_acl.sql"
   ],
   "lockedFeatureChanges": [
     {
@@ -40,7 +42,8 @@
         "Distinct locality pairs and explicit datelines still take priority."
       ],
       "tests": [
-        "tests/genesis-government-feed-security-release.test.mjs"
+        "tests/genesis-government-feed-security-release.test.mjs",
+        "supabase/tests/buklod_government_feed_snapshot_acl.sql"
       ]
     },
     {
@@ -52,7 +55,8 @@
         "Distinct locality pairs and explicit datelines still take priority."
       ],
       "tests": [
-        "tests/genesis-government-feed-security-release.test.mjs"
+        "tests/genesis-government-feed-security-release.test.mjs",
+        "supabase/tests/buklod_government_feed_snapshot_acl.sql"
       ]
     }
   ]
