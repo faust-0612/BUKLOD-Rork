@@ -12,7 +12,10 @@ test('published-only catalog, private answers and no direct writes', () => {
   assert.match(sql, /enable row level security/);
   assert.match(sql, /using \(published = true\)/);
   assert.match(sql, /private\.buklod_abc_doctrinal_answers/);
-  assert.match(sql, /revoke all on private\.buklod_abc_doctrinal_answers from public, anon, authenticated/);
+  assert.match(sql, /alter table private\.buklod_abc_doctrinal_answers enable row level security/);
+  assert.match(sql, /revoke all on private\.buklod_abc_doctrinal_answers from public,\s*anon,\s*authenticated,\s*service_role\s*;/);
+  assert.doesNotMatch(sql, /grant\s+[^;]+\s+on\s+(?:table\s+)?private\.buklod_abc_doctrinal_answers\b/i);
+  assert.doesNotMatch(sql, /grant\s+[^;]*(?:insert|update|delete|truncate|all)\b[^;]*on\s+(?:table\s+)?public\.buklod_abc_doctrinal_lessons\b/i);
   assert.match(sql, /grant select on public\.buklod_abc_doctrinal_lessons to authenticated/);
 });
 test('points derived server-side from difficulty and bounded per account per day', () => {

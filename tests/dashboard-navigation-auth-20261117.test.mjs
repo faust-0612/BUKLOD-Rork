@@ -32,7 +32,9 @@ test('global nav still exits managed Cluster/Organization using authorized Publi
   assert.match(nav, /if \(!publicScope\) throw new Error/);
   assert.match(guard, /scopedWorkspacePathForGlobalRoute/);
   assert.match(guard, /if \(\s*loading \|\|\s*!activeScope/);
-  assert.match(scope, /activeScopeRef\.current = target;\s*setActiveScope\(target\)/);
+  assert.match(scope, /assertCurrent\(\);[\s\S]{0,450}const selected = \{ \.\.\.target, is_active_scope: true \};\s*activeScopeRef\.current = selected;\s*setActiveScope\(selected\)/);
+  assert.match(scope, /currentAccountRef\.current !== owner \|\| selectionGeneration\.current !== generation/);
+  assert.match(scope, /getMyBuklodScopes\(\{ fresh: true, expectedUserId: owner \}\)/);
   assert.match(scope, /void setBuklodActiveScope\(/);
 });
 
