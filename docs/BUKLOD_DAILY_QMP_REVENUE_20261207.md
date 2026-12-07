@@ -12,3 +12,9 @@ Release gates:
 - Implement final daily eligible AdMob revenue evidence; canonical journal currently has month-level unattributed entries without report-date field. Never fabricate daily finalized revenue or use gross preview as cash. Reconcile daily eligible totals to existing monthly funded pool; choose a whole-month cutover with complete evidence, do not rewrite finalized months.
 - Preserve canonical monthly settlement idempotency, one credit per person per month, existing referral/community/profit guards, reserve days with no QMP, fractional accumulation and deterministic centavo conservation. Test concurrent retries and all correction/rollback scenarios in isolated database.
 - Verify migrations/ACL, tests, release gates and production artifact before enabling. Existing production settlement flags remain untouched.
+
+## Owner clarification — participation coverage
+- Preserve a single canonical user revenue pool; do not introduce reserved category-specific cash pools or separate payout ledgers.
+- Inventory every active BP participation group, reconcile the authoritative server reward sources and ensure each legitimate group has an auditable qualified participation path. Do not assume that every BP award qualifies, or count transfers, redemptions, duplicate events or unsupported client assertions.
+- Keep exact qualification rules, weights and anti-abuse thresholds in restricted server configuration, never in the public repository or client payload. Provide BP-focused member views with eligibility, estimated/finalized earnings and adjustment review, preserving authorized finance audit access.
+- Release acceptance requires fixture evidence for every supported group, cross-group aggregation, duplicate/reversal and identity checks, unchanged funded settlement invariants, and verification of the exact consolidated MAIN RC. This clarification changes scope, not current production behavior.
