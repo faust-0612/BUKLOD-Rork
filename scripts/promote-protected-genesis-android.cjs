@@ -43,6 +43,13 @@ function selectExactPlayProfile() {
   const result=parseToolJson(execFileSync('npx',['--no-install','expo','config','--type','public','--json'],{encoding:'utf8',timeout:25000,stdio:['ignore','pipe','pipe']}),'Expo config');
   genericAssert(result.runtimeVersion===runtime&&result.android?.package===app&&result.extra?.eas?.projectId===project,'Expo config diverged from signed Genesis Play profile');
 }
+const backendChecks=Object.freeze(["Wall","SALIKSIK","Academy","AcademyQR","Mentoring","ABAKA","Journal","Utos","Reporting","GovernmentUpdates","Notifications","MentoringFinance","MentoringExtendedReversal","AdMob","InstantNavigation","Rollback"]);
+function validateBackendReceipt(ota,backend,releaseSha,now=Date.now()) {
+  genericAssert(backend?.sourceSha===ota.sourceSha&&backend.releaseSha===releaseSha&&backend.runtime===runtime&&backend.archiveSha256===ota.archiveSha256&&backend.bundleSha256===ota.bundleSha256&&backend.receiptId===ota.backendReceiptId&&backend.state==='release-ready'&&backend.cutoverPhase==='prepared'&&backend.rollbackReady===true&&backend.cutoffDisabled===true&&uuid.test(backend.legacyManifestId||''),'Matching prepared backend, exact bundle, legacy baseline and rollback receipt required');
+  genericAssert(backend.evidence&&typeof backend.evidence==='object'&&!Array.isArray(backend.evidence)&&backendChecks.every(k=>typeof backend.evidence[k]==='string'&&/^[a-zA-Z0-9_.:/-]{12,160}$/.test(backend.evidence[k])),'Incomplete coordinated backend evidence');
+  const age=now-Date.parse(backend.verifiedAt);
+  genericAssert(Number.isFinite(age)&&age>=0&&age<=3600000,'Backend receipt expired');
+}
 function approved() {
   assert.equal(env.GITHUB_EVENT_NAME,'workflow_dispatch');
   assert.equal(env.GITHUB_REF,'refs/heads/main');
@@ -53,16 +60,12 @@ function approved() {
   const auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
   const ota=auth.androidOta, backend=parse(env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON,'Protected backend receipt');
   genericAssert(artifactIdentity(ota)&&ota.releaseSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
-  genericAssert(backend?.sourceSha===ota.sourceSha&&backend.releaseSha===env.GITHUB_SHA&&backend.runtime===runtime&&backend.archiveSha256===ota.archiveSha256&&backend.receiptId===ota.backendReceiptId&&backend.state==='release-ready'&&backend.rollbackReady===true&&backend.cutoffDisabled===true,'Matching backend and rollback receipt required');
+  validateBackendReceipt(ota,backend,env.GITHUB_SHA);
   if (auth.genesisAppOnlySeason1Waiver?.authorized===true) {
     genericAssert(backend.season1RankingsUnchanged===true&&backend.season1PayoutsUnchanged===true,
       'App-only exception requires untouched Season 1 rankings and payouts');
   }
-  const checks=['SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','Notifications','GovernmentUpdates','Wall'];
-  genericAssert(checks.every(k=>typeof backend.evidence?.[k]==='string'&&backend.evidence[k].trim().length>=12),'Incomplete coordinated backend evidence');
-  const age=Date.now()-Date.parse(backend.verifiedAt);
-  genericAssert(Number.isFinite(age)&&age>=0&&age<=3600000,'Backend receipt expired');
-  return ota;
+  return {ota,backend};
 }
 function productionBranch() {
   const c=strip(cli('channel:view',channel,'--limit','1'));
@@ -154,16 +157,17 @@ async function readExistingReceipt() {
   console.log('VERIFIED_EXISTING_GENESIS_ARTIFACT',JSON.stringify({group,updateId,runtime,branch,bundleSha256,artifactSourceSha,legacyId:old.id,publicationAuthorized:false}));
 }
 async function run() {
-  const ota=approved();
+  const {ota,backend}=approved();
   selectExactPlayProfile();
   const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'genesis-ota-'));
   try {
     const input=await downloadArtifact(ota,scratch,env.GITHUB_TOKEN);
     const map=productionBranch(), prior=await manifest(legacy);
-    genericAssert(prior,'Legacy baseline unavailable');
+    genericAssert(prior&&prior.id===backend.legacyManifestId,'Legacy baseline differs from protected prepared receipt');
     genericAssert(await manifest(runtime)===null,'Genesis is already serving a production update; reconcile before any write');
     assert.deepEqual(productionBranch(),map);
-    approved(); // Re-check the detached backend receipt freshness after artifact verification.
+    const refreshed=approved(); // Re-check protected evidence after artifact verification.
+    assert.deepEqual(refreshed,{ota,backend});
     let cliOk=true;
     // Existing production branch, Android only. No Expo test upload, rebuild, or channel remap.
     try {
@@ -188,7 +192,7 @@ async function run() {
     await fs.rm(scratch,{recursive:true,force:true});
   }
 }
-module.exports={parseToolJson,decodeManifest,manifest,verifySource};
+module.exports={parseToolJson,decodeManifest,manifest,verifySource,validateBackendReceipt,backendChecks};
 if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
 
 

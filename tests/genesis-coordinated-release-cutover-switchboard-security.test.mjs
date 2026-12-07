@@ -39,5 +39,13 @@ test('actual dispatcher prerequisites and operator flag are included in exact re
  assert.ok(flags.includes('buklod_mentoring_share_cutover_v1'));assert.ok(flags.includes('buklod_mentoring_extended_reward_cutover_v1'));
  for(const f of flags)assert.ok(s.includes("'"+f+"'"),f);
  assert.match(s,/'buklod_mentoring_finance_operator_cutover_v1'/);
- assert.match(s,/'MentoringFinance','MentoringExtendedReversal','Rollback'/);
+ assert.match(s,/'MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','Rollback'/);
+});
+
+test('publisher and database require identical evidence identities',async()=>{
+ const {backendChecks}=await import('../scripts/promote-protected-genesis-android.cjs');
+ const sql=await read('genesis_coordinated_cutover_switchboard_candidate.sql');
+ const match=sql.match(/foreach feature in array array\[([^\]]+)\] loop/);
+ assert.ok(match);
+ assert.deepEqual([...match[1].matchAll(/'([^']+)'/g)].map(m=>m[1]),backendChecks);
 });

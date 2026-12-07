@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "objective": "Prevent coordinated Android publisher from accepting missing financial, AdMob or instant navigation evidence or a mismatched prepared backend/legacy baseline.",
+  "baseRef": "9a1a850dd9d319ebfcc86a0feeca0d04d5647e35",
+  "productionBaselineEvidence": "Reviewed current main candidate publisher requires 11 evidence strings while private switchboard requires 14. Production activation not executed; protected approval flow remains mandatory.",
+  "chosenApproach": "Align evidence names on both protected boundaries, require exact bundle and prepared phase plus bound legacy manifest, recheck before publish; extend existing SQL and executable publisher tests.",
+  "selectionRationale": "Remove gap without weakening device waiver, protected authorization, legacy identity, runtime or cutoff guards.",
+  "preserveBehaviors": [
+    "Production publisher remains main workflow_dispatch only with protected environment, exact artifact and approval; no actual publishing.",
+    "Existing prepare/enable/rollback checks, legacy OTA and mandatory cutoff separation preserved."
+  ],
+  "alternativeApproaches": [
+    "Treat finance and AdMob as optional evidence: unsafe partial release.",
+    "Rely on UI status or unbound approval: insufficient exact release identity."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
+    "tests/genesis-android-production-promotion.test.cjs"
+  ],
+  "allowedPaths": [
+    "scripts/promote-protected-genesis-android.cjs",
+    "scripts/db-reconcile/genesis_coordinated_cutover_switchboard_candidate.sql",
+    "scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs",
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "docs/genesis-coordinated-switchboard.md",
+    ".buklod/scopes/genesis-release-evidence-alignment-20261207.json",
+    ".github/workflows/genesis-coordinated-release-cutover-fixture.yml"
+  ],
+  "acceptanceChecks": [
+    "Both publisher and SQL source require identical evidence names; tests reject each missing proof, wrong bundle/phase/legacy, expired receipt and preserve all existing guards.",
+    "Isolated SQL fixture and production gate unit tests must pass. Protected real evidence remains separate.",
+    "Nonpublishing PR workflow executes actual publisher unit tests together with isolated switchboard fixture."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Strengthen exact protected production gate to match coordinated backend evidence.",
+      "preservedBehaviors": [
+        "No bypass, no release, no legacy or cutoff changes."
+      ],
+      "tests": [
+        "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
+        "tests/genesis-android-production-promotion.test.cjs"
+      ]
+    }
+  ]
+}
