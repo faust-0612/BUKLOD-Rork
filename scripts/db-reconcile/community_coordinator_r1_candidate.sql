@@ -100,6 +100,7 @@ begin
  select * into c from buklod_ccs_private.cases where id=p_id for update;
  if not found or c.owner_id=u then raise exception 'Forbidden' using errcode='42501'; end if;
  if c.status<>'OPEN' then raise exception 'Already reviewed'; end if;
+ if c.category in ('PROTECTION','APPEAL') then raise exception 'Independent protection workflow required' using errcode='42501'; end if;
  if p_accept and c.category in ('LEAVE','RESIGNATION') then
   update buklod_ccs_private.appointments set status=case when c.category='LEAVE' then 'LEAVE' else 'RESIGNED' end where id=c.appointment_id and holder=c.owner_id and status in ('ACTIVE','LEAVE') and expires_at>now();
   if not found then raise exception 'Appointment no longer active'; end if;
@@ -118,7 +119,7 @@ begin
  'appointments',coalesce((select jsonb_agg(to_jsonb(x)) from (select a.id,s.name as territory,s.geo_level,case when a.expires_at<=now() and a.status in ('ACTIVE','LEAVE') then 'EXPIRED' else a.status end as status,a.expires_at from buklod_ccs_private.appointments a join public.buklod_scopes s on s.id=a.scope_id where a.holder=u order by a.appointed_at desc limit 50)x),'[]'::jsonb),
  'cases',coalesce((select jsonb_agg(to_jsonb(x)) from (select id,category,status,created_at,resolution from buklod_ccs_private.cases where owner_id=u order by created_at desc limit 50)x),'[]'::jsonb),
  'review_applications',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select a.id,a.applicant,a.statement,s.name as territory,a.created_at from buklod_ccs_private.applications a join public.buklod_scopes s on s.id=a.scope_id where a.status='PENDING' and a.applicant<>u order by a.created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end,
- 'review_cases',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select id,owner_id,category,message,created_at from buklod_ccs_private.cases where status='OPEN' and owner_id<>u order by created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end);
+ 'review_cases',case when admin then coalesce((select jsonb_agg(to_jsonb(x)) from (select id,owner_id,category,message,created_at from buklod_ccs_private.cases where status='OPEN' and owner_id<>u and category not in ('PROTECTION','APPEAL') order by created_at limit 50)x),'[]'::jsonb) else '[]'::jsonb end);
 end $$;
 revoke all on function public.buklod_ccs_apply_v1(uuid,uuid,text),public.buklod_ccs_decide_v1(uuid,boolean,text),public.buklod_ccs_case_v1(uuid,uuid,text,text),public.buklod_ccs_resolve_v1(uuid,boolean,text),public.buklod_ccs_home_v1() from public,anon,authenticated;
 grant execute on function public.buklod_ccs_apply_v1(uuid,uuid,text),public.buklod_ccs_decide_v1(uuid,boolean,text),public.buklod_ccs_case_v1(uuid,uuid,text,text),public.buklod_ccs_resolve_v1(uuid,boolean,text),public.buklod_ccs_home_v1() to authenticated;
@@ -753,4 +754,99 @@ begin
 end $$;
 revoke all on function public.buklod_ccs_appointment_record_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_ccs_appointment_record_v1(uuid) to authenticated;
+-- Independent protection review: explicit, limited delegation, no system-admin grant.
+create table buklod_ccs_private.protection_reviewers (
+ user_id uuid primary key references auth.users(id), enabled boolean not null default true,
+ appointed_by uuid not null, updated_at timestamptz not null default now()
+);
+create table buklod_ccs_private.protection_assignments (
+ case_id uuid primary key references buklod_ccs_private.cases(id), reviewer uuid not null references auth.users(id),
+ assigned_by uuid not null, assigned_at timestamptz not null default now()
+);
+create table buklod_ccs_private.protection_recusals (
+ case_id uuid not null references buklod_ccs_private.cases(id), reviewer uuid not null references auth.users(id),
+ requested_by uuid not null, created_at timestamptz not null default now(), primary key(case_id,reviewer)
+);
+alter table buklod_ccs_private.protection_reviewers enable row level security;
+alter table buklod_ccs_private.protection_assignments enable row level security;
+alter table buklod_ccs_private.protection_recusals enable row level security;
+revoke all on buklod_ccs_private.protection_reviewers,buklod_ccs_private.protection_assignments,buklod_ccs_private.protection_recusals from public,anon,authenticated;
+create function public.buklod_ccs_protection_reviewer_v1(p_reviewer uuid,p_enabled boolean) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_reviewer is null or p_reviewer=u or p_enabled is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ if not exists(select 1 from public.profiles where id=p_reviewer and is_active) then raise exception 'Active account required'; end if;
+ insert into buklod_ccs_private.protection_reviewers(user_id,enabled,appointed_by) values(p_reviewer,p_enabled,u)
+ on conflict(user_id) do update set enabled=excluded.enabled,appointed_by=u,updated_at=now();
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,case when p_enabled then 'PROTECTION_REVIEWER_ENABLED' else 'PROTECTION_REVIEWER_DISABLED' end,p_reviewer);
+end $$;
+create function public.buklod_ccs_protection_assign_v1(p_case uuid,p_reviewer uuid) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.cases%rowtype;
+begin
+ if u is null or not coalesce(public.buklod_is_system_admin(),false) or p_reviewer is null or p_reviewer=u then raise exception 'Forbidden' using errcode='42501'; end if;
+ select * into c from buklod_ccs_private.cases where id=p_case for update;
+ if not found or c.category not in ('PROTECTION','APPEAL') or c.status<>'OPEN' or c.owner_id in (u,p_reviewer) then raise exception 'Invalid assignment'; end if;
+ if not exists(select 1 from buklod_ccs_private.protection_reviewers r join public.profiles p on p.id=r.user_id where r.user_id=p_reviewer and r.enabled and p.is_active) or exists(select 1 from buklod_ccs_private.protection_recusals where case_id=p_case and reviewer=p_reviewer) then raise exception 'Independent eligible reviewer required'; end if;
+ insert into buklod_ccs_private.protection_assignments(case_id,reviewer,assigned_by) values(p_case,p_reviewer,u)
+ on conflict(case_id) do update set reviewer=excluded.reviewer,assigned_by=u,assigned_at=now();
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'PROTECTION_ASSIGNED',p_case);
+end $$;
+create function public.buklod_ccs_protection_recuse_v1(p_case uuid) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.cases%rowtype; assigned uuid;
+begin
+ select * into c from buklod_ccs_private.cases where id=p_case for update;
+ if u is null or not found or c.status<>'OPEN' or c.category not in ('PROTECTION','APPEAL') then raise exception 'Forbidden' using errcode='42501'; end if;
+ select reviewer into assigned from buklod_ccs_private.protection_assignments where case_id=p_case;
+ if assigned is null or (u<>c.owner_id and u<>assigned) then raise exception 'Forbidden' using errcode='42501'; end if;
+ insert into buklod_ccs_private.protection_recusals(case_id,reviewer,requested_by) values(p_case,assigned,u) on conflict do nothing;
+ delete from buklod_ccs_private.protection_assignments where case_id=p_case;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'PROTECTION_RECUSAL',p_case);
+end $$;
+create function public.buklod_ccs_protection_resolve_v1(p_case uuid,p_accept boolean,p_note text) returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); c buklod_ccs_private.cases%rowtype; n text:=btrim(p_note);
+begin
+ select * into c from buklod_ccs_private.cases where id=p_case for update;
+ if u is null or not found or c.owner_id=u or c.category not in ('PROTECTION','APPEAL') or c.status<>'OPEN' then raise exception 'Forbidden' using errcode='42501'; end if;
+ if not exists(select 1 from buklod_ccs_private.protection_assignments a join buklod_ccs_private.protection_reviewers r on r.user_id=a.reviewer join public.profiles p on p.id=r.user_id where a.case_id=p_case and a.reviewer=u and r.enabled and p.is_active) then raise exception 'Assigned independent reviewer required' using errcode='42501'; end if;
+ if p_accept is null or n is null or char_length(n) not between 10 and 2000 then raise exception 'Resolution reason required'; end if;
+ update buklod_ccs_private.cases set status=case when p_accept then 'RESOLVED' else 'DECLINED' end,reviewed_by=u,reviewed_at=now(),resolution=n where id=p_case;
+ insert into buklod_ccs_private.audit(actor,action,record_id) values(u,'PROTECTION_DECISION',p_case);
+end $$;
+create function public.buklod_ccs_protection_hub_v1() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid(); administrator boolean;
+begin
+ if u is null then raise exception 'Forbidden' using errcode='42501'; end if;
+ administrator:=coalesce(public.buklod_is_system_admin(),false);
+ return jsonb_build_object(
+ 'mine',coalesce((select jsonb_agg(to_jsonb(x)) from (select c.id,c.category,c.message,c.status,c.resolution,c.created_at,exists(select 1 from buklod_ccs_private.protection_assignments a where a.case_id=c.id) as assigned from buklod_ccs_private.cases c where c.owner_id=u and c.category in ('PROTECTION','APPEAL') order by c.created_at desc limit 50)x),'[]'::jsonb),
+ 'assigned',coalesce((select jsonb_agg(to_jsonb(x)) from (select c.id,c.category,c.message,c.created_at from buklod_ccs_private.cases c join buklod_ccs_private.protection_assignments a on a.case_id=c.id join buklod_ccs_private.protection_reviewers r on r.user_id=a.reviewer join public.profiles p on p.id=r.user_id where a.reviewer=u and r.enabled and p.is_active and c.owner_id<>u and c.status='OPEN' order by c.created_at limit 50)x),'[]'::jsonb),
+ 'queue',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select c.id,c.category,c.created_at,a.reviewer from buklod_ccs_private.cases c left join buklod_ccs_private.protection_assignments a on a.case_id=c.id where c.owner_id<>u and c.category in ('PROTECTION','APPEAL') and c.status='OPEN' order by c.created_at limit 100)x),'[]'::jsonb) else '[]'::jsonb end,
+ 'reviewers',case when administrator then coalesce((select jsonb_agg(to_jsonb(x)) from (select r.user_id,r.enabled from buklod_ccs_private.protection_reviewers r order by r.updated_at desc limit 100)x),'[]'::jsonb) else '[]'::jsonb end);
+end $$;
+revoke all on function public.buklod_ccs_protection_reviewer_v1(uuid,boolean),public.buklod_ccs_protection_assign_v1(uuid,uuid),public.buklod_ccs_protection_recuse_v1(uuid),public.buklod_ccs_protection_resolve_v1(uuid,boolean,text),public.buklod_ccs_protection_hub_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_protection_reviewer_v1(uuid,boolean),public.buklod_ccs_protection_assign_v1(uuid,uuid),public.buklod_ccs_protection_recuse_v1(uuid),public.buklod_ccs_protection_resolve_v1(uuid,boolean,text),public.buklod_ccs_protection_hub_v1() to authenticated;
+-- Versioned acknowledgement is informational, not a waiver of rights.
+create table buklod_ccs_private.rights_acknowledgements (
+ holder uuid not null references auth.users(id), version text not null, acknowledged_at timestamptz not null default now(), primary key(holder,version)
+);
+alter table buklod_ccs_private.rights_acknowledgements enable row level security;
+revoke all on buklod_ccs_private.rights_acknowledgements from public,anon,authenticated;
+create function public.buklod_ccs_acknowledge_rights_v1() returns void
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null or not exists(select 1 from buklod_ccs_private.appointments where holder=u) then raise exception 'Appointment required'; end if;
+ insert into buklod_ccs_private.rights_acknowledgements(holder,version) values(u,'CCS-RIGHTS-1') on conflict do nothing;
+end $$;
+create function public.buklod_ccs_rights_status_v1() returns boolean
+language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and exists(select 1 from buklod_ccs_private.rights_acknowledgements where holder=auth.uid() and version='CCS-RIGHTS-1')
+$$;
+revoke all on function public.buklod_ccs_acknowledge_rights_v1(),public.buklod_ccs_rights_status_v1() from public,anon,authenticated;
+grant execute on function public.buklod_ccs_acknowledge_rights_v1(),public.buklod_ccs_rights_status_v1() to authenticated;
 commit;

@@ -63,3 +63,5 @@ test('coordinator ID input is constrained and orientation does not mint academic
 });
 
 test('career recognition and office retain separate geographic and financial authority',()=>{const sql=readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8');const ui=readFileSync('src/app/community-coordinator.tsx','utf8');assert.match(sql,/Sequential progression required/);assert.match(sql,/office_visible/);assert.match(ui,/Recognition does not change territorial authority or cash eligibility/);assert.match(ui,/buklod_ccs_office_read_v1/);assert.match(ui,/scopeId:'mine'/);});
+
+test('protected complaint content is not exposed in ordinary admin review',()=>{const sql=readFileSync('scripts/db-reconcile/community_coordinator_r1_candidate.sql','utf8');assert.match(sql,/Independent protection workflow required/);assert.match(sql,/category not in \('PROTECTION','APPEAL'\)/);assert.match(sql,/protection_recusals/);assert.match(sql,/Assigned independent reviewer required/);});
