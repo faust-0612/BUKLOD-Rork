@@ -153,7 +153,8 @@
     ".buklod/scopes/genesis-main-kingdom-library-20261208.json",
     ".buklod/scopes/genesis-final-artwork-nav-contract-20261208.json",
     ".buklod/scopes/genesis-final-visual-boundary-20261209.json",
-    ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json"
+    ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json",
+    ".buklod/scopes/genesis-coordinator-offline-drafts-20261209.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -321,7 +322,8 @@
     "tests/season2-one-tap-kingdom-guide-20261121.test.mjs",
     "tests/season2-native-apk-parity-20261121.test.mjs",
     "tests/ptt-responsive-hold.test.cjs",
-    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
+    "tests/genesis-coordinator-offline-drafts.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2967,7 +2969,9 @@
     ".buklod/scopes/genesis-final-artwork-nav-contract-20261208.json",
     ".buklod/scopes/genesis-final-visual-boundary-20261209.json",
     "tests/ptt-responsive-hold.test.cjs",
-    ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json"
+    ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json",
+    ".buklod/scopes/genesis-coordinator-offline-drafts-20261209.json",
+    "tests/genesis-coordinator-offline-drafts.test.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3001,7 +3005,8 @@
         "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
         "tests/genesis-ota-freshness-foreground.test.mjs",
         "tests/genesis-premium-visual-assets-20261129.test.mjs",
-        "tests/genesis-main-kingdom-library-20261208.test.cjs"
+        "tests/genesis-main-kingdom-library-20261208.test.cjs",
+        "tests/genesis-coordinator-offline-drafts.test.cjs"
       ]
     },
     {
@@ -3048,7 +3053,8 @@
         "tests/season2-final-conso-staging-20261121.test.mjs",
         "tests/season2-full-conso-source-release-gate-20261121.test.mjs",
         "tests/season2-conso-intake-gates-20261121.test.mjs",
-        "tests/season2-map-first-conso-intake-20261121.test.mjs"
+        "tests/season2-map-first-conso-intake-20261121.test.mjs",
+        "tests/genesis-coordinator-offline-drafts.test.cjs"
       ]
     },
     {

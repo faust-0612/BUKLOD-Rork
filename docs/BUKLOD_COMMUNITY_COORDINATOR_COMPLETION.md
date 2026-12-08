@@ -72,3 +72,5 @@ R3 reconciliation retains the guarded personal Action Tracker projection and rem
 The coordinator route can reopen and edit multiple public campaign plans offline. Existing single-slot drafts retain their storage key and request ID. Each new plan has a separate account-scoped key. Explicit online sync binds one plan to an active appointment before sending. A lost response leaves that plan read-only for an identical retry. Other drafts remain editable. The activation guard stays off.
 
 DEV evidence uses the mounted route with synthetic accounts, storage, connectivity and campaign RPCs. It covers offline editing and reopen, a session change during binding, and replay after a simulated server commit with a lost reply. Installed Android, browser storage and live backend behavior require separate verification.
+
+The same mounted screen refreshes eligible appointments after reconnect without sending any draft. On the web, when browser locking is unavailable, the existing drafts remain readable and are not overwritten. Mounted synthetic Android and web route tests cover this; it is not physical or hosted browser evidence.

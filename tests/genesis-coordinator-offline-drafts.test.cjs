@@ -7,16 +7,22 @@ const {act,create}=require('react-test-renderer');
 const marketing=require('../src/lib/communityCoordinatorMarketing.ts');
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 
-test('coordinator route reopens independent drafts offline and retries only the original bound campaign',async t=>{
+for(const os of ['android','web'])test('coordinator '+os+' route reopens independent drafts offline and retries only the original bound campaign',async t=>{
  globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  let switchDuringBind=false, authOverride=null;
  let owner=uuid(1), online=false, loseReply=true, sequence=10, root;
  const appointment=uuid(3), requests=[], committed=new Set();
  const legacy={version:1,owner,id:uuid(4),kind:'PROMOTION',title:'Legacy event',plan:'Public community invitation',appointment:null};
  const key=marketing.coordinatorDraftKey(owner);
+ const locks=[];
+ const lockDescriptor=Object.getOwnPropertyDescriptor(globalThis.navigator,'locks');
+ if(os==='web'){
+  Object.defineProperty(globalThis.navigator,'locks',{configurable:true,value:undefined});
+  t.after(()=>{if(lockDescriptor)Object.defineProperty(globalThis.navigator,'locks',lockDescriptor);else delete globalThis.navigator.locks;});
+ }
  const device=new Map([[key,JSON.stringify(legacy)]]);
  const storage={
-  getAllKeys:async()=>[...device.keys()],multiGet:async keys=>keys.map(k=>[k,device.get(k)]),
+  getAllKeys:async()=>[...device.keys()],multiGet:async keys=>{assert.ok(keys.length,'skip empty batch');return keys.map(k=>[k,device.get(k)]);},
   getItem:async k=>device.get(k)??null,setItem:async(k,v)=>{
    device.set(k,v);
    if(switchDuringBind&&JSON.parse(v).appointment)authOverride=uuid(2);
@@ -24,7 +30,7 @@ test('coordinator route reopens independent drafts offline and retries only the 
  };
  const session=()=>({user:{id:owner}});
  const ports={
-  'react-native':{Platform:{OS:'android'},...Object.fromEntries(['ActivityIndicator','Pressable','ScrollView','Text','TextInput','View'].map(x=>[x,x]))},
+  'react-native':{Platform:{OS:os},...Object.fromEntries(['ActivityIndicator','Pressable','ScrollView','Text','TextInput','View'].map(x=>[x,x]))},
   'expo-crypto':{randomUUID:()=>uuid(sequence++)},
   'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:0,bottom:0})},
   '@react-native-async-storage/async-storage':storage,
@@ -64,16 +70,29 @@ test('coordinator route reopens independent drafts offline and retries only the 
  ports['@/lib/communityCoordinatorMarketing'].COORDINATOR_RELEASE_ENABLED=true;
  await reopen();
  await press('Open Legacy event');await press('Edit saved draft');
- await input('Public campaign title','Updated legacy');await press('Save on this device');
+ await input('Public campaign title','Updated legacy');
+ if(os==='web'){
+  await press('Save on this device');
+  assert.equal(JSON.parse(device.get(key)).title,'Legacy event');
+  Object.defineProperty(globalThis.navigator,'locks',{configurable:true,value:{request:async(key,fn)=>{locks.push(key);return fn();}}});
+ }
+ await press('Save on this device');
  assert.equal(JSON.parse(device.get(key)).id,legacy.id);
  await press('New campaign draft');
  await input('Public campaign title','Second event');await input('Non-confidential marketing plan','Second public invitation');
  await press('Save on this device');await reopen();
  assert.ok(find('Open Updated legacy'));await press('Open Second event');
  assert.ok(find('Sync saved campaign').props.disabled);
+ online=true;await act(async()=>root.update(route()));
+ assert.equal(requests.length,0,'reconnect must not submit a draft');
+ await press('Demo territory');
  owner=uuid(2);await act(async()=>root.update(route()));
  assert.ok(!find('Open Second event'));assert.ok(!find('Open Updated legacy'));
- owner=uuid(1);online=true;await act(async()=>root.update(route()));
+ await input('Public campaign title','Fresh account draft');
+ await input('Non-confidential marketing plan','A separate public campaign');
+ await press('Save on this device');
+ await press('Discard unsent draft');
+ owner=uuid(1);await act(async()=>root.update(route()));
  assert.equal(requests.length,0);
  await press('Open Second event');await press('Demo territory');
  online=false;await act(async()=>root.update(route()));assert.ok(find('Sync saved campaign').props.disabled);
@@ -86,4 +105,5 @@ test('coordinator route reopens independent drafts offline and retries only the 
  assert.deepEqual(requests[1],requests[0]);assert.equal(requests[0].p_appointment,appointment);
  assert.equal(committed.size,1);assert.ok(find('Open Updated legacy'));assert.ok(!find('Open Second event'));
  assert.deepEqual([...device.keys()],[key]);
+ if(os==='web'){assert.ok(locks.includes(key));assert.ok(locks.some(k=>k.startsWith(key+'/')));}
 });
