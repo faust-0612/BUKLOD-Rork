@@ -146,7 +146,9 @@
     ".buklod/scopes/season2-map-first-conso-intake-20261121.json",
     ".buklod/scopes/season2-todays-best-placement-staging-20261121.json",
     ".buklod/scopes/silent-ota-next-launch-20261119.json",
-    ".buklod/scopes/sos-urgent-audible-rescue-20261121.json"
+    ".buklod/scopes/sos-urgent-audible-rescue-20261121.json",
+    ".buklod/scopes/genesis-main-first-view-ads-20261208.json",
+    ".buklod/scopes/genesis-main-wall-connect-safe-area-20261208.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -270,7 +272,8 @@
     "tests/genesis-ota-freshness-foreground.test.mjs",
     "tests/genesis-verified-stage-carryover-20261120.test.mjs",
     "tests/genesis-original-guide-ad-20261121.test.mjs",
-    "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
+    "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs",
+    "tests/season2-premium-ad-navigation-guard-20261121.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2899,7 +2902,9 @@
     "src/lib/buklodSilentOtaPolicy.ts",
     "tests/genesis-ota-freshness-foreground.test.mjs",
     ".buklod/scopes/genesis-main-first-view-ads-20261208.json",
-    "tests/genesis-first-view-android-fixture.cjs"
+    "tests/genesis-first-view-android-fixture.cjs",
+    ".buklod/scopes/genesis-main-wall-connect-safe-area-20261208.json",
+    "tests/genesis-main-dashboard-insets.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -2955,7 +2960,8 @@
       "tests": [
         "tests/community-coordinator-navigation-auth-offline.test.mjs",
         "tests/dashboard-navigation-auth-20261117.test.mjs",
-        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
+        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
+        "tests/season2-premium-ad-navigation-guard-20261121.test.mjs"
       ]
     },
     {
