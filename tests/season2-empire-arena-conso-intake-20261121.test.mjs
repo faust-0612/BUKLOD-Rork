@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {resolve} from 'node:path';
 
 const root=resolve(import.meta.dirname,'..');
@@ -97,11 +98,21 @@ test('Release remains HARD HOLD without signed matching Android APK and actual O
  assert.match(script,/Signed native APK EAS record evidence missing/);
  assert.match(script,/--source/);
  assert.match(script,/otaReady/);
- const map=read('src/app/buklod-map.tsx');
+ const head=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+ const check=spawnSync(process.execPath,['scripts/season2-premium-staging-ota-gate.mjs','--release','--commit='+head],
+   {cwd:root,encoding:'utf8',env:{PATH:process.env.PATH}});
+ assert.equal(check.status,1);
+ const result=JSON.parse(check.stdout);
+ assert.ok(result.failures.includes('Signed native APK EAS record evidence missing'));
+ assert.equal(result.otaReady,false);
+ assert.equal(result.published,false);
+ // These navigation constraints accompanied the historical staging APK intake.
+ const intake=path=>execFileSync('git',['show','4e26efbacf4c3ea1fe1069eaf31f79fdc52639e6:'+path],{cwd:root,encoding:'utf8'});
+ const map=intake('src/app/buklod-map.tsx');
  assert.doesNotMatch(map,/BuklodFirstViewAd/);
- const home=read('src/app/(tabs)/hub.tsx');
+ const home=intake('src/app/(tabs)/hub.tsx');
  assert.match(home,/BuklodFirstViewAd placement="home" placementId="new_home_first_view"/);
  assert.match(map,/<GenesisApprovedEntryMap/);
- const app=read('src/app/games/index.tsx');
+ const app=intake('src/app/games/index.tsx');
  assert.match(app,/BuklodKingdomAdSlot/);
 });

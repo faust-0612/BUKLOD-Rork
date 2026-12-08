@@ -105,3 +105,48 @@ test('protected backend approval binds exact prepared receipt and all mandatory 
  assert.throws(()=>validateBackendReceipt(ota,receipt,releaseSha,now+3600001),/expired/);
  const source=fs.readFileSync('scripts/promote-protected-genesis-android.cjs','utf8');assert.match(source,/prior.id===backend.legacyManifestId/);
 });
+
+test('protected production entry rejects missing or mismatched approvals before artifact intake',t=>{
+ const {execFileSync}=require('node:child_process');
+ const path=require('node:path');
+ const os=require('node:os');
+ const scripts=['promote-protected-genesis-android.cjs','read-genesis-protected-android-artifact.cjs',
+   'buklod-season2-production-embargo.cjs'].map(name=>'scripts/'+name);
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'genesis-promotion-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ fs.mkdirSync(path.join(root,'scripts'));
+ for(const script of scripts) fs.copyFileSync(script,path.join(root,script));
+ const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+ fs.mkdirSync(path.join(root,'src/features/season2/genesis'),{recursive:true});
+ fs.writeFileSync(path.join(root,'src/features/season2/genesis/fixture.ts'),'export {};');
+ git('init','-q');
+ git('add','.');
+ git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Synthetic source');
+ const sha=git('rev-parse','HEAD');
+ const ota={platform:'android',packageName:'org.mzbministry.buklod',projectId:'23dad7d0-389a-406e-8dec-08965dab85d8',
+   runtime:'2.0.6-genesis-production-rc',channel:'production',sourceSha:sha,releaseSha:sha,
+   workflowRunId:1,artifactId:2,archiveSha256:'a'.repeat(64),bundleSha256:'b'.repeat(64)};
+ const approval={version:1,authorized:true,productionScope:'season2',sourceSha:sha,androidOta:ota,
+   ...Object.fromEntries(REQUIRED_APPROVAL_EVIDENCE.map(key=>[key,'fixture-'+key]))};
+ approval.earlyRelease={authorized:true,target:ota.runtime,sourceSha:sha,ownerAuthorizationId:approval.ownerAuthorizationId};
+ const promote=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8').split('\n  promote:\n')[1];
+ assert.match(promote,/^    environment: production$/m);
+ for(const key of ['BUKLOD_SEASON2_RELEASE_APPROVAL_JSON','BUKLOD_GENESIS_BACKEND_CUTOVER_JSON'])
+   assert.ok(promote.includes(key+': ${{ secrets.'+key+' }}'));
+ function reject(record,reason,backend) {
+   const env={PATH:process.env.PATH,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',
+     GITHUB_SHA:sha,EXPO_TOKEN:'synthetic-no-access'};
+   if(record) env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON=JSON.stringify(record);
+   if(backend) env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON=JSON.stringify(backend);
+   const check=spawnSync(process.execPath,[scripts[0]],{cwd:root,env,encoding:'utf8',timeout:10000});
+   assert.equal(check.status,1,check.stderr);
+   assert.match(check.stderr,reason);
+ }
+ reject(null,/SEASON2 PRODUCTION BLOCK/);
+ reject({...approval,productionScope:'staging'},/SEASON2 PRODUCTION BLOCK/);
+ reject({...approval,sourceSha:'f'.repeat(40)},/SEASON2 PRODUCTION BLOCK/);
+ reject(approval,/Protected backend receipt missing/);
+ for(const mismatch of [{runtime:'1.3.2'},{channel:'staging'},{artifactId:0},{releaseSha:'e'.repeat(40)}]){
+   reject({...approval,androidOta:{...ota,...mismatch}},/Approved OTA identity does not match/, {});
+ }
+});

@@ -36,13 +36,17 @@ test('keep timed single-shot cinematic, accessibility and chrome/biometric gate 
     'duration: motionReduced ? 100 : 180',
   ]) assert.ok(scene.includes(token), 'Broken launch safeguard: ' + token);
 });
-test('existing signed 2.0.6 native configuration is byte-for-byte unchanged for the selected release lane', () => {
-  const productionRc=process.env.APP_VARIANT==='production' &&
-    process.env.EXPO_PUBLIC_APP_ENV==='production' &&
-    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true';
-  // Exact Git blob IDs from immutable native baselines: production AAB 4c311efb,
-  // staging APK f1bca831. No checkout-depth dependency and no relaxed equality.
-  const expected=productionRc?'ad6c9c012e2ef7e084d14c055c5ab819937b7556':'608472fa082f4a2314efc9a3d1417679e0032e15';
+test('MAIN matches the signed 2.0.6 Play configuration and its production build profile', () => {
+  const signedBlob = commit => execFileSync('git',['rev-parse',commit+':app.config.js'],{encoding:'utf8'}).trim();
+  const expected = signedBlob('4c311efb1d51906cb128259ad6efbca066ae70e6');
+  assert.equal(expected,'ad6c9c012e2ef7e084d14c055c5ab819937b7556');
+  assert.equal(signedBlob('f1bca8319113402caffe99bd78c7ed0e963f963f'),'608472fa082f4a2314efc9a3d1417679e0032e15');
+  const profileName='season2-genesis-production-aab';
+  const signedProfiles=JSON.parse(execFileSync('git',['show','4c311efb1d51906cb128259ad6efbca066ae70e6:eas.json'],{encoding:'utf8'})).build;
+  const profile=JSON.parse(src('eas.json')).build[profileName];
+  assert.deepEqual(profile,signedProfiles[profileName]);
+  assert.equal(profile.environment,'production');
+  assert.equal(profile.channel,'production');
   const actual=src('app.config.js');
   const actualBlob=execFileSync('git',['hash-object','app.config.js'],{encoding:'utf8'}).trim();
   assert.equal(actualBlob,expected,'Native config differs from the pinned signed release lane: rebuild or reconcile before OTA');

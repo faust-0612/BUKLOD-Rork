@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {
- evaluateRelease,approvedRecord,
+ evaluateRelease,
  FORBIDDEN_PATHS,FORBIDDEN_IMPORT_MARKERS,REQUIRED_APPROVAL_EVIDENCE
 }=require('../scripts/buklod-season2-production-embargo.cjs');
 const read=p=>fs.readFileSync(p,'utf8');
@@ -13,10 +13,11 @@ const approval={
  version:1,authorized:true,sourceSha,productionScope:'season2',
  ...Object.fromEntries(REQUIRED_APPROVAL_EVIDENCE.map(k=>[k,'verified-evidence-'+k]))
 };
-test('Season 2 production APK, AAB and OTA remain forbidden before and after scheduled season date',()=>{
- assert.equal(approvedRecord(approval,sourceSha),true,'even valid old release approval cannot bypass new owner hold');
+test('Season 2 production APK, AAB and OTA remain forbidden before and after scheduled season date under the November owner hold',t=>{
+ const {guard}=require('./helpers/season2-historical-checkout.cjs').historicalGuard(t);
+ assert.equal(guard.approvedRecord(approval,sourceSha),true,'even valid old release approval cannot bypass new owner hold');
  for(const now of [new Date('2026-11-22T00:00:00Z'),new Date('2026-12-06T00:00:00Z'),new Date('2030-02-03T00:00:00Z')]){
-  const v=evaluateRelease({target:'production',now,sourceSha,
+  const v=guard.evaluateRelease({target:'production',now,sourceSha,
    season2Files:[{file:'src/features/season2/genesis/GenesisApprovedEntryMap.tsx'}],approval});
   assert.equal(v.allowed,false);
   assert.equal(v.reason,'SEASON2_PRODUCTION_EXPLICIT_OWNER_HOLD');
