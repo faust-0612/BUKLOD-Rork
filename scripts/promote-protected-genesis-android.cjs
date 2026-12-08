@@ -45,6 +45,8 @@ function selectExactPlayProfile() {
 }
 const backendChecks=Object.freeze(["Wall","SALIKSIK","Academy","AcademyQR","Mentoring","ABAKA","Journal","Utos","Reporting","GovernmentUpdates","Notifications","MentoringFinance","MentoringExtendedReversal","AdMob","InstantNavigation","CommunityCoordinator","Rollback"]);
 function validateBackendReceipt(ota,backend,releaseSha,now=Date.now()) {
+  const isReceiptId=value=>typeof value==='string'&&value===value.trim()&&/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(value);
+  genericAssert(isReceiptId(ota?.backendReceiptId)&&isReceiptId(backend?.receiptId),'Valid prepared backend receipt identifiers required');
   genericAssert(backend?.sourceSha===ota.sourceSha&&backend.releaseSha===releaseSha&&backend.runtime===runtime&&backend.archiveSha256===ota.archiveSha256&&backend.bundleSha256===ota.bundleSha256&&backend.receiptId===ota.backendReceiptId&&backend.state==='release-ready'&&backend.cutoverPhase==='prepared'&&backend.rollbackReady===true&&backend.cutoffDisabled===true&&uuid.test(backend.legacyManifestId||''),'Matching prepared backend, exact bundle, legacy baseline and rollback receipt required');
   genericAssert(backend.evidence&&typeof backend.evidence==='object'&&!Array.isArray(backend.evidence)&&backendChecks.every(k=>typeof backend.evidence[k]==='string'&&/^[a-zA-Z0-9_.:/-]{12,160}$/.test(backend.evidence[k])),'Incomplete coordinated backend evidence');
   const age=now-Date.parse(backend.verifiedAt);

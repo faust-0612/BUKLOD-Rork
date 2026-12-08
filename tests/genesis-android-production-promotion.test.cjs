@@ -100,6 +100,11 @@ test('protected backend approval binds exact prepared receipt and all mandatory 
  const releaseSha='d'.repeat(40);
  const receipt={...ota,releaseSha,receiptId:ota.backendReceiptId,runtime:'2.0.6-genesis-production-rc',state:'release-ready',cutoverPhase:'prepared',rollbackReady:true,cutoffDisabled:true,legacyManifestId:'11111111-1111-1111-1111-111111111111',verifiedAt:new Date(now).toISOString(),evidence:Object.fromEntries(backendChecks.map(x=>[x,'fixture-only:'+x]))};
  assert.doesNotThrow(()=>validateBackendReceipt(ota,receipt,releaseSha,now));
+ for(const invalid of [undefined,null,'','  ','line\nbreak','valid-prefix\n',7,'a'.repeat(161)]){
+  assert.throws(()=>validateBackendReceipt({...ota,backendReceiptId:invalid},receipt,releaseSha,now),/receipt identifiers required/);
+  assert.throws(()=>validateBackendReceipt(ota,{...receipt,receiptId:invalid},releaseSha,now),/receipt identifiers required/);
+ }
+ assert.throws(()=>validateBackendReceipt(ota,{...receipt,receiptId:'different-receipt'},releaseSha,now),/Matching prepared/);
  for(const name of backendChecks){const incomplete={...receipt,evidence:{...receipt.evidence}};delete incomplete.evidence[name];assert.throws(()=>validateBackendReceipt(ota,incomplete,releaseSha,now),/Incomplete/);}
  for(const patch of [{bundleSha256:'e'.repeat(64)},{cutoverPhase:'standby'},{legacyManifestId:'not-a-manifest'},{rollbackReady:false},{cutoffDisabled:false},{releaseSha:'e'.repeat(40)}])assert.throws(()=>validateBackendReceipt(ota,{...receipt,...patch},releaseSha,now),/Matching prepared/);
  assert.throws(()=>validateBackendReceipt(ota,receipt,releaseSha,now+3600001),/expired/);
