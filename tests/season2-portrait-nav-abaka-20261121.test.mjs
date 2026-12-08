@@ -10,7 +10,9 @@ test('Genesis has exactly one five-destination navigation bar with approved orde
  assert.match(bar,/BASE_ITEMS\[0\],BASE_ITEMS\[2\],BASE_ITEMS\[3\],BASE_ITEMS\[1\],BASE_ITEMS\[4\]/);
  assert.match(bar,/item\.key === 'community' \? 'Community'/);
  assert.match(shell,/<BuklodPersistentBottomNav \/>/);
- assert.match(bar,/pathname === '\/buklod-map'/);
+ assert.doesNotMatch(bar,/pathname === '\/buklod-map'/);
+ assert.equal((shell.match(/<BuklodPersistentBottomNav \/>/g)||[]).length,1);
+ assert.match(read('src/app/buklod-map.tsx'),/<Redirect href="\/\(tabs\)\/hub" \/>/);
 });
 test('Portrait map respects vertical room for guide, bottom nav and all nine signs',()=>{
  const map=read('src/features/season2/genesis/GenesisApprovedEntryMap.tsx');

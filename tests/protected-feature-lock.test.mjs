@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import { assessProtectedFeatureLock, parseNameStatusZ } from '../scripts/protected-feature-lock.mjs';
+import { LOCKS, assessProtectedFeatureLock, parseNameStatusZ } from '../scripts/protected-feature-lock.mjs';
 
 const p = 'src/components/BuklodCachedMediaImage.tsx';
 const t = 'tests/community-wall-no-blank-photo.test.cjs';
@@ -153,7 +153,16 @@ test('Genesis MAIN cumulative scope retains every protected feature declaration'
  const scope=JSON.parse(readFileSync(new URL('../.buklod/scopes/genesis-main-consolidated-20261207.json',import.meta.url),'utf8'));
  const entries=scope.allowedPaths.map(path=>({status:'M',path}));
  assert.deepEqual(assessProtectedFeatureLock(entries,scope).failures,[]);
- assert.equal(scope.lockedFeatureChanges.length,11);
+ const declared = new Set(scope.lockedFeatureChanges.map(({id})=>id));
+ assert.equal(declared.size,scope.lockedFeatureChanges.length,'no duplicate lock declarations');
+ for(const id of LOCKS.map(lock=>lock.id)){
+   assert.ok(declared.has(id),'Missing protected declaration: '+id);
+ }
+ const lockTests=id=>scope.lockedFeatureChanges.find(lock=>lock.id===id).tests;
+ for(const id of ['navigation-auth','backend-security'])
+   assert.ok(lockTests(id).includes('tests/sos-recipient-account-taps.test.cjs'));
+ assert.ok(lockTests('cluster-faith').includes('tests/genesis-cluster-scope-contrast.test.cjs'));
+ assert.equal(scope.signedReleaseReady,false);
  assert.equal(scope.productionOtaAuthorized,false);
  assert.match(assessProtectedFeatureLock([...entries,{status:'M',path:'src/unreviewed.ts'}],scope).failures.join(' '),/outside work scope/);
  const workflow=readFileSync(new URL('../.github/workflows/engineering-accountability.yml',import.meta.url),'utf8');

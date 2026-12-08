@@ -280,7 +280,9 @@
     "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
     "tests/season2-empire-arena-conso-intake-20261121.test.mjs",
     "tests/genesis-premium-visual-assets-20261129.test.mjs",
-    "tests/genesis-public-boot-account.test.cjs"
+    "tests/genesis-public-boot-account.test.cjs",
+    "tests/genesis-world-navigation-regression-20261121.test.mjs",
+    "tests/season2-portrait-nav-abaka-20261121.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2971,14 +2973,25 @@
       "id": "navigation-auth",
       "reason": "Integrate approved account-safe navigation, notification routes and offline scope gates.",
       "preservedBehaviors": [
-        "Preserve signed-in ownership, first-paint navigation, mandatory update scope and consent."
+        "Preserve signed-in ownership, first-paint navigation, mandatory update scope and consent.",
+        "Keep canonical notification and nearby active incident checks, sender ownership and foreground-only location.",
+        "Retain validated cold launch fallback, native channel compatibility and release locks."
       ],
       "tests": [
         "tests/community-coordinator-navigation-auth-offline.test.mjs",
         "tests/dashboard-navigation-auth-20261117.test.mjs",
         "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
         "tests/season2-premium-ad-navigation-guard-20261121.test.mjs",
-        "tests/genesis-public-boot-account.test.cjs"
+        "tests/genesis-public-boot-account.test.cjs",
+        "tests/genesis-world-navigation-regression-20261121.test.mjs",
+        "tests/season2-portrait-nav-abaka-20261121.test.mjs",
+        "tests/genesis-ptt-sos-conso-runtime-20261122.test.mjs",
+        "tests/sos-global-emergency-overlay-20261107.test.mjs",
+        "tests/sos-r1-r2-notification-deeplink-20261107.test.mjs",
+        "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
+        "tests/sos-urgent-release-20261121.test.mjs",
+        "tests/sos-urgent-responder-20261121.test.mjs",
+        "tests/sos-recipient-account-taps.test.cjs"
       ]
     },
     {
@@ -3016,12 +3029,15 @@
       "id": "cluster-faith",
       "reason": "Integrate reviewed scope, Word, Bible, formation and attendance changes.",
       "preservedBehaviors": [
-        "Preserve opt-out, membership and owner-isolated offline caches."
+        "Preserve opt-out, membership and owner-isolated offline caches.",
+        "Preserve the Galaxy artwork, First Light treatment, icon-only managed tabs, accessible names, role checks, route handling, uploads and reads."
       ],
       "tests": [
         "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
         "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
-        "tests/genesis-verified-stage-carryover-20261120.test.mjs"
+        "tests/genesis-verified-stage-carryover-20261120.test.mjs",
+        "tests/genesis-cluster-scope-contrast.test.cjs",
+        "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs"
       ]
     },
     {
@@ -3050,7 +3066,9 @@
       "reason": "Integrate reviewed backend candidate SQL and Edge source; deployment remains separate.",
       "preservedBehaviors": [
         "Preserve RLS, private finance receipts, account isolation, standby flags and rollback.",
-        "BSOC recovery stays account/device scoped, deduplicated and evidence-gated; review-only SQL and production SHADOW modes are preserved."
+        "BSOC recovery stays account/device scoped, deduplicated and evidence-gated; review-only SQL and production SHADOW modes are preserved.",
+        "Keep canonical notification and nearby active incident checks, sender ownership and foreground-only location.",
+        "Retain validated cold launch fallback, native channel compatibility and release locks."
       ],
       "tests": [
         "supabase/tests/bsoc_recovery_r2_fixture.sql",
@@ -3060,7 +3078,14 @@
         "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
         "tests/buklod-daily-qmp-finance-security.test.mjs",
         "tests/genesis-ad-coverage-database-security.test.mjs",
-        "tests/genesis-mentoring-finance-standby-security.test.mjs"
+        "tests/genesis-mentoring-finance-standby-security.test.mjs",
+        "tests/genesis-ptt-sos-conso-runtime-20261122.test.mjs",
+        "tests/sos-global-emergency-overlay-20261107.test.mjs",
+        "tests/sos-r1-r2-notification-deeplink-20261107.test.mjs",
+        "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
+        "tests/sos-urgent-release-20261121.test.mjs",
+        "tests/sos-urgent-responder-20261121.test.mjs",
+        "tests/sos-recipient-account-taps.test.cjs"
       ]
     },
     {
@@ -3088,34 +3113,6 @@
       "tests": [
         "tests/protected-feature-lock.test.mjs",
         "tests/engineering-regression-gate.test.mjs"
-      ]
-    },
-    {
-      "id": "sos-recipient-routing",
-      "reason": "Keep verified SOS recipient and account lifecycle behavior within the signed R2 runtime.",
-      "preservedBehaviors": [
-        "Keep canonical notification and nearby active incident checks, sender ownership and foreground-only location.",
-        "Retain validated cold launch fallback, native channel compatibility and release locks."
-      ],
-      "tests": [
-        "tests/genesis-ptt-sos-conso-runtime-20261122.test.mjs",
-        "tests/sos-global-emergency-overlay-20261107.test.mjs",
-        "tests/sos-r1-r2-notification-deeplink-20261107.test.mjs",
-        "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
-        "tests/sos-urgent-release-20261121.test.mjs",
-        "tests/sos-urgent-responder-20261121.test.mjs",
-        "tests/sos-recipient-account-taps.test.cjs"
-      ]
-    },
-    {
-      "id": "cluster-dark-contrast",
-      "reason": "Maintain measured readable Cluster and managed navigation contrast.",
-      "preservedBehaviors": [
-        "Preserve the Galaxy artwork, First Light treatment, icon-only managed tabs, accessible names, role checks, route handling, uploads and reads."
-      ],
-      "tests": [
-        "tests/genesis-cluster-scope-contrast.test.cjs",
-        "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs"
       ]
     }
   ]

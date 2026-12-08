@@ -3,32 +3,31 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
-test('preview-only auth entry selects World, regular production entry stays the Public Wall',()=>{
+test('Genesis enters canonical Home after boot guards; legacy retains Public Wall',()=>{
   const boot=src('src/app/index.tsx');
-  assert.match(boot,/href=\{isGenesisPreviewBuild\(\) \? '\/buklod-map' : '\/\(tabs\)\/buklod'\}/);
-  assert.match(boot,/requiresAcceptance/);
+  const genesis=boot.indexOf('if (isGenesisPreviewBuild()) return <Redirect href="/(tabs)/hub"');
+  assert.ok(genesis>0);
+  for(const gate of ['if (!session)','maintenance_mode','update_required','pilot_access_required','requiresAcceptance','if (!bootReady)']){
+    assert.ok(boot.lastIndexOf(gate)>=0 && boot.lastIndexOf(gate)<genesis,gate);
+  }
+  assert.ok(boot.indexOf('return <Redirect href="/(tabs)/buklod"',genesis)>genesis);
   assert.match(boot,/selectScope/);
-  assert.match(boot,/bootReady/);
 });
-test('Genesis starts at approved map but Home stays independently reachable',()=>{
- const home=src('src/app/(tabs)/hub.tsx');
+test('Retired map redirects saved links to guarded Home without remounting the preview',()=>{
  const entry=src('src/app/buklod-map.tsx');
- assert.doesNotMatch(home,/<Redirect href="\/buklod-map" \/>/);
- assert.match(entry,/<BuklodMapHeader \/>/);
- assert.match(entry,/<GenesisApprovedEntryMap/);
- assert.match(src('src/features/season2/world/BuklodMapGuideDock.tsx'),/label:'Maglaro\?',icon:'gamepad-variant-outline',route:'\/season2\/games'/);
- assert.match(home,/BuklodFirstViewAd/);
- assert.match(home,/BuklodNativeSponsoredCard/);
  const layout=src('src/app/(tabs)/_layout.tsx');
- assert.match(layout,/!isGenesisPreviewBuild\(\) \? <SwipeDashboardHeader/);
- assert.match(layout,/BuklodDashboardAdWarmup/);
+ assert.match(entry,/<Redirect href="\/\(tabs\)\/hub" \/>/);
+ assert.doesNotMatch(entry,/BuklodMapHeader|GenesisApprovedEntryMap|features\/season2/);
+ assert.match(layout,/<Redirect href="\/\(auth\)\/login" \/>/);
+ assert.match(layout,/<Redirect href="\/privacy\/consent" \/>/);
+ assert.match(layout,/<Redirect href="\/system\/update-required" \/>/);
+ assert.match(layout,/!desktopWebShell \? <SwipeDashboardHeader/);
 });
-test('the same persistent bottom navigation is kept in Genesis; map return is still reachable',()=>{
+test('One persistent navigation bar remains; retired map does not get a return shortcut',()=>{
   const shell=src('src/components/BuklodNavSafeShell.tsx');
-  assert.match(shell,/const genesisWorld = isGenesisPreviewBuild\(\)/);
+  assert.equal((shell.match(/<BuklodPersistentBottomNav \/>/g)||[]).length,1);
   assert.match(shell,/!immersiveIgpat && !immersiveConversation && rawNavOccupied > 0/);
-  assert.match(shell,/worldReturnEligible/);
-  assert.match(shell,/router\.replace\('\/buklod-map'/);
+  assert.doesNotMatch(shell,/worldReturnEligible|router\.replace\('\/buklod-map'/);
   assert.match(shell,/keyboardVisible/);
 });
 test('map-first future assets cannot falsely advertise active purchases or user rewards',()=>{
@@ -55,16 +54,13 @@ test('existing source-owned audio and sponsors stay permissioned and mounted wit
   assert.match(map,/BuklodScreenBottomBanner/);
 });
 
-test('Approved World Map keeps guide and restores one passive ad below it without touching Home monetization',()=>{
+test('Retired map mounts no inventory; current Home keeps approved ad and Kingdom entry',()=>{
  const home=src('src/app/(tabs)/hub.tsx'),map=src('src/app/buklod-map.tsx');
- const portrait=map.slice(map.indexOf('portraitFirstView'));
- assert.match(home,/BuklodFirstViewAd placement="home"/);
+ const layout=src('src/app/(tabs)/_layout.tsx');
+ assert.match(home,/BuklodFirstViewAd placement="home" placementId="new_home_first_view"/);
+ assert.match(home,/BuklodCommunitySponsoredAd audience="public" placement="home"/);
+ assert.match(home,/router\.push\('\/games'/);
  assert.doesNotMatch(home,/<Redirect href="\/buklod-map"/);
- assert.match(map,/BuklodAdMobBanner/);
- assert.match(map,/genesis_entry_footer_banner/);
- assert.doesNotMatch(map,/toggleMusic|Music on/);
- assert.ok(portrait.lastIndexOf('{mapNode}')>=0 &&
-  portrait.lastIndexOf('{mapNode}')<portrait.lastIndexOf('<BuklodMapGuideDock'));
- assert.match(map,/useRorkGameAmbience\('kingdom-map',\{autoStart:canPlayMusic\}\)/);
- assert.match(map,/if \(!isGenesisPreviewBuild\(\)\)/);
+ assert.doesNotMatch(map,/BuklodAdMobBanner|genesis_entry_footer_banner|toggleMusic|Music on/);
+ assert.match(layout,/BuklodDashboardAdWarmup/);
 });
