@@ -150,7 +150,8 @@
     ".buklod/scopes/genesis-main-first-view-ads-20261208.json",
     ".buklod/scopes/genesis-main-wall-connect-safe-area-20261208.json",
     ".buklod/scopes/genesis-main-release-identity-regression-20261208.json",
-    ".buklod/scopes/genesis-main-kingdom-library-20261208.json"
+    ".buklod/scopes/genesis-main-kingdom-library-20261208.json",
+    ".buklod/scopes/genesis-final-artwork-nav-contract-20261208.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -311,7 +312,12 @@
     "tests/season2-conso-intake-gates-20261121.test.mjs",
     "tests/season2-map-first-conso-intake-20261121.test.mjs",
     "tests/genesis-drawer-account-read.test.cjs",
-    "tests/season2-genesis-native-drawer-20261120.test.mjs"
+    "tests/season2-genesis-native-drawer-20261120.test.mjs",
+    "tests/genesis-conso-ui-legibility-reliability-20261122.test.mjs",
+    "tests/season2-approved-portrait-art-20261121.test.mjs",
+    "tests/season2-genesis-full-experience-20261120.test.mjs",
+    "tests/season2-one-tap-kingdom-guide-20261121.test.mjs",
+    "tests/season2-native-apk-parity-20261121.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2953,7 +2959,8 @@
     "tests/genesis-main-retired-arena-20261208.test.cjs",
     ".buklod/scopes/genesis-main-kingdom-library-20261208.json",
     "tests/genesis-main-kingdom-library-20261208.test.cjs",
-    "tests/genesis-drawer-account-read.test.cjs"
+    "tests/genesis-drawer-account-read.test.cjs",
+    ".buklod/scopes/genesis-final-artwork-nav-contract-20261208.json"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3152,7 +3159,8 @@
         "tests/buklod-season2-production-embargo-20261118.test.mjs",
         "tests/buklod-season2-production-explicit-hold-20261122.test.cjs",
         "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
-        "tests/season2-empire-arena-conso-intake-20261121.test.mjs"
+        "tests/season2-empire-arena-conso-intake-20261121.test.mjs",
+        "tests/season2-native-apk-parity-20261121.test.mjs"
       ]
     },
     {
