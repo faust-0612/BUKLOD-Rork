@@ -152,7 +152,8 @@
     ".buklod/scopes/genesis-main-release-identity-regression-20261208.json",
     ".buklod/scopes/genesis-main-kingdom-library-20261208.json",
     ".buklod/scopes/genesis-final-artwork-nav-contract-20261208.json",
-    ".buklod/scopes/genesis-final-visual-boundary-20261209.json"
+    ".buklod/scopes/genesis-final-visual-boundary-20261209.json",
+    ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -319,7 +320,8 @@
     "tests/season2-genesis-full-experience-20261120.test.mjs",
     "tests/season2-one-tap-kingdom-guide-20261121.test.mjs",
     "tests/season2-native-apk-parity-20261121.test.mjs",
-    "tests/ptt-responsive-hold.test.cjs"
+    "tests/ptt-responsive-hold.test.cjs",
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2964,7 +2966,8 @@
     "tests/genesis-drawer-account-read.test.cjs",
     ".buklod/scopes/genesis-final-artwork-nav-contract-20261208.json",
     ".buklod/scopes/genesis-final-visual-boundary-20261209.json",
-    "tests/ptt-responsive-hold.test.cjs"
+    "tests/ptt-responsive-hold.test.cjs",
+    ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3166,7 +3169,8 @@
         "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
         "tests/season2-empire-arena-conso-intake-20261121.test.mjs",
         "tests/season2-native-apk-parity-20261121.test.mjs",
-        "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
+        "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs",
+        "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
       ]
     },
     {

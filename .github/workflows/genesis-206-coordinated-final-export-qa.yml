@@ -41,6 +41,7 @@ jobs:
           export PGLITE_ENTRY="$RUNNER_TEMP/genesis-fixture/node_modules/@electric-sql/pglite/dist/index.js"
           node scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs
           node scripts/db-reconcile/run-academy-qr-database-budget-fixture.mjs
+          node scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs
       - name: Action Tracker complete behavioral suite
         run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh tracker
       - name: ABAKA full behavioral suite
