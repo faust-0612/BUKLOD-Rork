@@ -1,0 +1,33 @@
+{
+  "contractVersion": 2,
+  "objective": "Capture prospective original referral qualification provenance while retaining the daily participation hold.",
+  "baseRef": "88e83ae9f13cd424ba4f174127277ab0ddc46019",
+  "productionBaselineEvidence": "DEV draft only. Production behavior was not inspected.",
+  "chosenApproach": "A disabled DEV candidate observes the canonical R38 qualification audit insert, preserves its effective day and binds each unambiguous verification receipt to its original role. An invalidation view resolves those links for review.",
+  "selectionRationale": "The audit preserves the original transition. A current state lookup alone loses timing and cannot distinguish requalification on replay.",
+  "alternativeApproaches": [
+    "Counting verification alone admits qualifying-only referrals.",
+    "Joining the latest state on receipt replay assigns qualification to the wrong day and misses later invalidation."
+  ],
+  "preserveBehaviors": [
+    "Single daily pool and existing referral liabilities",
+    "Both role receipts retain their original recipients and source keys."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "scripts/db-reconcile/test-referral-participation-hold.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-referral-participation-evidence-20261209.json",
+    "scripts/db-reconcile/test-referral-participation-hold.mjs",
+    "supabase/finance-dev/referral_qualification_provenance_candidate.sql"
+  ],
+  "acceptanceChecks": [
+    "Replay the same awards through independent qualifying, active and fraud-blocked states.",
+    "Confirm both receipts remain excluded from daily participation.",
+    "Check disabled capture, first qualification, effective day, historical and ambiguous evidence, repeated evaluation, invalidation lookup and requalification."
+  ],
+  "lockedFeatureChanges": []
+}

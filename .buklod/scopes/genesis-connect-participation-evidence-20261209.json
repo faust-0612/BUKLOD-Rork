@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "objective": "Verify that ambiguous Connect evidence stays held in an isolated DEV fixture.",
+  "baseRef": "88e83ae9f13cd424ba4f174127277ab0ddc46019",
+  "productionBaselineEvidence": "Source-only review of the exact draft. Live award records and production behavior were not verified.",
+  "chosenApproach": "Run a temporary evidence review against synthetic message and BP receipts inside the existing guarded PostgreSQL fixture.",
+  "selectionRationale": "insertConnectMessage confirms message ID and time and scopes retry lookup to sender and container. The bounded read RPC records a cursor. Neither establishes award eligibility, receipt uniqueness or reversal ownership.",
+  "alternativeApproaches": [
+    "Add a Connect award adapter after an authoritative award-to-receipt link is established.",
+    "Leave the unsupported-source guard alone without exercising ambiguous receipts."
+  ],
+  "preserveBehaviors": [
+    "Keep Connect delivery and read receipts intact.",
+    "Reuse existing candidate guards and daily pool."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "connect"
+  ],
+  "acceptanceChecks": [
+    "Original, duplicate, replayed, cross-member and voided receipts remain ineligible.",
+    "Guarded dispatch and direct credit leave synthetic accounts and event count intact."
+  ],
+  "regressionTests": [
+    "supabase/tests/buklod_connect_participation_hold_fixture.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-connect-participation-evidence-20261209.json",
+    "scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs",
+    "supabase/tests/buklod_connect_participation_hold_fixture.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Exercise existing guarded functions in a disposable database.",
+      "preservedBehaviors": [
+        "Keep Connect delivery and read receipts intact.",
+        "Reuse existing candidate guards and daily pool."
+      ],
+      "tests": [
+        "supabase/tests/buklod_connect_participation_hold_fixture.sql"
+      ]
+    }
+  ]
+}

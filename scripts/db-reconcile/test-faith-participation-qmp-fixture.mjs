@@ -193,6 +193,8 @@ try{
  await db.exec("set fixture.actor='authenticated'");
  assert.equal(await resolve(quiz1),'REVERSED');
  assert.equal(Number((await q('select qualified_qmp from private.buklod_community_qmp_accounts where user_id=$1',[u]))[0].qualified_qmp),48);
+ await db.exec(read('supabase/tests/buklod_connect_participation_hold_fixture.sql'));
+ console.log('PASS: original, duplicate, replayed, wrong-member and voided Connect evidence held');
  console.log('PASS: V4 daily quiz exact receipt, mismatch exclusion, dispatch and reversal');
  console.log('PASS: ABC exact receipt and void reversal with null source_id');
  console.log('PASS: admin-only audited void, exact QMP reversal, replay and queue resolution');

@@ -66,6 +66,7 @@ jobs:
           node scripts/db-reconcile/test-community-coordinator-standby.mjs
           node scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs
           node scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs
+          node scripts/db-reconcile/test-referral-participation-hold.mjs
           node --test scripts/db-reconcile/run-connect-alert-cursor-isolated-qa.mjs
           node --experimental-strip-types --test tests/community-coordinator-marketing.test.mjs tests/community-coordinator-navigation-auth-offline.test.mjs
   client:

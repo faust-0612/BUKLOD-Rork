@@ -154,7 +154,9 @@
     ".buklod/scopes/genesis-final-artwork-nav-contract-20261208.json",
     ".buklod/scopes/genesis-final-visual-boundary-20261209.json",
     ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json",
-    ".buklod/scopes/genesis-coordinator-offline-drafts-20261209.json"
+    ".buklod/scopes/genesis-coordinator-offline-drafts-20261209.json",
+    ".buklod/scopes/genesis-connect-participation-evidence-20261209.json",
+    ".buklod/scopes/genesis-referral-participation-evidence-20261209.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -325,7 +327,9 @@
     "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
     "tests/genesis-coordinator-offline-drafts.test.cjs",
     "tests/genesis-coordinator-reminder-focus.test.cjs",
-    "tests/genesis-mission-journal-submission.test.cjs"
+    "tests/genesis-mission-journal-submission.test.cjs",
+    "supabase/tests/buklod_connect_participation_hold_fixture.sql",
+    "scripts/db-reconcile/test-referral-participation-hold.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2976,7 +2980,12 @@
     "tests/genesis-coordinator-offline-drafts.test.cjs",
     "tests/genesis-coordinator-reminder-focus.test.cjs",
     "src/app/formation/mission-journal.tsx",
-    "tests/genesis-mission-journal-submission.test.cjs"
+    "tests/genesis-mission-journal-submission.test.cjs",
+    ".buklod/scopes/genesis-connect-participation-evidence-20261209.json",
+    "supabase/tests/buklod_connect_participation_hold_fixture.sql",
+    ".buklod/scopes/genesis-referral-participation-evidence-20261209.json",
+    "scripts/db-reconcile/test-referral-participation-hold.mjs",
+    "supabase/finance-dev/referral_qualification_provenance_candidate.sql"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3096,7 +3105,9 @@
         "tests/genesis-wall-comment-budget-release-security.test.mjs",
         "tests/genesis-original-guide-ad-20261121.test.mjs",
         "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs",
-        "tests/genesis-206-staging-points-readonly-20261124.test.mjs"
+        "tests/genesis-206-staging-points-readonly-20261124.test.mjs",
+        "supabase/tests/buklod_connect_participation_hold_fixture.sql",
+        "scripts/db-reconcile/test-referral-participation-hold.mjs"
       ]
     },
     {
@@ -3167,7 +3178,9 @@
         "tests/academy-qr-browser-security.test.mjs",
         "tests/buklod-academy-paper-verification.test.mjs",
         "tests/genesis-drawer-account-read.test.cjs",
-        "tests/season2-genesis-native-drawer-20261120.test.mjs"
+        "tests/season2-genesis-native-drawer-20261120.test.mjs",
+        "supabase/tests/buklod_connect_participation_hold_fixture.sql",
+        "scripts/db-reconcile/test-referral-participation-hold.mjs"
       ]
     },
     {
