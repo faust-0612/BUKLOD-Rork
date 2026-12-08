@@ -48,6 +48,7 @@
     ".buklod/scopes/genesis-android-ota-artifact-gate.json",
     ".buklod/scopes/genesis-appwide-theme-readability-20261204.json",
     ".buklod/scopes/genesis-attendance-reconcile-20261203.json",
+    ".buklod/scopes/genesis-cluster-dark-contrast-20261208.json",
     ".buklod/scopes/genesis-cluster-wall-connect-20261120.json",
     ".buklod/scopes/genesis-conso-integration-intake-20261121.json",
     ".buklod/scopes/genesis-conso-staging-ota-20261120.json",
@@ -241,6 +242,7 @@
     "tests/genesis-android-production-promotion.test.cjs",
     "tests/genesis-attendance-reconciliation-20261203.test.mjs",
     "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
+    "tests/genesis-cluster-scope-contrast.test.cjs",
     "tests/genesis-connect-shared-reconciliation-20261203.test.mjs",
     "tests/genesis-kingdom-kl-dictionary-visuals-20261121.test.mjs",
     "tests/genesis-mentoring-finance-standby-security.test.mjs",
@@ -307,6 +309,7 @@
     ".buklod/scopes/genesis-android-ota-artifact-gate.json",
     ".buklod/scopes/genesis-appwide-theme-readability-20261204.json",
     ".buklod/scopes/genesis-attendance-reconcile-20261203.json",
+    ".buklod/scopes/genesis-cluster-dark-contrast-20261208.json",
     ".buklod/scopes/genesis-cluster-wall-connect-20261120.json",
     ".buklod/scopes/genesis-conso-integration-intake-20261121.json",
     ".buklod/scopes/genesis-conso-staging-ota-20261120.json",
@@ -2634,6 +2637,7 @@
     "tests/genesis-cinematic-startup-release-identity-20261120.test.mjs",
     "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
     "tests/genesis-cluster-navigation-scroll.test.mjs",
+    "tests/genesis-cluster-scope-contrast.test.cjs",
     "tests/genesis-connect-chat-scope.test.mjs",
     "tests/genesis-connect-shared-reconciliation-20261203.test.mjs",
     "tests/genesis-conso-ui-legibility-reliability-20261122.test.mjs",
@@ -3045,6 +3049,16 @@
         "tests/sos-urgent-release-20261121.test.mjs",
         "tests/sos-urgent-responder-20261121.test.mjs",
         "tests/sos-recipient-account-taps.test.cjs"
+      ]
+    },
+    {
+      "id": "cluster-dark-contrast",
+      "reason": "Maintain measured readable Cluster and managed navigation contrast.",
+      "preservedBehaviors": [
+        "Preserve the Galaxy artwork, First Light treatment, icon-only managed tabs, accessible names, role checks, route handling, uploads and reads."
+      ],
+      "tests": [
+        "tests/genesis-cluster-scope-contrast.test.cjs"
       ]
     }
   ]
