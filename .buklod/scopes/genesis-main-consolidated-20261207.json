@@ -279,7 +279,8 @@
     "tests/buklod-season2-production-explicit-hold-20261122.test.cjs",
     "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
     "tests/season2-empire-arena-conso-intake-20261121.test.mjs",
-    "tests/genesis-premium-visual-assets-20261129.test.mjs"
+    "tests/genesis-premium-visual-assets-20261129.test.mjs",
+    "tests/genesis-public-boot-account.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2915,7 +2916,9 @@
     "tests/helpers/season2-historical-checkout.cjs",
     "tests/genesis-native-startup-fixture.cjs",
     "src/components/BuklodStoryCommentsButton.tsx",
-    "tests/genesis-story-comments-button-fixture.cjs"
+    "tests/genesis-story-comments-button-fixture.cjs",
+    "src/app/index.web.tsx",
+    "tests/genesis-public-boot-account.test.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -2974,7 +2977,8 @@
         "tests/community-coordinator-navigation-auth-offline.test.mjs",
         "tests/dashboard-navigation-auth-20261117.test.mjs",
         "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
-        "tests/season2-premium-ad-navigation-guard-20261121.test.mjs"
+        "tests/season2-premium-ad-navigation-guard-20261121.test.mjs",
+        "tests/genesis-public-boot-account.test.cjs"
       ]
     },
     {
