@@ -60,14 +60,43 @@ test('Profile, Cluster, Drawer and Wall keep every existing explicit destination
     }
   }
 });
-test('presentation changes leave core media, permissions, PTT and release contracts byte-identical',()=>{
+// Exercise the current player recovery, comment authorization and microphone-floor
+// contracts through their existing offline regressions when running this file alone.
+import './community-video-playback-recovery.test.mjs';
+import './buklod-comment-menu-android-20261113.test.mjs';
+import './ptt-responsive-hold.test.cjs';
+import { resolveExpoConfigFromSource } from '../scripts/native-expo-config-compat.cjs';
+
+test('original presentation changes leave core media, permissions, PTT and release contracts byte-identical',()=>{
   const paths=['src/components/CommunityVideo.tsx','src/lib/supabase.ts','src/providers/AuthProvider.tsx',
     'src/providers/AdsProvider.tsx','src/components/BuklodCommunityCommentComposer.tsx',
     'src/components/BuklodCommunityCommentBubble.tsx','src/components/BuklodPersistentBottomNav.tsx',
     'src/components/connect/ConnectComposer.tsx','app.config.js','eas.json','package.json','package-lock.json'];
+  const visualCandidate = '3f0b59ac4add2366f98823ca46bb6dd201ef2d6d';
   for(const path of paths) {
     const prior=execFileSync('git',['show',baseline+':'+path]);
-    assert.deepEqual(fs.readFileSync(new URL('../'+path,import.meta.url)),prior,path+' changed');
+    const after = execFileSync('git', ['show', visualCandidate + ':' + path]);
+    assert.ok(after.equals(prior), path + ' changed in the original visual candidate');
+  }
+});
+test('Genesis production AAB preserves its Android identity and recording permissions', () => {
+  const profile = JSON.parse(read('eas.json')).build['season2-genesis-production-aab'];
+  // This source-only preflight resolves Genesis, legacy, staging and Classroom
+  // identities and rejects ranked authority. Its environment mode is separate.
+  const proof = execFileSync(process.execPath, ['scripts/genesis-production-aab-preflight.cjs'], {
+    env: {}, encoding: 'utf8',
+  });
+  assert.match(proof, /GENESIS_PRODUCTION_AAB_CONFIG_PASS/);
+  const config = resolveExpoConfigFromSource(read('app.config.js'), profile.env);
+  for (const permission of ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS']) {
+    const name = 'android.permission.' + permission;
+    assert.ok(config.android.permissions.includes(name), permission);
+    assert.ok(!config.android.blockedPermissions.includes(name), permission);
+  }
+  for (const permission of ['READ_MEDIA_IMAGES', 'READ_MEDIA_VIDEO', 'READ_EXTERNAL_STORAGE']) {
+    const name = 'android.permission.' + permission;
+    assert.ok(config.android.blockedPermissions.includes(name), permission);
+    assert.ok(!config.android.permissions.includes(name), permission);
   }
 });
 test('all eight visual areas are wired to shared metrics without restoring retired IGPAT',()=>{

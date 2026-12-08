@@ -1,0 +1,33 @@
+{
+  "contractVersion": 2,
+  "objective": "Reconcile the original visual candidate byte boundary with current Genesis contracts.",
+  "baseRef": "510ff5b932fe2c5aed5e346d6b0135a44a69d384",
+  "productionBaselineEvidence": "DEV source only. Draft #1291 run 48089992716 reported 1786/1787. Installed production unverified.",
+  "chosenApproach": "Compare all twelve original Git blobs before and after the candidate. Exercise current media recovery, comment permissions, PTT and resolved Android release config offline.",
+  "selectionRationale": "The original visual change made a source preservation claim about its own diff. Current behavior has independent contracts.",
+  "alternativeApproaches": [
+    "Comparing HEAD to the 2026-11-13 base rejects later reviewed changes.",
+    "Replacing the baseline with a recent snapshot would miss the historical claim."
+  ],
+  "riskAreas": [
+    "release-identity",
+    "app-runtime"
+  ],
+  "preserveBehaviors": [
+    "All twelve original byte comparisons, current authorization gates and runtime identity."
+  ],
+  "regressionTests": [
+    "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs",
+    "tests/ptt-responsive-hold.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-final-visual-boundary-20261209.json",
+    "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs",
+    "tests/ptt-responsive-hold.test.cjs"
+  ],
+  "acceptanceChecks": [
+    "Compare all twelve blobs at the original parent and child.",
+    "Run player retries, author versus moderator actions, late PTT floor grants, and resolved production profile permissions and ranked-flag rejection."
+  ],
+  "lockedFeatureChanges": []
+}
