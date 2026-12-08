@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {getGenesisApprovedRig,getGenesisApprovedAudio} from '../src/features/season2/genesis/genesisAssetRegistry.ts';
 const file=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('Drawer manual native provider import preserves local-only privacy',()=>{
  const v=file('src/app/drawer/import.tsx');
@@ -25,8 +26,16 @@ test('Genesis native effects only on exact Android preview runtime, no device cl
  const h=file('src/features/season2/genesis/genesisNativeFeedback.ts');
  assert.match(h,/isReduceMotionEnabled/);assert.match(h,/AppState.currentState !== 'active'/);
 });
-test('preserve Drawer sqlite user scoping and unapproved rig/audio lock',()=>{
- assert.match(file('src/lib/smartDrawer/localStore.ts'),/expo-sqlite/);
- assert.match(file('src/lib/smartDrawer/localStore.ts'),/user_id/);
+test('preserve legacy Drawer SQLite scoping, current cloud ownership and unapproved rig/audio lock',()=>{
+ const legacy=file('src/lib/smartDrawer/legacyStore.ts');
+ assert.match(legacy,/expo-sqlite/);
+ assert.match(legacy,/WHERE id = \? AND user_id = \?/);
+ const cloud=file('src/lib/smartDrawer/localStore.ts');
+ assert.match(cloud,/await assertAccount\(uid\)/);
+ assert.match(cloud,/\.eq\('user_id',uid\)/);
+ for(const id of [undefined,'unapproved','https://example.invalid/unapproved.riv']){
+   assert.equal(getGenesisApprovedRig(id),null);
+   assert.equal(getGenesisApprovedAudio(id),null);
+ }
  assert.match(file('src/features/season2/genesis/genesisAssetRegistry.ts'),/Object.freeze\(\{\}\)/);
 });

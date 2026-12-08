@@ -143,7 +143,16 @@ async function migrate(uid:string){
 export const getSmartDrawerMigrationWarning=(uid:string)=>migrationWarnings.get(uid)??'';
 export async function initializeSmartDrawerStore(){/* Checked per authenticated account. */}
 export async function getSmartDrawerItem(uid:string,id:string):Promise<SmartDrawerItem|null>{
- if(!uid||!id)return null;await migrate(uid);const row=await readRow(uid,id);const item=row&&fromRow(row);return item?hydrate(item):null;
+ if(!uid||!id)return null;
+ await migrate(uid);
+ const row=await readRow(uid,id);
+ await assertAccount(uid);
+ const item=row&&fromRow(row);
+ if(!item)return null;
+ const ready=await hydrate(item);
+ // The active account may have changed while private URLs were resolved.
+ await assertAccount(uid);
+ return ready;
 }
 export async function saveSmartDrawerItem(uid:string,draft:SmartDrawerDraft):Promise<SmartDrawerItem>{
  await migrate(uid);const id=segment(draft.id??Crypto.randomUUID());const row=await readRow(uid,id);
@@ -163,9 +172,18 @@ export async function saveSmartDrawerItem(uid:string,draft:SmartDrawerDraft):Pro
  return hydrate(committed).catch(()=>({...committed,assets:committed.assets.map(a=>({...a,uri:item.assets.find(x=>x.id===a.id)?.uri??''}))}));
 }
 async function allItems(uid:string):Promise<SmartDrawerItem[]>{
- await migrate(uid);const existing=pendingReads.get(uid);if(existing)return existing;
- const job=readAll(uid).then(rows=>rows.map(fromRow).filter((x):x is SmartDrawerItem=>x!==null));
- pendingReads.set(uid,job);try{return await job;}finally{if(pendingReads.get(uid)===job)pendingReads.delete(uid);}
+ await migrate(uid);
+ const existing=pendingReads.get(uid);
+ const job=existing??readAll(uid).then(rows=>rows.map(fromRow).filter((x):x is SmartDrawerItem=>x!==null));
+ if(!existing)pendingReads.set(uid,job);
+ try{
+  const items=await job;
+  // Check at delivery, including when a list and summary joined the same read.
+  await assertAccount(uid);
+  return items;
+ }finally{
+  if(!existing&&pendingReads.get(uid)===job)pendingReads.delete(uid);
+ }
 }
 /** Backup must include every cloud record, not repeated offset slices of a moving list.
  * Stop rather than advertise a complete archive when legacy recovery has failed. */
