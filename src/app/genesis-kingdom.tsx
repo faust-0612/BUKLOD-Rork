@@ -46,7 +46,7 @@ function KingdomExperience(){
     <MaterialCommunityIcons name="chevron-right" size={26} color={GENESIS_PALETTE.gold}/>
    </Pressable>
    <View style={[styles.frame,{aspectRatio:16/9}]}>
-    <Image key={realm} source={quality==='minimal'?artwork.compact:artwork.large}
+    <Image key={'art-'+realm} source={quality==='minimal'?artwork.compact:artwork.large}
       style={StyleSheet.absoluteFill} resizeMode="stretch" fadeDuration={0} accessibilityLabel={realm==='kingdom'?'Illustrated kingdom panorama':'Illustrated village with farms, bridges and community market'}/>
     <GenesisLivingWorldLayer key={realm} active={motion} surface="kingdom" scene={realm} variant={variant} scale={Math.min(1.8,Math.max(.7,(width-24)/390))}/>
     <LinearGradient pointerEvents="none" colors={['transparent','rgba(5,10,25,.52)']} style={styles.shade}/>

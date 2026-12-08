@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const portal=read('src/features/season2/genesis/GenesisKingdomPortal.tsx');
 const route=read('src/app/games/index.tsx');
-const shell=read('src/components/BuklodNavSafeShell.tsx');
+const focusStrip=read('src/components/BuklodFocusAppAdStrip.tsx');
 const premium=read('src/features/games/kingdom/BuklodKingdomMapPremium.tsx');
 const original=(premium.split('const STATIONS: readonly Station[] = [')[1]||'').split('] as const;')[0];
 const ids=Array.from(original.matchAll(/\{ id: '([^']+)'/g),x=>x[1]);
@@ -37,8 +37,8 @@ test('Kingdom ad appears last in scroll content and never acts as a sticky first
  assert.ok(start>=0&&ad>disclaimer&&ad<exit);
  assert.match(portal,/kingdomAdFooter:\{width:'100%'/);
  assert.match(route,/!genesisPreview \? <BuklodKingdomAdSlot placementId="kingdom_map_footer" kind="banner" \/> : null/);
- assert.match(shell,/!normalizedPath\.startsWith\('\/games'\)/);
- assert.match(portal,/Back to BUKLOD World map/);
+ assert.match(focusStrip,/if \(!isBuklodFocusAppAdPath\(pathname\)\) \{\s*return null/);
+ assert.match(portal,/Back to BUKLOD Home/);
  assert.doesNotMatch(portal,/position:'absolute'.*BuklodKingdomAdSlot/);
 });
 test('User-scoped local station clears never become server money or expose cross-account progress',()=>{
@@ -48,9 +48,9 @@ test('User-scoped local station clears never become server money or expose cross
  assert.match(portal,/setStationProgress\(emptyKingdomPreviewProgress\(\)\)/);
  assert.doesNotMatch(portal,/supabase\.|\.rpc\(|grant.*BP|mint.*BP|award.*BP/i);
 });
-test('Production remains on the original 13 station map; no production AdMob inventory removed',()=>{
+test('Legacy profile keeps its map and footer; Genesis owns its footer inside the portal',()=>{
  assert.match(route,/genesisPreview \? <GenesisKingdomPortal \/> : <BuklodKingdomMap \/>/);
  assert.match(route,/!genesisPreview \? <BuklodKingdomAdSlot/);
- assert.match(shell,/isGenesisPreviewBuild\(\)/);
+ assert.match(route,/const genesisPreview = isGenesisPreviewBuild\(\)/);
  assert.match(portal,/kingdom_map_footer/);
 });

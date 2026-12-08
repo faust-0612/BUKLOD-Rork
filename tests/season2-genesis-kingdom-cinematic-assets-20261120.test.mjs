@@ -37,7 +37,8 @@ test('seven owner-supplied classic classes expose exactly 42 cropped originals',
  assert.match(collection,/42 INDIVIDUAL CUTS/);
 });
 test('the 13 official Kingdom station routes remain selectable, without changing the backend',()=>{
- const routes=[...portal.matchAll(/id:'([^']+)'/g)].map(m=>m[1]);
+ const realms=portal.split('export const GENESIS_REALMS = [')[1].split('] as const;')[0];
+ const routes=[...realms.matchAll(/id:'([^']+)'/g)].map(m=>m[1]);
  assert.equal(routes.length,13);
  assert.equal(new Set(routes).size,13);
  const previous=read('src/features/games/kingdom/BuklodKingdomMapPremium.tsx');
@@ -45,7 +46,7 @@ test('the 13 official Kingdom station routes remain selectable, without changing
  assert.match(portal,/router\.push\(\('\/games\/'\+selected\.id\)/);
  assert.doesNotMatch(portal,/\.rpc\(|\.insert\(|\.update\(|\.upsert\(/);
 });
-test('prod retains legacy map and ad, and no deep-link enters the hidden gallery',()=>{
+test('Non-Genesis profile retains legacy map and ad and redirects gallery deep links',()=>{
  assert.match(route,/isGenesisPreviewBuild\(\)/);
  assert.match(route,/genesisPreview \? <GenesisKingdomPortal \/> : <BuklodKingdomMap \/>/);
  assert.match(route,/placementId="kingdom_map_footer"/);
