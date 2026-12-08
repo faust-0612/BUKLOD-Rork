@@ -38,7 +38,8 @@ test('Dashboard backdrops are visible in Genesis, without changing Season 1 or n
   assert.match(source.background, /GENESIS_GALAXY_IMAGES.nebula/);
   assert.match(source.background, /GenesisAtmosphere active=\{active\}/);
   assert.match(source.cluster, /BuklodFirstViewAd placement="cluster"/);
-  assert.match(source.connectInbox, /BuklodFirstViewAd/);
+  assert.match(source.connectInbox, /<BuklodAdMobBanner placement="messages" placementId=\{item.id\} format="inline" maxHeight=\{50\} requireViewport showLabel/);
+  assert.doesNotMatch(source.connectInbox, /<BuklodFirstViewAd|<BuklodNativeSponsoredCard/);
 });
 
 test('Genesis First Light stays behind the interactive public Wall feed', () => verifyWall(true, 'cloudWhite'));

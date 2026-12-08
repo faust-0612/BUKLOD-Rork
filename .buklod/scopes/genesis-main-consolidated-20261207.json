@@ -2965,7 +2965,9 @@
         "tests/buklod-daily-qmp-finance-security.test.mjs",
         "tests/buklod-faith-participation-qmp.test.mjs",
         "tests/buklod-faith-qmp-dispatch.test.mjs",
+        "tests/connect-inbox-ads-guard-20261123.test.mjs",
         "tests/genesis-ad-coverage-database-security.test.mjs",
+        "tests/genesis-dashboard-contrast-asset-integrity-20261120.test.mjs",
         "tests/genesis-mentoring-finance-standby-security.test.mjs",
         "tests/genesis-wall-comment-budget-release-security.test.mjs"
       ]
