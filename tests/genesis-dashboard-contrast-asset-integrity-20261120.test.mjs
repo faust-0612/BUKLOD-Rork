@@ -14,19 +14,6 @@ const source = {
   background: read('src/features/season2/genesis/GenesisVisuals.tsx'),
 };
 
-const luminosity = (hex) => {
-  const rgb = [1, 3, 5].map(index =>
-    parseInt(hex.slice(index, index + 2), 16) / 255
-  ).map(channel => channel <= 0.04045
-    ? channel / 12.92
-    : ((channel + 0.055) / 1.055) ** 2.4);
-  return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-};
-const contrast = (a, b) => {
-  const [bright, dark] = [luminosity(a), luminosity(b)].sort((x, y) => y - x);
-  return (bright + 0.05) / (dark + 0.05);
-};
-
 test('Bundled Galaxy assets are actual nonempty JPEG binaries, not only a source manifest', () => {
   for (const name of ['nebula', 'creation', 'earth']) {
     const file = readFileSync(new URL('../assets/season2/genesis/galaxy/' + name + '.jpg', import.meta.url));
@@ -40,16 +27,9 @@ test('Bundled Galaxy assets are actual nonempty JPEG binaries, not only a source
   }
 });
 
-test('Genesis Cluster and scope nav meet WCAG AA regular-text contrast, including secondary labels', () => {
-  assert.ok(contrast('#F8FAFF', '#0C1B37') >= 4.5);
-  assert.ok(contrast('#D4E3F4', '#0C1B37') >= 4.5);
-  assert.ok(contrast('#F4F8FF', '#122748') >= 4.5);
-  assert.ok(contrast('#FFE8B6', '#0F203B') >= 4.5);
-  assert.ok(contrast('#D2E0F7', '#0F203B') >= 4.5);
-  assert.match(source.cluster, /clusterInk = GENESIS_CLUSTER \? '#F8FAFF'/);
-  assert.match(source.cluster, /clusterMuted = GENESIS_CLUSTER \? '#D4E3F4'/);
-  assert.match(source.cluster, /featureTileText:\{color:GENESIS_CLUSTER \? '#F4F8FF'/);
-  assert.match(source.scope, /'rgba\(15,32,59,\.94\)'/);
+test('Genesis Cluster and scope nav meet WCAG AA regular-text contrast, including secondary labels', async t => {
+  const {default: verifyClusterScope} = await import('./genesis-cluster-scope-contrast.test.cjs');
+  await verifyClusterScope(t);
 });
 
 test('Dashboard backdrops are visible in Genesis, without changing Season 1 or native ad creatives', () => {
