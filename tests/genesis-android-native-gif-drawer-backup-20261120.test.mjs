@@ -39,9 +39,10 @@ test('encrypted manual backup validates account, size, checksum and does not use
   assert.match(backup,/sourceAccountId !== userId/);
   assert.match(backup,/checksum !== envelope\.sha256/);
   assert.match(backup,/MAX_ARCHIVE_BYTES = 20 \* 1024 \* 1024/);
-  assert.match(backup,/getSmartDrawerItem\(userId, row\.note\.id\)/);
+  assert.match(backup,/hasSmartDrawerRecord\(userId, row\.note\.id\)/);
   assert.match(backup,/buklod-drawer-restore-v1/);
-  assert.match(backup,/id: localId/);
+  assert.match(backup,/hasSmartDrawerRecord\(userId, localId\)/);
+  assert.match(backup,/id: row\.note\.id, revision: 0/);
   assert.match(backup,/Sharing\.shareAsync/);
   assert.match(settings,/Generate Recovery Key/);
   assert.match(settings,/Restore Encrypted Backup/);

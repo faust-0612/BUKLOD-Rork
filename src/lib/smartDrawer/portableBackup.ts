@@ -187,10 +187,18 @@ export async function shareSmartDrawerBackup(userId: string, recoveryKey: string
     return {count,uri:'',download:true};
   }
   const uri = FileSystem.cacheDirectory + 'buklod-drawer-' + Date.now() + '.buklodbackup';
-  await FileSystem.writeAsStringAsync(uri, encrypted, { encoding: FileSystem.EncodingType.UTF8 });
-  if (!await Sharing.isAvailableAsync()) throw new Error('No compatible app is available to save your backup.');
-  await Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', dialogTitle: 'Save encrypted backup to your personal cloud' });
-  return { count, uri, download:false };
+  try {
+    await FileSystem.writeAsStringAsync(uri, encrypted, { encoding: FileSystem.EncodingType.UTF8 });
+    if (!await Sharing.isAvailableAsync()) throw new Error('No compatible app is available to save your backup.');
+    // OS share setup is asynchronous. Do not present an earlier account's archive
+    // if the signed-in account changed while preparing the share sheet.
+    await assertSmartDrawerBackupAccount(userId);
+    await Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', dialogTitle: 'Save encrypted backup to your personal cloud' });
+    return { count, uri, download:false };
+  } catch (error) {
+    await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 /**
@@ -236,8 +244,12 @@ export async function restoreSmartDrawerBackupFromEncryptedText(userId: string, 
   if (envelope.payload.sourceAccountId !== userId) {
     throw new Error('This backup belongs to a different BUKLOD account. Sign in to the original account.');
   }
+  const serializedPayload = JSON.stringify(envelope.payload);
+  if (new TextEncoder().encode(serializedPayload).byteLength > MAX_ARCHIVE_BYTES) {
+    throw new Error('Backup exceeds the 20 MB portable archive limit. No notes were restored.');
+  }
   const checksum = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256, JSON.stringify(envelope.payload),
+    Crypto.CryptoDigestAlgorithm.SHA256, serializedPayload,
   );
   if (checksum !== envelope.sha256) throw new Error('Backup integrity check failed. No notes were restored.');
   await assertSmartDrawerBackupAccount(userId);
