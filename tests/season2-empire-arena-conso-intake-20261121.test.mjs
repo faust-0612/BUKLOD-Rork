@@ -1,3 +1,4 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -9,15 +10,16 @@ const root=resolve(import.meta.dirname,'..');
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const env=JSON.parse(read('eas.json')).build['season2-genesis-preview'].env;
 
-test('The ONE BUKLOD Genesis map and Kingdom portal both reach the same in-app Arena',()=>{
- const map=JSON.parse(read('src/features/season2/genesis/genesisApprovedEntryHotspots.json'));
+test('The legacy map retains its Arena destination while the current Kingdom portal omits it',()=>{
+ const legacy=history.historicalReader('4e26efbacf4c3ea1fe1069eaf31f79fdc52639e6');
+ const map=JSON.parse(legacy('src/features/season2/genesis/genesisApprovedEntryHotspots.json'));
  const arena=map.hotspots.filter(x=>x.id==='hero-arena');
  assert.equal(arena.length,1);
  assert.equal(arena[0].route,'/games/empire-arena');
- const district=read('src/features/season2/genesis/genesisMapDistricts.ts');
+ const district=legacy('src/features/season2/genesis/genesisMapDistricts.ts');
  assert.match(district,/label: 'Empire Arena', route: '\/games\/empire-arena'/);
  const portal=read('src/features/season2/genesis/GenesisKingdomPortal.tsx');
- assert.match(portal,/router.push\('\/games\/empire-arena'/);
+ assert.doesNotMatch(portal,/empire-arena|openBundledEmpireArena/i);
  const index=read('src/app/games/index.tsx');
  assert.match(index,/genesisPreview \? <GenesisKingdomPortal \/> : <BuklodKingdomMap \/>/);
  assert.match(index,/BuklodKingdomAdSlot placementId="kingdom_map_footer" kind="banner"/);

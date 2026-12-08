@@ -1,10 +1,11 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const require=createRequire(import.meta.url);
-const native=read('modules/buklod-genesis-godot/android/src/main/java/expo/modules/buklodgenesisgodot/GenesisGodotActivity.java');
+const launchActivity=history.historicalReader('45592c13136f74e653e9981c934b8cbae26ff263')('modules/buklod-genesis-godot/android/src/main/java/expo/modules/buklodgenesisgodot/GenesisGodotActivity.java');
 const manifest=read('modules/buklod-genesis-godot/android/src/main/AndroidManifest.xml');
 const gradle=read('modules/buklod-genesis-godot/android/build.gradle');
 const proguard=read('modules/buklod-genesis-godot/android/consumer-rules.pro');
@@ -28,10 +29,10 @@ function configFor(variant){
       if(value===undefined)delete process.env[key];else process.env[key]=value;
   }
 }
-test('Godot Android new launcher uses documented APK-asset resource URL, never external pack',()=>{
-  assert.match(native,/BUNDLED_MAIN_PACK = "res:\/\/" \+ BUNDLED_ARENA_ASSET/);
-  assert.equal(native.split('result.add(BUNDLED_MAIN_PACK);').length-1,2);
-  assert.match(native,/BUNDLED_ARENA_ASSET = "godot\/empire-arena.zip"/);
+test('Historical staging Godot Android new launcher uses documented APK-asset resource URL, never external pack',()=>{
+  assert.match(launchActivity,/BUNDLED_MAIN_PACK = "res:\/\/" \+ BUNDLED_ARENA_ASSET/);
+  assert.equal(launchActivity.split('result.add(BUNDLED_MAIN_PACK);').length-1,2);
+  assert.match(launchActivity,/BUNDLED_ARENA_ASSET = "godot\/empire-arena.zip"/);
   assert.match(manifest,/android:exported="false"/);
   assert.match(manifest,/android:process=":genesis_godot"/);
 });

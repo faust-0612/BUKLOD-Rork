@@ -1,3 +1,4 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -5,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { inflateRawSync } from 'node:zlib';
-import { HEROES, ARENA_MAPS, STARTER_HERO_KITS } from '../experiments/empire-arena-v2/arena-v2-engine.mjs';
-import { ARENA_PICKUP_CATALOG } from '../experiments/empire-arena-v2/arena-v2-pickups.mjs';
+import { pathToFileURL } from 'node:url';
+
+const migration = 'b95002e2b448d99799fab5de3b1c5fed0e92e165';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -55,12 +57,18 @@ test('Godot project has a real playable scene, native physics, hero skills, unit
   }
 });
 
-test('Godot pack includes exact canonical 13 heroes, 3 maps and 300 match-only pickups', () => {
+test('Historical offline Godot pack includes exact canonical 13 heroes, 3 maps and 300 match-only pickups', async t => {
+  const source = history.snapshot(t, migration, [
+    'scripts/build-empire-godot-pack.mjs', 'experiments/empire-arena-v2', 'godot/empire-arena',
+  ]);
+  const engineDir = join(source, 'experiments/empire-arena-v2');
+  const { HEROES, ARENA_MAPS, STARTER_HERO_KITS } = await import(pathToFileURL(join(engineDir, 'arena-v2-engine.mjs')));
+  const { ARENA_PICKUP_CATALOG } = await import(pathToFileURL(join(engineDir, 'arena-v2-pickups.mjs')));
   const folder = mkdtempSync(join(tmpdir(), 'buklod-native-godot-'));
   try {
     const out = join(folder, 'empire-arena.zip');
     execFileSync(process.execPath, ['scripts/build-empire-godot-pack.mjs', '--out=' + out],
-      {cwd: new URL('../', import.meta.url), timeout: 30000, stdio:'pipe'});
+      {cwd: source, timeout: 30000, stdio:'pipe'});
     const first = readFileSync(out);
     assert.equal(first.readUInt32LE(0), 0x04034b50);
     const pack = unpack(first);
@@ -78,12 +86,15 @@ test('Godot pack includes exact canonical 13 heroes, 3 maps and 300 match-only p
     assert.equal(data.pickups.filter(x => x.category === 'exclusive').length, 156);
     assert.equal(data.pickups.filter(x => x.category === 'universal').length, 144);
     execFileSync(process.execPath, ['scripts/build-empire-godot-pack.mjs', '--out=' + out],
-      {cwd: new URL('../', import.meta.url), timeout: 30000, stdio:'pipe'});
+      {cwd: source, timeout: 30000, stdio:'pipe'});
     assert.deepEqual(readFileSync(out), first, 'Godot pack must be byte-for-byte reproducible');
   } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 
-test('Android staging uses bundled pack, fails closed for all other app identities and changes native runtime', () => {
+test('Historical Android staging uses bundled pack, fails closed for all other app identities and changes native runtime', t => {
+  const read = history.historicalReader(migration);
+  const dir = history.snapshot(t, migration, ['app.config.js']);
+  const requireApp = () => require(join(dir, 'app.config.js'))({config:{extra:{}}});
   const native = read('modules/buklod-genesis-godot/android/src/main/java/expo/modules/buklodgenesisgodot/BuklodGenesisGodotModule.kt');
   const activity = read('modules/buklod-genesis-godot/android/src/main/java/expo/modules/buklodgenesisgodot/GenesisGodotActivity.java');
   const bridge = read('modules/buklod-genesis-godot/index.ts');
@@ -131,8 +142,3 @@ test('Android staging uses bundled pack, fails closed for all other app identiti
 
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-function requireApp() {
-  const path = require.resolve('../app.config.js');
-  delete require.cache[path];
-  return require(path)({config:{extra:{}}});
-}

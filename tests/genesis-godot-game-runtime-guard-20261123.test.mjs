@@ -1,8 +1,8 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('New game runtime navigates directly to native Godot with a persistent restart safety gate',()=>{
+const read = history.historicalReader('2914a5b5fcf4a90e87dfdc2231dd816fffe73ad2');
+test('Historical staging: New game runtime navigates directly to native Godot with a persistent restart safety gate',()=>{
  const route=read('src/app/games/empire-arena.tsx');
  const cfg=read('app.config.js');
  const eas=JSON.parse(read('eas.json'));

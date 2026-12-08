@@ -1,10 +1,12 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 const read = p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const require=createRequire(import.meta.url);
-test('single locked Godot pack includes all native world entrypoints, no remote load',()=>{
+test('historical unified staging: single locked Godot pack includes all native world entrypoints, no remote load',()=>{
+  const read=history.historicalReader('a2ed8072382d49f6d38cc494658183ea07f1060c');
   const pack=read('scripts/build-empire-godot-pack.mjs');
   const paths=['scenes/Arena.tscn','scenes/WorldPreview.tscn','scripts/world_preview.gd',
     'world-art/kingdom.webp','world-art/community.webp','world-art/house.webp',

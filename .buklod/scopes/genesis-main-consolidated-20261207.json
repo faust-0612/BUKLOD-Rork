@@ -285,7 +285,18 @@
     "tests/season2-portrait-nav-abaka-20261121.test.mjs",
     "tests/academy-qr-browser-security.test.mjs",
     "tests/buklod-academy-paper-verification.test.mjs",
-    "tests/genesis-206-staging-points-readonly-20261124.test.mjs"
+    "tests/genesis-206-staging-points-readonly-20261124.test.mjs",
+    "tests/arena-godot-native-migration-20261122.test.mjs",
+    "tests/genesis-godot-game-release-identity-20261123.test.mjs",
+    "tests/genesis-godot-game-runtime-guard-20261123.test.mjs",
+    "tests/genesis-godot-native-first-crash-recovery-20261123.test.mjs",
+    "tests/genesis-godot-native-foundation-20261120.test.mjs",
+    "tests/genesis-library-204-ota-source-parity-20261122.test.mjs",
+    "tests/genesis-unified-godot-native-contract-20261122.test.mjs",
+    "tests/season2-android-bundle-compatibility-20261121.test.mjs",
+    "tests/season2-premium-nature-kingdom-20261121.test.mjs",
+    "tests/season2-premium-staging-ota-contract-20261121.test.mjs",
+    "tests/genesis-main-retired-arena-20261208.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2923,7 +2934,8 @@
     "src/components/BuklodStoryCommentsButton.tsx",
     "tests/genesis-story-comments-button-fixture.cjs",
     "src/app/index.web.tsx",
-    "tests/genesis-public-boot-account.test.cjs"
+    "tests/genesis-public-boot-account.test.cjs",
+    "tests/genesis-main-retired-arena-20261208.test.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -2994,7 +3006,8 @@
         "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
         "tests/sos-urgent-release-20261121.test.mjs",
         "tests/sos-urgent-responder-20261121.test.mjs",
-        "tests/sos-recipient-account-taps.test.cjs"
+        "tests/sos-recipient-account-taps.test.cjs",
+        "tests/genesis-main-retired-arena-20261208.test.cjs"
       ]
     },
     {
@@ -3062,7 +3075,8 @@
         "Preserve native ABI and historical DEV assets without restoring production Arena entry."
       ],
       "tests": [
-        "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs"
+        "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
+        "tests/genesis-main-retired-arena-20261208.test.cjs"
       ]
     },
     {

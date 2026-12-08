@@ -35,12 +35,12 @@ test('Season 2 Kingdom is a local nature-first panorama, not generic floral/remo
  assert.match(games,/genesisPreview \? <GenesisKingdomPortal \/> : <BuklodKingdomMap \/>/);
  assert.match(games,/BuklodKingdomAdSlot/);
 });
-test('Season 2 includes in-app Arena practice and preserves canonical production Kingdom',()=>{
+test('Development Arena practice stays isolated from the Kingdom portal',()=>{
  const portal=read('src/features/season2/genesis/GenesisKingdomPortal.tsx');
  const arena=read('src/app/games/empire-arena.tsx');
- assert.match(portal,/\/games\/empire-arena/);
- assert.equal(requireArenaRouteExists(),true,'Arena route is bundled in the existing app');
- assert.equal(requireArenaEngineExists(),true,'The deterministic practice engine is bundled');
+ assert.doesNotMatch(portal,/empire-arena|openBundledEmpireArena/i);
+ assert.equal(requireArenaRouteExists(),true,'Development Arena route source remains available');
+ assert.equal(requireArenaEngineExists(),true,'Development practice engine source remains available');
  assert.match(arena,/EmpireArenaRouteGuard/);
  assert.match(arena,/isGenesisPreviewBuild\(\)/);
  assert.doesNotMatch(portal,/supabase\.|\.rpc\(|awardBp|awardDiamond|eas update/i);

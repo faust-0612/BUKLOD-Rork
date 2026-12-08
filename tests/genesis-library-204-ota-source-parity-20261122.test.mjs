@@ -1,3 +1,4 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,9 +7,11 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const anchor='c413c1ec2e23f151af0123cefbd4209fbf612d1f';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('OTA source retains identical Android native architecture, dependencies and four-world Godot pack',()=>{
+test('Historical 2.0.4 staging OTA source retains identical Android native architecture, dependencies and four-world Godot pack',()=>{
+ const ota='fa47cb2deb18036872f2fc1c1f7e384709fefb63';
+ const read=history.historicalReader(ota);
  const restricted=['app.config.js','eas.json','package.json','package-lock.json','modules','plugins','godot','scripts/build-empire-godot-pack.mjs','scripts/arena-library-audio-pack.mjs','assets/season2/arena'];
- const files=execFileSync('git',['diff','--name-only',anchor,'HEAD','--',...restricted],{encoding:'utf8',timeout:10000}).trim();
+ const files=execFileSync('git',['diff','--name-only',anchor,ota,'--',...restricted],{encoding:'utf8',timeout:10000}).trim();
  assert.equal(files,'','Native APK source drift: '+files);
  const godot=read('src/app/games/empire-arena.tsx');
  assert.match(godot,/openBundledEmpireArena/);

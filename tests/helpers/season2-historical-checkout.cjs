@@ -23,4 +23,18 @@ function historicalGuard(t, revision = explicitHold, paths = []) {
   return { dir, guard: require(path.join(dir, guardPath)) };
 }
 
-module.exports = { historicalGuard, independentMain };
+function historicalReader(revision) {
+  return path => execFileSync('git', ['show', revision + ':' + path], { cwd: root, encoding: 'utf8' });
+}
+
+function arenaStagingIntake(t) {
+  return snapshot(t, '4e26efbacf4c3ea1fe1069eaf31f79fdc52639e6', [
+    'scripts/season2-premium-staging-ota-gate.mjs', 'scripts/season2-android-bundle-compatibility.mjs',
+    'app.config.js', 'eas.json', 'src/app/games/index.tsx', 'src/app/games/empire-arena.tsx',
+    'src/app/buklod-map.tsx', 'src/app/(tabs)/hub.tsx', 'src/features/season2/genesis',
+    'experiments/empire-arena-v2/arena-v2-engine.mjs', 'assets/season2/arena/generated-manifest.json',
+    'assets/season2/genesis/kingdom', 'assets/season2/genesis/world',
+  ]);
+}
+
+module.exports = { arenaStagingIntake, historicalGuard, independentMain, historicalReader, snapshot };

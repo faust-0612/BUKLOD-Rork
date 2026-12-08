@@ -1,3 +1,4 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -17,9 +18,9 @@ test('Premium Kingdom nature landmarks are selectable canonical character worlds
  assert.match(portal,/accessibilityState=\{\{selected:isSelected\}\}/);
  assert.doesNotMatch(portal,/claimBp|awardBp|awardDiamond|supabase\.rpc/i);
 });
-test('Empire Arena joins the existing conso bundle without a second staging backend',()=>{
+test('Development Arena retains its own guards and has no Kingdom portal launcher',()=>{
  const portal=read('src/features/season2/genesis/GenesisKingdomPortal.tsx');
- assert.match(portal,/router\.push\('\/games\/empire-arena'/);
+ assert.doesNotMatch(portal,/empire-arena|openBundledEmpireArena/i);
  for(const path of ['src/app/games/empire-arena.tsx','src/features/games/empire/arenaGeneratedAssets.ts','experiments/empire-arena-v2/arena-v2-engine.mjs','assets/season2/arena/generated-manifest.json'])
   assert.equal(existsSync(resolve(root,path)),true,'Missing '+path);
  const route=read('src/app/games/empire-arena.tsx');
@@ -40,9 +41,10 @@ test('EAS Genesis profile reuses existing paid BUKLOD Supabase without new subsc
  assert.match(env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,/^sb_publishable_/);
  assert.doesNotMatch(env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,/service_role|sb_secret_/i);
 });
-test('Source gate passes but artifact release gate fails closed without independent backend/APK proof',()=>{
+test('Historical staging source gate passes but artifact release gate fails closed without independent backend/APK proof',t=>{
+ const intake=history.arenaStagingIntake(t);
  const script=resolve(root,'scripts/season2-premium-staging-ota-gate.mjs');
- const source=spawnSync(process.execPath,[script,'--source'],{cwd:root,encoding:'utf8'});
+ const source=spawnSync(process.execPath,[resolve(intake,'scripts/season2-premium-staging-ota-gate.mjs'),'--source'],{cwd:intake,encoding:'utf8'});
  assert.equal(source.status,0,source.stderr||source.stdout);
  const srcReport=JSON.parse(source.stdout);
  assert.equal(srcReport.backendMode,'existing-paid-shared-live');

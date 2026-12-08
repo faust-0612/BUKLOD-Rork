@@ -1,8 +1,8 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('Native-first game release remains staging-only and never exposes an OTA-only ABI swap',()=>{
+const read = history.historicalReader('d7a523c7fa834a857327f667e5aac732e8548da1');
+test('Historical staging: Native-first game release remains staging-only and never exposes an OTA-only ABI swap',()=>{
  const config=read('app.config.js');
  const eas=JSON.parse(read('eas.json'));
  const arena=read('src/app/games/empire-arena.tsx');

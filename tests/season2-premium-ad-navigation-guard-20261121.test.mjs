@@ -30,14 +30,14 @@ test('Premium Genesis map honors auth/compliance/mandatory-update before guide a
  assert.match(map,/GenesisApprovedEntryMap[\s\S]*onOpen/);
  assert.match(map,/router\.push\(route as any\)/);
 });
-test('Kingdom retains AdMob and launches in-app Arena only through Genesis portal',()=>{
+test('Kingdom retains AdMob and keeps Arena out of the Genesis portal',()=>{
  const games=read('src/app/games/index.tsx');
  const portal=read('src/features/season2/genesis/GenesisKingdomPortal.tsx');
  assert.match(games,/BuklodKingdomAdSlot placementId="kingdom_map_footer" kind="banner"/);
  assert.match(games,/genesisPreview \? <GenesisKingdomPortal \/> : <BuklodKingdomMap \/>/);
  assert.match(portal,/GENESIS_REALMS/);
  assert.match(portal,/onPress=\{\(\)=>\{ void pulseGenesisTouch/);
- assert.match(portal,/router\.push\('\/games\/empire-arena'/);
+ assert.doesNotMatch(portal,/empire-arena|openBundledEmpireArena/i);
  assert.doesNotMatch(portal,/onPress.*awardBp|supabase\.rpc/);
 });
 test('Audio focus/first-view prewarm protection remains bounded when switching dashboards',()=>{

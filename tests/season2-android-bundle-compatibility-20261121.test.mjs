@@ -1,3 +1,4 @@
+import history from './helpers/season2-historical-checkout.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -5,9 +6,9 @@ import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 const root=resolve(import.meta.dirname,'..');
 const read=p=>readFileSync(resolve(root,p),'utf8');
-test('Premium Genesis Android source export preflight is no-publish and uses only canonical paid backend',()=>{
+test('Historical premium Genesis Android source export preflight is no-publish and uses only canonical paid backend',t=>{
  const result=spawnSync(process.execPath,['scripts/season2-android-bundle-compatibility.mjs'],{
-  cwd:root,encoding:'utf8'});
+  cwd:history.arenaStagingIntake(t),encoding:'utf8'});
  assert.equal(result.status,0,result.stderr||result.stdout);
  const report=JSON.parse(result.stdout);
  assert.equal(report.sourceReady,true);
