@@ -32,14 +32,18 @@ export async function showBuklodPointsVerifiedAd(
       !isBuklodRewardedAdAllowed('rewarded_generic')) {
     return { shown: false, earned: false };
   }
-  const initialized = await initializeBuklodAds();
-  const unit = buklodAdsTestMode
-    ? TestIds.REWARDED
-    : String(process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID ?? '').trim();
-  if (!initialized || !unit) return { shown: false, earned: false };
-
+  // Reserve synchronously: two taps can otherwise both pass the guard while
+  // SDK initialization is pending, creating competing fullscreen ads.
   rewardInFlight = true;
   try {
+    const initialized = await initializeBuklodAds();
+    const unit = buklodAdsTestMode
+      ? TestIds.REWARDED
+      : String(process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID ?? '').trim();
+    if (!initialized || !unit || !isBuklodRewardedAdAllowed('rewarded_generic')) {
+      return { shown: false, earned: false };
+    }
+
     recordRewarded('ad_request');
     const ad = RewardedAd.createForAdRequest(unit, {
       requestNonPersonalizedAdsOnly: false,
