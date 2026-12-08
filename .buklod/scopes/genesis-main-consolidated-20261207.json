@@ -301,7 +301,9 @@
     "tests/genesis-main-kingdom-library-20261208.test.cjs",
     "tests/genesis-kingdom-stations-ad-footer-20261121.test.mjs",
     "tests/season2-genesis-kingdom-cinematic-assets-20261120.test.mjs",
-    "tests/kingdom-season2-endless-economy-20261121.test.mjs"
+    "tests/kingdom-season2-endless-economy-20261121.test.mjs",
+    "tests/genesis-dimensional-entry-map-motion-20261121.test.mjs",
+    "tests/genesis-valley-asset-interaction-20261121.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3015,7 +3017,9 @@
         "tests/sos-urgent-release-20261121.test.mjs",
         "tests/sos-urgent-responder-20261121.test.mjs",
         "tests/sos-recipient-account-taps.test.cjs",
-        "tests/genesis-main-retired-arena-20261208.test.cjs"
+        "tests/genesis-main-retired-arena-20261208.test.cjs",
+        "tests/genesis-dimensional-entry-map-motion-20261121.test.mjs",
+        "tests/genesis-valley-asset-interaction-20261121.test.mjs"
       ]
     },
     {

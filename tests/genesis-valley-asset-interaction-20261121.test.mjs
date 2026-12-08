@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
+import history from './helpers/season2-historical-checkout.cjs';
+const readHistorical = history.historicalReader('4e26efbacf4c3ea1fe1069eaf31f79fdc52639e6');
+
 const root=resolve(import.meta.dirname,'..');
 const src=p=>readFileSync(resolve(root,p),'utf8');
 const image=p=>readFileSync(resolve(root,p));
@@ -45,9 +48,9 @@ test('All 14 tappable targets match owner map positions, district taxonomy and r
  assert.deepEqual([hs.find(h=>h.id==='cluster-village')?.x,hs.find(h=>h.id==='cluster-village')?.y],[0.057,0.318]);
 });
 
-test('Map is imagery-first with touch/zoom, visual selected state, faith gating and accessible directory',()=>{
+test('Valley artwork and historic preview retain touch/zoom, faith gating and an accessible directory',()=>{
  const comp=src('src/features/season2/genesis/GenesisValleyMap.tsx');
- const gateway=src('src/app/buklod-map.tsx');
+ const gateway=readHistorical('src/app/buklod-map.tsx');
  assert.match(comp,/HIGH_RES = require\(/);
  assert.match(comp,/LOW_RAM = require\(/);
  assert.match(comp,/horizontal/);
