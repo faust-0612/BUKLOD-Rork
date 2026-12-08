@@ -106,6 +106,7 @@
     ".buklod/scopes/genesis-season-wordmark-appwide-20261120.json",
     ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json",
     ".buklod/scopes/genesis-silent-ota-native-integration-20261120.json",
+    ".buklod/scopes/genesis-sos-recipient-20261208.json",
     ".buklod/scopes/genesis-staging-cumulative-carryover-20261120.json",
     ".buklod/scopes/genesis-startup-center-ota-20261120.json",
     ".buklod/scopes/genesis-unified-arena-library-apk-20261122.json",
@@ -243,13 +244,20 @@
     "tests/genesis-connect-shared-reconciliation-20261203.test.mjs",
     "tests/genesis-kingdom-kl-dictionary-visuals-20261121.test.mjs",
     "tests/genesis-mentoring-finance-standby-security.test.mjs",
+    "tests/genesis-ptt-sos-conso-runtime-20261122.test.mjs",
     "tests/genesis-wall-comment-budget-release-security.test.mjs",
     "tests/genesis-wall-outbox-media-security.test.mjs",
     "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
     "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
     "tests/kl-generator-supabase-security-failover.test.mjs",
     "tests/protected-feature-lock.test.mjs",
-    "tests/quiz-central-entry-retired-backend.test.cjs"
+    "tests/quiz-central-entry-retired-backend.test.cjs",
+    "tests/sos-global-emergency-overlay-20261107.test.mjs",
+    "tests/sos-r1-r2-notification-deeplink-20261107.test.mjs",
+    "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
+    "tests/sos-recipient-account-taps.test.cjs",
+    "tests/sos-urgent-release-20261121.test.mjs",
+    "tests/sos-urgent-responder-20261121.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -358,6 +366,7 @@
     ".buklod/scopes/genesis-season-wordmark-appwide-20261120.json",
     ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json",
     ".buklod/scopes/genesis-silent-ota-native-integration-20261120.json",
+    ".buklod/scopes/genesis-sos-recipient-20261208.json",
     ".buklod/scopes/genesis-staging-cumulative-carryover-20261120.json",
     ".buklod/scopes/genesis-startup-center-ota-20261120.json",
     ".buklod/scopes/genesis-unified-arena-library-apk-20261122.json",
@@ -1486,6 +1495,7 @@
     "modules/buklod-genesis-play-updates/expo-module.config.json",
     "modules/buklod-genesis-play-updates/index.ts",
     "modules/buklod-genesis-play-updates/package.json",
+    "package-lock.json",
     "package.json",
     "plugins/withBuklodGodotArenaPack.js",
     "public/verify-academy-certificate.css",
@@ -1817,6 +1827,7 @@
     "src/components/BuklodFaithPeriodReport.tsx",
     "src/components/BuklodFaithRouteBoundary.tsx",
     "src/components/BuklodFeatureFinder.tsx",
+    "src/components/BuklodGlobalEmergencyHost.tsx",
     "src/components/BuklodGlobalThemeSelector.tsx",
     "src/components/BuklodHomeCheckinToday.tsx",
     "src/components/BuklodHomeFaithPanel.tsx",
@@ -2133,6 +2144,7 @@
     "src/lib/buklodConnectSuggestedContacts.ts",
     "src/lib/buklodDailyEarnings.ts",
     "src/lib/buklodDzasRadio.ts",
+    "src/lib/buklodEmergencySignal.ts",
     "src/lib/buklodFaithOfflineWarmup.ts",
     "src/lib/buklodFormationProgress.ts",
     "src/lib/buklodGlobalAdController.ts",
@@ -2838,6 +2850,9 @@
     "tests/short-video-comment-navigation-scope.test.mjs",
     "tests/smart-drawer-cloud-contract-20261201.test.mjs",
     "tests/sos-global-emergency-overlay-20261107.test.mjs",
+    "tests/sos-r1-r2-notification-deeplink-20261107.test.mjs",
+    "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
+    "tests/sos-recipient-account-taps.test.cjs",
     "tests/sos-urgent-release-20261121.test.mjs",
     "tests/sos-urgent-responder-20261121.test.mjs",
     "tests/sos-urgent-security-20261121.test.mjs",
@@ -3013,6 +3028,23 @@
       "tests": [
         "tests/protected-feature-lock.test.mjs",
         "tests/engineering-regression-gate.test.mjs"
+      ]
+    },
+    {
+      "id": "sos-recipient-routing",
+      "reason": "Keep verified SOS recipient and account lifecycle behavior within the signed R2 runtime.",
+      "preservedBehaviors": [
+        "Keep canonical notification and nearby active incident checks, sender ownership and foreground-only location.",
+        "Retain validated cold launch fallback, native channel compatibility and release locks."
+      ],
+      "tests": [
+        "tests/genesis-ptt-sos-conso-runtime-20261122.test.mjs",
+        "tests/sos-global-emergency-overlay-20261107.test.mjs",
+        "tests/sos-r1-r2-notification-deeplink-20261107.test.mjs",
+        "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
+        "tests/sos-urgent-release-20261121.test.mjs",
+        "tests/sos-urgent-responder-20261121.test.mjs",
+        "tests/sos-recipient-account-taps.test.cjs"
       ]
     }
   ]
