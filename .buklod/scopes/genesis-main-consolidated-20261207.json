@@ -307,7 +307,9 @@
     "tests/season2-community-village-preview-20261121.test.mjs",
     "tests/season2-complete-community-facilities-20261121.test.mjs",
     "tests/season2-final-conso-staging-20261121.test.mjs",
-    "tests/season2-full-conso-source-release-gate-20261121.test.mjs"
+    "tests/season2-full-conso-source-release-gate-20261121.test.mjs",
+    "tests/season2-conso-intake-gates-20261121.test.mjs",
+    "tests/season2-map-first-conso-intake-20261121.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3027,7 +3029,9 @@
         "tests/season2-community-village-preview-20261121.test.mjs",
         "tests/season2-complete-community-facilities-20261121.test.mjs",
         "tests/season2-final-conso-staging-20261121.test.mjs",
-        "tests/season2-full-conso-source-release-gate-20261121.test.mjs"
+        "tests/season2-full-conso-source-release-gate-20261121.test.mjs",
+        "tests/season2-conso-intake-gates-20261121.test.mjs",
+        "tests/season2-map-first-conso-intake-20261121.test.mjs"
       ]
     },
     {

@@ -6,18 +6,27 @@ const React = require('react');
 const {act,create} = require('react-test-renderer');
 
 for(const [file,land] of [['index.tsx','/(tabs)/hub'],['index.web.tsx','/city']]){
-  test(file+' keeps boot readiness and pending Public selection scoped to the current account',async()=>{
+  test(file+' isolates account boot and enforces its signed Genesis navigation contract',async t=>{
     const prior=globalThis.IS_REACT_ACT_ENVIRONMENT;
     globalThis.IS_REACT_ACT_ENVIRONMENT=true;
     const redirects=[], selections=[], pending=[];
     const state={id:'fixture-first',profile:{},scopeLoading:true,scopes:[{scope_id:'public-first',scope_type:'PUBLIC'}],active:{scope_id:'workspace-first',scope_type:'ORG'},runtime:{},requiresAcceptance:false};
+    const profile=require('../eas.json').build['season2-genesis-production-aab'].env;
+    const envKeys=['EXPO_PUBLIC_APP_ENV','EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC','EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW'];
+    for(const key of envKeys){
+      const old=process.env[key];
+      process.env[key]=profile[key];
+      t.after(()=>{if(old===undefined) delete process.env[key];else process.env[key]=old;});
+    }
+    const genesis=require('../src/features/season2/genesis/genesisContract.ts');
+    assert.equal(genesis.isGenesisPreviewBuild(),true,'test must select the signed production profile');
     const selectScope=id=>new Promise(resolve=>{selections.push(id);pending.push(resolve);});
     const ports={
       react:React,
       'expo-router':{Redirect:({href})=>{redirects.push(href);return React.createElement('Redirect',{href});}},
       'react-native':{ActivityIndicator:'ActivityIndicator',View:'View'},
       '@/lib/theme':{colors:{}},
-      '@/features/season2/genesis/genesisContract':{isGenesisPreviewBuild:()=>true},
+      '@/features/season2/genesis/genesisContract':genesis,
       '@/providers/AuthProvider':{useAuth:()=>({session:state.id?{user:{id:state.id}}:null,loading:false,profile:state.profile})},
       '@/providers/BuklodScopeProvider':{useBuklodScope:()=>({loading:state.scopeLoading,scopes:state.scopes,activeScope:state.active,selectScope})},
       '@/providers/ComplianceProvider':{useCompliance:()=>({loading:false,requiresAcceptance:state.requiresAcceptance})},
@@ -53,6 +62,16 @@ for(const [file,land] of [['index.tsx','/(tabs)/hub'],['index.web.tsx','/city']]
         await update({runtime:{update_required:true}});
         assert.equal(tree.root.findByType('Redirect').props.href,'/system/update-required');
         await update({runtime:{}});
+      }
+      await update({runtime:{pilot_access_required:true,pilot_access_granted:false}});
+      assert.equal(tree.root.findByType('Redirect').props.href,'/system/pilot-access');
+      await update({runtime:{pilot_access_required:true,pilot_access_granted:true}});
+      assert.equal(tree.root.findByType('Redirect').props.href,land);
+      if(file==='index.tsx'){
+        process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC='false';
+        await update({profile:{...state.profile,legacy:true}});
+        assert.equal(tree.root.findByType('Redirect').props.href,'/(tabs)/buklod');
+        process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC=profile.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC;
       }
       await update({requiresAcceptance:true});
       assert.equal(tree.root.findByType('Redirect').props.href,'/privacy/consent');
