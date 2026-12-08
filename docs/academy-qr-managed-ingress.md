@@ -24,4 +24,8 @@ privacy, throttle, correct status, and rollback. The bundled QR page still
 needs the verified bridge URL and actual hosted assets. Do not change
 issuance or publish a browser URL until the coordinated release is ready.
 
-Browser export is now intentionally disabled (`connect-src 'none'`) unless the exact reviewed relay is explicitly configured after export. Proposed project hostname: `buklod-academy-qr.vercel.app`; this is a candidate identity, not an ownership or availability claim. After verifying actual project ownership, managed Firewall rule, upstream flags, synthetic status and rollback, run `node scripts/configure-academy-qr-web-export.mjs dist https://buklod-academy-qr.vercel.app` as part of protected web packaging. It changes only the exported HTML, not tracked source; the resulting web artifact must be verified and approved again before issuance. Do not run the configuration or enable issuance until that evidence exists. No direct browser fallback to v1.
+The exported browser uses `connect-src 'none'` and an empty ingress endpoint.
+The packaging command exits with an error until protected release evidence
+independently approves the exact web artifact and relay. The proposed
+hostname alone gives no authority to forward proofs. The current protected
+Genesis approval covers an Android artifact and its prepared backend receipt.

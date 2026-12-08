@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile,mkdtemp,writeFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {runInNewContext} from 'node:vm';
-import {configureAcademyQrHtml,configureExport,reviewedOrigin} from '../scripts/configure-academy-qr-web-export.mjs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const reviewedOrigin='https://buklod-academy-qr.vercel.app';
 import {createAcademyQrIngress} from '../services/academy-qr-ingress/academy-qr-ingress.mjs';
 const html=await readFile(new URL('../public/verify-academy-certificate.html',import.meta.url),'utf8');
 const js=await readFile(new URL('../public/verify-academy-certificate.js',import.meta.url),'utf8');
@@ -14,19 +16,33 @@ test('unconfigured or unreviewed host never receives opaque certificate proof',a
  for(const endpoint of ['', 'https://elsewhere.invalid/api/verify-academy-qr',reviewedOrigin+'.evil.test/api/verify-academy-qr',reviewedOrigin+'/api/verify-academy-qr?x=1']){
   assert.match(await browser(endpoint,()=>assert.fail('unconfigured endpoint fetched')),/temporarily unavailable/);
  }
- assert.throws(()=>configureAcademyQrHtml(html,'https://elsewhere.invalid'),/Unreviewed/);
 });
-test('export config binds CSP and exact same reviewed relay, no secrets or upstream direct call',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'qr-export-'));
- try{
-  await writeFile(join(dir,'verify-academy-certificate.html'),html);await writeFile(join(dir,'verify-academy-certificate.js'),js);
-  await configureExport(dir,reviewedOrigin);
-  const result=await readFile(join(dir,'verify-academy-certificate.html'),'utf8');
-  assert.ok(result.includes('connect-src '+reviewedOrigin+';'));
-  assert.ok(result.includes('content="'+reviewedOrigin+'/api/verify-academy-qr"'));
-  assert.doesNotMatch(result,/supabase\.co|service_role|ANON_JWT|INGRESS_TOKEN/);
-  await assert.rejects(configureExport(dir,reviewedOrigin),/Unexpected exported/);
- }finally{await rm(dir,{recursive:true,force:true});}
+test('packaging rejects a proposed origin and caller-supplied receipts without changing the export', async () => {
+ const entry = fileURLToPath(new URL('../scripts/configure-academy-qr-web-export.mjs', import.meta.url));
+ const dir = await mkdtemp(join(tmpdir(), 'qr-export-'));
+ const page = join(dir, 'verify-academy-certificate.html');
+ const client = join(dir, 'verify-academy-certificate.js');
+ try {
+  await writeFile(page, html);
+  await writeFile(client, js);
+  const receipt = {receiptId: 'synthetic', sourceSha: 'a'.repeat(40), archiveSha256: 'b'.repeat(64)};
+  const receiptPath = join(dir, 'receipt.json');
+  await writeFile(receiptPath, JSON.stringify(receipt));
+  for (const extra of [[], [receiptPath]]) {
+   const env = extra.length ? {
+    BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: JSON.stringify({androidOta: receipt}),
+    BUKLOD_GENESIS_BACKEND_CUTOVER_JSON: JSON.stringify(receipt),
+   } : {};
+   const result = spawnSync(process.execPath, [entry, dir, reviewedOrigin, ...extra], {env, encoding: 'utf8'});
+   assert.ifError(result.error);
+   assert.equal(result.status, 1);
+   assert.match(result.stderr, /protected web artifact approval unavailable/);
+   assert.equal(await readFile(page, 'utf8'), html);
+   assert.equal(await readFile(client, 'utf8'), js);
+  }
+ } finally {
+  await rm(dir, {recursive: true, force: true});
+ }
 });
 test('browser sends proof only through rate-limited managed ingress and fails closed on denial',async()=>{
  const jwt='fixture.'+Buffer.from(JSON.stringify({role:'anon',ref:'yhanxndaqbmuzbdqlblu'})).toString('base64url')+'.fixture';
