@@ -268,7 +268,9 @@
     "tests/sos-urgent-release-20261121.test.mjs",
     "tests/sos-urgent-responder-20261121.test.mjs",
     "tests/genesis-ota-freshness-foreground.test.mjs",
-    "tests/genesis-verified-stage-carryover-20261120.test.mjs"
+    "tests/genesis-verified-stage-carryover-20261120.test.mjs",
+    "tests/genesis-original-guide-ad-20261121.test.mjs",
+    "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2895,7 +2897,9 @@
     "tests/world-png-sprite-progress-20261121.test.mjs",
     "src/components/BuklodOtaFreshnessHost.native.tsx",
     "src/lib/buklodSilentOtaPolicy.ts",
-    "tests/genesis-ota-freshness-foreground.test.mjs"
+    "tests/genesis-ota-freshness-foreground.test.mjs",
+    ".buklod/scopes/genesis-main-first-view-ads-20261208.json",
+    "tests/genesis-first-view-android-fixture.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -2980,7 +2984,9 @@
         "tests/genesis-ad-coverage-database-security.test.mjs",
         "tests/genesis-dashboard-contrast-asset-integrity-20261120.test.mjs",
         "tests/genesis-mentoring-finance-standby-security.test.mjs",
-        "tests/genesis-wall-comment-budget-release-security.test.mjs"
+        "tests/genesis-wall-comment-budget-release-security.test.mjs",
+        "tests/genesis-original-guide-ad-20261121.test.mjs",
+        "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
       ]
     },
     {
