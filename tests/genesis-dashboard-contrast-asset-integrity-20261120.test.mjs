@@ -1,3 +1,4 @@
+import verifyWall from './genesis-wall-backdrop.test.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,6 @@ const source = {
   cluster: read('src/components/BuklodClusterHomeCommandCenterImpl.tsx'),
   organization: read('src/components/BuklodScopeHomeDashboard.tsx'),
   scope: read('src/app/scope/index.tsx'),
-  wallRail: read('src/components/BuklodCommunityWallProfileBubbles.tsx'),
   connect: read('src/components/connect/ConnectThreadBackground.tsx'),
   connectInbox: read('src/app/(tabs)/messages.tsx'),
   gallery: read('src/features/season2/genesis/genesisGalleryAssets.ts'),
@@ -37,10 +37,11 @@ test('Dashboard backdrops are visible in Genesis, without changing Season 1 or n
   assert.match(source.organization, /GENESIS_ORG \? 'transparent' : '#F2F7FD'/);
   assert.match(source.background, /GENESIS_GALAXY_IMAGES.nebula/);
   assert.match(source.background, /GenesisAtmosphere active=\{active\}/);
-  assert.match(source.wallRail, /GENESIS_WALL \? <View pointerEvents="none"/);
   assert.match(source.cluster, /BuklodFirstViewAd placement="cluster"/);
   assert.match(source.connectInbox, /BuklodFirstViewAd/);
 });
+
+test('Genesis First Light stays behind the interactive public Wall feed', () => verifyWall(true, 'cloudWhite'));
 
 test('Connect inbox uses local static Galaxy imagery while thread backgrounds stay user-safe', () => {
   assert.match(source.connectInbox, /<ConnectThreadBackground style=\{styles.screen\} genesisInbox>/);

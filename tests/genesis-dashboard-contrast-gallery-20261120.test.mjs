@@ -1,3 +1,4 @@
+import verifyWall from './genesis-wall-backdrop.test.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -25,9 +26,8 @@ test('Cosmic animation is deactivated when unfocused or reduced motion is enable
  assert.match(visuals,/GENESIS_GALAXY_IMAGES.creation/);
  assert.match(contract,/focused&&c.appActive&&!c.reducedMotion/);
 });
-test('Owned Galaxy image gallery is statically bundled and only enabled for Genesis',()=>{
+test('Owned Galaxy image gallery is statically bundled and only enabled for Genesis',async ()=>{
  const gallery=read('src/features/season2/genesis/genesisGalleryAssets.ts');
- const wall=read('src/components/BuklodCommunityWallProfileBubbles.tsx');
  for(const name of ['nebula','creation','earth']) assert.match(gallery,new RegExp('galaxy/'+name+'\\.jpg'));
- assert.match(wall,/GENESIS_WALL \? <View pointerEvents="none"/);
+ await verifyWall(false, 'nightPine');
 });

@@ -53,6 +53,7 @@ function NoteBubble({
   note,
   textColor,
   secondaryColor = textColor,
+  labelBackground,
   editable = false,
   mine = false,
   saving = false,
@@ -61,6 +62,7 @@ function NoteBubble({
   note?: string | null;
   textColor: string;
   secondaryColor?: string;
+  labelBackground?: string;
   editable?: boolean;
   mine?: boolean;
   saving?: boolean;
@@ -130,7 +132,11 @@ function NoteBubble({
         onPress={() => setEditing(true)}
         style={styles.noteAddWrap}
       >
-        <Text style={[styles.noteAddText, { color: secondaryColor }]}>
+        <Text style={[
+          styles.noteAddText,
+          { color: secondaryColor, backgroundColor: labelBackground },
+          GENESIS_WALL && { opacity: 1 },
+        ]}>
           Add note
         </Text>
       </Pressable>
@@ -159,6 +165,9 @@ function NoteBubble({
 
 function BuklodCommunityConnectRail() {
   const { theme, paletteId } = useBuklodTheme();
+  // Only back the labels where First Light can place a planet behind them.
+  const labelBackground = GENESIS_WALL && paletteId === 'cloudWhite'
+    ? 'rgba(255,254,250,0.88)' : undefined;
   const { profile, user } = useAuth();
   const [contacts, setContacts] = useState<ConnectSuggestedContact[]>([]);
   const [searchContacts, setSearchContacts] = useState<ConnectSuggestedContact[]>([]);
@@ -399,6 +408,7 @@ function BuklodCommunityConnectRail() {
               note={selfContact.quick_note}
               textColor="#173626"
               secondaryColor={theme.textSecondary}
+              labelBackground={labelBackground}
               editable
               mine
               saving={selfSaving}
@@ -416,11 +426,11 @@ function BuklodCommunityConnectRail() {
 
             <Text
               numberOfLines={1}
-              style={[styles.name, { color: theme.textPrimary }]}
+              style={[styles.name, { color: theme.textPrimary, backgroundColor: labelBackground }]}
             >
               {firstName(selfContact.full_name)}
             </Text>
-            <Text numberOfLines={1} style={[styles.rank, { color: theme.textMuted }]}>
+            <Text numberOfLines={1} style={[styles.rank, { color: theme.textMuted, backgroundColor: labelBackground }]}>
               My note
             </Text>
           </View>
@@ -465,6 +475,7 @@ function BuklodCommunityConnectRail() {
                 styles.name,
                 {
                   color: theme.textSecondary,
+                  backgroundColor: labelBackground,
                   fontWeight: contact.unread_count > 0 ? '900' : '800',
                 },
               ]}
@@ -474,7 +485,7 @@ function BuklodCommunityConnectRail() {
 
             <Text
               numberOfLines={1}
-              style={[styles.rank, { color: theme.textMuted }]}
+              style={[styles.rank, { color: theme.textMuted, backgroundColor: labelBackground }]}
             >
               {contact.rank_name || 'Circle Starter V'}
             </Text>

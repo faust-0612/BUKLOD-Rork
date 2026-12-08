@@ -1,3 +1,4 @@
+import verifyWall from './genesis-wall-backdrop.test.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,9 +11,9 @@ test('Genesis dark card and Cluster feature tiles have WCAG AAA body-text contra
  assert.ok(contrast('#D4E3F4','#102B47')>7);
  assert.ok(contrast('#F4F8FF','#122748')>7);
 });
-test('Wall gallery is decorative only and leaves feed and ads unaffected',()=>{
+test('Wall gallery is decorative only and leaves feed and ads unaffected',async ()=>{
  const wall=read('src/components/BuklodCommunityWallProfileBubbles.tsx');
- assert.match(wall,/GENESIS_WALL \? <View pointerEvents="none"/);
+ await verifyWall(true, 'nightPine');
  assert.match(wall,/GENESIS_GALAXY_IMAGES\.nebula/);
  assert.doesNotMatch(wall,/admob|adsProvider|AdMob.*remove/i);
 });
