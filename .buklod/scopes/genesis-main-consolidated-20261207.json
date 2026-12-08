@@ -324,7 +324,8 @@
     "tests/ptt-responsive-hold.test.cjs",
     "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
     "tests/genesis-coordinator-offline-drafts.test.cjs",
-    "tests/genesis-coordinator-reminder-focus.test.cjs"
+    "tests/genesis-coordinator-reminder-focus.test.cjs",
+    "tests/genesis-mission-journal-submission.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2973,7 +2974,9 @@
     ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json",
     ".buklod/scopes/genesis-coordinator-offline-drafts-20261209.json",
     "tests/genesis-coordinator-offline-drafts.test.cjs",
-    "tests/genesis-coordinator-reminder-focus.test.cjs"
+    "tests/genesis-coordinator-reminder-focus.test.cjs",
+    "src/app/formation/mission-journal.tsx",
+    "tests/genesis-mission-journal-submission.test.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3009,7 +3012,8 @@
         "tests/genesis-premium-visual-assets-20261129.test.mjs",
         "tests/genesis-main-kingdom-library-20261208.test.cjs",
         "tests/genesis-coordinator-offline-drafts.test.cjs",
-        "tests/genesis-coordinator-reminder-focus.test.cjs"
+        "tests/genesis-coordinator-reminder-focus.test.cjs",
+        "tests/genesis-mission-journal-submission.test.cjs"
       ]
     },
     {
@@ -3058,7 +3062,8 @@
         "tests/season2-conso-intake-gates-20261121.test.mjs",
         "tests/season2-map-first-conso-intake-20261121.test.mjs",
         "tests/genesis-coordinator-offline-drafts.test.cjs",
-        "tests/genesis-coordinator-reminder-focus.test.cjs"
+        "tests/genesis-coordinator-reminder-focus.test.cjs",
+        "tests/genesis-mission-journal-submission.test.cjs"
       ]
     },
     {
@@ -3106,7 +3111,8 @@
         "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
         "tests/genesis-verified-stage-carryover-20261120.test.mjs",
         "tests/genesis-cluster-scope-contrast.test.cjs",
-        "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs"
+        "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs",
+        "tests/genesis-mission-journal-submission.test.cjs"
       ]
     },
     {

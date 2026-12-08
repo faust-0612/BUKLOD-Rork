@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -7,14 +7,22 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 
 import { Button, Card, SectionTitle, shared } from '@/components/UI';
-import { formationCopy } from '@/lib/formationCopy';
+import { useAuth } from '@/providers/AuthProvider';
+import { supabase } from '@/lib/supabase';
 import { submitFormationMissionJournal } from '@/lib/buklodFormationProgress';
 import { colors } from '@/lib/theme';
 
 export default function FormationMissionJournalScreen() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Redirect href="/(auth)/login" />;
+  return <FormationMissionJournalForm key={user.id} owner={user.id} />;
+}
+
+function FormationMissionJournalForm({ owner }: { owner: string }) {
   const [missionField, setMissionField] = useState('');
   const [targetPeople, setTargetPeople] = useState('');
   const [observedNeed, setObservedNeed] = useState('');
@@ -28,7 +36,25 @@ export default function FormationMissionJournalScreen() {
   const [locationNote, setLocationNote] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const saving = useRef(false);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  async function isCurrentOwner() {
+    if (!active.current) return false;
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      return !error && active.current && data.session?.user.id === owner;
+    } catch {
+      return false;
+    }
+  }
+
   const submit = async () => {
+    if (saving.current || !active.current) return;
     if (plannedAction.trim().length < 5 && whatHappened.trim().length < 5) {
       return Alert.alert(
         'Mission Journal',
@@ -36,8 +62,10 @@ export default function FormationMissionJournalScreen() {
       );
     }
 
+    saving.current = true;
     setBusy(true);
     try {
+      if (!await isCurrentOwner()) return;
       await submitFormationMissionJournal({
         mission_field: missionField.trim() || undefined,
         target_people_group: targetPeople.trim() || undefined,
@@ -56,15 +84,14 @@ export default function FormationMissionJournalScreen() {
         action_category: 'MISSION',
       });
 
+      if (!await isCurrentOwner()) return;
       Alert.alert('Submitted', 'Your mission journal entry was submitted for review.');
       router.back();
-    } catch (e: unknown) {
-      Alert.alert(
-        'Submission failed',
-        e instanceof Error ? e.message : 'Please try again.',
-      );
+    } catch {
+      if (await isCurrentOwner()) Alert.alert('Submission not confirmed', 'Check your entry status before trying again.');
     } finally {
-      setBusy(false);
+      saving.current = false;
+      if (active.current) setBusy(false);
     }
   };
 

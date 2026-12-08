@@ -573,7 +573,8 @@ export async function submitFormationMissionJournal(
     throw error;
   }
 
-  return String(data);
+  if (typeof data !== 'string' || !data.trim()) throw new Error('Missing Mission Journal receipt');
+  return data;
 }
 
 export async function createMyFormationMissionProject(input?: {
