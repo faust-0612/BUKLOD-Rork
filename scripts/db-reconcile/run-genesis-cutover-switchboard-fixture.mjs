@@ -1,3 +1,5 @@
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
@@ -7,7 +9,7 @@ const read=p=>readFile(new URL('./'+p,import.meta.url),'utf8');
 const rows=(q,p)=>db.query(q,p).then(x=>x.rows);
 const receipt={
  releaseSha:'a'.repeat(40),artifactSourceSha:'b'.repeat(40),bundleSha256:'c'.repeat(64),
- runtime:'2.0.6-genesis-production-rc',legacyManifestId:'11111111-1111-1111-1111-111111111111',
+ runtime:'2.0.6-genesis-production-rc',legacyManifestId:'aaaaaaaa-1111-1111-1111-111111111111',
  legacyCutoffDisabled:true,proofs:Object.fromEntries(['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','GovernmentUpdates','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','CommunityCoordinator','Rollback'].map(n=>[n,'fixture-only:'+n]))
 };
 const live={runtime:receipt.runtime,bundleSha256:receipt.bundleSha256,legacyManifestId:receipt.legacyManifestId,genesisManifestId:'22222222-2222-2222-2222-222222222222'};
@@ -65,12 +67,23 @@ try {
  assert.deepEqual(await rows('select array_agg(jobid order by jobid) as active from cron.job where active'),[{active:[7]}]);
  await assert.rejects(call('enable', receipt,{...live,bundleSha256:'d'.repeat(64)}),/Verified Android delivery/);
  await assert.rejects(call('rollback', receipt,{}),/Client baseline/);
+ // Execute the operator's generated enable transaction against this in-memory catalog.
+ const composer=fileURLToPath(new URL('./compose-genesis-coordinated-cutover.mjs',import.meta.url));
+ const enableSql=execFileSync(process.execPath,[composer,'enable'],{encoding:'utf8'});
+ const literal=value=>"'"+JSON.stringify(value).replaceAll("'","''")+"'";
+ const enable=observed=>db.exec(enableSql.replace(":'genesis_receipt'",literal(receipt))
+   .replace(":'genesis_observed'",literal(observed)));
+ await assert.rejects(enable({...live,genesisManifestId:receipt.legacyManifestId.toUpperCase()}),/Verified Android delivery/);
+ await db.exec('ROLLBACK');
+ assert.deepEqual(await rows('select phase from private.buklod_genesis_cutover_receipt_v1'),[{phase:'prepared'}]);
+ assert.deepEqual(await rows('select jobid from cron.job where active'),[{jobid:7}]);
  // A late failing singleton leaves already-touched cron rows unchanged.
  await db.exec('update private.buklod_abaka_auto_cutover_v1 set enabled=true');
  await assert.rejects(call('enable',receipt,live),/Genesis standby flag drift/);
  assert.deepEqual(await rows('select array_agg(jobid order by jobid) as active from cron.job where active'),[{active:[7]}]);
  await db.exec('update private.buklod_abaka_auto_cutover_v1 set enabled=false');
- assert.equal(await call('enable',receipt,live),'enabled');
+ await enable(live);
+ assert.deepEqual(await rows('select phase from private.buklod_genesis_cutover_receipt_v1'),[{phase:'enabled'}]);
  for(const n of ['timed_reward','mentoring_dispatch','mentoring_share','mentoring_extended_reward','mentoring_finance_operator'])assert.equal((await rows('select enabled from private.buklod_'+n+'_cutover_v1'))[0].enabled,true);
  assert.deepEqual(await rows('select array_agg(jobid order by jobid) as active from cron.job where active'),[{active:[2,3,4,5,6,7]}]);
  await assert.rejects(call('rollback',receipt,{clientBaselineRestored:true}),/Canonical SALIKSIK/);

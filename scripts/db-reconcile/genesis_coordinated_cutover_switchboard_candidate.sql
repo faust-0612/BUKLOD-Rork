@@ -76,7 +76,7 @@ begin
     or p_observed->>'bundleSha256' is distinct from bundle_sha256
     or p_observed->>'legacyManifestId' is distinct from prior_legacy
     or coalesce(p_observed->>'genesisManifestId','') !~ '^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$'
-    or p_observed->>'genesisManifestId'=prior_legacy) then
+    or lower(p_observed->>'genesisManifestId')=lower(prior_legacy)) then
      raise exception 'Verified Android delivery and unchanged legacy manifest required';
   end if;
   if p_phase='rollback' and p_observed->'clientBaselineRestored' is distinct from 'true'::jsonb then

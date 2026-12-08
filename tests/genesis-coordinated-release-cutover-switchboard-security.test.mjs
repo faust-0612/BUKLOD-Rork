@@ -49,3 +49,10 @@ test('publisher and database require identical evidence identities',async()=>{
  assert.ok(match);
  assert.deepEqual([...match[1].matchAll(/'([^']+)'/g)].map(m=>m[1]),backendChecks);
 });
+
+test('prepare installs the manifest identity guard before the receipt is recorded',async()=>{
+ const sql=await composeGenesisCutover('prepare');
+ const guard=sql.indexOf("lower(p_observed->>'genesisManifestId')=lower(prior_legacy)");
+ assert.ok(guard>=0);
+ assert.ok(guard<sql.lastIndexOf("SELECT private.buklod_genesis_switchboard_v1('prepare'"));
+});
