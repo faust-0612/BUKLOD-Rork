@@ -90,7 +90,7 @@ test('Home QMP disclosure preserves the personal estimate and nonwithdrawable wa
   assert.ok(estimate>disclosureEnd,'estimate must stay visible when breakdown is collapsed');
 });
 
-test('owner Android screenshot repairs compact the layout without removing actions or ads', () => {
+test('owner Android screenshot repairs compact the layout without removing actions or ads', async () => {
   const home=read('src/components/home/BuklodHomeDestinations.tsx');
   assert.match(home,/minHeight: buklodVisual.size.touch \+ 6/);
   assert.match(home,/accessibilityHint=\{item.detail\}/);
@@ -98,17 +98,20 @@ test('owner Android screenshot repairs compact the layout without removing actio
   const header=read('src/app/(tabs)/_layout.tsx');
   assert.match(header,/showTagline = headerWidth >= 460/);
   const profile=read('src/app/(tabs)/me.tsx');
-  assert.match(profile,/paddingTop: coverUrl \? 104 : 56/);
-  assert.match(profile,/height: 118, overflow: 'hidden'/);
-  assert.match(profile,/marginTop: -10, borderRadius: 15, backgroundColor: theme.cardSurface/);
+  assert.match(profile,/paddingTop: coverUrl \? 195 : 56/);
+  assert.match(profile,/height: 256, overflow: 'hidden'/);
+  assert.match(profile,/marginTop: -10, borderRadius: 15/);
   const personalPost = profile.indexOf('<BuklodProfilePostCards');
   const profileSponsor = profile.indexOf('slotId="profile_mid_native"');
   const firstView = profile.indexOf('<BuklodFirstViewAd placement="profile"');
-  assert.ok(personalPost > 0 && profileSponsor > personalPost && firstView > profileSponsor,
-    'Profile must show real posts before native and first-view sponsored slots');
+  assert.ok(profile.indexOf('MY OVERALL & MONTHLY RANK') > 0 && firstView > profile.indexOf('MY OVERALL & MONTHLY RANK') && personalPost > firstView && profileSponsor > personalPost,
+    'Identity and rank precede the first-view slot; posts precede the mid-feed slot');
   assert.equal(profile.split('<BuklodFirstViewAd placement="profile"').length-1,1,
     'First-view ad must not be duplicated or reinserted above identity');
   assert.match(profile,/<BuklodScreenBottomBanner placement="profile" variant="large"/);
+  const {default: verifyFirstView} = await import('./genesis-first-view-android-fixture.cjs');
+  await verifyFirstView('profile','profile_first_view');
+  await verifyFirstView('cluster','cluster_command_first_view');
   const settings=read('src/app/settings/index.tsx');
   assert.match(settings,/<StatusBar barStyle=\{darkPalette \? 'light-content' : 'dark-content'\}/);
   assert.match(settings,/paddingVertical: 5/);

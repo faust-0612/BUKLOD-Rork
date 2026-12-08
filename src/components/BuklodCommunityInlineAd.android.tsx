@@ -607,6 +607,10 @@ export default function BuklodCommunityInlineAd({
   }, [bannerLoaded, diagnosticPlacement, pathname, placementId]);
 
   if (!active || !routeSafe) return null;
+  const dashboardFirstView = firstView && (
+    surface === 'home' || surface === 'profile' || surface === 'cluster_dashboard'
+  );
+  if (dashboardFirstView && (!sdkReady || (!nativeUnitId && !bannerUnitId))) return null;
 
   if ((!eligible && !hasLoadedCreative) ||
       !sdkReady || (!adNetworkAvailable && !hasLoadedCreative)) {
@@ -704,6 +708,7 @@ export default function BuklodCommunityInlineAd({
         ? [styles.bannerShell, usePostRectangle ? styles.rectangleBannerShell : styles.compactBannerShell]
         : styles.pendingBannerShell}
       pointerEvents={bannerLoaded ? 'auto' : 'none'}
+      importantForAccessibility={dashboardFirstView && !bannerLoaded ? 'no-hide-descendants' : 'auto'}
     >
       {bannerLoaded ? <Text style={styles.label}>Sponsored</Text> : null}
       <View style={usePostRectangle ? styles.rectangleArea : styles.bannerArea}>

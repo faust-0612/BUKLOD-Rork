@@ -1,0 +1,62 @@
+{
+  "contractVersion": 2,
+  "baseRef": "a7f768c3a13c8b78bfebe4cbbe1580c26a28c306",
+  "objective": "Collapse unavailable first-view dashboard inventory and exclude the pending fallback from Android accessibility.",
+  "productionBaselineEvidence": "DEV only. Draft #1291 exact run 47979189920 recorded 1709/1770 cumulative passes. Installed production and RC behavior unverified.",
+  "chosenApproach": "Gate the existing Android dashboard first-view render and accessibility subtree. Keep the measurable probe for eligible requests.",
+  "selectionRationale": "A denied slot has no measurement requirement until eligibility changes. Android accessibility and touch eligibility are independent.",
+  "alternativeApproaches": [
+    "A new dashboard footer would duplicate existing SDK placements.",
+    "Clipping or unmounting a pending banner would interfere with loading and SDK visibility."
+  ],
+  "riskAreas": [
+    "ads-monetization",
+    "app-runtime",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/genesis-original-guide-ad-20261121.test.mjs",
+    "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-main-first-view-ads-20261208.json",
+    "src/components/BuklodCommunityInlineAd.android.tsx",
+    "tests/genesis-first-view-android-fixture.cjs",
+    "tests/genesis-original-guide-ad-20261121.test.mjs",
+    "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
+  ],
+  "preserveBehaviors": [
+    "Preserve native-first inventory, banner fallback, existing units, viewport measurement and SDK impression callbacks.",
+    "Keep Home navigation immediate and preserve existing Profile cover geometry, rank, posts and ad order."
+  ],
+  "acceptanceChecks": [
+    "Mount the Home tab and open Kingdom during a pending synthetic request.",
+    "Exercise denied consent, native success, sequential banner fallback, loading accessibility, actual SDK callback accounting and terminal failure on dashboard placements."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "ads-finance-points",
+      "reason": "Android dashboard ad eligibility and pending accessibility",
+      "preservedBehaviors": [
+        "Preserve native-first inventory, banner fallback, existing units, viewport measurement and SDK impression callbacks.",
+        "Keep Home navigation immediate and preserve existing Profile cover geometry, rank, posts and ad order."
+      ],
+      "tests": [
+        "tests/genesis-original-guide-ad-20261121.test.mjs",
+        "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
+      ]
+    },
+    {
+      "id": "app-runtime",
+      "reason": "Android dashboard ad eligibility and pending accessibility",
+      "preservedBehaviors": [
+        "Preserve native-first inventory, banner fallback, existing units, viewport measurement and SDK impression callbacks.",
+        "Keep Home navigation immediate and preserve existing Profile cover geometry, rank, posts and ad order."
+      ],
+      "tests": [
+        "tests/genesis-original-guide-ad-20261121.test.mjs",
+        "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
+      ]
+    }
+  ]
+}
