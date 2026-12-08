@@ -45,7 +45,7 @@ function check(label, ink, background) {
   assert.ok(ratio >= 4.5, label+' '+ink+' on RGB '+background+' = '+ratio.toFixed(2));
 }
 
-async function verifyClusterScope(t) {
+async function verifyClusterScope(t, appearance = 'nightPine') {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const scope = {scope_id:'sample',scope_type:'CLUSTER',name:'Sample',is_admin:true};
   const rows = {
@@ -82,6 +82,7 @@ async function verifyClusterScope(t) {
     '@/features/season2/genesis/genesisGalleryAssets':{GENESIS_GALAXY_IMAGES:{earth:'earth'}},
     '@/features/season2/genesis/GenesisVisuals':{GenesisCosmosBackground:'Cosmos'},
     '@/features/season2/genesis/GenesisCosmicSky':'Sky',
+    '@/features/season2/genesis/GenesisFirstLightScene':{GenesisFirstLightScene:'FirstLight'},
     '@/components/BuklodQrMatrix':{BuklodQrMatrix:'QR'},
     '@/lib/buklodScopeHomeAssets':{pickBuklodScopeHomeMedia:async()=>({name:'sample.png',mediaType:'image',mimeType:'image/png',size:100,uri:'local'})},
   };
@@ -97,7 +98,7 @@ async function verifyClusterScope(t) {
   const authority = load('src/features/season2/genesis/seasonThemeAuthority.ts',ports);
   ports[genesis+'seasonThemeAuthority'] = authority;
   ports['@/providers/BuklodThemeProvider'] = {useBuklodTheme:()=>({
-    theme:authority.GENESIS_GLOBAL_ROLES,paletteId:'nightPine',
+    theme:authority.GENESIS_GLOBAL_ROLES,paletteId:appearance,
   })};
   for (const name of ['BuklodClusterHomeCommandCenterImpl','BuklodClusterHomeCommandCenter']) {
     ports['@/components/'+name] = load('src/components/'+name+'.tsx',ports).default;
@@ -138,6 +139,23 @@ async function verifyClusterScope(t) {
       check(label,icon.props.color,rgb(style(nearestSurface(icon)).backgroundColor));
     }
   };
+  const taskTile = control('Open Tasks & Assignments');
+  const isLight = appearance === 'cloudWhite';
+  const artwork = root.findAllByType(isLight ? 'FirstLight' : 'Sky');
+  assert.ok(artwork.length, 'Cluster should render artwork for this appearance');
+  assert.ok(artwork.every(node => node.parent.props.pointerEvents === 'none'),
+    'The decorative background must not intercept gestures');
+  assert.equal(taskTile.props.accessibilityState.expanded, false);
+  if (isLight) {
+    await tap(taskTile);
+    assert.equal(taskTile.props.accessibilityState.expanded, true);
+    assert.equal(style(taskTile).backgroundColor, '#16665F');
+    checkText('Open · tap to close');
+    checkText('Tasks & Assignments');
+    await tap(taskTile);
+    assert.equal(taskTile.props.accessibilityState.expanded, false);
+    return;
+  }
   verifyNav();
   checkText('Storm drill');
   checkText('EMERGENCY NOTICE');
@@ -176,5 +194,7 @@ async function verifyClusterScope(t) {
 
 module.exports = verifyClusterScope;
 if (require.main === module) {
-  require('node:test')('Cluster and managed-scope dark contrast through the mounted workspace', verifyClusterScope);
+  const test = require('node:test');
+  test('Cluster and managed-scope dark contrast through the mounted workspace', verifyClusterScope);
+  test('Expanded Cluster panels keep light appearance labels readable', t => verifyClusterScope(t, 'cloudWhite'));
 }

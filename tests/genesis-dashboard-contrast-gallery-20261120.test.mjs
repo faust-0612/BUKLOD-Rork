@@ -9,14 +9,11 @@ test('Genesis surfaces do not cover the moving first-light background with white
  const scope=read('src/app/scope/index.tsx');
  assert.match(cluster,/GENESIS_CLUSTER \? 'transparent' : '#F2F7FD'/);
  assert.match(org,/GENESIS_ORG \? 'transparent' : '#F2F7FD'/);
- assert.match(scope,/canUserSelectTheme\(\) \? '#F4F9FF' : 'rgba\(15,32,59,\.94\)'/);
+ assert.match(scope,/backgroundColor: canUserSelectTheme\(\) \? '#F4F9FF' : activeTheme\.headerSurface/);
 });
-test('Cluster selected panels keep legible text and the card orbital background does not capture gestures',()=>{
- const cluster=read('src/components/BuklodClusterHomeCommandCenterImpl.tsx');
- assert.match(cluster,/clusterInk = GENESIS_CLUSTER \? '#F8FAFF'/);
- assert.match(cluster,/clusterMuted = GENESIS_CLUSTER \? '#D4E3F4'/);
- assert.match(cluster,/GenesisCosmicSky active=\{false\} minimal transparent/);
- assert.match(cluster,/featureTileText:\{color:GENESIS_CLUSTER/);
+test('Cluster selected panels keep legible text and the card orbital background does not capture gestures', async t => {
+ const {default: verifyClusterScope} = await import('./genesis-cluster-scope-contrast.test.cjs');
+ await verifyClusterScope(t, 'cloudWhite');
 });
 test('Cosmic animation is deactivated when unfocused or reduced motion is enabled',()=>{
  const visuals=read('src/features/season2/genesis/GenesisVisuals.tsx');

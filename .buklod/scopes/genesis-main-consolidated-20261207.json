@@ -3069,7 +3069,8 @@
         "Preserve the Galaxy artwork, First Light treatment, icon-only managed tabs, accessible names, role checks, route handling, uploads and reads."
       ],
       "tests": [
-        "tests/genesis-cluster-scope-contrast.test.cjs"
+        "tests/genesis-cluster-scope-contrast.test.cjs",
+        "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs"
       ]
     }
   ]
