@@ -114,6 +114,7 @@
     ".buklod/scopes/genesis-unified-eas-signature-guard-20261122.json",
     ".buklod/scopes/genesis-unified-godot-native-staging-20261122.json",
     ".buklod/scopes/genesis-wall-ambiguous-publish-recovery-20261206.json",
+    ".buklod/scopes/genesis-wall-backdrop-20261208.json",
     ".buklod/scopes/genesis-wall-comment-budget-release-20261207.json",
     ".buklod/scopes/genesis-wall-media-tus-recovery-20261206.json",
     ".buklod/scopes/genesis-wall-outbox-basic-video-20261206.json",
@@ -244,9 +245,13 @@
     "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
     "tests/genesis-cluster-scope-contrast.test.cjs",
     "tests/genesis-connect-shared-reconciliation-20261203.test.mjs",
+    "tests/genesis-dashboard-contrast-asset-integrity-20261120.test.mjs",
+    "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs",
+    "tests/genesis-galaxy-wall-cluster-scope-20261120.test.mjs",
     "tests/genesis-kingdom-kl-dictionary-visuals-20261121.test.mjs",
     "tests/genesis-mentoring-finance-standby-security.test.mjs",
     "tests/genesis-ptt-sos-conso-runtime-20261122.test.mjs",
+    "tests/genesis-wall-backdrop.test.cjs",
     "tests/genesis-wall-comment-budget-release-security.test.mjs",
     "tests/genesis-wall-outbox-media-security.test.mjs",
     "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
@@ -376,6 +381,7 @@
     ".buklod/scopes/genesis-unified-eas-signature-guard-20261122.json",
     ".buklod/scopes/genesis-unified-godot-native-staging-20261122.json",
     ".buklod/scopes/genesis-wall-ambiguous-publish-recovery-20261206.json",
+    ".buklod/scopes/genesis-wall-backdrop-20261208.json",
     ".buklod/scopes/genesis-wall-comment-budget-release-20261207.json",
     ".buklod/scopes/genesis-wall-media-tus-recovery-20261206.json",
     ".buklod/scopes/genesis-wall-outbox-basic-video-20261206.json",
@@ -2720,6 +2726,7 @@
     "tests/genesis-verified-stage-carryover-20261120.test.mjs",
     "tests/genesis-video-scroll-startup-20261201.test.mjs",
     "tests/genesis-wall-ambiguous-publish-recovery.test.mjs",
+    "tests/genesis-wall-backdrop.test.cjs",
     "tests/genesis-wall-comment-budget-release-security.test.mjs",
     "tests/genesis-wall-connect-ads-navigation-quiz-20261120.test.mjs",
     "tests/genesis-wall-outbox-composer-navigation.test.mjs",
@@ -2907,6 +2914,7 @@
         "supabase/tests/bsoc_recovery_r2_runtime.sql",
         "tests/bsoc-closed-loop-recovery-20261207.test.cjs",
         "tests/community-coordinator-marketing.test.mjs",
+        "tests/genesis-wall-backdrop.test.cjs",
         "tests/genesis-wall-outbox-media-security.test.mjs",
         "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
       ]
@@ -2918,8 +2926,9 @@
         "Preserve upload authorization, existing playback/ads, private media isolation and uncertain publication protection."
       ],
       "tests": [
-        "tests/genesis-wall-outbox-media-security.test.mjs",
-        "tests/community-fullscreen-video-ota-20261111.test.mjs"
+        "tests/community-fullscreen-video-ota-20261111.test.mjs",
+        "tests/genesis-wall-backdrop.test.cjs",
+        "tests/genesis-wall-outbox-media-security.test.mjs"
       ]
     },
     {
