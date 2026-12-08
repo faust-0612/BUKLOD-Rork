@@ -17,12 +17,13 @@
     "backend-security"
   ],
   "regressionTests": [
-    "scripts/db-reconcile/test-referral-participation-hold.mjs"
+    "tests/genesis-participation-standby-evidence.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/scopes/genesis-referral-participation-evidence-20261209.json",
     "scripts/db-reconcile/test-referral-participation-hold.mjs",
-    "supabase/finance-dev/referral_qualification_provenance_candidate.sql"
+    "supabase/finance-dev/referral_qualification_provenance_candidate.sql",
+    "tests/genesis-participation-standby-evidence.test.mjs"
   ],
   "acceptanceChecks": [
     "Replay the same awards through independent qualifying, active and fraud-blocked states.",

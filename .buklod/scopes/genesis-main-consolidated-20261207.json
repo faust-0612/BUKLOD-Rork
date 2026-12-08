@@ -329,7 +329,7 @@
     "tests/genesis-coordinator-reminder-focus.test.cjs",
     "tests/genesis-mission-journal-submission.test.cjs",
     "supabase/tests/buklod_connect_participation_hold_fixture.sql",
-    "scripts/db-reconcile/test-referral-participation-hold.mjs"
+    "tests/genesis-participation-standby-evidence.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2985,7 +2985,8 @@
     "supabase/tests/buklod_connect_participation_hold_fixture.sql",
     ".buklod/scopes/genesis-referral-participation-evidence-20261209.json",
     "scripts/db-reconcile/test-referral-participation-hold.mjs",
-    "supabase/finance-dev/referral_qualification_provenance_candidate.sql"
+    "supabase/finance-dev/referral_qualification_provenance_candidate.sql",
+    "tests/genesis-participation-standby-evidence.test.mjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3107,7 +3108,7 @@
         "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs",
         "tests/genesis-206-staging-points-readonly-20261124.test.mjs",
         "supabase/tests/buklod_connect_participation_hold_fixture.sql",
-        "scripts/db-reconcile/test-referral-participation-hold.mjs"
+        "tests/genesis-participation-standby-evidence.test.mjs"
       ]
     },
     {
@@ -3180,7 +3181,7 @@
         "tests/genesis-drawer-account-read.test.cjs",
         "tests/season2-genesis-native-drawer-20261120.test.mjs",
         "supabase/tests/buklod_connect_participation_hold_fixture.sql",
-        "scripts/db-reconcile/test-referral-participation-hold.mjs"
+        "tests/genesis-participation-standby-evidence.test.mjs"
       ]
     },
     {
