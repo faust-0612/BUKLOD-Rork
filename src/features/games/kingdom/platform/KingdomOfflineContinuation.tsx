@@ -220,9 +220,12 @@ export function KingdomOfflineContinuation({ gameId }: { gameId: string }) {
           <Text style={styles.encounterNumber}>{i+1}/3</Text>
         </View>
         <View style={styles.encounterScene} accessibilityLabel="Visual game clues">
-          {(item.visualTokens ?? []).map((symbol,k)=><View key={k} style={styles.encounterSymbol}>
-            <Text style={styles.encounterSymbolText}>{symbol}</Text>
-          </View>)}
+          {(item.visualTokens ?? []).map((symbol,k)=>{
+            const compassTurn = item.mode==='compass' && / (LEFT|RIGHT)$/.test(symbol);
+            return <View key={k} style={[styles.encounterSymbol, compassTurn && styles.compassTurn]}>
+              <Text style={[styles.encounterSymbolText, compassTurn && styles.compassTurnText]}>{symbol}</Text>
+            </View>;
+          })}
         </View>
         <Text style={styles.questionText}>{item.prompt}</Text>
         {phase==='playing' && hasWisdom && wisdomHintIndex===null ?
@@ -298,6 +301,9 @@ const styles=StyleSheet.create({
   encounterSymbol:{width:43,height:48,backgroundColor:'#355f56',borderRadius:12,
     justifyContent:'center',alignItems:'center',borderColor:'#8bb5a4',borderWidth:1},
   encounterSymbolText:{fontSize:25},
+  // Turn labels need room for words and large text, not the fixed emoji tile.
+  compassTurn:{width:'auto',height:'auto',minHeight:48,paddingHorizontal:8,paddingVertical:6,maxWidth:'100%'},
+  compassTurnText:{fontSize:16,textAlign:'center'},
   levelTitle:{color:'#ffe1a3',fontSize:16,fontWeight:'900'},
   question:{backgroundColor:'#375d61',borderRadius:10,padding:10,gap:7},
   questionText:{color:'#fff',fontSize:14,fontWeight:'800',lineHeight:20},

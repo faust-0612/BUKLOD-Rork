@@ -28,7 +28,32 @@ test('procedural Kingdom: all 39 games, 3 types, deterministic and beyond 5000',
         assert.equal(round.choices.length,4);
         assert.equal(new Set(round.choices).size,4);
         assert.ok(Number.isInteger(round.answer_index)&&round.answer_index>=0&&round.answer_index<4);
-        assert.ok(round.visualTokens.length>=3&&round.visualTokens.length<=8);
+        assert.ok(round.visualTokens.every(symbol=>typeof symbol==='string' && symbol.trim()));
+        if(round.mode==='compass'){
+          const tokens=round.visualTokens;
+          assert.equal(tokens[0],'🧭');
+          assert.equal(tokens.at(-1),'🏕️');
+          const turns=tokens.slice(1,-1);
+          assert.ok(turns.length>=2&&turns.length<=10);
+          const start=round.choices.findIndex(choice=>round.prompt.includes('Start facing '+choice));
+          assert.notEqual(start,-1);
+          const answer=turns.reduce((h,turn)=>{
+            assert.ok(turn==='↪️ RIGHT'||turn==='↩️ LEFT');
+            return (h+(turn.endsWith('RIGHT')?1:3))%4;
+          },start);
+          assert.equal(round.answer_index,answer);
+        }else if(round.mode==='pattern'){
+          const tokens=round.visualTokens;
+          assert.equal(tokens.at(-1),'❔');
+          const shown=tokens.slice(0,-1);
+          const period=Number(round.explanation.match(/repeats every ([0-9]+) symbols/)?.[1]);
+          assert.ok(period>=2&&period<=7);
+          assert.ok(shown.length>=2*period&&shown.length<3*period);
+          assert.ok(shown.every((symbol,i)=>symbol===shown[i%period]));
+          assert.equal(round.choices[round.answer_index],shown[shown.length%period]);
+        }else{
+          assert.equal(round.visualTokens.length,3);
+        }
       }
     }
   }
@@ -80,4 +105,13 @@ test('every pilot inherits existing approved character-scene art and music witho
   assert.match(media,/PILOT_PARENT/);
   assert.match(audio,/All 39 focused/);
   assert.match(stage,/KingdomCinematicScene/);
+});
+
+test('offline compass turn words use flexible wrapped tiles instead of fixed emoji tiles',()=>{
+ const view=read('src/features/games/kingdom/platform/KingdomOfflineContinuation.tsx');
+ assert.match(view,/item\.mode==='compass' && \/ \(LEFT\|RIGHT\)\$\/\.test\(symbol\)/);
+ assert.match(view,/style=\{\[styles\.encounterSymbol, compassTurn && styles\.compassTurn\]\}/);
+ assert.match(view,/styles\.compassTurnText\]\}>\{symbol\}<\/Text>/);
+ assert.match(view,/encounterScene:\{[^}]*flexWrap:'wrap'/);
+ assert.match(view,/compassTurn:\{width:'auto',height:'auto',minHeight:48,[^}]*maxWidth:'100%'/);
 });
