@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "objective": "Verify R2 recipient alerts across notification taps, account changes and pending callbacks.",
+  "baseRef": "28afbd3a1b4eae5a2d34d7fad966417daa9dfe94",
+  "productionBaselineEvidence": "Release-draft #1291 head verified locally. No production, physical device or isolated database execution in this lane.",
+  "chosenApproach": "Key the overlay lifecycle by authenticated user, verify every tap through the existing R2 checks and accept tap signals only from a ready host.",
+  "selectionRationale": "A keyed host disposes timers and in-flight state together. Explicit taps re-open minimized alerts and repeat recipient checks.",
+  "alternativeApproaches": [
+    "Reset individual flags on account changes, which would leave delayed native confirmations tied to a reused host.",
+    "Restore R3 RPCs and alarm registration, which would require native and backend capabilities outside this OTA contract."
+  ],
+  "riskAreas": [
+    "account-isolation",
+    "notification-routing",
+    "emergency-safety"
+  ],
+  "preserveBehaviors": [
+    "Keep canonical notification and nearby active incident checks, sender ownership and foreground-only location.",
+    "Retain validated cold launch fallback, native channel compatibility and release locks."
+  ],
+  "acceptanceChecks": [
+    "Synthetic account changes invalidate stale verification and confirmation handlers.",
+    "Valid receipts, push taps and inbox presses verify and display the incident. Missing entitlement, proximity or freshness prevents protected detail and response access.",
+    "Missing or malformed incident IDs stay in notifications and an inactive host queues valid taps for verified replay."
+  ],
+  "regressionTests": [
+    "tests/genesis-ptt-sos-conso-runtime-20261122.test.mjs",
+    "tests/sos-global-emergency-overlay-20261107.test.mjs",
+    "tests/sos-r1-r2-notification-deeplink-20261107.test.mjs",
+    "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
+    "tests/sos-urgent-release-20261121.test.mjs",
+    "tests/sos-urgent-responder-20261121.test.mjs",
+    "tests/sos-recipient-account-taps.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-sos-recipient-20261208.json",
+    "package-lock.json",
+    "package.json",
+    "src/app/notifications/index.tsx",
+    "src/components/BuklodGlobalEmergencyHost.tsx",
+    "src/lib/buklodEmergencySignal.ts",
+    "src/providers/NotificationProvider.tsx",
+    "tests/genesis-ptt-sos-conso-runtime-20261122.test.mjs",
+    "tests/sos-global-emergency-overlay-20261107.test.mjs",
+    "tests/sos-r1-r2-notification-deeplink-20261107.test.mjs",
+    "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
+    "tests/sos-recipient-account-taps.test.cjs",
+    "tests/sos-urgent-release-20261121.test.mjs",
+    "tests/sos-urgent-responder-20261121.test.mjs"
+  ]
+}

@@ -74,10 +74,14 @@ export function NotificationProvider({children}:{children:ReactNode}){
 
  const openNotification=useCallback(async(kind:string,data:any)=>{
   if(!faithEnabled && isFaithNotificationKind(kind)){router.replace('/hub' as any);return;}
+  if(kind==='community_emergency' && !data?.help_request_id){
+   router.push('/notifications' as any);
+   return;
+  }
   if(kind==='community_emergency'&&data?.help_request_id){
    const id = data.help_request_id;
    if(isBuklodEmergencyId(id)){
-    const delivered = emitBuklodEmergencySignal({ incidentId:id, origin:'recipient' });
+    const delivered = emitBuklodEmergencySignal({ incidentId:id, origin:'recipient', tapped:true });
     // Leave the current draft/screen intact when the global R2 SOS host
     // is ready. A cold launch may receive a push BEFORE it subscribes:
     // restore the locked R1 Community deep link only as a fallback.

@@ -7,6 +7,7 @@
 export type BuklodEmergencySignal = {
   incidentId: string;
   origin: 'sender' | 'recipient';
+  tapped?: boolean;
 };
 type Handler = (signal: BuklodEmergencySignal) => void;
 const listeners = new Set<Handler>();

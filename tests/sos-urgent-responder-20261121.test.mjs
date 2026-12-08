@@ -21,22 +21,22 @@ test('SOS cannot send with location disabled; sender uses high accuracy GPS', ()
 
 test('Sound only uses a bundled native channel for a capability-registered token', () => {
   assert.match(nativeConfig, /sounds: \['\.\/assets\/sounds\/buklod_alert\.wav'\]/);
-  assert.match(notification, /setNotificationChannelAsync\('buklod-emergency-v2'/);
-  assert.match(notification, /getNotificationChannelAsync\('buklod-emergency-v2'/);
-  assert.match(notification, /buklod_help_register_emergency_channel/);
+  assert.match(notification, /setNotificationChannelAsync\('buklod-activity-v2'/);
+  assert.doesNotMatch(notification, /getNotificationChannelAsync\('buklod-emergency-v2'/);
+  assert.doesNotMatch(notification, /buklod_help_register_emergency_channel/);
   assert.match(push, /emergency_alert_mode_version \?\? 1\) >= 3/);
   assert.match(push, /androidEmergencyReady \? 'buklod-emergency-v2' : 'buklod-activity-v2'/);
   assert.match(push, /isCommunityEmergency && androidEmergencyReady \? 'buklod_alert\.wav' : 'default'/);
 });
 
-test('Global recipient overlay and navigation require verified ON MY WAY', () => {
+test('R2 recipient overlay offers verified responses and keeps coordinates private', () => {
   assert.match(host, /visible=\{Boolean\(activeShown && !activeShown\.minimized && foreground\)\}/);
-  assert.match(host, /buklod_help_get_emergency_for_viewer/);
-  assert.match(host, /shown\.emergency\?\.my_response !== 'ON_MY_WAY'/);
-  assert.match(host, /buklod_help_get_rescue_coordinates/);
-  assert.match(host, /NAVIGATE TO SOS LOCATION/);
-  assert.match(host, /Linking\.openURL\(url\)/);
-  assert.match(host, /buklod_help_refresh_opted_in_presence/);
+  assert.match(host, /buklod_help_list_nearby/);
+  assert.match(host, /!shown\?\.verified/);
+  assert.doesNotMatch(host, /buklod_help_get_rescue_coordinates/);
+  assert.doesNotMatch(host, /NAVIGATE TO SOS LOCATION/);
+  assert.doesNotMatch(host, /Linking\.openURL/);
+  assert.match(host, /buklod_help_update_presence/);
 });
 
 test('Backend allows only authenticated active proximate responders to retrieve destination', () => {

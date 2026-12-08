@@ -31,11 +31,11 @@ test('Recipient push and tap route to the same global alert, old account payload
   assert.match(bridge, /String\(payload\?\.kind \?\? ''\) !== 'community_emergency'/);
   assert.match(bridge, /isBuklodEmergencyId\(id\)/);
   assert.match(bridge, /emitBuklodEmergencySignal\(\{ incidentId: id, origin: 'recipient' \}\)/);
-  assert.match(nativeNotifications, /emitBuklodEmergencySignal\(\{ incidentId:id, origin:'recipient' \}\)/);
+  assert.match(nativeNotifications, /emitBuklodEmergencySignal\(\{ incidentId:id, origin:'recipient', tapped:true \}\)/);
   assert.match(host, /\.eq\('user_id', owner\)/);
   assert.match(host, /\.eq\('kind', 'community_emergency'\)/);
   assert.match(host, /\.contains\('data', \{ help_request_id: incidentId \}\)/);
-  assert.match(host, /buklod_help_get_emergency_for_viewer/);
+  assert.match(host, /buklod_help_list_nearby/);
   assert.match(host, /row\.id === incidentId && row\.kind === 'EMERGENCY' && freshActive\(row\)/);
   assert.match(host, /origin === 'recipient' && item\.creator_id === owner/);
   assert.match(host, /if \(!incident\)/);
@@ -73,7 +73,7 @@ test('Only active proximity-authorized incidents can be displayed and responded 
   assert.match(host, /if \(!mine \|\| mine\.kind !== 'EMERGENCY'/);
   assert.match(host, /if \(ownEmergency\) return ownEmergency/);
   assert.doesNotMatch(host, /\.select\('.*latitude.*longitude/);
-  assert.match(host, /Exact location is reserved for ON MY WAY responders/);
+  assert.match(host, /Exact location is protected/);
   assert.match(locked, /Private raw coordinates/);
 });
 

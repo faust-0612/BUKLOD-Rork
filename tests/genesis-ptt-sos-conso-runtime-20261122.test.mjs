@@ -22,11 +22,11 @@ test('Old Genesis OTA native runtime preserved while SOS-only APK uses R3 runtim
  assert.equal(scope.productionUnchanged,true);
 });
 
-test('Only an installed matching native runtime can register dedicated alarm channel',()=>{
- assert.match(native,/Updates\.runtimeVersion === '2\.0\.1-genesis-sos'/);
- assert.match(native,/setNotificationChannelAsync\('buklod-emergency-v2'/);
- assert.match(native,/buklod_help_register_emergency_channel/);
+test('R2 OTA registers the compatible channel and claims its device token',()=>{
+ assert.match(native,/claim_device_token/);
+ assert.match(native,/setNotificationChannelAsync\('buklod-activity-v2'/);
+ assert.doesNotMatch(native,/buklod_help_register_emergency_channel/);
  assert.ok(ptt.length>200);
- assert.match(SOS,/buklod_help_get_rescue_coordinates/);
- assert.match(SOS,/buklod_help_refresh_opted_in_presence/);
+ assert.doesNotMatch(SOS,/buklod_help_get_rescue_coordinates/);
+ assert.match(SOS,/buklod_help_update_presence/);
 });
