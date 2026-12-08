@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "objective": "Independently edit public campaign drafts and explicitly sync a selected draft",
+  "baseRef": "3e5915a44e4683a08c24a077d69a757f7bd762e7",
+  "productionBaselineEvidence": "DEV source matches PR #1291 and checkpoint #1305. Production runtime was not inspected.",
+  "chosenApproach": "Retain the legacy record in place and store new campaigns under individual keys.",
+  "selectionRationale": "Single-record updates preserve sibling drafts across retries, interrupted writes and old-format imports.",
+  "alternativeApproaches": [
+    "A single serialized collection would rewrite sibling campaigns for every change.",
+    "Migrating the legacy key on open would require coordinating copy and deletion across crashes."
+  ],
+  "preserveBehaviors": [
+    "Account-scoped storage, active appointment binding, explicit sync and disabled activation."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "offline storage",
+    "account switching"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-coordinator-offline-drafts-20261209.json",
+    "src/app/community-coordinator.tsx",
+    "docs/BUKLOD_COMMUNITY_COORDINATOR_COMPLETION.md",
+    "tests/genesis-coordinator-offline-drafts.test.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-coordinator-offline-drafts.test.cjs"
+  ],
+  "acceptanceChecks": [
+    "Reopen two independent drafts offline and edit a historical draft without changing its UUID.",
+    "Switch accounts during binding and retry an uncertain response with identical arguments."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Coordinator route supports multiple independent campaign drafts.",
+      "preservedBehaviors": [
+        "Coordinator remains in standby and other hub operations retain existing permissions."
+      ],
+      "tests": [
+        "tests/genesis-coordinator-offline-drafts.test.cjs"
+      ]
+    }
+  ]
+}

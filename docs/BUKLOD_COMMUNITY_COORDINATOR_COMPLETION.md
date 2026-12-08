@@ -66,3 +66,9 @@ Owner-only campaign milestone projection uses canonical CCS rows, active appoint
 Optional owner-only per-milestone reminder state, seven-day pause/mute/resume, due-within-three-days/overdue prompt using server Manila date. No background push, supervisor escalation, financial penalty or generic LOCAL permissions. Isolated tests exercise repeated mute, resume, pause, rejected foreign and admin writes, anon denial and closed/review denial. Full scheduled reminder delivery and delegated assignments remain outstanding. No live change.
 
 R3 reconciliation retains the guarded personal Action Tracker projection and reminder preferences on QA. Office now clears revoked selections and checks the original signed-in account immediately before a write. Cross-account/stale selected-thread regression tests are retained alongside existing Action Tracker tests. No activation.
+
+### Genesis DEV offline campaign drafts
+
+The coordinator route can reopen and edit multiple public campaign plans offline. Existing single-slot drafts retain their storage key and request ID. Each new plan has a separate account-scoped key. Explicit online sync binds one plan to an active appointment before sending. A lost response leaves that plan read-only for an identical retry. Other drafts remain editable. The activation guard stays off.
+
+DEV evidence uses the mounted route with synthetic accounts, storage, connectivity and campaign RPCs. It covers offline editing and reopen, a session change during binding, and replay after a simulated server commit with a lost reply. Installed Android, browser storage and live backend behavior require separate verification.

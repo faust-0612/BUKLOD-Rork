@@ -9,6 +9,7 @@ import {File,Paths} from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {VOLUNTEER_ROLES,parseVolunteerCode} from '@/lib/communityCoordinatorVolunteer';
 import {supabase} from '@/lib/supabase';
+import {useNetwork} from '@/providers/NetworkProvider';
 import {useAuth} from '@/providers/AuthProvider';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 import {COORDINATOR_RELEASE_ENABLED,CAMPAIGN_KINDS,MARKETING_MATERIALS,buildCoordinatorShareMessage,buildCoordinatorInviteUrl,buildCoordinatorPoster,canPlanCampaign,coordinatorDraftKey,parseCoordinatorDraft,bindCoordinatorDraft,type CoordinatorOfflineDraft} from '@/lib/communityCoordinatorMarketing';
@@ -30,6 +31,9 @@ type Campaigns={mine:Campaign[];review:Campaign[]};
 type MarketingDashboard={coverage:{geo_level:string;total_scopes:number;active_seats:number}[];campaigns:{status:string;count:number}[]};
 type Hub={admin:boolean;applications:Item[];appointments:Item[];cases:Item[];review_applications:Item[];review_cases:Item[]};
 const categories=['WELFARE','PROTECTION','LEAVE','SUPPORT','APPEAL','RESIGNATION'];
+type StoredDraft = {key:string; draft:CoordinatorOfflineDraft};
+const draftWrites = new Set<string>();
+
 export default function CoordinatorScreen(){
  const {session,loading}=useAuth(); const {theme}=useBuklodTheme();
  if(loading&&!session)return <ActivityIndicator color={theme.accent}/>;
@@ -45,7 +49,13 @@ function CoordinatorHub({owner}:{owner:string}){
  const [dashboard,setDashboard]=useState<MarketingDashboard|null>(null),[payments,setPayments]=useState<{id:string;amount_centavos:number;external_ref:string;recorded_at:string}[]>([]);
  const payoutKey=useRef('');
  const [territorialBalance,setTerritorialBalance]=useState<{accrued_centavos:number;reserved_centavos:number;paid_centavos:number;under_review_centavos:number}|null>(null);
- const [offlineDraft,setOfflineDraft]=useState<CoordinatorOfflineDraft|null>(null),[offlineReady,setOfflineReady]=useState(false),[offlineKind,setOfflineKind]=useState<string>('PROMOTION'),[offlineTitle,setOfflineTitle]=useState(''),[offlinePlan,setOfflinePlan]=useState(''),[offlineAppointment,setOfflineAppointment]=useState('');
+ const {online}=useNetwork();
+ const [drafts,setDrafts]=useState<StoredDraft[]>([]);
+ const [selectedKey,setSelectedKey]=useState(''),[editing,setEditing]=useState(false);
+ const selected=drafts.find(row=>row.key===selectedKey);
+ const offlineDraft=selected?.draft;
+ const [offlineReady,setOfflineReady]=useState(false),[storageError,setStorageError]=useState('');
+ const [offlineKind,setOfflineKind]=useState<string>('PROMOTION'),[offlineTitle,setOfflineTitle]=useState(''),[offlinePlan,setOfflinePlan]=useState(''),[offlineAppointment,setOfflineAppointment]=useState('');
  const [campaigns,setCampaigns]=useState<Campaigns|null>(null),[kind,setKind]=useState<string>('PROMOTION'),[title,setTitle]=useState(''),[plan,setPlan]=useState(''),[outcomes,setOutcomes]=useState<Record<string,string>>({}),[campaignNote,setCampaignNote]=useState('');
  const [inviteUrl,setInviteUrl]=useState(''),[welfare,setWelfare]=useState<{enabled:boolean;due_days:number}|null>(null);
  const [credential,setCredential]=useState<{appointment:string;code:string}|null>(null),[verifyCode,setVerifyCode]=useState(''),[verified,setVerified]=useState<{valid:boolean;display_name?:string;territory?:string;geo_level?:string;expires_at?:string;appointed_at?:string}|null>(null);
@@ -88,31 +98,89 @@ function CoordinatorHub({owner}:{owner:string}){
  function clearOfficeThread(){selectedOfficeThread.current='';++officeThreadGeneration.current;officeMessageKey.current='';setOfficeThread('');setOfficeMessages([]);setOfficeHasOlder(false);setOfficeMessageDraft('');}
  async function load(){const generation=++loadGeneration.current;try{await requireCurrentOwner();if(generation!==loadGeneration.current)return;const [{data,error:e},marketing,balance,marketingDashboard,myPayments,welfareStatus,orientationStatus,careerStatus,officeStatus,protectionStatus,rightsStatus,volunteerStatus,milestoneStatus,developmentStatus,assistanceStatus,serviceStatus,serviceReviewStatus,serviceReceiptStatus,portfolioStatus,officeThreadStatus,termStatus]=await Promise.all([supabase.rpc('buklod_ccs_home_v1'),supabase.rpc('buklod_ccs_campaigns_v1'),supabase.rpc('buklod_ccs_territorial_balance_v1'),supabase.rpc('buklod_ccs_marketing_dashboard_v1'),supabase.rpc('buklod_ccs_my_payments_v1'),supabase.rpc('buklod_ccs_welfare_status_v1'),supabase.rpc('buklod_ccs_orientation_status_v1'),supabase.rpc('buklod_ccs_career_v1'),supabase.rpc('buklod_ccs_office_v1'),supabase.rpc('buklod_ccs_protection_hub_v1'),supabase.rpc('buklod_ccs_rights_status_v1'),supabase.rpc('buklod_ccs_volunteer_hub_v1'),supabase.rpc('buklod_ccs_milestones_v1'),supabase.rpc('buklod_ccs_development_v1'),supabase.rpc('buklod_ccs_assistance_hub_v1'),supabase.rpc('buklod_ccs_service_evidence_v1'),supabase.rpc('buklod_ccs_service_review_hub_v1'),supabase.rpc('buklod_ccs_my_service_bp_v1'),supabase.rpc('buklod_ccs_portfolio_hub_v1'),supabase.rpc('buklod_ccs_office_threads_v1'),supabase.rpc('buklod_ccs_term_hub_v1')]);await requireCurrentOwner();if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e??Error('Coordinator service unavailable');setHub(data as Hub);if((data as Hub).admin){const [queue,funds,rankQueue,enrollment,regionStatus]=await Promise.all([supabase.rpc('buklod_ccs_admin_payout_queue_v1'),supabase.rpc('buklod_ccs_admin_funding_summary_v1'),supabase.rpc('buklod_ccs_admin_career_queue_v1'),supabase.rpc('buklod_ccs_admin_enrollment_health_v1'),supabase.rpc('buklod_ccs_region_dashboard_v1')]);await requireCurrentOwner();if(!active.current||generation!==loadGeneration.current)return;setPayoutQueue(queue.error?[]:queue.data??[]);setFunding(funds.error?null:funds.data);setCareerQueue(rankQueue.error?[]:rankQueue.data??[]);setEnrollmentHealth(enrollment.error?null:enrollment.data);setRegional(regionStatus.error?null:regionStatus.data);}else{setPayoutQueue([]);setPayoutBatch(null);setFunding(null);setCareerQueue([]);setEnrollmentHealth(null);setRegional(null);}setTerritorialBalance(balance.error?null:balance.data);setDashboard(marketingDashboard.error?null:marketingDashboard.data);setPayments(myPayments.error?[]:myPayments.data??[]);setWelfare(welfareStatus.error?null:welfareStatus.data);setOrientation(orientationStatus.error?null:orientationStatus.data);setCareer(careerStatus.error?null:careerStatus.data);setOffice(officeStatus.error?[]:officeStatus.data??[]);setProtection(protectionStatus.error?null:protectionStatus.data);setRightsAccepted(!rightsStatus.error&&rightsStatus.data===true);setVolunteerHub(volunteerStatus.error?null:volunteerStatus.data);setMilestones(milestoneStatus.error?null:milestoneStatus.data);setDevelopment(developmentStatus.error?null:developmentStatus.data);setAssistance(assistanceStatus.error?null:assistanceStatus.data);setServiceEvidence(serviceStatus.error?null:serviceStatus.data);setServiceReview(serviceReviewStatus.error?null:serviceReviewStatus.data);setServiceReceipts(serviceReceiptStatus.error?[]:serviceReceiptStatus.data?.receipts??[]);setPortfolioHub(portfolioStatus.error?null:portfolioStatus.data);const confirmedThreads=officeThreadStatus.error?[]:officeThreadStatus.data??[];setOfficeThreads(confirmedThreads);if(selectedOfficeThread.current&&!confirmedThreads.some((t:{appointment_id:string})=>t.appointment_id===selectedOfficeThread.current))clearOfficeThread();setTermHub(termStatus.error?null:termStatus.data);setCredential(old=>old&&(data as Hub).appointments.some(x=>x.id===old.appointment&&canPlanCampaign(x.status))?old:null);if(!(data as Hub).appointments.some(x=>canPlanCampaign(x.status)))setInviteUrl('');setCampaigns(marketing.error?null:marketing.data as Campaigns);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setDashboard(null);setPayments([]);setFunding(null);setTerritorialBalance(null);setCampaigns(null);setOfficeThreads([]);clearOfficeThread();setError('Coordinator service unavailable. Retry when connected.');}}}
  useEffect(()=>{active.current=true;void load();return()=>{active.current=false;}},[]);
- useEffect(()=>{let current=true;void AsyncStorage.getItem(coordinatorDraftKey(owner)).then(raw=>{if(current){const saved=parseCoordinatorDraft(raw,owner);if(raw&&!saved){setError('Saved offline draft is invalid. Clear it before creating a new one.');}else{setOfflineDraft(saved);setOfflineReady(true);}}}).catch(()=>{if(current)setError('Offline draft storage unavailable.');});return()=>{current=false;};},[owner]);
+ const [storageAttempt,setStorageAttempt]=useState(0);
+ useEffect(()=>{
+  let current=true;
+  async function openDrafts(){
+   const legacy=coordinatorDraftKey(owner);
+   const keys=(await AsyncStorage.getAllKeys()).filter(key=>key===legacy||key.startsWith(legacy+'/'));
+   const entries=await AsyncStorage.multiGet(keys);
+   const rows:StoredDraft[]=[];
+   let invalid=false;
+   for(const [key,raw] of entries){
+    if(raw===null)continue;
+    const draft=parseCoordinatorDraft(raw,owner);
+    if(!draft||(key!==legacy&&key!==legacy+'/'+draft.id)){invalid=true;continue;}
+    rows.push({key,draft});
+   }
+   if(current){setDrafts(rows);setOfflineReady(true);setStorageError(invalid?'An unreadable draft was kept on this device. Other drafts are available.':'');}
+  }
+  void openDrafts().catch(()=>{if(current)setStorageError('Saved drafts could not be opened. Your stored data was retained.');});
+  return ()=>{current=false;};
+ },[owner,storageAttempt]);
+ function selectDraft(row?:StoredDraft){
+  setSelectedKey(row?.key??'');setEditing(false);setOfflineAppointment('');
+  setOfflineTitle(row?.draft.title??'');setOfflinePlan(row?.draft.plan??'');setOfflineKind(row?.draft.kind??'PROMOTION');
+ }
+ function remember(row:StoredDraft){
+  if(!active.current)return;
+  setDrafts(old=>[...old.filter(item=>item.key!==row.key),row]);selectDraft(row);
+ }
+ async function changeDraft(key:string,action:()=>Promise<void>,failure:string){
+  if(locked.current||draftWrites.has(key)||!offlineReady)return;
+  locked.current=true;draftWrites.add(key);setBusy(true);setError('');
+  async function writeCurrent(){
+   const raw=await AsyncStorage.getItem(key);
+   const saved=parseCoordinatorDraft(raw,owner);
+   if(!active.current)return;
+   if(selected ? !saved||JSON.stringify(saved)!==JSON.stringify(selected.draft) : raw!==null){
+    selectDraft();setOfflineReady(false);setStorageAttempt(n=>n+1);
+    throw Error('Draft changed');
+   }
+   await action();
+  }
+  try{
+   if(Platform.OS==='web'){
+    if(!globalThis.navigator?.locks)throw Error('Browser storage lock unavailable');
+    await globalThis.navigator.locks.request(key,writeCurrent);
+   }else await writeCurrent();
+  }catch{if(active.current)setError(failure);}
+  finally{draftWrites.delete(key);locked.current=false;if(active.current)setBusy(false);}
+ }
  async function saveOfflineDraft(){
-  if(locked.current||!offlineReady||offlineDraft)return;locked.current=true;setBusy(true);setError('');
-  try{const d=parseCoordinatorDraft(JSON.stringify({version:1,owner,id:Crypto.randomUUID(),kind:offlineKind,title:offlineTitle,plan:offlinePlan,appointment:null}),owner);if(!d)throw Error('Invalid draft');await AsyncStorage.setItem(coordinatorDraftKey(owner),JSON.stringify(d));if(active.current){setOfflineDraft(d);setOfflineTitle('');setOfflinePlan('');}}
-  catch{if(active.current)setError('Offline draft could not be saved.');}finally{locked.current=false;if(active.current)setBusy(false);}
+  if(offlineDraft?.appointment)return;
+  const id=offlineDraft?.id??Crypto.randomUUID();
+  const key=selected?.key??coordinatorDraftKey(owner)+'/'+id;
+  await changeDraft(key,async()=>{
+   const draft=parseCoordinatorDraft(JSON.stringify({version:1,owner,id,kind:offlineKind,title:offlineTitle,plan:offlinePlan,appointment:null}),owner);
+   if(!draft)throw Error('Invalid draft');
+   await AsyncStorage.setItem(key,JSON.stringify(draft));remember({key,draft});
+  },'Draft could not be saved. Check the selected draft and try again.');
  }
  async function syncOfflineDraft(){
-  if(locked.current||!offlineDraft)return;locked.current=true;setBusy(true);setError('');
-  try{
-   const {data,error:e}=await supabase.auth.getSession();if(e||data.session?.user.id!==owner||!active.current)throw Error('Original account required');
+  if(!online||!selected||!offlineDraft)return;
+  const {key}=selected;
+  await changeDraft(key,async()=>{
+   await requireCurrentOwner();
    const target=offlineDraft.appointment??offlineAppointment;
    if(!hub?.appointments.some(a=>a.id===target&&canPlanCampaign(a.status)))throw Error('Active appointment required');
    const bound=bindCoordinatorDraft(offlineDraft,owner,target);
-   // Persist immutable request identity before the network write; retries use the same UUID and payload.
-   await AsyncStorage.setItem(coordinatorDraftKey(owner),JSON.stringify(bound));if(!active.current)return;setOfflineDraft(bound);
+   await AsyncStorage.setItem(key,JSON.stringify(bound));if(!active.current)return;
+   remember({key,draft:bound});
    const {data:latest,error:sessionError}=await supabase.auth.getSession();if(sessionError||latest.session?.user.id!==owner||!active.current)throw Error('Original account required');
    const result=await supabase.rpc('buklod_ccs_campaign_create_v1',{p_id:bound.id,p_appointment:bound.appointment,p_kind:bound.kind,p_title:bound.title,p_plan:bound.plan});
    if(result.error)throw result.error;
-   await AsyncStorage.removeItem(coordinatorDraftKey(owner));if(active.current){setOfflineDraft(null);setOfflineAppointment('');void load();}
-  }catch{if(active.current)setError('Draft retained. Refresh your active appointment and retry with the original account; the same campaign request will be reused.');}finally{locked.current=false;if(active.current)setBusy(false);}
+   await AsyncStorage.removeItem(key);
+   if(active.current){setDrafts(old=>old.filter(row=>row.key!==key));selectDraft();void load();}
+  },'Draft retained. Refresh your active appointment and retry with the original account; the same campaign request will be reused.');
  }
  async function discardOfflineDraft(){
-  if(locked.current||offlineDraft?.appointment)return;locked.current=true;setBusy(true);
-  try{await AsyncStorage.removeItem(coordinatorDraftKey(owner));if(active.current){setOfflineDraft(null);setOfflineReady(true);}}
-  catch{if(active.current)setError('Draft could not be cleared.');}finally{locked.current=false;if(active.current)setBusy(false);}
+  if(!selected||selected.draft.appointment)return;
+  const {key}=selected;
+  await changeDraft(key,async()=>{
+   await AsyncStorage.removeItem(key);
+   if(active.current){setDrafts(old=>old.filter(row=>row.key!==key));selectDraft();}
+  },'Draft could not be cleared.');
  }
  async function loadOfficeThread(target:string,before?:{id:string;created_at:string}){if(target!==selectedOfficeThread.current)return;const gen=++officeThreadGeneration.current;const current=()=>active.current&&gen===officeThreadGeneration.current&&selectedOfficeThread.current===target;try{await requireCurrentOwner();if(!current())return;const result=await supabase.rpc('buklod_ccs_office_messages_v1',{p_appointment:target,p_before:before?.created_at??null,p_before_id:before?.id??null});await requireCurrentOwner();if(!current())return;if(result.error)throw result.error;const messages=result.data??[];setOfficeHasOlder(messages.length===50);setOfficeMessages(old=>before?[...messages,...old.filter(m=>!messages.some((x:{id:string})=>x.id===m.id))]:messages);const ids=messages.filter((m:{mine:boolean})=>!m.mine).map((m:{id:string})=>m.id);if(ids.length){await requireCurrentOwner();if(!current())return;const read=await supabase.rpc('buklod_ccs_office_messages_read_v1',{p_appointment:target,p_ids:ids});if(!read.error&&current())void load();}}catch{if(current()){clearOfficeThread();setError('Office conversation unavailable. Retry when connected.');}}}
  async function submit(name:string,args:Record<string,unknown>,done:()=>void){
@@ -150,13 +218,18 @@ function CoordinatorHub({owner}:{owner:string}){
  {heading('BUKLOD Coordinator Hub')}{txt('Promote. Connect. Grow. • BUKLOD appointment only, not a government credential.')}
  {button('Refresh',()=>void load())}{busy&&<ActivityIndicator color={theme.accent}/>}
  {!!error&&<Text accessibilityRole="alert" style={{color:theme.textPrimary}}>{error}</Text>}
- {heading('Offline marketing draft')}
- {txt('Save one public-facing campaign plan on this device, even without a connection. Do not enter names, contacts, private cases, financial data or other confidential information. Local storage is not a secure vault. Publishing requires an active appointment and connection.')}
- {!offlineReady?button('Clear unavailable or invalid draft',()=>void discardOfflineDraft()):offlineDraft?<>{txt(offlineDraft.kind+' • '+offlineDraft.title)}{txt(offlineDraft.plan)}
+ {heading('Offline marketing drafts')}
+ {txt('Save public-facing campaign plans on this device, even without a connection. Do not enter names, contacts, private cases, financial data or other confidential information. Local storage is not a secure vault. Publishing requires an active appointment and connection.')}
+ {!offlineReady?<>{txt(storageError||'Opening saved drafts…')}{!!storageError&&button('Retry opening drafts',()=>setStorageAttempt(n=>n+1))}</>:<>
+ {!!storageError&&txt(storageError)}
+ {drafts.map(row=><View key={row.key}>{button('Open '+row.draft.title,()=>selectDraft(row))}</View>)}
+ {selected&&button('New campaign draft',()=>selectDraft())}
+ {offlineDraft&&!editing?<>{txt(offlineDraft.kind+' • '+offlineDraft.title)}{txt(offlineDraft.plan)}
  {hub?.appointments.filter(a=>canPlanCampaign(a.status)&&(!offlineDraft.appointment||a.id===offlineDraft.appointment)).map(a=><View key={'offline-'+a.id}>{button((offlineAppointment===a.id||offlineDraft.appointment===a.id?'Selected: ':'')+(a.territory??'Appointment'),()=>setOfflineAppointment(a.id))}</View>)}
- {button('Sync saved campaign',()=>void syncOfflineDraft(),!hub?.appointments.some(a=>a.id===(offlineDraft.appointment??offlineAppointment)&&canPlanCampaign(a.status)))}
+ {button('Sync saved campaign',()=>void syncOfflineDraft(),!online||!hub?.appointments.some(a=>a.id===(offlineDraft.appointment??offlineAppointment)&&canPlanCampaign(a.status)))}
+ {!offlineDraft.appointment&&button('Edit saved draft',()=>setEditing(true))}
  {!offlineDraft.appointment?button('Discard unsent draft',()=>void discardOfflineDraft()):txt('A sync was attempted. Retry the same request to avoid duplicate campaigns; the pending draft cannot be overwritten.')}
- </>:<>{CAMPAIGN_KINDS.map(k=><View key={'offline-'+k}>{button((offlineKind===k?'Selected: ':'')+k,()=>setOfflineKind(k))}</View>)}{field(offlineTitle,setOfflineTitle,'Public campaign title',120)}{field(offlinePlan,setOfflinePlan,'Non-confidential marketing plan')}{button('Save on this device',()=>void saveOfflineDraft(),offlineTitle.trim().length<5||offlinePlan.trim().length<10)}</>}
+ </>:<>{CAMPAIGN_KINDS.map(k=><View key={'offline-'+k}>{button((offlineKind===k?'Selected: ':'')+k,()=>setOfflineKind(k))}</View>)}{field(offlineTitle,setOfflineTitle,'Public campaign title',120)}{field(offlinePlan,setOfflinePlan,'Non-confidential marketing plan')}{button('Save on this device',()=>void saveOfflineDraft(),offlineTitle.trim().length<5||offlinePlan.trim().length<10)}</>}</>}
 
  {hub&&<>
  {heading('Promotion & Marketing')}{txt('Our main mission: introduce BUKLOD, welcome new members, form partnerships and grow local communities. No member surveillance, unsolicited mass messaging or guaranteed earnings.')}
