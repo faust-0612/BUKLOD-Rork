@@ -1,4 +1,5 @@
 import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
+import BuklodStoryCommentsButton from './BuklodStoryCommentsButton';
 import { buklodVisual } from '@/lib/buklodVisual';
 import { Image as ExpoImage } from 'expo-image';
 import React, {
@@ -892,6 +893,7 @@ function MaritesStoryCard({
     [colors]
   );
 
+  const [footerHeight, setFooterHeight] = useState<number>(MARITES_COMPACT_FOOTER_HEIGHT);
   const hasPhoto = getMaritesStoryPhotos(story).length > 0;
   const hasVideo = Boolean(story.video_uri);
   const hasMedia = hasPhoto || hasVideo;
@@ -974,6 +976,10 @@ function MaritesStoryCard({
           styles.authorFooter,
           hasMedia && styles.authorFooterOnPhoto,
         ]}
+        onLayout={onComments ? ({ nativeEvent }) => {
+          const height = Math.ceil(nativeEvent.layout.height);
+          if (Number.isFinite(height)) setFooterHeight(Math.max(MARITES_COMPACT_FOOTER_HEIGHT, height));
+        } : undefined}
         onStartShouldSetResponder={() => true}
       >
         <BuklodTappableAvatar
@@ -1013,9 +1019,7 @@ function MaritesStoryCard({
       </View>
     </Pressable>
     {onComments ? (
-      <Pressable accessibilityRole="button" accessibilityLabel="Open story comments" onPress={onComments} style={{ position: 'absolute', right: 5, bottom: MARITES_COMPACT_FOOTER_HEIGHT + 6, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
-        <MaterialCommunityIcons name="comment-text-outline" size={21} color="#FFFFFF" />
-      </Pressable>
+      <BuklodStoryCommentsButton onPress={onComments} footerHeight={footerHeight} />
     ) : null}
     {menu}
     </View>

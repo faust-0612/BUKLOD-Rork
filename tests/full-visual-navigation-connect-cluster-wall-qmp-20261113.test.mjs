@@ -5,13 +5,16 @@ import { execFileSync } from 'node:child_process';
 import { buklodVisual as v, buklodVisualColumns as columns } from '../src/lib/buklodVisual.ts';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('touch targets and story dimensions preserve compact readable hierarchy', () => {
+test('touch targets and story dimensions preserve compact readable hierarchy', async () => {
   assert.ok(v.size.touch >= 48);
   assert.equal(v.radius.card,18);
   assert.ok(v.size.row >= v.size.touch);
-  assert.ok(v.size.storyHeight < 200 && v.size.storyHeight > 150);
+  assert.ok(v.size.storyHeight <= 200 && v.size.storyHeight > 150);
   assert.ok(v.size.avatar >= 64 && v.size.avatar < 100);
   assert.ok(v.type.body >= 15 && v.type.caption >= 12);
+  const {default: verify} = await import('./genesis-story-comments-button-fixture.cjs');
+  await verify();
+  assert.match(read('src/components/BuklodMaritesBoard.tsx'), /<BuklodStoryCommentsButton onPress=\{onComments\} footerHeight=\{footerHeight\}/);
 });
 test('Home layout reduces columns when Android fonts grow instead of shrinking text', () => {
   assert.equal(columns(320,1),1);

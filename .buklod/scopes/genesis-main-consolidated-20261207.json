@@ -2913,7 +2913,9 @@
     "tests/genesis-main-dashboard-insets.cjs",
     ".buklod/scopes/genesis-main-release-identity-regression-20261208.json",
     "tests/helpers/season2-historical-checkout.cjs",
-    "tests/genesis-native-startup-fixture.cjs"
+    "tests/genesis-native-startup-fixture.cjs",
+    "src/components/BuklodStoryCommentsButton.tsx",
+    "tests/genesis-story-comments-button-fixture.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -2958,7 +2960,8 @@
       "tests": [
         "tests/community-fullscreen-video-ota-20261111.test.mjs",
         "tests/genesis-wall-backdrop.test.cjs",
-        "tests/genesis-wall-outbox-media-security.test.mjs"
+        "tests/genesis-wall-outbox-media-security.test.mjs",
+        "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs"
       ]
     },
     {
