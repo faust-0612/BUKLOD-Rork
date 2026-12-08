@@ -141,6 +141,7 @@ export default function GenesisCinematicStartup({ children }: { children: React.
   const [holdDone, setHoldDone] = useState(false);
   const [visible, setVisible] = useState(true);
   const hiddenSplash = useRef(false);
+  const mounted = useRef(true);
   const phase = useRef(new Animated.Value(0)).current;
   const cinematicStarted = useRef(false);
   const lightweight = motionReduced === true || STARTUP_QUALITY === 'minimal';
@@ -149,32 +150,41 @@ export default function GenesisCinematicStartup({ children }: { children: React.
   const hideNativeSplash = () => {
     if (hiddenSplash.current) return;
     hiddenSplash.current = true;
-    void SplashScreen.hideAsync().catch(() => undefined).finally(() => setSplashGone(true));
+    const finishHandoff = () => {
+      if (mounted.current) setSplashGone(true);
+    };
+    void Promise.resolve().then(() => SplashScreen.hideAsync()).then(finishHandoff, finishHandoff);
   };
 
   useEffect(() => {
+    mounted.current = true;
     const backup = setTimeout(hideNativeSplash, 1000);
+    // Even if the native promise stalls, mount the app under the startup overlay.
+    // The overlay still honors its normal animation and chrome-readiness guards.
+    const handoffBackup = setTimeout(() => setSplashGone(true), 2000);
     const readySubscription = subscribeBuklodStartupChromeReady(() => setChromeReady(true));
     const chromeBackup = setTimeout(() => markBuklodStartupChromeReady(), 20000);
     const appSubscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
-    let mounted = true;
+    let subscribed = true;
     let motionEventReceived = false;
     // Bound preference lookup; never hold startup on a stalled native promise.
     const motionBackup = setTimeout(() => {
-      if (mounted) setMotionReduced(previous => previous ?? false);
+      if (subscribed) setMotionReduced(previous => previous ?? false);
     }, 150);
     void AccessibilityInfo.isReduceMotionEnabled().then(value => {
-      if (mounted && !motionEventReceived) setMotionReduced(Boolean(value));
+      if (subscribed && !motionEventReceived) setMotionReduced(Boolean(value));
     }).catch(() => {
-      if (mounted) setMotionReduced(previous => previous ?? false);
+      if (subscribed) setMotionReduced(previous => previous ?? false);
     });
     const reduceSubscription = AccessibilityInfo.addEventListener('reduceMotionChanged', v => {
       motionEventReceived = true;
-      if (mounted) setMotionReduced(Boolean(v));
+      if (subscribed) setMotionReduced(Boolean(v));
     });
     return () => {
-      mounted = false;
+      subscribed = false;
+      mounted.current = false;
       clearTimeout(backup);
+      clearTimeout(handoffBackup);
       clearTimeout(chromeBackup);
       clearTimeout(motionBackup);
       readySubscription();

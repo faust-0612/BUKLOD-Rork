@@ -25,10 +25,7 @@ test('Genesis particle assets are licensed, intact, and budgeted for offline use
   }
 });
 
-test('The first-light texture renders within the existing finite startup reveal', () => {
-  const burst = startup.slice(startup.indexOf('function FirstLightBurst'), startup.indexOf('export default'));
-  assert.match(burst, /<Animated.View pointerEvents="none"/);
-  assert.match(burst, /opacity: phase.interpolate/);
-  assert.match(burst, /<Image source=\{FIRST_LIGHT_FLARE\}[^>]*fadeDuration=\{0\}/);
-  assert.match(startup, /<FirstLightBurst phase=\{reveal\}/);
+test('The first-light texture renders within the existing finite startup reveal', async () => {
+  const {default:verify} = await import('./genesis-native-startup-fixture.cjs');
+  await verify();
 });
