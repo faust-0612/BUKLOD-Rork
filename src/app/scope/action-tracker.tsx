@@ -47,6 +47,8 @@ function CoordinatorPersonalActions({owner,filter}:{owner:string;filter:Filter})
  const visible=useRef(false);
  useFocusEffect(useCallback(()=>{
   visible.current=true;
+  // A save can finish while this screen is blurred. Restore the control from the live lock.
+  setSaving(writeLock.current);
   return()=>{visible.current=false;};
  },[]));
  const setReminder=async(id:string,mode:'MUTE'|'RESUME'|'PAUSE_7_DAYS')=>{
