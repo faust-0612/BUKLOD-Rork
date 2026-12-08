@@ -1,0 +1,15 @@
+{
+  "contractVersion": 2,
+  "objective": "Prove the daily participation hold for both verified referral award recipients.",
+  "baseRef": "88e83ae9f13cd424ba4f174127277ab0ddc46019",
+  "productionBaselineEvidence": "DEV draft only. Production behavior was not inspected.",
+  "chosenApproach": "Exercise the original server award, R38 qualification engine and standby receipt entry point together in an isolated PostgreSQL fixture.",
+  "selectionRationale": "The referral ID identifies the pair, but the verification receipts precede independent qualification and survive a fraud block. Release needs an authoritative qualifying transition and a correction link from its subsequent invalidation to both role receipts.",
+  "alternativeApproaches": ["Counting verification alone admits qualifying-only referrals.", "Joining the latest state on receipt replay assigns qualification to the wrong day and misses later invalidation."],
+  "preserveBehaviors": ["Single daily pool and existing referral liabilities", "Both role receipts retain their original recipients and source keys."],
+  "riskAreas": ["backend-security"],
+  "regressionTests": ["scripts/db-reconcile/test-referral-participation-hold.mjs"],
+  "allowedPaths": [".buklod/scopes/genesis-referral-participation-evidence-20261209.json", "scripts/db-reconcile/test-referral-participation-hold.mjs"],
+  "acceptanceChecks": ["Replay the same awards through independent qualifying, active and fraud-blocked states.", "Confirm both receipts remain excluded from daily participation."],
+  "lockedFeatureChanges": []
+}
