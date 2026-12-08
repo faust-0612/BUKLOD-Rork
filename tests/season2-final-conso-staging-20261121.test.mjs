@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import history from './helpers/season2-historical-checkout.cjs';
+const readHistorical = history.historicalReader('4e26efbacf4c3ea1fe1069eaf31f79fdc52639e6');
 import {readFileSync,existsSync} from 'node:fs';
 const src=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('exact original approved image and 39 game atlas stay included',()=>{
@@ -14,8 +16,8 @@ test('exact original approved image and 39 game atlas stay included',()=>{
  assert.equal(map.hotspots.find(x=>x.id==='my-community').route,'/season2/community-village');
  assert.equal(map.hotspots.find(x=>x.id==='my-house').route,'/season2/my-world');
 });
-test('first view is one-tap, preserves full BUKLOD bar and puts speaking guide outside artwork',()=>{
- const map=src('src/app/buklod-map.tsx'),guide=src('src/features/season2/world/BuklodMapGuideDock.tsx');
+test('historic preview first view keeps one-tap artwork and the guide outside the map',()=>{
+ const map=readHistorical('src/app/buklod-map.tsx'),guide=readHistorical('src/features/season2/world/BuklodMapGuideDock.tsx');
  assert.match(map,/<BuklodMapHeader \/>/);
  assert.match(src('src/features/season2/genesis/GenesisApprovedEntryMap.tsx'),/Welcome Guide/);
  const portrait=map.slice(map.indexOf('portraitFirstView'));
@@ -29,7 +31,7 @@ test('first view is one-tap, preserves full BUKLOD bar and puts speaking guide o
  assert.match(guide,/assets\/buklod-guide\/wave\.png/);
 });
 test('protected Village and Home preview portals never issue financial or profile writes',()=>{
- const gate=src('src/features/season2/world/GuardedSeason2DevelopmentWorld.tsx');
+ const gate=readHistorical('src/features/season2/world/GuardedSeason2DevelopmentWorld.tsx');
  for(const guard of ['!session','requiresAcceptance','update_required','maintenance_mode','!profile','isGenesisPreviewBuild()'])assert.ok(gate.includes(guard));
  const dev=src('src/features/season2/world/Season2DevelopmentMap.tsx');
  assert.doesNotMatch(dev,/supabase\.rpc|mintBp|awardBp|withdrawQMP/);

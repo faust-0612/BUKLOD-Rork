@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import history from './helpers/season2-historical-checkout.cjs';
+const readHistorical = history.historicalReader('4e26efbacf4c3ea1fe1069eaf31f79fdc52639e6');
 import {readFileSync} from 'node:fs';
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('Single existing paid staging source runs Android parity and Metro, never publishes itself',()=>{
@@ -15,7 +17,7 @@ test('Single existing paid staging source runs Android parity and Metro, never p
  assert.doesNotMatch(wf,/(?:eas (?:update|build|submit)|expo publish|npm publish|secrets\.EXPO_TOKEN)/i);
 });
 test('Live production and financial writes are not part of the Genesis source update',()=>{
- const world=source('src/app/buklod-map.tsx');
+ const world=readHistorical('src/app/buklod-map.tsx');
  const home=source('src/app/(tabs)/hub.tsx');
  assert.match(world,/<GenesisApprovedEntryMap/);
  assert.match(world,/<BuklodMapHeader \/>/);

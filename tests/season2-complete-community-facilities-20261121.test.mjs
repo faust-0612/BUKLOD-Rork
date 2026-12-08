@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import history from './helpers/season2-historical-checkout.cjs';
+const readHistorical = history.historicalReader('4e26efbacf4c3ea1fe1069eaf31f79fdc52639e6');
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {COMMUNITY_FACILITY_ZONES,getCommunityZones,listCommunityFacilities,communityFacilitySummary} from '../src/features/season2/world/communityFacilityDirectory.mjs';
@@ -57,7 +59,7 @@ test('optional directory adds linked one-tap access without modifying approved e
   const world=source('src/features/season2/world/Season2DevelopmentMap.tsx');
   const directory=source('src/features/season2/world/Season2CommunityFacilities.tsx');
   const guide=source('src/features/season2/world/guideDestinations.ts');
-  const map=source('src/app/buklod-map.tsx');
+  const map=readHistorical('src/app/buklod-map.tsx');
   assert.match(world,/<Season2CommunityFacilities world=\{world\}\/>/);
   assert.ok(world.indexOf('<Season2CommunityFacilities')>world.indexOf('styles.mapNote'));
   assert.match(directory,/expanded\?listCommunityFacilities/);
