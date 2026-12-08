@@ -22,6 +22,8 @@ export default function FormationMissionJournalScreen() {
   return <FormationMissionJournalForm key={user.id} owner={user.id} />;
 }
 
+type MissionJournalStatus = { id: string; validation_status: string | null; submitted_at: string | null };
+
 function FormationMissionJournalForm({ owner }: { owner: string }) {
   const [missionField, setMissionField] = useState('');
   const [targetPeople, setTargetPeople] = useState('');
@@ -36,6 +38,10 @@ function FormationMissionJournalForm({ owner }: { owner: string }) {
   const [locationNote, setLocationNote] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [recent, setRecent] = useState<MissionJournalStatus[] | null>(null);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const statusLock = useRef(false);
   const saving = useRef(false);
   const active = useRef(false);
   useLayoutEffect(() => {
@@ -52,6 +58,31 @@ function FormationMissionJournalForm({ owner }: { owner: string }) {
       return false;
     }
   }
+
+  const loadRecent = async () => {
+    if (statusLock.current || !active.current) return;
+    statusLock.current = true;
+    setStatusBusy(true);
+    setStatusError('');
+    setRecent(null);
+    try {
+      if (!await isCurrentOwner()) return;
+      const { data, error } = await (supabase as any).from('buklod_formation_mission_journals')
+        .select('id,validation_status,submitted_at')
+        .eq('member_id', owner)
+        .order('submitted_at', { ascending: false, nullsFirst: false })
+        .order('id', { ascending: false })
+        .limit(5);
+      if (!await isCurrentOwner()) return;
+      if (error || !Array.isArray(data)) throw new Error('Status not available');
+      setRecent(data);
+    } catch {
+      if (await isCurrentOwner()) setStatusError('Could not check your journal status. Please try again.');
+    } finally {
+      statusLock.current = false;
+      if (active.current) setStatusBusy(false);
+    }
+  };
 
   const submit = async () => {
     if (saving.current || !active.current) return;
@@ -103,6 +134,18 @@ function FormationMissionJournalForm({ owner }: { owner: string }) {
         Record your mission field work, reflections, and next steps. Mentor
         validation is required.
       </Text>
+
+      <SectionTitle>MY RECENT SUBMISSIONS</SectionTitle>
+      <Card>
+        <Button title={statusBusy ? 'CHECKING STATUS...' : 'CHECK MY JOURNAL STATUS'} onPress={loadRecent} />
+        {!!statusError && <Text accessibilityRole="alert" style={shared.muted}>{statusError}</Text>}
+        {recent?.length === 0 && <Text style={shared.muted}>No journal submissions found for this account.</Text>}
+        {recent?.map(row => <View key={row.id} style={styles.statusRow}>
+          <Text style={styles.label}>{row.validation_status?.replace(/_/g, ' ') || 'Status not available'}</Text>
+          {!!row.submitted_at && <Text style={shared.muted}>{row.submitted_at.slice(0, 10)} · UTC</Text>}
+          <Text style={shared.muted} selectable>Journal reference: {row.id}</Text>
+        </View>)}
+      </Card>
 
       <SectionTitle>MISSION FIELD</SectionTitle>
       <Card>
@@ -211,4 +254,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   multiline: { minHeight: 88, textAlignVertical: 'top' },
+  statusRow: { paddingVertical: 8, gap: 4 },
 });
