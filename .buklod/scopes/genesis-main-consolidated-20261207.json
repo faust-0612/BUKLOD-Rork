@@ -266,7 +266,8 @@
     "tests/sos-r1-r2-production-ota-release-20261107.test.mjs",
     "tests/sos-recipient-account-taps.test.cjs",
     "tests/sos-urgent-release-20261121.test.mjs",
-    "tests/sos-urgent-responder-20261121.test.mjs"
+    "tests/sos-urgent-responder-20261121.test.mjs",
+    "tests/genesis-ota-freshness-foreground.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2890,7 +2891,10 @@
     "tests/word-bible-navigation-20261123.test.cjs",
     "tests/word-scripture-link-20261123.test.cjs",
     "tests/world-core-invariants.test.mjs",
-    "tests/world-png-sprite-progress-20261121.test.mjs"
+    "tests/world-png-sprite-progress-20261121.test.mjs",
+    "src/components/BuklodOtaFreshnessHost.native.tsx",
+    "src/lib/buklodSilentOtaPolicy.ts",
+    "tests/genesis-ota-freshness-foreground.test.mjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -2921,7 +2925,8 @@
         "tests/genesis-drawer-portable-backup-behavior.test.cjs",
         "tests/genesis-wall-backdrop.test.cjs",
         "tests/genesis-wall-outbox-media-security.test.mjs",
-        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs"
+        "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
+        "tests/genesis-ota-freshness-foreground.test.mjs"
       ]
     },
     {
