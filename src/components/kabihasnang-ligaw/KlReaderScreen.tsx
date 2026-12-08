@@ -133,7 +133,7 @@ export default function KlReaderScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<KlSeries | null>(null);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [openTerm, setOpenTerm] = useState<string | null>(null);
+  const [openTerm, setOpenTerm] = useState<{name:string; chapterId:string; accountId:string | null} | null>(null);
   const [lockedId, setLockedId] = useState<string | null>(null);
   const [musicIntent, setMusicIntent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -694,7 +694,15 @@ export default function KlReaderScreen() {
   const nextEpisode = selectedIndex >= 0 && selectedIndex < EPISODES.length - 1
     ? EPISODES[selectedIndex + 1]
     : null;
-  const openTermEntry = openTerm ? dictionary.byName(openTerm) : null;
+  const openGlossaryTerm = (name: string | null) => {
+    if (name && selectedDbId && reading.text) {
+      setOpenTerm({name, chapterId:selectedDbId, accountId:user?.id ?? null});
+    }
+  };
+  const openTermEntry = openTerm && openTerm.chapterId === selectedDbId &&
+    openTerm.accountId === (user?.id ?? null)
+    ? dictionary.entryForManuscript(openTerm.name, reading.text)
+    : null;
   const readingOpen = Boolean(selected && paragraphs.length > 0);
   const liveReleased = Boolean(selected && (decision?.readable || releasedNumbers.has(selected.episodeNumber)));
 
@@ -845,7 +853,7 @@ export default function KlReaderScreen() {
                           style={[styles.term, part.italic && { fontStyle: 'italic' }]}
                           accessibilityRole="link"
                           accessibilityLabel={part.term}
-                          onPress={() => setOpenTerm(part.term)}
+                          onPress={() => openGlossaryTerm(part.term)}
                         >
                           {part.text}
                         </Text>
@@ -910,7 +918,7 @@ export default function KlReaderScreen() {
                 <Text style={styles.panelTitle}>{klCopy.glossary}</Text>
                 <Text style={styles.meta}>{klCopy.glossaryNote}</Text>
                 {dictionary.forManuscript(reading.text ?? '').map((entry) => (
-                  <Pressable key={entry.name} accessibilityRole="button" onPress={() => setOpenTerm(entry.name)}>
+                  <Pressable key={entry.name} accessibilityRole="button" onPress={() => openGlossaryTerm(entry.name)}>
                     <Text style={styles.term}>{entry.name}</Text>
                     <Text style={styles.meta}>{entry.kind}</Text>
                   </Pressable>

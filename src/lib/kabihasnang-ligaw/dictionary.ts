@@ -140,7 +140,12 @@ export function createKlDictionary(remote: unknown = []) {
     const mentioned = new Set(split(readableText).filter(part => part.term !== null).map(part => part.term));
     return entries.filter(entry => BASE_KL_DICTIONARY.includes(entry) || mentioned.has(entry.name));
   };
-  return { byName, split, forManuscript };
+  const entryForManuscript = (name: string, readableText: string | null): DictionaryEntry | null => {
+    if (!readableText?.trim()) return null;
+    const entry = byName(name);
+    return entry && forManuscript(readableText).includes(entry) ? entry : null;
+  };
+  return { byName, split, forManuscript, entryForManuscript };
 }
 
 const local = createKlDictionary();

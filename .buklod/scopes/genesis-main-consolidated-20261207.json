@@ -267,7 +267,8 @@
     "tests/sos-recipient-account-taps.test.cjs",
     "tests/sos-urgent-release-20261121.test.mjs",
     "tests/sos-urgent-responder-20261121.test.mjs",
-    "tests/genesis-ota-freshness-foreground.test.mjs"
+    "tests/genesis-ota-freshness-foreground.test.mjs",
+    "tests/genesis-verified-stage-carryover-20261120.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2990,7 +2991,8 @@
       ],
       "tests": [
         "tests/genesis-word-monthly-progress-faith-navigation.test.mjs",
-        "tests/genesis-cluster-attendance-scope-20261203.test.mjs"
+        "tests/genesis-cluster-attendance-scope-20261203.test.mjs",
+        "tests/genesis-verified-stage-carryover-20261120.test.mjs"
       ]
     },
     {
