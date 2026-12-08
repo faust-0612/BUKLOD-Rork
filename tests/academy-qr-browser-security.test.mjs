@@ -4,9 +4,9 @@ import {createAcademyQrIngress} from '../services/academy-qr-ingress/academy-qr-
 const html=await readFile(new URL('../public/verify-academy-certificate.html',import.meta.url),'utf8');
 const js=await readFile(new URL('../public/verify-academy-certificate.js',import.meta.url),'utf8');
 const proof='v1.'+'a'.repeat(59);
-async function browser(endpoint,fetcher){
+async function browser(endpoint,fetcher,clock={setTimeout,clearTimeout}){
  const output={textContent:''};
- await runInNewContext(js,{document:{getElementById:()=>output,querySelector:()=>({content:endpoint})},location:{hash:'#'+proof},AbortSignal,fetch:fetcher});
+ await runInNewContext(js,{document:{getElementById:()=>output,querySelector:()=>({content:endpoint})},location:{hash:'#'+proof},AbortSignal:{},AbortController,...clock,fetch:fetcher});
  return output.textContent;
 }
 test('unconfigured or unreviewed host never receives opaque certificate proof',async()=>{
@@ -40,4 +40,29 @@ test('browser sends proof only through rate-limited managed ingress and fails cl
   });
   assert.match(result,denied?/temporarily unavailable/:/Issuance record confirmed/);assert.equal(upstreamCalls,denied?0:1);
  }
+});
+
+test('Android browser without AbortSignal.timeout still verifies through the reviewed relay',async()=>{
+ let timeout, cleared;
+ const result=await browser(reviewedOrigin+'/api/verify-academy-qr',async(_url,options)=>{
+   assert.equal(options.signal.aborted,false);
+   return Response.json({status:'issued'});
+ },{setTimeout(callback,ms){assert.equal(ms,8000);timeout=callback;return 1;},clearTimeout(id){cleared=id;}});
+ assert.equal(typeof timeout,'function');
+ assert.equal(cleared,1);
+ assert.match(result,/Issuance record confirmed/);
+});
+test('a stalled verification request times out without exposing a credential or starting a retry',async()=>{
+ let expire, calls=0, cleared=false;
+ const result=browser(reviewedOrigin+'/api/verify-academy-qr',(_url,options)=>{
+   calls++;
+   return new Promise((_resolve,reject)=>{
+     options.signal.addEventListener('abort',()=>reject(new Error('fixture timeout')),{once:true});
+   });
+ },{setTimeout(callback,ms){assert.equal(ms,8000);expire=callback;return 2;},clearTimeout(id){assert.equal(id,2);cleared=true;}});
+ assert.equal(typeof expire,'function');
+ expire();
+ assert.match(await result,/temporarily unavailable/);
+ assert.equal(calls,1);
+ assert.equal(cleared,true);
 });

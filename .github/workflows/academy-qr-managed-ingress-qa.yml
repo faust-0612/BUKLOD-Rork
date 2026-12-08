@@ -10,6 +10,16 @@ on:
       - 'supabase/functions/buklod-academy-verify-paper-v2/**'
       - 'tests/academy-qr-*-security.test.mjs'
       - '.github/workflows/academy-qr-managed-ingress-qa.yml'
+  push:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'services/academy-qr-ingress/**'
+      - 'public/verify-academy-certificate.*'
+      - 'scripts/configure-academy-qr-web-export.mjs'
+      - 'tests/buklod-academy-paper-verification.test.mjs'
+      - 'supabase/functions/buklod-academy-verify-paper-v2/**'
+      - 'tests/academy-qr-*-security.test.mjs'
+      - '.github/workflows/academy-qr-managed-ingress-qa.yml'
 permissions:
   contents: read
 jobs:
