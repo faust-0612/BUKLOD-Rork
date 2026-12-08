@@ -25,13 +25,28 @@ test('signed Genesis member opens Kingdom from Home, visits Living World and cho
   let visible = [];
   const cache = new Map();
   const real = new Set([
-    'GenesisVisuals','GenesisKingdomPortal','GenesisKingdomLoreMaps','genesisContract',
+    'buklodSafeArea','buklodNavTypography','GenesisVisuals','GenesisKingdomPortal','GenesisKingdomLoreMaps','genesisContract',
     'klKingdomVisualMotifs','KingdomInteriorCenter','kingdomRoutePolicy','BuklodFocusAppAdStrip',
   ]);
+  const motionListeners = new Set();
+  const initialMotionReads = [];
+  const accessibility = {
+    isReduceMotionEnabled: () => new Promise(resolve => initialMotionReads.push(resolve)),
+    addEventListener: (event, listener) => {
+      assert.equal(event, 'reduceMotionChanged');
+      motionListeners.add(listener);
+      return {remove: () => motionListeners.delete(listener)};
+    },
+  };
+  async function changeMotion(value) {
+    await act(async () => {
+      for (const listener of motionListeners) listener(value);
+    });
+  }
   const rn = {
     Platform: {OS:'android'}, StyleSheet: {create: value => value}, Keyboard: {addListener: subscription},
     useWindowDimensions: () => ({width:390,height:844}), AppState: {currentState:'active',addEventListener:subscription},
-    AccessibilityInfo: {isReduceMotionEnabled: async () => true, addEventListener:subscription},
+    AccessibilityInfo: accessibility,
     Animated: {View:'AnimatedView',Value:class {setValue(){} stopAnimation(){}}},
   };
   const mocks = {
@@ -39,9 +54,8 @@ test('signed Genesis member opens Kingdom from Home, visits Living World and cho
     'expo-router': {router:{push:navigate,replace:navigate,navigate}, Slot:'Slot',Redirect:'Redirect',
       usePathname:()=>pathname,useFocusEffect:fn=>React.useEffect(fn,[fn])},
     BuklodThemeProvider:{useBuklodTheme:()=>({theme:{},paletteId:'cloudWhite'})},
-    AuthProvider:{useAuth:()=>({user,session:{user}})},
+    AuthProvider:{useAuth:()=>({user,session:{user},profile:{}})},
     buklodVisual:{buklodVisual:{space:{screen:12}}},
-    buklodSafeArea:{normalizeBuklodPathname:p=>p,isBuklodScopedWorkspacePath:()=>false,useBuklodPersistentNavOccupiedHeight:()=>60},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:24,bottom:12})},
     buklodRouteDiagnostics:{rememberBuklodRoute:noop},
     'game-catalog.json':catalog,
@@ -109,10 +123,24 @@ test('signed Genesis member opens Kingdom from Home, visits Living World and cho
     await act(async()=>target.props.onPress());
   }
   t.after(async()=>{if(tree) await act(async()=>tree.unmount());});
+  pathname = '/buklod-map';
   await open();
+  const redirect = tree.root.findByType('Redirect');
+  assert.equal(redirect.props.href, '/(tabs)/hub');
+  navigate(redirect.props.href);
+  await open();
+  assert.equal(tree.root.findAllByType('BuklodPersistentBottomNav').length, 1);
   await press('Kingdom · Living World');
   assert.equal(pathname,'/games');
   await open();
+  const motionActive = () => tree.root.findByType('GenesisOrbitHalo').props.active;
+  assert.equal(motionActive(), false, 'wait for the initial accessibility preference');
+  await changeMotion(false);
+  assert.equal(motionActive(), true);
+  await changeMotion(true);
+  await act(async () => initialMotionReads.splice(0).forEach(resolve => resolve(false)));
+  assert.equal(motionActive(), false, 'a stale initial read must not override a newer event');
+  assert.equal(tree.root.findByType('GenesisRiveCharacter').props.active, false);
   const [footer] = tree.root.findAllByType('BuklodKingdomAdSlot');
   assert.equal(tree.root.findAllByType('BuklodKingdomAdSlot').length,1);
   assert.equal(tree.root.findAllByType('BuklodAdMobBanner').length,0);

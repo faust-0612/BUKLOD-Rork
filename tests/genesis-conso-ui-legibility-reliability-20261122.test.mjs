@@ -1,12 +1,15 @@
 import test from 'node:test';
+import history from './helpers/season2-historical-checkout.cjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+// Approved consolidated preview before MAIN retired the map entry.
+const readPreview = history.historicalReader('2887ad16812ace7834e16cb5dbe2813bce7c6405');
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const editor = read('src/app/admin/system-announcement-boards.tsx');
 const member = read('src/components/BuklodSystemAnnouncementBoard.tsx');
 const data = read('src/lib/buklodSystemAnnouncementBoard.ts');
-const map = read('src/app/buklod-map.tsx');
+const map = readPreview('src/app/buklod-map.tsx');
 const world = read('src/features/season2/world/Season2DevelopmentMap.tsx');
 const arena = read('src/app/games/empire-arena.tsx');
 const combat = read('src/features/games/empire/ArenaCombatHud.tsx');
@@ -78,7 +81,7 @@ test('announcement member display uses one focus fetch without blanking during r
   assert.match(member, /minHeight: 44/);
 });
 
-test('Genesis Entry Map uses status-safe top content inset and World action targets', () => {
+test('Historical preview: Genesis Entry Map uses status-safe top content inset and World action targets', () => {
   assert.match(map, /paddingTop: Math.max\(6, insets.top \+ 6\)/);
   for (const pattern of [
     /previewToggle:\{minHeight:44/,

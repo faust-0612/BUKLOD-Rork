@@ -11,15 +11,31 @@ import {GENESIS_IDENTITY,GENESIS_MOTION_MS,GENESIS_PALETTE,resolveGenesisMotion,
 import {getGenesisDeviceQuality} from './genesisDeviceQuality';
 import GenesisLivingWorldLayer from './GenesisLivingWorldLayer';
 
+export function useGenesisReducedMotion() {
+  const [reduced, setReduced] = useState(true);
+  useEffect(() => {
+    let acceptInitialRead = true;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', enabled => {
+      acceptInitialRead = false;
+      setReduced(enabled);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
+      if (acceptInitialRead) setReduced(enabled);
+    }).catch(() => {});
+    return () => {
+      acceptInitialRead = false;
+      subscription.remove();
+    };
+  }, []);
+  return reduced;
+}
+
 export function useGenesisMotionAllowed(active:boolean,quality:GenesisQuality='balanced',surface:GenesisSurface='home') {
-  const [reduced,setReduced]=useState(false);
+  const reduced = useGenesisReducedMotion();
   const [foreground,setForeground]=useState(AppState.currentState==='active');
   useEffect(()=>{
-    let mounted=true;
-    AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(mounted)setReduced(v);}).catch(()=>{});
-    const a=AccessibilityInfo.addEventListener('reduceMotionChanged',v=>setReduced(Boolean(v)));
-    const b=AppState.addEventListener('change',v=>setForeground(v==='active'));
-    return()=>{mounted=false;a.remove();b.remove();};
+    const subscription=AppState.addEventListener('change',v=>setForeground(v==='active'));
+    return()=>subscription.remove();
   },[]);
   return resolveGenesisMotion({surface,quality,focused:active,appActive:foreground,reducedMotion:reduced}).ambient;
 }

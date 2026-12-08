@@ -1,7 +1,7 @@
 /** Season 2 non-production Kingdom entry: illustrated character portals, not the legacy cartoon map.
  * Route IDs and earned reward logic stay owned by the existing Kingdom backend. */
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -16,7 +16,7 @@ import { useRorkGameAmbience } from '@/features/games/runtime/rorkAudio';
 import { useAuth } from '@/providers/AuthProvider';
 import BuklodKingdomAdSlot from '@/components/BuklodKingdomAdSlot';
 import { emptyKingdomPreviewProgress, loadBuklodKingdomPreviewProgress, subscribeBuklodKingdomPreviewProgress, type BuklodKingdomPreviewProgress } from '@/features/games/kingdom/progress';
-import { GenesisSeal } from './GenesisVisuals';
+import { GenesisSeal, useGenesisReducedMotion } from './GenesisVisuals';
 import { pulseGenesisTouch } from './genesisNativeFeedback';
 import GenesisKingdomStationScene from './GenesisKingdomStationScene';
 import GenesisKingdomLoreMaps,{type KingdomMapKind} from './GenesisKingdomLoreMaps';
@@ -92,7 +92,7 @@ export default function GenesisKingdomPortal() {
   const [stationProgress, setStationProgress] = useState<BuklodKingdomPreviewProgress>(emptyKingdomPreviewProgress());
   const [focused, setFocused] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const reduceMotion = useGenesisReducedMotion();
   const { musicEnabled, toggleMusic } = useRorkGameAmbience('kingdom-map');
   // Account switches must not reuse unlocked Special identities from another user.
   useEffect(()=>{setSelected(GENESIS_REALMS[0]);setMapMode('core');setVisibleSpecialIds([]);setVerifiedSpecialOwner(null);},[userId]);
@@ -109,11 +109,8 @@ export default function GenesisKingdomPortal() {
   },[mapMode,focused,userId]);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   useEffect(() => {
-    let current = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then(v => { if (current) setReduceMotion(Boolean(v)); }).catch(() => undefined);
-    const a = AccessibilityInfo.addEventListener('reduceMotionChanged', v => setReduceMotion(Boolean(v)));
-    const b = AppState.addEventListener('change', s => setForeground(s === 'active'));
-    return () => { current = false; a.remove(); b.remove(); };
+    const subscription = AppState.addEventListener('change', s => setForeground(s === 'active'));
+    return () => subscription.remove();
   }, []);
   // Account-scoped, local, READ-ONLY station badges. Never copy another account's
   // clears, grant points, or delay game navigation behind local-storage I/O.

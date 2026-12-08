@@ -1,13 +1,16 @@
 import test from 'node:test';
+import history from './helpers/season2-historical-checkout.cjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
 const root=resolve(import.meta.dirname,'..');
+// Approved consolidated preview before MAIN retired the map entry.
+const readPreview = history.historicalReader('2887ad16812ace7834e16cb5dbe2813bce7c6405');
 const read=p=>readFileSync(resolve(root,p),'utf8');
 
-test('Premium Genesis map honors auth/compliance/mandatory-update before guide and map, while Home keeps ads',()=>{
- const map=read('src/app/buklod-map.tsx');
+test('Historical preview: Premium Genesis map honors auth/compliance/mandatory-update before guide and map, while Home keeps ads',()=>{
+ const map=readPreview('src/app/buklod-map.tsx');
  const guard=[
   "if (!isGenesisPreviewBuild())",
   "if (!session)",

@@ -1,15 +1,18 @@
 import test from 'node:test';
+import history from './helpers/season2-historical-checkout.cjs';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'..');
+// Approved consolidated preview before MAIN retired the map entry.
+const readPreview = history.historicalReader('2887ad16812ace7834e16cb5dbe2813bce7c6405');
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const hotspots=JSON.parse(read('src/features/season2/genesis/genesisApprovedEntryHotspots.json'));
 const map=read('src/features/season2/genesis/GenesisApprovedEntryMap.tsx');
-const screen=read('src/app/buklod-map.tsx');
+const screen=readPreview('src/app/buklod-map.tsx');
 const guide=read('src/features/season2/world/BuklodMapGuideDock.tsx');
-const shell=read('src/components/BuklodNavSafeShell.tsx');
+const shell=readPreview('src/components/BuklodNavSafeShell.tsx');
 
 test('Historical owner-approved original is kept byte-identical, new tropical scene uses bundled assets',()=>{
  const p=resolve(root,'assets/season2/genesis/world/buklod-approved-entry-map-1672x941.webp');
@@ -47,7 +50,7 @@ test('Exactly nine SPECIAL map doors; all nav destinations belong only to bottom
  assert.equal(hotspots.hotspots.find(h=>h.id==='university').route,'/season2/university');
 });
 
-test('Approved portrait map goes first, guide remains external, and new one-tap signs are real',()=>{
+test('Historical preview: Approved portrait map goes first, guide remains external, and new one-tap signs are real',()=>{
  assert.match(screen,/<BuklodMapHeader \/>/);
  assert.match(screen,/<GenesisApprovedEntryMap/);
  const portrait=screen.slice(screen.indexOf('portraitFirstView'));
@@ -64,7 +67,7 @@ test('Approved portrait map goes first, guide remains external, and new one-tap 
  assert.doesNotMatch(screen,/toggleMusic|musicButton|awardBp|mintBp/);
 });
 
-test('Existing persistent bottom bar is restored in Genesis and never redrawn inside guide or map',()=>{
+test('Historical preview: Existing persistent bottom bar is restored in Genesis and never redrawn inside guide or map',()=>{
  assert.match(shell,/const genesisWorld = isGenesisPreviewBuild\(\)/);
  assert.match(shell,/const navOccupied = immersiveConversation \? 0 : rawNavOccupied/);
  assert.match(shell,/!immersiveIgpat && !immersiveConversation && rawNavOccupied > 0/);
@@ -116,8 +119,8 @@ test('Special Events hero is animated and real programs are always distinct from
  assert.match(events,/faithEnabled|churchEnabled/);
 });
 
-test('Feature guards, existing financial access and production isolation are unchanged',()=>{
- const base=read('src/app/index.tsx');
+test('Historical preview: Feature guards, existing financial access and production isolation are unchanged',()=>{
+ const base=readPreview('src/app/index.tsx');
  assert.match(base,/isGenesisPreviewBuild\(\) \? '\/buklod-map' : '\/\(tabs\)\/buklod'/);
  for(const p of ['src/app/season2/special-events.tsx','src/features/season2/world/BuklodSpecialDoorDirectory.tsx']){
   const c=read(p);

@@ -50,7 +50,7 @@ test('actual owner artwork, rig fallback, ambient opt-in and canonical theme sta
   assert.match(portal,/toggleMusic/);
   assert.match(portal,/GenesisOrbitHalo/);
   assert.match(portal,/GenesisRiveCharacter/);
-  assert.match(sky,/useGenesisMotionAllowed\(active,'balanced','character'\)/);
+  assert.match(sky,/useGenesisMotionAllowed\(active,getGenesisDeviceQuality\('character'\),'character'\)/);
   assert.match(realm,/getGenesisApprovedRig/);
   assert.match(realm,/fallback={fallback}/);
   assert.match(routes,/genesisPreview \? <GenesisKingdomPortal \/> : <BuklodKingdomMap \/>/);

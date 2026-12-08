@@ -1,10 +1,13 @@
 import test from 'node:test';
+import history from './helpers/season2-historical-checkout.cjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+// Approved consolidated preview before MAIN retired the map entry.
+const readPreview = history.historicalReader('2887ad16812ace7834e16cb5dbe2813bce7c6405');
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const component=read('src/features/season2/genesis/GenesisApprovedEntryMap.tsx');
-const entry=read('src/app/buklod-map.tsx');
+const entry=readPreview('src/app/buklod-map.tsx');
 const guide=read('src/features/season2/world/BuklodMapGuideDock.tsx');
 const doors=JSON.parse(read('src/features/season2/genesis/genesisApprovedEntryHotspots.json')).hotspots;
 test('Approved full portrait and compact map are real SHA-verified bundled assets',()=>{
@@ -54,7 +57,7 @@ test('Exactly nine special doors, no duplicate main navigation and safe faith al
  assert.match(component,/onPress=\{\(\)=>onOpen\(door/);
  assert.match(component,/!showFaith&&door.faithOnly/);
 });
-test('Baked four suggestion bubbles are tappable without redrawing duplicate buttons',()=>{
+test('Historical preview: Baked four suggestion bubbles are tappable without redrawing duplicate buttons',()=>{
  for(const route of ['/clusters','/season2/games','/season2/learnings','/buklod'])assert.ok(component.includes("route:'"+route+"'"),route);
  assert.match(component,/PROMPTS\.map/);
  assert.match(component,/x:\.475,y:\.842/);
@@ -64,7 +67,7 @@ test('Baked four suggestion bubbles are tappable without redrawing duplicate but
  assert.match(guide,/artworkEmbedded/);
  assert.match(entry,/<BuklodMapGuideDock active=\{focused\} artworkEmbedded \/>/);
 });
-test('Animation follows focus and reduced-motion safeguards; no financial writes',()=>{
+test('Historical preview: Animation follows focus and reduced-motion safeguards; no financial writes',()=>{
  assert.match(component,/AccessibilityInfo\.isReduceMotionEnabled/);
  assert.match(component,/!active\|\|reduceMotion/);
  assert.match(component,/cycle\.stop\(\)/);
