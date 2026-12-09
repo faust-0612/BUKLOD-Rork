@@ -82,11 +82,14 @@ Deno.serve(async req=>{
    if(!pending)pending=(async()=>{
     const next=await refresh();
     const retain=new Set((Deno.env.get('BUKLOD_APPROVED_GOVERNMENT_RSS_RETENTION_SOURCES')??'').split(',').map(x=>x.trim()));
-    await snapshotRequest('POST',durableSnapshot(next,retain));
-    return next;
+    const snapshot=durableSnapshot(next,retain);
+    await snapshotRequest('POST',snapshot);
+    return {ok:true,generatedAt:snapshot.generatedAt,count:snapshot.items.length,
+     localCount:snapshot.items.filter((item:any)=>
+      (item.origin==='direct-rss'||item.origin==='direct-wp')&&item.localities?.length).length,
+     localSourceState:snapshot.localCoverage.state};
    })().finally(()=>{pending=null;});
-   const next=await pending;
-   return Response.json({ok:true,generatedAt:next.generatedAt,count:next.items.length},{headers:cors});
+   return Response.json(await pending,{headers:cors});
   }
   const result=snapshotResponse(await snapshotRequest('GET'));
   if(!result)return Response.json({ok:false,error:'Scheduled feed not ready'},{status:503,headers:cors});
@@ -98,7 +101,7 @@ Deno.serve(async req=>{
  }
  return Response.json(cached,{headers:{...cors,'Cache-Control':'private, max-age=300'}});
  }catch{
- if(cached&&Date.now()-Date.parse(cached.generatedAt)<MAX_STALE)return Response.json({...cached,items:cached.items.filter((item:any)=>item.mode==='headline'),partial:true,stale:true},{headers:cors});
+ if(!scheduledMode()&&cached&&Date.now()-Date.parse(cached.generatedAt)<MAX_STALE)return Response.json({...cached,items:cached.items.filter((item:any)=>item.mode==='headline'),partial:true,stale:true},{headers:cors});
  return Response.json({ok:false,error:'News sources temporarily unavailable'},{status:503,headers:cors});
  }
 });

@@ -2,7 +2,7 @@
 begin;
 do $test$
 declare
-  payload jsonb := '{"localCoverage":{"state":"partial"},"items":[{"mode":"headline","localities":[{"municipality":"San Jose","province":"Antique"},{"municipality":"BUTUAN CITY","province":""}]},{"sourceId":"deped","mode":"headline","localities":[{"municipality":"San Jose","province":"Occidental Mindoro"}]}]}'::jsonb;
+  fixture_payload jsonb := '{"localCoverage":{"state":"partial"},"items":[{"mode":"headline","localities":[{"municipality":"San Jose","province":"Antique"},{"municipality":"BUTUAN CITY","province":""}]},{"sourceId":"deped","mode":"headline","localities":[{"municipality":"San Jose","province":"Occidental Mindoro"}]}]}'::jsonb;
 begin
   if not exists (select from pg_class where oid='public.buklod_government_feed_snapshot'::regclass and relrowsecurity) then
     raise exception 'Government snapshot must have row level security';
@@ -19,7 +19,7 @@ begin
     raise exception 'Snapshot writer needs bounded service-role grants';
   end if;
   execute 'set local role service_role';
-  insert into public.buklod_government_feed_snapshot(id,payload) values(1,payload)
+  insert into public.buklod_government_feed_snapshot(id,payload) values(1,fixture_payload)
     on conflict(id) do update set payload=excluded.payload;
   if not exists(select from public.buklod_government_feed_snapshot s where s.id=1
       and s.payload #>> '{items,0,localities,0,province}'='Antique'
@@ -29,6 +29,15 @@ begin
       and s.payload #>> '{items,1,localities,0,province}'='Occidental Mindoro'
       and s.payload #>> '{localCoverage,state}'='partial') then
     raise exception 'Locality metadata did not round-trip';
+  end if;
+  update public.buklod_government_feed_snapshot
+     set payload='{"localCoverage":{"state":"unavailable"},"items":[{"sourceId":"deped","mode":"headline"}]}'::jsonb
+   where id=1;
+  if not exists(select from public.buklod_government_feed_snapshot
+      where id=1 and payload #>> '{localCoverage,state}'='unavailable'
+      and jsonb_array_length(payload->'items')=1
+      and not (payload #> '{items,0}' ? 'localities')) then
+    raise exception 'Indexed-only snapshot must round-trip without local evidence';
   end if;
   execute 'reset role';
 end;

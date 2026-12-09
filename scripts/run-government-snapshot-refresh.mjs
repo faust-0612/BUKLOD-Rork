@@ -43,10 +43,12 @@ export async function refreshGovernmentSnapshot({env=process.env,request=fetch,n
  const result=JSON.parse(Buffer.concat(chunks).toString('utf8'));
  const stamp=Date.parse(result.generatedAt), age=now()-stamp;
  if(result.ok!==true||!Object.hasOwn(result,'count')||!Number.isInteger(result.count)||
+    !Number.isInteger(result.localCount)||result.localCount<0||result.localCount>result.count||
+    !['checked','partial','unavailable'].includes(result.localSourceState)||
     result.count<0||result.count>80||!Number.isFinite(age)||age>120000||age< -30000){
   throw Error('Government refresh did not confirm a new bounded snapshot');
  }
- return {status:'refreshed',itemCount:result.count,generatedAt:new Date(stamp).toISOString()};
+ return {status:'refreshed',itemCount:result.count,localCount:result.localCount,localSourceState:result.localSourceState,generatedAt:new Date(stamp).toISOString()};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  refreshGovernmentSnapshot().then(x=>console.log(JSON.stringify(x))).catch(()=>{
