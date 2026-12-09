@@ -42,6 +42,8 @@ jobs:
           node scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs
           node scripts/db-reconcile/run-academy-qr-database-budget-fixture.mjs
           node scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs
+      - name: Isolated expected attendance roster
+        run: pg_virtualenv psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/attendance-expected-roster.sql
       - name: Action Tracker complete behavioral suite
         run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh tracker
       - name: ABAKA full behavioral suite

@@ -62,6 +62,9 @@ begin
     or exists(select from public.attendance_person_records where event_id in (pg_temp.fixture_id(1),pg_temp.fixture_id(5)))
     or exists(select from public.buklod_home_event_checkins_r3 where event_id in (pg_temp.fixture_id(1),pg_temp.fixture_id(5)))
   then raise exception 'Unexpected attendance evidence'; end if;
+  if not (select bool_and(relrowsecurity) from pg_class where oid in
+    ('private.attendance_roster_switch'::regclass,'private.attendance_expected_rosters'::regclass))
+  then raise exception 'Candidate tables must keep row security enabled'; end if;
   foreach role_name in array array['authenticated','anon','service_role'] loop
     if has_function_privilege(role_name,'private.confirm_attendance_expected_roster(uuid,uuid,uuid[])','execute')
       or has_table_privilege(role_name,'private.attendance_roster_switch','insert')

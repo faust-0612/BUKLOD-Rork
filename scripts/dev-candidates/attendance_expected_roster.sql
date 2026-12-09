@@ -12,6 +12,8 @@ create table private.attendance_expected_rosters (
   confirmed_by uuid not null,
   member_ids uuid[] not null check (cardinality(member_ids) > 0)
 );
+alter table private.attendance_roster_switch enable row level security;
+alter table private.attendance_expected_rosters enable row level security;
 revoke all on private.attendance_roster_switch, private.attendance_expected_rosters
   from public, anon, authenticated, service_role;
 
