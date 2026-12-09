@@ -162,7 +162,8 @@
     ".buklod/scopes/attendance-expected-roster-standby.json",
     ".buklod/scopes/government-local-snapshot-20261209.json",
     ".buklod/scopes/action-tracker-explicit-acknowledgment.json",
-    ".buklod/scopes/genesis-saliksik-private-session.json"
+    ".buklod/scopes/genesis-saliksik-private-session.json",
+    ".buklod/scopes/genesis-main-native-banner-lifecycle-20261209.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -342,7 +343,8 @@
     "tests/attendance-roster-standby.test.mjs",
     "tests/genesis-government-local-home.test.cjs",
     "tests/scope-action-acknowledgment.test.mjs",
-    "tests/saliksik-cluster-private-member-session.test.cjs"
+    "tests/saliksik-cluster-private-member-session.test.cjs",
+    "tests/genesis-native-banner-lifecycle.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3018,7 +3020,9 @@
     "src/lib/actionAcknowledgment.ts",
     "tests/scope-action-acknowledgment.test.mjs",
     ".buklod/scopes/genesis-saliksik-private-session.json",
-    "tests/saliksik-cluster-private-member-session.test.cjs"
+    "tests/saliksik-cluster-private-member-session.test.cjs",
+    ".buklod/scopes/genesis-main-native-banner-lifecycle-20261209.json",
+    "tests/genesis-native-banner-lifecycle.test.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3063,7 +3067,8 @@
         "tests/genesis-government-local-home.test.cjs",
         "tests/scope-action-acknowledgment.test.mjs",
         "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
-        "tests/saliksik-cluster-private-member-session.test.cjs"
+        "tests/saliksik-cluster-private-member-session.test.cjs",
+        "tests/genesis-native-banner-lifecycle.test.cjs"
       ]
     },
     {
@@ -3151,7 +3156,8 @@
         "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs",
         "tests/genesis-206-staging-points-readonly-20261124.test.mjs",
         "supabase/tests/buklod_connect_participation_hold_fixture.sql",
-        "tests/genesis-participation-standby-evidence.test.mjs"
+        "tests/genesis-participation-standby-evidence.test.mjs",
+        "tests/genesis-native-banner-lifecycle.test.cjs"
       ]
     },
     {
