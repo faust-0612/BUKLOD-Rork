@@ -3,6 +3,7 @@ import React, {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -86,6 +87,40 @@ type Props = {
   /** Tall inline banners only. Ignored for anchored and rectangle sizes. */
   maxHeight?: number;
 };
+
+// Native bridge events can arrive after a slot is retired or a route blurs.
+type ActiveBannerProps = React.ComponentProps<typeof BannerAd> & {
+  acceptEvent: () => boolean;
+  onAdImpression?: () => void;
+};
+
+function ActiveBanner({
+  acceptEvent,
+  onAdLoaded,
+  onAdOpened,
+  onAdFailedToLoad,
+  onAdImpression,
+  ...props
+}: ActiveBannerProps) {
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  const accepts = () => active.current && acceptEvent();
+
+  return (
+    <BannerAd
+      {...props}
+      onAdLoaded={() => { if (accepts()) onAdLoaded?.(); }}
+      onAdOpened={() => { if (accepts()) onAdOpened?.(); }}
+      onAdFailedToLoad={error => { if (accepts()) onAdFailedToLoad?.(error); }}
+      {...({
+        onAdImpression: () => { if (accepts()) onAdImpression?.(); },
+      } as object)}
+    />
+  );
+}
 
 function BuklodAdMobBanner({
   placement,
@@ -178,6 +213,7 @@ function BuklodAdMobBanner({
     if (!mountBanner || loaded || failed) return;
     loadTimer.current = setTimeout(() => {
       loadTimer.current = null;
+      if (!screenFocusRef.current) return;
       recordBuklodAdEvent(
         diagnostic,
         'ad_failed',
@@ -383,7 +419,8 @@ function BuklodAdMobBanner({
           ]}
         >
           {mountBanner && unitId ? (
-            <BannerAd
+            <ActiveBanner
+              acceptEvent={() => screenFocusRef.current && routeSafe && sdkReady}
               key={`${unitId}:${attempt}`}
               unitId={unitId}
               size={bannerSize}
@@ -399,11 +436,9 @@ function BuklodAdMobBanner({
               onAdOpened={() => {
                 recordBuklodAdEvent(diagnostic, 'ad_opened', undefined, { route: pathname, placementId: stablePlacementId, adFormat: 'banner' });
               }}
-              {...({
-                onAdImpression: () => {
-                  recordBuklodAdEvent(diagnostic, 'ad_impression', undefined, { route: pathname, placementId: stablePlacementId, adFormat: 'banner' });
-                },
-              } as object)}
+              onAdImpression={() => {
+                recordBuklodAdEvent(diagnostic, 'ad_impression', undefined, { route: pathname, placementId: stablePlacementId, adFormat: 'banner' });
+              }}
               onAdFailedToLoad={(error) => {
                 if (loadTimer.current) {
                   clearTimeout(loadTimer.current);
