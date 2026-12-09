@@ -29,7 +29,8 @@
   ],
   "acceptanceChecks": [
     "Mount route with synthetic accounts and confirm no extra receipt, duplicate rows or lost older pages.",
-    "Drop stale responses after blur, reconnect, permission loss and account change."
+    "Drop stale responses after blur, reconnect, permission loss and account change.",
+    "A transient refresh failure keeps the same-authorized in-memory draft; access loss still clears it."
   ],
   "lockedFeatureChanges": [
     {

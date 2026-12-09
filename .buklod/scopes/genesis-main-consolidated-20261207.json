@@ -164,7 +164,9 @@
     ".buklod/scopes/action-tracker-explicit-acknowledgment.json",
     ".buklod/scopes/genesis-saliksik-private-session.json",
     ".buklod/scopes/genesis-main-native-banner-lifecycle-20261209.json",
-    ".buklod/scopes/genesis-mentoring-verification-readback-20261209.json"
+    ".buklod/scopes/genesis-mentoring-verification-readback-20261209.json",
+    ".buklod/scopes/genesis-coordinator-office-freshness.json",
+    ".buklod/scopes/genesis-abaka-rollback-rehearsal.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -346,7 +348,9 @@
     "tests/scope-action-acknowledgment.test.mjs",
     "tests/saliksik-cluster-private-member-session.test.cjs",
     "tests/genesis-native-banner-lifecycle.test.cjs",
-    "tests/genesis-mentoring-verification-readback.test.cjs"
+    "tests/genesis-mentoring-verification-readback.test.cjs",
+    "tests/genesis-coordinator-office-freshness.test.cjs",
+    "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3026,7 +3030,11 @@
     ".buklod/scopes/genesis-main-native-banner-lifecycle-20261209.json",
     "tests/genesis-native-banner-lifecycle.test.cjs",
     "tests/genesis-mentoring-verification-readback.test.cjs",
-    ".buklod/scopes/genesis-mentoring-verification-readback-20261209.json"
+    ".buklod/scopes/genesis-mentoring-verification-readback-20261209.json",
+    ".buklod/scopes/genesis-coordinator-office-freshness.json",
+    "tests/genesis-coordinator-office-freshness.test.cjs",
+    ".buklod/scopes/genesis-abaka-rollback-rehearsal.json",
+    "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3073,7 +3081,9 @@
         "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
         "tests/saliksik-cluster-private-member-session.test.cjs",
         "tests/genesis-native-banner-lifecycle.test.cjs",
-        "tests/genesis-mentoring-verification-readback.test.cjs"
+        "tests/genesis-mentoring-verification-readback.test.cjs",
+        "tests/genesis-coordinator-office-freshness.test.cjs",
+        "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
       ]
     },
     {
@@ -3127,7 +3137,8 @@
         "tests/faith-action-lesson-evidence.test.mjs",
         "supabase/tests/action_lesson_evidence_security.sql",
         "tests/saliksik-cluster-private-member-session.test.cjs",
-        "tests/genesis-mentoring-verification-readback.test.cjs"
+        "tests/genesis-mentoring-verification-readback.test.cjs",
+        "tests/genesis-coordinator-office-freshness.test.cjs"
       ]
     },
     {
@@ -3140,7 +3151,8 @@
         "tests/connect-inbox-ads-guard-20261123.test.mjs",
         "tests/connect-notification-alert-sync-20261206.test.mjs",
         "tests/genesis-connect-shared-reconciliation-20261203.test.mjs",
-        "tests/ptt-responsive-hold.test.cjs"
+        "tests/ptt-responsive-hold.test.cjs",
+        "tests/genesis-coordinator-office-freshness.test.cjs"
       ]
     },
     {
@@ -3187,7 +3199,8 @@
         "tests/scope-action-acknowledgment.test.mjs",
         "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
         "tests/saliksik-cluster-private-member-session.test.cjs",
-        "tests/genesis-mentoring-verification-readback.test.cjs"
+        "tests/genesis-mentoring-verification-readback.test.cjs",
+        "tests/genesis-coordinator-office-freshness.test.cjs"
       ]
     },
     {
@@ -3251,7 +3264,8 @@
         "tests/attendance-roster-standby.test.mjs",
         "tests/genesis-government-local-home.test.cjs",
         "tests/scope-action-acknowledgment.test.mjs",
-        "supabase/tests/buklod_action_tracker_behavior_20261201.sql"
+        "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
+        "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
       ]
     },
     {
@@ -3271,7 +3285,8 @@
         "tests/season2-native-apk-parity-20261121.test.mjs",
         "tests/full-visual-navigation-connect-cluster-wall-qmp-20261113.test.mjs",
         "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
-        "tests/academy-qr-browser-security.test.mjs"
+        "tests/academy-qr-browser-security.test.mjs",
+        "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
       ]
     },
     {

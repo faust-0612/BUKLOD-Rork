@@ -9,7 +9,7 @@ test('mounted Office refresh retains all history and rejects late private respon
  globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  t.mock.timers.enable({apis:['setInterval']});
  let owner='alice',sessionOwner=owner,focused=true,online=true,allowed=true,root;
- let appChange,delayNext=false,release;
+ let appChange,delayNext=false,release,transient=false;
  const receipts=[],pages=[];
  const app={currentState:'active',addEventListener:(_,fn)=>{appChange=fn;return {remove(){appChange=null;}};}};
  const message=n=>({id:String(n).padStart(4,'0'),created_at:new Date(n*1000).toISOString(),mine:false,body:'Body '+n,sender_role:'CENTRAL'});
@@ -20,7 +20,7 @@ test('mounted Office refresh retains all history and rejects late private respon
    case 'buklod_ccs_office_threads_v1':return {data:allowed?[{appointment_id:'seat',title:'Office',territory:'Local',status:'ACTIVE',unread:0}]:[]};
    case 'buklod_ccs_office_messages_v1':{
     pages.push(args);
-    const result=allowed?{data:rows.filter(m=>!args.p_before_id||m.id<args.p_before_id).slice(-50)}:{error:{code:'42501'}};
+    const result=!allowed?{error:{code:'42501'}}:transient?{status:503,error:{code:'TEMPORARY'}}:{data:rows.filter(m=>!args.p_before_id||m.id<args.p_before_id).slice(-50)};
     if(delayNext){delayNext=false;await new Promise(ok=>{release=ok;});}
     return result;
    }
@@ -63,6 +63,15 @@ test('mounted Office refresh retains all history and rejects late private respon
  await act(async()=>release());
  assert.equal(seen(1),1);assert.equal(seen(55),1);assert.equal(seen(56),1);
  assert.equal(receipts.length,2);
+ const messageDraft=()=>root.root.findByProps({placeholder:'Operational office message'});
+ await act(async()=>messageDraft().props.onChangeText('Unsent fixture draft'));
+ transient=true;await press('Refresh conversation');
+ assert.equal(messageDraft().props.value,'Unsent fixture draft');
+ assert.equal(seen(1),1);
+ assert.match(JSON.stringify(root.toJSON()),/Conversation refresh delayed/);
+ assert.equal(receipts.length,2);
+ transient=false;await press('Refresh conversation');
+ assert.doesNotMatch(JSON.stringify(root.toJSON()),/Conversation refresh delayed/);
  // A burst larger than one page leaves a bridge back to the retained rows.
  rows.push(...Array.from({length:60},(_,i)=>message(i+57)));
  await press('Refresh conversation');
