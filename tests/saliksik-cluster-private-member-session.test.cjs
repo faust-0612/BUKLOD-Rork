@@ -23,7 +23,7 @@ test('private member route isolates history, verifier continuations and manuscri
     else process.env.EXPO_PUBLIC_SALIKSIK_ENABLED = previousFlag;
   });
   let member = 'member-a', scope = 'cluster-a', loading = false;
-  const calls = [], links = [], advances = [];
+  const calls = [], links = [], advances = [], downloadRequests = [], researchRequests = [];
   const download = Promise.withResolvers(), research = Promise.withResolvers();
   const client = {
     async saliksikCatalog() {
@@ -36,8 +36,8 @@ test('private member route isolates history, verifier continuations and manuscri
     async saliksikMyResearch() {
       return [{request_id:'r',status:'ready',question:member+' private history'}];
     },
-    saliksikRequestCompleteManuscript: () => download.promise,
-    saliksikRequestResearch: () => research.promise,
+    saliksikRequestCompleteManuscript: () => { downloadRequests.push([member,scope]); return download.promise; },
+    saliksikRequestResearch: () => { researchRequests.push([member,scope]); return research.promise; },
     saliksikAutoAdvance: async id => { advances.push(id); return {ready:true}; },
   };
   const ports = {
@@ -73,7 +73,8 @@ test('private member route isolates history, verifier continuations and manuscri
   member='member-a';
   await render();
   assert.equal(receipt().props.disabled,false);
-  await act(async()=>receipt().props.onPress());
+  const priorDownload = receipt().props.onPress;
+  await act(async()=>priorDownload());
   member='member-b';
   await render();
   assert.equal(receipt().props.disabled,true);
@@ -81,15 +82,20 @@ test('private member route isolates history, verifier continuations and manuscri
   assert.match(content(),/member-b private history/);
   await act(async()=>download.resolve({download_url:'https://fixture.invalid/private-a'}));
   assert.deepEqual(links,[]);
+  await act(async()=>priorDownload());
+  assert.deepEqual(downloadRequests,[['member-a','cluster-a']]);
   await act(async()=>question().props.onChangeText('Synthetic private question'));
   const submit = tree.root.findAllByType('Pressable').find(x=>
     x.findAllByType('Text').some(text=>text.props.children==='AUTOMATIC RESEARCH'));
-  await act(async()=>submit.props.onPress());
+  const priorResearch = submit.props.onPress;
+  await act(async()=>priorResearch());
   scope='cluster-b';
   await render();
   assert.equal(question().props.value,'');
   await act(async()=>research.resolve({request_id:'former-scope',status:'queued'}));
   assert.deepEqual(advances,[]);
+  await act(async()=>priorResearch());
+  assert.deepEqual(researchRequests,[['member-b','cluster-a']]);
   member='member-a';
   await render();
   await act(async()=>receipt().props.onPress());

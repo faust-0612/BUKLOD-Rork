@@ -60,7 +60,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
  useLayoutEffect(()=>{active.current=true;return()=>{active.current=false;epoch.current++;};},[]);
  useEffect(()=>{void load();},[load]);
  const open=async(item:SaliksikInvestigation)=>{
-  if(busy)return;
+  if(!active.current||busy)return;
   setBusy(true);setError('');setSession(null);setResult(null);setMasterStatus(null);
   setMasterAnswers(['','','']);
   try{
@@ -72,7 +72,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
   }catch(e){setError(errorText(e));}finally{setBusy(false);}
  };
  const start=async()=>{
-  if(!detail?.id||busy)return;
+  if(!active.current||!detail?.id||busy)return;
   setBusy(true);setError('');setResult(null);
   try{
    const data=await saliksikBegin(scopeId,detail.id);
@@ -83,7 +83,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
   }catch(e){setError(errorText(e));}finally{setBusy(false);}
  };
  const submit=async()=>{
-  if(!session?.attempt_id||busy||submitLock.current)return;
+  if(!active.current||!session?.attempt_id||busy||submitLock.current)return;
   if(answers.length!==session.questions?.length||answers.some(a=>a<0)){
    setError('Sagutan muna ang lahat ng tanong.');return;
   }
@@ -98,7 +98,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
   finally{setBusy(false);submitLock.current=false;}
  };
  const submitMaster=async()=>{
-  if(!detail?.id||busy)return;
+  if(!active.current||!detail?.id||busy)return;
   setBusy(true);setError('');
   try{
    const receipt=await saliksikMasterSubmit(scopeId,detail.id,masterAnswers);
@@ -117,7 +117,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
   finally{setBusy(false);}
  };
  const refreshMaster=async()=>{
-  if(!detail?.id||busy)return;
+  if(!active.current||!detail?.id||busy)return;
   setBusy(true);setError('');
   try{
    const existing=await saliksikMasterStatus(detail.id);
@@ -134,7 +134,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
  };
  const close=()=>{setDetail(null);setSession(null);setResult(null);setMasterStatus(null);setMasterAnswers(['','','']);setAnswers([]);setError('');};
  const downloadManuscript=async(collectionId:string)=>{
-  if(busy)return;
+  if(!active.current||busy)return;
   setBusy(true);setError('');
   try{
    const receipt=await saliksikRequestCompleteManuscript(collectionId);

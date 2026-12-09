@@ -34,7 +34,7 @@ export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
   }
  },[scopeId]);
  const advance=useCallback(async(requestId:string)=>{
-  if(!requestId||running.current)return;
+  if(!alive.current||!requestId||running.current)return;
   running.current=true;
   if(alive.current){setBusy(true);setNotice('Awtomatikong sinusuri ang mga source at tanong...');}
   try{
@@ -71,6 +71,7 @@ export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
   });
  },[advance,reload]);
  const submit=async()=>{
+  if(!alive.current)return;
   if(busy||question.trim().length<12||!scopeId)return;
   setBusy(true);setNotice('');
   try{
