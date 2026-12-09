@@ -39,6 +39,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install the PDF rasterizer for the synthetic QR scan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
       - name: Test provider and Edge contracts with synthetic proof, no deployment credentials
         run: |
           npm ci --ignore-scripts --prefix services/academy-qr-ingress
