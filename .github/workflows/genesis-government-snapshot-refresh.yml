@@ -1,0 +1,42 @@
+name: Genesis Government Updates scheduled snapshot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '6,21,36,51 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: genesis-government-production-snapshot
+  cancel-in-progress: false
+jobs:
+  snapshot:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refresh only if the production environment explicitly enables it
+        env:
+          BUKLOD_GOVERNMENT_REFRESH_ACTIVE: ${{ vars.BUKLOD_GOVERNMENT_REFRESH_ACTIVE }}
+          BUKLOD_GOVERNMENT_APPROVED_SOURCE_DIGEST: ${{ vars.BUKLOD_GOVERNMENT_APPROVED_SOURCE_DIGEST }}
+          BUKLOD_GOVERNMENT_SYNC_TOKEN: ${{ secrets.BUKLOD_GOVERNMENT_SYNC_TOKEN }}
+          BUKLOD_GOVERNMENT_ANON_JWT: ${{ secrets.BUKLOD_GOVERNMENT_ANON_JWT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${BUKLOD_GOVERNMENT_REFRESH_ACTIVE:-}" != 'true' || -z "${BUKLOD_GOVERNMENT_APPROVED_SOURCE_DIGEST:-}" ]]; then
+            echo 'Government snapshot scheduler is on standby.'
+            exit 0
+          fi
+          actual="$(sha256sum scripts/run-government-snapshot-refresh.mjs supabase/functions/buklod-government-updates/index.ts supabase/functions/buklod-government-updates/core.mjs | sha256sum | cut -d ' ' -f 1)"
+          if [[ "$BUKLOD_GOVERNMENT_APPROVED_SOURCE_DIGEST" != "$actual" ]]; then
+            echo 'Government snapshot scheduler refused: approved source does not match.'
+            exit 1
+          fi
+          exec node scripts/run-government-snapshot-refresh.mjs

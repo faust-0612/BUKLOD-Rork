@@ -1,0 +1,70 @@
+{
+  "contractVersion": 2,
+  "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
+  "productionBaselineEvidence": "Production Government Edge v6 uses the legacy receipt; the durable snapshot table has zero rows and main lacks a scheduler. #1305 records exact draft QA.",
+  "objective": "Stage the Government Updates protected scheduler and its matching reviewed Edge source in standby without the Android OTA.",
+  "chosenApproach": "Fail closed until protected production settings explicitly arm the exact source digest after deployment and preparation are verified.",
+  "selectionRationale": "The regular protected schedule starts from main and must not write through the old otherwise-live Edge source.",
+  "alternativeApproaches": [
+    "Do not enable an unbound scheduler or use a one-time manual refresh.",
+    "Do not merge the entire Android candidate just to put a dormant job on main."
+  ],
+  "acceptanceChecks": [
+    "Standby, wrong digest, authorized exact digest and stop transitions are exercised locally with an offline runner substitute.",
+    "The protected runner requires a matched committed receipt in controlled tests."
+  ],
+  "preserveBehaviors": [
+    "No default activation, no new grants or secrets, no Android change, no unrelated deployments."
+  ],
+  "riskAreas": [
+    "Disarm and verify the writer stopped before restoring the protected Edge baseline; not a Production rollback receipt."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "backend-security",
+      "reason": "Protected scheduler configuration and service infrastructure split for independent review.",
+      "preservedBehaviors": [
+        "Production-only environment, scheduler standby, scope-limited and exact-source-bound routine."
+      ],
+      "tests": [
+        "tests/genesis-government-production-standby.test.mjs",
+        "tests/genesis-government-snapshot-refresh-security.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Protected scheduler configuration and service infrastructure split for independent review.",
+      "preservedBehaviors": [
+        "Production-only environment, scheduler standby, scope-limited and exact-source-bound routine."
+      ],
+      "tests": [
+        "tests/genesis-government-production-standby.test.mjs",
+        "tests/genesis-government-snapshot-refresh-security.test.mjs"
+      ]
+    },
+    {
+      "id": "governance-lock",
+      "reason": "Protected scheduler configuration and service infrastructure split for independent review.",
+      "preservedBehaviors": [
+        "Production-only environment, scheduler standby, scope-limited and exact-source-bound routine."
+      ],
+      "tests": [
+        "tests/genesis-government-production-standby.test.mjs",
+        "tests/genesis-government-snapshot-refresh-security.test.mjs"
+      ]
+    }
+  ],
+  "regressionTests": [
+    "tests/genesis-government-production-standby.test.mjs",
+    "tests/genesis-government-snapshot-refresh-security.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-government-production-standby-20261209.json",
+    ".github/workflows/genesis-government-snapshot-refresh.yml",
+    "scripts/run-government-snapshot-refresh.mjs",
+    "supabase/functions/buklod-government-updates/core.mjs",
+    "supabase/functions/buklod-government-updates/index.ts",
+    "tests/genesis-government-production-standby.test.mjs",
+    "tests/genesis-government-snapshot-refresh-security.test.mjs"
+  ]
+}
