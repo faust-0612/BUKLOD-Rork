@@ -10,7 +10,9 @@ import { useAuth } from '@/providers/AuthProvider';
 import { isSameSignedInAccount } from '@/lib/buklodFaithOfflineWarmup';
 import {COORDINATOR_RELEASE_ENABLED} from '@/lib/communityCoordinatorMarketing';
 
-type Task = { id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string; reminder_enabled:boolean; reminder_muted:boolean; reminder_pause_until:string|null };
+import { personalLessonEvidenceLabel } from '@/lib/actionLessonEvidence';
+
+type Task = { lesson_evidence?: {status:string;evidence_ref:string|null}; id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string; reminder_enabled:boolean; reminder_muted:boolean; reminder_pause_until:string|null };
 type Scope = { id:string; name:string; type:string; parent_scope_id:string|null; open:number; overdue:number; review:number; completed:number };
 type Dashboard = { admin:boolean; total:number; tasks:Task[]; scopes:Scope[] };
 type Member = { user_id:string; full_name:string };
@@ -243,6 +245,7 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
    <SectionTitle>TASKS · {dashboard.total}</SectionTitle>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{filters.map(f=><Action key={f} label={(f===filter?'✓ ':'')+f} disabled={busy} onPress={()=>{setOffset(0);setFilter(f);}}/>)}</View>
    {dashboard.tasks.map(t=><Card key={t.id}><Text style={shared.h2}>{t.title}</Text><Text style={shared.muted}>{t.scope_name} · {t.assignee_name} · {t.status} · {t.due_date}</Text><Text style={shared.body}>{t.deliverable}</Text><Text style={shared.muted}>{t.source_kind}: {t.source_ref}</Text><Action label="Open task and history" onPress={()=>void openTask(t)}/>
+   {scopeId==='mine' && t.lesson_evidence ? <Text style={shared.muted}>{personalLessonEvidenceLabel(user?.id,t)}</Text> : null}
    {task?.id===t.id?<><TextInput placeholderTextColor={theme.textMuted} style={inputStyle} multiline maxLength={4000} value={note} onChangeText={setNote} placeholder="Accomplishment, obstacle or reviewer feedback"/>
    {t.assignee_id===user?.id&&['open','acknowledged','blocked','revision'].includes(t.status)?<>
     {t.status==='open'?<Action label="Nabasa ko" disabled={busy} onPress={()=>transition('acknowledge')}/>:null}

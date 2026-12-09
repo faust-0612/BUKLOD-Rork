@@ -1,0 +1,75 @@
+{
+  "contractVersion": 2,
+  "baseRef": "fad94063c16470ea271e2e611195aab23ce9268c",
+  "objective": "Display current owner-scoped BUKLOD Lesson evidence on personal Faith tasks.",
+  "productionBaselineEvidence": "Exact draft source only. Production schema and behavior unverified.",
+  "chosenApproach": "Attach a private read-only projection to the existing personal page.",
+  "selectionRationale": "The owner and current eligibility can be checked together on the server.",
+  "alternativeApproaches": [
+    "Latest global attempt alone loses scope and approval identity.",
+    "Joining the reconciliation path would enable automatic task transitions."
+  ],
+  "preserveBehaviors": [
+    "Preserve task status, reminders, existing grants, and all reward and source records."
+  ],
+  "riskAreas": [
+    "faith-cluster",
+    "app-runtime",
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/faith-action-lesson-evidence.test.mjs",
+    "supabase/tests/action_lesson_evidence_security.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-action-tracker-lesson-proof-20261209.json",
+    "docs/BUKLOD_ORG_ACTION_TRACKER_20261201.md",
+    "src/app/scope/action-tracker.tsx",
+    "src/lib/actionLessonEvidence.ts",
+    "scripts/db-reconcile/genesis_action_lesson_evidence_candidate.sql",
+    "tests/faith-action-lesson-evidence.test.mjs",
+    "supabase/tests/action_lesson_evidence_security.sql",
+    "scripts/db-reconcile/test-genesis-full-fixture-local.sh",
+    "tests/fixtures/action-tracker-disposable-20261201.sql"
+  ],
+  "acceptanceChecks": [
+    "Owner-only exact approval reference after current eligibility checks.",
+    "Missing, ambiguous and unavailable evidence leave the task open.",
+    "Disabled candidate preserves the existing response, and rollback removes evidence again."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Expose only eligible owner Lesson evidence in the personal task list.",
+      "preservedBehaviors": [
+        "Preserve task status, reminders, existing grants, and all reward and source records."
+      ],
+      "tests": [
+        "tests/faith-action-lesson-evidence.test.mjs",
+        "supabase/tests/action_lesson_evidence_security.sql"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Expose only eligible owner Lesson evidence in the personal task list.",
+      "preservedBehaviors": [
+        "Preserve task status, reminders, existing grants, and all reward and source records."
+      ],
+      "tests": [
+        "tests/faith-action-lesson-evidence.test.mjs",
+        "supabase/tests/action_lesson_evidence_security.sql"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Expose only eligible owner Lesson evidence in the personal task list.",
+      "preservedBehaviors": [
+        "Preserve task status, reminders, existing grants, and all reward and source records."
+      ],
+      "tests": [
+        "tests/faith-action-lesson-evidence.test.mjs",
+        "supabase/tests/action_lesson_evidence_security.sql"
+      ]
+    }
+  ]
+}

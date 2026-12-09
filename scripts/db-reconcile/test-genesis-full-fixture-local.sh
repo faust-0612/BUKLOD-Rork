@@ -19,7 +19,7 @@ case "${1:?specify abaka, tracker, or mentoring}" in
   for f in tests/fixtures/abaka-doctrine-postgres17-20261126.sql supabase/migrations/20260902095300_show_faith_abc_points_v1.sql supabase/migrations/20261124005500_abaka_continuing_doctrine_rewards.sql supabase/migrations/20261124020500_abaka_doctrine_admin_authoring.sql supabase/tests/abaka_doctrine_rewards_security_20261124.sql supabase/tests/abaka_doctrine_admin_authoring_20261124.sql supabase/tests/abaka_doctrine_behavior_isolated_20261126.sql; do qa_sql -f "$f";done
   echo ABAKA_FULL_FIXTURE_QA_PASS;;
  tracker)
-  for f in tests/fixtures/action-tracker-disposable-20261201.sql supabase/migrations/20261201135900_buklod_action_tracker_v1.sql supabase/tests/buklod_action_tracker_behavior_20261201.sql; do qa_sql -f "$f";done
+  for f in tests/fixtures/action-tracker-disposable-20261201.sql supabase/migrations/20261201135900_buklod_action_tracker_v1.sql supabase/tests/buklod_action_tracker_behavior_20261201.sql scripts/db-reconcile/genesis_action_lesson_evidence_candidate.sql supabase/tests/action_lesson_evidence_security.sql; do qa_sql -f "$f";done
   echo TRACKER_FULL_FIXTURE_QA_PASS;;
  mentoring)
   qa_sql -f tests/fixtures/mentoring-schema-contract-20261203.sql

@@ -157,7 +157,8 @@
     ".buklod/scopes/genesis-coordinator-offline-drafts-20261209.json",
     ".buklod/scopes/genesis-connect-participation-evidence-20261209.json",
     ".buklod/scopes/genesis-referral-participation-evidence-20261209.json",
-    ".buklod/scopes/genesis-academy-qr-packaging-gate-20261209.json"
+    ".buklod/scopes/genesis-academy-qr-packaging-gate-20261209.json",
+    ".buklod/scopes/genesis-action-tracker-lesson-proof-20261209.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -330,7 +331,9 @@
     "tests/genesis-coordinator-reminder-focus.test.cjs",
     "tests/genesis-mission-journal-submission.test.cjs",
     "supabase/tests/buklod_connect_participation_hold_fixture.sql",
-    "tests/genesis-participation-standby-evidence.test.mjs"
+    "tests/genesis-participation-standby-evidence.test.mjs",
+    "tests/faith-action-lesson-evidence.test.mjs",
+    "supabase/tests/action_lesson_evidence_security.sql"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -2988,7 +2991,12 @@
     "scripts/db-reconcile/test-referral-participation-hold.mjs",
     "supabase/finance-dev/referral_qualification_provenance_candidate.sql",
     "tests/genesis-participation-standby-evidence.test.mjs",
-    ".buklod/scopes/genesis-academy-qr-packaging-gate-20261209.json"
+    ".buklod/scopes/genesis-academy-qr-packaging-gate-20261209.json",
+    ".buklod/scopes/genesis-action-tracker-lesson-proof-20261209.json",
+    "src/lib/actionLessonEvidence.ts",
+    "scripts/db-reconcile/genesis_action_lesson_evidence_candidate.sql",
+    "tests/faith-action-lesson-evidence.test.mjs",
+    "supabase/tests/action_lesson_evidence_security.sql"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3025,7 +3033,9 @@
         "tests/genesis-main-kingdom-library-20261208.test.cjs",
         "tests/genesis-coordinator-offline-drafts.test.cjs",
         "tests/genesis-coordinator-reminder-focus.test.cjs",
-        "tests/genesis-mission-journal-submission.test.cjs"
+        "tests/genesis-mission-journal-submission.test.cjs",
+        "tests/faith-action-lesson-evidence.test.mjs",
+        "supabase/tests/action_lesson_evidence_security.sql"
       ]
     },
     {
@@ -3075,7 +3085,9 @@
         "tests/season2-map-first-conso-intake-20261121.test.mjs",
         "tests/genesis-coordinator-offline-drafts.test.cjs",
         "tests/genesis-coordinator-reminder-focus.test.cjs",
-        "tests/genesis-mission-journal-submission.test.cjs"
+        "tests/genesis-mission-journal-submission.test.cjs",
+        "tests/faith-action-lesson-evidence.test.mjs",
+        "supabase/tests/action_lesson_evidence_security.sql"
       ]
     },
     {
@@ -3126,7 +3138,9 @@
         "tests/genesis-verified-stage-carryover-20261120.test.mjs",
         "tests/genesis-cluster-scope-contrast.test.cjs",
         "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs",
-        "tests/genesis-mission-journal-submission.test.cjs"
+        "tests/genesis-mission-journal-submission.test.cjs",
+        "tests/faith-action-lesson-evidence.test.mjs",
+        "supabase/tests/action_lesson_evidence_security.sql"
       ]
     },
     {
@@ -3183,7 +3197,9 @@
         "tests/genesis-drawer-account-read.test.cjs",
         "tests/season2-genesis-native-drawer-20261120.test.mjs",
         "supabase/tests/buklod_connect_participation_hold_fixture.sql",
-        "tests/genesis-participation-standby-evidence.test.mjs"
+        "tests/genesis-participation-standby-evidence.test.mjs",
+        "tests/faith-action-lesson-evidence.test.mjs",
+        "supabase/tests/action_lesson_evidence_security.sql"
       ]
     },
     {
