@@ -22,9 +22,13 @@ declare learner uuid:='00000000-0000-0000-0000-000000000012'; scope uuid:='00000
  lesson uuid:=gen_random_uuid(); track uuid:=gen_random_uuid(); enrollment uuid:=gen_random_uuid(); progress uuid:=gen_random_uuid(); approval uuid:=gen_random_uuid();
 begin
  perform set_config('test.allowed','yes',false);
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000011',false);
+ set local role authenticated;
+ if public.buklod_action_assign_v1(scope,array[learner],'Lesson','Synthetic','faith','faith-lesson:'||lesson,current_date)->>'created' <> '1'
+    or public.buklod_action_assign_v1(scope,array[learner],'Lesson','Synthetic','faith','faith-lesson:'||lesson,current_date)->>'existing' <> '1'
+ then raise exception 'Lesson assignment or replay mismatch'; end if;
+ reset role;
  perform set_config('request.jwt.claim.sub',learner::text,false);
- insert into private.buklod_action_tasks_v1(scope_id,assignee_id,assigned_by,title,deliverable,source_kind,source_ref,due_date)
- values(scope,learner,learner,'Lesson','Synthetic','faith','faith-lesson:'||lesson,current_date);
  if not has_function_privilege('authenticated','public.buklod_action_my_tasks_v1(integer,text)','execute')
     or has_table_privilege('authenticated','private.buklod_action_lesson_evidence_control_v1','UPDATE')
  then raise exception 'legacy grant or switch boundary changed'; end if;

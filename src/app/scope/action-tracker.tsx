@@ -10,7 +10,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { isSameSignedInAccount } from '@/lib/buklodFaithOfflineWarmup';
 import {COORDINATOR_RELEASE_ENABLED} from '@/lib/communityCoordinatorMarketing';
 
-import { personalLessonEvidenceLabel } from '@/lib/actionLessonEvidence';
+import { normalizeActionSourceRef, personalLessonEvidenceLabel } from '@/lib/actionLessonEvidence';
 
 type Task = { lesson_evidence?: {status:string;evidence_ref:string|null}; id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string; reminder_enabled:boolean; reminder_muted:boolean; reminder_pause_until:string|null };
 type Scope = { id:string; name:string; type:string; parent_scope_id:string|null; open:number; overdue:number; review:number; completed:number };
@@ -162,8 +162,10 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
   catch(e){if(ticket===historyTicket.current&&scopeKeyRef.current===key)setHistoryError(message(e));}
  };
  const transition=(action:string)=>{if(!task)return;const current=task;void mutate(()=>rpc<void>('buklod_action_transition_v1',{p_task:current.id,p_version:current.version,p_action:action,p_note:note}));};
+ const assignmentSource=normalizeActionSourceRef(kind,source);
  const assign=()=>void mutate(async()=>{
-  const result=await rpc<{created:number;existing:number}>('buklod_action_assign_v1',{p_scope:target,p_assignees:selected.map(x=>x.user_id),p_title:title,p_deliverable:deliverable,p_source_kind:kind,p_source_ref:source,p_due_date:due});
+  if(!assignmentSource)throw new Error('Enter a valid source. A BUKLOD Lesson reference belongs to a Faith task.');
+  const result=await rpc<{created:number;existing:number}>('buklod_action_assign_v1',{p_scope:target,p_assignees:selected.map(x=>x.user_id),p_title:title,p_deliverable:deliverable,p_source_kind:kind,p_source_ref:assignmentSource,p_due_date:due});
   if(scopeKeyRef.current!==sessionKey)return;
   setFeedback({key:sessionKey,text:result.created+' assigned; '+result.existing+' already exist.'});
   setPreview(false);setSelected([]);setTitle('');setDeliverable('');setSource('');setDue('');
@@ -233,10 +235,11 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
     <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} value={title} onChangeText={setTitle} maxLength={160} placeholder="Task title"/>
     <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} multiline value={deliverable} onChangeText={setDeliverable} maxLength={4000} placeholder="Exact deliverable or instruction"/>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{kinds.map(k=><Action key={k} label={(k===kind?'✓ ':'')+k} onPress={()=>setKind(k)}/>)}</View>
-    <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} value={source} onChangeText={setSource} maxLength={240} placeholder="Source / meeting date / page or section"/>
+    <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} value={source} onChangeText={setSource} maxLength={240} placeholder={kind==='faith'?'Source or BUKLOD Lesson reference':'Source / meeting date / page or section'}/>
+    {kind==='faith'?<Text style={shared.muted}>For a Lesson task, copy the reference shown in the BUKLOD Lesson. Its evidence is checked separately.</Text>:null}
     <TextInput placeholderTextColor={theme.textMuted} style={inputStyle} value={due} onChangeText={setDue} placeholder="Deadline YYYY-MM-DD (Manila)"/>
-    <Action label="Review assignment" disabled={!selected.length||!title.trim()||!deliverable.trim()||!source.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(due)} onPress={()=>setPreview(true)}/></>:<>
-    <Text style={shared.h2}>{title}</Text><Text style={shared.body}>{deliverable}</Text><Text style={shared.muted}>{kind} · {source} · {due}</Text>
+    <Action label="Review assignment" disabled={!selected.length||!title.trim()||!deliverable.trim()||!assignmentSource||!/^\d{4}-\d{2}-\d{2}$/.test(due)} onPress={()=>setPreview(true)}/></>:<>
+    <Text style={shared.h2}>{title}</Text><Text style={shared.body}>{deliverable}</Text><Text style={shared.muted}>{kind} · {assignmentSource} · {due}</Text>
     <Text style={shared.body}>{selected.map(x=>x.full_name).join(', ')}</Text>
     <Action label="Edit preview" disabled={busy} onPress={()=>setPreview(false)}/><Action label="Approve and assign" disabled={busy} onPress={assign}/></>}
    </Card>:null}

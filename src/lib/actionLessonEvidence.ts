@@ -17,3 +17,18 @@ export function personalLessonEvidenceLabel(owner: string | undefined, task: Les
     && ref && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(ref);
   return 'Lesson evidence · ' + label + (showRef ? ' · ' + ref : '');
 }
+
+const lessonUuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+export function actionLessonSourceRef(lessonId: unknown) {
+  return typeof lessonId === 'string' && lessonUuid.test(lessonId)
+    ? 'faith-lesson:' + lessonId.toLowerCase() : null;
+}
+
+export function normalizeActionSourceRef(kind: string, value: string) {
+  const source = value.trim();
+  if (!source) return null;
+  if (!/^faith-lesson\b/i.test(source)) return source;
+  if (kind !== 'faith' || !/^faith-lesson:/i.test(source)) return null;
+  return actionLessonSourceRef(source.slice('faith-lesson:'.length));
+}

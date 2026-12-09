@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { actionLessonSourceRef } from '@/lib/actionLessonEvidence';
 import {confirmSavedMentoringResponse} from '@/lib/buklodMentoringSubmission';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
@@ -733,6 +734,9 @@ export default function LessonDetail() {
       </Text>
 
       <Text style={shared.h1}>{lesson.title}</Text>
+      {isFormation && lessonId === lesson.id && actionLessonSourceRef(lessonId) && (
+        <Text selectable style={shared.muted}>Action Tracker Lesson reference: {actionLessonSourceRef(lessonId)}</Text>
+      )}
 
       {!!lesson.scripture_reference && (
         <Text style={styles.scripture}>

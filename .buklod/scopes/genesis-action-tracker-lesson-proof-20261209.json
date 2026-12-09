@@ -30,7 +30,8 @@
     "tests/faith-action-lesson-evidence.test.mjs",
     "supabase/tests/action_lesson_evidence_security.sql",
     "scripts/db-reconcile/test-genesis-full-fixture-local.sh",
-    "tests/fixtures/action-tracker-disposable-20261201.sql"
+    "tests/fixtures/action-tracker-disposable-20261201.sql",
+    "src/app/learn/lesson.tsx"
   ],
   "acceptanceChecks": [
     "Owner-only exact approval reference after current eligibility checks.",
