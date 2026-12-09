@@ -1,0 +1,44 @@
+{
+  "contractVersion": 2,
+  "objective": "Inventory exact candidate preparation evidence offline.",
+  "baseRef": "da173f06b4ed5c4ff02fdcd661371a98a06dc4fd",
+  "productionBaselineEvidence": "QA source only. Production state unverified.",
+  "chosenApproach": "Reuse pure artifact and prepared backend validators on bounded local JSON.",
+  "selectionRationale": "A standalone tool leaves protected dispatch, release SHA ancestry and independent readback intact.",
+  "preserveBehaviors": [
+    "Preserve signed runtime, production release controls, legacy compatibility and backend standby."
+  ],
+  "alternativeApproaches": [
+    "Changing protected dispatch would expand release surface.",
+    "A static checklist cannot reject stale receipts."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-ota-preparation-inventory.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-preparation-inventory.json",
+    "scripts/genesis-ota-preparation-inventory.cjs",
+    "tests/genesis-ota-preparation-inventory.test.cjs"
+  ],
+  "acceptanceChecks": [
+    "Report absent and rejected evidence independently.",
+    "Reject expired or wrong-source metadata.",
+    "Synthetic complete metadata cannot authorize production."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Review candidate preparation evidence offline.",
+      "preservedBehaviors": [
+        "Protected publishing and rollback remain independently enforced."
+      ],
+      "tests": [
+        "tests/genesis-ota-preparation-inventory.test.cjs"
+      ]
+    }
+  ]
+}
