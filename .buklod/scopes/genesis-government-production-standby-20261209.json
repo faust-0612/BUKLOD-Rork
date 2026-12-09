@@ -32,21 +32,10 @@
       ]
     },
     {
-      "id": "production-release",
-      "reason": "Protected scheduler configuration and service infrastructure split for independent review.",
+      "id": "app-runtime",
+      "reason": "New repository-backed scheduler and Edge module for the existing Government Updates service. No Android app files change.",
       "preservedBehaviors": [
-        "Production-only environment, scheduler standby, scope-limited and exact-source-bound routine."
-      ],
-      "tests": [
-        "tests/genesis-government-production-standby.test.mjs",
-        "tests/genesis-government-snapshot-refresh-security.test.mjs"
-      ]
-    },
-    {
-      "id": "governance-lock",
-      "reason": "Protected scheduler configuration and service infrastructure split for independent review.",
-      "preservedBehaviors": [
-        "Production-only environment, scheduler standby, scope-limited and exact-source-bound routine."
+        "Existing reading route and receipt contract, with no change to the Android package."
       ],
       "tests": [
         "tests/genesis-government-production-standby.test.mjs",
