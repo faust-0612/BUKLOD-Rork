@@ -23,7 +23,8 @@
   "allowedPaths": [
     ".buklod/scopes/genesis-abaka-rollback-rehearsal.json",
     "scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs",
-    "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
+    "supabase/tests/genesis_release_abaka_coordinated_rollback.sql",
+    "docs/genesis-coordinated-switchboard.md"
   ],
   "regressionTests": [
     "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
