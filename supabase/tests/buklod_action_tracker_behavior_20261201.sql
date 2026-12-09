@@ -68,6 +68,10 @@ begin
   if result->>'total' is distinct from '1' or jsonb_array_length(public.buklod_action_history_v1(task_id)) <> 3 then
     raise exception 'Verification must retain assignment, submission and verification history';
   end if;
+  if exists(select 1 from jsonb_array_elements(public.buklod_action_history_v1(task_id)) e
+            where e->>'action'='acknowledge') then
+    raise exception 'Completion without recipient acknowledgment created a receipt';
+  end if;
   result := public.buklod_action_save_draft_v1(
     org, 'meeting', 'minutes.txt', repeat('a',64), 'Submit the July attendance report', '[{}]'::jsonb);
   draft_id := (result->>'id')::uuid;

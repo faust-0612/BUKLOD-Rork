@@ -10,6 +10,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { isSameSignedInAccount } from '@/lib/buklodFaithOfflineWarmup';
 import {COORDINATOR_RELEASE_ENABLED} from '@/lib/communityCoordinatorMarketing';
 
+import { acknowledgmentLabel } from '@/lib/actionAcknowledgment';
 import { normalizeActionSourceRef, personalLessonEvidenceLabel } from '@/lib/actionLessonEvidence';
 
 type Task = { lesson_evidence?: {status:string;evidence_ref:string|null}; id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string; reminder_enabled:boolean; reminder_muted:boolean; reminder_pause_until:string|null };
@@ -130,12 +131,12 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
  const [due,setDue]=useState('');
  const [preview,setPreview]=useState(false);
  const [task,setTask]=useState<Task|null>(null);
- const [history,setHistory]=useState<Event[]>([]);
+ const [history,setHistory]=useState<Event[]|null>(null);
  const [note,setNote]=useState('');
  const [historyError,setHistoryError]=useState('');
  const load=useCallback(async()=>{
   const ticket=++generation.current;
-  setLoading(true);setError('');setDashboardResult(null);setTask(null);setHistory([]);setNote('');historyTicket.current++;
+  setLoading(true);setError('');setDashboardResult(null);setTask(null);setHistory(null);setNote('');historyTicket.current++;
   if(!scopeId||!user?.id){setError('Open an authorized workspace first.');setLoading(false);return;}
   try{const data=await (scopeId==='mine'?rpc<Dashboard>('buklod_action_my_tasks_v1',{p_offset:offset,p_status:filter}):rpc<Dashboard>('buklod_action_dashboard_v1',{p_scope:scopeId,p_offset:offset,p_status:filter}));if(ticket===generation.current)setDashboardResult({key:sessionKey,data});}
   catch(e){if(ticket===generation.current)setError(message(e));}
@@ -157,9 +158,23 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
  };
  const openTask=async(t:Task)=>{
   const ticket=++historyTicket.current;const key=sessionKey;
-  setTask(t);setNote('');setHistory([]);setHistoryError('');
+  setTask(t);setNote('');setHistory(null);setHistoryError('');
   try{const h=await rpc<Event[]>('buklod_action_history_v1',{p_task:t.id});if(ticket===historyTicket.current&&scopeKeyRef.current===key)setHistory(h);}
   catch(e){if(ticket===historyTicket.current&&scopeKeyRef.current===key)setHistoryError(message(e));}
+ };
+ // Capture the selected history request and focused dashboard at render time.
+ const selectedTicket=historyTicket.current;
+ const selectedPage=generation.current;
+ const acknowledge=(item:Task)=>{
+  const stillSelected=()=>selectedTicket===historyTicket.current&&selectedPage===generation.current;
+  if(!stillSelected()||item.id!==task?.id||item.assignee_id!==user?.id||item.status!=='open')return;
+  void mutate(async()=>{
+   if(!stillSelected())throw new Error('Assignment changed. Reopen the task.');
+   await rpc<void>('buklod_action_transition_v1',{
+    p_task:item.id,p_version:item.version,p_action:'acknowledge',p_note:'',
+   });
+   if(scopeKeyRef.current===sessionKey)setFeedback({key:sessionKey,text:'Acknowledged: '+item.title});
+  });
  };
  const transition=(action:string)=>{if(!task)return;const current=task;void mutate(()=>rpc<void>('buklod_action_transition_v1',{p_task:current.id,p_version:current.version,p_action:action,p_note:note}));};
  const assignmentSource=normalizeActionSourceRef(kind,source);
@@ -251,7 +266,7 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
    {scopeId==='mine' && t.lesson_evidence ? <Text style={shared.muted}>{personalLessonEvidenceLabel(user?.id,t)}</Text> : null}
    {task?.id===t.id?<><TextInput placeholderTextColor={theme.textMuted} style={inputStyle} multiline maxLength={4000} value={note} onChangeText={setNote} placeholder="Accomplishment, obstacle or reviewer feedback"/>
    {t.assignee_id===user?.id&&['open','acknowledged','blocked','revision'].includes(t.status)?<>
-    {t.status==='open'?<Action label="Nabasa ko" disabled={busy} onPress={()=>transition('acknowledge')}/>:null}
+    {t.status==='open'?<Action label="Acknowledge this assignment" disabled={busy} onPress={()=>acknowledge(t)}/>:null}
     <Action label="May hadlang" disabled={busy||!note.trim()} onPress={()=>transition('block')}/><Action label="Submit accomplishment" disabled={busy||!note.trim()} onPress={()=>transition('submit')}/>
    </>:null}
    {dashboard.admin&&t.assignee_id!==user?.id&&t.status==='review'?<><Action label="Verify accomplishment" disabled={busy} onPress={()=>transition('verify')}/><Action label="Request revision" disabled={busy||!note.trim()} onPress={()=>transition('revise')}/></>:null}
@@ -259,7 +274,8 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
    {t.assignee_id===user?.id&&!['completed','closed'].includes(t.status)?<View><Text style={shared.muted}>{t.reminder_muted?'Reminders muted':t.reminder_pause_until?'Paused through '+t.reminder_pause_until:'Reminders not muted'}</Text><Action label="Pause reminders for 7 days" disabled={busy} onPress={()=>personalReminder(t,'pause_7_days')}/><Action label="Mute reminders" disabled={busy} onPress={()=>personalReminder(t,'mute')}/><Action label="Resume reminders" disabled={busy} onPress={()=>personalReminder(t,'resume')}/></View>:null}
    {dashboard.admin&&!['completed','closed'].includes(t.status)?<Action label="Close with recorded reason" disabled={busy||!note.trim()} onPress={()=>transition('close')}/>:null}
    {!!historyError?<Text style={shared.muted}>{historyError}</Text>:null}
-   {history.map(e=><Text key={e.version} style={shared.muted}>{e.action} · {new Date(e.created_at).toLocaleString()} {e.note}</Text>)}</>:null}</Card>)}
+   <Text style={shared.muted}>{acknowledgmentLabel(t.assignee_id,history,!!historyError)}</Text>
+   {history?.map(e=><Text key={e.version} style={shared.muted}>{e.action} · {new Date(e.created_at).toLocaleString()} {e.note}</Text>)}</>:null}</Card>)}
    {!dashboard.tasks.length?<Text style={shared.muted}>No matching tasks.</Text>:null}
    <Action label="Previous page" disabled={!offset||busy} onPress={()=>setOffset(Math.max(0,offset-100))}/><Action label="Next page" disabled={offset+100>=dashboard.total||busy} onPress={()=>setOffset(offset+100)}/>
    <Action label="Export current page CSV" disabled={busy||!dashboard.tasks.length} onPress={exportPage}/>
