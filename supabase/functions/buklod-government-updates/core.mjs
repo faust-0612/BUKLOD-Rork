@@ -103,7 +103,11 @@ export function facebookPosts(rows,source,pageId,allowPhoto=false) {
 }
 export function mergeItems(items) {
  const seen=new Set(),ids=new Set();const ranked=[...items].sort((a,b)=>Number(b.mode==='full')-Number(a.mode==='full')||Number(b.origin==='direct-rss')-Number(a.origin==='direct-rss')||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).filter(item=>{
- const key=item.sourceId+':'+item.title.toLowerCase().replace(/\s+/g,' ') .replace(/\s+/g,' ').trim();if(seen.has(key)||ids.has(item.id))return false;seen.add(key);if(item.id)ids.add(item.id);return true;
+ // The same publisher may reuse a bulletin title for distinct municipalities.
+ const normalize=value=>String(value??'').normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim();
+ const places=(item.localities??[]).map(place=>JSON.stringify([normalize(place.municipality),normalize(place.province)])).sort();
+ const key=JSON.stringify([item.sourceId,normalize(item.title),places]);
+ if(seen.has(key)||ids.has(item.id))return false;seen.add(key);if(item.id)ids.add(item.id);return true;
  }).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
  // Reserve part of the existing budget for explicitly located reports, then
  // fill the remaining space by recency and present one chronological feed.

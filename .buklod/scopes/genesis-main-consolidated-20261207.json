@@ -159,7 +159,8 @@
     ".buklod/scopes/genesis-referral-participation-evidence-20261209.json",
     ".buklod/scopes/genesis-academy-qr-packaging-gate-20261209.json",
     ".buklod/scopes/genesis-action-tracker-lesson-proof-20261209.json",
-    ".buklod/scopes/attendance-expected-roster-standby.json"
+    ".buklod/scopes/attendance-expected-roster-standby.json",
+    ".buklod/scopes/government-local-snapshot-20261209.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -336,7 +337,8 @@
     "tests/faith-action-lesson-evidence.test.mjs",
     "supabase/tests/action_lesson_evidence_security.sql",
     "tests/scope-attendance-follow-up.test.mjs",
-    "tests/attendance-roster-standby.test.mjs"
+    "tests/attendance-roster-standby.test.mjs",
+    "tests/genesis-government-local-home.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3004,7 +3006,9 @@
     ".buklod/scopes/attendance-expected-roster-standby.json",
     "scripts/dev-candidates/attendance_expected_roster.sql",
     "tests/attendance-roster-standby.test.mjs",
-    "tests/fixtures/attendance-expected-roster.sql"
+    "tests/fixtures/attendance-expected-roster.sql",
+    ".buklod/scopes/government-local-snapshot-20261209.json",
+    "tests/genesis-government-local-home.test.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3045,7 +3049,8 @@
         "tests/faith-action-lesson-evidence.test.mjs",
         "supabase/tests/action_lesson_evidence_security.sql",
         "tests/scope-attendance-follow-up.test.mjs",
-        "tests/attendance-roster-standby.test.mjs"
+        "tests/attendance-roster-standby.test.mjs",
+        "tests/genesis-government-local-home.test.cjs"
       ]
     },
     {
@@ -3213,7 +3218,8 @@
         "tests/genesis-participation-standby-evidence.test.mjs",
         "tests/faith-action-lesson-evidence.test.mjs",
         "supabase/tests/action_lesson_evidence_security.sql",
-        "tests/attendance-roster-standby.test.mjs"
+        "tests/attendance-roster-standby.test.mjs",
+        "tests/genesis-government-local-home.test.cjs"
       ]
     },
     {

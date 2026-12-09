@@ -72,3 +72,11 @@ test('Home Local tab reads bounded official snapshots across agency categories a
  assert.match(visible(),/Hindi makumpirma ngayon/);
  assert.doesNotMatch(visible(),/School bulletin|Walang tugma/);
 });
+
+test('snapshot keeps separate local stories with the same source and headline',async()=>{
+ const {mergeItems}=await import('../supabase/functions/buklod-government-updates/core.mjs');
+ const bulletin={sourceId:'deped',title:'School closure advisory',mode:'headline',origin:'direct-rss',publishedAt:'2026-12-09T00:00:00Z'};
+ const antique={...bulletin,id:'antique',localities:[{municipality:'San Jose',province:'Antique'}]};
+ const mindoro={...bulletin,id:'mindoro',localities:[{municipality:'San Jose',province:'Occidental Mindoro'}]};
+ assert.deepEqual(mergeItems([antique,mindoro,{...antique,id:'duplicate'}]).map(item=>item.id),['antique','mindoro']);
+});
