@@ -112,7 +112,7 @@ function ActiveBanner({
   return (
     <BannerAd
       {...props}
-      onAdLoaded={() => { if (accepts()) onAdLoaded?.(); }}
+      onAdLoaded={dimensions => { if (accepts()) onAdLoaded?.(dimensions); }}
       onAdOpened={() => { if (accepts()) onAdOpened?.(); }}
       onAdFailedToLoad={error => { if (accepts()) onAdFailedToLoad?.(error); }}
       {...({
