@@ -30,5 +30,5 @@ export function summarizeAttendanceFollowUp(records: readonly NormalizedAttendan
       totals.needs_verification += 1;
     }
   }
-  return totals;
+  return { ...totals, recorded_member_sessions: sessions.size };
 }

@@ -13,7 +13,9 @@
     ".buklod/scopes/org-attendance-follow-up-20261201.json",
     "tests/scope-attendance-follow-up.test.mjs",
     "src/lib/attendance/followUp.ts",
-    "src/app/scope/attendance/report.tsx"
+    "src/app/scope/attendance/report.tsx",
+    "src/components/attendance/BuklodAttendanceReportCharts.tsx",
+    "src/lib/attendance/narrative.ts"
   ],
   "preserveBehaviors": [
     "Existing scope authorization, attendance log, filters, charts and exports retain their behavior."

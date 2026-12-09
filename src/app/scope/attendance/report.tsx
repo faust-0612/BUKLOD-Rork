@@ -623,26 +623,28 @@ export default function ScopeAttendanceReportScreen() {
               value={dataset.metrics.uniqueParticipants}
             />
             <Metric
-              label="RATE"
-              value={`${dataset.metrics.attendanceRate}%`}
+              label="PRESENT OR LATE IN LOGS"
+              value={dataset.metrics.totalRecords ? `${dataset.metrics.attendanceRate}%` : '—'}
             />
           </View>
+
+          <Text style={shared.muted}>Percentages use the selected records only. This report does not include a verified list of everyone expected to attend.</Text>
 
           <SectionTitle>CHARTS</SectionTitle>
           <Card>
             <BuklodAttendanceReportCharts metrics={dataset.metrics} />
           </Card>
 
-          {followUp && filters?.scopeType !== 'CLUSTER' && (
+          {followUp && (
             <>
               <SectionTitle>ATTENDANCE FOLLOW-UP</SectionTitle>
               <Card>
                 <Text style={shared.muted}>
-                  {followUp.confirmed_absences} recorded absences · {followUp.needs_verification} awaiting verification · {followUp.conflicting_records} conflicting records
+                  {followUp.confirmed_absences} verified absences · {followUp.needs_verification} awaiting verification · {followUp.conflicting_records} conflicting records
                 </Text>
                 <Text style={shared.muted}>
-                  Counts are per member and event session from available records. Check conflicting
-                  or unverified entries before following up. Members with no record require a roster check.
+                  {followUp.recorded_member_sessions} member-session records after duplicates are combined.
+                  No record means unknown, not absent. Check the event roster separately before following up.
                 </Text>
               </Card>
             </>
