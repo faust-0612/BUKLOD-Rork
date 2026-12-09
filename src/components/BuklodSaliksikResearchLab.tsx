@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {
@@ -23,6 +23,7 @@ export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
  const [notice,setNotice]=useState('');
  const alive=useRef(true),running=useRef(false),resumed=useRef(false);
  const reload=useCallback(async()=>{
+  if(!alive.current)return [];
   try{
    const list=await saliksikMyResearch(scopeId);
    if(alive.current)setJobs(list??[]);
@@ -61,20 +62,20 @@ export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
    if(alive.current)setNotice('Naka-save ang research. Hindi available ang AI ngayon; puwedeng awtomatikong ipagpatuloy sa muling pagbukas.');
   }finally{running.current=false;if(alive.current)setBusy(false);}
  },[onPublished,reload]);
+ useLayoutEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{
-  alive.current=true;
   void reload().then(items=>{
    if(!alive.current||resumed.current)return;
    const pending=items.find(item=>item.status==='queued'||item.status==='processing');
    if(pending?.request_id){resumed.current=true;void advance(pending.request_id);}
   });
-  return()=>{alive.current=false;};
  },[advance,reload]);
  const submit=async()=>{
   if(busy||question.trim().length<12||!scopeId)return;
   setBusy(true);setNotice('');
   try{
    const r=await saliksikRequestResearch(scopeId,question,reference,method);
+   if(!alive.current)return;
    if(r.status==='ready'){
     setNotice('Umiiral na ang verified research. Makikita ito sa catalog.');
     await onPublished();await reload();

@@ -1,9 +1,10 @@
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {
  ActivityIndicator,Linking,Pressable,ScrollView,StyleSheet,Text,TextInput,View,
 } from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {router,useLocalSearchParams} from 'expo-router';
+import {useAuth} from '@/providers/AuthProvider';
 import BuklodSaliksikResearchLab from '@/components/BuklodSaliksikResearchLab';
 import {
  saliksikCatalog,saliksikDetail,saliksikBegin,saliksikSubmit,
@@ -23,6 +24,18 @@ const nameOf=(s:string)=>({
 export default function SaliksikInvestigationScreen(){
  const params=useLocalSearchParams<{scopeId?:string|string[]}>();
  const scopeId=typeof params.scopeId==='string'?params.scopeId:'';
+ const {user,loading}=useAuth();
+ if(loading)return <ActivityIndicator color={green}/>;
+ const unavailable=process.env.EXPO_PUBLIC_SALIKSIK_ENABLED!=='true'
+  ? 'SALIKSIK is not enabled in this release.'
+  : !user?.id ? 'Sign in to open SALIKSIK.'
+  : !scopeId ? 'Open SALIKSIK from an active Cluster Home.' : '';
+ if(unavailable)return <View style={styles.content}><Text>{unavailable}</Text>
+  <Pressable accessibilityRole="button" onPress={()=>router.back()}><Text>Back</Text></Pressable>
+ </View>;
+ return <MemberInvestigations key={JSON.stringify([user?.id,scopeId])} scopeId={scopeId}/>;
+}
+function MemberInvestigations({scopeId}:{scopeId:string}){
  const [catalog,setCatalog]=useState<SaliksikInvestigation[]>([]);
  const [detail,setDetail]=useState<SaliksikDetail|null>(null);
  const [session,setSession]=useState<SaliksikSession|null>(null);
@@ -35,9 +48,8 @@ export default function SaliksikInvestigationScreen(){
  const [error,setError]=useState('');
  const active=useRef(true),submitLock=useRef(false),epoch=useRef(0);
  const load=useCallback(async()=>{
+  if(!active.current)return;
   const current=++epoch.current;
-  if(process.env.EXPO_PUBLIC_SALIKSIK_ENABLED!=='true'){setLoading(false);setError('SALIKSIK is not enabled in this release.');return;}
-  if(!scopeId){setLoading(false);setError('Open SALIKSIK from an active Cluster Home.');return;}
   setLoading(true);setError('');
   try{
    const items=await saliksikCatalog(scopeId);
@@ -45,13 +57,15 @@ export default function SaliksikInvestigationScreen(){
   }catch(e){if(active.current&&current===epoch.current)setError(errorText(e));}
   finally{if(active.current&&current===epoch.current)setLoading(false);}
  },[scopeId]);
- useEffect(()=>{active.current=true;void load();return()=>{active.current=false;epoch.current++;};},[load]);
+ useLayoutEffect(()=>{active.current=true;return()=>{active.current=false;epoch.current++;};},[]);
+ useEffect(()=>{void load();},[load]);
  const open=async(item:SaliksikInvestigation)=>{
   if(busy)return;
   setBusy(true);setError('');setSession(null);setResult(null);setMasterStatus(null);
   setMasterAnswers(['','','']);
   try{
    const next=await saliksikDetail(scopeId,item.id);
+   if(!active.current)return;
    if(!next?.id)throw new Error('Investigation is not available yet.');
    if(next.tier==='master')setMasterStatus(await saliksikMasterStatus(next.id));
    setDetail(next);
@@ -88,6 +102,7 @@ export default function SaliksikInvestigationScreen(){
   setBusy(true);setError('');
   try{
    const receipt=await saliksikMasterSubmit(scopeId,detail.id,masterAnswers);
+   if(!active.current)return;
    if(!receipt?.pending&&!receipt?.completed)throw new Error('Submission not confirmed');
    setMasterAnswers(['','','']);
    const sourceMode=catalog.find(x=>x.id===detail.id)?.source_mode;
@@ -95,6 +110,7 @@ export default function SaliksikInvestigationScreen(){
     try{await saliksikAutoAssessMaster(receipt.submission_id);}
     catch{/* private submission stays pending and can be automatically retried */}
    }
+   if(!active.current)return;
    setMasterStatus(await saliksikMasterStatus(detail.id));
    await load();
   }catch(e){setError(errorText(e));}
@@ -105,10 +121,12 @@ export default function SaliksikInvestigationScreen(){
   setBusy(true);setError('');
   try{
    const existing=await saliksikMasterStatus(detail.id);
+   if(!active.current)return;
    if(existing?.status==='pending'&&catalog.find(x=>x.id===detail.id)?.source_mode==='CANONICAL_BIBLE_CORPUS'){
     try{await saliksikAutoAssessMaster(existing.id);}
     catch{setError('Automatic verification unavailable. Submission remains saved for retry.');}
    }
+   if(!active.current)return;
    setMasterStatus(await saliksikMasterStatus(detail.id));
    await load();
   }
@@ -120,6 +138,7 @@ export default function SaliksikInvestigationScreen(){
   setBusy(true);setError('');
   try{
    const receipt=await saliksikRequestCompleteManuscript(collectionId);
+   if(!active.current)return;
    await Linking.openURL(receipt.download_url);
   }catch(e){setError(errorText(e));}finally{setBusy(false);}
  };
