@@ -1,6 +1,6 @@
-import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Platform,Pressable,ScrollView,Share,Text,TextInput,View} from 'react-native';
-import {Redirect,router} from 'expo-router';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,AppState,Platform,Pressable,ScrollView,Share,Text,TextInput,View} from 'react-native';
+import {Redirect,router,useFocusEffect} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -67,8 +67,13 @@ function CoordinatorHub({owner}:{owner:string}){
  const [regional,setRegional]=useState<{unmapped_provinces:number;provinces:{id:string;name:string;region_code?:string;region_name?:string;source_ref?:string;version?:number;approved:boolean}[];regions:{region_code:string;region_name:string;geo_level:string;total_scopes:number;active_seats:number}[]}|null>(null),[regionProvince,setRegionProvince]=useState(''),[regionCode,setRegionCode]=useState(''),[regionName,setRegionName]=useState(''),[regionSource,setRegionSource]=useState('');
  const [leadershipCode,setLeadershipCode]=useState(''),[leadershipInput,setLeadershipInput]=useState(''),[leadershipVerification,setLeadershipVerification]=useState<{valid:boolean;display_name?:string;curriculum_version?:string;issued_at?:string}|null>(null);
  const [officeThreads,setOfficeThreads]=useState<{appointment_id:string;territory:string;title:string;status:string;unread:number}[]>([]);
- const [officeThread,setOfficeThread]=useState(''),[officeMessages,setOfficeMessages]=useState<{id:string;sender_role:string;body:string;created_at:string;mine:boolean}[]>([]),[officeMessageDraft,setOfficeMessageDraft]=useState(''),[officeHasOlder,setOfficeHasOlder]=useState(false);
+ type OfficeMessage={id:string;sender_role:string;body:string;created_at:string;mine:boolean};
+ const [officeThread,setOfficeThread]=useState(''),[officeMessages,setOfficeMessages]=useState<OfficeMessage[]>([]),[officeMessageDraft,setOfficeMessageDraft]=useState('');
  const officeMessageKey=useRef(''),officeThreadGeneration=useRef(0),selectedOfficeThread=useRef('');
+ // A full page leaves its first row's predecessor unknown. Keep that cursor
+ // even if a later head page is separated from loaded history by a gap.
+ const officePredecessors=useRef(new Set<string>());
+ const officeVisible=useRef(false),officePending=useRef<number|null>(null);
  const [office,setOffice]=useState<{id:string;title:string;body:string;territory:string;read:boolean;read_count:number|null}[]>([]),[bulletinTitle,setBulletinTitle]=useState(''),[bulletinBody,setBulletinBody]=useState(''),[bulletinScope,setBulletinScope]=useState('');
  const bulletinRequest=useRef<{id:string;expiry:string}|null>(null);
  const [appointmentRecord,setAppointmentRecord]=useState<{appointment_id:string;name:string;territory:string;geo_level:string;appointed_at:string;expires_at:string;status:string}|null>(null);
@@ -95,7 +100,7 @@ function CoordinatorHub({owner}:{owner:string}){
  const active=useRef(true),locked=useRef(false),appKey=useRef(''),caseKey=useRef('');
  const loadGeneration=useRef(0);
  async function requireCurrentOwner(){const {data,error:e}=await supabase.auth.getSession();if(e||data.session?.user.id!==owner||!active.current)throw Error('Original account required');}
- function clearOfficeThread(){selectedOfficeThread.current='';++officeThreadGeneration.current;officeMessageKey.current='';setOfficeThread('');setOfficeMessages([]);setOfficeHasOlder(false);setOfficeMessageDraft('');}
+ function clearOfficeThread(){selectedOfficeThread.current='';++officeThreadGeneration.current;officeMessageKey.current='';setOfficeThread('');setOfficeMessages([]);officePredecessors.current.clear();setOfficeMessageDraft('');}
  async function load(){const generation=++loadGeneration.current;try{await requireCurrentOwner();if(generation!==loadGeneration.current)return;const [{data,error:e},marketing,balance,marketingDashboard,myPayments,welfareStatus,orientationStatus,careerStatus,officeStatus,protectionStatus,rightsStatus,volunteerStatus,milestoneStatus,developmentStatus,assistanceStatus,serviceStatus,serviceReviewStatus,serviceReceiptStatus,portfolioStatus,officeThreadStatus,termStatus]=await Promise.all([supabase.rpc('buklod_ccs_home_v1'),supabase.rpc('buklod_ccs_campaigns_v1'),supabase.rpc('buklod_ccs_territorial_balance_v1'),supabase.rpc('buklod_ccs_marketing_dashboard_v1'),supabase.rpc('buklod_ccs_my_payments_v1'),supabase.rpc('buklod_ccs_welfare_status_v1'),supabase.rpc('buklod_ccs_orientation_status_v1'),supabase.rpc('buklod_ccs_career_v1'),supabase.rpc('buklod_ccs_office_v1'),supabase.rpc('buklod_ccs_protection_hub_v1'),supabase.rpc('buklod_ccs_rights_status_v1'),supabase.rpc('buklod_ccs_volunteer_hub_v1'),supabase.rpc('buklod_ccs_milestones_v1'),supabase.rpc('buklod_ccs_development_v1'),supabase.rpc('buklod_ccs_assistance_hub_v1'),supabase.rpc('buklod_ccs_service_evidence_v1'),supabase.rpc('buklod_ccs_service_review_hub_v1'),supabase.rpc('buklod_ccs_my_service_bp_v1'),supabase.rpc('buklod_ccs_portfolio_hub_v1'),supabase.rpc('buklod_ccs_office_threads_v1'),supabase.rpc('buklod_ccs_term_hub_v1')]);await requireCurrentOwner();if(!active.current||generation!==loadGeneration.current)return;if(e||!data)throw e??Error('Coordinator service unavailable');setHub(data as Hub);if((data as Hub).admin){const [queue,funds,rankQueue,enrollment,regionStatus]=await Promise.all([supabase.rpc('buklod_ccs_admin_payout_queue_v1'),supabase.rpc('buklod_ccs_admin_funding_summary_v1'),supabase.rpc('buklod_ccs_admin_career_queue_v1'),supabase.rpc('buklod_ccs_admin_enrollment_health_v1'),supabase.rpc('buklod_ccs_region_dashboard_v1')]);await requireCurrentOwner();if(!active.current||generation!==loadGeneration.current)return;setPayoutQueue(queue.error?[]:queue.data??[]);setFunding(funds.error?null:funds.data);setCareerQueue(rankQueue.error?[]:rankQueue.data??[]);setEnrollmentHealth(enrollment.error?null:enrollment.data);setRegional(regionStatus.error?null:regionStatus.data);}else{setPayoutQueue([]);setPayoutBatch(null);setFunding(null);setCareerQueue([]);setEnrollmentHealth(null);setRegional(null);}setTerritorialBalance(balance.error?null:balance.data);setDashboard(marketingDashboard.error?null:marketingDashboard.data);setPayments(myPayments.error?[]:myPayments.data??[]);setWelfare(welfareStatus.error?null:welfareStatus.data);setOrientation(orientationStatus.error?null:orientationStatus.data);setCareer(careerStatus.error?null:careerStatus.data);setOffice(officeStatus.error?[]:officeStatus.data??[]);setProtection(protectionStatus.error?null:protectionStatus.data);setRightsAccepted(!rightsStatus.error&&rightsStatus.data===true);setVolunteerHub(volunteerStatus.error?null:volunteerStatus.data);setMilestones(milestoneStatus.error?null:milestoneStatus.data);setDevelopment(developmentStatus.error?null:developmentStatus.data);setAssistance(assistanceStatus.error?null:assistanceStatus.data);setServiceEvidence(serviceStatus.error?null:serviceStatus.data);setServiceReview(serviceReviewStatus.error?null:serviceReviewStatus.data);setServiceReceipts(serviceReceiptStatus.error?[]:serviceReceiptStatus.data?.receipts??[]);setPortfolioHub(portfolioStatus.error?null:portfolioStatus.data);const confirmedThreads=officeThreadStatus.error?[]:officeThreadStatus.data??[];setOfficeThreads(confirmedThreads);if(selectedOfficeThread.current&&!confirmedThreads.some((t:{appointment_id:string})=>t.appointment_id===selectedOfficeThread.current))clearOfficeThread();setTermHub(termStatus.error?null:termStatus.data);setCredential(old=>old&&(data as Hub).appointments.some(x=>x.id===old.appointment&&canPlanCampaign(x.status))?old:null);if(!(data as Hub).appointments.some(x=>canPlanCampaign(x.status)))setInviteUrl('');setCampaigns(marketing.error?null:marketing.data as Campaigns);setError('');}catch{if(active.current&&generation===loadGeneration.current){setHub(null);setDashboard(null);setPayments([]);setFunding(null);setTerritorialBalance(null);setCampaigns(null);setOfficeThreads([]);clearOfficeThread();setError('Coordinator service unavailable. Retry when connected.');}}}
  useEffect(()=>{active.current=true;return()=>{active.current=false;++loadGeneration.current;};},[]);
  useEffect(()=>{if(online)void load();else ++loadGeneration.current;},[online]);
@@ -183,7 +188,60 @@ function CoordinatorHub({owner}:{owner:string}){
    if(active.current){setDrafts(old=>old.filter(row=>row.key!==key));selectDraft();}
   },'Draft could not be cleared.');
  }
- async function loadOfficeThread(target:string,before?:{id:string;created_at:string}){if(target!==selectedOfficeThread.current)return;const gen=++officeThreadGeneration.current;const current=()=>active.current&&gen===officeThreadGeneration.current&&selectedOfficeThread.current===target;try{await requireCurrentOwner();if(!current())return;const result=await supabase.rpc('buklod_ccs_office_messages_v1',{p_appointment:target,p_before:before?.created_at??null,p_before_id:before?.id??null});await requireCurrentOwner();if(!current())return;if(result.error)throw result.error;const messages=result.data??[];setOfficeHasOlder(messages.length===50);setOfficeMessages(old=>before?[...messages,...old.filter(m=>!messages.some((x:{id:string})=>x.id===m.id))]:messages);const ids=messages.filter((m:{mine:boolean})=>!m.mine).map((m:{id:string})=>m.id);if(ids.length){await requireCurrentOwner();if(!current())return;const read=await supabase.rpc('buklod_ccs_office_messages_read_v1',{p_appointment:target,p_ids:ids});if(!read.error&&current())void load();}}catch{if(current()){clearOfficeThread();setError('Office conversation unavailable. Retry when connected.');}}}
+ async function loadOfficeThread(target:string,before?:OfficeMessage,refresh=false){
+  if(!target||target!==selectedOfficeThread.current||!officeVisible.current)return;
+  if(refresh&&officePending.current!==null)return;
+  const gen=++officeThreadGeneration.current;
+  officePending.current=gen;
+  const current=()=>active.current&&officeVisible.current&&gen===officeThreadGeneration.current&&selectedOfficeThread.current===target;
+  try{
+   await requireCurrentOwner();if(!current())return;
+   const result=await supabase.rpc('buklod_ccs_office_messages_v1',{p_appointment:target,p_before:before?.created_at??null,p_before_id:before?.id??null});await requireCurrentOwner();if(!current())return;
+   if(result.error)throw result.error;
+   const messages:OfficeMessage[]=result.data??[];
+   if(before)officePredecessors.current.add(before.id);
+   for(const [index,message] of messages.entries()){
+    if(index>0||messages.length<50)officePredecessors.current.add(message.id);
+   }
+   setOfficeMessages(old=>{
+    const rows=new Map(old.map(m=>[m.id,m]));
+    for(const m of messages)rows.set(m.id,m);
+    return [...rows.values()].sort((a,b)=>a.created_at<b.created_at?-1:a.created_at>b.created_at?1:a.id.localeCompare(b.id));
+   });
+   if(refresh)return;
+   const ids=messages.filter(m=>!m.mine).map(m=>m.id);
+   if(ids.length){
+    await requireCurrentOwner();if(!current())return;
+    const read=await supabase.rpc('buklod_ccs_office_messages_read_v1',{p_appointment:target,p_ids:ids});
+    if(!read.error&&current())void load();
+   }
+  }catch{if(current()){clearOfficeThread();setError('Office conversation unavailable. Retry when connected.');}}
+  finally{if(officePending.current===gen)officePending.current=null;}
+ }
+ useFocusEffect(useCallback(()=>{
+  if(!online)return;
+  let timer:ReturnType<typeof setInterval>|undefined;
+  function stop(){
+   officeVisible.current=false;
+   ++officeThreadGeneration.current;
+   officePending.current=null;
+   clearInterval(timer);
+  }
+  function update(){
+   const visible=AppState.currentState==='active'&&(typeof document==='undefined'||!document.hidden);
+   if(!visible){stop();return;}
+   if(officeVisible.current)return;
+   officeVisible.current=true;
+   const refresh=()=>void loadOfficeThread(selectedOfficeThread.current,undefined,true);
+   refresh();
+   timer=setInterval(refresh,30000);
+  }
+  update();
+  const sub=AppState.addEventListener('change',update);
+  if(typeof document!=='undefined')document.addEventListener('visibilitychange',update);
+  return ()=>{stop();sub.remove();if(typeof document!=='undefined')document.removeEventListener('visibilitychange',update);};
+ },[online,owner]));
+
  async function submit(name:string,args:Record<string,unknown>,done:()=>void){
   if(locked.current)return;locked.current=true;setBusy(true);setError('');
   try{await requireCurrentOwner();const {error:e}=await supabase.rpc(name,args);if(e)throw e;await requireCurrentOwner();if(!active.current)return;done();await load();}
@@ -322,12 +380,11 @@ function CoordinatorHub({owner}:{owner:string}){
  {button('Approve '+next,()=>{promotionKeys.current[q.holder] ||= Crypto.randomUUID();void submit('buklod_ccs_admin_promote_v1',{p_id:promotionKeys.current[q.holder],p_holder:q.holder,p_rank:next,p_reason:promotionReasons[q.holder]},()=>{delete promotionKeys.current[q.holder];setPromotionReasons(old=>({...old,[q.holder]:''}));});},q.verified_campaigns<1||(promotionReasons[q.holder]??'').trim().length<20)}</View>})}</>}
   {heading('Coordinator Office')}{txt('Official bulletin board for appointed coordinators. This does not grant access to other members’ messages.')}
  {heading('Office conversations')}{txt('Operational marketing and support only. Use protected welfare/appeal workflow for confidential complaints.')}
- {officeThreads.map(t=><View key={t.appointment_id}>{button(t.title+' • '+t.territory+(t.unread?' • '+t.unread+' unread':''),()=>{selectedOfficeThread.current=t.appointment_id;setOfficeThread(t.appointment_id);setOfficeMessages([]);setOfficeHasOlder(false);setOfficeMessageDraft('');officeMessageKey.current='';void loadOfficeThread(t.appointment_id);})}</View>)}
- {!!officeThread&&<>{button('Refresh conversation',()=>void loadOfficeThread(officeThread))}
- {officeHasOlder&&officeMessages.length>0&&button('Load older messages',()=>void loadOfficeThread(officeThread,officeMessages[0]))}
- {officeMessages.map(m=><View key={m.id} style={{padding:10,borderColor:theme.textMuted,borderWidth:1,borderRadius:8}}>{txt(m.mine?'You':m.sender_role==='CENTRAL'?'Central office':'Coordinator')}{txt(m.body)}{txt(new Date(m.created_at).toLocaleString())}</View>)}
+ {officeThreads.map(t=><View key={t.appointment_id}>{button(t.title+' • '+t.territory+(t.unread?' • '+t.unread+' unread':''),()=>{selectedOfficeThread.current=t.appointment_id;setOfficeThread(t.appointment_id);setOfficeMessages([]);officePredecessors.current.clear();setOfficeMessageDraft('');officeMessageKey.current='';void loadOfficeThread(t.appointment_id);})}</View>)}
+ {!!officeThread&&<>{button('Refresh conversation',()=>void loadOfficeThread(officeThread,undefined,true))}
+ {officeMessages.map(m=><View key={m.id} style={{padding:10,borderColor:theme.textMuted,borderWidth:1,borderRadius:8}}>{!officePredecessors.current.has(m.id)&&button('Load older messages',()=>void loadOfficeThread(officeThread,m))}{txt(m.mine?'You':m.sender_role==='CENTRAL'?'Central office':'Coordinator')}{txt(m.body)}{txt(new Date(m.created_at).toLocaleString())}</View>)}
  {field(officeMessageDraft,s=>{setOfficeMessageDraft(s);officeMessageKey.current='';},'Operational office message')}
- {button('Send office message',()=>{officeMessageKey.current ||= Crypto.randomUUID();const target=officeThread;if(target!==selectedOfficeThread.current)return;void submit('buklod_ccs_office_message_send_v1',{p_id:officeMessageKey.current,p_appointment:target,p_body:officeMessageDraft},()=>{if(selectedOfficeThread.current===target){setOfficeMessageDraft('');officeMessageKey.current='';void loadOfficeThread(target);}});},officeMessageDraft.trim().length<2||!officeThreads.some(t=>t.appointment_id===officeThread&&['ACTIVE','LEAVE'].includes(t.status)))}</>}
+ {button('Send office message',()=>{officeMessageKey.current ||= Crypto.randomUUID();const target=officeThread;if(target!==selectedOfficeThread.current)return;void submit('buklod_ccs_office_message_send_v1',{p_id:officeMessageKey.current,p_appointment:target,p_body:officeMessageDraft},()=>{if(selectedOfficeThread.current===target){setOfficeMessageDraft('');officeMessageKey.current='';void loadOfficeThread(target,undefined,true);}});},officeMessageDraft.trim().length<2||!officeThreads.some(t=>t.appointment_id===officeThread&&['ACTIVE','LEAVE'].includes(t.status)))}</>}
 
  {office.map(b=><View key={b.id} style={{gap:6}}>{txt(b.title+' • '+b.territory)}{txt(b.body)}{hub.admin?txt('Read confirmations: '+(b.read_count??0)):b.read?txt('Read'):button('Mark as read',()=>void submit('buklod_ccs_office_read_v1',{p_id:b.id},()=>{}))}</View>)}
  {hub.admin&&<>{heading('Publish official bulletin')}{button((!bulletinScope?'Selected: ':'')+'All coordinators',()=>{setBulletinScope('');bulletinRequest.current=null;})}

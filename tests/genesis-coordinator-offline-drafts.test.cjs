@@ -30,7 +30,8 @@ for(const os of ['android','web'])test('coordinator '+os+' route reopens indepen
  };
  const session=()=>({user:{id:owner}});
  const ports={
-  'react-native':{Platform:{OS:os},...Object.fromEntries(['ActivityIndicator','Pressable','ScrollView','Text','TextInput','View'].map(x=>[x,x]))},
+  'expo-router':{useFocusEffect:callback=>React.useEffect(callback,[callback])},
+  'react-native':{AppState:{currentState:'active',addEventListener:()=>({remove(){}})},Platform:{OS:os},...Object.fromEntries(['ActivityIndicator','Pressable','ScrollView','Text','TextInput','View'].map(x=>[x,x]))},
   'expo-crypto':{randomUUID:()=>uuid(sequence++)},
   'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:0,bottom:0})},
   '@react-native-async-storage/async-storage':storage,
