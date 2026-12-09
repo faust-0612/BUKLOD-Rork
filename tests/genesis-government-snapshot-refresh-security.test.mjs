@@ -35,7 +35,7 @@ test('ambiguous legacy and inconsistent locality receipts fail closed',async()=>
 });
 
 test('scheduler reports persisted locality evidence and source health independently',async t=>{
- let handler, stored, scenario='local', rejectWrite=false;
+ let handler, stored, scenario='local', rejectWrite=false, rejectRead=false;
  const settings={BUKLOD_GOVERNMENT_SCHEDULED_MODE:'1',
   BUKLOD_GOVERNMENT_SYNC_TOKEN:env.BUKLOD_GOVERNMENT_SYNC_TOKEN,
   SUPABASE_URL:'https://storage.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture'};
@@ -52,7 +52,7 @@ test('scheduler reports persisted locality evidence and source health independen
     stored=row.payload;
     return new Response(null,{status:201});
    }
-   return Response.json(stored?[{payload:stored}]:[]);
+   return rejectRead?new Response(null,{status:503}):Response.json(stored?[{payload:stored}]:[]);
   }
   if(scenario==='unavailable'&&url.hostname!=='news.google.com')return new Response(null,{status:503});
   if(scenario==='unavailable'&&url.searchParams.get('q')?.startsWith('site:deped.gov.ph ')){
@@ -66,7 +66,8 @@ test('scheduler reports persisted locality evidence and source health independen
  await import('../supabase/functions/buklod-government-updates/index.ts');
  const tick=()=>refreshGovernmentSnapshot({env,request:(url,init)=>handler(new Request(url,init))});
  const read=async()=>await (await handler(new Request('https://edge.invalid',{method:'POST'}))).json();
- for(const [mode,state,count] of [['local','checked',1],['empty','checked',0],['unavailable','unavailable',0]]){
+ let original;
+ for(const [mode,state,count,cached] of [['unavailable','unavailable',0,0],['local','checked',1,0],['unavailable','unavailable',0,1],['unavailable','unavailable',0,1],['empty','checked',0,0],['unavailable','unavailable',0,0]]){
   scenario=mode;
   const receipt=await tick(),feed=await read();
   assert.equal(receipt.localCount,count);
@@ -74,9 +75,20 @@ test('scheduler reports persisted locality evidence and source health independen
   assert.equal(feed.localCoverage.state,state);
   assert.equal(receipt.generatedAt,feed.generatedAt);
   assert.equal(receipt.itemCount,feed.items.length);
+  if(mode==='local')original=receipt.generatedAt;
   if(mode==='unavailable')assert.equal(feed.items.length,1);
+  assert.equal(feed.cachedLocalItems?.length??0,cached);
+  if(cached){
+   assert.equal(feed.cachedLocalItems[0].title,'Training');
+   assert.equal(feed.cachedLocalItems[0].lastVerifiedAt,original);
+   assert.equal(feed.cachedLocalItems[0].body,null);
+   assert.equal(feed.cachedLocalItems[0].photo,null);
+  }
   assert.equal(feed.items.filter(item=>item.localities?.length).length,count);
  }
+ rejectRead=true;
+ await assert.rejects(tick(),/HTTP 503/);
+ rejectRead=false;
  rejectWrite=true;
  await assert.rejects(tick(),/HTTP 503/);
 });

@@ -101,12 +101,15 @@ export function facebookPosts(rows,source,pageId,allowPhoto=false) {
  return [{id:'facebook:'+row.id,sourceId:source.id,source:source.name,category:source.category,title:body.split('\n')[0].slice(0,150)||'Image announcement',body:body||null,photo,mode:'full',url:url.href,publishedAt}];
  });
 }
+const itemKey=item=>{
+ const normalize=value=>String(value??'').normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim();
+ const places=(item.localities??[]).map(place=>JSON.stringify([normalize(place.municipality),normalize(place.province)])).sort();
+ return JSON.stringify([item.sourceId,normalize(item.title),places]);
+};
 export function mergeItems(items) {
  const seen=new Set(),ids=new Set();const ranked=[...items].sort((a,b)=>Number(b.mode==='full')-Number(a.mode==='full')||Number(b.origin==='direct-rss')-Number(a.origin==='direct-rss')||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).filter(item=>{
  // The same publisher may reuse a bulletin title for distinct municipalities.
- const normalize=value=>String(value??'').normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim();
- const places=(item.localities??[]).map(place=>JSON.stringify([normalize(place.municipality),normalize(place.province)])).sort();
- const key=JSON.stringify([item.sourceId,normalize(item.title),places]);
+ const key=itemKey(item);
  if(seen.has(key)||ids.has(item.id))return false;seen.add(key);if(item.id)ids.add(item.id);return true;
  }).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
  // Reserve part of the existing budget for explicitly located reports, then
@@ -181,10 +184,44 @@ export function durableSnapshot(feed,retainFull=new Set()) {
  return [{...item,body:null,photo:null,mode:'headline'}];
  })};
 }
+const MAX_SNAPSHOT_AGE=24*60*60_000;
+const isDirectLocal=item=>item?.mode==='headline'&&['direct-rss','direct-wp'].includes(item.origin)
+ &&typeof item.id==='string'&&item.id.startsWith('official:')&&Array.isArray(item.localities)&&item.localities.length>0;
+function cachedLocalItems(items,fresh,now,eligible=()=>true) {
+ const keys=new Set(fresh.map(itemKey)),ids=new Set(fresh.map(item=>item.id));
+ const cached=[];let bytes=0;
+ for(const item of items) {
+  if(!isDirectLocal(item)||!eligible(item))continue;
+  const age=now-Date.parse(item.lastVerifiedAt);
+  if(!Number.isFinite(age)||age<0||age>=MAX_SNAPSHOT_AGE)continue;
+  const key=itemKey(item);
+  if(keys.has(key)||ids.has(item.id))continue;
+  const safe={id:item.id,sourceId:item.sourceId,source:item.source,category:item.category,
+   title:item.title,body:null,photo:null,mode:'headline',origin:item.origin,localities:item.localities,
+   url:item.url,publishedAt:item.publishedAt,lastVerifiedAt:item.lastVerifiedAt};
+  const size=JSON.stringify(safe).length;
+  if(bytes+size>32_000)continue;
+  keys.add(key);ids.add(item.id);bytes+=size;cached.push(safe);
+  if(cached.length===16)break;
+ }
+ return cached;
+}
+// Keep the cached headlines separate: neither freshness nor the scheduler's
+// committed item/local count derives from this fallback list.
+export function retainUncheckedLocalHeadlines(next,previous,uncheckedFeeds) {
+ if(!uncheckedFeeds.size||!previous)return next;
+ const fresh=Array.isArray(previous.items)?previous.items:[];
+ const candidates=[...fresh.map(item=>({...item,lastVerifiedAt:previous.generatedAt})),
+  ...(Array.isArray(previous.cachedLocalItems)?previous.cachedLocalItems:[])];
+ const cached=cachedLocalItems(candidates,next.items,Date.parse(next.generatedAt),item=>uncheckedFeeds.has(item.sourceId+':'+item.origin));
+ return cached.length?{...next,cachedLocalItems:cached}:next;
+}
 export function snapshotResponse(feed,now=Date.now()) {
  const age=now-Date.parse(feed?.generatedAt??'');
- if(!Number.isFinite(age)||age< -300000||age>=24*60*60_000)return null;
- if(age<15*60_000)return feed;
- return {...feed,stale:true,partial:true,items:feed.items.filter(item=>item.mode==='headline')};
+ if(!Number.isFinite(age)||age< -300000||age>=MAX_SNAPSHOT_AGE)return null;
+ const {cachedLocalItems:cached,...fresh}=feed;
+ const items=age<15*60_000?fresh.items:fresh.items.filter(item=>item.mode==='headline');
+ const fallback=Array.isArray(cached)?cachedLocalItems(cached,items,now):[];
+ return {...fresh,items,...(age>=15*60_000?{stale:true,partial:true}:{}),
+  ...(fallback.length?{cachedLocalItems:fallback}:{})};
 }
-

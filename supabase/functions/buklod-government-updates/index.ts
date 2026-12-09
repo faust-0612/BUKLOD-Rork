@@ -1,4 +1,4 @@
-import {SOURCES,discovery,officialPosts,facebookPosts,mergeItems,DIRECT_RSS,directRss,OFFICIAL_PORTALS,sourceHealth,localSourceCoverage,durableSnapshot,snapshotResponse} from './core.mjs';
+import {SOURCES,discovery,officialPosts,facebookPosts,mergeItems,DIRECT_RSS,directRss,OFFICIAL_PORTALS,sourceHealth,localSourceCoverage,durableSnapshot,retainUncheckedLocalHeadlines,snapshotResponse} from './core.mjs';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type, x-buklod-client','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const TTL=15*60_000, MAX_STALE=60*60_000;
 let cached:any=null;
@@ -14,10 +14,10 @@ function configuredPages():Record<string,string> {
  try{const raw=JSON.parse(Deno.env.get('BUKLOD_APPROVED_FACEBOOK_PAGES_JSON')??'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}
 }
 async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pages:Record<string,string>,token:string,photoSources:Set<string>,rssFull:Set<string>) {
- const tasks:Promise<any[]>[]=[], directIndexes:number[]=[];
- const directTask=(task:Promise<any[]>)=>{directIndexes.push(tasks.length);tasks.push(task);};
+ const tasks:Promise<any[]>[]=[], directIndexes:{index:number;origin:'direct-rss'|'direct-wp'}[]=[];
+ const directTask=(origin:'direct-rss'|'direct-wp',task:Promise<any[]>)=>{directIndexes.push({index:tasks.length,origin});tasks.push(task);};
  const direct=(DIRECT_RSS as Record<string,string>)[source.id];
- if(direct)directTask(requestText(new URL(direct),{'Accept':'application/rss+xml, application/xml, text/xml'}).then(xml=>directRss(xml,source,rssFull.has(source.id))));
+ if(direct)directTask('direct-rss',requestText(new URL(direct),{'Accept':'application/rss+xml, application/xml, text/xml'}).then(xml=>directRss(xml,source,rssFull.has(source.id))));
  // Discovery is clearly marked as a headline, not official full content.
  const rss=new URL('https://news.google.com/rss/search');
  rss.search=new URLSearchParams({q:'site:'+source.host+' when:14d',hl:'en-PH',gl:'PH',ceid:'PH:en'}).toString();
@@ -26,7 +26,7 @@ async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pag
  if(approved.has(source.id)){
  const url=new URL('https://'+source.host+'/wp-json/wp/v2/posts');
  url.search=new URLSearchParams({per_page:'5',_fields:'id,link,title,excerpt,content,date_gmt'}).toString();
- directTask(requestText(url).then(raw=>officialPosts(JSON.parse(raw),source)));
+ directTask('direct-wp',requestText(url).then(raw=>officialPosts(JSON.parse(raw),source)));
  }
  const page=pages[source.id];
  if(token&&typeof page==='string'&&/^\d{5,30}$/.test(page)){
@@ -36,7 +36,7 @@ async function sourceRead(source:typeof SOURCES[number],approved:Set<string>,pag
  tasks.push(requestText(url,{Authorization:'Bearer '+token}).then(raw=>facebookPosts(JSON.parse(raw).data,source,page,allowPhoto)));
  }
  const result=await Promise.allSettled(tasks);
- return {id:source.id,items:result.flatMap(x=>x.status==='fulfilled'?x.value:[]),failed:result.some(x=>x.status==='rejected'),available:result.some(x=>x.status==='fulfilled'),health:sourceHealth(source.id,result),localChecks:directIndexes.map(i=>result[i])};
+ return {id:source.id,items:result.flatMap(x=>x.status==='fulfilled'?x.value:[]),failed:result.some(x=>x.status==='rejected'),available:result.some(x=>x.status==='fulfilled'),health:sourceHealth(source.id,result),localChecks:directIndexes.map(x=>result[x.index]),uncheckedFeeds:directIndexes.filter(x=>result[x.index].status==='rejected').map(x=>source.id+':'+x.origin)};
 }
 async function refresh(){
  const approved=new Set((Deno.env.get('BUKLOD_APPROVED_GOVERNMENT_WP_SOURCES')??'').split(',').map(x=>x.trim()));
@@ -46,8 +46,10 @@ async function refresh(){
  // Bounded fan-out; no caller-controlled upstream URLs, credentials or queries.
  const rows=[];for(let i=0;i<SOURCES.length;i+=5)rows.push(...await Promise.all(SOURCES.slice(i,i+5).map(source=>sourceRead(source,approved,pages,token,photoSources,rssFull))));
  const items=mergeItems(rows.flatMap(r=>r.items));
+ const uncheckedFeeds=new Set(rows.flatMap(r=>r.uncheckedFeeds));
  if(rows.every(r=>!r.available))throw Error('All sources unavailable');
- return {ok:true,generatedAt:new Date().toISOString(),items,sources:SOURCES,portals:OFFICIAL_PORTALS,sourceHealth:rows.map(r=>r.health),localCoverage:localSourceCoverage(rows.map(r=>({id:r.id,results:r.localChecks}))),partial:rows.some(r=>r.failed),unavailable:rows.filter(r=>r.failed).map(r=>r.id)};
+ const feed={ok:true,generatedAt:new Date().toISOString(),items,sources:SOURCES,portals:OFFICIAL_PORTALS,sourceHealth:rows.map(r=>r.health),localCoverage:localSourceCoverage(rows.map(r=>({id:r.id,results:r.localChecks}))),partial:rows.some(r=>r.failed),unavailable:rows.filter(r=>r.failed).map(r=>r.id)};
+ return {feed,uncheckedFeeds};
 }
 
 // Scheduled mode uses one persistent, service-role-only snapshot, not a fan-out per reader.
@@ -80,9 +82,11 @@ Deno.serve(async req=>{
   if(req.headers.has('x-buklod-government-sync')){
    if(!await schedulerAuthorized(req))return Response.json({ok:false},{status:403,headers:cors});
    if(!pending)pending=(async()=>{
-    const next=await refresh();
+    const {feed,uncheckedFeeds}=await refresh();
     const retain=new Set((Deno.env.get('BUKLOD_APPROVED_GOVERNMENT_RSS_RETENTION_SOURCES')??'').split(',').map(x=>x.trim()));
-    const snapshot=durableSnapshot(next,retain);
+    const next=durableSnapshot(feed,retain);
+    const previous=uncheckedFeeds.size?await snapshotRequest('GET'):null;
+    const snapshot=retainUncheckedLocalHeadlines(next,previous,uncheckedFeeds);
     await snapshotRequest('POST',snapshot);
     return {ok:true,generatedAt:snapshot.generatedAt,count:snapshot.items.length,
      localCount:snapshot.items.filter((item:any)=>
@@ -96,7 +100,7 @@ Deno.serve(async req=>{
   return Response.json(result,{headers:{...cors,'Cache-Control':'private, max-age=60'}});
  }
  if(!cached||Date.now()-Date.parse(cached.generatedAt)>TTL){
- if(!pending)pending=refresh().then(value=>{cached=value;return value;}).finally(()=>{pending=null;});
+ if(!pending)pending=refresh().then(({feed})=>{cached=feed;return feed;}).finally(()=>{pending=null;});
  await pending;
  }
  return Response.json(cached,{headers:{...cors,'Cache-Control':'private, max-age=300'}});

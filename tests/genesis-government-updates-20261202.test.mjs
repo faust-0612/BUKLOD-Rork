@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SOURCES,ownedUrl,textOnly,discovery,officialPosts,facebookPosts,mergeItems,directRss,OFFICIAL_PORTALS,DIRECT_RSS,sourceHealth,durableSnapshot,snapshotResponse,matchesLocality,localSourceCoverage} from '../supabase/functions/buklod-government-updates/core.mjs';
+import {SOURCES,ownedUrl,textOnly,discovery,officialPosts,facebookPosts,mergeItems,directRss,OFFICIAL_PORTALS,DIRECT_RSS,sourceHealth,durableSnapshot,retainUncheckedLocalHeadlines,snapshotResponse,matchesLocality,localSourceCoverage} from '../supabase/functions/buklod-government-updates/core.mjs';
 const source=SOURCES.find(x=>x.id==='pia');
 test('source boundaries reject impostor and unsafe URLs',()=>{assert.equal(ownedUrl('https://pia.gov.ph.evil.test/a','pia.gov.ph'),null);assert.equal(ownedUrl('javascript:alert(1)','pia.gov.ph'),null);assert.ok(ownedUrl('https://www.pia.gov.ph/a','pia.gov.ph'));});
 test('full content is plain text, no executable HTML',()=>{assert.equal(textOnly('<p>First &amp; second</p><script>bad()</script><p>Next</p>'),'First & second\nNext');});
@@ -80,4 +80,24 @@ test('direct locality health counts a checked-empty feed but does not let indexe
  assert.equal(portal.url,'https://pia.gov.ph/category/regions/');
  const stored=durableSnapshot({items:[],localCoverage:localSourceCoverage([{id:'pia',results:[bad]}])});
  assert.deepEqual(stored.localCoverage,{state:'unavailable'});
+});
+
+test('local fallback keeps its original deadline and yields to checked, fresh or unrelated data',()=>{
+ const before=new Date(now-60_000).toISOString();
+ const next={generatedAt:new Date(now).toISOString(),items:[]};
+ const bulletin={id:'official:antique',title:'School bulletin',sourceId:'pia',origin:'direct-rss',mode:'headline',
+  localities:[{municipality:'San Jose',province:'Antique'}],body:'not retained',photo:'not retained'};
+ const kept=retainUncheckedLocalHeadlines(next,{generatedAt:before,items:[bulletin]},new Set(['pia:direct-rss']));
+ assert.equal(kept.items.length,0);
+ assert.equal(kept.cachedLocalItems[0].lastVerifiedAt,before);
+ assert.equal(kept.cachedLocalItems[0].body,null);
+ assert.equal(snapshotResponse(kept,Date.parse(before)+86_400_000).cachedLocalItems,undefined);
+ assert.equal(retainUncheckedLocalHeadlines(next,kept,new Set()).cachedLocalItems,undefined);
+ assert.equal(retainUncheckedLocalHeadlines(next,kept,new Set(['pia:direct-wp'])).cachedLocalItems,undefined);
+ assert.equal(retainUncheckedLocalHeadlines(next,kept,new Set(['quezon-city:direct-rss'])).cachedLocalItems,undefined);
+ assert.equal(retainUncheckedLocalHeadlines(next,{generatedAt:before,items:[{...bulletin,mode:'full'}]},new Set(['pia:direct-rss'])).cachedLocalItems,undefined);
+ const updated={...bulletin,id:'official:replacement'};
+ assert.equal(retainUncheckedLocalHeadlines({...next,items:[updated]},kept,new Set(['pia:direct-rss'])).cachedLocalItems,undefined);
+ const other={...updated,localities:[{municipality:'San Jose',province:'Occidental Mindoro'}]};
+ assert.equal(retainUncheckedLocalHeadlines({...next,items:[other]},kept,new Set(['pia:direct-rss'])).cachedLocalItems[0].id,bulletin.id);
 });

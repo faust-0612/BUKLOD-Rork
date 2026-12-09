@@ -7,11 +7,11 @@ import {supabase} from '@/lib/supabase';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 
 type Locality={municipality:string;province:string};
-type Item={localities?:Locality[];id:string;sourceId:string;source:string;category:string;title:string;body:string|null;photo?:string|null;mode:'full'|'headline';origin?:string;url:string;publishedAt:string};
+type Item={lastVerifiedAt?:string;localities?:Locality[];id:string;sourceId:string;source:string;category:string;title:string;body:string|null;photo?:string|null;mode:'full'|'headline';origin?:string;url:string;publishedAt:string};
 type Source={id:string;name:string;category:string;url:string};
 type Portal={id:string;source:string;title:string;url:string};
 type SourceHealth={id:string;state:'available'|'partial'|'empty'|'unavailable';count:number};
-type Feed={ok:boolean;generatedAt:string;items:Item[];sources:Source[];portals?:Portal[];sourceHealth?:SourceHealth[];localCoverage?:{state:'checked'|'partial'|'unavailable'};partial?:boolean;stale?:boolean};
+type Feed={ok:boolean;generatedAt:string;items:Item[];cachedLocalItems?:Item[];sources:Source[];portals?:Portal[];sourceHealth?:SourceHealth[];localCoverage?:{state:'checked'|'partial'|'unavailable'};partial?:boolean;stale?:boolean};
 const KEY='buklod:local-government-updates:v1', TTL=15*60_000, MAX_OFFLINE=24*60*60_000;
 let current:Feed|null=null;
 let pending:Promise<Feed>|null=null;
@@ -25,7 +25,7 @@ async function load(force=false):Promise<Feed>{
  if(error||!valid(data))throw Error('Updates unavailable');
  current=data;
  // Full upstream text and image URLs are not retained on disk. Withdrawn content can disappear on refresh.
- await AsyncStorage.setItem(KEY,JSON.stringify({...data,items:data.items.filter((item:Item)=>item.mode==='headline').map((item:Item)=>({...item,body:null,photo:null}))})).catch(()=>{});
+ await AsyncStorage.setItem(KEY,JSON.stringify({...data,cachedLocalItems:Array.isArray(data.cachedLocalItems)?data.cachedLocalItems.map((item:Item)=>({...item,body:null,photo:null})):undefined,items:data.items.filter((item:Item)=>item.mode==='headline').map((item:Item)=>({...item,body:null,photo:null}))})).catch(()=>{});
  return data;
  })().finally(()=>{pending=null;});
  return pending;
@@ -179,7 +179,12 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  const matchesLocation=(item:Item)=>!locationFiltered||(Array.isArray(item.localities)&&item.localities.some(place=>
    (!townKey||typeof place?.municipality==='string'&&locationKey(place.municipality)===townKey)&&
    (!provinceKey||typeof place?.province==='string'&&locationKey(place.province)===provinceKey)));
- const filtered=(feed?.items??[]).filter(x=>matchesLocation(x)&&(category==='All'||category===x.category||(category==='Local'&&!!x.localities?.length))&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
+ const now=Date.now();
+ const fallback=(Array.isArray(feed?.cachedLocalItems)?feed.cachedLocalItems:[]).filter(item=>{
+  const age=now-Date.parse(item?.lastVerifiedAt??'');
+  return item?.mode==='headline'&&age>=0&&age<MAX_OFFLINE;
+ }).map(item=>({...item,body:null,photo:null}));
+ const filtered=[...(feed?.items??[]),...fallback].filter(x=>matchesLocation(x)&&(category==='All'||category===x.category||(category==='Local'&&!!x.localities?.length))&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
  const regionalPortal=FALLBACK_PORTALS.find(p=>p.id==='pia-regional')!;
  const localFresh=!!feed&&!error&&!feed.stale&&Date.now()-Date.parse(feed.generatedAt)<=TTL;
  const localEmptyMessage=!localFresh||!feed?.localCoverage||feed.localCoverage.state==='unavailable'
@@ -217,6 +222,7 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  {!busy&&!filtered.length&&<Text style={muted}>{locationFiltered?localEmptyMessage:'Walang nakuhang updates para sa filter na ito. Hindi ibig sabihin na walang bagong advisory.'}</Text>}
  {filtered.slice(0,limit).map(x=><View key={x.id} style={[button,{gap:7}]}>
  <Text style={muted}>{x.source} · {x.category} · {new Date(x.publishedAt).toLocaleString()}</Text>
+ {x.lastVerifiedAt&&<Text style={muted}>Previously verified headline · source update unavailable · {new Date(x.lastVerifiedAt).toLocaleString()}</Text>}
  {x.localities?.length ? <Text style={muted}>{x.localities.map(place=>[place.municipality,place.province].filter(Boolean).join(', ')).join(' · ')}</Text> : null}
  <Text style={{...body,fontWeight:'800'}}>{x.title}</Text>
  <Text style={muted}>{x.mode==='full'?(x.body?'Original post text':'Image announcement — no accompanying text'):x.origin==='direct-rss'?'Official RSS headline — full text not available here':'Indexed headline only — full text not available'}</Text>

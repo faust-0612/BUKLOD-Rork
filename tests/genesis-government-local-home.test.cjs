@@ -7,7 +7,7 @@ const ts=require('typescript');
 
 test('Home Local tab reads bounded official snapshots across agency categories and distinguishes source failure',async t=>{
  globalThis.IS_REACT_ACT_ENVIRONMENT=true;
- const {SOURCES,directRss,mergeItems,localSourceCoverage,durableSnapshot,snapshotResponse}=await import('../supabase/functions/buklod-government-updates/core.mjs');
+ const {SOURCES,directRss,mergeItems,localSourceCoverage,durableSnapshot,retainUncheckedLocalHeadlines,snapshotResponse}=await import('../supabase/functions/buklod-government-updates/core.mjs');
  const agency=SOURCES.find(s=>s.id==='deped');
  const now=Date.now(), date=new Date(now-60000).toUTCString();
  const names=['Antique','Occidental Mindoro'];
@@ -21,7 +21,12 @@ test('Home Local tab reads bounded official snapshots across agency categories a
  assert.equal(items.length,80);
  assert.equal(items[0].title,'National 0');
  let state='fulfilled';
- const snapshot=()=>snapshotResponse(durableSnapshot({ok:true,generatedAt:new Date(now).toISOString(),sources:[agency],items,localCoverage:localSourceCoverage([{id:'pia',results:[{status:state,value:[]}]}])}),now);
+ const previous=durableSnapshot({generatedAt:new Date(now-60000).toISOString(),items});
+ const snapshot=()=>{
+  const next=durableSnapshot({ok:true,generatedAt:new Date(now).toISOString(),sources:[agency],items:state==='fulfilled'?items:[],
+   localCoverage:localSourceCoverage([{id:'pia',results:[{status:state,value:[]}]}])});
+  return snapshotResponse(state==='rejected'?retainUncheckedLocalHeadlines(next,previous,new Set(['deped:direct-rss'])):next,now);
+ };
  const modules={
   react:React,'react-native':Object.fromEntries(['Text','Pressable','ActivityIndicator','Image','TextInput','View'].map(x=>[x,x])),
   '@expo/vector-icons':{MaterialCommunityIcons:'Icon'},'expo-web-browser':{},
@@ -71,6 +76,11 @@ test('Home Local tab reads bounded official snapshots across agency categories a
  state='rejected';await press('Refresh');
  assert.match(visible(),/Hindi makumpirma ngayon/);
  assert.doesNotMatch(visible(),/School bulletin|Walang tugma/);
+ await input('Filter by city or municipality','San Jose');
+ await input('Filter by province or NCR area','Antique');
+ assert.match(visible(),/School bulletin 9/);
+ assert.match(visible(),/Previously verified headline · source update unavailable/);
+ assert.doesNotMatch(visible(),/School bulletin 10/);
 });
 
 test('snapshot keeps separate local stories with the same source and headline',async()=>{
