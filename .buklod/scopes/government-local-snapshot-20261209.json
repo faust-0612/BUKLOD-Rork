@@ -9,7 +9,10 @@
   "acceptanceChecks": ["Open Government Updates on Home and select Local, city and province. Verify both San Jose selections, province alone, source, date, checked-empty and unavailable."],
   "preserveBehaviors": ["Fixed source registry, retained-content permissions, snapshot limits and newest-first display."],
   "riskAreas": ["Nationwide recency under snapshot capacity", "Same-name locality selection"],
-  "lockedFeatureChanges": [],
+  "lockedFeatureChanges": [
+    {"id":"app-runtime","reason":"Home Local filter includes explicitly located agency reports.","preservedBehaviors":["Exact paired locality checks and source health messages."],"tests":["tests/genesis-government-local-home.test.cjs"]},
+    {"id":"backend-security","reason":"Snapshot selection retains explicitly located verified items within existing budgets.","preservedBehaviors":["Service-role snapshot access and headline-only retention."],"tests":["supabase/tests/genesis_government_locality_snapshot_security.sql","tests/genesis-government-local-home.test.cjs"]}
+  ],
   "regressionTests": ["tests/genesis-government-local-home.test.cjs", "supabase/tests/genesis_government_locality_snapshot_security.sql"],
   "allowedPaths": [".buklod/scopes/government-local-snapshot-20261209.json", "tests/genesis-government-local-home.test.cjs", "supabase/tests/genesis_government_locality_snapshot_security.sql", "supabase/functions/buklod-government-updates/core.mjs", "src/components/home/BuklodLocalUpdates.tsx"]
 }
