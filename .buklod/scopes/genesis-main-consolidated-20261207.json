@@ -163,7 +163,8 @@
     ".buklod/scopes/government-local-snapshot-20261209.json",
     ".buklod/scopes/action-tracker-explicit-acknowledgment.json",
     ".buklod/scopes/genesis-saliksik-private-session.json",
-    ".buklod/scopes/genesis-main-native-banner-lifecycle-20261209.json"
+    ".buklod/scopes/genesis-main-native-banner-lifecycle-20261209.json",
+    ".buklod/scopes/genesis-mentoring-verification-readback-20261209.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -344,7 +345,8 @@
     "tests/genesis-government-local-home.test.cjs",
     "tests/scope-action-acknowledgment.test.mjs",
     "tests/saliksik-cluster-private-member-session.test.cjs",
-    "tests/genesis-native-banner-lifecycle.test.cjs"
+    "tests/genesis-native-banner-lifecycle.test.cjs",
+    "tests/genesis-mentoring-verification-readback.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3022,7 +3024,9 @@
     ".buklod/scopes/genesis-saliksik-private-session.json",
     "tests/saliksik-cluster-private-member-session.test.cjs",
     ".buklod/scopes/genesis-main-native-banner-lifecycle-20261209.json",
-    "tests/genesis-native-banner-lifecycle.test.cjs"
+    "tests/genesis-native-banner-lifecycle.test.cjs",
+    "tests/genesis-mentoring-verification-readback.test.cjs",
+    ".buklod/scopes/genesis-mentoring-verification-readback-20261209.json"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3068,7 +3072,8 @@
         "tests/scope-action-acknowledgment.test.mjs",
         "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
         "tests/saliksik-cluster-private-member-session.test.cjs",
-        "tests/genesis-native-banner-lifecycle.test.cjs"
+        "tests/genesis-native-banner-lifecycle.test.cjs",
+        "tests/genesis-mentoring-verification-readback.test.cjs"
       ]
     },
     {
@@ -3121,7 +3126,8 @@
         "tests/genesis-mission-journal-submission.test.cjs",
         "tests/faith-action-lesson-evidence.test.mjs",
         "supabase/tests/action_lesson_evidence_security.sql",
-        "tests/saliksik-cluster-private-member-session.test.cjs"
+        "tests/saliksik-cluster-private-member-session.test.cjs",
+        "tests/genesis-mentoring-verification-readback.test.cjs"
       ]
     },
     {
@@ -3180,7 +3186,8 @@
         "tests/attendance-roster-standby.test.mjs",
         "tests/scope-action-acknowledgment.test.mjs",
         "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
-        "tests/saliksik-cluster-private-member-session.test.cjs"
+        "tests/saliksik-cluster-private-member-session.test.cjs",
+        "tests/genesis-mentoring-verification-readback.test.cjs"
       ]
     },
     {
