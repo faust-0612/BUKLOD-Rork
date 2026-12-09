@@ -46,6 +46,13 @@ jobs:
         run: pg_virtualenv psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/attendance-expected-roster.sql
       - name: Action Tracker complete behavioral suite
         run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh tracker
+      - name: Mounted Action Tracker acknowledgment against isolated backend
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.6.3 react@19.2.3 react-test-renderer@19.2.3 typescript@6.0.3
+          NODE_PATH="$work/node_modules" node --experimental-strip-types --test scripts/test-action-acknowledgment-isolated.cjs tests/scope-action-acknowledgment.test.mjs
       - name: ABAKA full behavioral suite
         if: success() || failure()
         run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh abaka

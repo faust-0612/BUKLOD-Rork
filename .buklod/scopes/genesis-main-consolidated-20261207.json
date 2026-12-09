@@ -160,7 +160,8 @@
     ".buklod/scopes/genesis-academy-qr-packaging-gate-20261209.json",
     ".buklod/scopes/genesis-action-tracker-lesson-proof-20261209.json",
     ".buklod/scopes/attendance-expected-roster-standby.json",
-    ".buklod/scopes/government-local-snapshot-20261209.json"
+    ".buklod/scopes/government-local-snapshot-20261209.json",
+    ".buklod/scopes/action-tracker-explicit-acknowledgment.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -338,7 +339,8 @@
     "supabase/tests/action_lesson_evidence_security.sql",
     "tests/scope-attendance-follow-up.test.mjs",
     "tests/attendance-roster-standby.test.mjs",
-    "tests/genesis-government-local-home.test.cjs"
+    "tests/genesis-government-local-home.test.cjs",
+    "tests/scope-action-acknowledgment.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3008,7 +3010,11 @@
     "tests/attendance-roster-standby.test.mjs",
     "tests/fixtures/attendance-expected-roster.sql",
     ".buklod/scopes/government-local-snapshot-20261209.json",
-    "tests/genesis-government-local-home.test.cjs"
+    "tests/genesis-government-local-home.test.cjs",
+    ".buklod/scopes/action-tracker-explicit-acknowledgment.json",
+    "scripts/test-action-acknowledgment-isolated.cjs",
+    "src/lib/actionAcknowledgment.ts",
+    "tests/scope-action-acknowledgment.test.mjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3050,7 +3056,9 @@
         "supabase/tests/action_lesson_evidence_security.sql",
         "tests/scope-attendance-follow-up.test.mjs",
         "tests/attendance-roster-standby.test.mjs",
-        "tests/genesis-government-local-home.test.cjs"
+        "tests/genesis-government-local-home.test.cjs",
+        "tests/scope-action-acknowledgment.test.mjs",
+        "supabase/tests/buklod_action_tracker_behavior_20261201.sql"
       ]
     },
     {
@@ -3157,7 +3165,9 @@
         "tests/faith-action-lesson-evidence.test.mjs",
         "supabase/tests/action_lesson_evidence_security.sql",
         "tests/scope-attendance-follow-up.test.mjs",
-        "tests/attendance-roster-standby.test.mjs"
+        "tests/attendance-roster-standby.test.mjs",
+        "tests/scope-action-acknowledgment.test.mjs",
+        "supabase/tests/buklod_action_tracker_behavior_20261201.sql"
       ]
     },
     {
@@ -3219,7 +3229,9 @@
         "tests/faith-action-lesson-evidence.test.mjs",
         "supabase/tests/action_lesson_evidence_security.sql",
         "tests/attendance-roster-standby.test.mjs",
-        "tests/genesis-government-local-home.test.cjs"
+        "tests/genesis-government-local-home.test.cjs",
+        "tests/scope-action-acknowledgment.test.mjs",
+        "supabase/tests/buklod_action_tracker_behavior_20261201.sql"
       ]
     },
     {
