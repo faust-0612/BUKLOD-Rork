@@ -28,7 +28,8 @@
       ],
       "tests": [
         "tests/genesis-government-production-standby.test.mjs",
-        "tests/genesis-government-snapshot-refresh-security.test.mjs"
+        "tests/genesis-government-snapshot-refresh-security.test.mjs",
+        "supabase/tests/genesis_government_locality_snapshot_security.sql"
       ]
     },
     {
@@ -45,7 +46,8 @@
   ],
   "regressionTests": [
     "tests/genesis-government-production-standby.test.mjs",
-    "tests/genesis-government-snapshot-refresh-security.test.mjs"
+    "tests/genesis-government-snapshot-refresh-security.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql"
   ],
   "allowedPaths": [
     ".buklod/scopes/genesis-government-production-standby-20261209.json",
@@ -54,6 +56,8 @@
     "supabase/functions/buklod-government-updates/core.mjs",
     "supabase/functions/buklod-government-updates/index.ts",
     "tests/genesis-government-production-standby.test.mjs",
-    "tests/genesis-government-snapshot-refresh-security.test.mjs"
+    "tests/genesis-government-snapshot-refresh-security.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql",
+    "scripts/sql/genesis-government-updates-snapshot-candidate.sql"
   ]
 }
