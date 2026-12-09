@@ -11,6 +11,16 @@ type Lesson={id:string;kind:'canonical'|'release';stage:number;title:string};
 type Learner={id:string;name:string;next_start:string|null};
 type Session={id:string;lesson_id?:string;lesson_kind?:Lesson['kind'];enrollment_id?:string|null;role:'mentor'|'mentee';lesson_title:string;started_at:string;ended_at:string|null;state:'active'|'ended_pending_evidence';join_code:string|null;checked_in_at:string|null;attendance_confirmed_at:string|null;attendance_count:number|null;deadline:string|null;evidence_submitted_at:string|null;checkpoint_at:string|null};
 type Context={can_teach:boolean;lessons:Lesson[];learners:Learner[];sessions:Session[]};
+type Verification={evidence_validated:boolean;confirmed:boolean;verified:boolean;verified_count:number|null;reward_state:string};
+const withoutKey=<T,>(values:Record<string,T>,id:string)=>Object.fromEntries(Object.entries(values).filter(([key])=>key!==id));
+const verificationReceipt=(value:unknown):Verification|null=>{
+ if(!value||typeof value!=='object')return null;
+ const data=value as Partial<Verification>;
+ if(typeof data.verified!=='boolean'||typeof data.confirmed!=='boolean'||typeof data.evidence_validated!=='boolean')return null;
+ return {verified:data.verified,confirmed:data.confirmed,evidence_validated:data.evidence_validated,
+  verified_count:typeof data.verified_count==='number'&&Number.isSafeInteger(data.verified_count)&&data.verified_count>=0?data.verified_count:null,
+  reward_state:typeof data.reward_state==='string'?data.reward_state:''};
+};
 const green='#185D38';
 const fmt=(v:string|null)=>v?new Date(v).toLocaleString():'';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,13 +34,16 @@ export default function BuklodTimedMentoringCard({scopeId,focusSessionId}:{scope
  const [mode,setMode]=useState<'mentor'|'mentee'|null>(null),[picker,setPicker]=useState(false),[code,setCode]=useState('');
  const [summary,setSummary]=useState<Record<string,string>>({});
  const [publicConsent,setPublicConsent]=useState<Record<string,{allow_public:boolean|null;allow_photo:boolean|null}>>({});
- const [verifiedStatus,setVerifiedStatus]=useState<Record<string,{evidence_validated:boolean;confirmed:boolean;verified:boolean;verified_count:number|null;reward_state:string}>>({});
+ const [verifiedStatus,setVerifiedStatus]=useState<Record<string,Verification>>({});
  const [confirmation,setConfirmation]=useState<Record<string,string>>({});
  const [consent,setConsent]=useState<Record<string,boolean>>({});
  const pendingPhoto=useRef<Record<string,string>>({});
  const seq=useRef(0),locked=useRef(false),request=useRef(Crypto.randomUUID());
+ const contextOwner=useRef<string|null>(null);
+ const focused=useRef(false);
  const read=useCallback(async()=>{
   const n=++seq.current;
+  contextOwner.current=null;setVerifiedStatus({});setConfirmation({});
   if(!scopeId){setCtx(null);setAccountability(null);return;}
   try{
    const {data:{user},error:authError}=await supabase.auth.getUser();
@@ -41,11 +54,26 @@ export default function BuklodTimedMentoringCard({scopeId,focusSessionId}:{scope
    if(current?.id!==user.id){setCtx(null);setAccountability(null);return;}
    if(error?.code==='PGRST202'||error?.code==='42883'||error?.code==='42501'){setCtx(null);setAccountability(null);return;}
    if(error||!Array.isArray(data?.sessions)||!Array.isArray(data?.lessons)||!Array.isArray(data?.learners))throw Error('Unable to load timed sessions.');
+   contextOwner.current=user.id;
    setCtx(data);setAccountability(!accountabilityResult.error&&typeof accountabilityResult.data?.status==='string'&&!['disabled','unknown','unavailable'].includes(accountabilityResult.data.status)?accountabilityResult.data:null);setError('');
+   // Deep-link receipts are read only after the same-member scoped context
+   // confirms the session. Never use the link alone as proof of membership.
+   const target=(data as Context).sessions.find(s=>s.id===focusSessionId&&s.state==='ended_pending_evidence'&&(s.role==='mentor'||!!s.checked_in_at));
+   if(!target||!focused.current)return;
+   try{
+    const {data:status,error:statusError}=await (supabase as any).rpc('buklod_my_timed_confirmation_v1',{p_session_id:target.id});
+    const {data:{user:active}}=await supabase.auth.getUser();
+    if(n!==seq.current||!focused.current||active?.id!==user.id)return;
+    const receipt=verificationReceipt(status);
+    if(statusError||!receipt)throw Error('Verification status unavailable.');
+    setVerifiedStatus(p=>({...p,[target.id]:receipt}));
+   }catch{
+    if(n===seq.current&&focused.current)setError('Verification status unavailable. Check again.');
+   }
   }catch(e){if(n===seq.current){setCtx(null);setAccountability(null);setError(e instanceof Error?e.message:'Session service unavailable.');}}
- },[scopeId]);
- useFocusEffect(useCallback(()=>{void read();return()=>{seq.current++;};},[read]));
- useEffect(()=>{setCtx(null);setAccountability(null);setLesson(null);setRoster([]);setVenue('');setCode('');setMode(null);setPicker(false);setSummary({});setConsent({});setConfirmation({});setVerifiedStatus({});setPublicConsent({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){seq.current++;setCtx(null);setAccountability(null);setError('');setCode('');setMode(null);setPicker(false);setSummary({});setConsent({});setConfirmation({});setVerifiedStatus({});setPublicConsent({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
+ },[focusSessionId,scopeId]);
+ useFocusEffect(useCallback(()=>{focused.current=true;void read();return()=>{focused.current=false;contextOwner.current=null;seq.current++;};},[read]));
+ useEffect(()=>{setCtx(null);setAccountability(null);setLesson(null);setRoster([]);setVenue('');setCode('');setMode(null);setPicker(false);setSummary({});setConsent({});setConfirmation({});setVerifiedStatus({});setPublicConsent({});pendingPhoto.current={};request.current=Crypto.randomUUID();const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){contextOwner.current=null;seq.current++;setCtx(null);setAccountability(null);setError('');setCode('');setMode(null);setPicker(false);setSummary({});setConsent({});setConfirmation({});setVerifiedStatus({});setPublicConsent({});pendingPhoto.current={};setLesson(null);setRoster([]);setVenue('');request.current=Crypto.randomUUID();}});return()=>{seq.current++;subscription.unsubscribe();};},[scopeId]);
  const act=async(name:string,args:Record<string,unknown>,reset=false)=>{
   if(locked.current)return;
   const n=seq.current;locked.current=true;setBusy(true);setError('');
@@ -122,13 +150,20 @@ export default function BuklodTimedMentoringCard({scopeId,focusSessionId}:{scope
   finally{locked.current=false;setBusy(false);}
  };
  const readVerification=async(s:Session)=>{
-  if(locked.current)return;const n=seq.current;locked.current=true;setBusy(true);setError('');
+  const owner=contextOwner.current;
+  if(locked.current||!focused.current||!owner||!ctx?.sessions.some(item=>item.id===s.id))return;
+  const n=++seq.current;locked.current=true;setBusy(true);setError('');
+  setVerifiedStatus(p=>withoutKey(p,s.id));setConfirmation(p=>withoutKey(p,s.id));
   try{
+   const {data:{user}}=await supabase.auth.getUser();
+   if(n!==seq.current||!focused.current||user?.id!==owner)return;
    const {data,error}=await (supabase as any).rpc('buklod_my_timed_confirmation_v1',{p_session_id:s.id});
-   if(n!==seq.current)return;
-   if(error||typeof data?.verified!=='boolean'||typeof data?.confirmed!=='boolean'||typeof data?.evidence_validated!=='boolean')throw Error(error?.message||'Verification status unavailable.');
-   setVerifiedStatus(p=>({...p,[s.id]:data}));
-  }catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Verification status unavailable.');}
+   const {data:{user:current}}=await supabase.auth.getUser();
+   if(n!==seq.current||!focused.current||current?.id!==owner)return;
+   const receipt=verificationReceipt(data);
+   if(error||!receipt)throw Error('Verification status unavailable.');
+   setVerifiedStatus(p=>({...p,[s.id]:receipt}));
+  }catch{if(n===seq.current&&focused.current)setError('Verification status unavailable. Check again.');}
   finally{locked.current=false;setBusy(false);}
  };
  const change=()=>{request.current=Crypto.randomUUID();};
@@ -175,7 +210,7 @@ export default function BuklodTimedMentoringCard({scopeId,focusSessionId}:{scope
  {s.state==='ended_pending_evidence'?<>
  <Text style={{color:'#294F38'}}>Ended · pending evidence and assessment. Deadline: {fmt(s.deadline)}. No reward confirmed.</Text>
  <Action label="Check server verification status" disabled={busy} onPress={()=>void readVerification(s)}/>
- {verifiedStatus[s.id]&&<Text style={{color:green}}>Evidence: {verifiedStatus[s.id].evidence_validated?'validated':'pending'} · {s.role==='mentor'?'Verified learners: '+(verifiedStatus[s.id].verified_count||0):verifiedStatus[s.id].verified?'Verified lesson participation':verifiedStatus[s.id].confirmed?'Confirmation received':'Confirmation pending'}. Reward credit is separate.</Text>}
+ {verifiedStatus[s.id]&&<Text style={{color:green}}>Evidence: {verifiedStatus[s.id].evidence_validated?'validated':'pending'} · {s.role==='mentor'?verifiedStatus[s.id].verified_count===null?'Verified learner count unavailable':'Verified learners: '+verifiedStatus[s.id].verified_count:verifiedStatus[s.id].verified?'Verified lesson participation':verifiedStatus[s.id].confirmed?'Confirmation received':'Confirmation pending'}. Reward credit is separate.</Text>}
  {(s.role==='mentor'||!!s.attendance_confirmed_at)&&<>
  <Text style={{fontWeight:'700',color:green}}>Optional public Cluster recognition</Text>
  <Text style={{color:'#294F38'}}>Consent is separate from private proof and lesson rewards. Public recognition may reveal participation in a faith activity. No names or private evidence will be posted. Photo permission does not authorize private proof reuse.</Text>
