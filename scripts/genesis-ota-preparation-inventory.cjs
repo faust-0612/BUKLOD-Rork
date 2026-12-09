@@ -1,19 +1,21 @@
 'use strict';
 
 // Offline metadata review. Run with independently selected source and release SHAs:
-// node scripts/genesis-ota-preparation-inventory.cjs SOURCE RELEASE < evidence.json
+// node scripts/genesis-ota-preparation-inventory.cjs SOURCE [RELEASE] < evidence.json
 const { identity, verifyGitHubIdentity } = require('./read-genesis-protected-android-artifact.cjs');
 const { backendChecks, validateBackendReceipt } = require('./promote-protected-genesis-android.cjs');
 const sha = /^[0-9a-f]{40}$/;
 
 function inventory(source, release, packet, now = Date.now()) {
-  if (![source, release].every(value => typeof value === 'string' && sha.test(value))) {
-    throw Error('Two exact source and release SHAs required');
+  if (typeof source !== 'string' || !sha.test(source) ||
+      (release != null && (typeof release !== 'string' || !sha.test(release)))) {
+    throw Error('Exact source SHA and, when known, exact release SHA required');
   }
   if (!packet || typeof packet !== 'object' || Array.isArray(packet)) throw Error('Expected evidence object');
   const { ota, run, artifact, backend } = packet;
   const missing = [];
-  const bound = identity(ota) && ota.sourceSha === source && ota.releaseSha === release &&
+  if (release == null) missing.push('exact protected release checkout SHA');
+  const bound = release != null && identity(ota) && ota.sourceSha === source && ota.releaseSha === release &&
     ota.platform === 'android' && ota.packageName === 'org.mzbministry.buklod' &&
     ota.projectId === '23dad7d0-389a-406e-8dec-08965dab85d8' &&
     ota.channel === 'production' && ota.runtime === '2.0.6-genesis-production-rc';
@@ -43,7 +45,7 @@ function inventory(source, release, packet, now = Date.now()) {
     }
   }
   return {
-    source, release, metadataConsistent: missing.length === 0, missing,
+    source, release: release ?? null, metadataConsistent: missing.length === 0, missing,
     requiresIndependentVerification: [
       'Source ancestry and allowed release-only diff', 'Archive and Android bundle bytes',
       'Hosted Academy QR, protected upstream, synthetic round trip and rollback',

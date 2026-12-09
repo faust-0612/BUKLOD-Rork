@@ -49,3 +49,13 @@ test('CLI fails closed on absent, oversized and malformed input', () => {
     assert.equal(spawnSync(process.execPath,[require.resolve('../scripts/genesis-ota-preparation-inventory.cjs'),source,release],{input}).status,status);
   }
 });
+
+test('a review before a release checkout exists cannot use a packet-supplied SHA as authority', () => {
+  const report = inventory(source, undefined, sample(), now);
+  assert.equal(report.release, null);
+  assert.equal(report.metadataConsistent, false);
+  assert.equal(report.publicationAuthorized, false);
+  assert.ok(report.missing.includes('exact protected release checkout SHA'));
+  assert.ok(report.missing.includes('exact Android candidate identity'));
+  assert.throws(() => inventory(source, 'invalid', sample(), now), /exact release SHA/);
+});
