@@ -87,6 +87,11 @@ test('explicit assignment acknowledgment from mounted personal tracker to isolat
   assert.deepEqual(writes().map(c=>c.args),[{p_task:selected,p_version:1,p_action:'acknowledge',p_note:''}]);
   const transition=(version,action,note='')=>db.query('select public.buklod_action_transition_v1($1,$2,$3,$4)',[selected,version,action,note]);
   await assert.rejects(transition(1,'acknowledge'),e=>e.code==='40001');
+  const historyFor=async task=>(await db.query('select public.buklod_action_history_v1($1) as events',[task])).rows[0].events;
+  const receipts=(await historyFor(selected)).filter(e=>e.action==='acknowledge');
+  assert.equal(receipts.length,1);
+  assert.deepEqual([receipts[0].actor_id,receipts[0].version,receipts[0].note],[recipient,2,'']);
+  assert.ok(Number.isFinite(Date.parse(receipts[0].created_at)));
   await transition(2,'submit','Filed');
   await login(admin);
   await transition(3,'verify');
@@ -110,4 +115,9 @@ test('explicit assignment acknowledgment from mounted personal tracker to isolat
   assert.equal(writes().length,1);
   await assert.rejects(db.query("select public.buklod_action_transition_v1($1,1,'acknowledge','')",[remaining]),e=>e.code==='42501');
   assert.equal(has('Recipient acknowledged assignment version'),false);
+  await login(recipient);
+  await db.query("select public.buklod_action_transition_v1($1,1,'block','acknowledge')",[remaining]);
+  const blocked=await historyFor(remaining);
+  assert.ok(blocked.some(e=>e.action==='block'&&e.note==='acknowledge'));
+  assert.equal(blocked.some(e=>e.action==='acknowledge'),false);
 });

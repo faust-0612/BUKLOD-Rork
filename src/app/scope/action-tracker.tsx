@@ -10,7 +10,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { isSameSignedInAccount } from '@/lib/buklodFaithOfflineWarmup';
 import {COORDINATOR_RELEASE_ENABLED} from '@/lib/communityCoordinatorMarketing';
 
-import { acknowledgmentLabel } from '@/lib/actionAcknowledgment';
+import { acknowledgmentLabel, actionStatusLabel } from '@/lib/actionAcknowledgment';
 import { normalizeActionSourceRef, personalLessonEvidenceLabel } from '@/lib/actionLessonEvidence';
 
 type Task = { lesson_evidence?: {status:string;evidence_ref:string|null}; id:string; scope_id:string; scope_name:string; assignee_id:string; assignee_name:string; title:string; deliverable:string; source_kind:string; source_ref:string; due_date:string; status:string; version:number; updated_at:string; reminder_enabled:boolean; reminder_muted:boolean; reminder_pause_until:string|null };
@@ -188,7 +188,7 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
  const exportPage=()=>void mutate(async()=>{
   const fresh=await (scopeId==='mine'?rpc<Dashboard>('buklod_action_my_tasks_v1',{p_offset:offset,p_status:filter}):rpc<Dashboard>('buklod_action_dashboard_v1',{p_scope:scopeId,p_offset:offset,p_status:filter}));
   if(!await isSameSignedInAccount(user?.id||'')||scopeKeyRef.current!==sessionKey)throw new Error('Workspace changed; reopen export.');
-  await shareCsv('buklod-action-page-'+(offset/100+1)+'.csv',fresh.tasks.map(t=>({scope:csvSafe(t.scope_name),assignee:csvSafe(t.assignee_name),title:csvSafe(t.title),deliverable:csvSafe(t.deliverable),source:csvSafe(t.source_ref),deadline:t.due_date,status:t.status,updated_at:t.updated_at})));
+  await shareCsv('buklod-action-page-'+(offset/100+1)+'.csv',fresh.tasks.map(t=>({scope:csvSafe(t.scope_name),assignee:csvSafe(t.assignee_name),title:csvSafe(t.title),deliverable:csvSafe(t.deliverable),source:csvSafe(t.source_ref),deadline:t.due_date,status:actionStatusLabel(t.status),updated_at:t.updated_at})));
  });
  const reconcile=()=>void mutate(async()=>{
   const r=await rpc<{verified_completed:number;for_review:number;unknown_or_conflict:number}>('buklod_action_reconcile_v1',{p_scope:scopeId==='mine'?null:scopeId});
@@ -262,7 +262,7 @@ function ActionTrackerSession({scopeId,sourceKind}:{scopeId:string;sourceKind?:s
    {dashboard.admin?<Card><Text style={shared.h2}>Faith Monitoring · reviewed follow-up</Text><Text style={shared.muted}>Only today's published activities with no recorded submission. Existing checking/revision records are not classified as missing. Review the suggested member and workspace before approving. Approved missing activities use daily rechecks; each member can mute or pause reminders.</Text><Action label="Load today's missing submission suggestions" disabled={busy||faithBusy} onPress={loadFaith}/>{faithResult?.key===sessionKey?<><Text style={shared.muted}>{faithResult.date} · {faithResult.total} eligible; first 100 shown</Text><Action label="Select unambiguous shown" onPress={()=>setFaithSelected(faithResult.items.filter(i=>i.scope_matches===1).map(faithKey))}/>{faithResult.items.map(i=><Action key={faithKey(i)} label={(faithSelected.includes(faithKey(i))?'✓ ':'')+i.member_name+' · '+i.scope_name+' · '+i.metric+(i.scope_matches>1?' · choose workspace':'')} onPress={()=>setFaithSelected(old=>old.includes(faithKey(i))?old.filter(x=>x!==faithKey(i)):[...old.filter(x=>!x.startsWith(faithPrefix(i))),faithKey(i)])}/>)}<Action label="Approve selected follow-up tasks" disabled={busy||!faithSelected.length} onPress={approveFaith}/></>:null}</Card>:null}
    <SectionTitle>TASKS · {dashboard.total}</SectionTitle>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{filters.map(f=><Action key={f} label={(f===filter?'✓ ':'')+f} disabled={busy} onPress={()=>{setOffset(0);setFilter(f);}}/>)}</View>
-   {dashboard.tasks.map(t=><Card key={t.id}><Text style={shared.h2}>{t.title}</Text><Text style={shared.muted}>{t.scope_name} · {t.assignee_name} · {t.status} · {t.due_date}</Text><Text style={shared.body}>{t.deliverable}</Text><Text style={shared.muted}>{t.source_kind}: {t.source_ref}</Text><Action label="Open task and history" onPress={()=>void openTask(t)}/>
+   {dashboard.tasks.map(t=><Card key={t.id}><Text style={shared.h2}>{t.title}</Text><Text style={shared.muted}>{t.scope_name} · {t.assignee_name} · {actionStatusLabel(t.status)} · {t.due_date}</Text><Text style={shared.body}>{t.deliverable}</Text><Text style={shared.muted}>{t.source_kind}: {t.source_ref}</Text><Action label="Open task and history" onPress={()=>void openTask(t)}/>
    {scopeId==='mine' && t.lesson_evidence ? <Text style={shared.muted}>{personalLessonEvidenceLabel(user?.id,t)}</Text> : null}
    {task?.id===t.id?<><TextInput placeholderTextColor={theme.textMuted} style={inputStyle} multiline maxLength={4000} value={note} onChangeText={setNote} placeholder="Accomplishment, obstacle or reviewer feedback"/>
    {t.assignee_id===user?.id&&['open','acknowledged','blocked','revision'].includes(t.status)?<>

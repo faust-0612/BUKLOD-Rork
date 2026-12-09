@@ -6,3 +6,8 @@ export function acknowledgmentLabel(assignee:string, history:HistoryEvent[]|null
   if (!receipt) return 'No explicit acknowledgment recorded.';
   return 'Recipient acknowledged assignment version '+(receipt.version-1)+' · '+new Date(receipt.created_at).toLocaleString();
 }
+
+// The workflow groups acknowledged tasks under open. Only history supplies a receipt.
+export function actionStatusLabel(status:string) {
+  return status === 'acknowledged' ? 'open' : status;
+}
