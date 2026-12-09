@@ -1,3 +1,6 @@
+import {compileFunction} from 'node:vm';
+import {stripTypeScriptTypes} from 'node:module';
+import {driveAbaka} from '../run-abaka-secure-draft-schedule.mjs';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -14,7 +17,7 @@ const receipt={
 };
 const live={runtime:receipt.runtime,bundleSha256:receipt.bundleSha256,legacyManifestId:receipt.legacyManifestId,genesisManifestId:'22222222-2222-2222-2222-222222222222'};
 const call=(phase,manifest=receipt,observed=null)=>rows('select private.buklod_genesis_switchboard_v1($1,$2,$3) result',[phase,manifest,observed]).then(x=>x[0].result);
-const flagNames=['mentoring_entry','mentoring_assessment','mentoring_session_notice','mentoring_photo','mentoring_worker','mentee_reminder','timed_reward','mentoring_dispatch','mentor_accountability','abaka_auto','mentoring_share','mentoring_extended_reward','mentoring_finance_operator'];
+const flagNames=['mentoring_entry','mentoring_assessment','mentoring_session_notice','mentoring_photo','mentoring_worker','mentee_reminder','timed_reward','mentoring_dispatch','mentor_accountability','mentoring_share','mentoring_extended_reward','mentoring_finance_operator'];
 const wall1='public.get_buklod_public_community_feed_v8_page(uuid,text,integer,integer,timestamptz,uuid)';
 const wall2='public.get_buklod_public_community_feed_v8_session(uuid,uuid,boolean,integer,integer)';
 const acl=(role,fn)=>rows('select has_function_privilege($1,$2,$3) ok',[role,fn,'execute']).then(x=>x[0].ok);
@@ -45,6 +48,15 @@ try {
  (7,'buklod-report-deadline-push-r1','*/15 * * * *','select true',true);
  ${flagNames.map(n=>`create table private.buklod_${n}_cutover_v1(singleton boolean primary key,enabled boolean,activated_at timestamptz);insert into private.buklod_${n}_cutover_v1 values(true,false,'2026-11-20T00:00:00Z');`).join('\n')}
  `);
+ await db.exec(`
+   create table public.buklod_abc_doctrinal_lessons(lesson_id text primary key, series_key text, published boolean,
+     position int, title text, created_at timestamptz);
+   create table private.buklod_abc_doctrine_publication_audit(lesson_id text, action text);
+   create table public.bible_verses as select b as book_no, c as chapter_no, 1 as verse_no,
+     'KJV'::text as translation_code, 'Synthetic reference'::text as verse_text
+     from generate_series(1,50) b cross join generate_series(1,24) c;
+ `);
+ await db.exec(await read('../../supabase/migrations/20261202103000_abaka_endless_draft_worker.sql'));
  await db.exec(await read('genesis_coordinated_cutover_switchboard_candidate.sql'));
  await db.exec(await read('genesis_mission_journal_member_grant_candidate.sql'));
  assert.equal(await acl('anon','public.submit_formation_mission_journal_v1(jsonb)'),false);
@@ -86,9 +98,39 @@ try {
  assert.deepEqual(await rows('select phase from private.buklod_genesis_cutover_receipt_v1'),[{phase:'enabled'}]);
  for(const n of ['timed_reward','mentoring_dispatch','mentoring_share','mentoring_extended_reward','mentoring_finance_operator'])assert.equal((await rows('select enabled from private.buklod_'+n+'_cutover_v1'))[0].enabled,true);
  assert.deepEqual(await rows('select array_agg(jobid order by jobid) as active from cron.job where active'),[{active:[2,3,4,5,6,7]}]);
+ const claimSql='select public.buklod_abaka_auto_claim_v1() as claim';
+ await db.exec('set role service_role');
+ const [{claim}]=await rows(claimSql);
+ assert.equal(claim.status,'claimed');
+ await db.exec('reset role');
+ const runsBeforeRollback=await rows('select * from private.buklod_abaka_auto_runs');
  await assert.rejects(call('rollback',receipt,{clientBaselineRestored:true}),/Canonical SALIKSIK/);
  await db.exec('update public.saliksik_rollout set member_enabled=false; update public.buklod_point_rules set is_active=false;');
  assert.equal(await call('rollback',receipt,{clientBaselineRestored:true}),'rolled_back');
+ // A queued protected tick reaches the actual Edge handler, with only local ports.
+ const edge=await read('../../supabase/functions/buklod-abaka-auto-v1/index.ts');
+ const worker=compileFunction(stripTypeScriptTypes(edge.replace(/^import .*;$/gm,'')),
+   ['Deno','createClient','fetch','validateDraft']);
+ const token='a'.repeat(64);
+ const env={ABAKA_AUTO_CRON_SECRET:token,ABAKA_AUTO_PROJECT_REF:'fixture',SUPABASE_URL:'https://fixture.supabase.co',
+   SUPABASE_SERVICE_ROLE_KEY:'fixture',GEMINI_API_KEY:'fixture'};
+ let handler,claims=0,providerCalls=0;
+ worker({env:{get:name=>env[name]},serve:fn=>{handler=fn;}},()=>({rpc:async name=>{
+   assert.equal(name,'buklod_abaka_auto_claim_v1');
+   claims++;
+   const [result]=await rows(claimSql);
+   return {data:result.claim,error:null};
+ }}),()=>{providerCalls++;throw Error('provider_disabled_in_fixture');},()=>assert.fail('Unexpected draft'));
+ await db.exec('set role service_role');
+ const tick=await driveAbaka({enabled:'true',token,request:(url,options)=>handler(new Request(url,options))});
+ assert.equal(providerCalls,0);
+ assert.equal(claims,1);
+ assert.deepEqual(tick,{status:'skipped',reason:'disabled'});
+ await assert.rejects(rows('select public.buklod_abaka_auto_save_v1($1,$2,$3)',[claim.day,claim.token,{}]),
+   /ABAKA draft worker disabled/);
+ await db.exec('reset role');
+ assert.deepEqual(await rows('select * from private.buklod_abaka_auto_runs'),runsBeforeRollback);
+ await db.exec(await read('../../supabase/tests/genesis_release_abaka_coordinated_rollback.sql'));
  assert.equal(await acl('authenticated',wall1),false);
  assert.equal(await acl('authenticated',wall2),false);
  assert.deepEqual(await rows('select array_agg(jobid order by jobid) as active from cron.job where active'),[{active:[7]}]);

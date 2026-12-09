@@ -1,0 +1,53 @@
+{
+  "contractVersion": 2,
+  "objective": "Exercise a late protected ABAKA tick and an outstanding draft lease after coordinated rollback.",
+  "baseRef": "da173f06b4ed5c4ff02fdcd661371a98a06dc4fd",
+  "productionBaselineEvidence": "Isolated rehearsal on draft #1291. Protected live scheduler, client restoration, provider and ledger evidence are pending.",
+  "chosenApproach": "Load the existing ABAKA migration and Edge handler in the coordinated in-memory fixture and deliver the scheduled POST locally.",
+  "selectionRationale": "This verifies the real claim and save guards across the switchboard transition without publishing or invoking a provider.",
+  "alternativeApproaches": [
+    "A canned disabled HTTP response would bypass the rollback state.",
+    "A live trigger would require protected operator access and could incur spend."
+  ],
+  "preserveBehaviors": [
+    "Keep the independent Expo readback, legacy identity, protected switchboard and scheduler gates intact."
+  ],
+  "riskAreas": [
+    "production-release",
+    "app-runtime"
+  ],
+  "acceptanceChecks": [
+    "Before rollback a service-role claim acquires a real fixture lease.",
+    "After rollback an opted-in tick returns disabled with zero provider calls and the previous lease cannot save a lesson."
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-abaka-rollback-rehearsal.json",
+    "scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs",
+    "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
+  ],
+  "regressionTests": [
+    "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Exercise existing ABAKA behavior across the actual isolated rollback.",
+      "preservedBehaviors": [
+        "Scheduler, ledger and legacy production behavior are untouched."
+      ],
+      "tests": [
+        "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Exercise existing ABAKA behavior across the actual isolated rollback.",
+      "preservedBehaviors": [
+        "Scheduler, ledger and legacy production behavior are untouched."
+      ],
+      "tests": [
+        "supabase/tests/genesis_release_abaka_coordinated_rollback.sql"
+      ]
+    }
+  ]
+}
