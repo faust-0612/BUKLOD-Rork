@@ -179,7 +179,7 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  const matchesLocation=(item:Item)=>!locationFiltered||(Array.isArray(item.localities)&&item.localities.some(place=>
    (!townKey||typeof place?.municipality==='string'&&locationKey(place.municipality)===townKey)&&
    (!provinceKey||typeof place?.province==='string'&&locationKey(place.province)===provinceKey)));
- const filtered=(feed?.items??[]).filter(x=>matchesLocation(x)&&(category==='All'||category===x.category)&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
+ const filtered=(feed?.items??[]).filter(x=>matchesLocation(x)&&(category==='All'||category===x.category||(category==='Local'&&!!x.localities?.length))&&(!search.trim()||(x.title+' '+x.source+' '+(x.body??'')).toLowerCase().includes(search.trim().toLowerCase())));
  const regionalPortal=FALLBACK_PORTALS.find(p=>p.id==='pia-regional')!;
  const localFresh=!!feed&&!error&&!feed.stale&&Date.now()-Date.parse(feed.generatedAt)<=TTL;
  const localEmptyMessage=!localFresh||!feed?.localCoverage||feed.localCoverage.state==='unavailable'
@@ -217,6 +217,7 @@ export default function BuklodLocalUpdates({active=true}:{active?:boolean}){
  {!busy&&!filtered.length&&<Text style={muted}>{locationFiltered?localEmptyMessage:'Walang nakuhang updates para sa filter na ito. Hindi ibig sabihin na walang bagong advisory.'}</Text>}
  {filtered.slice(0,limit).map(x=><View key={x.id} style={[button,{gap:7}]}>
  <Text style={muted}>{x.source} · {x.category} · {new Date(x.publishedAt).toLocaleString()}</Text>
+ {x.localities?.length ? <Text style={muted}>{x.localities.map(place=>[place.municipality,place.province].filter(Boolean).join(', ')).join(' · ')}</Text> : null}
  <Text style={{...body,fontWeight:'800'}}>{x.title}</Text>
  <Text style={muted}>{x.mode==='full'?(x.body?'Original post text':'Image announcement — no accompanying text'):x.origin==='direct-rss'?'Official RSS headline — full text not available here':'Indexed headline only — full text not available'}</Text>
  {x.mode==='full'&&x.body&&<><Text selectable style={body} numberOfLines={expanded===x.id?undefined:4}>{x.body}</Text><Pressable accessibilityRole="button" accessibilityState={{expanded:expanded===x.id}} onPress={()=>setExpanded(expanded===x.id?null:x.id)}><Text style={{color:theme.accent,fontWeight:'700'}}>{expanded===x.id?'Show less':'Read full post here'}</Text></Pressable></>}

@@ -102,12 +102,23 @@ export function facebookPosts(rows,source,pageId,allowPhoto=false) {
  });
 }
 export function mergeItems(items) {
- const seen=new Set(),ids=new Set();return [...items].sort((a,b)=>Number(b.mode==='full')-Number(a.mode==='full')||Number(b.origin==='direct-rss')-Number(a.origin==='direct-rss')||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).filter(item=>{
+ const seen=new Set(),ids=new Set();const ranked=[...items].sort((a,b)=>Number(b.mode==='full')-Number(a.mode==='full')||Number(b.origin==='direct-rss')-Number(a.origin==='direct-rss')||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).filter(item=>{
  const key=item.sourceId+':'+item.title.toLowerCase().replace(/\s+/g,' ') .replace(/\s+/g,' ').trim();if(seen.has(key)||ids.has(item.id))return false;seen.add(key);if(item.id)ids.add(item.id);return true;
- }).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).reduce((acc,item)=>{
- // Keep full bodies intact, but bound total response size and cap item count.
- if(acc.items.length<80&&acc.size+JSON.stringify(item).length<=240000){acc.items.push(item);acc.size+=JSON.stringify(item).length;}return acc;
- },{items:[],size:0}).items;
+ }).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+ // Reserve part of the existing budget for explicitly located reports, then
+ // fill the remaining space by recency and present one chronological feed.
+ const selected=new Set();
+ let size=0;
+ function include(item,limit,budget){
+  if(selected.has(item)||selected.size>=limit)return;
+  const length=JSON.stringify(item).length;
+  if(size+length>budget)return;
+  selected.add(item);
+  size+=length;
+ }
+ for(const item of ranked)if(item.localities?.length)include(item,16,48000);
+ for(const item of ranked)include(item,80,240000);
+ return ranked.filter(item=>selected.has(item));
 }
 
 // Fixed endpoints; never fetch arbitrary URLs supplied by readers.
@@ -140,7 +151,7 @@ export function directRss(xml,source,allowFull=false,now=Date.now()){
  // Explicit dateline wins over the verified direct LGU issuer fallback.
  const cityBulletin=!places.localities && source.id==='quezon-city' && source.host==='quezoncity.gov.ph' && ownedUrl(url,'quezoncity.gov.ph');
  return [{id:'official:'+url,sourceId:source.id,source:source.name,category:source.category,title:title.slice(0,350),body:full?content:null,mode:full?'full':'headline',origin:'direct-rss',...(cityBulletin?{localities:[{municipality:'Quezon City',province:'NCR'}]}:places),url,publishedAt}];
- }).slice(0,8);
+ }).filter((item,index)=>index<8||!!item.localities?.length);
 }
 
 export function sourceHealth(id,results) {
