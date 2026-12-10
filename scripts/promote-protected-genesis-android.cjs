@@ -43,7 +43,7 @@ function selectExactPlayProfile() {
   const result=parseToolJson(execFileSync('npx',['--no-install','expo','config','--type','public','--json'],{encoding:'utf8',timeout:25000,stdio:['ignore','pipe','pipe']}),'Expo config');
   genericAssert(result.runtimeVersion===runtime&&result.android?.package===app&&result.extra?.eas?.projectId===project,'Expo config diverged from signed Genesis Play profile');
 }
-const backendChecks=Object.freeze(["Wall","SALIKSIK","Academy","AcademyQR","Mentoring","ABAKA","Journal","Utos","Reporting","Notifications","MentoringFinance","MentoringExtendedReversal","AdMob","InstantNavigation","CommunityCoordinator","Rollback"]);
+const backendChecks=Object.freeze(["Wall","SALIKSIK","Academy","AcademyQRStandby","Mentoring","ABAKA","Journal","Utos","Reporting","Notifications","MentoringFinance","MentoringExtendedReversal","AdMob","InstantNavigation","CommunityCoordinator","Rollback"]);
 function validateBackendReceipt(ota,backend,releaseSha,now=Date.now()) {
   const isReceiptId=value=>typeof value==='string'&&value===value.trim()&&/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(value);
   genericAssert(isReceiptId(ota?.backendReceiptId)&&isReceiptId(backend?.receiptId),'Valid prepared backend receipt identifiers required');

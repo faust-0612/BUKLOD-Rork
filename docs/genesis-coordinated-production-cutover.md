@@ -5,7 +5,7 @@ The approved app update and the backend are a single launch decision. Prepare se
 
 ## Included production scope
 - SALIKSIK R4 member access, independent review, manuscript and reward rules.
-- Academy research/UC/certificates, protected public status-only QR route, hosted web assets.
+- Academy research/UC/certificates, including existing logos, signatures and certificate numbers. Public QR verification and new PDF QR embedding are deferred by owner instruction (Dec 10); retain the protected standby implementation and its security regressions.
 - Mentoring exact lesson by Session ID, assessment, verification/reminders and BP/QMP integrity.
 - ABAKA generation and human-review draft scheduler only, with no automatic publication.
 - Mission and Classroom Journal, scoped reporting import/export/schedules, Utos assignments/completion/reminders.
@@ -18,4 +18,4 @@ The approved app update and the backend are a single launch decision. Prepare se
 - ABAKA with actual provider and an ephemeral unpublished draft: 47603442023.
 - Expo CLI reported an isolated upload in 47604576656. Do not promote or present its group as verified until the exact release record binds the runtime, group, bundle bytes and production rollback.
 
-Still required: actual protected source-specific release and coordinated backend readiness receipts, deployed routing/ingress for Academy QR, approved activation and readbacks for standby workers/flags. This branch does not activate production or change minimum supported versions. No user manual phone test is required.
+Still required: actual protected source-specific release and coordinated backend readiness receipts, independently authenticated AcademyQRStandby evidence that new QR issuance, public relay and upstream activation remain disabled and the browser does not route proofs (no live QR token or positive lookup required for this release), approved activation and readbacks for standby workers/flags. This branch does not activate production or change minimum supported versions. No user manual phone test is required.

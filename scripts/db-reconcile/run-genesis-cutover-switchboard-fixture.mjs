@@ -13,7 +13,7 @@ const rows=(q,p)=>db.query(q,p).then(x=>x.rows);
 const receipt={
  releaseSha:'a'.repeat(40),artifactSourceSha:'b'.repeat(40),bundleSha256:'c'.repeat(64),
  runtime:'2.0.6-genesis-production-rc',legacyManifestId:'aaaaaaaa-1111-1111-1111-111111111111',
- legacyCutoffDisabled:true,proofs:Object.fromEntries(['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','CommunityCoordinator','Rollback'].map(n=>[n,'fixture-only:'+n]))
+ legacyCutoffDisabled:true,proofs:Object.fromEntries(['Wall','SALIKSIK','Academy','AcademyQRStandby','Mentoring','ABAKA','Journal','Utos','Reporting','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','CommunityCoordinator','Rollback'].map(n=>[n,'fixture-only:'+n]))
 };
 const live={runtime:receipt.runtime,bundleSha256:receipt.bundleSha256,legacyManifestId:receipt.legacyManifestId,genesisManifestId:'22222222-2222-2222-2222-222222222222'};
 const call=(phase,manifest=receipt,observed=null)=>rows('select private.buklod_genesis_switchboard_v1($1,$2,$3) result',[phase,manifest,observed]).then(x=>x[0].result);
@@ -69,6 +69,8 @@ try {
  await db.exec('reset role');
  await assert.rejects(call('prepare', {...receipt,proofs:{Wall:'fixture-only:Wall'}}),/Missing authenticated cutover evidence/);
  await assert.rejects(call('prepare',{...receipt,proofs:{...receipt.proofs,GovernmentUpdates:'fixture-only:retired'}}),/Incomplete exact coordinated release receipt/);
+ const obsoleteQrProofs={...receipt.proofs,AcademyQR:'fixture-only:obsolete-live-qr'};delete obsoleteQrProofs.AcademyQRStandby;
+ await assert.rejects(call('prepare',{...receipt,proofs:obsoleteQrProofs}),/Incomplete exact coordinated release receipt/);
  for(const name of Object.keys(receipt.proofs)){
   const incomplete={...receipt,proofs:{...receipt.proofs}};delete incomplete.proofs[name];
   await assert.rejects(call('prepare',incomplete),new RegExp('Missing authenticated cutover evidence for '+name));

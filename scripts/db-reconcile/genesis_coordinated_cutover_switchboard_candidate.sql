@@ -54,9 +54,9 @@ begin
     or p_release->'legacyCutoffDisabled' is distinct from 'true'::jsonb
     or jsonb_typeof(p_release->'proofs') is distinct from 'object'
     or p_release - array['releaseSha','artifactSourceSha','bundleSha256','runtime','legacyManifestId','legacyCutoffDisabled','proofs'] <> '{}'::jsonb
-    or (p_release->'proofs') - array['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos','Reporting','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','CommunityCoordinator','Rollback'] <> '{}'::jsonb
+    or (p_release->'proofs') - array['Wall','SALIKSIK','Academy','AcademyQRStandby','Mentoring','ABAKA','Journal','Utos','Reporting','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','CommunityCoordinator','Rollback'] <> '{}'::jsonb
   then raise exception 'Incomplete exact coordinated release receipt'; end if;
-  foreach feature in array array['Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA',
+  foreach feature in array array['Wall','SALIKSIK','Academy','AcademyQRStandby','Mentoring','ABAKA',
       'Journal','Utos','Reporting','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob','InstantNavigation','CommunityCoordinator','Rollback'] loop
     if coalesce(p_release->'proofs'->>feature,'') !~ '^[a-zA-Z0-9_.:/-]{12,160}$' then
       raise exception 'Missing authenticated cutover evidence for %',feature;

@@ -1,0 +1,55 @@
+{
+  "contractVersion": 2,
+  "baseRef": "be994ac766cd1ec72bcb3bd7387a7eced82d84ca",
+  "objective": "Defer public Academy QR verification and new PDF QR embedding from Genesis launch, retaining core Academy and every other release gate.",
+  "productionBaselineEvidence": "Existing QA and provider standby evidence retained; no live activation claimed.",
+  "chosenApproach": "Replace the live AcademyQR evidence identity with independently authenticated AcademyQRStandby in both validators; retain all QR security checks.",
+  "selectionRationale": "Release core Academy without requiring a live public QR lookup or weakening protected receipt validation.",
+  "alternativeApproaches": [
+    "Do not remove security controls or enable an unauthenticated verifier.",
+    "Do not delete existing certificate or QR implementations."
+  ],
+  "acceptanceChecks": [
+    "Both coordinated validators require the same exact evidence identities; reject obsolete live QR receipts and missing standby proof.",
+    "Keep new PDF QR issuance, relay and upstream disabled and browser fail-closed until separate protected activation."
+  ],
+  "preserveBehaviors": [
+    "Academy research, UC, certificate generation, approved assets and existing immutable records.",
+    "Exact Android source/artifact/runtime, legacy cutoff, protected approval, finance and rollback gates; all other evidence identities.",
+    "Retain all QR security tests and future activation requirements."
+  ],
+  "riskAreas": [
+    "production-release",
+    "academy-certificate-integrity",
+    "mixed-version-receipts"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Owner-approved QR scope deferral without bypassing release gate.",
+      "preservedBehaviors": [
+        "Require authenticated standby evidence, exact source and artifact, all other proofs and rollback."
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs",
+        "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+      ]
+    }
+  ],
+  "regressionTests": [
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
+    "tests/academy-qr-browser-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/genesis_coordinated_cutover_switchboard_candidate.sql",
+    "scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "docs/genesis-coordinated-production-cutover.md",
+    "docs/genesis-206-protected-ota-handoff-20261203.md",
+    "docs/genesis-academy-qr-release-gate-20261204.md",
+    ".buklod/scopes/genesis-main-consolidated-20261207.json",
+    ".buklod/scopes/genesis-academy-qr-deferred-20261210.json"
+  ]
+}

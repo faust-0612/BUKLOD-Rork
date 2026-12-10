@@ -169,7 +169,8 @@
     ".buklod/scopes/genesis-coordinator-office-freshness.json",
     ".buklod/scopes/genesis-abaka-rollback-rehearsal.json",
     ".buklod/scopes/government-snapshot-receipts.json",
-    ".buklod/scopes/genesis-academy-qr-synthetic-proof-20261209.json"
+    ".buklod/scopes/genesis-academy-qr-synthetic-proof-20261209.json",
+    ".buklod/scopes/genesis-academy-qr-deferred-20261210.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -189,7 +190,8 @@
     "Preserve protected environment approval, exact runtime, legacy OTA and separate mandatory cutoff.",
     "Preserve all existing checks, protected regression tests and rejection of missing or extra paths.",
     "Guarded R1/R2 coordinator intake: no financial, welfare, academic or private message activation; preserve existing MAIN Connect and all account isolation.",
-    "Do not replay recovery commands or close human-assigned/recurring cases; keep all recovery playbook activation outside this source-only review."
+    "Do not replay recovery commands or close human-assigned/recurring cases; keep all recovery playbook activation outside this source-only review.",
+    "Owner-approved Academy QR deferral: preserve certificate generation and QR security controls; require authenticated standby evidence rather than a live public scan."
   ],
   "alternativeApproaches": [
     "Blind direct main merge would bypass cumulative scope and regression review.",
@@ -3044,7 +3046,8 @@
     "supabase/tests/genesis_release_abaka_coordinated_rollback.sql",
     ".buklod/scopes/government-snapshot-receipts.json",
     ".buklod/scopes/genesis-academy-qr-synthetic-proof-20261209.json",
-    "tests/academy-qr-pdf-relay.fixture.mjs"
+    "tests/academy-qr-pdf-relay.fixture.mjs",
+    ".buklod/scopes/genesis-academy-qr-deferred-20261210.json"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
