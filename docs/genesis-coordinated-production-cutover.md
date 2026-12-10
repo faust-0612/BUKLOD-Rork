@@ -9,7 +9,7 @@ The approved app update and the backend are a single launch decision. Prepare se
 - Mentoring exact lesson by Session ID, assessment, verification/reminders and BP/QMP integrity.
 - ABAKA generation and human-review draft scheduler only, with no automatic publication.
 - Mission and Classroom Journal, scoped reporting import/export/schedules, Utos assignments/completion/reminders.
-- Required notification routes, Government Updates locality behavior, and approved MAIN Connect/app changes, without importing standalone Connect fixes.
+- Required notification routes and approved MAIN Connect/app changes, without importing standalone Connect fixes.
 
 ## Evidence already available, not equivalent to production activation
 - Android candidate QA workflow 47586896683, artifact 15960219651, bundle sha256 ac9b52774b9ca50352bf5ed8975fa9ea019a03dee1729d3d81626e4e02d1f257.

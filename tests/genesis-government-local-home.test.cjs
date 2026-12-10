@@ -5,7 +5,7 @@ const React=require('react');
 const {act,create}=require('react-test-renderer');
 const ts=require('typescript');
 
-test('Home Local tab reads bounded official snapshots across agency categories and distinguishes source failure',async t=>{
+test('Archived Local card reads bounded official snapshots across agency categories and distinguishes source failure',async t=>{
  globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  const {SOURCES,directRss,mergeItems,localSourceCoverage,durableSnapshot,retainUncheckedLocalHeadlines,snapshotResponse}=await import('../supabase/functions/buklod-government-updates/core.mjs');
  const agency=SOURCES.find(s=>s.id==='deped');
@@ -44,19 +44,9 @@ test('Home Local tab reads bounded official snapshots across agency categories a
   return mod.default;
  }
  const card=component('src/components/home/BuklodLocalUpdates.tsx',id=>{assert.ok(modules[id],id);return modules[id];});
- const homeModules={...modules,
-  'react-native':{...modules['react-native'],ScrollView:'ScrollView',Platform:{OS:'android'},useWindowDimensions:()=>({width:392}),AppState:{currentState:'active',addEventListener:()=>({remove(){}})}},
-  'expo-router':{useFocusEffect:callback=>React.useEffect(callback,[callback])},
-  '@/components/home/BuklodLocalUpdates':card,
-  '@/components/BuklodSystemAnnouncementBoard':{BuklodSystemAnnouncementBoard:'Announcement'},
-  '@/features/season2/genesis/GenesisVisuals':{GenesisHomeHero:'Hero',GenesisCosmosBackground:'Background'},
-  '@/features/season2/genesis/genesisContract':{isGenesisPreviewBuild:()=>true},
-  '@/lib/buklodVisual':{buklodVisual:{space:{screen:12}}}
- };
- const home=component('src/app/(tabs)/hub.tsx',id=>homeModules[id]??(id.startsWith('@/components/')?()=>null:{}));
  let root;
  t.after(async()=>{if(root)await act(async()=>root.unmount());});
- await act(async()=>{root=create(React.createElement(home));});
+ await act(async()=>{root=create(React.createElement(card));});
  const press=label=>act(async()=>root.root.findAllByType('Pressable').find(p=>p.findAllByType('Text').some(x=>x.children.includes(label))).props.onPress());
  const input=(label,value)=>act(async()=>root.root.findByProps({accessibilityLabel:label}).props.onChangeText(value));
  const visible=()=>JSON.stringify(root.toJSON());

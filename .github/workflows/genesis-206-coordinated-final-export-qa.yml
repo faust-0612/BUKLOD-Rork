@@ -24,16 +24,6 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           sudo apt-get update
           sudo apt-get install -y postgresql postgresql-client
-      - name: Controlled Government Updates locality and snapshot
-        run: |
-          set -euo pipefail
-          node --test tests/genesis-government-updates-20261202.test.mjs tests/genesis-government-feed-security-release.test.mjs
-          node scripts/government-feed-release-gate.mjs --self-test
-          pg_virtualenv bash -euo pipefail -c '
-            psql -X -v ON_ERROR_STOP=1 -c "create role anon nologin; create role authenticated nologin; create role service_role bypassrls nologin;"
-            psql -X -v ON_ERROR_STOP=1 -f scripts/sql/genesis-government-updates-snapshot-candidate.sql
-            psql -X -v ON_ERROR_STOP=1 -f supabase/tests/genesis_government_locality_snapshot_security.sql
-          '
       - name: Isolated Wall v8 and Academy authorization and rollback
         run: |
           set -euo pipefail

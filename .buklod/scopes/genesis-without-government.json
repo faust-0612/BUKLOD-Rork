@@ -1,0 +1,78 @@
+{
+  "contractVersion": 2,
+  "baseRef": "37c3b251dfa9fe02bd3e9fcaa2251e40dc3461c9",
+  "objective": "Remove Government Updates from the consolidated Genesis candidate.",
+  "productionBaselineEvidence": "QA #1291 source only. Live runtime and backend unverified.",
+  "chosenApproach": "Disconnect the Home card and remove its proof from both coordinated validators and export QA.",
+  "selectionRationale": "The card has one import site. Both coordinated validators consume the same remaining proof identities.",
+  "alternativeApproaches": [
+    "A display flag would retain the feed dependency in the candidate.",
+    "Deleting the backend would affect historical and independently deployed behavior."
+  ],
+  "acceptanceChecks": [
+    "Mount both Genesis Home layouts and check remaining cards.",
+    "Exercise isolated prepare, enable and rollback. Reject missing proofs and stale proof sets."
+  ],
+  "preserveBehaviors": [
+    "Home hero, announcements, utility cards and the existing navigation route.",
+    "Require all 16 remaining proof identities and bind source, bundle, prepared receipt and rollback."
+  ],
+  "riskAreas": [
+    "release-identity",
+    "Home navigation",
+    "Mixed-version receipts"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Home hero, announcements, utility cards and the existing navigation route.",
+      "preservedBehaviors": [
+        "Home hero, announcements, utility cards and the existing navigation route."
+      ],
+      "tests": [
+        "tests/genesis-home-route.test.cjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Home hero, announcements, utility cards and the existing navigation route.",
+      "preservedBehaviors": [
+        "Home hero, announcements, utility cards and the existing navigation route."
+      ],
+      "tests": [
+        "tests/genesis-home-route.test.cjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Require all 16 remaining proof identities and bind source, bundle, prepared receipt and rollback.",
+      "preservedBehaviors": [
+        "Require all 16 remaining proof identities and bind source, bundle, prepared receipt and rollback."
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs"
+      ]
+    }
+  ],
+  "regressionTests": [
+    "tests/genesis-206-release-guard.test.mjs",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-government-local-home.test.cjs",
+    "tests/genesis-home-route.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-without-government.json",
+    ".github/workflows/genesis-206-coordinated-final-export-qa.yml",
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml",
+    "docs/genesis-206-protected-ota-handoff-20261203.md",
+    "docs/genesis-coordinated-production-cutover.md",
+    "scripts/db-reconcile/genesis_coordinated_cutover_switchboard_candidate.sql",
+    "scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "src/app/(tabs)/hub.tsx",
+    "tests/genesis-206-release-guard.test.mjs",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-government-local-home.test.cjs",
+    "tests/genesis-home-route.test.cjs"
+  ]
+}

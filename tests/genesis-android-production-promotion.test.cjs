@@ -95,6 +95,11 @@ test('direct production path never stages or republishes an Expo group',()=>{
 
 test('protected backend approval binds exact prepared receipt and all mandatory automated evidence',()=>{
  const {validateBackendReceipt,backendChecks}=require('../scripts/promote-protected-genesis-android.cjs');
+ assert.deepEqual(backendChecks, [
+  'Wall','SALIKSIK','Academy','AcademyQR','Mentoring','ABAKA','Journal','Utos',
+  'Reporting','Notifications','MentoringFinance','MentoringExtendedReversal','AdMob',
+  'InstantNavigation','CommunityCoordinator','Rollback'
+ ]);
  const now=Date.parse('2026-12-07T00:00:00Z');
  const ota={sourceSha:'a'.repeat(40),archiveSha256:'b'.repeat(64),bundleSha256:'c'.repeat(64),backendReceiptId:'synthetic-prepare-receipt'};
  const releaseSha='d'.repeat(40);
@@ -105,6 +110,7 @@ test('protected backend approval binds exact prepared receipt and all mandatory 
   assert.throws(()=>validateBackendReceipt(ota,{...receipt,receiptId:invalid},releaseSha,now),/receipt identifiers required/);
  }
  assert.throws(()=>validateBackendReceipt(ota,{...receipt,receiptId:'different-receipt'},releaseSha,now),/Matching prepared/);
+ assert.throws(()=>validateBackendReceipt(ota,{...receipt,evidence:{...receipt.evidence,GovernmentUpdates:'fixture-only:retired'}},releaseSha,now),/Incomplete/);
  for(const name of backendChecks){const incomplete={...receipt,evidence:{...receipt.evidence}};delete incomplete.evidence[name];assert.throws(()=>validateBackendReceipt(ota,incomplete,releaseSha,now),/Incomplete/);}
  for(const patch of [{bundleSha256:'e'.repeat(64)},{cutoverPhase:'standby'},{legacyManifestId:'not-a-manifest'},{rollbackReady:false},{cutoffDisabled:false},{releaseSha:'e'.repeat(40)}])assert.throws(()=>validateBackendReceipt(ota,{...receipt,...patch},releaseSha,now),/Matching prepared/);
  assert.throws(()=>validateBackendReceipt(ota,receipt,releaseSha,now+3600001),/expired/);

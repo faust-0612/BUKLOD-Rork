@@ -39,13 +39,12 @@ test('live readiness changes schedule QA re-export, not publication',()=>{
  assert.match(text,/run-mentoring-finance-pglite-qa/);
 });
 
-test('the exact Genesis export workflow includes controlled Government locality and snapshot QA',()=>{
-  const source=readFileSync(new URL('../.github/workflows/genesis-206-final-reconciliation-qa.yml',import.meta.url),'utf8');
-  assert.ok(source.includes('supabase/functions/buklod-government-updates/**'));
-  assert.ok(source.includes('src/components/home/BuklodLocalUpdates.tsx'));
-  assert.ok(source.includes('tests/genesis-government-feed-security-release.test.mjs'));
-  assert.match(source,/pg_virtualenv/);
-  assert.ok(source.includes('supabase/tests/genesis_government_locality_snapshot_security.sql'));
+test('both coordinated QA workflows omit Government and retain the other backend suites',()=>{
+ for(const name of ['final-reconciliation','coordinated-final-export']){
+  const source=readFileSync(new URL('../.github/workflows/genesis-206-'+name+'-qa.yml',import.meta.url),'utf8');
+  assert.doesNotMatch(source,/government-updates|government-feed|genesis_government/i);
+  for(const suite of ['tracker','abaka']) assert.ok(source.includes('test-genesis-full-fixture-local.sh '+suite));
+ }
 });
 
 test('exact consolidated QA covers all product changes and integrated standby fixtures',()=>{
