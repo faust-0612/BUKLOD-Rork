@@ -19,23 +19,51 @@ jobs:
           set -euo pipefail
           test -c /dev/kvm
           sudo -n setfacl -m "u:$(id -un):rw" /dev/kvm
-          export ANDROID_AVD_HOME="$RUNNER_TEMP/genesis-avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          sdkmanager --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
-          "${ANDROID_HOME:?}/emulator/emulator" -accel-check
-          printf 'no\n' | avdmanager create avd --name genesis_rollback_lab --package 'system-images;android-35;google_apis;x86_64'
+          sdk="$RUNNER_TEMP/genesis-sdk"
+          avds="$RUNNER_TEMP/genesis-avd"
+          mkdir -p "$sdk/system-images/android-35/google_apis" "$avds/genesis_rollback_lab.avd"
+          fetch_android() {
+            local path="$1" sha="$2" file="$RUNNER_TEMP/${1##*/}"
+            curl --fail --silent --show-error --location --retry 1 --max-time 300 "https://dl.google.com/android/repository/$path" -o "$file"
+            printf '%s  %s\n' "$sha" "$file" | sha1sum -c -
+            unzip -q "$file" -d "$3"
+            rm "$file"
+          }
+          fetch_android platform-tools_r37.0.4-linux.zip ea47cb02c83c6194957d618fe62c3d68bccd7f38 "$sdk"
+          fetch_android emulator-linux_x64-17110731.zip 18ba7cb78633468f25efbe01744c380dd90195e1 "$sdk"
+          fetch_android sys-img/google_apis/x86_64-35_r09.zip 0103e6dab21290c4b9d16550a3ce99476f884eef "$sdk/system-images/android-35/google_apis"
+          ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk" "$sdk/emulator/emulator" -accel-check
+          cat > "$avds/genesis_rollback_lab.ini" <<EOF
+          avd.ini.encoding=UTF-8
+          path=$avds/genesis_rollback_lab.avd
+          path.rel=genesis_rollback_lab.avd
+          target=android-35
+          EOF
+          cat > "$avds/genesis_rollback_lab.avd/config.ini" <<'EOF'
+          AvdId=genesis_rollback_lab
+          abi.type=x86_64
+          hw.cpu.arch=x86_64
+          hw.cpu.ncore=2
+          hw.gpu.enabled=yes
+          hw.gpu.mode=swiftshader_indirect
+          hw.ramSize=2560
+          image.sysdir.1=system-images/android-35/google_apis/x86_64/
+          tag.id=google_apis
+          tag.display=Google APIs
+          disk.dataPartition.size=2G
+          EOF
       - name: Verify boot in an isolated network namespace (no BUKLOD app or secrets)
         shell: bash
         run: |
           set -euo pipefail
           owner="$(id -un)"
-          sudo -n unshare --net --fork --kill-child bash -s -- "$owner" "$HOME" "${ANDROID_HOME:?}" "$RUNNER_TEMP" <<'ROOT'
+          sudo -n unshare --net --fork --kill-child bash -s -- "$owner" "$HOME" "$RUNNER_TEMP/genesis-sdk" "$RUNNER_TEMP" <<'ROOT'
           set -euo pipefail
           test -z "$(ip -o link show | grep -v ' lo:' || true)"
           ip link set lo up
           test -z "$(ip route show default)"
           test -z "$(ip -6 route show default)"
-          runuser -u "$1" -- env HOME="$2" ANDROID_HOME="$3" ANDROID_AVD_HOME="$4/genesis-avd" bash -s -- "$4" <<'GUEST'
+          runuser -u "$1" -- env HOME="$2" ANDROID_HOME="$3" ANDROID_SDK_ROOT="$3" ANDROID_AVD_HOME="$4/genesis-avd" bash -s -- "$4" <<'GUEST'
           set -euo pipefail
           tmp="$1"
           adb="$ANDROID_HOME/platform-tools/adb"
