@@ -1,0 +1,46 @@
+name: Genesis scheduler fence concurrency (DEV only)
+on:
+  push:
+    branches: [dev/genesis-cron-fence-20261211]
+    paths:
+      - '.github/workflows/genesis-cron-fence-concurrency-dev.yml'
+permissions:
+  contents: read
+concurrency:
+  group: genesis-cron-fence-concurrency-dev
+  cancel-in-progress: false
+jobs:
+  repeatable-read:
+    if: github.ref == 'refs/heads/dev/genesis-cron-fence-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_PASSWORD: fixture-cron-db-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check two-session races on disposable PostgreSQL (mocked pg_cron function)
+        env:
+          CRON_TEST_DB_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/cron-fence.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          cp scripts/db-reconcile/genesis_cron_fence_dev.sql "$work/fence.sql"
+          cp scripts/db-reconcile/verify-genesis-cron-fence-concurrency-dev.mjs "$work/native.mjs"
+          npm install --prefix "$work" --ignore-scripts --no-audit --no-fund pg@8.16.3
+          node "$work/native.mjs" "$work/fence.sql"
