@@ -1,0 +1,59 @@
+name: Genesis Android isolated runner preflight (DEV only)
+on:
+  push:
+    branches: [dev/genesis-android-lab-20261211]
+    paths: [.github/workflows/genesis-android-isolated-runner-dev.yml]
+permissions: {}
+concurrency:
+  group: genesis-android-isolated-runner-dev
+  cancel-in-progress: false
+jobs:
+  runner-preflight:
+    if: github.repository == 'faust-0612/BUKLOD-Rork' && github.ref == 'refs/heads/dev/genesis-android-lab-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Prepare standard Android SDK and scoped KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo -n setfacl -m "u:$(id -un):rw" /dev/kvm
+          "${ANDROID_HOME:?}/emulator/emulator" -accel-check
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/genesis-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          sdkmanager --install 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | avdmanager create avd --name genesis_rollback_lab --package 'system-images;android-35;google_apis;x86_64'
+      - name: Verify boot in an isolated network namespace (no BUKLOD app or secrets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="$(id -un)"
+          sudo -n unshare --net --fork --kill-child bash -s -- "$owner" "$HOME" "${ANDROID_HOME:?}" "$RUNNER_TEMP" <<'ROOT'
+          set -euo pipefail
+          test -z "$(ip -o link show | grep -v ' lo:' || true)"
+          ip link set lo up
+          test -z "$(ip route show default)"
+          test -z "$(ip -6 route show default)"
+          runuser -u "$1" -- env HOME="$2" ANDROID_HOME="$3" ANDROID_AVD_HOME="$4/genesis-avd" bash -s -- "$4" <<'GUEST'
+          set -euo pipefail
+          tmp="$1"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          emu="$ANDROID_HOME/emulator/emulator"
+          export ANDROID_SERIAL=emulator-5582
+          "$adb" start-server
+          "$emu" -avd genesis_rollback_lab -port 5582 -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect -accel on > "$tmp/genesis-emulator.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; "$adb" kill-server >/dev/null 2>&1 || true' EXIT
+          ready=false
+          for try in $(seq 1 90); do
+            if [ "$(timeout 5 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then ready=true; break; fi
+            kill -0 "$pid" 2>/dev/null || { tail -35 "$tmp/genesis-emulator.log"; exit 1; }
+            sleep 2
+          done
+          test "$ready" = true
+          test "$("$adb" shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$("$adb" shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          printf '%s\n' 'GENESIS_DEV_KVM_ISOLATED_ANDROID_BOOT_PASS' 'BUKLOD_INSTALL_TESTED=false' 'OTA_RECOVERY_TESTED=false' 'PRODUCTION_ACCESSED=false'
+          GUEST
+          ROOT
