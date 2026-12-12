@@ -99,7 +99,7 @@ function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
    setStatus(next.allowed?'Live · controls available':'Listening · microphone and camera off');
    return next.allowed;
   }catch{
-   if(alive(c)){c.authority=OFF;c.verifiedAt=0;setAuthority(OFF);void mediaOff(c.call);setStatus('Connection not verified. Media disabled.');}
+   if(alive(c)){if(observation.current)observation.current.optedIn=false;c.authority=OFF;c.verifiedAt=0;setAuthority(OFF);void mediaOff(c.call);setStatus('Connection not verified. Media disabled.');}
    return false;
   }finally{c.statePending=false;}
  }
@@ -141,7 +141,7 @@ function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
   const timer=setInterval(()=>{
    if(!alive(c))return;
    if(c.access.hard_stop_at&&Date.parse(c.access.hard_stop_at)<=Date.now()){leave();setStatus('Live class time allowance ended.');return;}
-   if(Date.now()-c.verifiedAt>6000&&c.authority.allowed){c.authority=OFF;setAuthority(OFF);void mediaOff(c.call);}
+   if(Date.now()-c.verifiedAt>6000&&c.authority.allowed){if(observation.current)observation.current.optedIn=false;c.authority=OFF;setAuthority(OFF);void mediaOff(c.call);}
    void refresh(c);
   },3000);
   const evidenceTimer=setInterval(()=>{void observe(c);},1000);
@@ -172,7 +172,7 @@ function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
  function toggle(kind:'microphone'|'camera'|'screenShare'){
   void action(async c=>{
    const device=c.call[kind];
-   if(device.state.status==='enabled'){await device.disable();return;}
+   if(device.state.status==='enabled'){if(kind==='microphone'&&observation.current)observation.current.optedIn=false;await device.disable();return;}
    if(kind==='screenShare'&&c.access.role!=='FACULTY')return;
    if(!(await refresh(c))||!alive(c)||!c.authority.allowed)return;
    const call=c.call;
@@ -196,7 +196,7 @@ function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
    if(data&&(data.user_id!==c.access.user_id||data.classroom_id!==classroomId||!data.call_id))throw new Error('Breakout identity mismatch.');
    const old=c.call;await mediaOff(old);await old.leave();if(!alive(c))return;
    const next=c.client.call(c.access.call_type||'default',data?.call_id??c.access.call_id);
-   c.call=next;c.room=room;c.authority=OFF;c.verifiedAt=0;setAuthority(OFF);
+   c.call=next;c.room=room;if(observation.current)observation.current.optedIn=false;c.authority=OFF;c.verifiedAt=0;setAuthority(OFF);
    try{await next.microphone.disable();await next.camera.disable();if(!alive(c))throw new Error('Room switch cancelled.');await next.join({create:c.access.role==='FACULTY'});if(!alive(c)){await next.leave().catch(()=>undefined);return;}setCurrent({...c});await refresh(c);}
    catch(e){leave();setError(message(e));}
   });
