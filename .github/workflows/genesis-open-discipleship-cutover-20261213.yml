@@ -1,0 +1,24 @@
+name: Genesis Open Discipleship coordinated ACL fixture (NO DEPLOY)
+on:
+  push:
+    branches: [dev/genesis-open-discipleship-cutover-20261213]
+    paths: ['scripts/db-reconcile/genesis_open_discipleship_cutover_candidate.sql','scripts/db-reconcile/compose-genesis-open-discipleship-cutover.mjs','scripts/db-reconcile/run-genesis-open-discipleship-cutover-fixture.mjs','tests/genesis-open-discipleship-cutover-security.test.mjs','.github/workflows/genesis-open-discipleship-cutover-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  isolated-acl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exercise transaction source and actual isolated church role ACL lifecycle
+        run: |
+          set -euo pipefail
+          node --test tests/genesis-open-discipleship-cutover-security.test.mjs
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/fixture" @electric-sql/pglite@0.3.15
+          BUKLOD_PGLITE_PACKAGE_DIR="$RUNNER_TEMP/fixture/node_modules/@electric-sql/pglite" node scripts/db-reconcile/run-genesis-open-discipleship-cutover-fixture.mjs

@@ -1,0 +1,34 @@
+{
+  "contractVersion": 2,
+  "objective": "Integrate existing Open Discipleship standby ACL into coordinated activation and rollback without changing application source or frozen Android artifact",
+  "baseRef": "b63388ec0a6277a9620d192136e43eb388ac4ccf",
+  "productionBaselineEvidence": "Dec 12 live standby migration and private receipt empty verified in issue 1305; no live mutation authorized by this DEV patch",
+  "allowedPaths": [
+    "scripts/db-reconcile/genesis_open_discipleship_cutover_candidate.sql",
+    "scripts/db-reconcile/compose-genesis-open-discipleship-cutover.mjs",
+    "scripts/db-reconcile/run-genesis-open-discipleship-cutover-fixture.mjs",
+    ".github/workflows/genesis-open-discipleship-cutover-20261213.yml",
+    "tests/genesis-open-discipleship-cutover-security.test.mjs",
+    ".buklod/scopes/genesis-open-discipleship-cutover-20261213.json"
+  ],
+  "acceptanceChecks": [
+    "Exact single transaction follows existing switchboard and validates matching phase and receipt",
+    "Only intended authenticated ACL restored after enable; rollback preserves all rows",
+    "Synthetic role lifecycle rejects outsider, wrong scope, wrong receipt and mixed grants"
+  ],
+  "regressionTests": [
+    "tests/genesis-open-discipleship-cutover-security.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Add separate reviewed coordinated activation companion for existing church metadata standby permissions",
+      "preservedBehaviors": [
+        "Existing protected publisher and receipt fields unchanged; no app source changes or live ledger writes"
+      ],
+      "tests": [
+        "tests/genesis-open-discipleship-cutover-security.test.mjs"
+      ]
+    }
+  ]
+}
