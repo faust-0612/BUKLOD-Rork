@@ -10,6 +10,19 @@ const repo='faust-0612/BUKLOD-Rork';
 const sha40=/^[a-f0-9]{40}$/;
 const digest=/^[a-f0-9]{64}$/;
 const acceptDiff=new Set([
+  '.buklod/scopes/genesis-recovery-v2-20261212.json',
+  'docs/genesis-release-v2.md',
+  'scripts/db-reconcile/compose-genesis-release-v2.mjs',
+  'scripts/db-reconcile/genesis_open_discipleship_cutover_candidate.sql',
+  'scripts/db-reconcile/genesis_release_compatibility.sql',
+  'scripts/db-reconcile/genesis_release_fence.sql',
+  'scripts/db-reconcile/genesis_release_v2.sql',
+  'scripts/genesis-release-policy.cjs',
+  'scripts/genesis-release-store.cjs',
+  'tests/genesis-release-database.mjs',
+  'tests/genesis-release-v2.sql',
+  'tests/genesis-release-v2.test.cjs',
+
   '.github/workflows/genesis-android-production-promotion.yml',
   'scripts/promote-protected-genesis-android.cjs',
   'scripts/read-genesis-protected-android-artifact.cjs',
@@ -162,4 +175,4 @@ async function downloadArtifact(ota,dir,token){
   });
   return out;
 }
-module.exports={identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};
+module.exports={verifySourceTree,identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};

@@ -81,11 +81,13 @@ test('protected Actions artifact evidence binds exact repo, compiler, branch, ha
  assert.ok(!isArchiveHost('https://test@fixture.blob.core.windows.net/artifact'));
 });
 
-test('direct production path never stages or republishes an Expo group',()=>{
+test('controlled publication only targets locked candidate and never republishes or globally remaps',()=>{
  const source=fs.readFileSync('scripts/promote-protected-genesis-android.cjs','utf8').split('async function run() {')[1];
  assert.match(source,/downloadArtifact\(ota,scratch,env.GITHUB_TOKEN\)/);
- assert.match(source,/cli\('update','--branch',channel,'--platform','android','--environment','production',\s*'--skip-bundler'/);
- assert.doesNotMatch(source,/update:republish|channel:edit/);
+ assert.match(source,/cli\('update','--branch',target,'--platform','android','--environment','production',\s*'--skip-bundler'/);
+ assert.doesNotMatch(source,/update:republish|channel:edit|'--branch',channel/);
+ assert.match(source,/const target=policy.branch/);
+ assert.match(source,/cli\('channel:rollout',channel/);
  assert.match(source,/verifyBytes\(live,ota.bundleSha256\)/);
  assert.match(source,/mandatoryUpdateChanged:false/);
  const workflow=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
