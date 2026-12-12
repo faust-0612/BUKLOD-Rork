@@ -1,7 +1,6 @@
 import { buklodVisual } from '@/lib/buklodVisual';
 import React, {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -204,7 +203,7 @@ function DashboardMetric({
   onPress,
   selected,
 }: {
-  count: number;
+  count: number | null;
   title: string;
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   onPress: () => void;
@@ -214,7 +213,7 @@ function DashboardMetric({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title + ': ' + count + ', open section'}
+      accessibilityLabel={title + ': ' + (count ?? 'not verified') + ', open section'}
       accessibilityState={{ selected: Boolean(selected) }}
       onPress={onPress}
       style={({ pressed }) => [
@@ -227,7 +226,7 @@ function DashboardMetric({
       <MaterialCommunityIcons name={icon} size={18}
         color={selected ? '#F0FFF6' : theme.accent} />
       <View style={styles.metricTextColumn}>
-        <Text style={[styles.metricCount, { color: theme.textPrimary }, selected && styles.metricTextActive]}>{count}</Text>
+        <Text style={[styles.metricCount, { color: theme.textPrimary }, selected && styles.metricTextActive]}>{count ?? '—'}</Text>
         <Text style={[styles.metricTitle, { color: theme.textSecondary }, selected && styles.metricTextActive]}>{title}</Text>
       </View>
     </Pressable>
@@ -238,7 +237,6 @@ type ClusterDirectorySection = 'mine' | 'discover' | 'invitations' | 'pending';
 
 // Session-memory cache: never persist private membership across app restarts.
 // A successful mutation invalidates it before any follow-up read.
-const CLUSTER_CACHE_TTL_MS = 60_000;
 type ClusterMemory = {
   owner: string;
   mine: ClusterSummary[] | null;
@@ -322,6 +320,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
   const [searching, setSearching] =
     useState(false);
   const [loadError, setLoadError] = useState('');
+  const [membershipVerified, setMembershipVerified] = useState(false);
 
   const firstLoad = useRef(clusterMemory.mine === null && clusterMemory.found === null);
   const searchRequest = useRef(0);
@@ -333,6 +332,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
     ) => {
       const requestId = searchRequest.current + 1;
       searchRequest.current = requestId;
+      setMembershipVerified(false);
       if (!owner || clusterMemory.owner !== owner) {
         setMyClusters([]);
         setDiscover([]);
@@ -372,6 +372,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
         if (mine.status === 'fulfilled') {
           setMyClusters(mine.value);
           clusterMemory.mine = mine.value;
+          setMembershipVerified(true);
         }
         if (found.status === 'fulfilled') {
           setDiscover(found.value);
@@ -405,24 +406,26 @@ function ClusterDirectory({ owner }: { owner: string }) {
     [query, owner, online]
   );
 
-  useEffect(() => {
-    const delay = query.trim() ? 180 : 0;
+  useFocusEffect(useCallback(() => {
+    setMembershipVerified(false);
     const timer = setTimeout(() => {
       if (!owner || clusterMemory.owner !== owner) return;
-      if (!query.trim() && clusterMemory.at && Date.now() - clusterMemory.at < CLUSTER_CACHE_TTL_MS) return;
       void load(query);
-    }, delay);
-
+    }, query.trim() ? 180 : 0);
     return () => {
       clearTimeout(timer);
+      searchRequest.current += 1;
     };
-  }, [load, query, owner]);
+  }, [load, query, owner]));
 
-  const usingSavedClusters = !online || Boolean(loadError) || loading;
-  const visibleMyClusters = useMemo(() => usingSavedClusters
-    ? Array.from(new Map([...savedScopeClusters, ...myClusters]
-        .map(item => [item.scope_id, item] as const)).values())
-    : myClusters, [usingSavedClusters, savedScopeClusters, myClusters]);
+  const verifiedMembership = online && membershipVerified;
+  // Saved active memberships remain useful offline, but pending/invited states
+  // must come from a successful current server read, never from the cache.
+  const visibleMyClusters = useMemo(() => verifiedMembership
+    ? myClusters
+    : Array.from(new Map([...savedScopeClusters, ...myClusters.filter(item => item.membership_status === 'ACTIVE')]
+        .map(item => [item.scope_id, item] as const)).values()),
+    [verifiedMembership, savedScopeClusters, myClusters]);
 
   const activeClusters = useMemo(
     () =>
@@ -480,8 +483,8 @@ function ClusterDirectory({ owner }: { owner: string }) {
   }> = [
     { key: 'mine', label: 'My Clusters', count: activeClusters.length, icon: 'view-grid-outline' },
     { key: 'discover', label: 'Explore', icon: 'compass-outline' },
-    { key: 'invitations', label: 'Invites', count: invitations.length, icon: 'email-outline' },
-    { key: 'pending', label: 'Requests', count: pending.length, icon: 'clock-outline' },
+    { key: 'invitations', label: 'Invites', count: verifiedMembership ? invitations.length : undefined, icon: 'email-outline' },
+    { key: 'pending', label: 'Requests', count: verifiedMembership ? pending.length : undefined, icon: 'clock-outline' },
   ];
 
   const respond = async (
@@ -573,9 +576,9 @@ function ClusterDirectory({ owner }: { owner: string }) {
         <View style={styles.metricRow}>
           <DashboardMetric count={activeClusters.length} title="Joined" icon="account-check-outline"
             selected={section === 'mine'} onPress={() => setSection('mine')} />
-          <DashboardMetric count={invitations.length} title="Invites" icon="email-outline"
+          <DashboardMetric count={verifiedMembership ? invitations.length : null} title="Invites" icon="email-outline"
             selected={section === 'invitations'} onPress={() => setSection('invitations')} />
-          <DashboardMetric count={pending.length} title="Pending" icon="clock-outline"
+          <DashboardMetric count={verifiedMembership ? pending.length : null} title="Pending" icon="clock-outline"
             selected={section === 'pending'} onPress={() => setSection('pending')} />
         </View>
       </View>
@@ -729,9 +732,11 @@ function ClusterDirectory({ owner }: { owner: string }) {
               <Text style={styles.sectionTitle}>Invitations</Text>
               <Text style={styles.sectionNote}>Choose which communities to join.</Text>
             </View>
-            <Text style={styles.sectionCount}>{invitations.length} invites</Text>
+            <Text style={styles.sectionCount}>{verifiedMembership ? `${invitations.length} invites` : 'Not verified'}</Text>
           </View>
-          {invitations.length === 0 ? (
+          {!verifiedMembership ? (
+            <Text style={styles.muted}>{online ? 'Checking invitations. Pull down to retry.' : 'Connect to verify invitations.'}</Text>
+          ) : invitations.length === 0 ? (
             <View style={styles.empty}>
               <MaterialCommunityIcons name="email-check-outline" size={26} color="#68927B" />
               <Text style={styles.emptyTitle}>No invitations right now</Text>
@@ -755,9 +760,11 @@ function ClusterDirectory({ owner }: { owner: string }) {
               <Text style={styles.sectionTitle}>Pending requests</Text>
               <Text style={styles.sectionNote}>Waiting for an admin to approve membership.</Text>
             </View>
-            <Text style={styles.sectionCount}>{pending.length} pending</Text>
+            <Text style={styles.sectionCount}>{verifiedMembership ? `${pending.length} pending` : 'Not verified'}</Text>
           </View>
-          {pending.length === 0 ? (
+          {!verifiedMembership ? (
+            <Text style={styles.muted}>{online ? 'Checking request status. Pull down to retry.' : 'Connect to verify request status.'}</Text>
+          ) : pending.length === 0 ? (
             <View style={styles.empty}>
               <MaterialCommunityIcons name="check-decagram-outline" size={26} color="#68927B" />
               <Text style={styles.emptyTitle}>No pending requests</Text>

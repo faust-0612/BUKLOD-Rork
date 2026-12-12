@@ -1,6 +1,5 @@
 ﻿import React, {
   useCallback,
-  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -21,6 +20,7 @@ import BuklodPortalScrollView from '@/components/BuklodPortalScrollView';
 import {
   router,
   useLocalSearchParams,
+  useFocusEffect,
 } from 'expo-router';
 
 import { enterScopedWorkspace } from '@/lib/buklodScopeRoute';
@@ -221,10 +221,10 @@ export default function ClusterDetailScreen() {
     [scopeId]
   );
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     void load();
     return () => { loadGeneration.current += 1; };
-  }, [load]);
+  }, [load]));
 
   const run = async (
     work: () => Promise<void>
@@ -428,8 +428,8 @@ export default function ClusterDetailScreen() {
     );
   }
 
-  const membership =
-    cluster.membership_status;
+  const membership = cluster.membership_status;
+  const membershipVerified = !loadError && !refreshing;
 
   return (
     <BuklodPortalScrollView
@@ -490,7 +490,7 @@ export default function ClusterDetailScreen() {
             </Text>
           </View>
 
-          {!!membership && (
+          {!!membership && membershipVerified && (
             <View style={styles.status}>
               <Text style={styles.statusText}>
                 {membership}
@@ -499,7 +499,7 @@ export default function ClusterDetailScreen() {
           )}
         </View>
 
-        {!membership &&
+        {membershipVerified && !membership &&
           cluster.scope_status !==
             'ARCHIVED' &&
           cluster.visibility !==
@@ -539,7 +539,7 @@ export default function ClusterDetailScreen() {
             />
           )}
 
-        {!membership &&
+        {membershipVerified && !membership &&
           cluster.scope_status !==
             'ARCHIVED' &&
           cluster.visibility ===
@@ -552,7 +552,7 @@ export default function ClusterDetailScreen() {
             </Text>
           )}
 
-        {membership === 'INVITED' && (
+        {membershipVerified && membership === 'INVITED' && (
           <View style={styles.actions}>
             <ActionButton
               title="ACCEPT INVITATION"
@@ -589,7 +589,7 @@ export default function ClusterDetailScreen() {
           </View>
         )}
 
-        {membership === 'PENDING' && (
+        {membershipVerified && membership === 'PENDING' && (
           <ActionButton
             title="CANCEL JOIN REQUEST"
             outline
