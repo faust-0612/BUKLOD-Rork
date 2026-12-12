@@ -60,7 +60,7 @@ function approved() {
   assert.equal(env.GITHUB_REF,'refs/heads/main');
   assert.equal(git('rev-parse','HEAD'),env.GITHUB_SHA);
   genericAssert(!git('status','--porcelain','--untracked-files=no'),'Tracked release checkout is dirty');
-  genericAssert(env.EXPO_TOKEN,'Expo token missing');
+  if(!['contain','restore'].includes(env.GENESIS_STEP)) genericAssert(env.EXPO_TOKEN,'Expo token missing');
   genericAssert(verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'}).season2FileCount>0,'Expected Genesis source');
   const auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
   const ota=auth.androidOta, backend=parse(env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON,'Protected backend receipt');
@@ -249,6 +249,12 @@ async function run() {
       await verifySource({group:backend.stagingGroup,updateId:'01a26a4e-d9ce-79bc-be9b-85d5f2f14024',
         branch:'genesis-conso-206-rc-staging-20261212',bundleSha256:policy.bundle});
     } else await candidate(backend);
+    if(before[step]>0){
+      const h=backend.health;
+      const report=cli('update:view',backend.group,'--insights',
+        '--start',new Date(h.start).toISOString(),'--end',new Date(h.end).toISOString());
+      policy.expoWindow(backend,report.insights);
+    }
     if(before[step]===100){
       const live=await manifest(runtime,target);
       assert.equal(live?.id,backend.updateId);
@@ -264,12 +270,16 @@ async function run() {
     // A durable pending entry blocks every retry, including uncertain writes.
     routing(backend,before[step]);
     check();
+    await legacyCheck(backend);
     if(step==='publish'){
       cli('update','--branch',target,'--platform','android','--environment','production',
         '--skip-bundler','--input-dir',input,'--message','BUKLOD Genesis controlled '+ota.sourceSha.slice(0,12));
       console.log('Unlinked candidate',await candidate(null));
       assert.equal(await manifest(runtime),null);
     } else {
+      await candidate(backend);
+      if(step==='one') assert.equal(await manifest(runtime),null);
+      check();
       const args=step==='one'?['--action','create','--branch',target,'--runtime-version',runtime]:['--action','edit'];
       cli('channel:rollout',channel,...args,'--percent',String(after[step]));
       await candidate(backend);

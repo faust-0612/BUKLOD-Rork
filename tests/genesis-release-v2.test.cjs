@@ -70,3 +70,21 @@ test('readiness never supplies actual restoration and every feature stays mandat
   rec.trace.sameInstallation=false;
   assert.throws(()=>verify(rec,ota,backendChecks,'restore',now));
 });
+
+test('live Expo insights must corroborate signed time slice, failures, group and platform',()=>{
+  const {expoWindow}=require('../scripts/genesis-release-policy.cjs');
+  const expo={installs:4,failedInstalls:0,uniqueUsers:2};
+  const b={group:randomUUID(),updateId:randomUUID(),health:{start:1,end:2,installs:2,controlCrashes:0,controlStarts:20,expo}};
+  const row={platform:'ANDROID',updateId:b.updateId,totals:expo};
+  const data={groupId:b.group,timespan:{start:new Date(1).toISOString(),end:new Date(2).toISOString()},platforms:[row]};
+  expoWindow(b,data);
+  for(const delta of [{groupId:randomUUID()},{timespan:{start:'old'}},{platforms:[]},
+    {platforms:[row,row]},{platforms:[{...row,platform:'ios'}]},
+    {platforms:[{...row,totals:{...expo,installs:3}}]}])
+    assert.throws(()=>expoWindow(b,{...data,...delta}));
+  expo.installs=0;
+  assert.throws(()=>expoWindow(b,data));
+  expo.installs=1000;
+  expo.failedInstalls=1;
+  assert.throws(()=>expoWindow(b,data));
+});

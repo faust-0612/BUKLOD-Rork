@@ -129,3 +129,24 @@ function verify(b,ota,checks,step,now=Date.now()) {
   }
 }
 module.exports={runtime,branch,bundle,legacy,hash,health,verify,signatures,route,stages};
+
+// Independent Expo observation, separate from the operator's native denominator.
+// Unique Expo users and eligible installations are different populations.
+function expoWindow(b,report) {
+  const h=b.health;
+  assert.equal(report.groupId,b.group);
+  assert.equal(report.timespan.start,new Date(h.start).toISOString());
+  assert.equal(report.timespan.end,new Date(h.end).toISOString());
+  assert.equal(report.platforms.length,1);
+  const p=report.platforms[0];
+  assert.equal(p.updateId,b.updateId);
+  assert.equal(p.platform.toLowerCase(),'android');
+  const {installs,failedInstalls,uniqueUsers}=p.totals;
+  assert([installs,failedInstalls,uniqueUsers].every(n=>Number.isSafeInteger(n)&&n>=0));
+  assert(installs>0 && uniqueUsers>0,'Missing independent Expo launches');
+  assert.deepEqual({installs,failedInstalls,uniqueUsers},h.expo,'Expo evidence changed');
+  const rate=failedInstalls/(installs+failedInstalls);
+  assert(rate<=0.01 && rate-h.controlCrashes/h.controlStarts<=0.005,'Expo failure budget exceeded');
+  if(h.installs<100) assert.equal(failedInstalls,0,'Failed launch in sparse cohort');
+}
+module.exports.expoWindow=expoWindow;
