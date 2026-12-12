@@ -1,0 +1,37 @@
+{
+  "contractVersion": 2,
+  "objective": "Implement isolated browser Classroom live media and attendance lifecycle while preserving the native release",
+  "baseRef": "b63388ec0a6277a9620d192136e43eb388ac4ccf",
+  "productionBaselineEvidence": "Verified Genesis web export 48985667120 reports native-only Classroom live room. Staging Android artifact unchanged.",
+  "allowedPaths": [
+    "src/components/classroom/ClassroomLiveView.web.tsx",
+    "src/lib/education/classroomWebAuthority.ts",
+    "tests/classroom-live-web-authority.test.mjs",
+    ".github/workflows/genesis-web-classroom-live-qa-20261212.yml",
+    ".buklod/scopes/genesis-web-classroom-live-20261212.json"
+  ],
+  "acceptanceChecks": [
+    "Synthetic authority tests reject stale sessions, revoked membership and expired sessions.",
+    "TypeScript checks pass; no production deployment or native source change.",
+    "Actual controlled multi-user browser acceptance remains required."
+  ],
+  "riskAreas": [
+    "quiz-classroom",
+    "connect-ptt-calls"
+  ],
+  "regressionTests": [
+    "tests/classroom-live-web-authority.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "quiz-classroom",
+      "reason": "Replace browser-only Classroom placeholder with authenticated media and attendance lifecycle",
+      "preservedBehaviors": [
+        "Native Classroom unchanged; no grade, payment or reward writes"
+      ],
+      "tests": [
+        "tests/classroom-live-web-authority.test.mjs"
+      ]
+    }
+  ]
+}

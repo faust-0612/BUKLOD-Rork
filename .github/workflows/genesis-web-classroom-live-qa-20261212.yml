@@ -1,0 +1,22 @@
+name: Genesis browser Classroom DEV QA
+on:
+  push:
+    branches: [dev/genesis-web-classroom-live-20261212]
+    paths: ['src/components/classroom/ClassroomLiveView.web.tsx','src/lib/education/classroomWebAuthority.ts','tests/classroom-live-web-authority.test.mjs','.github/workflows/genesis-web-classroom-live-qa-20261212.yml']
+permissions:
+  contents: read
+jobs:
+  browser-room:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify browser role and media safety contracts
+        run: node --experimental-strip-types --test tests/classroom-live-web-authority.test.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install tsc --noEmit
