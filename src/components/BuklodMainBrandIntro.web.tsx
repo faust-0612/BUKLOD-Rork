@@ -97,7 +97,7 @@ export default function BuklodMainBrandIntro({
         }
         fallbackTimer = setTimeout(
           genesisPreview ? completeAnimation : finish,
-          reducedMotion ? 220 : 2550,
+          reducedMotion ? 220 : genesisPreview ? 1100 : 2550,
         );
         return;
       }
@@ -128,7 +128,7 @@ export default function BuklodMainBrandIntro({
       const markAnimation = mark.animate(
         [
           {
-            opacity: 0,
+            opacity: genesisPreview ? 1 : 0,
             transform: 'scale(0.94)',
           },
           {
@@ -137,7 +137,7 @@ export default function BuklodMainBrandIntro({
           },
         ],
         {
-          duration: 560,
+          duration: genesisPreview ? 400 : 560,
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
           fill: 'forwards',
         },
@@ -153,8 +153,8 @@ export default function BuklodMainBrandIntro({
           },
         ],
         {
-          delay: 140,
-          duration: 520,
+          delay: genesisPreview ? 0 : 140,
+          duration: genesisPreview ? 400 : 520,
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
           fill: 'forwards',
         },
@@ -167,7 +167,7 @@ export default function BuklodMainBrandIntro({
           { opacity: genesisPreview ? 1 : 0, offset: 1 },
         ],
         {
-          duration: 2550,
+          duration: genesisPreview ? 1100 : 2550,
           easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
           fill: 'forwards',
         },
@@ -222,10 +222,10 @@ export default function BuklodMainBrandIntro({
             ) : null}
             <View
               ref={markRef}
-              style={styles.markInitial}
+              style={[styles.markInitial, genesisPreview && { opacity: 1 }]}
             >
               <Image
-                source={require('../../assets/release/buklod-main-canonical.png')}
+                source={genesisPreview ? require('../../assets/season2/genesis/genesis-green-b-transparent.png') : require('../../assets/release/buklod-main-canonical.png')}
                 resizeMode="contain"
                 style={styles.logo}
               />

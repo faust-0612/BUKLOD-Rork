@@ -31,7 +31,7 @@ test('keep timed single-shot cinematic, accessibility and chrome/biometric gate 
     'markBuklodStartupChromeReady',
     'SplashScreen.hideAsync()',
     'if (!splashGone || !visible || !foreground || holdDone || motionReduced === null) return;',
-    'if (!splashGone || !holdDone || !chromeReady || !visible || !foreground) return;',
+    'if (!splashGone || !holdDone || !chromeReady || !routeReady || !visible || !foreground) return;',
     'duration: motionReduced ? 180 : CINEMATIC_MS[STARTUP_QUALITY]',
     'duration: motionReduced ? 100 : 180',
   ]) assert.ok(scene.includes(token), 'Broken launch safeguard: ' + token);
@@ -60,7 +60,7 @@ test('MAIN matches the signed 2.0.6 Play configuration and its production build 
 
 test('startup graphics budget and single native timeline stay bounded and non-blocking', () => {
   assert.match(scene, /STAR_BUDGET = \{ full: 78, balanced: 40, minimal: 20 \}/);
-  assert.match(scene, /CINEMATIC_MS = \{ full: 1700, balanced: 1500, minimal: 1050 \}/);
+  assert.match(scene, /CINEMATIC_MS = \{ full: 1100, balanced: 950, minimal: 750 \}/);
   assert.match(scene, /classifyGenesisMemory\(Device\.totalMemory\)/);
   assert.match(scene, /STARS\.slice\(0, starCount\)/);
   assert.match(scene, /renderToHardwareTextureAndroid/);

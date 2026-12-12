@@ -13,7 +13,7 @@ module.exports = async function verify() {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
   async function render({stall=false, reduce=false}={}) {
-    let current=0, seq=0, listener, hideCalls=0;
+    let current=0, seq=0, listener, routeListener, hideCalls=0;
     const jobs=new Map(), durations=[];
     const timer=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,when:current+delay});return id;};
     const clear=id=>jobs.delete(id);
@@ -43,6 +43,7 @@ module.exports = async function verify() {
       '@/lib/buklodStartupChrome':{
         subscribeBuklodStartupChromeReady(fn){listener=fn;return ()=>{listener=undefined;};},
         markBuklodStartupChromeReady(){listener?.();},
+        subscribeBuklodStartupRouteReady(fn){routeListener=fn;return ()=>{routeListener=undefined;};},
       },
     };
     const module={exports:{}};
@@ -74,17 +75,22 @@ module.exports = async function verify() {
       const logo=tree.root.findAllByType('Image').find(x=>x.props.source.endsWith('genesis-green-b-transparent.png'));
       await act(async()=>{logo.props.onLoadEnd();});
       assert.equal(hideCalls,1);
+      assert.equal(logo.props.fadeDuration,0);
       if(stall){
         assert.equal(hasChild(),false);
-        await to(1999);
+        await to(1199);
         assert.equal(hasChild(),false);
-        await to(2000);
+        await to(1200);
       }
       assert.equal(hasChild(),true);
       assert.ok(splash(),'keep the overlay until readiness is signaled');
       await act(async()=>listener());
-      const revealMs=reduce?180:1700, fadeMs=reduce?100:180;
-      const finished=(stall?2000:0)+revealMs+fadeMs;
+      const revealMs=reduce?180:1100, fadeMs=reduce?100:180;
+      const motionComplete=(stall?1200:0)+revealMs;
+      await to(motionComplete);
+      assert.ok(splash(),'chrome alone must not reveal an unresolved route');
+      await act(async()=>routeListener());
+      const finished=motionComplete+fadeMs;
       await to(finished-1);
       assert.ok(splash());
       await to(finished);

@@ -1,0 +1,53 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-direct-animated-startup-20261213.json",
+  "objective": "Launch directly into the Genesis animated scene with no intermediate app page and shorter decorative duration.",
+  "baseRef": "3b75f6ab0933b808e01b80bfd125c01c94e6ef51",
+  "productionBaselineEvidence": "Exact cumulative DEV 3b75f6ab passed Engineering and integration QA; actual installed native startup and production fingerprint not independently verified. Original signed APK and frozen release candidate remain untouched.",
+  "chosenApproach": "Directly import cinematic, remove blank Suspense fallback, shorten single native and web timelines, retain same native splash and security readiness, test mounted route handoff separately.",
+  "selectionRationale": "Avoid an unnecessary app-owned loading surface without altering signed native splash configuration, permissions or release channels.",
+  "alternativeApproaches": [
+    "Remove platform splash entirely; rejected because Android controls initial launch and native identity is signed.",
+    "Reveal dashboard immediately after timer alone; rejected because it exposes unresolved navigation or policy state."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "navigation-scroll"
+  ],
+  "preserveBehaviors": [
+    "Same canonical native green B and Genesis art, reduced-motion accessibility, biometric and policy gates, session and scope isolation.",
+    "No changes to signed app config, runtime, ads, backend or existing frozen release."
+  ],
+  "acceptanceChecks": [
+    "Direct animation on first app-owned frame; native logo does not fade in separately; no intermediate app screen.",
+    "Focus tests, TypeScript, integration QA and actual staging cold launch, resume, slow network and reduced-motion verification before production."
+  ],
+  "allowedPaths": [
+    "src/components/BuklodMainBrandIntro.tsx",
+    "src/components/BuklodMainBrandIntro.web.tsx",
+    "src/features/season2/genesis/GenesisCinematicStartup.tsx",
+    "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
+    "tests/genesis-native-startup-fixture.cjs",
+    "tests/genesis-direct-startup-navigation-20261213.test.mjs",
+    ".buklod/scopes/genesis-direct-animated-startup-20261213.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
+    "tests/genesis-direct-startup-navigation-20261213.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Shorter direct Genesis startup changes client rendering and native handoff only.",
+      "preservedBehaviors": [
+        "Independent route readiness, chrome readiness and reduced-motion protection remain."
+      ],
+      "tests": [
+        "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
+        "tests/genesis-direct-startup-navigation-20261213.test.mjs"
+      ]
+    }
+  ],
+  "productionOtaAuthorized": false,
+  "releaseMode": "dev-source-only"
+}

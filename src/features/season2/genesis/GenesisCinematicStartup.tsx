@@ -22,7 +22,7 @@ const MARK_SIZE = Math.min(236, Math.max(138, LOCKED_SCREEN.height * 0.285));
 // and does not depend on the older native-foundation runtime identifier.
 const STARTUP_QUALITY = classifyGenesisMemory(Device.totalMemory);
 const STAR_BUDGET = { full: 78, balanced: 40, minimal: 20 } as const;
-const CINEMATIC_MS = { full: 1700, balanced: 1500, minimal: 1050 } as const;
+const CINEMATIC_MS = { full: 1100, balanced: 950, minimal: 750 } as const;
 const STARS = Array.from({ length: 78 }, (_, i) => ({
   x: ((i * 173 + i * i * 37 + 19) % 398) + 1,
   y: ((i * 211 + i * i * 13 + 31) % 812) + 4,
@@ -159,10 +159,10 @@ export default function GenesisCinematicStartup({ children }: { children: React.
 
   useEffect(() => {
     mounted.current = true;
-    const backup = setTimeout(hideNativeSplash, 1000);
+    const backup = setTimeout(hideNativeSplash, 500);
     // Even if the native promise stalls, mount the app under the startup overlay.
     // The overlay still honors its normal animation and chrome-readiness guards.
-    const handoffBackup = setTimeout(() => setSplashGone(true), 2000);
+    const handoffBackup = setTimeout(() => setSplashGone(true), 1200);
     const readySubscription = subscribeBuklodStartupChromeReady(() => setChromeReady(true));
     const routeSubscription = subscribeBuklodStartupRouteReady(() => setRouteReady(true));
     const chromeBackup = setTimeout(() => markBuklodStartupChromeReady(), 20000);
@@ -248,10 +248,10 @@ export default function GenesisCinematicStartup({ children }: { children: React.
                 <FirstLightBurst phase={phase} lightweight={lightweight}/>
               </View>
               <Animated.View pointerEvents="none" style={{
-                opacity: phase.interpolate({ inputRange:[0,.22,.65,1], outputRange:[.78,.78,1,1] }),
-                transform:[{ scale: lightweight ? 1 : phase.interpolate({ inputRange:[0,.22,.72,1], outputRange:[.86,.86,1,1] }) }],
+                opacity: phase.interpolate({ inputRange:[0,.22,.65,1], outputRange:[.78,.86,1,1] }),
+                transform:[{ scale: lightweight ? 1 : phase.interpolate({ inputRange:[0,.22,.72,1], outputRange:[.86,.92,1,1] }) }],
               }}>
-                <Image source={TRANSPARENT_GREEN_B} resizeMode="contain"
+                <Image source={TRANSPARENT_GREEN_B} resizeMode="contain" fadeDuration={0}
                   onLoadEnd={hideNativeSplash}
                   style={{ width:MARK_SIZE, height:MARK_SIZE }}/>
               </Animated.View>

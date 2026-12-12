@@ -20,16 +20,16 @@ import {
 } from '@/lib/buklodStartupChrome';
 
 /**
- * Prevent premature native splash disappearance while the Genesis-only
- * cinematic scene is code-split. The production intro remains unchanged.
+ * Keep the unavoidable OS launch surface until the bundled Genesis mark
+ * is ready. No intermediate JS loading surface; legacy behavior unchanged.
  */
 if (Platform.OS !== 'web' && isGenesisPreviewBuild()) {
   void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 }
 
-const GenesisCinematicStartup = React.lazy(() =>
-  import('@/features/season2/genesis/GenesisCinematicStartup')
-);
+// Resolve the Genesis scene synchronously on its first render. No blank
+// Suspense screen or separate JS branding stage before the animation.
+import GenesisCinematicStartup from '@/features/season2/genesis/GenesisCinematicStartup';
 
 /**
  * The seasonal backdrop is code-split and only mounts inside an explicitly
@@ -50,11 +50,7 @@ const GenesisStartupAtmosphere = React.lazy(() =>
  */
 export default function BuklodMainBrandIntro({ children }: { children: React.ReactNode }) {
   if (isGenesisPreviewBuild()) {
-    return (
-      <React.Suspense fallback={<View style={{ flex: 1, backgroundColor: '#050A19' }} />}>
-        <GenesisCinematicStartup>{children}</GenesisCinematicStartup>
-      </React.Suspense>
-    );
+    return <GenesisCinematicStartup>{children}</GenesisCinematicStartup>;
   }
   return <LegacyBrandIntro>{children}</LegacyBrandIntro>;
 }
