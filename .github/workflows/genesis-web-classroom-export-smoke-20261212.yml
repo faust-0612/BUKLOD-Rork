@@ -1,0 +1,114 @@
+name: Genesis WEB classroom candidate export and browser smoke (NO DEPLOY)
+on:
+  push:
+    branches: [dev/genesis-web-classroom-live-20261212]
+    paths: ['.github/workflows/genesis-web-classroom-export-smoke-20261212.yml']
+permissions:
+  contents: read
+concurrency:
+  group: genesis-web-classroom-candidate
+  cancel-in-progress: false
+jobs:
+  export-and-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      APP_VARIANT: production
+      BUKLOD_APP_TARGET: main
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f96dabb80d3d643f1ea9f9f496f26992f9c668be
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Export only updated Genesis web source with consolidated production flags
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'f96dabb80d3d643f1ea9f9f496f26992f9c668be'
+          cat > "$RUNNER_TEMP/genesis-web-export.cjs" <<'NODE'
+          const a=require('node:assert/strict'),path=require('node:path');
+          const {resolveExportEnv}=require(path.join(process.cwd(),'scripts/genesis-206-ci-export.cjs'));
+          const e=resolveExportEnv(process.env,true);
+          a.equal(e.EXPO_PUBLIC_SUPABASE_URL,'https://yhanxndaqbmuzbdqlblu.supabase.co');
+          a.ok(e.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+          a.equal(e.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED,'true');
+          a.equal(e.EXPO_PUBLIC_SALIKSIK_ENABLED,'true');
+          delete e.EXPO_TOKEN;
+          const r=require('node:child_process').spawnSync('npx',['--no-install','expo','export','--platform','web','--output-dir','dist'],{env:e,stdio:'inherit'});
+          if(r.error)throw r.error;
+          process.exit(r.status??1);
+          NODE
+          npx --yes eas-cli@21.1.0 env:exec production "node '$RUNNER_TEMP/genesis-web-export.cjs'"
+          test -s dist/index.html
+          grep -RFl --include='*.js' 'yhanxndaqbmuzbdqlblu.supabase.co' dist/_expo/static/js/web >/dev/null
+          grep -RFl --include='*.js' 'BUKLOD_CLASSROOM_WEB_ROLLING' dist/_expo/static/js/web >/dev/null
+      - name: Actual local Chromium render on desktop and mobile; isolated from production
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/browser-smoke" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          export CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME"
+          cat > "$RUNNER_TEMP/browser-smoke/smoke.cjs" <<'NODE'
+          const {chromium}=require('playwright-core'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+          const root=path.resolve('dist');
+          const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+          const server=http.createServer((req,res)=>{
+            try{
+              const u=new URL(req.url,'http://localhost'),p=path.resolve(root,'.'+decodeURIComponent(u.pathname));
+              if(p!==root&&!p.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+              const choices=[p,p+'.html',path.join(p,'index.html')];
+              let f=choices.find(x=>fs.existsSync(x)&&fs.statSync(x).isFile());
+              if(!f&&!path.extname(p))f=path.join(root,'index.html');
+              if(!f){res.writeHead(404).end();return;}
+              res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});
+              fs.createReadStream(f).pipe(res);
+            }catch{res.writeHead(400).end();}
+          });
+          (async()=>{
+            await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+            const origin='http://127.0.0.1:'+server.address().port;
+            const browser=await chromium.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox']});
+            try{
+              for(const [name,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]){
+                const context=await browser.newContext({viewport,serviceWorkers:'block',isMobile:name==='mobile',hasTouch:name==='mobile'});
+                try{
+                  await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+                  const page=await context.newPage(),fatal=[];
+                  page.on('pageerror',e=>fatal.push(e.name));
+                  for(const route of ['/login','/profile/buklod-classroom-live?id=00000000-0000-0000-0000-000000000001&sessionId=00000000-0000-0000-0000-000000000002']){
+                    await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:30000});
+                    await page.getByPlaceholder('Mobile / Username / Email').waitFor({state:'visible',timeout:45000});
+                    assert.equal(await page.getByPlaceholder('Enter your password').count(),1);
+                    assert.equal(await page.getByText('Join live classroom',{exact:true}).count(),0,'unauthenticated Classroom exposed');
+                    assert.equal(fatal.length,0,'uncaught browser exception');
+                    console.log('BROWSER_RENDER_PASS',name,route.split('?')[0]);
+                  }
+                }finally{await context.close();}
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error('BROWSER_SMOKE_STOP',e.message);process.exitCode=1;}).finally(()=>server.close());
+          NODE
+          node "$RUNNER_TEMP/browser-smoke/smoke.cjs"
+      - name: Preserve exact candidate and limited evidence
+        run: |
+          set -euo pipefail
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > web-rc-sha256.txt
+          sha256sum -c web-rc-sha256.txt >/dev/null
+          node -e 'require("fs").writeFileSync("web-rc-receipt.json",JSON.stringify({sourceSha:"f96dabb80d3d643f1ea9f9f496f26992f9c668be",academy:true,saliksik:true,classroomWebBundle:true,unauthenticatedBrowserSmoke:true,authenticatedMediaVerified:false,providerPermissionsVerified:false,fullParityVerified:false,hostingChanged:false},null,2))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-web-classroom-candidate-f96dabb80d3d643f1ea9f9f496f26992f9c668be
+          path: |
+            dist/
+            web-rc-sha256.txt
+            web-rc-receipt.json
+          retention-days: 14
+          if-no-files-found: error
