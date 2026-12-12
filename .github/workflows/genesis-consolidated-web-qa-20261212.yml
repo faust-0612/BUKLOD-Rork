@@ -21,7 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7de008fb6b0ca3cda5fcc41e423e17c199a606e2
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -30,14 +31,16 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Focused browser contracts and typecheck
         run: |
-          node --experimental-strip-types --test tests/buklod-desktop-navigation-20261107.test.mjs tests/buklod-desktop-web-source-20261107.test.mjs tests/buklod-ptt-web-contract.test.mjs tests/connect-upload-compact-web-20261130.test.mjs tests/web-bottom-nav-production-release-20261108.test.mjs tests/academy-qr-browser-security.test.mjs
+          node --experimental-strip-types --test tests/buklod-desktop-navigation-20261107.test.mjs tests/buklod-desktop-web-source-20261107.test.mjs tests/buklod-ptt-web-contract.test.mjs tests/connect-upload-compact-web-20261130.test.mjs tests/web-bottom-nav-production-release-20261108.test.mjs tests/academy-qr-browser-security.test.mjs tests/retired-faith-premium-cluster-access-20261109.test.mjs
           npx --no-install tsc --noEmit
       - name: Export Genesis web using exact consolidated feature flags (no hosting changes)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '7de008fb6b0ca3cda5fcc41e423e17c199a606e2'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor '7de008fb6b0ca3cda5fcc41e423e17c199a606e2' HEAD
+          test "$(git diff --name-only '7de008fb6b0ca3cda5fcc41e423e17c199a606e2' HEAD)" = "$(printf '%s\n' '.github/workflows/genesis-consolidated-web-qa-20261212.yml' 'tests/buklod-desktop-web-source-20261107.test.mjs')"
           cat > "$RUNNER_TEMP/genesis-web-export.cjs" <<'NODE'
           const a=require('node:assert/strict'),path=require('node:path');
           const {resolveExportEnv}=require(path.join(process.cwd(),'scripts/genesis-206-ci-export.cjs'));

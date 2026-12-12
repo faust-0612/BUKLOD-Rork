@@ -93,7 +93,17 @@ test('desktop Home offers real actions and canonical Wall composer handoff', () 
   const messages = read('src/app/(tabs)/messages.tsx');
   assert.match(home, /desktopDashboard/);
   assert.match(home, /homeTodayIntent: String\(Date\.now\(\)\)/);
-  assert.match(home, /\/bible\/read\?source=daily_plan/);
+  // Daily Reading moved to the authorized Cluster faith panel; do not restore
+  // the retired public Home deep link to satisfy a stale desktop contract.
+  assert.doesNotMatch(home, /\/bible\/read\?source=daily_plan/);
+  const cluster=read('src/components/BuklodClusterHomeCommandCenterImpl.tsx');
+  const faith=read('src/components/BuklodHomeFaithPanel.tsx');
+  assert.match(cluster,/scope\.show_faith_content \? \([\s\S]*?<BuklodHomeFaithPanel scopeId=\{scope\.scope_id\} compact \/>/);
+  const daily=faith.split('label="Daily Reading"')[1].split('label="My Bible"')[0];
+  assert.match(daily,/!access\?\.has_active_cluster/);
+  assert.match(daily,/if \(dailyReadingLocked\) \{\s*return;/);
+  assert.match(daily,/pathname: '\/bible\/read',[\s\S]*?source: 'daily_plan',[\s\S]*?assignedDate: readingDate/);
+  assert.match(read('src/components/BuklodPublicDesktopDashboard.tsx'),/label: 'Bible',[^\n]*path: '\/bible\/read'/);
   assert.match(wall, /Desktop Home -> Create Post/);
   assert.match(messages, /desktopSearchParams/);
 });
