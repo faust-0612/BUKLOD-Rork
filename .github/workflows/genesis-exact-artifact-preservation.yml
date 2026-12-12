@@ -1,0 +1,45 @@
+name: Genesis exact artifact preservation (no publication)
+on:
+  push:
+    branches: [dev/genesis-artifact-preservation-20261212]
+    paths: ['.github/workflows/genesis-exact-artifact-preservation.yml']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: genesis-exact-artifact-preservation-20261212
+  cancel-in-progress: false
+jobs:
+  preserve:
+    if: github.ref == 'refs/heads/dev/genesis-artifact-preservation-20261212' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9d80398b07fbe988f188bd50eaca7c419c3c4958
+          persist-credentials: false
+      - name: Verify source metadata and exact existing archive bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: faust-0612/BUKLOD-Rork
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 9d80398b07fbe988f188bd50eaca7c419c3c4958
+          dir="$RUNNER_TEMP/genesis-preserved"
+          mkdir -m 700 "$dir"
+          gh api repos/faust-0612/BUKLOD-Rork/actions/runs/48570123410 --jq '[.id,.head_sha,.head_branch,.conclusion] | @tsv' | grep -Fx $'48570123410\t9d80398b07fbe988f188bd50eaca7c419c3c4958\tqa/genesis-206-coordinated-final-20261206\tsuccess'
+          gh api repos/faust-0612/BUKLOD-Rork/actions/artifacts/16417681491 | jq -e '.id == 16417681491 and .workflow_run.id == 48570123410 and .workflow_run.head_sha == "9d80398b07fbe988f188bd50eaca7c419c3c4958" and .name == "genesis-206-exact-android-rc-9d80398b07fbe988f188bd50eaca7c419c3c4958" and .expired == false and .digest == "sha256:c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6"' >/dev/null
+          gh api repos/faust-0612/BUKLOD-Rork/actions/artifacts/16417681491/zip > "$dir/original-16417681491.zip"
+          echo "c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6  $dir/original-16417681491.zip" | sha256sum -c -
+          python3 scripts/verify-genesis-protected-android-archive.py "$dir/original-16417681491.zip" "$RUNNER_TEMP/genesis-verified-input" 9d80398b07fbe988f188bd50eaca7c419c3c4958 8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1
+          echo 'EXACT_ARCHIVE_AND_BUNDLE_PRESERVED; NO RELEASE AUTHORIZATION'
+      - name: Retain original ZIP only, without rebuilding
+        uses: actions/upload-artifact@v4
+        with:
+          name: genesis-original-16417681491-preservation
+          path: ${{ runner.temp }}/genesis-preserved/original-16417681491.zip
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
