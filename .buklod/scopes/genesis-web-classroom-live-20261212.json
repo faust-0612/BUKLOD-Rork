@@ -10,21 +10,25 @@
     ".github/workflows/genesis-web-classroom-live-qa-20261212.yml",
     ".buklod/scopes/genesis-web-classroom-live-20261212.json",
     ".github/workflows/genesis-web-classroom-export-smoke-20261212.yml",
-    ".github/workflows/production_web_deploy.yml"
+    ".github/workflows/production_web_deploy.yml",
+    "tests/genesis-web-classroom-release-contract.test.mjs",
+    "docs/release/genesis-web-frozen-candidate-20261212.md"
   ],
   "acceptanceChecks": [
     "Synthetic authority tests reject stale sessions, revoked membership and expired sessions.",
     "TypeScript checks pass; no production deployment or native source change.",
     "Actual controlled multi-user browser acceptance remains required.",
     "Real Chromium login and protected route must never mount the unauthenticated Classroom Join control.",
-    "Canonical web release runs the browser Classroom authority regression instead of insisting on retired native-only placeholder; unchanged production triggers and embargo."
+    "Canonical web release runs the browser Classroom authority regression instead of insisting on retired native-only placeholder; unchanged production triggers and embargo.",
+    "Frozen web artifact SHA, source identity and exact post-export workflow-only delta recorded; do not adopt a later unverified source export."
   ],
   "riskAreas": [
     "quiz-classroom",
     "connect-ptt-calls"
   ],
   "regressionTests": [
-    "tests/classroom-live-web-authority.test.mjs"
+    "tests/classroom-live-web-authority.test.mjs",
+    "tests/genesis-web-classroom-release-contract.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -35,6 +39,17 @@
       ],
       "tests": [
         "tests/classroom-live-web-authority.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Replace the retired native-only Classroom web assertion with the explicit browser authority regression without relaxing deployment conditions.",
+      "preservedBehaviors": [
+        "Only the existing reviewed MAIN release triggers may deploy production web; detached Season 2 approval and legacy protections remain mandatory.",
+        "Manual browser acceptance deferral is not evidence of provider permission or attendance integrity."
+      ],
+      "tests": [
+        "tests/genesis-web-classroom-release-contract.test.mjs"
       ]
     }
   ]
