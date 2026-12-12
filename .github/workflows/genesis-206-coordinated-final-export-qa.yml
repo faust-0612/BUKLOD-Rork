@@ -1,0 +1,165 @@
+name: Genesis coordinated exact Android artifact QA
+on:
+  push:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-coordinated-final-qa
+  cancel-in-progress: false
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact checkout and isolated PG tooling
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-client
+      - name: Isolated Wall v8 and Academy authorization and rollback
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/genesis-fixture" --no-audit --no-fund @electric-sql/pglite@0.3.15
+          export PGLITE_ENTRY="$RUNNER_TEMP/genesis-fixture/node_modules/@electric-sql/pglite/dist/index.js"
+          node scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs
+          node scripts/db-reconcile/run-academy-qr-database-budget-fixture.mjs
+          node scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs
+      - name: Isolated expected attendance roster
+        run: pg_virtualenv psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/attendance-expected-roster.sql
+      - name: Action Tracker complete behavioral suite
+        run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh tracker
+      - name: Mounted Action Tracker acknowledgment against isolated backend
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.6.3 react@19.2.3 react-test-renderer@19.2.3 typescript@6.0.3
+          NODE_PATH="$work/node_modules" node --experimental-strip-types --test scripts/test-action-acknowledgment-isolated.cjs tests/scope-action-acknowledgment.test.mjs
+      - name: ABAKA full behavioral suite
+        if: success() || failure()
+        run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh abaka
+      - name: Mentoring assessment, lifecycle and finance
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.3.15
+          export BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite"
+          for task in run-mentoring-pglite-qa run-mentoring-lifecycle-pglite-qa run-mentoring-finance-pglite-qa; do
+            node "scripts/db-reconcile/$task.mjs"
+          done
+          node scripts/db-reconcile/run-genesis-mentoring-finance-standby-fixture.mjs
+          node scripts/db-reconcile/run-genesis-ad-coverage-fixture.mjs
+          node scripts/db-reconcile/run-genesis-wall-comment-budget-fixture.mjs
+          export PGLITE_ENTRY="$BUKLOD_PGLITE_PACKAGE_DIR/dist/index.js"
+          node scripts/db-reconcile/test-community-coordinator-r1.mjs
+          node scripts/db-reconcile/test-community-coordinator-standby.mjs
+          node scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs
+          node scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs
+          node scripts/db-reconcile/test-referral-participation-hold.mjs
+          node --test scripts/db-reconcile/run-connect-alert-cursor-isolated-qa.mjs
+          node --experimental-strip-types --test tests/community-coordinator-marketing.test.mjs tests/community-coordinator-navigation-auth-offline.test.mjs
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      BUKLOD_APP_TARGET: main
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked install and exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --no-audit --no-fund
+      - name: Critical client and native compatibility
+        run: |
+          set -euo pipefail
+          node scripts/genesis-production-aab-preflight.cjs
+          npm run genesis:theme:gate
+          npm run release:gate
+          npx --no-install tsc --noEmit
+          node --experimental-strip-types --test tests/attendance-theme-safe-area-20261203.test.mjs tests/cluster-bulletin-read-recovery-20261203.test.mjs tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs tests/quiz-central-entry-retired-backend.test.cjs tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-connect-shared-reconciliation-20261203.test.mjs tests/scoped-connect-toolbar-20261203.test.mjs tests/mentoring-*.test.mjs tests/buklod-academy-*.test.mjs tests/saliksik-*.test.mjs
+      - name: Reconciled Genesis theme and artifact regression
+        run: node --test tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs tests/genesis-global-ad-coverage-recovery-20261129.test.mjs tests/genesis-android-ota-artifact-gate.test.cjs
+      - name: Verify Wall chronology, anonymous masking, media resume and GIF catalog
+        run: node --experimental-strip-types --test tests/community-wall-fair-session.test.mjs tests/community-wall-v8-navigation-access.test.mjs tests/community-wall-performance-r2.test.mjs tests/community-wall-performance-pagination.test.mjs tests/wall-media-tus-acknowledgement-recovery-20261206.test.mjs tests/connect-bible-punchlines-gif.test.mjs
+      - name: Re-run exact consolidated safety regressions
+        run: node --experimental-strip-types --test tests/genesis-wall-comment-budget-release-security.test.mjs tests/genesis-wall-outbox-composer-navigation.test.mjs tests/genesis-word-monthly-progress-faith-navigation.test.mjs tests/academy-qr-browser-security.test.mjs tests/genesis-android-production-promotion.test.cjs
+      - name: Verify member finance display and MAIN Connect cursor
+        run: node --experimental-strip-types --test tests/buklod-daily-earnings-member.test.mjs tests/buklod-qmp-lifetime-visibility.test.mjs tests/connect-notification-alert-sync-20261206.test.mjs tests/community-contribution-home-placement-wall-lock-20261107.test.mjs tests/qmp-monthly-reset-clarity-20261102.test.mjs
+      - name: Verify ABAKA credential-only behavior
+        run: node --test tests/genesis-abaka-standby-auth-security.test.mjs
+      - name: Verify narrow-screen Notifications and protected controls
+        run: node --test tests/notifications-dark-contrast-executive-20261115.test.mjs
+      - name: Confirm non-publishing Academy workflow coverage
+        run: node --test tests/genesis-206-academy-exact-qa.test.mjs
+      - name: Production Expo environment and exact Android export
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx eas-cli@latest whoami --non-interactive
+          node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
+          printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
+          case "$GITHUB_REF_NAME" in
+            qa/genesis-206-coordinated-final-20261206) ;;
+            *) echo 'Wrong branch for MAIN consolidated export'; exit 1 ;;
+          esac
+          node --test tests/genesis-206-release-guard.test.mjs
+          npx eas-cli@latest env:exec production 'node scripts/genesis-production-aab-preflight.cjs --environment && node scripts/verify-production-ads-env.cjs && node scripts/genesis-206-ci-export.cjs --consolidated-qa'
+          test -s rc/genesis-consolidated-export.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-206-exact-android-rc-${{ github.sha }}
+          path: rc/
+          retention-days: 3
+          if-no-files-found: error
+
+  cumulative-regressions:
+    name: Exact cumulative regression summary (no release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run every changed dependency-free Node regression against immutable main
+        shell: bash
+        run: |
+          set -euo pipefail
+          main=7660dc1e7a509f8ca1ccf148b81a8e8f14cce190
+          test "$(git rev-parse origin/main)" = "$main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mapfile -d '' files < <(git diff --name-only --diff-filter=ACMR -z "$main" HEAD -- tests/ __tests__/)
+          tests=()
+          for path in "${files[@]}"; do
+            [[ "$path" =~ ^(tests|__tests__)/.+\.test\.(mjs|cjs)$ ]] && tests+=("$path")
+          done
+          test "${#tests[@]}" -gt 0
+          printf 'Exact changed Node test files: %s\n' "${#tests[@]}"
+          node --experimental-strip-types --test --test-reporter=tap "${tests[@]}" | awk '/^not ok / || /^# (tests|pass|fail|cancelled|skipped) /'

@@ -1,0 +1,165 @@
+'use strict';
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const fs=require('node:fs');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const {pipeline}=require('node:stream/promises');
+const {Readable}=require('node:stream');
+const repo='faust-0612/BUKLOD-Rork';
+const sha40=/^[a-f0-9]{40}$/;
+const digest=/^[a-f0-9]{64}$/;
+const acceptDiff=new Set([
+  '.github/workflows/genesis-android-production-promotion.yml',
+  'scripts/promote-protected-genesis-android.cjs',
+  'scripts/read-genesis-protected-android-artifact.cjs',
+  'scripts/verify-genesis-protected-android-archive.py',
+  'docs/genesis-protected-android-artifact-release.md',
+  'tests/genesis-android-production-promotion.test.cjs',
+  '.buklod/scopes/genesis-protected-direct-android-ota-20261206.json'
+]);
+// Exact, separately approved preservation receipt. No arbitrary backup sources.
+const originalPin=Object.freeze({"sourceSha":"9d80398b07fbe988f188bd50eaca7c419c3c4958","workflowRunId":48570123410,"artifactId":16417681491,"archiveSha256":"c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6","bundleSha256":"8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1"});
+const preservationPin=Object.freeze({"workflowRunId":48968345458,"artifactId":16614028400,"archiveSha256":"1307dd4681d4328281fb567176f3a810f942b2fb5d697f6f16cbd67481b84876","sourceSha":"bede5ae8e455ee1333d967b823be6ef1eb23f82c"});
+function preservedIdentity(ota) {
+  const p=ota?.preservedArchive;
+  return Boolean(p&&typeof p==='object'&&!Array.isArray(p)&&
+    Object.keys(p).length===Object.keys(preservationPin).length&&
+    Object.entries(preservationPin).every(([k,v])=>p[k]===v)&&
+    Object.entries(originalPin).every(([k,v])=>ota[k]===v));
+}
+function identity(x){
+  return Boolean(x&&sha40.test(x.sourceSha||'')&&sha40.test(x.releaseSha||'')&&
+    Number.isSafeInteger(x.workflowRunId)&&x.workflowRunId>0&&
+    Number.isSafeInteger(x.artifactId)&&x.artifactId>0&&
+    digest.test(x.archiveSha256||'')&&digest.test(x.bundleSha256||'')&&(!Object.hasOwn(x,'preservedArchive')||preservedIdentity(x)));
+}
+function assertDiff(paths) {
+  assert.ok(paths.every(p=>acceptDiff.has(p)), 'Artifact source differs from release application files');
+}
+function verifySourceTree(sourceSha,releaseSha) {
+  assert.ok(sha40.test(sourceSha)&&sha40.test(releaseSha));
+  const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:45000,stdio:['ignore','pipe','pipe']});
+  git('merge-base','--is-ancestor',sourceSha,releaseSha);
+  assertDiff(git('diff','--no-renames','--name-only','-z',sourceSha,releaseSha,'--').split('\0').filter(Boolean));
+}
+const api=(sub)=>'https://api.github.com/repos/'+repo+sub;
+function headers(token){
+  return {Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+}
+async function json(sub,token){
+  const res=await fetch(api(sub),{headers:headers(token),redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!res.ok)throw Error('GitHub release evidence unavailable: HTTP '+res.status);
+  return res.json();
+}
+function verifyOriginalRun(ota,run){
+  assert.equal(run.id,ota.workflowRunId);
+  assert.equal(run.repository?.full_name,repo);
+  assert.equal(run.head_repository?.full_name,repo);
+  assert.equal(run.head_sha,ota.sourceSha);
+  assert.equal(run.head_branch,'qa/genesis-206-coordinated-final-20261206');
+  assert.ok(['.github/workflows/genesis-206-coordinated-final-export-qa.yml','.github/workflows/genesis-206-coordinated-final-export-qa.yml@refs/heads/qa/genesis-206-coordinated-final-20261206'].includes(run.path),'Wrong exact export workflow');
+  assert.equal(run.conclusion,'success');
+}
+function verifyGitHubIdentity(ota,run,artifact){
+  verifyOriginalRun(ota,run);
+  assert.equal(artifact.id,ota.artifactId);
+  assert.equal(artifact.workflow_run?.id,ota.workflowRunId);
+  assert.equal(artifact.workflow_run?.head_sha,ota.sourceSha);
+  assert.equal(artifact.name,'genesis-206-exact-android-rc-'+ota.sourceSha);
+  assert.equal(artifact.digest,'sha256:'+ota.archiveSha256);
+  assert.equal(artifact.expired,false);
+}
+function verifyPreservedIdentity(ota,originalRun,run,artifact){
+  assert.ok(preservedIdentity(ota),'Unapproved preservation identity');
+  verifyOriginalRun(ota,originalRun);
+  const p=ota.preservedArchive;
+  assert.equal(run.id,p.workflowRunId);
+  assert.equal(run.repository?.full_name,repo);
+  assert.equal(run.head_repository?.full_name,repo);
+  assert.equal(run.head_sha,p.sourceSha);
+  assert.equal(run.head_branch,'dev/genesis-artifact-preservation-20261212');
+  assert.equal(run.event,'push');
+  assert.equal(run.conclusion,'success');
+  assert.ok(['.github/workflows/genesis-exact-artifact-preservation.yml','.github/workflows/genesis-exact-artifact-preservation.yml@refs/heads/dev/genesis-artifact-preservation-20261212'].includes(run.path),'Wrong preservation workflow');
+  assert.equal(artifact.id,p.artifactId);
+  assert.equal(artifact.workflow_run?.id,p.workflowRunId);
+  assert.equal(artifact.workflow_run?.head_sha,p.sourceSha);
+  assert.equal(artifact.name,'genesis-original-16417681491-preservation');
+  assert.equal(artifact.digest,'sha256:'+p.archiveSha256);
+  assert.equal(artifact.expired,false);
+}
+function isArchiveHost(raw){
+  const u=new URL(raw);
+  return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&
+    (u.hostname.endsWith('.blob.core.windows.net')||u.hostname.endsWith('.actions.githubusercontent.com'));
+}
+async function downloadZip(artifactId,archiveSha256,destination,token){
+  const download=await fetch(api('/actions/artifacts/'+artifactId+'/zip'),{
+    headers:headers(token),redirect:'manual',signal:AbortSignal.timeout(20000)
+  });
+  const location=download.headers.get('location');
+  assert.ok([301,302,303,307,308].includes(download.status)&&location&&isArchiveHost(location),'Unexpected archive download destination');
+  const body=await fetch(location,{redirect:'error',signal:AbortSignal.timeout(90000)});
+  assert.ok(body.ok&&body.body,'GitHub artifact download failed');
+  const max=250*1024*1024;
+  const sum=crypto.createHash('sha256');
+  let size=0;
+  async function* checked(stream){
+    for await(const part of stream){
+      size+=part.length;
+      if(size>max)throw Error('Genesis artifact exceeds size budget');
+      sum.update(part);
+      yield part;
+    }
+  }
+  await pipeline(Readable.fromWeb(body.body),checked,fs.createWriteStream(destination,{flags:'wx',mode:0o600}));
+  assert.equal(sum.digest('hex'),archiveSha256,'Archive bytes differ from reviewed artifact');
+}
+function unwrapPreserved(wrapper,destination,expectedHash) {
+  // Do not extract arbitrary paths, accept only the one pinned archive member.
+  execFileSync('python3',['-c',[
+    'import hashlib, stat, sys, zipfile',
+    'with zipfile.ZipFile(sys.argv[1]) as z:',
+    '    entries=z.infolist()',
+    '    if len(entries)!=1: raise ValueError("Unexpected preservation entry count")',
+    '    item=entries[0]',
+    '    if item.filename!="original-16417681491.zip" or stat.S_ISLNK(item.external_attr >> 16) or not 0<item.file_size<=250*1024*1024: raise ValueError("Invalid preserved archive entry")',
+    '    h=hashlib.sha256()',
+    '    with z.open(item) as source, open(sys.argv[2],"xb") as out:',
+    '        for chunk in iter(lambda:source.read(1024*1024),b""):',
+    '            h.update(chunk); out.write(chunk)',
+    '    if h.hexdigest()!=sys.argv[3]: raise ValueError("Original archive digest mismatch")'
+  ].join('\n'),wrapper,destination,expectedHash],{timeout:60000,stdio:['ignore','pipe','pipe']});
+}
+async function downloadArtifact(ota,dir,token){
+  assert.ok(identity(ota),'No exact verified Android artifact identity');
+  assert.ok(token,'GitHub Actions read token missing');
+  verifySourceTree(ota.sourceSha,ota.releaseSha);
+  const destination=path.join(dir,'genesis.zip');
+  if(ota.preservedArchive){
+    const p=ota.preservedArchive;
+    const [originalRun,run,artifact]=await Promise.all([
+      json('/actions/runs/'+ota.workflowRunId,token),
+      json('/actions/runs/'+p.workflowRunId,token),
+      json('/actions/artifacts/'+p.artifactId,token)
+    ]);
+    verifyPreservedIdentity(ota,originalRun,run,artifact);
+    const wrapper=path.join(dir,'preserved.zip');
+    await downloadZip(p.artifactId,p.archiveSha256,wrapper,token);
+    unwrapPreserved(wrapper,destination,ota.archiveSha256);
+  } else {
+    const [run,artifact]=await Promise.all([
+      json('/actions/runs/'+ota.workflowRunId,token),
+      json('/actions/artifacts/'+ota.artifactId,token)
+    ]);
+    verifyGitHubIdentity(ota,run,artifact);
+    await downloadZip(ota.artifactId,ota.archiveSha256,destination,token);
+  }
+  const out=path.join(dir,'input');
+  execFileSync('python3',[path.join(__dirname,'verify-genesis-protected-android-archive.py'),destination,out,ota.sourceSha,ota.bundleSha256],{
+    encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe']
+  });
+  return out;
+}
+module.exports={identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};

@@ -50,12 +50,12 @@ function pathFor(row: number, col: number, dr: number, dc: number, length: numbe
   return Array.from({ length }, (_, i) => ({ row: row + dr * i, col: col + dc * i }));
 }
 
-export function makeScriptureWordPuzzle(level: number): WordPuzzle {
+export function makeScriptureWordPuzzle(level: number, variation = 0): WordPuzzle {
   const config = SCRIPTURE_WORD_LEVELS[level];
   if (!config || !Number.isInteger(level)) throw new Error('Unknown Bible word-search level');
   const size = 12;
   const grid = Array.from({ length: size }, () => Array<string>(size).fill(''));
-  const rng = seededRandom(0x51b10d + level * 10103);
+  const rng = seededRandom(((0x51b10d + level * 10103) ^ Math.imul(variation | 0, 0x9e3779b1)) || 1);
   const placements: Record<string, WordCell[]> = {};
   for (const { word } of [...config.words].sort((a, b) => b.word.length - a.word.length)) {
     if (!/^[A-Z]+$/.test(word)) throw new Error('Word puzzle requires uppercase A-Z');

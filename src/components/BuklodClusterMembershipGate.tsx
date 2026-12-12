@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useState } from 'react';
+﻿import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -17,42 +17,54 @@ import { enterScopedWorkspace } from '@/lib/buklodScopeRoute';
 import { colors } from '@/lib/theme';
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
+import { useAuth } from '@/providers/AuthProvider';
+import { isSameSignedInAccount } from '@/lib/buklodFaithOfflineWarmup';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 
-export default function BuklodClusterMembershipGate({
+type MembershipGateProps = { children: React.ReactNode; organizationId?: string | null; title?: string };
+export default function BuklodClusterMembershipGate(props: MembershipGateProps) {
+  const { user } = useAuth();
+  return user?.id ? <MembershipGateContent key={user.id} ownerId={user.id} {...props}/> : null;
+}
+
+function MembershipGateContent({
+  ownerId,
   children,
   organizationId,
   title = 'Join a Cluster first',
-}: {
-  children: React.ReactNode;
-  organizationId?: string | null;
-  title?: string;
-}) {
-  const { selectScope, scopes } = useBuklodScope();
+}: MembershipGateProps & { ownerId: string }) {
+  const { selectScope, scopes, loading: scopeLoading } = useBuklodScope();
   const { online } = useNetwork();
-  const offlineMember = scopes.some(scope => scope.scope_type === 'CLUSTER' && scope.membership_status === 'ACTIVE');
+  const offlineMember = scopes.some(scope => scope.scope_type === 'CLUSTER' && scope.membership_status === 'ACTIVE' && ['ACTIVE','RESTRICTED'].includes(String(scope.scope_status ?? 'ACTIVE')));
   const [loading, setLoading] = useState(true);
   const [context, setContext] = useState<FormationContext | null>(null);
 
+  const generation = useRef(0);
+  const [unavailable,setUnavailable] = useState(false);
   const load = useCallback(async () => {
-    if (!online) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    // Formation access follows the user's single personal Cluster membership.
-    // Organization context must not create a false "Join a Cluster" result.
-    const next = await fetchFormationContextResilient(null);
-    setContext(next);
-    setLoading(false);
-  }, [organizationId, online]);
+    const token=++generation.current;
+    const current=()=>token===generation.current;
+    if (!online) { setLoading(false); setContext(null); return; }
+    setLoading(true);setUnavailable(false);
+    try {
+      // Formation access follows the user's single personal Cluster membership.
+      if (!await withBuklodTimeout(isSameSignedInAccount(ownerId),3000,'Account verification')) { if(current()){setContext(null);setUnavailable(true);} return; }
+      if (!current()) return;
+      const next = await withBuklodTimeout(fetchFormationContextResilient(null),7000,'Cluster membership');
+      if (!current()) return;
+      if (!await withBuklodTimeout(isSameSignedInAccount(ownerId),3000,'Account verification')) { if(current()){setContext(null);setUnavailable(true);} return; }
+      if (!current()) return;
+      setContext(next);
+    } catch { if(current()){setContext(null);setUnavailable(true);} }
+    finally {if(current())setLoading(false);}
+  }, [ownerId, online]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useFocusEffect(useCallback(() => {
+    void load();
+    return ()=>{generation.current+=1;};
+  }, [load]));
 
-  if (online && loading && !context) {
+  if ((online && loading && !context) || (!online && scopeLoading && !offlineMember)) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.green} />
@@ -70,6 +82,12 @@ export default function BuklodClusterMembershipGate({
       <Text style={styles.body}>No saved active Cluster membership for this account. Reconnect to verify access; this does not mean you were removed.</Text>
     </View>;
   }
+
+  if (unavailable) return <View style={styles.wrap}>
+    <Text style={styles.title}>Cluster access could not be verified</Text>
+    <Text style={styles.body}>Reconnect or retry. Your saved membership has not been changed.</Text>
+    <Pressable accessibilityRole="button" onPress={()=>void load()} style={styles.button}><Text style={styles.buttonText}>RETRY</Text></Pressable>
+  </View>;
 
   const pending = context?.pending_clusters[0] ?? null;
 

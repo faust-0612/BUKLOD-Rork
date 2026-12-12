@@ -1,0 +1,33 @@
+{
+  "contractVersion": 2,
+  "objective": "Extend real isolated PostgreSQL 17 concurrency testing to credited mentor activity shares, including restoration, replay, pending claim and settlement races.",
+  "baseRef": "ba3c1249c82529b3d96ef8d032abe67b3e193894",
+  "productionBaselineEvidence": "Existing concurrency runner verifies timed awards only. Share correction candidate merged after synthetic tests; real multi-session lock behavior not yet proven.",
+  "chosenApproach": "Extend existing loopback-only fixture runner and isolated PostgreSQL 17 service CI, no production credentials or code changes.",
+  "selectionRationale": "Test actual lock waits rather than infer from single-session PGlite, while retaining prior timed tests.",
+  "preserveBehaviors": [
+    "All previous timed tests retained; no production data or scheduler changes.",
+    "Source restore, claim and settlement use fixture rows only, learner ledger snapshot unchanged."
+  ],
+  "alternativeApproaches": [
+    "Mock concurrency cannot prove lock ordering.",
+    "Live production test would risk actual rewards."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-mentoring-extended-concurrency-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/run-mentoring-finance-concurrency-qa.mjs",
+    "tests/genesis-mentoring-extended-concurrency-security.test.mjs",
+    ".github/workflows/genesis-mentoring-extended-concurrency-qa.yml",
+    ".buklod/scopes/genesis-mentoring-extended-concurrency-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "CI must pass real PostgreSQL 17 with actual concurrent lock waits and exact receipt results.",
+    "Not proof of real production claim RPC or settlement worker parity; separate exact catalog/role verification required."
+  ],
+  "lockedFeatureChanges": []
+}

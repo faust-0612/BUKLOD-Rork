@@ -1,0 +1,5 @@
+# Coordinated Genesis RC, QA only
+
+This branch reconciles exact already-reviewed Genesis release candidate source with integration 26abc36520e24de0bf6a94bbba77c9b8168d1ffd. The first parent cb535e78bf966b5e9df15f17916491613ad15e18 retains the production embargo, package identity, existing main lineage, detached approvals and Academy protections. The integration parent adds the exact Wall v8, media picker/upload, theme and GIF component sources. For the two overlapping paths that differed, the latest Action Tracker theme scope and its test replace only the earlier theme declaration/form styling; workflow permissions and release boundaries are unchanged.
+
+Runs on this branch produce GitHub Actions artifacts only. There is no EAS Update upload, channel remap, migration, or Gradle submission. No artifact is authorized for deployment. The audited backend activation, rollback, and protected release receipt remain separate gates before a coordinated publication. The old production Android runtime 1.3.2 and minimum version are unchanged.

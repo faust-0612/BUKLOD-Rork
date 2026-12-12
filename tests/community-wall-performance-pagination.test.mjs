@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+import vm from 'node:vm';
+const source = readFileSync('src/lib/communityWallPageSession.ts', 'utf8');
+const run = stripTypeScriptTypes(source).replace(/^export\s+/gm, '');
+const { createWallPageSession, beginWallPage, commitWallPage, finishWallPage, chronologicalWallPage } = vm.runInNewContext(run + '\n({ createWallPageSession, beginWallPage, commitWallPage, finishWallPage, chronologicalWallPage })');
+test('append cannot interrupt initial page; offset counts server rows', () => {
+  const s = createWallPageSession();
+  const first = beginWallPage(s, 'account-a:latest', false);
+  assert.equal(beginWallPage(s, 'account-a:latest', true), null);
+  assert.equal(commitWallPage(s, first, 8, 8), true);
+  finishWallPage(s, first);
+  const page = beginWallPage(s, 'account-a:latest', true);
+  assert.equal(page.offset, 8);
+  assert.equal(beginWallPage(s, 'account-a:latest', true), null);
+  commitWallPage(s, page, 8, 8);
+  finishWallPage(s, page);
+  assert.equal(s.nextOffset, 16);
+});
+test('failed append is retryable at the identical offset', () => {
+  const s = createWallPageSession();
+  const first = beginWallPage(s, 'a', false);
+  commitWallPage(s, first, 40, 40); finishWallPage(s, first);
+  const failed = beginWallPage(s, 'a', true); finishWallPage(s, failed);
+  const retry = beginWallPage(s, 'a', true);
+  assert.equal(retry.offset, 40);
+  commitWallPage(s, retry, 2, 40); finishWallPage(s, retry);
+  assert.equal(beginWallPage(s, 'a', true), null);
+});
+test('refresh supersedes an append and stale completion cannot unlock new request', () => {
+  const s = createWallPageSession();
+  const first = beginWallPage(s, 'a', false);
+  commitWallPage(s, first, 8, 8); finishWallPage(s, first);
+  const append = beginWallPage(s, 'a', true);
+  const fresh = beginWallPage(s, 'a', false);
+  assert.equal(commitWallPage(s, append, 8, 8), false);
+  finishWallPage(s, append);
+  assert.equal(s.active, fresh);
+  commitWallPage(s, fresh, 3, 8); finishWallPage(s, fresh);
+  assert.equal(s.nextOffset, 3);
+  assert.equal(s.hasMore, false);
+});
+test('account, location and mode changes isolate pagination', () => {
+  const s = createWallPageSession();
+  const old = beginWallPage(s, 'a:scope-one:latest', false);
+  const next = beginWallPage(s, 'b:scope-two:following', false);
+  assert.equal(next.offset, 0);
+  assert.equal(commitWallPage(s, old, 40, 40), false);
+  finishWallPage(s, old);
+  assert.equal(s.active, next);
+  assert.equal(beginWallPage(s, 'a:scope-one:latest', true), null);
+  commitWallPage(s, next, 8, 8); finishWallPage(s, next);
+  assert.equal(s.nextOffset, 8);
+});
+test('wall integration consumes server offset and bounds pre-sign work', () => {
+  const wall = readFileSync('src/app/(tabs)/buklod.tsx', 'utf8');
+  assert.doesNotMatch(wall, /offset:posts.length/);
+  assert.match(wall, /const offset186L = pageToken.offset/);
+  assert.match(wall, /finishWallPage\(session, pageToken\)/);
+  assert.match(wall, /slice\(0,photoBudget\)/);
+  assert.match(wall, /noteMeasuredRead\(Date.now\(\) - feedStartedAt/);
+});
+
+test('Latest and Following consume server timestamp + ID and do not mix subsequent legacy pages', () => {
+  const cursorRow={id:'20000000-0000-0000-0000-000000000120',created_at:'2026-12-06T04:01:01.123456+00:00'};
+  const packet=chronologicalWallPage([cursorRow],1);
+  assert.equal(packet.cursor.createdAt,cursorRow.created_at);
+  assert.equal(packet.cursor.id,cursorRow.id);
+  assert.equal(chronologicalWallPage([{...cursorRow,created_at:'bad'}],1),null);
+  const s=createWallPageSession(), first=beginWallPage(s,'viewer:latest',false);
+  assert.equal(commitWallPage(s,first,1,1,undefined,packet),true);
+  finishWallPage(s,first);
+  const append=beginWallPage(s,'viewer:latest',true);
+  assert.equal(commitWallPage(s,append,1,1,undefined,packet),false);
+  finishWallPage(s,append);
+  assert.equal(s.chronoCursor.createdAt,cursorRow.created_at);
+  beginWallPage(s,'viewer:following',false);
+  assert.equal(s.chronoCursor,undefined);
+  const wall=readFileSync('src/app/(tabs)/buklod.tsx','utf8');
+  assert.match(wall,/get_buklod_public_community_feed_v8_page/);
+  assert.match(wall,/p_before_created_at:before\?\.createdAt/);
+  assert.match(wall,/!appendPage186L && session\.chronoCursor === undefined/);
+});

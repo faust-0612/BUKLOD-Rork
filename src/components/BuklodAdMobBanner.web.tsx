@@ -26,6 +26,7 @@ export default function BuklodAdMobBanner({
   format = 'adaptive',
   showLabel = true,
   placementId,
+  maxHeight,
 }: Props) {
   return (
     <BuklodWebAdSlot
@@ -34,6 +35,7 @@ export default function BuklodAdMobBanner({
       format={format}
       showLabel={showLabel}
       placementId={placementId}
+      maxHeight={maxHeight}
     />
   );
 }

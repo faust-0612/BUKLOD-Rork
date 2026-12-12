@@ -1,0 +1,15 @@
+{
+  "contractVersion": 2,
+  "objective": "Exercise prospective owner-confirmed attendance rosters in isolated DEV.",
+  "baseRef": "fa58a04d6ab77e87ee059627ec6c7502553b8abb",
+  "productionBaselineEvidence": "Draft #1291 matches baseRef. Checkpoint #1305 remains open. No production verification in this task.",
+  "chosenApproach": "Private invoker function with an empty owner-controlled switch and a single immutable confirmation per event.",
+  "selectionRationale": "The original event id, creator, exact scope and active memberships can be checked together before the attendance window opens.",
+  "alternativeApproaches": ["Current membership backfill would invent historical expectations.", "A public RPC would expand the callable surface before review."],
+  "acceptanceChecks": ["Exercise disabled state, authorization, eligibility, cutoff, replay and lack of attendance side effects in isolated PostgreSQL.", "Check live application and automatic migrations for candidate references."],
+  "preserveBehaviors": ["Existing report authorization and attendance evidence remain independent of the candidate."],
+  "riskAreas": ["Cross-scope identity and historical attendance inference"],
+  "lockedFeatureChanges": [],
+  "regressionTests": ["tests/attendance-roster-standby.test.mjs"],
+  "allowedPaths": [".buklod/scopes/attendance-expected-roster-standby.json", "scripts/dev-candidates/attendance_expected_roster.sql", "tests/attendance-roster-standby.test.mjs", "tests/fixtures/attendance-expected-roster.sql"]
+}

@@ -1,0 +1,36 @@
+{
+  "contractVersion": 2,
+  "objective": "Rehearse existing live comment/reply budget against ten total actions and three per creator, and retain previously approved safety checks on exact consolidated Android artifact.",
+  "baseRef": "21009448d2e6716717403605b00ba00a1b4e1c17",
+  "productionBaselineEvidence": "Dec 7 live R37 route and exact budget digest 8331e58c239e5df98692cbb5d0c3ded0. Dec 3 onward: 3 +2 credits, zero overflow or self-credit, no observed cap saturation. Live reaction milestones differ from simple per-reaction +2; no change to unapproved reward semantics.",
+  "chosenApproach": "Use read-only exact live function definitions in a disposable test-only fixture, do not apply SQL to production. Add existing verified critical suites to exact final workflow.",
+  "selectionRationale": "Validate cap exhaustion without manipulating member balances; verify cumulative integration instead of trusting separate earlier PR successes.",
+  "preserveBehaviors": [
+    "No live policy/ledger changes; existing ad, finance and authorization gates remain.",
+    "No production publisher or mandatory cutoff changes; exact Android export remains nonpublishing."
+  ],
+  "alternativeApproaches": [
+    "Change legacy point rules: wrong active route.",
+    "Use actual member data to force cap: unsafe."
+  ],
+  "riskAreas": [
+    "release-identity",
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-comment-budget-release-security.test.mjs"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-206-coordinated-final-export-qa.yml",
+    ".github/workflows/genesis-wall-comment-budget-qa.yml",
+    "scripts/db-reconcile/run-genesis-wall-comment-budget-fixture.mjs",
+    "tests/fixtures/genesis-wall-comment-budget-live-definition.sql",
+    "tests/genesis-wall-comment-budget-release-security.test.mjs",
+    ".buklod/scopes/genesis-wall-comment-budget-release-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Exact live function fingerprint, synthetic daily/creator cap and invalid source/role/snapshot guards; final workflow reruns existing critical regression suites.",
+    "Fixture does not prove live concurrency or reaction per-action policy. No production activation."
+  ],
+  "lockedFeatureChanges": []
+}

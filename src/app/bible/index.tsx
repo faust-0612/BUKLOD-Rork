@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { repairMojibakeText } from '@/lib/repairMojibakeText';
 import BuklodOccasionalAd from '@/components/BuklodOccasionalAd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -325,7 +326,7 @@ async function chooseEvidencePhoto(): Promise<PhotoDraft | null> {
     return null;
   }
 
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await launchResilientMediaLibrary({
     mediaTypes: ['images'],
     allowsEditing: false,
     allowsMultipleSelection: false,

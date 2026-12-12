@@ -1,0 +1,162 @@
+{
+  "contractVersion": 2,
+  "objective": "Single daily QMP pool, source coverage audit and BP-focused MAIN member earnings UI",
+  "baseRef": "c8df3593361163a6503e1e750cdd26c343c7352e",
+  "productionBaselineEvidence": "Read-only production schema and aggregate BP/QMP activity inventory verified 2026-12-07; served OTA identity not independently verified. Verified Wall and Government source inclusion at current integration base; no overlap with Finance PR paths.",
+  "chosenApproach": "Remove visible internal metrics without breaking old API contract, audit source keys before qualification integration, keep preview isolated.",
+  "selectionRationale": "No duplicate ledger or broad financial migration; avoids speculative conversion.",
+  "alternativeApproaches": [
+    "Client-side rates rejected because public and tamperable",
+    "Blind BP conversion rejected because evidence and deduplication missing"
+  ],
+  "preserveBehaviors": [
+    "One canonical revenue pool and ledger; no payout activation or cash changes",
+    "Historical QMP records and legacy API compatibility",
+    "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+    "No native dependency or runtime change; no secret rates in public source"
+  ],
+  "riskAreas": [
+    "finance",
+    "privacy",
+    "account isolation",
+    "settlement",
+    "backend"
+  ],
+  "regressionTests": [
+    "tests/buklod-qmp-lifetime-visibility.test.mjs",
+    "tests/buklod-daily-admob-report-coverage.test.mjs",
+    "tests/buklod-daily-qmp-finance-security.test.mjs",
+    "supabase/tests/buklod_daily_qmp_finance_security.sql",
+    "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+    "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+    "tests/buklod-daily-admob-batch-integration.test.mjs",
+    "tests/buklod-daily-earnings-member.test.mjs",
+    "supabase/tests/buklod_daily_earnings_member_acl.sql",
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "tests/buklod-faith-participation-qmp.test.mjs",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+    "tests/buklod-faith-qmp-dispatch.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/community-contribution.tsx",
+    "src/components/BuklodCommunityContributionCard.tsx",
+    "src/components/points/BuklodEconomyDashboard.tsx",
+    "tests/buklod-qmp-lifetime-visibility.test.mjs",
+    "docs/BUKLOD_DAILY_QMP_REVENUE_20261207.md",
+    "supabase/finance-dev/bp_qmp_coverage_audit.sql",
+    ".buklod/scopes/daily-qmp-bp-coverage-20261207.json",
+    "supabase/finance-dev/daily_qmp_preview_contract.sql",
+    "supabase/finance-dev/daily_qmp_preview_v1.sql",
+    "supabase/functions/buklod-admob-revenue-preview-sync/daily-report-coverage.mjs",
+    "tests/buklod-daily-admob-report-coverage.test.mjs",
+    "supabase/finance-dev/monthly_daily_weight_reconciliation_contract.sql",
+    "supabase/finance-dev/monthly_daily_weight_reconciliation_v1.sql",
+    "supabase/finance-dev/monthly_daily_weight_settlement_candidate.sql",
+    "tests/buklod-daily-qmp-finance-security.test.mjs",
+    "supabase/tests/buklod_daily_qmp_finance_security.sql",
+    "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+    "supabase/functions/buklod-admob-revenue-preview-sync/index.ts",
+    "supabase/finance-dev/admob_full_date_batch_candidate.sql",
+    "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+    "tests/buklod-daily-admob-batch-integration.test.mjs",
+    "scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs",
+    ".github/workflows/finance-daily-qmp-isolated-qa.yml",
+    "supabase/finance-dev/member_daily_earnings_candidate.sql",
+    "src/lib/buklodDailyEarnings.ts",
+    "tests/buklod-daily-earnings-member.test.mjs",
+    "supabase/tests/buklod_daily_earnings_member_acl.sql",
+    "supabase/finance-dev/faith_participation_qmp_candidate.sql",
+    "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+    "scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs",
+    "tests/buklod-faith-participation-qmp.test.mjs",
+    "supabase/finance-dev/faith_qmp_dispatch_candidate.sql",
+    "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+    "tests/buklod-faith-qmp-dispatch.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "All member UI paths and API minimization verified before release",
+    "Private verified qualification mapping for all eligible groups; daily pool conservation and reversal tests",
+    "Exact RC and backend gates; no standalone or production publication",
+    "Isolated full-date batch validator and writer replay/rollback, stale response and missing day checks; preserve legacy scheduler until explicit opt-in deployment, test current and previous month.",
+    "Execute isolated PGlite PostgreSQL fixture with synthetic records; actual candidate batch, preview and reconciliation SQL tested, legacy monthly writer is a boundary stub. No live database connection or secrets.",
+    "Verify authenticated self-only daily estimate RPC on synthetic separate identities; no QMP payload and no withdrawal entitlement. Keep cutover disabled until all member and admin summary paths agree.",
+    "Faith reading and word adapters execute against isolated source evidence; private policy unseeded; canonical recorder integration, invalidation settlement holds and audited reversals are separate mandatory gates.",
+    "Verify transactional post-cutover capture, bounded trusted dispatch, replay and review states in isolated database; no scheduling or activation until coverage and unresolved evidence review are wired to release/settlement gates."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Scoped member UI and DEV finance preview",
+      "preservedBehaviors": [
+        "One canonical revenue pool and ledger; no payout activation or cash changes",
+        "Historical QMP records and legacy API compatibility",
+        "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+        "No native dependency or runtime change; no secret rates in public source"
+      ],
+      "tests": [
+        "tests/buklod-qmp-lifetime-visibility.test.mjs",
+        "tests/buklod-daily-admob-report-coverage.test.mjs",
+        "tests/buklod-daily-qmp-finance-security.test.mjs",
+        "supabase/tests/buklod_daily_qmp_finance_security.sql",
+        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+        "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+        "tests/buklod-daily-admob-batch-integration.test.mjs",
+        "tests/buklod-daily-earnings-member.test.mjs",
+        "supabase/tests/buklod_daily_earnings_member_acl.sql",
+        "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+        "tests/buklod-faith-participation-qmp.test.mjs",
+        "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+        "tests/buklod-faith-qmp-dispatch.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Hide internal weights and retain earnings/BP",
+      "preservedBehaviors": [
+        "One canonical revenue pool and ledger; no payout activation or cash changes",
+        "Historical QMP records and legacy API compatibility",
+        "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+        "No native dependency or runtime change; no secret rates in public source"
+      ],
+      "tests": [
+        "tests/buklod-qmp-lifetime-visibility.test.mjs",
+        "tests/buklod-daily-admob-report-coverage.test.mjs",
+        "tests/buklod-daily-qmp-finance-security.test.mjs",
+        "supabase/tests/buklod_daily_qmp_finance_security.sql",
+        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+        "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+        "tests/buklod-daily-admob-batch-integration.test.mjs",
+        "tests/buklod-daily-earnings-member.test.mjs",
+        "supabase/tests/buklod_daily_earnings_member_acl.sql",
+        "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+        "tests/buklod-faith-participation-qmp.test.mjs",
+        "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+        "tests/buklod-faith-qmp-dispatch.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Private DEV settlement candidate, immutable month lock, disabled cutover and provider coverage helper; no production migration.",
+      "preservedBehaviors": [
+        "One canonical revenue pool and ledger; no payout activation or cash changes",
+        "Historical QMP records and legacy API compatibility",
+        "Account isolation, estimated versus finalized earnings, BP progress and existing video allowance",
+        "No native dependency or runtime change; no secret rates in public source"
+      ],
+      "tests": [
+        "tests/buklod-daily-admob-report-coverage.test.mjs",
+        "tests/buklod-daily-qmp-finance-security.test.mjs",
+        "supabase/tests/buklod_daily_qmp_finance_security.sql",
+        "supabase/tests/buklod_daily_qmp_finance_reconciliation_v1.sql",
+        "supabase/tests/buklod_admob_full_date_batch_v1.sql",
+        "tests/buklod-daily-admob-batch-integration.test.mjs",
+        "tests/buklod-daily-earnings-member.test.mjs",
+        "supabase/tests/buklod_daily_earnings_member_acl.sql",
+        "supabase/tests/buklod_faith_participation_qmp_v1.sql",
+        "tests/buklod-faith-participation-qmp.test.mjs",
+        "supabase/tests/buklod_faith_qmp_dispatch_v1.sql",
+        "tests/buklod-faith-qmp-dispatch.test.mjs"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "objective": "Show canonical cumulative available revenue on Genesis Home independently of monthly QMP, with separate nonwithdrawable estimate and explicit previous-month finalization state",
+  "baseRef": "9e86c460311c9d350581cce9adea8b1489b9d24f",
+  "productionBaselineEvidence": "verified: production Supabase monthly earnings RPC exists, cash ledger and finalized settlements are empty, economics/settlement/withdrawal/payout controls OFF. November official estimate 7012 centavos, QMP 9567 across 37 qualified accounts. No reconciled eligible revenue credits in Finance entries. Genesis source base inspected, live OTA fingerprint not verified.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-home-available-revenue-20261202.json",
+    "src/components/BuklodCommunityContributionCard.tsx",
+    "tests/community-revenue-member-ui-20261109.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Home primary amount uses auth-scoped canonical available_finalized_minor, independent of current month and excluding reserved/paid funds",
+    "Current estimate and projected total remain clearly nonwithdrawable; prior month awaiting finalization is explicit",
+    "Unknown balance displays unavailable/loading, not invented zero; account switch remounts state",
+    "Verify focused member UI and monthly carryforward tests; preserve existing financial controls and do not create cash",
+    "No production OTA until exact consolidated RC build and release checks pass"
+  ],
+  "regressionTests": [
+    "tests/community-revenue-member-ui-20261109.test.mjs",
+    "tests/buklod-monthly-earnings-carryforward-20261111.test.mjs"
+  ],
+  "native_change": false,
+  "contractVersion": 2,
+  "historicalMetadataNormalization": true,
+  "chosenApproach": "Preserve canonical available finalized amount and distinction from nonwithdrawable estimates.",
+  "selectionRationale": "Normalize archival metadata for cumulative source review only; original evidence and hold status remain unchanged.",
+  "preserveBehaviors": [
+    "Preserve canonical available finalized amount and distinction from nonwithdrawable estimates.",
+    "No production authorization inferred."
+  ],
+  "alternativeApproaches": [
+    "Discard historical record: loses traceability.",
+    "Treat historical record as live approval: rejected."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "productionOtaAuthorized": false
+}

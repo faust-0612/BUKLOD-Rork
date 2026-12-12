@@ -10,7 +10,7 @@
  *   with a bounded foreground inbox check as a lost-push fallback.
  * - Dismissal is account+incident scoped, never cancels an SOS server-side.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import {
@@ -88,19 +88,24 @@ function titleCase(category: string) {
 
 export default function BuklodGlobalEmergencyHost() {
   const { user } = useAuth();
+  return user?.id ? <AccountEmergencyHost key={user.id} owner={user.id} /> : null;
+}
+
+function AccountEmergencyHost({ owner }: { owner: string }) {
   const { config } = useRuntimeConfig();
-  const owner = user?.id ?? null;
   const [shown, setShown] = useState<DisplayState | null>(null);
+  const visibleIncident = useRef(shown);
+  useLayoutEffect(() => { visibleIncident.current = shown; }, [shown]);
   const [submitting, setSubmitting] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const accountEpoch = useRef(0);
   const dismissed = useRef<Set<string>>(new Set());
   const inboxInFlight = useRef(false);
   const lastInboxCheck = useRef(0);
-  const currentOwner = useRef(owner);
+  const currentOwner = useRef<string | null>(owner);
   const candidateInFlight = useRef<Set<string>>(new Set());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     currentOwner.current = owner;
     const epoch = ++accountEpoch.current;
     dismissed.current = new Set();
@@ -114,7 +119,7 @@ export default function BuklodGlobalEmergencyHost() {
       dismissed.current = new Set(Array.isArray(parsed)
         ? parsed.filter(isBuklodEmergencyId).slice(-48) : []);
     }).catch(() => undefined);
-    return () => { cancelled = true; };
+    return () => { cancelled = true; currentOwner.current = null; ++accountEpoch.current; };
   }, [owner]);
 
   const loadVerified = useCallback(async (
@@ -171,9 +176,15 @@ export default function BuklodGlobalEmergencyHost() {
   }, [owner]);
 
   const offer = useCallback(async (signal: BuklodEmergencySignal, quiet = false) => {
-    if (!owner || !foreground || !isBuklodEmergencyId(signal.incidentId)) return;
+    if (currentOwner.current !== owner || !foreground || !isBuklodEmergencyId(signal.incidentId)) return;
     const epoch = accountEpoch.current;
     const id = signal.incidentId;
+    if (signal.tapped) {
+      dismissed.current.delete(id);
+      setShown(current => current?.incidentId === id
+        ? { ...current, minimized: false, verified: false, emergency: null, checking: true, error: null }
+        : current);
+    }
     if (candidateInFlight.current.has(id)) return;
     candidateInFlight.current.add(id);
     const minimized = dismissed.current.has(id);
@@ -199,10 +210,10 @@ export default function BuklodGlobalEmergencyHost() {
         if (quiet && current?.verified && !current.minimized && current.incidentId !== id) return current;
         if (current?.incidentId === id) {
           return { ...current, emergency: incident, verified: true, checking: false,
-            error: null, minimized: current.minimized || minimized };
+            error: null, minimized: current.minimized };
         }
         return { ownerId: owner, incidentId: id, origin: signal.origin, emergency: incident,
-          verified: true, checking: false, error: null, minimized };
+          verified: true, checking: false, error: null, minimized: dismissed.current.has(id) };
       });
     } catch {
       if (accountEpoch.current !== epoch) return;
@@ -215,9 +226,10 @@ export default function BuklodGlobalEmergencyHost() {
     }
   }, [owner, foreground, loadVerified]);
 
-  useEffect(() => subscribeBuklodEmergencySignal(signal => {
-    void offer(signal);
-  }), [offer]);
+  useLayoutEffect(() => {
+    if (!foreground || config?.update_required || config?.maintenance_mode) return;
+    return subscribeBuklodEmergencySignal(signal => { void offer(signal); });
+  }, [offer, foreground, config?.update_required, config?.maintenance_mode]);
 
   const scanInbox = useCallback(async () => {
     if (!owner || !foreground || inboxInFlight.current ||
@@ -295,7 +307,7 @@ export default function BuklodGlobalEmergencyHost() {
 
   const respond = useCallback(async (type: 'CAN_HELP'|'ON_MY_WAY'|'CANNOT_HELP'|'FALSE_ALERT') => {
     if (!shown?.verified || shown.ownerId !== owner || shown.origin !== 'recipient' || submitting ||
-        shown.emergency?.status !== 'ACTIVE') return;
+        (!shown.emergency || !freshActive(shown.emergency))) return;
     const id = shown.incidentId;
     if (type === 'FALSE_ALERT') {
       Alert.alert('Report a possible false SOS?', 'Only flag suspected abuse, not an incident you cannot personally verify.', [
@@ -308,15 +320,20 @@ export default function BuklodGlobalEmergencyHost() {
     await respondConfirmed(type);
 
     async function respondConfirmed(responseType: 'CAN_HELP'|'ON_MY_WAY'|'CANNOT_HELP'|'FALSE_ALERT') {
+      const current = visibleIncident.current;
+      if (currentOwner.current !== owner || current?.incidentId !== id || !current.verified ||
+          current.origin !== 'recipient' || !current.emergency || !freshActive(current.emergency)) return;
       setSubmitting(true);
       try {
         const { error } = await supabase.rpc('buklod_help_respond', {
           p_request_id: id, p_response_type: responseType,
         });
+        if (currentOwner.current !== owner) return;
         if (error) throw error;
         if (responseType === 'CANNOT_HELP') minimize();
         else void offer({ incidentId: id, origin: 'recipient' });
       } catch (error: any) {
+        if (currentOwner.current !== owner) return;
         Alert.alert('Response not saved',
           String(error?.message ?? 'Please check nearby safety alerts and retry.'));
       } finally {
@@ -333,13 +350,16 @@ export default function BuklodGlobalEmergencyHost() {
       { text: 'Not now', style: 'cancel' },
       { text: 'Enable and verify', onPress: () => {
         void (async () => {
+          if (currentOwner.current !== owner) return;
           setSubmitting(true);
           try {
             const permission = await Location.requestForegroundPermissionsAsync();
+            if (currentOwner.current !== owner) return;
             if (permission.status !== 'granted') throw new Error('Location permission was not granted.');
             const position = await Location.getCurrentPositionAsync({
               accuracy: Location.Accuracy.Balanced,
             });
+            if (currentOwner.current !== owner) return;
             const { error } = await supabase.rpc('buklod_help_update_presence', {
               p_latitude: position.coords.latitude,
               p_longitude: position.coords.longitude,
@@ -348,6 +368,7 @@ export default function BuklodGlobalEmergencyHost() {
             if (error) throw error;
             void offer({ incidentId: shown.incidentId, origin: 'recipient' });
           } catch (error: any) {
+            if (currentOwner.current !== owner) return;
             Alert.alert('Nearby safety alerts unavailable',
               String(error?.message ?? 'Please try again from Home.'));
           } finally {
@@ -365,15 +386,18 @@ export default function BuklodGlobalEmergencyHost() {
       { text: 'Keep active', style: 'cancel' },
       { text: "I'm safe · Resolve", onPress: () => {
         void (async () => {
+          if (currentOwner.current !== owner) return;
           setSubmitting(true);
           try {
             const { error } = await supabase.rpc('buklod_help_resolve', {
               p_request_id: id, p_status: 'RESOLVED',
             });
+            if (currentOwner.current !== owner) return;
             if (error) throw error;
             dismissed.current.add(id);
             setShown(current => current?.incidentId === id ? null : current);
           } catch (error: any) {
+            if (currentOwner.current !== owner) return;
             Alert.alert('Could not resolve SOS', String(error?.message ?? 'Retry while connected.'));
           } finally {
             setSubmitting(false);

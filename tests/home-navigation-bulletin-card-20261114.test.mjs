@@ -15,11 +15,19 @@ test('owner-retired bulletin drawer is absent in mobile and desktop Home', () =>
   assert.match(merged, /<BuklodHomeScopeBulletins \/>/, 'original bulletin component is not deleted or modified');
 });
 
-test('personal Home launcher moves to Family with the original household route', () => {
+test('owner-restored Bahay button opens the real household on mobile and desktop while Family remains intact', () => {
   const family=fs.readFileSync('src/app/profile/buklod-family.tsx','utf8');
   assert.ok(family.includes('My BUKLOD Home') && family.includes("router.push('/personal-home'"));
   assert.ok(family.includes("colors={['#102D41', '#115A58', '#168A70']}"));
-  assert.ok(!cards.includes('My BUKLOD Home') && !cards.includes('Online Consultation'));
+  assert.ok(cards.includes('My House · Bahay') && cards.includes("router.push('/personal-home' as any)"));
+  assert.ok(cards.includes('accessibilityLabel="Open My House (Bahay)"'));
+  assert.equal(hub.split('<BuklodHomeUtilityCards />').length-1,2);
+  for (const suffix of ['', '.native', '.web']) {
+    assert.match(fs.readFileSync('src/app/personal-home/index'+suffix+'.tsx','utf8'), /export default BuklodPersonalHomeE2E/);
+  }
+  assert.match(fs.readFileSync('src/components/home/BuklodPersonalHomeE2E.tsx','utf8'), /export default BuklodBahayHome/);
+  assert.ok(cards.includes("router.push('/children-stories' as any)") && !cards.includes('Online Consultation'));
+  assert.doesNotMatch(cards, /\/season2\/my-world|\/buklod-map|\/games|openBundledBuklodWorld/);
 });
 
 test('Health Center stays under Health while Home ads, map, Today, SOS and QMP remain', () => {

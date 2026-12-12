@@ -1,0 +1,55 @@
+{
+  "contractVersion": 2,
+  "objective": "Restore readable dark Genesis Cluster detail and editor text; verify managed scope navigation.",
+  "baseRef": "708bf6b31ad698715f69b823f7d182aa048be7c0",
+  "productionBaselineEvidence": "Issue #1305 records the exact QA source. Installed production OTA was not inspected.",
+  "chosenApproach": "Change the foreground on the affected surfaces and bound the composite artwork opacity behind card text.",
+  "selectionRationale": "Component-local colors preserve existing selected, light-theme and brand surfaces.",
+  "alternativeApproaches": [
+    "Replacing global green and muted tokens would change unrelated light surfaces.",
+    "Hard-coded palette snapshots miss the active style overrides and translucent layers."
+  ],
+  "riskAreas": [
+    "faith-cluster",
+    "theme-contrast"
+  ],
+  "preserveBehaviors": [
+    "Preserve the Galaxy artwork, First Light treatment, icon-only managed tabs, accessible names, role checks, route handling, uploads and reads."
+  ],
+  "acceptanceChecks": [
+    "Mounted managed scope route exposes selected/inactive controls and changes section on press.",
+    "Cluster widget, notice, attachment and retry labels meet 4.5:1 on the rendered surface."
+  ],
+  "regressionTests": [
+    "tests/genesis-cluster-scope-contrast.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-cluster-dark-contrast-20261208.json",
+    "src/components/BuklodClusterHomeCommandCenterImpl.tsx",
+    "tests/genesis-cluster-scope-contrast.test.cjs",
+    "tests/genesis-dashboard-contrast-asset-integrity-20261120.test.mjs"
+  ],
+  "productionMutation": false,
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Cluster surface-specific text contrast.",
+      "preservedBehaviors": [
+        "Preserve the Galaxy artwork, First Light treatment, icon-only managed tabs, accessible names, role checks, route handling, uploads and reads."
+      ],
+      "tests": [
+        "tests/genesis-cluster-scope-contrast.test.cjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Cluster surface-specific text contrast.",
+      "preservedBehaviors": [
+        "Preserve the Galaxy artwork, First Light treatment, icon-only managed tabs, accessible names, role checks, route handling, uploads and reads."
+      ],
+      "tests": [
+        "tests/genesis-cluster-scope-contrast.test.cjs"
+      ]
+    }
+  ]
+}

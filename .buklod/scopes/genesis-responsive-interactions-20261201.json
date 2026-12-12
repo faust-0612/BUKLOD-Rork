@@ -1,0 +1,41 @@
+{
+  "objective": "Reduce blocked reaction interactions and navigation feedback latency without weakening scope isolation, points or visible ads",
+  "baseRef": "f1014d4600d1e8819ec8cc967d38685a15a36efa",
+  "productionBaselineEvidence": "Pinned dev/genesis-connect-messenger-reliability-20261130 source f1014d4600d1e8819ec8cc967d38685a15a36efa inspected as development comparison only. Live Android OTA fingerprint and runtime latency have NOT been verified; no production release authorization.",
+  "allowedPaths": [
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/post/[id].tsx",
+    "src/components/BuklodConnectThread.tsx",
+    "src/components/BuklodExclusiveScopeCommunity.tsx",
+    "src/components/BuklodPersistentBottomNav.tsx",
+    "src/components/BuklodReactionAction.tsx",
+    "tests/responsive-interactions-20261201.test.mjs",
+    ".github/workflows/engineering-accountability.yml",
+    ".buklod/scopes/genesis-responsive-interactions-20261201.json"
+  ],
+  "acceptanceChecks": [
+    "Independent post, comment, photo, scoped-community and Connect message reaction guards; same-target toggles serialized",
+    "Optimistic photo feedback and scoped rollback; stale Connect read and account/session guards",
+    "Valid-release navigation, authorized scope switching, existing visible ads and speculative warmup preserved",
+    "Run responsive-interactions source regressions, TypeScript, existing CI contracts, and device latency and ad acceptance before release"
+  ],
+  "contractVersion": 2,
+  "historicalMetadataNormalization": true,
+  "chosenApproach": "Retain independent reaction guards, scoped rollback and account-safe navigation.",
+  "selectionRationale": "Normalize archival metadata for cumulative source review only; original evidence and hold status remain unchanged.",
+  "preserveBehaviors": [
+    "Retain independent reaction guards, scoped rollback and account-safe navigation.",
+    "No production authorization inferred."
+  ],
+  "alternativeApproaches": [
+    "Discard historical record: loses traceability.",
+    "Treat historical record as live approval: rejected."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/responsive-interactions-20261201.test.mjs"
+  ],
+  "productionOtaAuthorized": false
+}

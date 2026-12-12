@@ -1,0 +1,37 @@
+name: Genesis independent ABAKA and Tracker regression diagnosis (no publish)
+on:
+  push:
+    branches:
+      - dev/genesis-main-package-update-isolation-20261203
+    paths:
+      - '.eas/workflows/genesis-abaka-tracker-separated-qa.yml'
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS_BACKEND_SEPARATED_QA') }}
+jobs:
+  abaka:
+    name: ABAKA full historical behavior suite
+    runs_on: linux-medium
+    image: sdk-57
+    steps:
+      - uses: eas/checkout
+      - name: Install isolated PostgreSQL tools if missing
+        run: |
+          set -euo pipefail
+          if ! find /usr/lib/postgresql -path '*/bin/initdb' -print 2>/dev/null | grep -q initdb; then
+            if [ "$(id -u)" = 0 ]; then apt-get update && apt-get install -y postgresql postgresql-client; else sudo apt-get update && sudo apt-get install -y postgresql postgresql-client; fi
+          fi
+      - name: Full ABAKA fixture suite
+        run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh abaka
+  tracker:
+    name: Action Tracker full historical behavior suite
+    runs_on: linux-medium
+    image: sdk-57
+    steps:
+      - uses: eas/checkout
+      - name: Install isolated PostgreSQL tools if missing
+        run: |
+          set -euo pipefail
+          if ! find /usr/lib/postgresql -path '*/bin/initdb' -print 2>/dev/null | grep -q initdb; then
+            if [ "$(id -u)" = 0 ]; then apt-get update && apt-get install -y postgresql postgresql-client; else sudo apt-get update && sudo apt-get install -y postgresql postgresql-client; fi
+          fi
+      - name: Full Tracker fixture suite
+        run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh tracker

@@ -1,0 +1,66 @@
+name: Academy QR managed ingress local QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'services/academy-qr-ingress/**'
+      - 'public/verify-academy-certificate.*'
+      - 'scripts/configure-academy-qr-web-export.mjs'
+      - 'tests/buklod-academy-paper-verification.test.mjs'
+      - 'supabase/functions/buklod-academy-verify-paper-v2/**'
+      - 'tests/academy-qr-*-security.test.mjs'
+      - 'tests/academy-qr-pdf-relay.fixture.mjs'
+      - 'supabase/functions/buklod-academy-paper-v1/index.ts'
+      - 'supabase/functions/_shared/academy-paper-verification.mjs'
+      - '.github/workflows/academy-qr-managed-ingress-qa.yml'
+  push:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'services/academy-qr-ingress/**'
+      - 'public/verify-academy-certificate.*'
+      - 'scripts/configure-academy-qr-web-export.mjs'
+      - 'tests/buklod-academy-paper-verification.test.mjs'
+      - 'supabase/functions/buklod-academy-verify-paper-v2/**'
+      - 'tests/academy-qr-*-security.test.mjs'
+      - 'tests/academy-qr-pdf-relay.fixture.mjs'
+      - 'supabase/functions/buklod-academy-paper-v1/index.ts'
+      - 'supabase/functions/_shared/academy-paper-verification.mjs'
+      - '.github/workflows/academy-qr-managed-ingress-qa.yml'
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the PDF rasterizer for the synthetic QR scan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Test provider and Edge contracts with synthetic proof, no deployment credentials
+        run: |
+          npm ci --ignore-scripts --prefix services/academy-qr-ingress
+          npm test --prefix services/academy-qr-ingress
+          node --test tests/academy-qr-browser-security.test.mjs tests/buklod-academy-paper-verification.test.mjs
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/academy-fixture" --no-audit --no-fund @electric-sql/pglite@0.3.15 pdf-lib@1.17.1 qrcode@1.5.4 pngjs@7.0.0 jsqr@1.4.0
+          ACADEMY_TEST_DEPENDENCIES="$RUNNER_TEMP/academy-fixture" node --test tests/academy-qr-pdf-relay.fixture.mjs
+          export PGLITE_ENTRY="$RUNNER_TEMP/academy-fixture/node_modules/@electric-sql/pglite/dist/index.js"
+          node scripts/db-reconcile/run-academy-qr-database-budget-fixture.mjs
+          node --input-type=module <<'NODE'
+          import {readFile} from 'node:fs/promises';
+          import {pathToFileURL} from 'node:url';
+          const {PGlite}=await import(pathToFileURL(process.env.PGLITE_ENTRY));
+          const db=new PGlite();
+          try {
+            await db.exec('create role anon; create role authenticated; create role service_role; create table public.buklod_university_awards(id uuid primary key,status text,paper_status text);');
+            await db.exec(await readFile('supabase/migrations/20261206011800_academy_public_qr_lookup_budget.sql','utf8'));
+            await db.exec(await readFile('supabase/tests/academy_qr_ingress_v2_role_contract.sql','utf8'));
+            console.log('ACADEMY_QR_UPSTREAM_ROLE_CONTRACT_PASS');
+          } finally {await db.close();}
+          NODE

@@ -1,0 +1,165 @@
+name: BUKLOD Genesis Android production promotion
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/genesis-only-production-promote-20261206, release/genesis-coordinated-direct-android-20261206, dev/genesis-protected-preserved-intake-20261212, dev/genesis-protected-cdn-20261212]
+    paths:
+      - '.github/workflows/genesis-android-production-promotion.yml'
+      - 'scripts/promote-protected-genesis-android.cjs'
+      - 'scripts/read-genesis-protected-android-artifact.cjs'
+      - 'scripts/verify-genesis-protected-android-archive.py'
+      - 'tests/genesis-android-production-promotion.test.cjs'
+      - 'tests/academy-qr-database-budget.test.mjs'
+      - 'scripts/db-reconcile/run-academy-qr-database-budget-fixture.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: buklod-production-android-ota
+  cancel-in-progress: false
+jobs:
+  existing-artifact-readback:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/genesis-only-production-promote-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC: 'true'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      BUKLOD_APP_TARGET: main
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify guarded publisher and isolated Academy database contracts
+        run: |
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/genesis-fixture" --no-audit --no-fund @electric-sql/pglite@0.3.15
+          export PGLITE_ENTRY="$RUNNER_TEMP/genesis-fixture/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test tests/genesis-android-production-promotion.test.cjs tests/academy-qr-database-budget.test.mjs
+          node scripts/db-reconcile/run-academy-qr-database-budget-fixture.mjs
+      - name: Resolve Expo project without exporting or rebuilding
+        run: npm ci --ignore-scripts
+      - name: Read the already uploaded Expo group and verify its hosted bundle; never publish
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node scripts/promote-protected-genesis-android.cjs --read-existing-receipt
+  direct-artifact-qa:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/genesis-coordinated-direct-android-20261206'
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test Android delivery boundaries without real production credentials
+        run: node --test tests/genesis-android-production-promotion.test.cjs
+      - name: Rehearse exact artifact intake without Expo or backend credentials
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+          const {downloadArtifact}=require('./scripts/read-genesis-protected-android-artifact.cjs');
+          (async()=>{
+            const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genesis-artifact-qa-'));
+            try {
+              await downloadArtifact({workflowRunId:47609649949,artifactId:15970773826,
+                sourceSha:'c758b2860f8f552eeef6a5763378639be33b1427',releaseSha:process.env.GITHUB_SHA,
+                archiveSha256:'36cb3ad7677cab4c6d1b83b787c6d9ad127030bcf7b852ec7ea09e3c38b706b5',
+                bundleSha256:'c98357c758504b37132ea83a409fec000ad3f2fe497377b620883bb22837fa1c'},
+                dir,process.env.GITHUB_TOKEN);
+              console.log('EXACT_GENESIS_ARTIFACT_DOWNLOAD_PASS (QA only; no Expo publish)');
+            } finally { await fs.rm(dir,{recursive:true,force:true}); }
+          })().catch(e=>{console.error(String(e.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1;});
+          NODE
+  preserved-intake-qa:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/genesis-protected-preserved-intake-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Focused release intake and fail-closed tests
+        run: node --test tests/genesis-android-production-promotion.test.cjs
+      - name: Verify exact preserved ZIP and original bundle, no publication
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+          const {downloadArtifact}=require('./scripts/read-genesis-protected-android-artifact.cjs');
+          (async()=>{
+            const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genesis-preserved-qa-'));
+            try{
+              await downloadArtifact({...{"sourceSha":"9d80398b07fbe988f188bd50eaca7c419c3c4958","workflowRunId":48570123410,"artifactId":16417681491,"archiveSha256":"c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6","bundleSha256":"8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1"},releaseSha:process.env.GITHUB_SHA,preservedArchive:{"workflowRunId":48968345458,"artifactId":16614028400,"archiveSha256":"1307dd4681d4328281fb567176f3a810f942b2fb5d697f6f16cbd67481b84876","sourceSha":"bede5ae8e455ee1333d967b823be6ef1eb23f82c"}},dir,process.env.GITHUB_TOKEN);
+              console.log('PRESERVED_EXACT_ARCHIVE_AND_BUNDLE_VERIFIED; NO PUBLICATION');
+            }finally{await fs.rm(dir,{recursive:true,force:true});}
+          })().catch(e=>{console.error(String(e.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1;});
+          NODE
+  cdn-protocol-qa:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/genesis-protected-cdn-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify protected Expo CDN protocol and existing release guards without credentials
+        run: node --test tests/genesis-android-production-promotion.test.cjs
+  promote:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    environment: production
+    env:
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC: 'true'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      BUKLOD_APP_TARGET: main
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked Expo config plugins
+        run: npm ci --ignore-scripts
+      - name: Publish approved immutable Genesis Android artifact without an Expo test upload
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
+          BUKLOD_GENESIS_BACKEND_CUTOVER_JSON: ${{ secrets.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON }}
+        run: node scripts/promote-protected-genesis-android.cjs
+
+

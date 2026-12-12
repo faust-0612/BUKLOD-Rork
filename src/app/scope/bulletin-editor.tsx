@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ActivityIndicator,
@@ -20,6 +21,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/AuthProvider';
+import { getMyBuklodScopes } from '@/lib/buklodScope';
 import { colors } from '@/lib/theme';
 import BuklodSubmissionAdSlot from '@/components/BuklodSubmissionAdSlot';
 import { warmBuklodAdOpportunity, showBuklodAdOpportunity } from '@/lib/buklodAdOpportunities';
@@ -92,6 +95,14 @@ export default function ScopeBulletinEditor() {
     ? params.scopeId[0]
     : params.scopeId;
 
+  const { user } = useAuth();
+  const owner = user?.id;
+  const contextKey = JSON.stringify([owner, scopeId]);
+  const currentContext = useRef(contextKey);
+  currentContext.current = contextKey;
+  const [verifiedContext, setVerifiedContext] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [scope, setScope] = useState<ScopeRow | null>(null);
   const [bulletinId, setBulletinId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -126,6 +137,20 @@ export default function ScopeBulletinEditor() {
 
   useEffect(() => {
     let active = true;
+    const isCurrent = () => active && currentContext.current === contextKey;
+    setLoading(true);
+    setLoadError(null);
+    setVerifiedContext(null);
+    setScope(null);
+    setBulletinId(null);
+    setTitle('');
+    setBody('');
+    setPinned(false);
+    setExistingMediaPath(null);
+    setExistingMediaKind(null);
+    setExistingMediaUrl(null);
+    setPicked(null);
+    setFeedback(null);
 
     const load = async () => {
       try {
@@ -133,11 +158,9 @@ export default function ScopeBulletinEditor() {
           throw new Error('Missing scope.');
         }
 
-        const { data: scopeRows, error: scopeError } = await (supabase as any).rpc(
-          'buklod_my_scopes',
-        );
-
-        if (scopeError) throw scopeError;
+        if (!owner) throw new Error('Please sign in again.');
+        // Fresh server membership check; never use cached admin status to enable editing.
+        const scopeRows = await getMyBuklodScopes({ fresh: true, expectedUserId: owner });
 
         const selected = (scopeRows ?? []).find(
           (item: ScopeRow) => item.scope_id === scopeId,
@@ -153,8 +176,7 @@ export default function ScopeBulletinEditor() {
           throw new Error('Only the community admin can edit this bulletin.');
         }
 
-        if (!active) return;
-        setScope(selected);
+        if (!isCurrent()) return;
 
         const { data: rows, error: bulletinError } = await supabase
           .from('buklod_scope_bulletins')
@@ -164,6 +186,11 @@ export default function ScopeBulletinEditor() {
           .limit(1);
 
         if (bulletinError) throw bulletinError;
+        if (!isCurrent()) return;
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!isCurrent() || sessionData.session?.user?.id !== owner) return;
+        setScope(selected);
+        setVerifiedContext(contextKey);
 
         const item = rows?.[0] ?? null;
         if (item && active) {
@@ -175,25 +202,24 @@ export default function ScopeBulletinEditor() {
           setExistingMediaKind(item.media_kind ?? null);
 
           if (item.media_path) {
-            const { data: signed, error: signedError } = await supabase.storage
-              .from('scope-bulletin-media')
-              .createSignedUrl(item.media_path, 3600);
-
-            if (!signedError && active) {
-              setExistingMediaUrl(signed?.signedUrl ?? null);
-            }
+            // Media preview is optional and must not block the verified editor.
+            void (async () => {
+              try {
+                const { data: signed, error: signedError } = await supabase.storage
+                  .from('scope-bulletin-media').createSignedUrl(item.media_path!, 3600);
+                if (!signedError && isCurrent()) setExistingMediaUrl(signed?.signedUrl ?? null);
+              } catch { /* The existing media path remains intact. */ }
+            })();
           }
         }
       } catch (error) {
+        if (!isCurrent()) return;
         const message = String((error as any)?.message ?? error);
-        Alert.alert('Bulletin', message, [
-          {
-            text: 'OK',
-            onPress: () => router.back(),
-          },
-        ]);
+        setLoadError(/timed?\s*out|timeout|network|fetch|connection|503|504/i.test(message)
+          ? 'Connection is slow. Retry to securely load your bulletin.'
+          : 'Bulletin access or content could not be verified. Retry or return to the community.');
       } finally {
-        if (active) setLoading(false);
+        if (isCurrent()) setLoading(false);
       }
     };
 
@@ -202,7 +228,7 @@ export default function ScopeBulletinEditor() {
     return () => {
       active = false;
     };
-  }, [scopeId]);
+  }, [scopeId, owner, contextKey, loadAttempt]);
 
   const pickMedia = async () => {
     setFeedback(null);
@@ -216,7 +242,7 @@ export default function ScopeBulletinEditor() {
       return;
     }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const result = await launchResilientMediaLibrary({
       mediaTypes: ['images', 'videos'] as any,
       allowsMultipleSelection: false,
       quality: 0.88,
@@ -239,7 +265,7 @@ export default function ScopeBulletinEditor() {
   const save = async () => {
     setFeedback(null);
 
-    if (!scopeId || !scope || !scope.is_admin) {
+    if (!scopeId || !scope || !scope.is_admin || verifiedContext !== contextKey || !owner || saving) {
       reportSaveError('Your Cluster Admin access could not be verified. Reopen the cluster and try again.');
       return;
     }
@@ -258,7 +284,7 @@ export default function ScopeBulletinEditor() {
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
 
-      if (authError || !authData.user) {
+      if (authError || !authData.user || authData.user.id !== owner || currentContext.current !== contextKey) {
         throw authError ?? new Error('Please sign in again.');
       }
 
@@ -282,6 +308,7 @@ export default function ScopeBulletinEditor() {
         if (uploadError) throw uploadError;
       }
 
+      if (currentContext.current !== contextKey) throw new Error('Account or community changed. Reopen the bulletin.');
       const payload = {
         scope_id: scopeId,
         title: cleanTitle,
@@ -337,7 +364,21 @@ export default function ScopeBulletinEditor() {
     );
   }
 
-  if (!scope || !scopeId) return null;
+  if (loadError || !scope || !scopeId || verifiedContext !== contextKey) {
+    return (
+      <View style={[styles.loading, { padding: 24, gap: 12 }]}>
+        <Text accessibilityRole="alert" style={styles.feedbackText}>
+          {loadError ?? 'Bulletin access could not be verified.'}
+        </Text>
+        <Pressable accessibilityRole="button" style={styles.publish} onPress={() => setLoadAttempt(value => value + 1)}>
+          <Text style={styles.publishText}>RETRY</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.back()}>
+          <Text style={styles.mediaButtonText}>RETURN TO COMMUNITY</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <BuklodScopedWorkspaceScrollView

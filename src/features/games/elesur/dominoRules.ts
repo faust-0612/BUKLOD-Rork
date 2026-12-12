@@ -58,9 +58,9 @@ function starterFor(hands: readonly (readonly number[])[]): { player: DominoPlay
   return chosen;
 }
 
-export function createDominoRound(round: number): DominoRound {
+export function createDominoRound(round: number, variation=0): DominoRound {
   if (!Number.isInteger(round) || round < 0) throw new Error('Invalid domino round');
-  const deck = shuffled(0x31ab17 + round * 7919);
+  const deck = shuffled(((0x31ab17 + round * 7919)^Math.imul(variation|0,0x9e3779b1))||1);
   const hands: [number[], number[]] = [deck.slice(0, 7), deck.slice(7, 14)];
   const { player, id } = starterFor(hands);
   const tile = DOMINO_TILES[id];
@@ -167,8 +167,17 @@ export function takeDominoAiTurn(start: DominoRound): DominoRound {
     if (moves.length) {
       moves.sort((a, b) => {
         const x = DOMINO_TILES[a.id], y = DOMINO_TILES[b.id];
-        return (y.a + y.b + (y.a === y.b ? 2 : 0)) -
-          (x.a + x.b + (x.a === x.b ? 2 : 0)) || a.id - b.id;
+        const score=(move:typeof a,tile:DominoTile)=>{
+          const pip=tile.a+tile.b+(tile.a===tile.b?2:0);
+          if(round.round===0)return pip;
+          const next=playDomino(round,1,move.id,move.side);
+          if(next.winner==='ai')return 1000;
+          if(next.winner==='human')return -1000;
+          const ownMobility=dominoLegalMoves(next,1).length;
+          // Later opponents plan their own future matches; no hidden human-hand inspection.
+          return pip+ownMobility*(round.round>=2?4:2);
+        };
+        return score(b,y)-score(a,x)||a.id-b.id;
       });
       return playDomino(round, 1, moves[0].id, moves[0].side);
     }

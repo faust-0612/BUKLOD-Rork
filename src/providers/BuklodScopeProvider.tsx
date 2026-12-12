@@ -98,25 +98,49 @@ export function BuklodScopeProvider({
 
   const [loading, setLoading] =
     useState(true);
+  const [resolvedOwner,setResolvedOwner] = useState<string | null>(null);
 
   const [error, setError] =
     useState<string | null>(null);
 
   const scopesRef = useRef(scopes);
-  scopesRef.current = scopes;
   const activeScopeRef = useRef(activeScope);
-  activeScopeRef.current = activeScope;
+  const currentAccountRef = useRef(user?.id);
+  const scopeOwnerRef = useRef<string | undefined>(undefined);
+  const refreshGeneration = useRef(0);
+  const selectionGeneration = useRef(0);
+  if (currentAccountRef.current !== user?.id) {
+    currentAccountRef.current = user?.id;
+    scopeOwnerRef.current = undefined;
+    scopesRef.current = [];
+    activeScopeRef.current = null;
+    refreshGeneration.current += 1;
+    selectionGeneration.current += 1;
+  }
 
   const refresh =
     useCallback(async () => {
-      if (!user?.id) {
+      const owner = user?.id;
+      const generation = ++refreshGeneration.current;
+      const isCurrent = () => currentAccountRef.current === owner && refreshGeneration.current === generation;
+      if (!owner) {
+        scopesRef.current = [];
+        activeScopeRef.current = null;
+        scopeOwnerRef.current = undefined;
         setScopes([]);
         setActiveScope(null);
         setError(null);
+        setResolvedOwner(null);
         setLoading(false);
         return;
       }
 
+      if (scopeOwnerRef.current !== owner) {
+        scopesRef.current = [];
+        activeScopeRef.current = null;
+        setScopes([]);
+        setActiveScope(null);
+      }
       if (scopesRef.current.length === 0) {
         setLoading(true);
       }
@@ -129,6 +153,7 @@ export function BuklodScopeProvider({
             scopeCacheKey(user.id)
           );
 
+        if (!isCurrent()) return;
         if (cachedRaw) {
           const cached = JSON.parse(cachedRaw) as {
             scopes?: BuklodScope[];
@@ -139,6 +164,8 @@ export function BuklodScopeProvider({
             loadedFromCache = true;
 
             if (scopesRef.current.length === 0) {
+              scopesRef.current = cached.scopes;
+              scopeOwnerRef.current = owner;
               setScopes(cached.scopes);
               /*
                * BUKLOD_WEB_PUBLIC_BOOT_FAST_R1
@@ -171,6 +198,7 @@ export function BuklodScopeProvider({
                       pickActiveScope(cached.scopes)
                     );
 
+              activeScopeRef.current = cachedBootScope;
               setActiveScope(
                 cachedBootScope
               );
@@ -187,8 +215,10 @@ export function BuklodScopeProvider({
        * Scope cache is sufficient for startup. Do not begin the managed-scope
        * network waterfall until internet reachability is positively confirmed.
        */
+      if (!isCurrent()) return;
       if (!online) {
         setError(null);
+        setResolvedOwner(owner);
         setLoading(false);
         return;
       }
@@ -198,7 +228,7 @@ export function BuklodScopeProvider({
        * indicator forever if a browser/network request never settles.
        */
       const loadingWatchdog = setTimeout(() => {
-        setLoading(false);
+        if (isCurrent()) { setResolvedOwner(owner); setLoading(false); }
       }, SCOPE_LOADING_WATCHDOG_MS);
 
       try {
@@ -218,7 +248,7 @@ export function BuklodScopeProvider({
           mzbOrganizationScopeId,
         ] = await Promise.all([
           withBuklodTimeout(
-            getMyBuklodScopes(),
+            getMyBuklodScopes({ expectedUserId: owner }),
             SCOPE_PRIMARY_TIMEOUT_MS,
             'BUKLOD scopes'
           ),
@@ -254,6 +284,7 @@ export function BuklodScopeProvider({
           ).catch(() => null),
         ]);
 
+        if (!isCurrent()) return;
         let rows = baseRows;
 
         const activeManagedMembershipRows =
@@ -504,6 +535,7 @@ export function BuklodScopeProvider({
             BUKLOD_FRESH_LOGIN_PUBLIC_INTENT_KEY
           );
 
+        if (!isCurrent()) return;
         const freshPublicScope =
           freshLoginPublicIntent ===
             '1'
@@ -529,6 +561,7 @@ export function BuklodScopeProvider({
         }));
 
         /* R3: publish fetched scopes to the synchronous ref before any immediate selectScope call. */
+        scopeOwnerRef.current = owner;
         scopesRef.current = rows;
         setScopes(rows);
 
@@ -564,6 +597,7 @@ export function BuklodScopeProvider({
           keptScope ??
           pickActiveScope(rows);
 
+        activeScopeRef.current = nextActive;
         setActiveScope(
           nextActive
         );
@@ -595,6 +629,7 @@ export function BuklodScopeProvider({
             );
           }
         }
+        if (!isCurrent()) return;
         setError(null);
 
         void AsyncStorage.setItem(
@@ -607,6 +642,7 @@ export function BuklodScopeProvider({
           }),
         ).catch(() => undefined);
       } catch (nextError: any) {
+        if (!isCurrent()) return;
         console.warn(
           'BUKLOD scope load:',
           nextError
@@ -630,7 +666,7 @@ export function BuklodScopeProvider({
         }
       } finally {
         clearTimeout(loadingWatchdog);
-        setLoading(false);
+        if (isCurrent()) { setResolvedOwner(owner); setLoading(false); }
       }
     }, [user?.id, online]);
 
@@ -641,17 +677,56 @@ export function BuklodScopeProvider({
   const selectScope =
     useCallback(
       async (scopeId: string) => {
-        const target =
-          scopesRef.current.find(
-            (scope) =>
-              scope.scope_id ===
-              scopeId
-          );
+        const owner = user?.id;
+        const generation = ++selectionGeneration.current;
+        const assertCurrent = () => {
+          if (!owner || currentAccountRef.current !== owner || selectionGeneration.current !== generation) {
+            throw new Error('Workspace selection changed. Please reopen the workspace.');
+          }
+        };
+        assertCurrent();
+        let target = scopeOwnerRef.current === owner
+          ? scopesRef.current.find(scope => scope.scope_id === scopeId)
+          : undefined;
 
+        // A directory/join/invite may have fresher membership than the boot snapshot.
+        // Only the authenticated server scope list can restore a missing scope.
         if (!target) {
-          throw new Error(
-            'Scope is not available to this account.'
+          if (!online) {
+            throw new Error('Connect to the internet to refresh workspace access.');
+          }
+          const freshRows = await withBuklodTimeout(
+            getMyBuklodScopes({ fresh: true, expectedUserId: owner }),
+            SCOPE_PRIMARY_TIMEOUT_MS,
+            'Workspace access'
           );
+          assertCurrent();
+          target = freshRows.find(scope => scope.scope_id === scopeId);
+          if (!target) {
+            throw new Error('Scope is not available to this account.');
+          }
+          if (target.scope_type === 'CLUSTER' &&
+              (target.membership_status !== 'ACTIVE' ||
+               !['ACTIVE', 'RESTRICTED'].includes(String(target.scope_status)))) {
+            throw new Error('Your Cluster membership or workspace is not active.');
+          }
+          if (target.scope_type !== 'SYSTEM' && target.scope_type !== 'LOCAL') {
+            // Cancel any older boot refresh that could replace this fresh selection.
+            refreshGeneration.current += 1;
+            const previous = scopeOwnerRef.current === owner ? scopesRef.current : [];
+            const previousById = new Map(previous.map(scope => [scope.scope_id, scope]));
+            const rows = freshRows.map(scope => ({
+              ...scope,
+              parent_scope_id: scope.parent_scope_id ?? previousById.get(scope.scope_id)?.parent_scope_id ?? null,
+              is_mzb_organization: previousById.get(scope.scope_id)?.is_mzb_organization,
+            }));
+            target = rows.find(scope => scope.scope_id === scopeId)!;
+            scopeOwnerRef.current = owner;
+            scopesRef.current = rows;
+            setScopes(rows);
+            setError(null);
+            setLoading(false);
+          }
         }
 
         if (
@@ -676,20 +751,20 @@ export function BuklodScopeProvider({
           );
         }
 
-        activeScopeRef.current = target;
-        setActiveScope(target);
-
-        setScopes(
-          (current) =>
-            current.map(
-              (scope) => ({
-                ...scope,
-                is_active_scope:
-                  scope.scope_id ===
-                  scopeId,
-              })
-            )
-        );
+        assertCurrent();
+        if (target.scope_type === 'CLUSTER' &&
+            (target.membership_status !== 'ACTIVE' ||
+             !['ACTIVE', 'RESTRICTED'].includes(String(target.scope_status)))) {
+          throw new Error('Your Cluster membership or workspace is not active.');
+        }
+        const selected = { ...target, is_active_scope: true };
+        activeScopeRef.current = selected;
+        setActiveScope(selected);
+        scopesRef.current = scopesRef.current.map(scope => ({
+          ...scope,
+          is_active_scope: scope.scope_id === scopeId,
+        }));
+        setScopes(scopesRef.current);
 
         if (user?.id) {
           void AsyncStorage.setItem(
@@ -724,26 +799,29 @@ export function BuklodScopeProvider({
       [user?.id, online]
     );
 
+  // Never expose the previous owner's render state while the new account's
+  // asynchronous scope refresh is still loading.
+  const scopeOwnerMatches = Boolean(user?.id && scopeOwnerRef.current === user.id);
   const featureEnabled =
     useCallback(
       (featureKey: string) =>
         Boolean(
-          activeScope
+          scopeOwnerMatches && activeScope
             ?.feature_keys
             ?.includes(
               featureKey
             )
         ),
-      [activeScope]
+      [activeScope, scopeOwnerMatches]
     );
 
   const value =
     useMemo<BuklodScopeContextValue>(
       () => ({
-        scopes,
-        activeScope,
-        loading,
-        error,
+        scopes: scopeOwnerMatches ? scopes : [],
+        activeScope: scopeOwnerMatches ? activeScope : null,
+        loading: Boolean(user?.id) && (loading || (!scopeOwnerMatches && resolvedOwner !== user?.id)),
+        error: scopeOwnerMatches || resolvedOwner === user?.id ? error : null,
         refresh,
         selectScope,
         featureEnabled,
@@ -756,6 +834,9 @@ export function BuklodScopeProvider({
         refresh,
         selectScope,
         featureEnabled,
+        scopeOwnerMatches,
+        resolvedOwner,
+        user?.id,
       ]
     );
 

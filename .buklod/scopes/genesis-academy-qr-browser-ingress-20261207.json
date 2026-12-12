@@ -1,0 +1,38 @@
+{
+  "contractVersion": 2,
+  "objective": "Replace direct JWT-protected browser lookup with explicitly configured reviewed managed ingress while defaulting to safe standby.",
+  "baseRef": "a4c7999a3908b5f5eacaef2937f2e1f366f391f5",
+  "productionBaselineEvidence": "Dec 7 read-only production: issuer assets exist in private buklod-university-issuer; v1 JWT-protected active, v2 absent; connected Vercel project list contains no Academy ingress. Browser currently calls v1 directly.",
+  "chosenApproach": "Fail closed static HTML and CSP, exact proposed dedicated relay origin with explicit verified export configuration, isolated browser-to-ingress tests, no public deployment or credential changes.",
+  "selectionRationale": "Existing QR links stay canonical on buklod.expo.app; never send proof directly to Supabase or an arbitrary domain. A proposed relay name is not evidence of ownership.",
+  "preserveBehaviors": [
+    "QR proof format, certificate issuance and existing v1/v2 upstream unchanged; no secret in static assets.",
+    "Existing privacy status-only and rate-limit behavior, production flags remain unchanged."
+  ],
+  "alternativeApproaches": [
+    "Direct browser call requires unavailable gateway JWT and bypasses managed limiter.",
+    "Allow arbitrary configured host risks proof disclosure."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/academy-qr-browser-security.test.mjs",
+    "tests/buklod-academy-paper-verification.test.mjs"
+  ],
+  "allowedPaths": [
+    "public/verify-academy-certificate.html",
+    "public/verify-academy-certificate.js",
+    "tests/buklod-academy-paper-verification.test.mjs",
+    ".github/workflows/academy-qr-managed-ingress-qa.yml",
+    "docs/academy-qr-managed-ingress.md",
+    "scripts/configure-academy-qr-web-export.mjs",
+    "tests/academy-qr-browser-security.test.mjs",
+    ".buklod/scopes/genesis-academy-qr-browser-ingress-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Synthetic browser fail-closed, exact CSP/relay configuration and end-to-end bounded ingress denial/allow tests.",
+    "Actual dedicated host ownership, WAF, v2 deployment, signed web artifact and protected activation evidence remain mandatory."
+  ],
+  "lockedFeatureChanges": []
+}

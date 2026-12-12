@@ -1,0 +1,31 @@
+name: Genesis coordinated scope read QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'src/components/BuklodConnectThread.tsx'
+      - 'src/components/BuklodExclusiveScopeCommunity.tsx'
+      - 'src/components/BuklodScopeCallLauncher*'
+      - 'src/lib/buklodReadBudget.ts'
+      - 'src/lib/buklodConnectMessageHistory.ts'
+      - 'tests/*scope*read-budget*.test.mjs'
+      - '.github/workflows/genesis-coordinated-scope-read-qa.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Scope read behavior and existing ads
+        run: node --test tests/connect-scope-release-read-budget-behavior-20261203.test.mjs tests/genesis-shared-scope-read-budget-20261203.test.mjs tests/scope-community-ads-feed-retention-20261203.test.mjs
+      - name: Locked install and TypeScript
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install tsc --noEmit

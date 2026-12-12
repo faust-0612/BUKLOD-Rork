@@ -20,6 +20,6 @@ test('Search-first feed does not hide bottom scroll clearance or live AdMob', ()
   const wall=read('src/app/(tabs)/buklod.tsx');
   assert.match(connect,/useBuklodScrollBottomInset/);
   assert.match(connect,/paddingBottom: scrollBottomInset/);
-  assert.match(connect,/BuklodFirstViewAd/);
+  assert.match(connect, /<BuklodAdMobBanner placement="messages" placementId=\{item.id\} format="inline" maxHeight=\{50\} requireViewport showLabel/);
   assert.match(wall,/BuklodFirstViewAd/);
 });

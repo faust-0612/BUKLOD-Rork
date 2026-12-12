@@ -1,3 +1,4 @@
+import { originalAbakaEvidence, originalAbakaAnswerKey } from '@/lib/buklodAbakaEvidence';
 import React, {
   useCallback,
   useEffect,
@@ -51,7 +52,7 @@ export default function BuklodSyncCoordinator() {
   onlineRef.current = online;
 
   useEffect(() => {
-    // ABC completion is the only Show Faith mutation replayed here. The
+    // ABAKA completion is replayed with the original account. The
     // database uniquely constrains (user_id, lesson_id/source_key), so a
     // lost acknowledgement or interrupted retry cannot grant points twice.
     return registerOfflineQueueHandler('faith_abc_completion_v1', async item => {
@@ -70,16 +71,20 @@ export default function BuklodSyncCoordinator() {
       if (authError || verified?.id !== item.userId) {
         throw new OfflineQueueDeferredError();
       }
-      const { error } = await (supabase as any).rpc(
-        'complete_my_abc_growth_lesson_v1',
-        { p_lesson_id: lessonId }
+      let draft: unknown = {};
+      try {
+        const raw=await AsyncStorage.getItem(originalAbakaAnswerKey(lessonId,item.userId!));
+        if(raw)draft=JSON.parse(raw);
+      } catch { /* Preserve queue; a missing draft requires member input. */ }
+      const { data,error } = await (supabase as any).rpc(
+        'complete_my_abc_growth_lesson_v2',
+        { p_expected_user:item.userId,p_lesson_id:lessonId,p_answers:originalAbakaEvidence(lessonId,draft) }
       );
-      if (error) {
-        if (error.status === 400 || error.status === 403) {
-          throw new OfflineQueuePermanentError(String(error.message));
-        }
+      if(error){
+        if(['PGRST202','42883','42501','22023'].includes(error.code))throw new OfflineQueueDeferredError('Open ABAKA and complete the saved answers; waiting for server verification.');
         throw error;
       }
+      if(data?.completed!==true)throw new OfflineQueueDeferredError('Waiting for confirmed ABAKA completion.');
 
       // Only a server-confirmed completion advances local state.
       const key = `buklod.faith.abc.completed.v1.${item.userId}`;
@@ -99,8 +104,34 @@ export default function BuklodSyncCoordinator() {
       await AsyncStorage.setItem(key, JSON.stringify(completed));
       await removeOfflineCache('faith-abc-progress:v1', item.userId)
         .catch(() => undefined);
+      return { serverAcknowledged: true as const };
     });
   }, [user?.id]);
+
+  useEffect(() => {
+    return registerOfflineQueueHandler('children_story_completion_v1',async item=>{
+      if(!user?.id||item.userId!==user.id)throw new OfflineQueueDeferredError();
+      const p=item.payload as {storyId?:unknown;version?:unknown;source?:unknown;answers?:unknown}|null;
+      if(typeof p?.storyId!=='string'||!/^[a-z0-9-]{3,70}$/.test(p.storyId)||
+        typeof p.version!=='number'||!Number.isSafeInteger(p.version)||p.version<1||
+        (p.source!=='bundled'&&p.source!=='published')||!Array.isArray(p.answers)||
+        p.answers.length<1||p.answers.length>20||p.answers.some((v:unknown)=>v!==0&&v!==1&&v!==2)){
+        throw new OfflineQueuePermanentError('Invalid story assessment.');
+      }
+      const {data:{user:verified},error:authError}=await supabase.auth.getUser();
+      if(authError||verified?.id!==item.userId)throw new OfflineQueueDeferredError();
+      const {data,error}=await (supabase as any).rpc('complete_my_children_story_v1',{
+        p_expected_user:item.userId,p_story_id:p.storyId,p_version:p.version,p_source:p.source,p_answers:p.answers
+      });
+      if(error){
+        if(error.code==='PGRST202'||error.code==='42883'||error.code==='42501')throw new OfflineQueueDeferredError();
+        if(error.code==='22023')throw new OfflineQueuePermanentError(String(error.message));
+        throw error;
+      }
+      if(data?.recorded!==true)throw new Error('Story completion was not confirmed.');
+      return { serverAcknowledged: true as const };
+    });
+  },[user?.id]);
 
   const runSync = useCallback(async () => {
     if (!onlineRef.current || !user?.id || runningRef.current) {

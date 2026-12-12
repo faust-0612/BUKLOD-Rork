@@ -1,3 +1,6 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
+import { WallPostStyleEditor } from '@/components/BuklodWallPostDesignPicker';
+import { useWallPostStyles, authorizeWallPostStyle, DEFAULT_WALL_POST_STYLE, persistWallPostStyle, isDefaultWallPostStyle, type WallPostStyle } from '@/lib/buklodWallPostStylePersistence';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import {noteBuklodVideoScroll} from '@/lib/buklodVideoScrollSignal';
 import {
@@ -26,6 +29,8 @@ import {
 } from '@/components/BuklodContentReportSheet';
 import { BuklodExpandableWallCaption } from '@/components/BuklodExpandableWallCaption';
 import BuklodCommunityWallPostCard from '@/components/BuklodCommunityWallPostCard';
+import BuklodSeason2ProverbsDailyVerse from '@/components/BuklodSeason2ProverbsDailyVerse';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
 import BuklodMentionField from '@/components/BuklodMentionField';
 import {
@@ -45,7 +50,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { router, usePathname } from 'expo-router';
+import { router, usePathname, useFocusEffect } from 'expo-router';
 import { useIncomingShare as useBuklodIncomingShare } from '@/lib/buklodIncomingShare';
 import { stageSharedCommentGif, discardStagedSharedCommentGif } from '@/lib/buklodCommentGifShare';
 import {
@@ -86,9 +91,10 @@ import {
 } from '@/lib/supabase';
 import { acquireSharedRealtimeSubscription } from '@/lib/performance';
 import { subscribeBuklodPublicPostChanges } from '@/lib/buklodPublicCommunityRealtime';
-import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { getOfflineCache, setOfflineCache, removeOfflineCache } from '@/lib/offlineCache';
 import { keepStableCommunityMedia } from '@/lib/buklodOfflineSync';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
+import { boundedBuklodRead } from '@/lib/buklodReadBudget';
 import {
   BuklodCommunityPhotoCollage,
   communityPhotoCollageItems,
@@ -144,6 +150,8 @@ import {
   buklodCommentHasSendableContent,
   encodeBuklodCommentMediaBody,
 } from '@/lib/buklodCommentMediaBody';
+import { uploadBuklodCommentVideo } from '@/lib/buklodCommentVideo';
+import { stopBuklodCommentVideos } from '@/lib/buklodCommentVideoPlaybackSignal';
 import {
   type BuklodCommunityReactionKey,
   type CommunityReactionDetailsTarget,
@@ -523,7 +531,13 @@ if (
   return 'Organization';
 }
 
-export default function BuklodExclusiveScopeCommunity({
+export default function BuklodExclusiveScopeCommunity(props: Props) {
+  const { user } = useAuth();
+  // Remount all private data and pending tasks when account or scope changes.
+  return <ScopedCommunitySession key={JSON.stringify([user?.id, props.scope.scope_type, props.scope.scope_id])} {...props} />;
+}
+
+function ScopedCommunitySession({
   scope,
   focusPostId,
   focusComments = false,
@@ -555,10 +569,11 @@ export default function BuklodExclusiveScopeCommunity({
     reportSheet,
   } = useBuklodContentReport();
 
-  const postReactBusyRef =
-    useRef(false);
-  const commentReactBusyRef =
-    useRef(false);
+  const postReactBusyRef = useRef(new Set<string>());
+  const commentReactBusyRef = useRef(new Set<string>());
+  const reactionContext=JSON.stringify([user?.id??'',scope.scope_id]);
+  const reactionContextRef=useRef(reactionContext);
+  reactionContextRef.current=reactionContext;
 
   const [
     mode,
@@ -582,6 +597,7 @@ export default function BuklodExclusiveScopeCommunity({
       []
     );
   const postsRef = useRef(posts);
+  const feedAccessDeniedRef = useRef(false);
   postsRef.current = posts;
   const videoRefreshAttemptsRef = useRef(new Map<string, number>());
   const videoRefreshInFlightRef = useRef(new Set<string>());
@@ -681,6 +697,11 @@ export default function BuklodExclusiveScopeCommunity({
   const [collageLayout,setCollageLayout] = useState<CommunityPhotoCollageLayout>('grid');
   const [scopedPostFeedback,setScopedPostFeedback] = useState<string|null>(null);
   const postingSubmissionRef = useRef(false);
+  const publishMountedRef = useRef(true);
+  useEffect(()=>{
+    publishMountedRef.current=true;
+    return ()=>{publishMountedRef.current=false;};
+  },[]);
   useEffect(()=>{
     if (!scopedPostFeedback) return;
     const timer=setTimeout(()=>setScopedPostFeedback(null),4000);
@@ -787,6 +808,12 @@ export default function BuklodExclusiveScopeCommunity({
   const [commentLoading, setCommentLoading] = useState(false);
   const [commentLoadError, setCommentLoadError] = useState<string | null>(null);
   const [wallComposerOpen, setWallComposerOpen] = useState(false);
+  const [draftWallStyle,setDraftWallStyle]=useState<WallPostStyle>(DEFAULT_WALL_POST_STYLE);
+  const wallStyles=useWallPostStyles(user?.id,posts,wallComposerOpen&&mode==='wall',String(scope.scope_id));
+  const [styleScreenFocused,setStyleScreenFocused]=useState(false);
+  const [styleVisibleIds,setStyleVisibleIds]=useState<string[]>([]);
+  useFocusEffect(useCallback(()=>{setStyleScreenFocused(true);return()=>setStyleScreenFocused(false);},[]));
+  useEffect(()=>{setDraftWallStyle(DEFAULT_WALL_POST_STYLE);setStyleVisibleIds([]);},[user?.id,scope.scope_id]);
   const largeScopedText = mode === 'wall' && !photos.length && !wallVideo && !communityGif &&
     Array.from(body.trim()).length > 0 && Array.from(body.trim()).length <= 80;
   const focusScopedComposerRef = useRef(false);
@@ -906,6 +933,7 @@ export default function BuklodExclusiveScopeCommunity({
       .then(cached => {
         if (
           active &&
+          !feedAccessDeniedRef.current &&
           cached?.data?.length
         ) {
           setPosts(current =>
@@ -928,6 +956,7 @@ export default function BuklodExclusiveScopeCommunity({
   useEffect(() => {
     if (
       !user?.id ||
+      feedAccessDeniedRef.current ||
       posts.length === 0
     ) {
       return;
@@ -935,6 +964,7 @@ export default function BuklodExclusiveScopeCommunity({
 
     const timer =
       setTimeout(() => {
+        if (feedAccessDeniedRef.current) return;
         void setOfflineCache(
           scopedCommunityOfflineCacheKey,
           posts.slice(0, 80),
@@ -955,10 +985,23 @@ export default function BuklodExclusiveScopeCommunity({
     user?.id,
   ]);
   const scopeMediaLoadSeqRef = useRef(0);
+  const feedLimitRef = useRef(20);
+  const feedFlightRef = useRef<number | null>(null);
+  const feedQueuedRef = useRef(false);
+  const feedRetryUsedRef = useRef(false);
+  const feedUserScrolledRef = useRef(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [hasMoreFeed, setHasMoreFeed] = useState(false);
   const load =
     useCallback(
-      async () => {
+      async (): Promise<void> => {
+        if (feedFlightRef.current === scopeMediaLoadSeqRef.current) {
+          feedQueuedRef.current = true;
+          return;
+        }
         const loadSeq = ++scopeMediaLoadSeqRef.current;
+        feedFlightRef.current = loadSeq;
+        setFeedError(null);
         if (!postsRef.current.length) {
           setLoading(true);
         }
@@ -978,8 +1021,10 @@ export default function BuklodExclusiveScopeCommunity({
 
             // Ignore cache read completing after a scope/user switch.
             if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-            if (cached?.data?.length) {
+            if (!feedAccessDeniedRef.current && cached?.data?.length) {
               setPosts(cached.data);
+            } else if (!postsRef.current.length) {
+              setFeedError('Community is offline. Reconnect to refresh.');
             }
 
             return;
@@ -989,14 +1034,14 @@ export default function BuklodExclusiveScopeCommunity({
             data,
             error,
           } =
-            await withBuklodTimeout<any>(
+            await boundedBuklodRead<any>(
               (supabase as any).rpc(
                 'buklod_scope_social_feed_v1',
                 {
                   p_scope_id:
                     scope.scope_id,
                   p_limit:
-                    120,
+                    feedLimitRef.current,
                 }
               ),
               8000,
@@ -1012,6 +1057,10 @@ export default function BuklodExclusiveScopeCommunity({
           const rows = (data ?? []) as SocialPost[];
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
 
+          feedAccessDeniedRef.current = false;
+          feedRetryUsedRef.current = false;
+          setHasMoreFeed(rows.length >= feedLimitRef.current && feedLimitRef.current < 120);
+          setLoading(false);
           // Paint the authorized scope posts immediately. Primary photos have
           // durable paths even when additional photo metadata is still coming.
           // An empty media_items means "still pending", not "deleted".
@@ -1114,39 +1163,26 @@ export default function BuklodExclusiveScopeCommunity({
           error: any
         ) {
           if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-          const cached =
-            user?.id
-              ? await getOfflineCache<SocialPost[]>(
-                  scopedCommunityOfflineCacheKey,
-                  {
-                    userId: user.id,
-                    allowStale: true,
-                  }
-                )
-              : null;
-
-          if (scopeMediaLoadSeqRef.current !== loadSeq) return;
-          if (
-            cached?.data?.length
-          ) {
-            setPosts(
-              cached.data
-            );
+          const denied = /exclusive to active members|authentication required|permission denied|not authorized|jwt expired/i.test(String(error?.message ?? error));
+          if (denied) {
+            feedAccessDeniedRef.current = true;
+            if (user?.id) void removeOfflineCache(scopedCommunityOfflineCacheKey, user.id).catch(() => undefined);
+            setPosts([]);
+            setHasMoreFeed(false);
           }
-          else {
-            setPosts(
-              []
-            );
-
-            Alert.alert(
-              'Community',
-              error?.message ??
-                'Could not load this community.'
-            );
-          }
+          // Do not replace a successfully painted feed with stale disk data.
+          setFeedError(denied ? 'Community access is unavailable.' : 'Could not refresh community. Check your connection and retry.');
+          console.warn('Scoped community load:', error?.message ?? error);
         }
         finally {
-          if (scopeMediaLoadSeqRef.current === loadSeq) setLoading(false);
+          if (feedFlightRef.current === loadSeq) feedFlightRef.current = null;
+          if (scopeMediaLoadSeqRef.current === loadSeq) {
+            setLoading(false);
+            if (feedQueuedRef.current) {
+              feedQueuedRef.current = false;
+              void load();
+            }
+          }
         }
       },
       [
@@ -1161,11 +1197,29 @@ export default function BuklodExclusiveScopeCommunity({
 
   useEffect(
     () => {
+      feedLimitRef.current = 20;
+      feedQueuedRef.current = false;
+      feedRetryUsedRef.current = false;
+      feedUserScrolledRef.current = false;
+      setHasMoreFeed(false);
       void loadRef.current();
       return () => { scopeMediaLoadSeqRef.current += 1; };
     },
     [scope.scope_id, user?.id]
   );
+
+  useEffect(() => {
+    if (!scopedOnline || !feedError?.startsWith('Could not refresh') || feedRetryUsedRef.current) return;
+    const timer = setTimeout(() => {
+      feedRetryUsedRef.current = true;
+      void loadRef.current();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [feedError, scopedOnline, scope.scope_id, user?.id]);
+
+  useEffect(() => {
+    if (scopedOnline && feedError?.startsWith('Community is offline')) void loadRef.current();
+  }, [scopedOnline, feedError]);
 
   useEffect(
     () => {
@@ -1307,6 +1361,7 @@ export default function BuklodExclusiveScopeCommunity({
     videoViewabilityConfig: communityVideoViewabilityConfig,
     extraData: communityAdExtraData,
     visibleVideoPostId,
+    retainedVideoPostId,
     preloadVideoPostId,
     preloadAdId,
     registerVideoFrame,
@@ -1314,9 +1369,20 @@ export default function BuklodExclusiveScopeCommunity({
   } = useBuklodCommunityAdViewability(
     mode === 'reels' ? visiblePosts : wallFeedRows,
   );
+  const scopedStyleViewabilityDelegate=useRef(onCommunityAdViewableItemsChanged);
+  scopedStyleViewabilityDelegate.current=onCommunityAdViewableItemsChanged;
+  const scopedStyleViewabilityEnabled=useRef(wallStyles.enabled);
+  scopedStyleViewabilityEnabled.current=wallStyles.enabled;
+  const scopedStyleViewability=useRef((event:{viewableItems:Array<{item?:any}>})=>{
+    scopedStyleViewabilityDelegate.current(event);
+    if(!scopedStyleViewabilityEnabled.current)return;
+    const ids=event.viewableItems.map(row=>String(row.item?.id??'')).filter(Boolean).slice(0,6);
+    setStyleVisibleIds(prev=>prev.join('|')===ids.join('|')?prev:ids);
+  }).current;
+  const scopedStyleExtraData=useMemo(()=>wallStyles.enabled?[communityAdExtraData,wallStyles.styles,styleVisibleIds,styleScreenFocused,wallComposerOpen,commentOpen]:communityAdExtraData,[wallStyles.enabled,wallStyles.styles,styleVisibleIds,styleScreenFocused,wallComposerOpen,commentOpen,communityAdExtraData]);
   const communityViewabilityPairs = useRef([
     { viewabilityConfig: communityAdViewabilityConfig,
-      onViewableItemsChanged: onCommunityAdViewableItemsChanged },
+      onViewableItemsChanged: scopedStyleViewability },
     { viewabilityConfig: communityVideoViewabilityConfig,
       onViewableItemsChanged: onCommunityVideoViewableItemsChanged },
   ]).current;
@@ -1549,8 +1615,7 @@ export default function BuklodExclusiveScopeCommunity({
         }
 
         const result =
-          await ImagePicker
-            .launchImageLibraryAsync({
+          await launchResilientMediaLibrary({
               mediaTypes: [
                 'videos',
               ],
@@ -1661,8 +1726,7 @@ export default function BuklodExclusiveScopeCommunity({
       }
 
       const result =
-        await ImagePicker
-          .launchImageLibraryAsync(
+        await launchResilientMediaLibrary(
             {
               mediaTypes:
                 [
@@ -1825,6 +1889,7 @@ export default function BuklodExclusiveScopeCommunity({
 
       postingSubmissionRef.current = true;
       const snapshot = {
+        wallStyle:wallStyles.enabled?authorizeWallPostStyle(draftWallStyle,wallStyles.rankName,!!(photos.length||wallVideo||communityGif||publishingReel),wallStyles.redeemedBonusKeys):DEFAULT_WALL_POST_STYLE,
         photos: [...photos],
         collageLayout,
         wallVideo:
@@ -1842,6 +1907,7 @@ export default function BuklodExclusiveScopeCommunity({
       };
 
       setBody('');
+      setDraftWallStyle(DEFAULT_WALL_POST_STYLE);
       setMentions([]);
       clearMedia();
       setCollageLayout('grid');
@@ -1869,6 +1935,12 @@ export default function BuklodExclusiveScopeCommunity({
           null;
       let createAttempted = false;
       let postConfirmed = false;
+      const assertPublishAccount = async () => {
+        const {data,error} = await supabase.auth.getSession();
+        if(error || data.session?.user.id!==snapshot.userId) {
+          throw new Error('Account changed during posting.');
+        }
+      };
       let extraMedia:
         Array<{
           media_path: string;
@@ -2108,6 +2180,8 @@ export default function BuklodExclusiveScopeCommunity({
             ? 'Shared photos.'
             : snapshot.cleanBody;
 
+        // Check the current session, not the account captured before upload.
+        await assertPublishAccount();
         // The server may commit even if its acknowledgement is lost.
         createAttempted = true;
         const {
@@ -2163,11 +2237,18 @@ export default function BuklodExclusiveScopeCommunity({
           extractCreatedRecordId(created);
 
         createdPostId = createdId;
+        await assertPublishAccount();
+        let styleSaveFailed=false;
+        if(createdId&&!isDefaultWallPostStyle(snapshot.wallStyle)){
+          try{await persistWallPostStyle(createdId,snapshot.userId,snapshot.wallStyle);wallStyles.remember(createdId,snapshot.wallStyle);}
+          catch{styleSaveFailed=true;}
+        }
 
         if (
           createdId &&
           extraMedia.length
         ) {
+          await assertPublishAccount();
           await attachCommunityPostMedia(
             createdId,
             extraMedia
@@ -2178,6 +2259,7 @@ export default function BuklodExclusiveScopeCommunity({
           createdId &&
           snapshot.mentions.length
         ) {
+          await assertPublishAccount();
           void notifyBuklodCommunityMentions({
             postId: createdId,
             mentionedUserIds: snapshot.mentions.map(
@@ -2187,8 +2269,10 @@ export default function BuklodExclusiveScopeCommunity({
           });
         }
 
-        await load();
-        setScopedPostFeedback('Posted to this Community');
+        if(publishMountedRef.current){
+          await load();
+          if(publishMountedRef.current)setScopedPostFeedback(styleSaveFailed?'Posted; optional design was not saved.':'Posted to this Community');
+        }
       }
       catch (
         error: any
@@ -2209,6 +2293,10 @@ export default function BuklodExclusiveScopeCommunity({
           }).catch(() => undefined);
         }
 
+        // Old unmounted scope sessions must not restore private drafts or alert a new account.
+        if(!publishMountedRef.current)return;
+        try { await assertPublishAccount(); } catch { return; }
+        if(!publishMountedRef.current)return;
         const saved = postConfirmed || Boolean(createdPostId);
         if (!saved) {
           setBody(current => current.trim() ? current : snapshot.cleanBody);
@@ -2218,6 +2306,7 @@ export default function BuklodExclusiveScopeCommunity({
           setReel(current => current ?? snapshot.reel);
           setCommunityGif(current => current ?? snapshot.communityGif);
           setCollageLayout(snapshot.collageLayout);
+          setDraftWallStyle(current=>isDefaultWallPostStyle(current)?snapshot.wallStyle:current);
           setWallComposerOpen(true);
         }
         setScopedPostFeedback(saved
@@ -2235,11 +2324,11 @@ export default function BuklodExclusiveScopeCommunity({
       }
       finally {
         postingSubmissionRef.current = false;
-        setBusy(
-          false
-        );
-        setVideoUploadPercent(null);
-        setPublishNotice(null);
+        if(publishMountedRef.current){
+          setBusy(false);
+          setVideoUploadPercent(null);
+          setPublishNotice(null);
+        }
       }
       })();
     };
@@ -2251,11 +2340,9 @@ export default function BuklodExclusiveScopeCommunity({
       reaction:
         Reaction
     ) => {
-      if (postReactBusyRef.current) {
-        return;
-      }
-
-      postReactBusyRef.current = true;
+      const lockKey=JSON.stringify([reactionContext,post.id]);
+      if(!user?.id || postReactBusyRef.current.has(lockKey))return;
+      postReactBusyRef.current.add(lockKey);
 
       /*
        * PATCH_173E_SCOPE_OPTIMISTIC_REACTION
@@ -2347,21 +2434,21 @@ export default function BuklodExclusiveScopeCommunity({
           throw error;
         }
       }
-      catch (
-        error: any
-      ) {
+      catch (error: any) {
+        if(reactionContextRef.current!==reactionContext)return;
+        const rollback=(item:SocialPost):SocialPost=>{
+          if(item.id!==before.id || (item.my_reaction??null)!==(next??null))return item;
+          const counts={...(item.reaction_counts??{})};
+          if(next)counts[next]=Math.max(0,Number(counts[next]??0)-1);
+          if(previous)counts[previous]=Number(counts[previous]??0)+1;
+          return {...item,my_reaction:previous,reaction_counts:counts};
+        };
         setPosts(
           current =>
-            current.map(
-              item =>
-                item.id ===
-                before.id
-                  ? before
-                  : item
-            )
+            current.map(rollback)
         );
         setFocusedPost(current =>
-          current?.id === before.id ? before : current
+          current ? rollback(current) : current
         );
 
         Alert.alert(
@@ -2369,9 +2456,9 @@ export default function BuklodExclusiveScopeCommunity({
           error?.message ??
             'Could not save reaction.'
         );
+      }finally{
+        postReactBusyRef.current.delete(lockKey);
       }
-
-      postReactBusyRef.current = false;
     };
   const loadComments = useCallback(async (postId: string) => {
     if (commentActivePostRef.current !== postId) return;
@@ -2743,7 +2830,16 @@ export default function BuklodExclusiveScopeCommunity({
         mediaForBody = { kind: 'gif', ref: path };
       }
 
-      finalBody = encodeBuklodCommentMediaBody(mediaForBody, finalBody);
+      if (originalMedia?.kind === 'video') {
+         if (!user?.id) throw new Error('Please sign in to post a short video.');
+         if (isLocalMediaUri(originalMedia.ref)) {
+           mediaForBody = await uploadBuklodCommentVideo(
+             originalMedia,
+             `scope/${scope.scope_id}/${user.id}/comment-video-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+           );
+         }
+       }
+       finalBody = encodeBuklodCommentMediaBody(mediaForBody, finalBody);
       const { error } = await withBuklodTimeout<ScopedRpcResponse<string>>(
         (supabase as any).rpc('buklod_scope_social_add_comment_v1', {
           p_scope_id: scope.scope_id,
@@ -2977,9 +3073,9 @@ export default function BuklodExclusiveScopeCommunity({
     return (
       <BuklodContentOverflowMenu
         title={
-          canManage
+          item.is_owner
             ? 'Your post'
-            : 'Post'
+            : canManage ? 'Manage post' : 'Post'
         }
         body={repairMojibakeText(item.body)}
         authorOnly={!!item.author_only}
@@ -2991,6 +3087,7 @@ export default function BuklodExclusiveScopeCommunity({
           !isScopedReelPost(item) &&
           !communityPostIsVideo(item)
         }
+        maxChars={12000}
         maxPhotos={COMMUNITY_MAX_PHOTOS}
         photos={communityPostEditPhotos(item)}
         onEdit={
@@ -3001,7 +3098,7 @@ export default function BuklodExclusiveScopeCommunity({
                     postId: item.id,
                     userId: String(user?.id ?? ''),
                     body: nextBody,
-                    photos: nextPhotos ?? [],
+                    photos: nextPhotos,
                   });
                 setPosts(current =>
                   current.map(post =>
@@ -3033,12 +3130,16 @@ export default function BuklodExclusiveScopeCommunity({
                   throw error;
                 }
 
-                await load();
+                // The backend has confirmed deletion. Avoid a full feed
+                // reload here: it can fail after success or jump scroll.
+                setPosts(current =>
+                  current.filter(post => post.id !== item.id)
+                );
               }
             : undefined
         }
         onToggleAuthorOnly={
-          canManage
+          item.is_owner
             ? async () => {
                 await setCommunityPostAuthorOnly(
                   item.id,
@@ -3116,19 +3217,11 @@ export default function BuklodExclusiveScopeCommunity({
       reaction:
         Reaction
     ) => {
-      if (
-        commentReactBusyRef.current
-      ) {
-        return;
-      }
-
-      commentReactBusyRef.current =
-        true;
-
-      const targetId =
-        String(
-          target.id
-        );
+      const targetId=String(target.id);
+      const targetPostId=commentActivePostRef.current;
+      const lockKey=JSON.stringify([reactionContext,targetId]);
+      if(!user?.id || !targetPostId || commentReactBusyRef.current.has(lockKey))return;
+      commentReactBusyRef.current.add(lockKey);
 
       const previous =
         (
@@ -3202,10 +3295,8 @@ export default function BuklodExclusiveScopeCommunity({
           )
       );
 
-      const {
-        error,
-      } =
-        await (
+      try{
+      const {error}=await (
           supabase as any
         ).rpc(
           'set_buklod_comment_reaction_v1',
@@ -3217,25 +3308,20 @@ export default function BuklodExclusiveScopeCommunity({
           }
         );
 
-      if (
-        error
-      ) {
-        Alert.alert(
-          'Reaction',
-          error.message
-        );
-
-        if (
-          commentPost?.id
-        ) {
-          await loadComments(
-            commentPost.id
-          );
-        }
+      if(error)throw error;
+      }catch(error:any){
+        if(reactionContextRef.current!==reactionContext || commentActivePostRef.current!==targetPostId)return;
+        setComments(current=>current.map(item=>{
+          if(String(item.id)!==targetId || (item.my_reaction??null)!==nextReaction)return item;
+          const counts={...(item.reaction_counts??{})};
+          if(nextReaction)counts[nextReaction]=Math.max(0,Number(counts[nextReaction]??0)-1);
+          if(previous)counts[previous]=Number(counts[previous]??0)+1;
+          return {...item,my_reaction:previous,reaction_counts:counts};
+        }));
+        Alert.alert('Reaction',String(error?.message??'Could not save reaction.'));
+      }finally{
+        commentReactBusyRef.current.delete(lockKey);
       }
-
-      commentReactBusyRef.current =
-        false;
     };
 
   const updateScopedComment =
@@ -3551,7 +3637,7 @@ export default function BuklodExclusiveScopeCommunity({
                 )
               }
               onReact={key =>
-                void react(
+                react(
                   item,
                   key as Reaction
                 )
@@ -3685,6 +3771,11 @@ return (
           {!!item.body && (
             <BuklodExpandableWallCaption
               key={String(item.id)}
+              designId={wallStyles.styles[String(item.id)]?.designId}
+              fontId={wallStyles.styles[String(item.id)]?.fontId}
+              bonusKey={wallStyles.styles[String(item.id)]?.bonusKey}
+              alignment={wallStyles.styles[String(item.id)]?.alignment}
+              animationActive={styleScreenFocused&&!wallComposerOpen&&!commentOpen&&mode==='wall'&&styleVisibleIds.find(id=>wallStyles.styles[id]?.animated)===String(item.id)}
               text={repairMojibakeText(item.body)}
               style={[styles.body, { color: theme.textPrimary }]}
               hasMedia={Boolean(
@@ -3706,6 +3797,7 @@ return (
               <View style={styles.postPhotos}>
               <BuklodCommunityPhotoCollage
                 showLayoutPicker
+                stableFeedFrame
                 items={communityPhotoCollageItems(
                   item.media_items,
                   {
@@ -3769,6 +3861,7 @@ return (
                       visibleVideoPostId ===
                       String(item.id)
                     }
+                    retainPaused={visibleVideoPostId===null && retainedVideoPostId===String(item.id)}
                     preload={
                       preloadVideoPostId ===
                       String(item.id)
@@ -3916,7 +4009,7 @@ return (
               )
             }
             onReact={key =>
-              void react(
+              react(
                 item,
                 key as Reaction
               )
@@ -3973,6 +4066,10 @@ return (
                   : 'scope_wall_entry'
             }
           />
+        ) : null}
+
+        {isGenesisPreviewBuild() && mode === 'wall' && scope.show_faith_content ? (
+          <BuklodSeason2ProverbsDailyVerse enabled />
         ) : null}
 
         {/* PATCH_172F_HIDE_ORG_EXCLUSIVE_CARD */}
@@ -4120,6 +4217,7 @@ return (
             maxLength={5000}
             style={[styles.composer, largeScopedText && { fontSize:25, lineHeight:33, fontWeight:'800', minHeight:96 }]}
           />
+          {wallStyles.enabled&&mode==='wall'&&!photos.length&&!wallVideo&&!communityGif&&body.trim()?<WallPostStyleEditor rankName={wallStyles.rankName} value={draftWallStyle} onChange={setDraftWallStyle} previewText={body} redeemedBonusKeys={wallStyles.redeemedBonusKeys} disabled={busy}/>:null}
           {!!body.trim() && (
             <Text style={{marginTop:3,fontSize:12,color:colors.muted}}>
               {largeScopedText ? 'Large text · big letters after publishing' : 'Regular caption'}
@@ -4481,6 +4579,20 @@ return (
                       : 'Gallery'}
                   </Text>
                 </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Browse GIF library for this community"
+                  disabled={busy || wallVideoBusy}
+                  onPress={() => setCommunityGifPickerOpen(true)}
+                  style={styles.mediaButton}
+                >
+                  <MaterialCommunityIcons
+                    name="file-gif-box"
+                    size={19}
+                    color={colors.greenDark}
+                  />
+                  <Text style={styles.mediaButtonText}>GIFs</Text>
+                </Pressable>
               </>
             ) : (
               <>
@@ -4704,8 +4816,18 @@ return (
     <>
       <FlatList<any>
         ref={feedRef}
+        // Reveal the official Creation sky instead of an opaque white feed canvas.
+        style={isGenesisPreviewBuild() && mode === 'wall' ? { backgroundColor: 'transparent' } : undefined}
         onScroll={event => { reportBuklodDashboardScroll('scope', event.nativeEvent.contentOffset.y); noteBuklodVideoScroll(); }}
         scrollEventThrottle={64}
+        onScrollBeginDrag={() => { feedUserScrolledRef.current = true; }}
+        onEndReachedThreshold={0.25}
+        onEndReached={() => {
+          if (!feedUserScrolledRef.current || !hasMoreFeed || feedError || feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
+          feedUserScrolledRef.current = false;
+          feedLimitRef.current = Math.min(120, feedLimitRef.current + 20);
+          void load();
+        }}
         data={
           listData
         }
@@ -4714,7 +4836,7 @@ return (
             item.id
         }
         extraData={
-          communityAdExtraData
+          scopedStyleExtraData
         }
         viewabilityConfigCallbackPairs={
           communityViewabilityPairs
@@ -4766,8 +4888,20 @@ return (
         ListHeaderComponent={
           Header
         }
+        ListFooterComponent={
+          feedError || hasMoreFeed ? (
+            <Pressable accessibilityRole="button" onPress={() => {
+              if (feedFlightRef.current === scopeMediaLoadSeqRef.current) return;
+              feedRetryUsedRef.current = false;
+              if (!feedError) feedLimitRef.current = Math.min(120, feedLimitRef.current + 20);
+              void load();
+            }} style={{padding:16, alignItems:'center'}}>
+              <Text style={styles.emptyText}>{feedError ? `${feedError} Tap to retry.` : 'Load more posts'}</Text>
+            </Pressable>
+          ) : null
+        }
         ListEmptyComponent={
-          loading ? (
+          feedError ? null : loading ? (
             <View
               style={
                 styles.empty
@@ -4845,6 +4979,7 @@ return (
             paddingBottom:
               scrollBottomInset,
           },
+          isGenesisPreviewBuild() && mode === 'wall' ? { backgroundColor: 'transparent' } : undefined,
         ]}
         keyboardShouldPersistTaps="handled"
       />
@@ -4900,6 +5035,7 @@ return (
             <ScrollView
               ref={focusCommentScrollRef}
               style={styles.commentsScroll}
+              onScrollBeginDrag={stopBuklodCommentVideos}
               contentContainerStyle={styles.commentsContent}
               keyboardShouldPersistTaps="handled"
             >
@@ -4959,7 +5095,7 @@ return (
                     }
                   }}
                   onReact={(comment, key) =>
-                    void reactToComment(comment as ScopeComment, key as Reaction)
+                    reactToComment(comment as ScopeComment, key as Reaction)
                   }
                   onReactionSummaryPress={(comment, key) =>
                     openCommentReactionDetails(comment as ScopeComment, key)

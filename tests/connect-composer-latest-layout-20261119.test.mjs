@@ -7,9 +7,11 @@ const composer = load('src/components/connect/ConnectComposer.tsx');
 
 test('typing in personal and scope Connect follows the newest message across IME reflow', () => {
   assert.match(thread, /composerFollowsLatestRef = useRef\(false\)/);
-  assert.match(thread, /\[keyboardVisible, composerDockBottom, followComposerToLatest\]/);
+  assert.match(thread, /\[keyboardVisible, composerDockBottom, followComposerToLatest, followingLatest\]/);
   assert.match(thread, /onFocus=\{\(\) => \{\s*composerFollowsLatestRef\.current = true;/);
-  assert.match(thread, /if \(composerFollowsLatestRef\.current && !userDraggingRef\.current && !userMomentumRef\.current\)/);
+  assert.match(thread, /if \(followingLatest\(\)\)/);
+  assert.match(thread, /userInteracting: userDraggingRef\.current \|\| userMomentumRef\.current/);
+  assert.match(thread, /!composerFollowsLatestRef\.current && !pendingLatestScrollRef\.current/);
   assert.match(composer, /onFocus=\{onFocus\}/);
   assert.match(composer, /onBlur=\{onBlur\}/);
 });
@@ -18,7 +20,7 @@ test('own sends keep the keyboard open and supersede older-history position', ()
   assert.doesNotMatch(thread, /Keyboard\.dismiss\(\)/);
   assert.match(thread, /if \(followOwnSendRef\.current && pendingOlderAnchorRef\.current\)/);
   assert.match(thread, /const offset = connectOlderPrependScrollOffset\(anchor, height\)/);
-  assert.match(thread, /onScrollBeginDrag=\{\(\) => \{ userDraggingRef\.current = true; \}\}/);
+  assert.match(thread, /onScrollBeginDrag=\{\(\) => \{\s*userDraggingRef\.current = true;\s*if \(explicitLatestJumpRef\.current\) pendingLatestScrollRef\.current = false;\s*explicitLatestJumpRef\.current = null;\s*\}\}/);
   assert.match(thread, /composerFollowsLatestRef\.current = false;/);
 });
 

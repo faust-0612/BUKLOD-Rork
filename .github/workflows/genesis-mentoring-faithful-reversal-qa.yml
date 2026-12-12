@@ -1,0 +1,30 @@
+name: Genesis Mentoring faithful reversal isolated QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'scripts/db-reconcile/mentoring_faithful_reversal_candidate.sql'
+      - 'tests/fixtures/mentoring-faithful-reversal-pglite-assertions.sql'
+      - 'scripts/db-reconcile/mentoring-finance-fixtures.mjs'
+      - 'tests/genesis-mentoring-faithful-reversal-security.test.mjs'
+      - '.github/workflows/genesis-mentoring-faithful-reversal-qa.yml'
+permissions:
+  contents: read
+jobs:
+  finance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute complete synthetic finance suite with extended reversal
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/mentoring" @electric-sql/pglite@0.3.15
+          export BUKLOD_PGLITE_PACKAGE_DIR="$RUNNER_TEMP/mentoring/node_modules/@electric-sql/pglite"
+          node --test tests/genesis-mentoring-faithful-reversal-security.test.mjs
+          node scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs

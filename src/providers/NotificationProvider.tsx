@@ -1,4 +1,5 @@
-import {createContext,ReactNode,useCallback,useContext,useEffect,useMemo,useState} from 'react';
+import { subscribeConnectRead } from '@/lib/connectReadSync';
+import {createContext,ReactNode,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,AppState,InteractionManager,Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {router} from 'expo-router';
@@ -11,6 +12,7 @@ import { FAITH_NOTIFICATION_PATTERNS, isFaithNotificationKind } from '@/lib/bukl
 import { classifyBuklodNotificationSound, isBuklodMessageThreadOpen, playBuklodCue } from '@/lib/buklodSounds';
 import { syncScopeSelection } from '@/lib/buklodScopeRoute';
 import { resolveBuklodNotificationTarget } from '@/lib/buklodNotificationNavigation';
+import { isConnectMessageNotification, notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { runClusterJoinNotificationAction } from '@/lib/clusterJoinNotificationAction';
 import {
   CLUSTER_JOIN_APPROVE_ACTION,
@@ -42,8 +44,13 @@ Notifications.setNotificationHandler({handleNotification:async n=>{
 export function NotificationProvider({children}:{children:ReactNode}){
  const {user}=useAuth();
  const {scopes,selectScope,activeScope,loading:scopesLoading}=useBuklodScope();
- const [unreadCount,setUnreadCount]=useState(0);
+ const [unreadSnapshot,setUnreadSnapshot]=useState({key:'',count:0});
  const faithEnabled=activeScope?.show_faith_content===true;
+ const accountKey=(user?.id??'')+':'+String(faithEnabled);
+ const accountKeyRef=useRef(accountKey);
+ accountKeyRef.current=accountKey;
+ const countSequence=useRef(0);
+ const unreadCount=unreadSnapshot.key===accountKey?unreadSnapshot.count:0;
  useEffect(()=>{showFaithNotifications=faithEnabled;return()=>{showFaithNotifications=false}},[faithEnabled]);
  useEffect(()=>{
   if(!user?.id)return;
@@ -53,20 +60,28 @@ export function NotificationProvider({children}:{children:ReactNode}){
   return()=>{task.cancel()};
  },[user?.id]);
  const badge=useCallback(async(n:number)=>{try{await Notifications.setBadgeCountAsync(n)}catch(e){console.warn('Notification badge',e)}},[]);
- const refreshUnread=useCallback(async()=>{if(!user?.id){setUnreadCount(0);await badge(0);return}
+ const refreshUnread=useCallback(async()=>{
+  if(accountKeyRef.current!==accountKey)return;
+  const sequence=++countSequence.current;
+  if(!user?.id){setUnreadSnapshot({key:accountKey,count:0});await badge(0);return}
   let query=supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null).neq('kind','ptt_incoming');
   if(!faithEnabled){for(const pattern of FAITH_NOTIFICATION_PATTERNS){query=query.not('kind','ilike',pattern)}}
   const {count,error}=await query;
-  if(error){console.warn('Notification count',error.message);return}const n=count??0;setUnreadCount(n);await badge(n);
- },[user?.id,badge,faithEnabled]);
+  if(sequence!==countSequence.current||accountKeyRef.current!==accountKey)return;
+  if(error){console.warn('Notification count',error.message);return}const n=count??0;setUnreadSnapshot({key:accountKey,count:n});await badge(n);
+ },[user?.id,badge,faithEnabled,accountKey]);
  const markAllRead=useCallback(async()=>{if(!user?.id)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null);if(error)throw error;await refreshUnread()},[user?.id,refreshUnread]);
 
  const openNotification=useCallback(async(kind:string,data:any)=>{
   if(!faithEnabled && isFaithNotificationKind(kind)){router.replace('/hub' as any);return;}
+  if(kind==='community_emergency' && !data?.help_request_id){
+   router.push('/notifications' as any);
+   return;
+  }
   if(kind==='community_emergency'&&data?.help_request_id){
    const id = data.help_request_id;
    if(isBuklodEmergencyId(id)){
-    const delivered = emitBuklodEmergencySignal({ incidentId:id, origin:'recipient' });
+    const delivered = emitBuklodEmergencySignal({ incidentId:id, origin:'recipient', tapped:true });
     // Leave the current draft/screen intact when the global R2 SOS host
     // is ready. A cold launch may receive a push BEFORE it subscribes:
     // restore the locked R1 Community deep link only as a fallback.
@@ -145,11 +160,22 @@ export function NotificationProvider({children}:{children:ReactNode}){
   * Remote push is already the user-visible notification source, so keeping
   * one Postgres Changes subscription open for every signed-in member was
   * unnecessary database pressure. Refresh the authoritative unread count
-  * on foreground, and update the local badge immediately when a push arrives.
+  * on foreground, and coalesce confirmed reads and pushes into authoritative counts.
   */
  useEffect(()=>{
   if(!user?.id)return;
 
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const scheduleUnread=()=>{
+   if(accountKeyRef.current!==accountKey)return;
+   ++countSequence.current;
+   if(timer)return;
+   timer=setTimeout(()=>{timer=undefined;void refreshUnread();},150);
+  };
+  const offRead=subscribeConnectRead(id=>{
+   if(id!==user.id)return;
+   scheduleUnread();
+  });
   const appStateSub=AppState.addEventListener('change',state=>{
    if(state==='active')void refreshUnread();
   });
@@ -160,11 +186,12 @@ export function NotificationProvider({children}:{children:ReactNode}){
    // Background PTT wake-up pushes must not inflate the app's unread badge.
    if(kind==='ptt_incoming')return;
    if(!faithEnabled && isFaithNotificationKind(kind))return;
-   setUnreadCount(current=>{
-    const next=current+1;
-    void badge(next);
-    return next;
-   });
+   // Push can announce new threads before known-thread subscriptions exist.
+   // Authenticated inbox RPC remains the sole source of conversation data.
+   if(isConnectMessageNotification(kind)) notifyConnectInboxChanged(user.id);
+   // Push delivery can be duplicated or delayed until after the room was read.
+   // Only an authoritative count may change the alert badge.
+   scheduleUnread();
    if(['community_emergency','ptt_sos','ptt_priority','ptt_incoming'].includes(kind)) return;
    const cue=classifyBuklodNotificationSound(kind);
    const threadId=String(data.conversation_id||data.thread_id||data.scope_id||'');
@@ -174,10 +201,12 @@ export function NotificationProvider({children}:{children:ReactNode}){
   });
 
   return()=>{
+   offRead();
+   if(timer)clearTimeout(timer);
    appStateSub.remove();
    receivedSub.remove();
   };
- },[user?.id,refreshUnread,badge,faithEnabled]);
+ },[user?.id,refreshUnread,badge,faithEnabled,accountKey]);
 
  /* PATCH_171B_COLD_START_NOTIFICATION_RESPONSE */
  useEffect(()=>{

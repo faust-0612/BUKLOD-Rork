@@ -1,0 +1,60 @@
+{
+  "contractVersion": 2,
+  "objective": "Keep Genesis Wall rail text readable over its seasonal artwork and verify interactions through the public Wall route.",
+  "baseRef": "06b08bd4dcd965b4ffda2dd516025bcd97c35169",
+  "productionBaselineEvidence": "Issue #1305 identifies the exact QA source. Installed OTA and production appearance are unverified.",
+  "chosenApproach": "Back only light rail labels and give the Genesis Add note action full text opacity. Mount the public route and its rail with synthetic contacts.",
+  "selectionRationale": "Local label styles retain the artwork around text and the existing pointer-transparent layering.",
+  "alternativeApproaches": [
+    "A rail-wide opaque panel would cover the First Light artwork.",
+    "Changing global palette roles would alter unrelated surfaces."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "theme-contrast"
+  ],
+  "preserveBehaviors": [
+    "Retain the First Light canvas, dark nebula, legacy presentation, note editing, avatar navigation, ads, fair pagination and write behavior."
+  ],
+  "acceptanceChecks": [
+    "Retain the appropriate decorative layer for each appearance behind the interactive content.",
+    "Bound rendered label contrast to at least 4.5:1 and exercise note and avatar presses on the mounted Android Wall route."
+  ],
+  "regressionTests": [
+    "tests/genesis-dashboard-contrast-asset-integrity-20261120.test.mjs",
+    "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs",
+    "tests/genesis-galaxy-wall-cluster-scope-20261120.test.mjs",
+    "tests/genesis-wall-backdrop.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-wall-backdrop-20261208.json",
+    "src/components/BuklodCommunityWallProfileBubbles.tsx",
+    "tests/genesis-dashboard-contrast-asset-integrity-20261120.test.mjs",
+    "tests/genesis-dashboard-contrast-gallery-20261120.test.mjs",
+    "tests/genesis-galaxy-wall-cluster-scope-20261120.test.mjs",
+    "tests/genesis-wall-backdrop.test.cjs"
+  ],
+  "productionMutation": false,
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Genesis Wall rail label contrast and backdrop interaction.",
+      "preservedBehaviors": [
+        "Retain the First Light canvas, dark nebula, legacy presentation, note editing, avatar navigation, ads, fair pagination and write behavior."
+      ],
+      "tests": [
+        "tests/genesis-wall-backdrop.test.cjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Genesis Wall rail label contrast and backdrop interaction.",
+      "preservedBehaviors": [
+        "Retain the First Light canvas, dark nebula, legacy presentation, note editing, avatar navigation, ads, fair pagination and write behavior."
+      ],
+      "tests": [
+        "tests/genesis-wall-backdrop.test.cjs"
+      ]
+    }
+  ]
+}

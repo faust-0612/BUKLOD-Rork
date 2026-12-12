@@ -1,0 +1,52 @@
+{
+  "contractVersion": 2,
+  "baseRef": "b5d4c98a7bf8718644e736544991b8e63478f430",
+  "objective": "Ignore events from retired Android banner instances and blurred routes.",
+  "productionBaselineEvidence": "Exact draft 48242038241 passed; live ad delivery and device behavior unverified.",
+  "chosenApproach": "Bind native SDK callbacks to the mounted banner and require focused, consented route for acceptance.",
+  "selectionRationale": "A late callback from a retired banner can otherwise change the current slot state or record impressions after navigation.",
+  "alternativeApproaches": [
+    "Merely checking route focus does not distinguish a retired banner after re-entry.",
+    "A new ad unit or placement does not fix stale callbacks."
+  ],
+  "preserveBehaviors": [
+    "Existing cooldown, consent, route, retry, no-fill collapse, placement IDs, and independently delivered SDK impressions."
+  ],
+  "riskAreas": [
+    "AdMob banner lifecycle",
+    "Non-blocking navigation"
+  ],
+  "acceptanceChecks": [
+    "Navigate while an ad is pending; retire late fake callbacks; accept actual callbacks from the active synthetic banner and collapse no-fill."
+  ],
+  "regressionTests": [
+    "tests/genesis-native-banner-lifecycle.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-main-native-banner-lifecycle-20261209.json",
+    "src/components/BuklodAdMobBanner.tsx",
+    "tests/genesis-native-banner-lifecycle.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Reconcile the shared main banner lifetime with route focus.",
+      "preservedBehaviors": [
+        "No added requests or placement changes; retain SDK-only impressions and quiet-period retry."
+      ],
+      "tests": [
+        "tests/genesis-native-banner-lifecycle.test.cjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Reconcile the shared main banner lifetime with route focus.",
+      "preservedBehaviors": [
+        "No added requests or placement changes; retain SDK-only impressions and quiet-period retry."
+      ],
+      "tests": [
+        "tests/genesis-native-banner-lifecycle.test.cjs"
+      ]
+    }
+  ]
+}

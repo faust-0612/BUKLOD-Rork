@@ -1,6 +1,7 @@
 import React, {
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   ActivityIndicator,
@@ -34,7 +35,6 @@ import {
   ConnectReactionPicker,
   type ConnectReactionOption,
 } from '@/components/connect/ConnectReactionPicker';
-import { HIBLA } from '@/lib/connectHibla';
 import { router } from 'expo-router';
 import { parseClusterInviteLink } from '@/lib/buklodClusterInviteUrl';
 import { splitConnectMessageLinks } from '@/lib/connectMessageLinks';
@@ -49,6 +49,7 @@ import {
   connectSinglePhotoFrame,
   connectMediaOnlyMessage,
   visibleReaderAvatars,
+  latestConnectReaderReadAt,
 } from '@/lib/connectChatWindow';
 
 export type ConnectPhotoSlot = {
@@ -61,6 +62,8 @@ export type ConnectSeenReader = {
   userId: string;
   name: string;
   avatarUrl?: string | null;
+  /** Authorized room-read cursor; not a separate per-message receipt. */
+  lastReadAt?: string | null;
 };
 
 type AvatarReaction = {
@@ -117,12 +120,12 @@ function createStyles(theme: ConnectThemeRoles) {
   return StyleSheet.create({
     wrap: {
       width: '100%',
-      marginBottom: 9,
+      marginBottom: 3,
       position: 'relative',
       overflow: 'visible',
     },
     wrapCompact: {
-      marginBottom: 2,
+      marginBottom: 1,
     },
     own: {
       alignItems: 'flex-end',
@@ -142,14 +145,14 @@ function createStyles(theme: ConnectThemeRoles) {
       right: 0,
     },
     bubble: {
-      paddingHorizontal: 16,
-      paddingVertical: 9,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
       borderRadius: 19,
       overflow: 'visible',
     },
     bubbleColumn: {
       position: 'relative',
-      maxWidth: '82%',
+      maxWidth: '90%',
       overflow: 'visible',
     },
     bubbleColumnOwn: {
@@ -163,19 +166,19 @@ function createStyles(theme: ConnectThemeRoles) {
       overflow: 'visible',
     },
     bubbleOwn: {
-      backgroundColor: HIBLA.pine,
+      backgroundColor: theme.bubbleSent,
       borderBottomRightRadius: 9,
     },
     bubbleOther: {
-      backgroundColor: HIBLA.cream,
+      backgroundColor: theme.bubbleReceived,
       borderBottomLeftRadius: 9,
       borderWidth: 0,
     },
     bubbleWithAvatar: {
-      marginLeft: 40,
+      marginLeft: 29,
     },
     bubbleWithAvatarOwn: {
-      marginRight: 40,
+      marginRight: 29,
     },
     standaloneBubble: {
       maxWidth: '92%',
@@ -207,34 +210,34 @@ function createStyles(theme: ConnectThemeRoles) {
     },
     body: {
       ...connectTypography.bubbleBody,
-      color: HIBLA.ink,
+      color: theme.textPrimary,
     },
     bodyOwn: {
-      color: '#FFFFFF',
+      color: theme.textOnSentBubble,
     },
     bodyLink: {
-      color: '#08765F',
+      color: theme.textSecondary,
       textDecorationLine: 'underline',
       fontWeight: '700',
     },
     bodyLinkOwn: {
-      color: '#D7FCE5',
+      color: theme.textOnSentBubble,
     },
     timeRow: {
-      marginTop: 6,
+      marginTop: 2,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
     },
     time: {
       ...connectTypography.bubbleMeta,
-      color: HIBLA.muted,
+      color: theme.textMuted,
     },
     timeOwn: {
-      color: 'rgba(255,255,255,0.78)',
+      color: theme.textOnSentBubble,
     },
     delivery: {
-      color: 'rgba(255,255,255,0.76)',
+      color: theme.textOnSentBubble,
       fontSize: 11,
       lineHeight: 14,
       fontWeight: '800',
@@ -284,8 +287,11 @@ function createStyles(theme: ConnectThemeRoles) {
     seenRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginTop: 4,
-      minHeight: 28,
+      justifyContent: 'flex-end',
+      flexWrap: 'wrap',
+      gap: 4,
+      marginTop: 3,
+      minHeight: 24,
     },
     seenRowOwn: {
       alignSelf: 'flex-end',
@@ -294,19 +300,29 @@ function createStyles(theme: ConnectThemeRoles) {
       color: theme.textMuted,
       fontSize: 11,
       fontWeight: '700',
-      marginRight: 8,
+      marginRight: 2,
+    },
+    seenTime: {
+      color: theme.textMuted,
+      fontSize: 10,
+      fontWeight: '600',
+      marginLeft: 3,
     },
     seenRowOther: {
       alignSelf: 'flex-start',
     },
     seenAvatar: {
-      marginRight: -6,
+      width: 36,
+      height: 30,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 0,
       borderRadius: 999,
       borderWidth: 1,
       borderColor: theme.canvas,
     },
     seenExtra: {
-      marginLeft: 10,
+      marginLeft: 0,
       minWidth: 28,
       height: 22,
       borderRadius: 11,
@@ -388,7 +404,7 @@ function createStyles(theme: ConnectThemeRoles) {
       fontSize: 12,
     },
     fileSizeOwn: {
-      color: 'rgba(255,255,255,0.72)',
+      color: theme.textOnSentBubble,
     },
     avatarSticker: {
       minWidth: 112,
@@ -487,6 +503,8 @@ export function ConnectMessageBubble({
   onOpenPhoto,
   onOpenFile,
 }: Props) {
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [photoDimensions, setPhotoDimensions] = useState<{ uri: string; aspect: number } | null>(null);
   const { theme } = useConnectTheme();
   const styles = useMemo(
     () => createStyles(theme),
@@ -509,14 +527,18 @@ export function ConnectMessageBubble({
   // Size collage media within the 82%-width bubble, not the full screen.
   const chatWidth = Math.max(
     180,
-    Math.floor((Math.min(windowWidth, 840) - (showSenderAvatar ? 56 : 28)) * 0.82) - 28
+    Math.floor((Math.min(windowWidth, 840) - (showSenderAvatar ? 40 : 20)) * 0.90) - 20
   );
-  const frame = connectSinglePhotoFrame(chatWidth);
+  const singleUri = slots.length === 1 ? slots[0].uri : null;
+  const aspect = singleUri && photoDimensions?.uri === singleUri ? photoDimensions.aspect : undefined;
+  const frame = connectSinglePhotoFrame(chatWidth, aspect);
   const collageTiles = connectCollageTiles(
     Math.max(slots.length, 2),
     frame.width
   );
   const seen = visibleReaderAvatars(seenReaders ?? []);
+  const latestReadAt = latestConnectReaderReadAt(seenReaders ?? []);
+  const latestReadTime = latestReadAt?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   // A standalone photo, GIF, album, or attachment owns its frame. Do not
   // surround it with an extra white/green bordered message card.
   const mediaOnly = connectMediaOnlyMessage({
@@ -654,7 +676,7 @@ export function ConnectMessageBubble({
           <ConnectTappableAvatar
             userId={senderUserId}
             name={senderName}
-            size={32}
+            size={24}
             shape="rounded"
           />
         </View>
@@ -666,10 +688,8 @@ export function ConnectMessageBubble({
           own
             ? styles.bubbleColumnOwn
             : styles.bubbleColumnOther,
-          showSenderAvatar &&
-            (own
-              ? styles.bubbleWithAvatarOwn
-              : styles.bubbleWithAvatar),
+          !own && styles.bubbleWithAvatar,
+          own && showSenderAvatar && styles.bubbleWithAvatarOwn,
         ]}
       >
         <View style={styles.bubbleAnchor}>
@@ -681,6 +701,7 @@ export function ConnectMessageBubble({
               standaloneReaction && styles.standaloneBubble,
                mediaOnly && styles.mediaOnlyBubble,
             ]}
+            onPress={() => setDetailsExpanded(current => !current)}
             onLongPress={handleLongPress}
             delayLongPress={BUKLOD_LONG_PRESS_MS}
             accessibilityLabel={[
@@ -689,7 +710,7 @@ export function ConnectMessageBubble({
               bodyText,
               deliveryLabel,
             ].filter(Boolean).join('. ')}
-            accessibilityHint="Long press for reactions and message actions."
+            accessibilityHint="Tap for date and time; long press for reactions and message actions."
           >
         {!!senderLabel && (
           <Text style={styles.sender}>{senderLabel}</Text>
@@ -812,7 +833,15 @@ export function ConnectMessageBubble({
               <ExpoImage
                 source={{ uri: slots[0].uri }}
                 style={styles.inlineMedia}
-                contentFit="cover"
+                contentFit="contain"
+                onLoad={({ source }) => {
+                  const uri = slots[0].uri;
+                  if (!uri || !source.width || !source.height) return;
+                  const nextAspect = source.width / source.height;
+                  if (!Number.isFinite(nextAspect) || nextAspect <= 0) return;
+                  setPhotoDimensions(previous => previous?.uri === uri && previous.aspect === nextAspect
+                    ? previous : { uri, aspect: nextAspect });
+                }}
                 transition={120}
                 onError={() => onRetryPhoto?.(0)}
               />
@@ -866,7 +895,8 @@ export function ConnectMessageBubble({
             />
             <View style={{ flex: 1 }}>
               <Text
-                numberOfLines={1}
+                numberOfLines={2}
+                ellipsizeMode="middle"
                 style={[
                   styles.fileName,
                   own && styles.fileNameOwn,
@@ -890,9 +920,9 @@ export function ConnectMessageBubble({
           </>
         )}
 
-        {(showTime || !!deliveryLabel) && (
+        {(detailsExpanded || !!deliveryLabel) && (
         <View style={[styles.timeRow, mediaOnly && styles.mediaOnlyMeta]}>
-          {showTime && (
+          {detailsExpanded && (
           <Text
             style={[
               styles.time,
@@ -929,7 +959,7 @@ export function ConnectMessageBubble({
           />
         </View>
       </View>
-      {seen.shown.length > 0 && (
+      {(seen.shown.length > 0 || (own && showSeenReport)) && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
@@ -951,7 +981,7 @@ export function ConnectMessageBubble({
         >
           {own && showSeenReport ? (
             <Text style={styles.seenLabel}>
-              Seen by {seen.shown.length + seen.extra}
+              {seenReportAvailable ? (seen.shown.length + seen.extra > 0 ? `Seen ${seen.shown.length + seen.extra}` : 'Sent · Tap for seen') : 'Seen unavailable'}
             </Text>
           ) : null}
           {seen.shown.map(reader => (
@@ -970,6 +1000,11 @@ export function ConnectMessageBubble({
               <Text style={styles.seenExtraText}>+{seen.extra}</Text>
             </View>
           )}
+          {latestReadTime && seen.shown.length > 0 ? (
+            <Text style={styles.seenTime} accessibilityLabel={`Latest room read at ${latestReadTime}`}>
+              {latestReadTime}
+            </Text>
+          ) : null}
         </Pressable>
       )}
     </View>

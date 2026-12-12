@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useAuth } from '@/providers/AuthProvider';
 
 import {
   getCommunityPublishNotice,
@@ -7,17 +8,23 @@ import {
 } from '@/lib/buklodCommunityPublishQueue';
 
 export function BuklodPublishBanner() {
-  const [notice, setNotice] = useState(getCommunityPublishNotice());
+  const {user}=useAuth();
+  const ownerId=user?.id??'';
+  return ownerId?<OwnedPublishBanner key={ownerId} ownerId={ownerId}/>:null;
+}
+
+function OwnedPublishBanner({ownerId}:{ownerId:string}) {
+  const [notice, setNotice] = useState(()=>getCommunityPublishNotice(ownerId));
 
   useEffect(() => {
-    return subscribeCommunityPublishQueue(jobs => {
+    return subscribeCommunityPublishQueue(ownerId,jobs => {
       const active =
         jobs.find(job => job.status === 'running') ??
         jobs.find(job => job.status === 'error') ??
         jobs[0];
       setNotice(active?.notice ?? null);
     });
-  }, []);
+  }, [ownerId]);
 
   if (!notice) {
     return null;

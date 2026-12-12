@@ -1,0 +1,103 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json",
+  "objective": "Eliminate scoped Community and Connect loading stalls and prevent cross-season recurrence without relaxing authorization or releasing unverified artifacts.",
+  "baseRef": "98e7da70238b38262b48299bcc57b95d5bea2db4",
+  "productionBaselineEvidence": "Latest coordinated QA 98e7da7 exact artifact workflow 47613609957 passed before this change; existing legacy failures and no live activation claimed.",
+  "chosenApproach": "Shared bounded read budget, account-scoped in-flight coalescing, progressive Community reads and isolated source gate; SQL candidate stays review-only.",
+  "selectionRationale": "Existing SQL measurements isolate slow feed from quick message and room RPCs; client stalls also require bounded requests and stale response handling.",
+  "alternativeApproaches": [
+    "Extend all timeouts without reducing work (rejected).",
+    "Replace shared architecture per season (rejected)."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "connect",
+    "faith-cluster",
+    "release-identity",
+    "ads-finance-points"
+  ],
+  "allowedPaths": [
+    "scripts/release-gate.mjs",
+    "src/components/BuklodConnectThread.tsx",
+    "src/components/BuklodExclusiveScopeCommunity.tsx",
+    "src/components/BuklodScopeCallLauncher.tsx",
+    "src/components/BuklodScopeCallLauncher.web.tsx",
+    "src/lib/buklodConnectMessageHistory.ts",
+    "src/lib/buklodReadBudget.ts",
+    "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
+    "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+    "tests/scope-community-ads-feed-retention-20261203.test.mjs",
+    ".github/workflows/genesis-coordinated-scope-read-qa.yml",
+    ".buklod/scopes/genesis-shared-scope-read-budget-20261203.json"
+  ],
+  "regressionTests": [
+    "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs",
+    "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+    "tests/scope-community-ads-feed-retention-20261203.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Bound read requests and preserve cache and scope integrity",
+      "preservedBehaviors": [
+        "No write retry or mutation authorization changes; account-scoped cache only."
+      ],
+      "tests": [
+        "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+        "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Bound Connect history and group call setup reads",
+      "preservedBehaviors": [
+        "Authoritative call roster remains checked at ring time; existing message paging and receipt code retained."
+      ],
+      "tests": [
+        "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Progressively load exact scope Community and handle failed reads",
+      "preservedBehaviors": [
+        "Existing scope membership checks, media hydration and public sync filtering remain authoritative."
+      ],
+      "tests": [
+        "tests/genesis-shared-scope-read-budget-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Run shared scoped reliability tests inside existing release gate",
+      "preservedBehaviors": [
+        "Existing exact-source release and historical marker gates remain unchanged; only focused nonpublishing QA added."
+      ],
+      "tests": [
+        "tests/connect-scope-release-read-budget-behavior-20261203.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Progressive scoped Community feed can affect when inline ad inventory becomes visible; preserve slot generation, placement and viewability.",
+      "preservedBehaviors": [
+        "Keep existing shared ad cadence, stable slot identities, cluster and organization inventory and eligibility; no finance or reward changes."
+      ],
+      "tests": [
+        "tests/scope-community-ads-feed-retention-20261203.test.mjs"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "Membership authorization and privacy checks remain intact.",
+    "No changes to rewards, messages sent, roster authorization, ad placement or deployed runtime."
+  ],
+  "acceptanceChecks": [
+    "Exact focused Node behavior and TypeScript CI, then full coordinated QA on integrated commit.",
+    "No backend SQL, credential, runtime or release authorization change."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseMode": "dev-staging-candidate-no-ota",
+  "physicalDeviceVerification": "NOT_PERFORMED"
+}

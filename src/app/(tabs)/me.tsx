@@ -1,3 +1,7 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
+import {canUserSelectTheme,canSelectGlobalAppearance} from '@/features/season2/genesis/seasonThemeAuthority';
+import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
+import {GenesisCosmosBackground} from '@/features/season2/genesis/GenesisVisuals';
 import { buklodVisual } from '@/lib/buklodVisual';
 /* PATCH_184F_R3_PROFILE_CLEANUP */
 /* PATCH_179C_R1_PREMIUM_CURRENT_PROFILE */
@@ -8,6 +12,8 @@ import BuklodProfilePostCards from '@/components/BuklodProfilePostCards';
 import BuklodProfileTopTenRankings from '@/components/BuklodProfileTopTenRankings';
 import BuklodProfileActivityCards from '@/components/BuklodProfileActivityCards';
 import { BuklodSystemAnnouncementBoard } from '@/components/BuklodSystemAnnouncementBoard';
+import BuklodPublicDailyMessageBar from '@/components/BuklodPublicDailyMessageBar';
+import { shouldUseBuklodPublicDesktopShell } from '@/lib/buklodWebResponsivePolicy';
 import BuklodFoundationWorkspaceNav from '@/components/BuklodFoundationWorkspaceNav';
 import {
   BuklodTappableAvatar,
@@ -26,6 +32,7 @@ import {
   ProfilePressable,
 } from '@/components/BuklodProfileMotion';
 import BuklodProfileCharacterCard from '@/components/points/BuklodProfileCharacterCard';
+import BuklodWeeklyPerformanceCard from '@/components/season2/BuklodWeeklyPerformanceCard';
 import BuklodFirstViewAd from '@/components/BuklodFirstViewAd';
 import BuklodNativeSponsoredCard from '@/components/BuklodNativeSponsoredCard';
 import BuklodScreenBottomBanner from '@/components/BuklodScreenBottomBanner';
@@ -55,6 +62,7 @@ import React, { ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -362,8 +370,13 @@ function MenuRow({
 }
 
 export default function MeScreen() {
+  const [genesisFocused,setGenesisFocused]=useState(false);
+  useProfileFocusEffect(useProfileFocusCallback(()=>{
+    setGenesisFocused(true);
+    return()=>setGenesisFocused(false);
+  },[]));
   const { theme, shared } = useBuklodPresentation();
-  const { fontScale: profileFontScale } = useWindowDimensions();
+  const { width: profileWidth, fontScale: profileFontScale } = useWindowDimensions();
   const params =
     useLocalSearchParams<{
       returnScopeId?:
@@ -693,8 +706,7 @@ export default function MeScreen() {
 
 
         const result =
-          await ImagePicker
-            .launchImageLibraryAsync(
+          await launchResilientMediaLibrary(
               {
                 mediaTypes:
                   [
@@ -974,8 +986,7 @@ export default function MeScreen() {
         }
 
         const picked =
-          await ImagePicker
-            .launchImageLibraryAsync({
+          await launchResilientMediaLibrary({
               mediaTypes:
                 ['images'],
               allowsEditing:
@@ -1298,6 +1309,7 @@ export default function MeScreen() {
   };
 
   const highlightAccent =
+    !canUserSelectTheme() ? theme.accent :
     personalDashboardTheme.accentColor &&
     personalDashboardTheme.accentColor !==
       DEFAULT_DASHBOARD_THEME.accentColor
@@ -1370,6 +1382,7 @@ export default function MeScreen() {
 
   const quickActionItems = useMemo<QuickActionItem[]>(
     () => [
+      { key: 'my-journey', icon: 'book-open-page-variant', label: 'My Journey', onPress: () => router.push('/profile/my-journey' as any) },
       ...(isBuklodOfficial ? [{
         key: 'official-console',
         icon: 'check-decagram' as const,
@@ -1394,12 +1407,12 @@ export default function MeScreen() {
         label: 'Organization',
         onPress: () => openUserOrganization(),
       },
-      {
+      ...(canSelectGlobalAppearance() ? [{
         key: 'theme',
-        icon: 'palette-outline',
-        label: 'Theme',
+        icon: 'palette-outline' as const,
+        label: isGenesisPreviewBuild()?'Appearance':'Theme',
         onPress: () => setThemeOpen(true),
-      },
+      }] : []),
       {
         key: 'advertise',
         icon: 'bullhorn-outline',
@@ -1629,7 +1642,7 @@ export default function MeScreen() {
       style={[
         shared.screen,
         {
-          backgroundColor: hasPersonalCanvas
+          backgroundColor: canUserSelectTheme() && hasPersonalCanvas
             ? personalDashboardTheme.backgroundColor
             : theme.canvas,
         },
@@ -1641,7 +1654,8 @@ export default function MeScreen() {
       showsVerticalScrollIndicator={false}
       directionalLockEnabled
     >
-      {!!personalDashboardTheme.backgroundImage && (
+      {isGenesisPreviewBuild() ? <GenesisCosmosBackground active={genesisFocused} livingProfile/> : null}
+      {canUserSelectTheme() && !!personalDashboardTheme.backgroundImage && (
         <View
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
@@ -1661,7 +1675,7 @@ export default function MeScreen() {
         style={[
           styles.profileCard,
           {
-            backgroundColor: theme.cardSurface,
+            backgroundColor: isGenesisPreviewBuild() ? withAlpha(theme.cardSurface,0.82) : theme.cardSurface,
             paddingTop: coverUrl ? 195 : 56,
             borderColor: withAlpha(theme.border, 0.7),
           },
@@ -1733,6 +1747,7 @@ export default function MeScreen() {
               uri={profile?.avatar_url}
               name={profile?.full_name}
               size={buklodVisual.size.avatar}
+              animateRankFrame={genesisFocused&&!isBuklodOfficial}
               fallbackSource={fallbackPortrait}
               enableLongPressSheet={false}
               onPress={() => {
@@ -1796,6 +1811,8 @@ export default function MeScreen() {
                 </Text>
               </View>
             </ProfileMotionFadeUp>
+
+            {!isBuklodOfficial && <BuklodWeeklyPerformanceCard userId={profile?.id} />}
 
             {avatarBusy && (
               <Text style={styles.avatarHint} accessibilityLiveRegion="polite">
@@ -1879,7 +1896,7 @@ export default function MeScreen() {
       </View>
 
       {/* Signed-in member rank is visible for regular and BUKLOD Official profiles. */}
-      <View style={{marginHorizontal:buklodVisual.space.screen,padding:10,borderRadius:13,borderWidth:1,borderColor:theme.border,backgroundColor:theme.cardSurface,gap:6}}>
+      <View style={{marginHorizontal:buklodVisual.space.screen,padding:10,borderRadius:13,borderWidth:1,borderColor:theme.border,backgroundColor:isGenesisPreviewBuild()?withAlpha(theme.cardSurface,0.82):theme.cardSurface,gap:6}}>
         <Text allowFontScaling style={{color:theme.textPrimary,fontSize:15,fontWeight:'900'}}>MY OVERALL & MONTHLY RANK</Text>
         <View style={{flexDirection:'row',gap:8}}>
           {([['ALL-TIME',rankPositions?.overall],['MONTHLY',rankPositions?.monthly]] as const).map(([label,position])=>(
@@ -1892,6 +1909,16 @@ export default function MeScreen() {
         </View>
         <Text allowFontScaling style={{color:theme.textMuted,fontSize:11}}>Points standings, not payout amounts. Monthly ranks follow the calendar month.</Text>
       </View>
+
+      {/* First-view inventory follows identity and rank, not the entire settings list. */}
+      <BuklodFirstViewAd placement="profile" placementId="profile_first_view" />
+
+      {/* Daily message follows Profile scroll, never overlays the cover or status bar. */}
+      {!(Platform.OS === 'web' && shouldUseBuklodPublicDesktopShell('/me', profileWidth)) ? (
+        <View style={styles.sectionPad}>
+          <BuklodPublicDailyMessageBar forceVisible embedded />
+        </View>
+      ) : null}
 
       {/* BUKLOD Official also owns real posts: show them before its admin bulletin. */}
       {isBuklodOfficial && !!profile?.id && <BuklodProfilePostCards userId={profile.id} />}
@@ -1917,9 +1944,7 @@ export default function MeScreen() {
       {/* Required sponsored inventory: follows genuine member data, never overlays identity. */}
       <BuklodNativeSponsoredCard surface="profile" slotId="profile_mid_native" />
       {orderedSections.map(row => <View key={row.id}>{sectionMap[row.id]}</View>)}
-      {/* Native ad stays below personal rank, posts, activity and settings. */}
-      <BuklodFirstViewAd placement="profile" placementId="profile_first_view" />
-
+ 
       <BuklodScreenBottomBanner placement="profile" variant="large" />
       <Text
         style={[

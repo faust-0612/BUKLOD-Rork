@@ -1,0 +1,214 @@
+'use strict';
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const {identity:artifactIdentity,downloadArtifact}=require('./read-genesis-protected-android-artifact.cjs');
+const {execFileSync}=require('node:child_process');
+const {verifyProductionCheckout}=require('./buklod-season2-production-embargo.cjs');
+
+const runtime='2.0.6-genesis-production-rc', legacy='1.3.2', channel='production';
+const app='org.mzbministry.buklod', project='23dad7d0-389a-406e-8dec-08965dab85d8';
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const env=process.env;
+function parse(raw,label) {
+  if(!raw||raw.length>16384)throw Error(label+' missing or oversized');
+  try{return JSON.parse(raw);}catch{throw Error(label+' is invalid');}
+}
+const strip=x=>x.currentPage??x.updates??x;
+const cli=(...args)=>parseToolJson(execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json',...(args[0]==='update:view'?[]:['--non-interactive'])],{encoding:'utf8',timeout:120000,stdio:['ignore','pipe','pipe']}),'EAS '+args[0]);
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:10000}).trim();
+const genericAssert=(ok,error)=>{if(!ok)throw Error(error);};
+function parseToolJson(raw,label) {
+  // The pinned Expo commands can prefix the JSON with progress lines. Only
+  // accept one structured payload extending through the end of stdout.
+  const lines=raw.trim().split(/\r?\n/);
+  const start=lines.findIndex(line=>/^[\[{]/.test(line));
+  if(start<0)throw Error(label+' did not return JSON');
+  try {
+    const data=JSON.parse(lines.slice(start).join('\n'));
+    if(!data||typeof data!=='object')throw Error('not structured');
+    return data;
+  } catch {throw Error(label+' returned invalid JSON');}
+}
+function selectExactPlayProfile() {
+  const profile=require('../eas.json').build?.['season2-genesis-production-aab'];
+  const flags=profile?.env;
+  genericAssert(profile?.channel===channel&&flags&&flags.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC==='true','Expected signed Genesis Play profile');
+  for(const [key,value] of Object.entries(flags)) {
+    genericAssert(/^(?:APP_VARIANT|BUKLOD_APP_TARGET|BUKLOD_GENESIS_PRIVATE_ASSETS|BUKLOD_GENESIS_PRIVATE_FX|BUKLOD_GENESIS_PREMIUM_3D|EXPO_PUBLIC_[A-Z0-9_]+)$/.test(key)&&typeof value==='string'&&/^[A-Za-z0-9_-]+$/.test(value),'Unexpected Genesis profile environment');
+    env[key]=value;
+  }
+  const result=parseToolJson(execFileSync('npx',['--no-install','expo','config','--type','public','--json'],{encoding:'utf8',timeout:25000,stdio:['ignore','pipe','pipe']}),'Expo config');
+  genericAssert(result.runtimeVersion===runtime&&result.android?.package===app&&result.extra?.eas?.projectId===project,'Expo config diverged from signed Genesis Play profile');
+}
+const backendChecks=Object.freeze(["Wall","SALIKSIK","Academy","AcademyQRStandby","Mentoring","ABAKA","Journal","Utos","Reporting","Notifications","MentoringFinance","MentoringExtendedReversal","AdMob","InstantNavigation","CommunityCoordinator","Rollback"]);
+function validateBackendReceipt(ota,backend,releaseSha,now=Date.now()) {
+  const isReceiptId=value=>typeof value==='string'&&value===value.trim()&&/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(value);
+  genericAssert(isReceiptId(ota?.backendReceiptId)&&isReceiptId(backend?.receiptId),'Valid prepared backend receipt identifiers required');
+  genericAssert(backend?.sourceSha===ota.sourceSha&&backend.releaseSha===releaseSha&&backend.runtime===runtime&&backend.archiveSha256===ota.archiveSha256&&backend.bundleSha256===ota.bundleSha256&&backend.receiptId===ota.backendReceiptId&&backend.state==='release-ready'&&backend.cutoverPhase==='prepared'&&backend.rollbackReady===true&&backend.cutoffDisabled===true&&uuid.test(backend.legacyManifestId||''),'Matching prepared backend, exact bundle, legacy baseline and rollback receipt required');
+  genericAssert(backend.evidence&&typeof backend.evidence==='object'&&!Array.isArray(backend.evidence)&&Object.keys(backend.evidence).length===backendChecks.length&&backendChecks.every(k=>typeof backend.evidence[k]==='string'&&/^[a-zA-Z0-9_.:/-]{12,160}$/.test(backend.evidence[k])),'Incomplete coordinated backend evidence');
+  const age=now-Date.parse(backend.verifiedAt);
+  genericAssert(Number.isFinite(age)&&age>=0&&age<=3600000,'Backend receipt expired');
+}
+function approved() {
+  assert.equal(env.GITHUB_EVENT_NAME,'workflow_dispatch');
+  assert.equal(env.GITHUB_REF,'refs/heads/main');
+  assert.equal(git('rev-parse','HEAD'),env.GITHUB_SHA);
+  genericAssert(!git('status','--porcelain','--untracked-files=no'),'Tracked release checkout is dirty');
+  genericAssert(env.EXPO_TOKEN,'Expo token missing');
+  genericAssert(verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'}).season2FileCount>0,'Expected Genesis source');
+  const auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
+  const ota=auth.androidOta, backend=parse(env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON,'Protected backend receipt');
+  genericAssert(artifactIdentity(ota)&&ota.releaseSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
+  validateBackendReceipt(ota,backend,env.GITHUB_SHA);
+  if (auth.genesisAppOnlySeason1Waiver?.authorized===true) {
+    genericAssert(backend.season1RankingsUnchanged===true&&backend.season1PayoutsUnchanged===true,
+      'App-only exception requires untouched Season 1 rankings and payouts');
+  }
+  return {ota,backend};
+}
+function productionBranch() {
+  const c=strip(cli('channel:view',channel,'--limit','1'));
+  const m=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
+  genericAssert(!c.isPaused&&m?.data?.length===1&&c.updateBranches?.length>=1,'Unexpected production channel mapping');
+  const b=c.updateBranches.find(i=>i.id===m.data[0].branchId);
+  genericAssert(b?.name===channel,'Production must retain its existing branch');
+  return {id:c.id,branchId:b.id,mapping:m};
+}
+function expoUrl(raw,originOnly=false) {
+  const u=new URL(raw);
+  genericAssert(u.protocol==='https:'&&!u.username&&!u.password&&(/(^|\.)(expo\.dev|eascdn\.net|expo\.io)$/.test(u.hostname))&&(!originOnly||u.origin==='https://u.expo.dev'),'Unexpected Expo asset URL');
+  return u;
+}
+const assetHeadersByManifest=new WeakMap();
+async function decodeManifest(response) {
+  const type=response.headers.get('content-type')||'';
+  const body=await response.text();
+  const inferred=body.match(/^--([0-9A-Za-z_-]{1,70})\r?\n/);
+  if (/^multipart\/(?:mixed|form-data)(?:;|$)/i.test(type)||inferred) {
+    const multipart=/^multipart\/(?:mixed|form-data)(?:;|$)/i.test(type)
+      ? type.replace(/^multipart\/mixed/i,'multipart/form-data')
+      : 'multipart/form-data; boundary='+inferred[1];
+    const data=await new Response(body,{headers:{'content-type':multipart}}).formData();
+    const parts=data.getAll('manifest');
+    genericAssert(parts.length===1,'Expo response must contain exactly one manifest');
+    const m=parseToolJson(typeof parts[0]==='string'?parts[0]:await parts[0].text(),'Expo manifest part');
+    const extensions=data.getAll('extensions');
+    genericAssert(extensions.length<=1,'Duplicate Expo extensions');
+    const ext=extensions.length?parseToolJson(typeof extensions[0]==='string'?extensions[0]:await extensions[0].text(),'Expo extensions'):{};
+    const supplied=ext.assetRequestHeaders?.[m.launchAsset?.key]??{};
+    genericAssert(supplied&&typeof supplied==='object'&&!Array.isArray(supplied),'Invalid Expo asset headers');
+    const headers=new Headers();
+    for(const [key,value] of Object.entries(supplied)){
+      genericAssert(typeof value==='string'&&value.length<=8192&&!/^(host|connection|content-length|transfer-encoding|cookie|proxy-.*)$/i.test(key),'Unsafe Expo asset header');
+      headers.set(key,value);
+    }
+    if(m.launchAsset?.contentType&&!headers.has('accept'))headers.set('accept',m.launchAsset.contentType+', */*');
+    assetHeadersByManifest.set(m,headers);
+    return m;
+  }
+  return parseToolJson(body,'Expo manifest');
+}
+async function manifest(rt) {
+  const response=await fetch('https://u.expo.dev/'+project,{headers:{
+    'expo-channel-name':channel,'expo-runtime-version':rt,'expo-platform':'android',
+    'expo-protocol-version':'1',accept:'multipart/mixed',
+  },signal:AbortSignal.timeout(15000)});
+  if(response.status===204)return null;
+  genericAssert(response.status===200,'Unexpected OTA manifest response '+response.status);
+  genericAssert(response.headers.get('expo-manifest-filters')==='branchname="production"','Wrong delivered channel branch');
+  const m=await decodeManifest(response);
+  genericAssert(m.runtimeVersion===rt&&uuid.test(m.id||'')&&m.launchAsset?.hash,'Malformed OTA manifest');
+  return m;
+}
+async function verifyBytes(m,sha,fetchAsset=fetch) {
+  genericAssert(m.launchAsset.hash===Buffer.from(sha,'hex').toString('base64url'),'Expo manifest launch hash differs from the reviewed Android bundle');
+  let url=expoUrl(m.launchAsset.url),r;
+  for(let i=0;i<3;i++){
+    r=await fetchAsset(url,{headers:i===0?assetHeadersByManifest.get(m):undefined,redirect:'manual',signal:AbortSignal.timeout(45000)});
+    if(![301,302,303,307,308].includes(r.status))break;
+    const next=r.headers.get('location');
+    genericAssert(next,'Expo asset redirect missing destination');
+    url=expoUrl(new URL(next,url).href);
+  }
+  genericAssert(r.ok,'Could not read Expo-hosted Android bundle: HTTP '+r.status);
+  const bytes=Buffer.from(await r.arrayBuffer());
+  genericAssert(crypto.createHash('sha256').update(bytes).digest('hex')===sha,'Expo-hosted bundle hash mismatch');
+}
+async function verifySource(ota) {
+  const group=strip(cli('update:view',ota.group));
+  genericAssert(Array.isArray(group)&&group.length===1,'Source group must contain only the approved Android OTA');
+  const update=group[0];
+  genericAssert((!ota.branch||update.branch===ota.branch)&&!update.isRollBackToEmbedded&&update.id===ota.updateId&&update.group===ota.group&&update.runtimeVersion===runtime&&String(update.platform).toLowerCase()==='android','Wrong source channel update');
+  const rm=await fetch(expoUrl(update.manifestPermalink,true),{headers:{accept:'multipart/mixed'},redirect:'error',signal:AbortSignal.timeout(15000)});
+  genericAssert(rm.ok,'Approved source manifest unavailable');
+  const source=await decodeManifest(rm);
+  genericAssert(source.runtimeVersion===runtime&&source.id===ota.updateId,'Wrong source manifest');
+  await verifyBytes(source,ota.bundleSha256);
+}
+async function readExistingReceipt() {
+  assert.equal(env.GITHUB_EVENT_NAME,'push');
+  assert.equal(env.GITHUB_REF,'refs/heads/release/genesis-only-production-promote-20261206');
+  genericAssert(env.EXPO_TOKEN,'Expo token missing');
+  selectExactPlayProfile();
+  const branch='qa-genesis206-unlinked-47604576656';
+  const bundleSha256='ac9b52774b9ca50352bf5ed8975fa9ea019a03dee1729d3d81626e4e02d1f257';
+  const artifactSourceSha='3a1b7afec7525fa08360c5cbc251e610cde3b7b8';
+  const groups=strip(cli('update:list','--branch',branch,'--limit','5'));
+  genericAssert(Array.isArray(groups)&&groups.length===1,'Expected one isolated upload group');
+  const {group,runtimeVersion,isRollBackToEmbedded}=groups[0];
+  genericAssert(uuid.test(group||'')&&!isRollBackToEmbedded,'Expected ordinary isolated OTA');
+  if (runtimeVersion!==runtime) {
+    console.log('ISOLATED_GENESIS_ARTIFACT_RUNTIME_MISMATCH',JSON.stringify({group,observedRuntime:runtimeVersion==='1.3.2'?'1.3.2':'unexpected',publicationAuthorized:false}));
+    throw Error('Isolated upload is not a Genesis-runtime source');
+  }
+  const details=strip(cli('update:view',group));
+  genericAssert(Array.isArray(details)&&details.length===1&&uuid.test(details[0]?.id||''),'Isolated update identity missing');
+  const updateId=details[0].id;
+  await verifySource({group,updateId,bundleSha256,branch});
+  const existing=await manifest(runtime), old=await manifest(legacy);
+  genericAssert(!existing&&old,'Production no longer matches the empty Genesis/available legacy baseline');
+  console.log('VERIFIED_EXISTING_GENESIS_ARTIFACT',JSON.stringify({group,updateId,runtime,branch,bundleSha256,artifactSourceSha,legacyId:old.id,publicationAuthorized:false}));
+}
+async function run() {
+  const {ota,backend}=approved();
+  selectExactPlayProfile();
+  const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'genesis-ota-'));
+  try {
+    const input=await downloadArtifact(ota,scratch,env.GITHUB_TOKEN);
+    const map=productionBranch(), prior=await manifest(legacy);
+    genericAssert(prior&&prior.id===backend.legacyManifestId,'Legacy baseline differs from protected prepared receipt');
+    genericAssert(await manifest(runtime)===null,'Genesis is already serving a production update; reconcile before any write');
+    assert.deepEqual(productionBranch(),map);
+    const refreshed=approved(); // Re-check protected evidence after artifact verification.
+    assert.deepEqual(refreshed,{ota,backend});
+    let cliOk=true;
+    // Existing production branch, Android only. No Expo test upload, rebuild, or channel remap.
+    try {
+      cli('update','--branch',channel,'--platform','android','--environment','production',
+        '--skip-bundler','--input-dir',input,'--message','BUKLOD Genesis consolidated OTA '+ota.sourceSha.slice(0,12));
+    } catch {
+      cliOk=false;
+      console.log('Expo write response uncertain; check delivery without retrying.');
+    }
+    let live;
+    for(let i=0;i<10&&!live;i++){
+      live=await manifest(runtime);
+      if(!live)await new Promise(r=>setTimeout(r,6000));
+    }
+    genericAssert(live,'Genesis production delivery is unverified; do not rerun or raise cutoff without investigation');
+    const after=await manifest(legacy);
+    assert.deepEqual([after?.id,after?.launchAsset?.hash],[prior.id,prior.launchAsset.hash]);
+    assert.deepEqual(productionBranch(),map);
+    await verifyBytes(live,ota.bundleSha256);
+    console.log('VERIFIED_GENESIS_PRODUCTION_OTA',JSON.stringify({runtime,id:live.id,sourceSha:ota.sourceSha,releaseSha:ota.releaseSha,bundleSha256:ota.bundleSha256,cliOk,mandatoryUpdateChanged:false}));
+  } finally {
+    await fs.rm(scratch,{recursive:true,force:true});
+  }
+}
+module.exports={parseToolJson,decodeManifest,manifest,verifySource,verifyBytes,validateBackendReceipt,backendChecks};
+if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
+
+

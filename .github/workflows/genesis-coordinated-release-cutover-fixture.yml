@@ -1,0 +1,35 @@
+name: Genesis coordinated backend switchboard QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'scripts/db-reconcile/*genesis*cutover*'
+      - 'scripts/db-reconcile/genesis_mission_journal_member_grant_candidate.sql'
+      - 'tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs'
+      - 'tests/genesis-android-production-promotion.test.cjs'
+      - 'scripts/promote-protected-genesis-android.cjs'
+      - '.github/workflows/genesis-coordinated-release-cutover-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exercise private switchboard with synthetic catalog and operator receipts
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/genesis-fixture" @electric-sql/pglite@0.3.15
+          export PGLITE_ENTRY="$RUNNER_TEMP/genesis-fixture/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs tests/genesis-android-production-promotion.test.cjs
+          node scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs
+          for phase in prepare enable rollback; do
+            node scripts/db-reconcile/compose-genesis-coordinated-cutover.mjs "$phase" > "$RUNNER_TEMP/genesis-${phase}.sql"
+            test -s "$RUNNER_TEMP/genesis-${phase}.sql"
+          done

@@ -1,0 +1,134 @@
+{
+  "contractVersion": 2,
+  "objective": "Extend existing shared Android picker recovery to remaining inspected Main media screens",
+  "baseRef": "8cb698e475d9261d0dc32b3764a0a9e5624ddb54",
+  "productionBaselineEvidence": "Source comparison only: main 7660dc1e7a509f8ca1ccf148b81a8e8f14cce190, integration 96f221b773eb359af26d84499fbba3448e778d23, dependent picker PR #1244 at 8cb698e475d9261d0dc32b3764a0a9e5624ddb54. Live installed runtime not verified.",
+  "chosenApproach": "Reuse already implemented shared adapter without modifying picker options or upload paths",
+  "selectionRationale": "Avoid duplicate recovery logic and preserve existing business contracts",
+  "alternativeApproaches": [
+    "Rewrite upload subsystem (out of scope)",
+    "Reopen automatically after cancellation (unsafe)"
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "navigation-auth",
+    "wall-media",
+    "ads-finance-points",
+    "cluster-faith",
+    "quiz-classroom",
+    "connect",
+    "classroom-quiz",
+    "story"
+  ],
+  "regressionTests": [
+    "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/me.tsx",
+    "src/app/faith/mentor-evidence.tsx",
+    "src/app/formation/documents.tsx",
+    "src/app/bible/index.tsx",
+    "src/app/drawer/import.tsx",
+    "src/app/advertise/index.tsx",
+    "src/app/admin/mission-bulletins.tsx",
+    "src/components/BuklodMaritesBoard.tsx",
+    "src/app/profile/buklod-classroom-work.tsx",
+    "src/app/profile/buklod-classroom-materials.tsx",
+    "src/app/profile/buklod-faculty-grade-scanner.tsx",
+    "src/components/connect/ConnectChatBackgroundEditor.tsx",
+    "src/components/kabihasnang-ligaw/KlAdminMediaUpload.tsx",
+    "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs",
+    ".buklod/scopes/genesis-media-picker-remaining-surfaces-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "All inspected active Main picker callers use shared recovery; retired IGPAT excluded",
+    "Verify original options, camera and video limits; run focused source and adapter tests plus TypeScript",
+    "Require PR #1244 integration and physical Android QA before release; no standalone deployment"
+  ],
+  "preserveBehaviors": [
+    "Existing selection options and permission checks, camera paths, profile cropping, evidence submission and anti-farming",
+    "Existing upload limits, account isolation, storage paths, video duration checks and native metadata",
+    "Existing web/iOS direct picker behavior; no new native dependencies",
+    "No standalone Focus App or production deployment; existing Main-side integration routes only"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Reuse existing shared Android media picker without altering feature validation.",
+      "preservedBehaviors": [
+        "Existing selection options and permission checks, camera paths, profile cropping, evidence submission and anti-farming",
+        "Existing upload limits, account isolation, storage paths, video duration checks and native metadata",
+        "Existing web/iOS direct picker behavior; no new native dependencies",
+        "No standalone Focus App or production deployment; existing Main-side integration routes only"
+      ],
+      "tests": [
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Reuse existing shared Android media picker without altering feature validation.",
+      "preservedBehaviors": [
+        "Existing selection options and permission checks, camera paths, profile cropping, evidence submission and anti-farming",
+        "Existing upload limits, account isolation, storage paths, video duration checks and native metadata",
+        "Existing web/iOS direct picker behavior; no new native dependencies",
+        "No standalone Focus App or production deployment; existing Main-side integration routes only"
+      ],
+      "tests": [
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Reuse existing shared Android media picker without altering feature validation.",
+      "preservedBehaviors": [
+        "Existing selection options and permission checks, camera paths, profile cropping, evidence submission and anti-farming",
+        "Existing upload limits, account isolation, storage paths, video duration checks and native metadata",
+        "Existing web/iOS direct picker behavior; no new native dependencies",
+        "No standalone Focus App or production deployment; existing Main-side integration routes only"
+      ],
+      "tests": [
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Reuse existing shared Android media picker without altering feature validation.",
+      "preservedBehaviors": [
+        "Existing selection options and permission checks, camera paths, profile cropping, evidence submission and anti-farming",
+        "Existing upload limits, account isolation, storage paths, video duration checks and native metadata",
+        "Existing web/iOS direct picker behavior; no new native dependencies",
+        "No standalone Focus App or production deployment; existing Main-side integration routes only"
+      ],
+      "tests": [
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Reuse existing shared Android media picker without altering feature validation.",
+      "preservedBehaviors": [
+        "Existing selection options and permission checks, camera paths, profile cropping, evidence submission and anti-farming",
+        "Existing upload limits, account isolation, storage paths, video duration checks and native metadata",
+        "Existing web/iOS direct picker behavior; no new native dependencies",
+        "No standalone Focus App or production deployment; existing Main-side integration routes only"
+      ],
+      "tests": [
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "quiz-classroom",
+      "reason": "Reuse existing shared Android media picker without altering feature validation.",
+      "preservedBehaviors": [
+        "Existing selection options and permission checks, camera paths, profile cropping, evidence submission and anti-farming",
+        "Existing upload limits, account isolation, storage paths, video duration checks and native metadata",
+        "Existing web/iOS direct picker behavior; no new native dependencies",
+        "No standalone Focus App or production deployment; existing Main-side integration routes only"
+      ],
+      "tests": [
+        "tests/media-picker-profile-auth-ads-faith-classroom-connect-story-20261206.test.mjs"
+      ]
+    }
+  ]
+}

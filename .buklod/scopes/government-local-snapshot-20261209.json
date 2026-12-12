@@ -1,0 +1,18 @@
+{
+  "contractVersion": 2,
+  "baseRef": "82b797ee5270bc2a8b58cdf0fbf9ae43d8409321",
+  "productionBaselineEvidence": "Issue #1305 confirms exact DEV QA run 48219490964. Production coverage was not inspected.",
+  "objective": "Surface explicitly located official reports across agencies on Genesis Home.",
+  "chosenApproach": "Include located reports from the existing twenty-item RSS scan and reserve up to sixteen items and one fifth of the existing snapshot size budget before filling by recency.",
+  "selectionRationale": "An existing direct agency article can have locality evidence regardless of its topic. Preserve that evidence through the normal snapshot and Home filters.",
+  "alternativeApproaches": ["A new LGU-specific source would benefit only its jurisdiction.", "Per-reader upstream queries would discard shared snapshot bounds."],
+  "acceptanceChecks": ["Open Government Updates on Home and select Local, city and province. Verify both San Jose selections, province alone, source, date, checked-empty and unavailable."],
+  "preserveBehaviors": ["Fixed source registry, retained-content permissions, snapshot limits and newest-first display."],
+  "riskAreas": ["Nationwide recency under snapshot capacity", "Same-name locality selection"],
+  "lockedFeatureChanges": [
+    {"id":"app-runtime","reason":"Home Local filter includes explicitly located agency reports.","preservedBehaviors":["Exact paired locality checks and source health messages."],"tests":["tests/genesis-government-local-home.test.cjs"]},
+    {"id":"backend-security","reason":"Snapshot selection retains explicitly located verified items within existing budgets.","preservedBehaviors":["Service-role snapshot access and headline-only retention."],"tests":["supabase/tests/genesis_government_locality_snapshot_security.sql","tests/genesis-government-local-home.test.cjs"]}
+  ],
+  "regressionTests": ["tests/genesis-government-local-home.test.cjs", "supabase/tests/genesis_government_locality_snapshot_security.sql"],
+  "allowedPaths": [".buklod/scopes/government-local-snapshot-20261209.json", "tests/genesis-government-local-home.test.cjs", "supabase/tests/genesis_government_locality_snapshot_security.sql", "supabase/functions/buklod-government-updates/core.mjs", "src/components/home/BuklodLocalUpdates.tsx"]
+}

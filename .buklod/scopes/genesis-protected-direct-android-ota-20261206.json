@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "objective": "Preserve the approved Genesis Android artifact as an explicitly bound alternative archive input, without any new export or publication. Correct Expo protocol asset header readback before production.",
+  "baseRef": "9d80398b07fbe988f188bd50eaca7c419c3c4958",
+  "productionBaselineEvidence": "Owner readback: legacy 1.3.2 manifest 01a208f7-4b2b-7b77-b1d4-5a7858edabee, Genesis manifest absent; frozen source 9d80398, exact QA 48570123410, preserved archive and bundle intake QA 48968568533 successful. No production permission.",
+  "chosenApproach": "Pin original and preservation workflow and archive identity, verify both ZIP digests and original bundle, require detached approval and preserve every existing production gate.",
+  "selectionRationale": "Exact archive already preserved and independently verified; no automatic fallback, no arbitrary backup, no app changes.",
+  "preserveBehaviors": [
+    "Keep native Play build 32 unchanged, 1.3.2 OTA and Expo mapping unmodified, and minimum-version cutoff separate.",
+    "Keep protected checks and production environment harness; no publishing on a push or PR."
+  ],
+  "alternativeApproaches": [
+    "Republish an isolated Expo test artifact: rejected because the old artifact is obsolete and a new Expo test upload was not requested.",
+    "Rebundle during deployment: rejected because bytes could drift from the reviewed GitHub Actions artifact."
+  ],
+  "acceptanceChecks": [
+    "Focused tests reject altered identities and malformed nested archive.",
+    "Real preserved archive intake confirms original ZIP and Android bundle digests.",
+    "Engineering scope checks pass without weakening release or backend gates.",
+    "Multipart launch asset header readback is bound to its asset key; redirect strips credentials; hash mismatch and 403 fail closed."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-android-production-promotion.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-protected-direct-android-ota-20261206.json",
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "docs/genesis-protected-android-artifact-release.md",
+    "scripts/promote-protected-genesis-android.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "tests/genesis-android-production-promotion.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Support only the explicitly approved pinned preservation archive with both original and wrapper byte verification. Apply staging-proven CDN authorization protocol without modifying any publication guard.",
+      "preservedBehaviors": [
+        "Legacy 1.3.2 manifest and production routing remain unchanged, and only manual main dispatch can publish."
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs"
+      ]
+    }
+  ]
+}

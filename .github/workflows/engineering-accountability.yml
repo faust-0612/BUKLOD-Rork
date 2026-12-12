@@ -23,6 +23,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dependencies for exact cumulative MAIN Node regressions
+        if: github.head_ref == 'qa/genesis-206-coordinated-final-20261206' && github.base_ref == 'main'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Select isolated workstream scope manifest
         shell: bash
         env:
@@ -30,6 +33,35 @@ jobs:
           PR_BASE: ${{ github.base_ref || 'main' }}
         run: |
           case "$PR_HEAD" in
+            qa/genesis-206-coordinated-final-20261206)
+              # Exact cumulative MAIN source review only. No publisher permission.
+              if [ "$PR_BASE" = "main" ]; then
+                test "$(git rev-parse main)" = "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190"
+                echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/genesis-main-consolidated-20261207.json" >> "$GITHUB_ENV"
+                echo "BUKLOD_CONSOLIDATED_RC_GATE=true" >> "$GITHUB_ENV"
+              fi;;
+            dev/genesis-responsive-interactions-20261201)
+              if [ "$PR_BASE" = "dev/genesis-connect-messenger-reliability-20261130" ]; then
+                echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/genesis-responsive-interactions-20261201.json" >> "$GITHUB_ENV"
+              fi;;
+            # Explicit isolated Arena HUD workstream. This does NOT grant OTA or
+            # production release rights; only enables exact-path regression checks.
+            integration/genesis-all-updates-conso-staging-20261122)
+              if [ "$PR_BASE" = "integration/season2-genesis-full-conso-staging-20261121" ]; then
+                echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/genesis-all-updates-conso-20261122.json" >> "$GITHUB_ENV"
+                echo "BUKLOD_CONSOLIDATED_STAGING_SCOPE_GATE=true" >> "$GITHUB_ENV"
+              fi;;
+            integration/genesis-unified-godot-native-staging-20261122|integration/genesis-native-governance-rc-20261122|integration/genesis-native-complete-conso-rc-20261122)
+              # This is ONE explicitly scoped source-only Godot staging RC.
+              # Never permit this on main, release branches or a different base.
+              if [ "$PR_BASE" = "dev/arena-godot-native-migration-20261122" ]; then
+                echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/genesis-native-full-conso-gate-20261122.json" >> "$GITHUB_ENV"
+                echo "BUKLOD_CONSOLIDATED_STAGING_SCOPE_GATE=true" >> "$GITHUB_ENV"
+              fi;;
+            dev/arena-responsive-zoom-navigation-fix-20261121)
+              if [ "$PR_BASE" = "dev/season2-map-first-conso-intake-20261121" ]; then
+                echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/arena-premium-hud-20261121.json" >> "$GITHUB_ENV"
+              fi;;
             integration/nov16-current-wall-ads-zoom-rc-safe)
               if [ "$PR_BASE" = "main" ]; then
                 echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/nov16-all-recent-wall-character-ads-rc.json" >> "$GITHUB_ENV"
@@ -338,8 +370,25 @@ jobs:
       - name: Verify Bahay Kasambahay invitation contracts
         if: github.head_ref == 'fix/bahay-kasambahay-invite-20261110'
         run: node --test tests/bahay-kasambahay-invite-20261110.test.cjs
+      - name: Genesis app-wide theme inventory and contrast regression
+        run: |
+          if test -f scripts/buklod-theme-appwide-audit.mjs; then
+            node scripts/buklod-theme-appwide-audit.mjs
+            node --test tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs
+            node --test tests/genesis-global-ad-coverage-recovery-20261129.test.mjs
+          fi
       - name: Verify scope contract
         run: node scripts/engineering-accountability-gate.mjs
+      - name: Verify responsive interaction contracts
+        if: github.head_ref == 'dev/genesis-responsive-interactions-20261201'
+        run: node --test tests/responsive-interactions-20261201.test.mjs
+      - name: Enforce Genesis source-versus-native capability truth (read-only)
+        if: startsWith(github.head_ref, 'dev/genesis-native-reality-') || startsWith(github.head_ref, 'dev/season2-') || startsWith(github.head_ref, 'integration/season2-') || startsWith(github.head_ref, 'release/season2-')
+        run: |
+          if test -f scripts/season2-native-capability-gate.mjs && test -f src/features/season2/genesis/genesisAssetRegistry.ts; then
+            node --test tests/season2-native-capability-gate.test.mjs tests/season2-native-release-identity.test.mjs tests/genesis-protected-feature-lock.test.mjs
+            node scripts/season2-native-capability-gate.mjs --mode=source
+          fi
       - name: Verify KL per-scene saved placement and draft isolation
         if: github.head_ref == 'dev/kl-scene-anchor-persistence-20261030'
         run: node --experimental-strip-types --test tests/kl-scene-drafts.test.mjs

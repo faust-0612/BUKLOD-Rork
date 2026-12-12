@@ -1,0 +1,242 @@
+name: Genesis 206 final reconciliation QA
+on:
+  push:
+    branches: [integration/genesis-206-final-activation-20261203, dev/genesis-consolidated-release-evidence-20261203, qa/genesis-206-rc-20261206]
+    paths:
+      - 'src/**'
+      - 'supabase/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'assets/**'
+      - 'modules/**'
+      - 'plugins/**'
+      - 'app.config.js'
+      - 'eas.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/**'
+      - '.github/workflows/genesis-206-final-reconciliation-qa.yml'
+      - 'supabase/functions/buklod-abaka-auto-v1/**'
+      - 'tests/genesis-abaka-standby-auth-security.test.mjs'
+      - 'supabase/tests/abaka_standby_auth_security.sql'
+      - 'src/app/notifications/index.tsx'
+      - 'tests/notifications-dark-contrast-executive-20261115.test.mjs'
+      - 'src/components/points/BuklodPointsRewardsScreen.tsx'
+      - 'src/components/BuklodMentoringIntegrityCards.tsx'
+      - 'src/components/BuklodTimedMentoringCard.tsx'
+      - 'src/app/scope/buklod-lesson/index.tsx'
+      - 'src/app/learn/lesson.tsx'
+      - 'src/app/mentoring/index.tsx'
+      - 'src/lib/buklodMentoringSubmission.ts'
+      - 'src/lib/buklodNotificationNavigation.ts'
+      - 'scripts/db-reconcile/mentoring_session_entry_candidate.sql'
+      - 'tests/fixtures/mentoring-lifecycle-pglite-*.sql'
+      - 'tests/mentoring-session-entry-flow.test.mjs'
+      - 'scripts/db-reconcile/mentoring_reward_finance_operator_candidate.sql'
+      - 'tests/mentoring-finance-cloud-qa.test.mjs'
+      - 'supabase/functions/saliksik-auto-v1/index.ts'
+      - 'supabase/functions/buklod-academy-paper-v1/**'
+      - 'supabase/functions/buklod-academy-verify-paper-v1/**'
+      - 'supabase/functions/_shared/academy-paper-verification.mjs'
+      - 'supabase/tests/academy_paper*security.sql'
+      - 'tests/buklod-academy-paper-*.test.mjs'
+      - 'public/verify-academy-certificate.*'
+      - 'tests/genesis-206-academy-exact-qa.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-final-reconciliation-qa
+  cancel-in-progress: false
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact checkout and isolated PG tooling
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-client
+      - name: Action Tracker complete behavioral suite
+        run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh tracker
+      - name: ABAKA full behavioral suite
+        if: success() || failure()
+        run: bash scripts/db-reconcile/test-genesis-full-fixture-local.sh abaka
+      - name: Mentoring assessment, lifecycle and finance
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --no-audit --no-fund --ignore-scripts --save-exact @electric-sql/pglite@0.3.15
+          export BUKLOD_PGLITE_PACKAGE_DIR="$work/node_modules/@electric-sql/pglite"
+          for task in run-mentoring-pglite-qa run-mentoring-lifecycle-pglite-qa run-mentoring-finance-pglite-qa; do
+            node "scripts/db-reconcile/$task.mjs"
+          done
+  integrated-standby:
+    name: Exact integrated Finance, Coordinator, Wall and Connect isolated QA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify exact checkout and isolated tooling
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/genesis-isolated" --no-audit --no-fund @electric-sql/pglite@0.3.15
+          echo "PGLITE_ENTRY=$RUNNER_TEMP/genesis-isolated/node_modules/@electric-sql/pglite/dist/index.js" >> "$GITHUB_ENV"
+          echo "BUKLOD_PGLITE_PACKAGE_DIR=$RUNNER_TEMP/genesis-isolated/node_modules/@electric-sql/pglite" >> "$GITHUB_ENV"
+      - name: Finance daily weights, verified participation, privacy and settlement fixture
+        run: |
+          set -euo pipefail
+          node scripts/db-reconcile/test-daily-qmp-admob-fixture.mjs
+          node scripts/db-reconcile/test-faith-participation-qmp-fixture.mjs
+          node --test tests/buklod-daily-admob-batch-integration.test.mjs tests/buklod-daily-admob-report-coverage.test.mjs tests/buklod-daily-earnings-member.test.mjs tests/buklod-daily-qmp-finance-security.test.mjs tests/buklod-faith-participation-qmp.test.mjs tests/buklod-faith-qmp-dispatch.test.mjs tests/buklod-qmp-lifetime-visibility.test.mjs tests/community-contribution-home-placement-wall-lock-20261107.test.mjs tests/qmp-monthly-reset-clarity-20261102.test.mjs
+      - name: Coordinator authorization, standby incentives and account isolation
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node scripts/db-reconcile/test-community-coordinator-r1.mjs
+          node scripts/db-reconcile/test-community-coordinator-standby.mjs
+          node --test tests/community-coordinator-marketing.test.mjs tests/community-coordinator-navigation-auth-offline.test.mjs
+      - name: Fair Wall pagination and disposable database fixture
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node --test tests/community-wall-performance-pagination.test.mjs tests/community-wall-fair-session.test.mjs tests/community-wall-v8-navigation-access.test.mjs
+          node scripts/db-reconcile/run-genesis-wall-v8-coordinated-fixture.mjs
+      - name: MAIN Connect notification cursor and read regression
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node --test tests/connect-notification-alert-sync-20261206.test.mjs scripts/db-reconcile/run-connect-alert-cursor-isolated-qa.mjs tests/notifications-read-actions-regression-20261115.test.mjs tests/buklod-notification-latency-20261109.test.mjs
+
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      BUKLOD_APP_TARGET: main
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked install and exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --no-audit --no-fund
+      - name: Critical client and native compatibility
+        run: |
+          set -euo pipefail
+          node scripts/genesis-production-aab-preflight.cjs
+          npm run genesis:theme:gate
+          npm run release:gate
+          npx --no-install tsc --noEmit
+          node --experimental-strip-types --test tests/attendance-theme-safe-area-20261203.test.mjs tests/cluster-bulletin-read-recovery-20261203.test.mjs tests/cluster-home-access-theme-20261203.test.mjs tests/genesis-notebook-wall-light-20261202.test.mjs tests/faith-offline-auth-20261202.test.mjs tests/faith-offline-word-continuity-20261202.test.mjs tests/quiz-central-entry-retired-backend.test.cjs tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-connect-shared-reconciliation-20261203.test.mjs tests/scoped-connect-toolbar-20261203.test.mjs tests/mentoring-*.test.mjs tests/buklod-academy-*.test.mjs tests/saliksik-*.test.mjs
+      - name: Verify ABAKA credential-only behavior
+        run: node --test tests/genesis-abaka-standby-auth-security.test.mjs
+      - name: Verify narrow-screen Notifications and protected controls
+        run: node --test tests/notifications-dark-contrast-executive-20261115.test.mjs
+      - name: Confirm non-publishing Academy workflow coverage
+        run: node --test tests/genesis-206-academy-exact-qa.test.mjs
+      - name: Production Expo environment and exact Android export
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx eas-cli@latest whoami --non-interactive
+          node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
+          printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
+          case "$GITHUB_REF_NAME" in
+            integration/genesis-206-final-activation-20261203|dev/genesis-consolidated-release-evidence-20261203) ;;
+            *) echo 'Wrong branch for MAIN consolidated export'; exit 1 ;;
+          esac
+          node --test tests/genesis-206-release-guard.test.mjs
+          npx eas-cli@latest env:exec production 'node scripts/genesis-production-aab-preflight.cjs --environment && node scripts/verify-production-ads-env.cjs && node scripts/genesis-206-ci-export.cjs --consolidated-qa'
+          test -s rc/genesis-consolidated-export.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-206-exact-android-rc-${{ github.sha }}
+          path: rc/
+          retention-days: 3
+          if-no-files-found: error
+
+  production-inventory:
+    name: Read-only authenticated production channel and runtime inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      BUKLOD_APP_TARGET: main
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies for Expo config plugin resolution
+        run: npm ci --no-audit --no-fund
+      - name: Read production channel and recent update IDs without write access
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -n "$EXPO_TOKEN"
+          npx eas-cli@latest whoami --non-interactive
+          npx eas-cli@latest channel:view production --json --non-interactive > "${RUNNER_TEMP}/genesis-production-channel.json"
+          node - "${RUNNER_TEMP}/genesis-production-channel.json" <<'NODE'
+          const fs=require('node:fs');
+          const file=process.argv[2];
+          const raw=JSON.parse(fs.readFileSync(file,'utf8'));
+          const c=raw.currentPage??raw;
+          if(c.isPaused)throw Error('Production channel is paused');
+          const mapping=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
+          if(mapping?.data?.length!==1)throw Error('Production channel does not map to exactly one branch');
+          const b=c.updateBranches?.find(x=>x.id===mapping.data[0].branchId);
+          if(!b||!/^[a-zA-Z0-9][a-zA-Z0-9_.\\/-]{0,127}$/.test(b.name)||/preview|staging/i.test(b.name))throw Error('Unexpected production branch mapping');
+          fs.writeFileSync(file+'.branch', b.name+'\n');
+          console.log('PRODUCTION_CHANNEL_BRANCH', b.name);
+          NODE
+          npx eas-cli@latest update:list --branch "$(cat "${RUNNER_TEMP}/genesis-production-channel.json.branch")" --limit 12 --json --non-interactive > "${RUNNER_TEMP}/genesis-production-updates.json"
+          node - "${RUNNER_TEMP}/genesis-production-updates.json" <<'NODE'
+          const raw=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+          const items=Array.isArray(raw)?raw:raw.currentPage??raw.updates;
+          if(!Array.isArray(items))throw Error('Unrecognized EAS update-list response');
+          console.log(JSON.stringify(items.map(({id,group,runtimeVersion,platform,createdAt})=>({id,group,runtimeVersion,platform,createdAt}))));
+          NODE
+
+# Retest after reconciling exact mentoring QA contracts and guarded fixture.
+
+# Re-run exact cumulative MAIN RC after restored GitHub Actions access; no production publish.
+
+# Exact rerun: isolate volatile finance RPC from review receipt readback.
+
+# Verify approved mentoring 48-hour pre-credit hold against isolated finance fixture.
+
+# Progressive integrity case policy and canonical timed consumer parity test.
+
+# Verify private integrity case management and member/admin interfaces.

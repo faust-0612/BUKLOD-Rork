@@ -1,0 +1,34 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-206-academy-exact-qa-20261204.json",
+  "objective": "Trigger exact non-publishing Genesis MAIN QA for changes to Academy certificate issuance and its verifier.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "Prior exact f1aa355 export was QA only. The reviewed Academy QR and issuer code are merged to integration at 309f563; the QR flags remain off and production publication is unchanged.",
+  "chosenApproach": "Extend the existing integration-only path filter and add a static no-publish test without changing release triggers.",
+  "selectionRationale": "The existing QA already runs the Academy tests but missed these source paths when deciding whether to start.",
+  "riskAreas": [
+    "release-quality"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml",
+    ".buklod/scopes/genesis-206-academy-exact-qa-20261204.json",
+    "tests/genesis-206-academy-exact-qa.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-academy-exact-qa.test.mjs"
+  ],
+  "lockedFeatureChanges": [],
+  "preserveBehaviors": [
+    "No publisher, no dispatch on untrusted refs, no permission changes, no production data or release state mutation."
+  ],
+  "acceptanceChecks": [
+    "Run the workflow coverage test; use exact integrated SHA to check QA results rather than an older artifact."
+  ],
+  "alternativeApproaches": [
+    "A manual dispatch would add a new trigger that could admit unintended refs.",
+    "A full push trigger for every branch update would waste runners; exact Academy paths are narrower."
+  ],
+  "nonGoals": [
+    "No deployment or release authorization."
+  ]
+}

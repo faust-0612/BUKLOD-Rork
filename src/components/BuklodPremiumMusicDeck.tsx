@@ -474,6 +474,7 @@ export default function BuklodPremiumMusicDeck() {
 
         shouldRouteThroughEarpiece:
           false,
+        interruptionMode: 'mixWithOthers',
       });
 
       player.volume =

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import { assessProtectedFeatureLock, parseNameStatusZ } from '../scripts/protected-feature-lock.mjs';
+import { LOCKS, assessProtectedFeatureLock, parseNameStatusZ } from '../scripts/protected-feature-lock.mjs';
 
 const p = 'src/components/BuklodCachedMediaImage.tsx';
 const t = 'tests/community-wall-no-blank-photo.test.cjs';
@@ -121,4 +121,51 @@ test('Nov17 quiet connection feedback has exact protected scope',()=>{
  assert.deepEqual(result.failures,[]);
  assert.deepEqual(result.impacted,['app-runtime','navigation-auth','governance-lock']);
  assert.equal(scope.publicationStatus,'DEV_ONLY_NO_OTA');
+});
+
+test('unified Godot staging multi-scope gate is exact-base and never authorizes production',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/engineering-accountability.yml',import.meta.url),'utf8');
+  const gate=readFileSync(new URL('../scripts/engineering-regression-gate.mjs',import.meta.url),'utf8');
+  assert.match(workflow,/integration\/genesis-unified-godot-native-staging-20261122/);
+  assert.match(workflow,/PR_BASE.*dev\/arena-godot-native-migration-20261122/);
+  assert.match(workflow,/BUKLOD_SCOPE_MANIFEST=\.buklod\/scopes\/genesis-native-full-conso-gate-20261122\.json/);
+  assert.match(gate,/nativeGodotSourceHold/);
+  assert.match(gate,/DEV_SOURCE_ONLY_NEW_SIGNED_GODOT_APK_AND_ISOLATED_BACKEND_REQUIRED/);
+  const scope=JSON.parse(readFileSync(new URL('../.buklod/scopes/genesis-native-full-conso-gate-20261122.json',import.meta.url),'utf8'));
+  assert.equal(scope.baseRef,'dev/arena-godot-native-migration-20261122');
+  assert.equal(scope.releaseMode,'consolidated-staging-source-hold');
+  assert.equal(scope.productionOtaAuthorized,false);
+  assert.equal(scope.signedReleaseReady,false);
+  const production=readFileSync(new URL('../.github/workflows/production_android_ota.yml',import.meta.url),'utf8');
+  assert.doesNotMatch(production,/BUKLOD_UNIFIED_GODOT_QA/);
+});
+
+test('Genesis contrast workflow addition preserves existing mandatory guards', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/engineering-accountability.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /node scripts\/buklod-theme-appwide-audit\.mjs/);
+  assert.match(workflow, /node --test tests\/genesis-scope-faith-theme-navigation-appwide-20261204\.test\.mjs/);
+  assert.match(workflow, /node scripts\/protected-feature-lock\.mjs/);
+  assert.match(workflow, /node scripts\/engineering-accountability-gate\.mjs/);
+});
+
+
+test('Genesis MAIN cumulative scope retains every protected feature declaration',()=>{
+ const scope=JSON.parse(readFileSync(new URL('../.buklod/scopes/genesis-main-consolidated-20261207.json',import.meta.url),'utf8'));
+ const entries=scope.allowedPaths.map(path=>({status:'M',path}));
+ assert.deepEqual(assessProtectedFeatureLock(entries,scope).failures,[]);
+ const declared = new Set(scope.lockedFeatureChanges.map(({id})=>id));
+ assert.equal(declared.size,scope.lockedFeatureChanges.length,'no duplicate lock declarations');
+ for(const id of LOCKS.map(lock=>lock.id)){
+   assert.ok(declared.has(id),'Missing protected declaration: '+id);
+ }
+ const lockTests=id=>scope.lockedFeatureChanges.find(lock=>lock.id===id).tests;
+ for(const id of ['navigation-auth','backend-security'])
+   assert.ok(lockTests(id).includes('tests/sos-recipient-account-taps.test.cjs'));
+ assert.ok(lockTests('cluster-faith').includes('tests/genesis-cluster-scope-contrast.test.cjs'));
+ assert.equal(scope.signedReleaseReady,false);
+ assert.equal(scope.productionOtaAuthorized,false);
+ assert.match(assessProtectedFeatureLock([...entries,{status:'M',path:'src/unreviewed.ts'}],scope).failures.join(' '),/outside work scope/);
+ const workflow=readFileSync(new URL('../.github/workflows/engineering-accountability.yml',import.meta.url),'utf8');
+ assert.match(workflow,/qa\/genesis-206-coordinated-final-20261206\)/);
+ assert.ok(workflow.includes('7660dc1e7a509f8ca1ccf148b81a8e8f14cce190'));
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -7,14 +7,24 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 
 import { Button, Card, SectionTitle, shared } from '@/components/UI';
-import { formationCopy } from '@/lib/formationCopy';
+import { useAuth } from '@/providers/AuthProvider';
+import { supabase } from '@/lib/supabase';
 import { submitFormationMissionJournal } from '@/lib/buklodFormationProgress';
 import { colors } from '@/lib/theme';
 
 export default function FormationMissionJournalScreen() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Redirect href="/(auth)/login" />;
+  return <FormationMissionJournalForm key={user.id} owner={user.id} />;
+}
+
+type MissionJournalStatus = { id: string; validation_status: string | null; submitted_at: string | null };
+
+function FormationMissionJournalForm({ owner }: { owner: string }) {
   const [missionField, setMissionField] = useState('');
   const [targetPeople, setTargetPeople] = useState('');
   const [observedNeed, setObservedNeed] = useState('');
@@ -28,7 +38,54 @@ export default function FormationMissionJournalScreen() {
   const [locationNote, setLocationNote] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [recent, setRecent] = useState<MissionJournalStatus[] | null>(null);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const statusLock = useRef(false);
+  const saving = useRef(false);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  async function isCurrentOwner() {
+    if (!active.current) return false;
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      return !error && active.current && data.session?.user.id === owner;
+    } catch {
+      return false;
+    }
+  }
+
+  const loadRecent = async () => {
+    if (statusLock.current || !active.current) return;
+    statusLock.current = true;
+    setStatusBusy(true);
+    setStatusError('');
+    setRecent(null);
+    try {
+      if (!await isCurrentOwner()) return;
+      const { data, error } = await (supabase as any).from('buklod_formation_mission_journals')
+        .select('id,validation_status,submitted_at')
+        .eq('member_id', owner)
+        .order('submitted_at', { ascending: false, nullsFirst: false })
+        .order('id', { ascending: false })
+        .limit(5);
+      if (!await isCurrentOwner()) return;
+      if (error || !Array.isArray(data)) throw new Error('Status not available');
+      setRecent(data);
+    } catch {
+      if (await isCurrentOwner()) setStatusError('Could not check your journal status. Please try again.');
+    } finally {
+      statusLock.current = false;
+      if (active.current) setStatusBusy(false);
+    }
+  };
+
   const submit = async () => {
+    if (saving.current || !active.current) return;
     if (plannedAction.trim().length < 5 && whatHappened.trim().length < 5) {
       return Alert.alert(
         'Mission Journal',
@@ -36,8 +93,10 @@ export default function FormationMissionJournalScreen() {
       );
     }
 
+    saving.current = true;
     setBusy(true);
     try {
+      if (!await isCurrentOwner()) return;
       await submitFormationMissionJournal({
         mission_field: missionField.trim() || undefined,
         target_people_group: targetPeople.trim() || undefined,
@@ -56,15 +115,14 @@ export default function FormationMissionJournalScreen() {
         action_category: 'MISSION',
       });
 
+      if (!await isCurrentOwner()) return;
       Alert.alert('Submitted', 'Your mission journal entry was submitted for review.');
       router.back();
-    } catch (e: unknown) {
-      Alert.alert(
-        'Submission failed',
-        e instanceof Error ? e.message : 'Please try again.',
-      );
+    } catch {
+      if (await isCurrentOwner()) Alert.alert('Submission not confirmed', 'Check your entry status before trying again.');
     } finally {
-      setBusy(false);
+      saving.current = false;
+      if (active.current) setBusy(false);
     }
   };
 
@@ -76,6 +134,18 @@ export default function FormationMissionJournalScreen() {
         Record your mission field work, reflections, and next steps. Mentor
         validation is required.
       </Text>
+
+      <SectionTitle>MY RECENT SUBMISSIONS</SectionTitle>
+      <Card>
+        <Button title={statusBusy ? 'CHECKING STATUS...' : 'CHECK MY JOURNAL STATUS'} onPress={loadRecent} />
+        {!!statusError && <Text accessibilityRole="alert" style={shared.muted}>{statusError}</Text>}
+        {recent?.length === 0 && <Text style={shared.muted}>No journal submissions found for this account.</Text>}
+        {recent?.map(row => <View key={row.id} style={styles.statusRow}>
+          <Text style={styles.label}>{row.validation_status?.replace(/_/g, ' ') || 'Status not available'}</Text>
+          {!!row.submitted_at && <Text style={shared.muted}>{row.submitted_at.slice(0, 10)} · UTC</Text>}
+          <Text style={shared.muted} selectable>Journal reference: {row.id}</Text>
+        </View>)}
+      </Card>
 
       <SectionTitle>MISSION FIELD</SectionTitle>
       <Card>
@@ -184,4 +254,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   multiline: { minHeight: 88, textAlignVertical: 'top' },
+  statusRow: { paddingVertical: 8, gap: 4 },
 });

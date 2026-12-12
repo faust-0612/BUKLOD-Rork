@@ -20,9 +20,22 @@ export type BuklodSoundCue =
   | 'error'
   | 'community'
   | 'achievement'
-  | 'alert';
+  | 'alert'
+  | 'university_certificate'
+  | 'university_diploma'
+  | 'university_bachelors'
+  | 'university_masters';
 
-export type BuklodSoundProfile='classic'|'gentle'|'celebration';
+export type BuklodSoundProfile='classic'|'gentle'|'celebration'|'original'|'focus'|'bright';
+export const BUKLOD_SOUND_PROFILES:ReadonlyArray<{id:BuklodSoundProfile;name:string;hint:string}>=[
+  {id:'classic',name:'Classic',hint:'Familiar BUKLOD tones'},
+  {id:'gentle',name:'Gentle',hint:'Subtle & brief'},
+  {id:'celebration',name:'Celebration',hint:'Lively feedback'},
+  {id:'original',name:'Original',hint:'Distinct event sounds'},
+  {id:'focus',name:'Focus',hint:'Quiet everyday feedback'},
+  {id:'bright',name:'Bright',hint:'Crisp, upbeat feedback'},
+];
+const validProfile=(value:unknown):value is BuklodSoundProfile=>BUKLOD_SOUND_PROFILES.some(profile=>profile.id===value);
 export type BuklodSoundVolume='low'|'balanced'|'high';
 export type BuklodSoundSettings = Record<BuklodSoundCategory, boolean> & {
   quietHours: boolean;
@@ -54,6 +67,10 @@ const sounds: Record<BuklodSoundCue, number> = {
   community: require('../../assets/sounds/buklod_community.wav'),
   achievement: require('../../assets/sounds/buklod_achievement.wav'),
   alert: require('../../assets/sounds/buklod_alert.wav'),
+  university_certificate: require('../../assets/sounds/buklod_gentle_achievement_20261113.wav'),
+  university_diploma: require('../../assets/sounds/buklod_classic_achievement_20261113.wav'),
+  university_bachelors: require('../../assets/sounds/buklod_celebration_achievement_20261113.wav'),
+  university_masters: require('../../assets/sounds/buklod_achievement.wav'),
 };
 
 const categories: Record<BuklodSoundCue, BuklodSoundCategory> = {
@@ -66,6 +83,10 @@ const categories: Record<BuklodSoundCue, BuklodSoundCategory> = {
   community: 'community',
   achievement: 'achievements',
   alert: 'community',
+  university_certificate: 'achievements',
+  university_diploma: 'achievements',
+  university_bachelors: 'achievements',
+  university_masters: 'achievements',
 };
 
 const categoriesByPreference:Record<BuklodSoundCategory,true>={
@@ -89,16 +110,27 @@ const PROFILE_EARCONS:Record<BuklodSoundProfile,Record<BuklodSoundIdentity,numbe
     community:require('../../assets/sounds/buklod_celebration_community_20261113.wav'),
     achievement:require('../../assets/sounds/buklod_celebration_achievement_20261113.wav'),
   },
+  original:{message:sounds.message,community:sounds.community,achievement:sounds.achievement},
+  focus:{
+    message:require('../../assets/sounds/buklod_gentle_message_20261113.wav'),
+    community:require('../../assets/sounds/buklod_gentle_community_20261113.wav'),
+    achievement:require('../../assets/sounds/buklod_classic_achievement_20261113.wav'),
+  },
+  bright:{
+    message:require('../../assets/sounds/buklod_celebration_message_20261113.wav'),
+    community:require('../../assets/sounds/buklod_classic_community_20261113.wav'),
+    achievement:require('../../assets/sounds/buklod_celebration_achievement_20261113.wav'),
+  },
 };
 function getSoundSource(cue:BuklodSoundCue):number {
-  if(cue==='alert'||cue==='error')return sounds[cue];
+  if(cue==='alert'||cue==='error'||cue.startsWith('university_')||settings.soundProfile==='original')return sounds[cue];
   const identity:BuklodSoundIdentity =
     cue==='message'||cue==='message_sent'||cue==='button'?'message':
     cue==='achievement'?'achievement':'community';
   return PROFILE_EARCONS[settings.soundProfile][identity];
 }
-const PROFILE_RATE:Record<BuklodSoundProfile,number>={classic:1,gentle:0.98,celebration:1.03};
-const PROFILE_GAIN:Record<BuklodSoundProfile,number>={classic:1,gentle:0.8,celebration:0.95};
+const PROFILE_RATE:Record<BuklodSoundProfile,number>={classic:1,gentle:0.98,celebration:1.03,original:1,focus:0.95,bright:1.08};
+const PROFILE_GAIN:Record<BuklodSoundProfile,number>={classic:1,gentle:0.8,celebration:0.95,original:0.9,focus:0.58,bright:0.88};
 const VOLUME_LEVEL:Record<BuklodSoundVolume,number>={low:0.16,balanced:0.28,high:0.44};
 
 const cooldownMs: Record<BuklodSoundCue, number> = {
@@ -111,6 +143,10 @@ const cooldownMs: Record<BuklodSoundCue, number> = {
   community: 5000,
   achievement: 1500,
   alert: 4000,
+  university_certificate: 3000,
+  university_diploma: 3000,
+  university_bachelors: 3000,
+  university_masters: 3000,
 };
 
 let settings = { ...DEFAULT_BUKLOD_SOUND_SETTINGS };
@@ -130,8 +166,7 @@ export async function getBuklodSoundSettings(): Promise<BuklodSoundSettings> {
           if (typeof persisted[key] === 'boolean') settings[key] = persisted[key]!;
         }
         if (typeof persisted.quietHours==='boolean') settings.quietHours=persisted.quietHours;
-        if (['classic','gentle','celebration'].includes(String(persisted.soundProfile)))
-          settings.soundProfile=persisted.soundProfile as BuklodSoundProfile;
+        if (validProfile(persisted.soundProfile)) settings.soundProfile=persisted.soundProfile;
         if (['low','balanced','high'].includes(String(persisted.volumeLevel)))
           settings.volumeLevel=persisted.volumeLevel as BuklodSoundVolume;
       })
@@ -149,8 +184,7 @@ export async function saveBuklodSoundSettings(next: BuklodSoundSettings) {
   for (const key of Object.keys(categoriesByPreference) as BuklodSoundCategory[])
     normalized[key] = Boolean(next[key]);
   normalized.quietHours = Boolean(next.quietHours);
-  normalized.soundProfile = ['classic','gentle','celebration'].includes(next.soundProfile)
-    ? next.soundProfile : 'classic';
+  normalized.soundProfile = validProfile(next.soundProfile) ? next.soundProfile : 'classic';
   normalized.volumeLevel = ['low','balanced','high'].includes(next.volumeLevel)
     ? next.volumeLevel : 'balanced';
   await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(normalized));
@@ -166,6 +200,9 @@ export async function saveBuklodSoundSettings(next: BuklodSoundSettings) {
 
 export function setBuklodCallSoundSuppressed(inCall: boolean) {
   activeCall = inCall;
+  if(inCall)for(const player of players.values()){
+    try{player.pause();}catch{/* optional UI player only */}
+  }
 }
 
 export function setBuklodActiveMessageThread(threadId: string | null) {
@@ -191,6 +228,7 @@ export async function playBuklodCue(cue: BuklodSoundCue, options?:{preview?:bool
   if (Platform.OS === 'web' || AppState.currentState !== 'active' || activeCall) return;
   const category = categories[cue];
   await getBuklodSoundSettings();
+  if (AppState.currentState !== 'active' || activeCall) return;
   if (!options?.preview && (!settings[category] || (isQuietHours() && cue !== 'alert'))) return;
   const now = Date.now();
   if (!options?.preview && now - (lastPlayed.get(cue) ?? 0) < cooldownMs[cue]) return;
@@ -208,6 +246,8 @@ export async function playBuklodCue(cue: BuklodSoundCue, options?:{preview?:bool
     // A newly constructed player may still be loading; seeking before it
     // becomes ready can reject and swallow the very first feedback sound.
     if (!fresh) await player.seekTo(0);
+    // A call, background transition or profile change may occur during seek.
+    if(activeCall||AppState.currentState!=='active'||players.get(cue)!==player)return;
     player.play();
   } catch (error) {
     // A failed tone must never block a real send, submission or navigation.

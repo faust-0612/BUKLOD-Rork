@@ -1,0 +1,14 @@
+{
+  "contractVersion": 2,
+  "objective": "Bind private SALIKSIK member activity and manuscript delivery to the current member and Cluster.",
+  "baseRef": "2520d1bd0d74caba79110b628dcc652814ec24d5",
+  "productionBaselineEvidence": "Checkpoint #1305 records exact draft QA on 2520d1b. Isolated run 47347224833 verified the backend at 92e6972. No production verification in this DEV lane.",
+  "chosenApproach": "Mount private state only for an authenticated member with an active client flag and scope parameter. Remount on identity or scope changes and invalidate asynchronous continuations during layout cleanup.",
+  "selectionRationale": "The route owns several independent private states and a child history loader. Disposing their common subtree also discards drafts and delayed results.",
+  "alternativeApproaches": ["Reset individual fields in a passive effect after navigation, risking a frame with the previous member's data.", "Change backend permissions, which would not cancel a signed link already in flight on the client."],
+  "riskAreas": ["faith-cluster", "account isolation", "private manuscript delivery", "stale research continuation"],
+  "preserveBehaviors": ["Use existing server entitlement, member permissions and research verification.", "Keep rollout defaults, reward policy and official manuscript text."],
+  "acceptanceChecks": ["Standby, loading and signed-out routes do not mount the private lab.", "Switching members replaces private progress and history and discards a delayed download.", "Changing Cluster clears the question and prevents delayed research from starting a verification batch.", "A current eligible member can still open the returned private link."],
+  "regressionTests": ["tests/saliksik-cluster-private-member-session.test.cjs"],
+  "allowedPaths": [".buklod/scopes/genesis-saliksik-private-session.json", "src/app/scope/saliksik.tsx", "src/components/BuklodSaliksikResearchLab.tsx", "tests/saliksik-cluster-private-member-session.test.cjs"]
+}

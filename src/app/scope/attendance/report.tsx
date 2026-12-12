@@ -24,6 +24,7 @@ import {
   attendanceRecordsToCsvRows,
   buildReportDataset,
   fetchScopeAttendanceRecords,
+  filterRecords,
   generateAttendanceNarrative,
 } from '@/lib/attendance';
 import type {
@@ -36,6 +37,7 @@ import {
   attendanceReportCacheKey,
   type BuklodSyncStatus,
 } from '@/lib/buklodOfflineSync';
+import { summarizeAttendanceFollowUp } from '@/lib/attendance/followUp';
 import { colors } from '@/lib/theme';
 import { resolvePersonDisplayName } from '@/lib/buklodPersonDisplay';
 import { scopeRouteParams } from '@/lib/buklodScopeManage';
@@ -71,6 +73,7 @@ const METHOD_OPTIONS: Array<AttendanceMethod | 'all'> = [
   'device_biometric',
   'manual',
   'cluster_self',
+  'home_checkin',
 ];
 
 function firstString(value: unknown) {
@@ -306,6 +309,13 @@ export default function ScopeAttendanceReportScreen() {
     return buildReportDataset(rawRecords, filters);
   }, [filters, rawRecords]);
 
+  const followUp = useMemo(
+    () => filters && summarizeAttendanceFollowUp(filterRecords(rawRecords, {
+      ...filters, status: 'all', method: 'all', verified: 'all',
+    })),
+    [filters, rawRecords]
+  );
+
   const narrative = useMemo(
     () => (dataset ? generateAttendanceNarrative(dataset) : []),
     [dataset]
@@ -507,6 +517,7 @@ export default function ScopeAttendanceReportScreen() {
         </Card>
       )}
 
+      <Pressable accessibilityRole="button" style={{padding:12}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id,sourceKind:'attendance'}})}><Text style={shared.body}>Utos sa BUKLOD · Action Tracker</Text></Pressable>
       <SectionTitle>FILTERS</SectionTitle>
       <Card>
         <Text style={styles.label}>From</Text>
@@ -612,15 +623,32 @@ export default function ScopeAttendanceReportScreen() {
               value={dataset.metrics.uniqueParticipants}
             />
             <Metric
-              label="RATE"
-              value={`${dataset.metrics.attendanceRate}%`}
+              label="PRESENT OR LATE IN LOGS"
+              value={dataset.metrics.totalRecords ? `${dataset.metrics.attendanceRate}%` : '—'}
             />
           </View>
+
+          <Text style={shared.muted}>Percentages use the selected records only. This report does not include a verified list of everyone expected to attend.</Text>
 
           <SectionTitle>CHARTS</SectionTitle>
           <Card>
             <BuklodAttendanceReportCharts metrics={dataset.metrics} />
           </Card>
+
+          {followUp && (
+            <>
+              <SectionTitle>ATTENDANCE FOLLOW-UP</SectionTitle>
+              <Card>
+                <Text style={shared.muted}>
+                  {followUp.confirmed_absences} verified absences · {followUp.needs_verification} awaiting verification · {followUp.conflicting_records} conflicting records
+                </Text>
+                <Text style={shared.muted}>
+                  {followUp.recorded_member_sessions} member-session records after duplicates are combined.
+                  No record means unknown, not absent. Check the event roster separately before following up.
+                </Text>
+              </Card>
+            </>
+          )}
 
           <SectionTitle>NARRATIVE</SectionTitle>
           <BuklodAttendanceReportNarrative sections={narrative} />

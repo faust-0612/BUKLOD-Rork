@@ -47,7 +47,7 @@ test('Mounted global host receives tapped SOS without navigating away from activ
   const end = notification.indexOf('const target=resolveBuklodNotificationTarget', start);
   assert.ok(start >= 0 && end > start);
   const branch = notification.slice(start, end);
-  assert.match(branch, /const delivered = emitBuklodEmergencySignal\(\{ incidentId:id, origin:'recipient' \}\)/);
+  assert.match(branch, /const delivered = emitBuklodEmergencySignal\(\{ incidentId:id, origin:'recipient', tapped:true \}\)/);
   assert.match(branch, /if\(!delivered\)\{\s*router\.push\(/);
   assert.match(branch, /router\.push\(`\/buklod\?help_request_id=\$\{encodeURIComponent\(id\)\}` as any\)/);
   assert.match(branch, /isBuklodEmergencyId\(id\)/);

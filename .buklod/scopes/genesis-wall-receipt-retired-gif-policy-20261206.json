@@ -1,0 +1,34 @@
+{
+  "contractVersion": 2,
+  "objective": "Align ungranted atomic Wall receipt with canonical retired new Wall GIF policy.",
+  "baseRef": "1e5f5f76d671d30fd03243b47cb9b5b5c7ec691b",
+  "productionBaselineEvidence": "Current MAIN and scoped composer reject new GIF posting; src/lib/buklodCommunityMediaLimits.ts explicitly sets COMMUNITY_WALL_GIF_ENABLED=false while historical rendering and Connect GIFs remain supported. Earlier standby GIF parity assumption was incorrect.",
+  "chosenApproach": "Reject new GIF media in the standby receipt, retain text fallback and exact receipt replay behavior, and prove denial in synthetic transaction tests.",
+  "selectionRationale": "Canonical current policy takes precedence over unreachable historical composer code. No changes to live APIs or historical media.",
+  "preserveBehaviors": [
+    "Keep existing historical GIF rendering and Connect GIF functionality; no app code or library asset changes.",
+    "Retain receipt owner binding, replay conflict detection, atomic writes and no grants."
+  ],
+  "alternativeApproaches": [
+    "Enable new Wall GIF posts through standby RPC would bypass canonical retirement.",
+    "Removing all GIF rendering would regress unrelated functionality."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-publish-receipt-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/genesis_wall_publish_receipt_candidate.sql",
+    "scripts/db-reconcile/run-genesis-wall-publish-receipt-fixture.mjs",
+    "tests/genesis-wall-publish-receipt-security.test.mjs",
+    ".buklod/scopes/genesis-wall-receipt-retired-gif-policy-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Synthetic standalone and mixed GIF attempts denied with unchanged reward and post counts; text fallback and existing atomic replay checks pass.",
+    "No production activation."
+  ],
+  "lockedFeatureChanges": []
+}

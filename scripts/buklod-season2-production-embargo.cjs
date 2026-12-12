@@ -20,7 +20,16 @@ const FORBIDDEN_PATHS=Object.freeze([
   'src/lib/buklodDailyCommitmentPolicyR1.ts',
   'src/lib/buklodSeason2Campaign.ts',
   'src/components/season2',
-  'src/app/season2'
+  'src/app/season2',
+  'src/features/season2/genesis',
+  // Include complete integrated Season 2 game surfaces and bundled assets,
+  // not just the original Genesis campaign folders.
+  'src/features/season2',
+  'src/features/games/empire',
+  'src/app/games/empire-arena.tsx',
+  'src/app/buklod-map.tsx',
+  'assets/season2',
+  'assets/sounds/estate-premium'
 ]);
 const FORBIDDEN_IMPORT_MARKERS=Object.freeze([
   'BUKLOD_SEASON2_CAMPAIGN',
@@ -77,11 +86,22 @@ function approvedManualAndroidDeviceWaiver(record,sha){
     hasEvidenceId(w.exactBuildAutomatedQaId)&&hasEvidenceId(w.productionBackendReadinessId)&&
     hasEvidenceId(w.rollbackReadinessId));
 }
-function approvedRecord(record,sha){
+function approvedGenesisAppOnlySeason1Waiver(record,sha,scope){
+  if(scope!=='genesis-main-android-ota-only')return false;
+  const w=record?.genesisAppOnlySeason1Waiver;
+  return Boolean(w?.authorized===true&&w.scope===scope&&w.sourceSha===sha&&
+    w.targetRuntime==='2.0.6-genesis-production-rc'&&
+    w.ownerAuthorizationId===record.ownerAuthorizationId&&hasEvidenceId(w.explicitDecisionId)&&
+    w.season1RankingsUnchanged===true&&w.season1PayoutsUnchanged===true&&w.legacyOtaUnchanged===true);
+}
+function approvedRecord(record,sha,releaseScope=null){
   if(!record||record.version!==1||record.authorized!==true||
     record.sourceSha!==sha||record.productionScope!=='season2')return false;
   const hasManual=MANUAL_DEVICE_EVIDENCE.every(k=>hasEvidenceId(record[k]));
-  const hasOther=REQUIRED_APPROVAL_EVIDENCE.filter(k=>!MANUAL_DEVICE_EVIDENCE.includes(k)).every(k=>hasEvidenceId(record[k]));
+  const season1Waived=approvedGenesisAppOnlySeason1Waiver(record,sha,releaseScope);
+  const hasOther=REQUIRED_APPROVAL_EVIDENCE
+    .filter(k=>!MANUAL_DEVICE_EVIDENCE.includes(k)&&!(season1Waived&&k==='season1SignedFinalResultsId'))
+    .every(k=>hasEvidenceId(record[k]));
   if(!hasOther)return false;
   // Never mix an exception with fake/partial device evidence.
   if(record.manualAndroidDeviceWaiver!==undefined){
@@ -89,7 +109,7 @@ function approvedRecord(record,sha){
   }
   return hasManual;
 }
-function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null}){
+function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null,releaseScope=null}){
   if(target==='staging')return {allowed:true,reason:'STAGING_NOT_EMBARGOED'};
   if(target!=='production')return {allowed:false,reason:'INVALID_RELEASE_TARGET'};
   if(!(now instanceof Date)||!Number.isFinite(now.getTime()))
@@ -97,7 +117,7 @@ function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null}
   if(!Array.isArray(season2Files))return {allowed:false,reason:'INVALID_SOURCE_SCAN'};
   if(season2Files.length===0)
     return {allowed:true,reason:'INDEPENDENT_NON_SEASON2_FIX_REQUIRES_NORMAL_GATES'};
-  const approved=approvedRecord(approval,sourceSha);
+  const approved=approvedRecord(approval,sourceSha,releaseScope);
   if(now.getTime()<Date.parse(NOT_BEFORE_UTC)){
     // An explicit early decision applies only to a complete, exact-SHA review
     // record. A schedule change cannot waive any of the normal release proofs.
@@ -112,7 +132,7 @@ function evaluateRelease({target,now,sourceSha='',season2Files=[],approval=null}
     return {allowed:false,reason:'SEASON2_RELEASE_UNAUTHORIZED_EXACT_SHA_PROOFS_REQUIRED'};
   return {allowed:true,reason:'SEASON2_RECORD_VALID_NORMAL_RELEASE_GATES_STILL_REQUIRED'};
 }
-function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRef=process.env.GITHUB_REF,detachedApprovalJson=process.env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON}={}){
+function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRef=process.env.GITHUB_REF,releaseScope=null,detachedApprovalJson=process.env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON}={}){
   if(gitRef&&gitRef!=='refs/heads/main')throw Error('Production checkout must be main');
   const sha=sourceSha||execFileSync('git',['rev-parse','HEAD'],{
     cwd:root,encoding:'utf8',timeout:10000}).trim();
@@ -136,7 +156,7 @@ function verifyProductionCheckout({root=REPO,now=new Date(),sourceSha=null,gitRe
     }
   }
   const r=evaluateRelease({target:'production',now,sourceSha:sha,
-    season2Files:files,approval});
+    season2Files:files,approval,releaseScope});
   if(!r.allowed)throw Error('BUKLOD SEASON2 PRODUCTION BLOCK: '+r.reason+
     '; file evidence: '+files.map(x=>x.file).join(','));
   return {reason:r.reason,sourceSha:sha,season2FileCount:files.length,

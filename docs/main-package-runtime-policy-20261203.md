@@ -1,0 +1,5 @@
+# MAIN-only mandatory update isolation — DEV candidate
+Base: 0fce8f8ecf07382977e8503d63e95f231ed68f1d (previously passing Expo QA; this new branch requires its own QA).
+Additive private policy remains disabled; existing shared production floor is unchanged.
+New scoped RPC preserves maintenance, features, pilot and admin bypass. Only MAIN Android production invokes it. Classroom, Connect, iOS, web, staging, and unknown packages keep the original RPC. Cached policy is keyed by package/platform/version; fallback only when RPC is absent.
+This is a UI rollout control, not security authorization or proof of native identity. Existing legacy MAIN clients must receive a separate compatible OTA for runtime 1.3.2 containing the scoped provider before activation; no shared floor change. Verify both exact builds, coverage/adoption, rollback and Play delivery before enabling. Existing legacy clients without the patch cannot be forced by this new RPC. Candidate SQL must be validated in a disposable reconciled database before installation; do not enable in production until gates pass.

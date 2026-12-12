@@ -15,6 +15,7 @@ function deferred() {
 }
 
 function createPttHarness() {
+  const voiceFocus = [];
   const claims = [];
   const releases = [];
   const microphone = { enabled: 0, disabled: 0 };
@@ -37,6 +38,7 @@ function createPttHarness() {
     '\n({ pttDown, pttUp, getBuklodPttRuntimeState, setConnection: (value) => { state.connection = value; } });';
 
   const api = runInNewContext(executable, {
+    setBuklodPttVoiceActive(active) { voiceFocus.push(active); },
     claimBuklodPttFloor() {
       const claim = deferred();
       claims.push(claim);
@@ -53,7 +55,7 @@ function createPttHarness() {
     console,
   });
   api.setConnection(connection);
-  return { api, claims, releases, microphone };
+  return { api, claims, releases, microphone, voiceFocus };
 }
 
 async function flush() {
@@ -61,7 +63,7 @@ async function flush() {
 }
 
 test('PTT release cancels a late grant before opening the microphone', async () => {
-  const { api, claims, releases, microphone } = createPttHarness();
+  const { api, claims, releases, microphone, voiceFocus } = createPttHarness();
   const down = api.pttDown();
   assert.equal(api.getBuklodPttRuntimeState().requestingFloor, true);
   await flush();
@@ -74,6 +76,8 @@ test('PTT release cancels a late grant before opening the microphone', async () 
 
   assert.deepEqual(releases, ['late-grant']);
   assert.equal(microphone.enabled, 0);
+  assert.ok(voiceFocus.includes(true));
+  assert.equal(voiceFocus.at(-1), false);
   assert.equal(api.getBuklodPttRuntimeState().transmitting, false);
 });
 

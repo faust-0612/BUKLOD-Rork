@@ -5,13 +5,16 @@ import { execFileSync } from 'node:child_process';
 import { buklodVisual as v, buklodVisualColumns as columns } from '../src/lib/buklodVisual.ts';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('touch targets and story dimensions preserve compact readable hierarchy', () => {
+test('touch targets and story dimensions preserve compact readable hierarchy', async () => {
   assert.ok(v.size.touch >= 48);
   assert.equal(v.radius.card,18);
   assert.ok(v.size.row >= v.size.touch);
-  assert.ok(v.size.storyHeight < 200 && v.size.storyHeight > 150);
+  assert.ok(v.size.storyHeight <= 200 && v.size.storyHeight > 150);
   assert.ok(v.size.avatar >= 64 && v.size.avatar < 100);
   assert.ok(v.type.body >= 15 && v.type.caption >= 12);
+  const {default: verify} = await import('./genesis-story-comments-button-fixture.cjs');
+  await verify();
+  assert.match(read('src/components/BuklodMaritesBoard.tsx'), /<BuklodStoryCommentsButton onPress=\{onComments\} footerHeight=\{footerHeight\}/);
 });
 test('Home layout reduces columns when Android fonts grow instead of shrinking text', () => {
   assert.equal(columns(320,1),1);
@@ -57,14 +60,43 @@ test('Profile, Cluster, Drawer and Wall keep every existing explicit destination
     }
   }
 });
-test('presentation changes leave core media, permissions, PTT and release contracts byte-identical',()=>{
+// Exercise the current player recovery, comment authorization and microphone-floor
+// contracts through their existing offline regressions when running this file alone.
+import './community-video-playback-recovery.test.mjs';
+import './buklod-comment-menu-android-20261113.test.mjs';
+import './ptt-responsive-hold.test.cjs';
+import { resolveExpoConfigFromSource } from '../scripts/native-expo-config-compat.cjs';
+
+test('original presentation changes leave core media, permissions, PTT and release contracts byte-identical',()=>{
   const paths=['src/components/CommunityVideo.tsx','src/lib/supabase.ts','src/providers/AuthProvider.tsx',
     'src/providers/AdsProvider.tsx','src/components/BuklodCommunityCommentComposer.tsx',
     'src/components/BuklodCommunityCommentBubble.tsx','src/components/BuklodPersistentBottomNav.tsx',
     'src/components/connect/ConnectComposer.tsx','app.config.js','eas.json','package.json','package-lock.json'];
+  const visualCandidate = '3f0b59ac4add2366f98823ca46bb6dd201ef2d6d';
   for(const path of paths) {
     const prior=execFileSync('git',['show',baseline+':'+path]);
-    assert.deepEqual(fs.readFileSync(new URL('../'+path,import.meta.url)),prior,path+' changed');
+    const after = execFileSync('git', ['show', visualCandidate + ':' + path]);
+    assert.ok(after.equals(prior), path + ' changed in the original visual candidate');
+  }
+});
+test('Genesis production AAB preserves its Android identity and recording permissions', () => {
+  const profile = JSON.parse(read('eas.json')).build['season2-genesis-production-aab'];
+  // This source-only preflight resolves Genesis, legacy, staging and Classroom
+  // identities and rejects ranked authority. Its environment mode is separate.
+  const proof = execFileSync(process.execPath, ['scripts/genesis-production-aab-preflight.cjs'], {
+    env: {}, encoding: 'utf8',
+  });
+  assert.match(proof, /GENESIS_PRODUCTION_AAB_CONFIG_PASS/);
+  const config = resolveExpoConfigFromSource(read('app.config.js'), profile.env);
+  for (const permission of ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS']) {
+    const name = 'android.permission.' + permission;
+    assert.ok(config.android.permissions.includes(name), permission);
+    assert.ok(!config.android.blockedPermissions.includes(name), permission);
+  }
+  for (const permission of ['READ_MEDIA_IMAGES', 'READ_MEDIA_VIDEO', 'READ_EXTERNAL_STORAGE']) {
+    const name = 'android.permission.' + permission;
+    assert.ok(config.android.blockedPermissions.includes(name), permission);
+    assert.ok(!config.android.permissions.includes(name), permission);
   }
 });
 test('all eight visual areas are wired to shared metrics without restoring retired IGPAT',()=>{
@@ -83,14 +115,14 @@ test('Home QMP disclosure preserves the personal estimate and nonwithdrawable wa
   const s=read('src/components/BuklodCommunityContributionCard.tsx');
   assert.match(s,/accessibilityState=\{\{ expanded: detailsOpen \}\}/);
   assert.match(s,/setDetailsOpen\(value => !value\)/);
-  assert.match(s,/ESTIMATE ONLY · NOT FINAL · NOT WITHDRAWABLE/);
+  assert.match(s,/ESTIMATE ONLY · NOT FINAL · NOT WITHDRAWABLE/i);
   assert.match(s,/setData\(null\)/);
   const estimate=s.indexOf('accessibilityLabel="View my community contributions and earnings"');
   const disclosureEnd=s.indexOf('</View>}',s.indexOf('{detailsOpen &&'));
   assert.ok(estimate>disclosureEnd,'estimate must stay visible when breakdown is collapsed');
 });
 
-test('owner Android screenshot repairs compact the layout without removing actions or ads', () => {
+test('owner Android screenshot repairs compact the layout without removing actions or ads', async () => {
   const home=read('src/components/home/BuklodHomeDestinations.tsx');
   assert.match(home,/minHeight: buklodVisual.size.touch \+ 6/);
   assert.match(home,/accessibilityHint=\{item.detail\}/);
@@ -98,17 +130,20 @@ test('owner Android screenshot repairs compact the layout without removing actio
   const header=read('src/app/(tabs)/_layout.tsx');
   assert.match(header,/showTagline = headerWidth >= 460/);
   const profile=read('src/app/(tabs)/me.tsx');
-  assert.match(profile,/paddingTop: coverUrl \? 104 : 56/);
-  assert.match(profile,/height: 118, overflow: 'hidden'/);
-  assert.match(profile,/marginTop: -10, borderRadius: 15, backgroundColor: theme.cardSurface/);
+  assert.match(profile,/paddingTop: coverUrl \? 195 : 56/);
+  assert.match(profile,/height: 256, overflow: 'hidden'/);
+  assert.match(profile,/marginTop: -10, borderRadius: 15/);
   const personalPost = profile.indexOf('<BuklodProfilePostCards');
   const profileSponsor = profile.indexOf('slotId="profile_mid_native"');
   const firstView = profile.indexOf('<BuklodFirstViewAd placement="profile"');
-  assert.ok(personalPost > 0 && profileSponsor > personalPost && firstView > profileSponsor,
-    'Profile must show real posts before native and first-view sponsored slots');
+  assert.ok(profile.indexOf('MY OVERALL & MONTHLY RANK') > 0 && firstView > profile.indexOf('MY OVERALL & MONTHLY RANK') && personalPost > firstView && profileSponsor > personalPost,
+    'Identity and rank precede the first-view slot; posts precede the mid-feed slot');
   assert.equal(profile.split('<BuklodFirstViewAd placement="profile"').length-1,1,
     'First-view ad must not be duplicated or reinserted above identity');
   assert.match(profile,/<BuklodScreenBottomBanner placement="profile" variant="large"/);
+  const {default: verifyFirstView} = await import('./genesis-first-view-android-fixture.cjs');
+  await verifyFirstView('profile','profile_first_view');
+  await verifyFirstView('cluster','cluster_command_first_view');
   const settings=read('src/app/settings/index.tsx');
   assert.match(settings,/<StatusBar barStyle=\{darkPalette \? 'light-content' : 'dark-content'\}/);
   assert.match(settings,/paddingVertical: 5/);

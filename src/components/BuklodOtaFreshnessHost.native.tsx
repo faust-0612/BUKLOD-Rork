@@ -6,12 +6,15 @@
 import * as Updates from 'expo-updates';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { createSilentOtaDownloader } from '@/lib/buklodSilentOtaPolicy';
+import { createSilentOtaDownloader, GENESIS_OTA_INITIAL_CHECK_MS } from '@/lib/buklodSilentOtaPolicy';
+
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 
 // Singleton survives provider remounts. Never initiate simultaneous downloads.
 const ota = createSilentOtaDownloader({
   checkForUpdate: () => Updates.checkForUpdateAsync(),
   fetchUpdate: () => Updates.fetchUpdateAsync(),
+  initialCheckDelayMs: isGenesisPreviewBuild() ? GENESIS_OTA_INITIAL_CHECK_MS : undefined,
 });
 
 export default function BuklodOtaFreshnessHost() {
@@ -19,19 +22,25 @@ export default function BuklodOtaFreshnessHost() {
     if (__DEV__ || !Updates.isEnabled) return;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
     const clear = () => {
-      if (timer) clearTimeout(timer);
+      if (timer !== null) clearTimeout(timer);
       timer = null;
     };
     const onForeground = () => {
-      if (timer || !ota.isDue()) return;
+      if (disposed || timer !== null || AppState.currentState !== 'active') return;
+      const delay = ota.millisecondsUntilDue();
+      if (!Number.isFinite(delay)) return;
       // Avoid all clients checking simultaneously after an announcement.
       timer = setTimeout(() => {
         timer = null;
         if (AppState.currentState === 'active') {
-          void ota.checkIfDue();
+          void ota.checkIfDue().finally(() => {
+            clear();
+            onForeground();
+          });
         }
-      }, 5_000 + Math.floor(Math.random() * 20_000));
+      }, delay + 5_000 + Math.floor(Math.random() * 20_000));
     };
 
     const subscription = AppState.addEventListener('change', state => {
@@ -39,7 +48,9 @@ export default function BuklodOtaFreshnessHost() {
       else clear();
     });
 
+    onForeground();
     return () => {
+      disposed = true;
       clear();
       subscription.remove();
     };

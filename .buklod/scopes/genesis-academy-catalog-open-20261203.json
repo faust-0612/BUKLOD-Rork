@@ -1,0 +1,56 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-academy-catalog-open-20261203.json",
+  "objective": "Open the authenticated Genesis Academy catalog and embedded Learning entry while keeping academic transactions disabled",
+  "baseRef": "3d8759ab8ed2302193f7b4c1ab0e343414f72a95",
+  "productionBaselineEvidence": "Development comparison pinned to Genesis package isolation source; production metadata query returned no Academy or university tables in public/private schemas on Dec 3. No production activation or deployed artifact verified.",
+  "chosenApproach": "Read-only local catalog preview for Genesis builds; preserve the existing separate full Academy flag and all backend permissions.",
+  "selectionRationale": "Allow learners to browse all existing pathways without premature credits, assessment, private papers or production database changes.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-academy-catalog-open-20261203.json",
+    "src/app/academy/index.tsx",
+    "src/app/(tabs)/learn.tsx",
+    "tests/academy-auth-navigation-security-20261126.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/academy-auth-navigation-security-20261126.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add local catalog rendering without academic transaction RPCs.",
+      "preservedBehaviors": [
+        "Existing full Academy backend flag and research route remain unchanged."
+      ],
+      "tests": [
+        "tests/academy-auth-navigation-security-20261126.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Expose catalog in embedded and standalone Learning while preserving authentication.",
+      "preservedBehaviors": [
+        "Unauthenticated direct route remains blocked; existing Learning navigation remains unchanged."
+      ],
+      "tests": [
+        "tests/academy-auth-navigation-security-20261126.test.mjs"
+      ]
+    }
+  ],
+  "acceptanceChecks": [
+    "Run Academy navigation/security tests and source gates; confirm 53 catalog pathways and no preview RPCs.",
+    "Verify Android and web runtime before production promotion."
+  ],
+  "preserveBehaviors": [
+    "Existing source credit and credential verification gates; BP/QMP and all other modules remain unchanged."
+  ],
+  "alternativeApproaches": [
+    "Do not globally enable full Academy without production schema and verified evidence.",
+    "Do not introduce a second backend or duplicate catalog."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "navigation-auth"
+  ],
+  "publicationStatus": "DEV_CATALOG_ONLY_PENDING_RELEASE_VERIFICATION"
+}
