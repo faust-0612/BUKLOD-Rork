@@ -21,6 +21,7 @@ export default function BuklodGenesisStartupRouteBridge() {
     : config?.pilot_access_required && !config?.pilot_access_granted ? '/system/pilot-access'
     : requiresAcceptance ? '/privacy/consent' : null;
   const waiting = !path || path === '/' || path === '/index' ||
+    (authenticated && (path === '/login' || path === '/(auth)/login')) ||
     (!authenticated && loading) ||
     (authenticated && !policyRoute && (
       (!profile && (loading || membershipState === 'loading')) ||

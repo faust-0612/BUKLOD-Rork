@@ -37,3 +37,24 @@ test('one-shot route notification remains independent from chrome notification',
  assert.match(s,/if \(routeReady\) return/);
  assert.match(s,/routeListeners.clear\(\)/);
 });
+
+// Execute the actual one-shot store without React Native or network dependencies.
+test('route listeners fire once, late listeners receive the current state, and unsubscribe works', () => {
+ const source = read('src/lib/buklodStartupChrome.ts')
+  .replace(/^type Listener = \(\) => void;$/m, '')
+  .replace(/new Set<Listener>/g, 'new Set')
+  .replace(/listener: Listener/g, 'listener')
+  .replace(/export function /g, 'function ');
+ const api = new Function(source + '\\nreturn {markBuklodStartupRouteReady,subscribeBuklodStartupRouteReady,markBuklodStartupChromeReady};')();
+ let calls = 0;
+ const cancelled = api.subscribeBuklodStartupRouteReady(() => { throw new Error('cancelled listener called'); });
+ cancelled();
+ api.subscribeBuklodStartupRouteReady(() => calls++);
+ api.markBuklodStartupChromeReady();
+ assert.equal(calls, 0);
+ api.markBuklodStartupRouteReady();
+ api.markBuklodStartupRouteReady();
+ assert.equal(calls, 1);
+ api.subscribeBuklodStartupRouteReady(() => calls++);
+ assert.equal(calls, 2);
+});

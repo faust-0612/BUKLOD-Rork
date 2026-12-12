@@ -163,10 +163,6 @@ export default function Index() {
    * enforced only where those features actually require them.
    */
 
-  if (isGenesisPreviewBuild() && !profile && !loading && membershipState !== 'loading') {
-    return <Redirect href="/onboarding" />;
-  }
-
   if (!bootReady || (isGenesisPreviewBuild() && (
     (!profile && (loading || membershipState === 'loading')) ||
     complianceLoading || (runtimeLoading && !config)
@@ -188,6 +184,7 @@ export default function Index() {
     );
   }
 
+  if (isGenesisPreviewBuild() && !profile) return <Redirect href="/onboarding" />;
   if (isGenesisPreviewBuild()) return <Redirect href="/(tabs)/hub" />;
   return <Redirect href="/(tabs)/buklod" />;
 }

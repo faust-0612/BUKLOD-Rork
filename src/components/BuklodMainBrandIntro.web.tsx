@@ -54,6 +54,7 @@ export default function BuklodMainBrandIntro({
     let animationDone = false;
     let routeReady = !genesisPreview;
     let disposed = false;
+    let revealing = false;
 
     const finish = () => {
       if (finished || disposed) return;
@@ -62,7 +63,8 @@ export default function BuklodMainBrandIntro({
     };
 
     const revealWhenReady = () => {
-      if (!animationDone || !routeReady || disposed || finished) return;
+      if (!animationDone || !routeReady || disposed || finished || revealing) return;
+      revealing = true;
       const overlay = overlayRef.current;
       if (genesisPreview && overlay && typeof overlay.animate === 'function') {
         const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -89,6 +91,10 @@ export default function BuklodMainBrandIntro({
         typeof mark.animate !== 'function' ||
         typeof copy.animate !== 'function'
       ) {
+        if (genesisPreview) {
+          if (mark?.style) mark.style.opacity = '1';
+          if (copy?.style) copy.style.opacity = '1';
+        }
         fallbackTimer = setTimeout(
           genesisPreview ? completeAnimation : finish,
           reducedMotion ? 220 : 2550,
