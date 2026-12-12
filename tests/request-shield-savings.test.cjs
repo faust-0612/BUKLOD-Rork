@@ -86,3 +86,53 @@ test('metrics contain no user identifiers, raw query bodies or auth tokens', asy
   assert.match(output, /buklod_internal_share_count_v2/);
 });
 
+
+test('membership reads coalesce simultaneous calls but never reuse a completed pending status', async () => {
+  for (const rpc of ['buklod_my_scopes', 'buklod_my_clusters', 'buklod_discover_clusters', 'buklod_cluster_details', 'buklod_cluster_pending_requests']) {
+    let calls = 0;
+    let status = 'PENDING';
+    const { fetch, stats } = makeShield(async () => {
+      calls++;
+      const captured = status;
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return new Response(captured);
+    });
+    const url = 'https://project.supabase.co/rest/v1/rpc/' + rpc;
+    const req = countRequest('account-a');
+    const before = await Promise.all(Array.from({ length: 8 }, () => fetch(url, req)));
+    assert.deepEqual(await Promise.all(before.map(response => response.text())), Array(8).fill('PENDING'));
+    assert.equal(calls, 1);
+    status = 'ACTIVE';
+    assert.equal(await (await fetch(url, req)).text(), 'ACTIVE');
+    assert.equal(calls, 2);
+    assert.equal(stats().cacheHits, 0);
+    await fetch(url, countRequest('account-b'));
+    assert.equal(calls, 3);
+  }
+});
+
+test('successful cluster approval detaches an older in-flight membership snapshot', async () => {
+  let status = 'PENDING';
+  let finishOld;
+  let reads = 0;
+  const url = 'https://project.supabase.co/rest/v1/rpc/buklod_my_scopes';
+  const mutation = 'https://project.supabase.co/rest/v1/rpc/buklod_review_cluster_request';
+  const { fetch } = makeShield(async (url) => {
+    if (String(url).endsWith('buklod_review_cluster_request')) {
+      status = 'ACTIVE';
+      return new Response('ok');
+    }
+    reads++;
+    const captured = status;
+    if (reads === 1) await new Promise(resolve => { finishOld = resolve; });
+    return new Response(captured);
+  });
+  const req = countRequest('account-a');
+  const old = fetch(url, req);
+  while (!finishOld) await new Promise(resolve => setTimeout(resolve, 1));
+  await fetch(mutation, req);
+  assert.equal(await (await fetch(url, req)).text(), 'ACTIVE');
+  finishOld();
+  assert.equal(await (await old).text(), 'PENDING');
+  assert.equal(await (await fetch(url, req)).text(), 'ACTIVE');
+});

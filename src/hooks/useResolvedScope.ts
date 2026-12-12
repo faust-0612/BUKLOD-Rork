@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -136,7 +137,7 @@ export function useResolvedScope(
     selectScope,
   ]);
 
-  const retry = async () => {
+  const retry = useCallback(async () => {
     if (missingId) {
       setRecoveryState({ id: missingId, state: 'checking' });
       try {
@@ -146,7 +147,7 @@ export function useResolvedScope(
         setRecoveryState({ id: missingId, state: 'error', message: error instanceof Error ? error.message : 'Could not verify workspace access.' });
       }
     } else await refresh();
-  };
+  }, [missingId, resolveScope, refresh]);
   if (missingId && (recoveryState?.id !== missingId || recoveryState.state === 'checking')) {
     return { ...resolution, access: 'loading', message: undefined, refresh: retry };
   }

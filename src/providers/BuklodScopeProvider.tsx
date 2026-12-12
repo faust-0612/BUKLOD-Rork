@@ -671,11 +671,18 @@ function AccountScopeProvider({ children }: { children: React.ReactNode }) {
     if (!target || (target.scope_type !== 'PUBLIC' && target.membership_status !== 'ACTIVE' && !target.is_admin)) return null;
     // The fresh exact-scope result wins over any older background snapshot.
     refreshGeneration.current += 1;
-    const previous = scopesRef.current.find(scope => scope.scope_id === scopeId);
-    const verified = { ...previous, ...target, is_active_scope: activeScopeRef.current?.scope_id === scopeId };
-    const next = [...scopesRef.current.filter(scope => scope.scope_id !== scopeId), verified];
+    const previousById = new Map(scopesRef.current.map(scope => [scope.scope_id, scope]));
+    const currentId = activeScopeRef.current?.scope_id;
+    // The canonical RPC returns all scopes, not just the requested one. Preserve
+    // prior enrichment metadata without retaining memberships absent on the server.
+    const next = rows.map(row => ({ ...previousById.get(row.scope_id), ...row,
+      is_active_scope: currentId ? row.scope_id === currentId : row.is_active_scope }));
+    const verified = next.find(row => row.scope_id === scopeId)!;
     scopesRef.current = next;
     setScopes(next);
+    const nextActive = next.find(row => row.scope_id === currentId) ?? pickActiveScope(next);
+    activeScopeRef.current = nextActive;
+    setActiveScope(nextActive);
     setLoading(false);
     setError(null);
     return verified;
