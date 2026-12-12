@@ -1,10 +1,10 @@
 {
   "contractVersion": 2,
-  "objective": "Allow one guarded production publish of the exact Genesis Android artifact without an additional Expo test upload.",
-  "baseRef": "c758b2860f8f552eeef6a5763378639be33b1427",
-  "productionBaselineEvidence": "Read-only Expo snapshots found no production Genesis OTA and the existing 1.3.2 manifest unchanged; must re-read at release. Exact private GitHub Actions artifact downloaded and validated; not production permission.",
-  "chosenApproach": "Bind detached approvals to exact release and artifact SHAs, validate the Actions run and archive from separate trusted metadata, and publish only reviewed Android bytes to the original production branch.",
-  "selectionRationale": "A read-only artifact rehearsal exercises download/integrity without publishing. Main-only protected dispatch still requires coordinated backend and rollback records, and legacy delivery is independently rechecked.",
+  "objective": "Preserve the approved Genesis Android artifact as an explicitly bound alternative archive input, without any new export or publication.",
+  "baseRef": "9d80398b07fbe988f188bd50eaca7c419c3c4958",
+  "productionBaselineEvidence": "Owner readback: legacy 1.3.2 manifest 01a208f7-4b2b-7b77-b1d4-5a7858edabee, Genesis manifest absent; frozen source 9d80398, exact QA 48570123410, preserved archive and bundle intake QA 48968568533 successful. No production permission.",
+  "chosenApproach": "Pin original and preservation workflow and archive identity, verify both ZIP digests and original bundle, require detached approval and preserve every existing production gate.",
+  "selectionRationale": "Exact archive already preserved and independently verified; no automatic fallback, no arbitrary backup, no app changes.",
   "preserveBehaviors": [
     "Keep native Play build 32 unchanged, 1.3.2 OTA and Expo mapping unmodified, and minimum-version cutoff separate.",
     "Keep protected checks and production environment harness; no publishing on a push or PR."
@@ -14,27 +14,34 @@
     "Rebundle during deployment: rejected because bytes could drift from the reviewed GitHub Actions artifact."
   ],
   "acceptanceChecks": [
-    "Dependency-free tests validate exact SHA and artifact binding, digest, release-only diff, trusted artifact redirects, and runtime/legacy guard.",
-    "Dedicated read-only Actions job verifies the actual archive against published Actions metadata and bundle hash.",
-    "No app behavior or production state changes in a draft PR."
+    "Focused tests reject altered identities and malformed nested archive.",
+    "Real preserved archive intake confirms original ZIP and Android bundle digests.",
+    "Engineering scope checks pass without weakening release or backend gates."
   ],
-  "riskAreas": ["production-release", "release-identity"],
-  "regressionTests": ["tests/genesis-android-production-promotion.test.cjs"],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-android-production-promotion.test.cjs"
+  ],
   "allowedPaths": [
     ".buklod/scopes/genesis-protected-direct-android-ota-20261206.json",
     ".github/workflows/genesis-android-production-promotion.yml",
     "docs/genesis-protected-android-artifact-release.md",
-    "scripts/promote-protected-genesis-android.cjs",
     "scripts/read-genesis-protected-android-artifact.cjs",
-    "scripts/verify-genesis-protected-android-archive.py",
     "tests/genesis-android-production-promotion.test.cjs"
   ],
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Allow protected publication of the exact original QA bundle without re-export or intermediate Expo upload.",
-      "preservedBehaviors": ["Legacy 1.3.2 manifest and production routing remain unchanged, and only manual main dispatch can publish."],
-      "tests": ["tests/genesis-android-production-promotion.test.cjs"]
+      "reason": "Support only the explicitly approved pinned preservation archive with both original and wrapper byte verification.",
+      "preservedBehaviors": [
+        "Legacy 1.3.2 manifest and production routing remain unchanged, and only manual main dispatch can publish."
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs"
+      ]
     }
   ]
 }
