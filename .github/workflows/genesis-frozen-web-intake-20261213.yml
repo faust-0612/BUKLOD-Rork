@@ -1,0 +1,28 @@
+name: Genesis frozen web artifact intake (NO DEPLOY)
+on:
+  push:
+    branches: [dev/genesis-web-classroom-live-20261212]
+    paths: ['scripts/verify-genesis-frozen-web-artifact.py','.github/workflows/genesis-frozen-web-intake-20261213.yml','tests/genesis-web-classroom-release-contract.test.mjs']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Release gate and archive adversarial contracts
+        run: |
+          node --test tests/genesis-web-classroom-release-contract.test.mjs
+          python3 scripts/verify-genesis-frozen-web-artifact.py --self-test
+      - name: Exact archive and all exported files, without rebuilding
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify-genesis-frozen-web-artifact.py --read-only-intake

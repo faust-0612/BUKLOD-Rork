@@ -12,7 +12,9 @@
     ".github/workflows/genesis-web-classroom-export-smoke-20261212.yml",
     ".github/workflows/production_web_deploy.yml",
     "tests/genesis-web-classroom-release-contract.test.mjs",
-    "docs/release/genesis-web-frozen-candidate-20261212.md"
+    "docs/release/genesis-web-frozen-candidate-20261212.md",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    ".github/workflows/genesis-frozen-web-intake-20261213.yml"
   ],
   "acceptanceChecks": [
     "Synthetic authority tests reject stale sessions, revoked membership and expired sessions.",
@@ -20,7 +22,8 @@
     "Actual controlled multi-user browser acceptance remains required.",
     "Real Chromium login and protected route must never mount the unauthenticated Classroom Join control.",
     "Canonical web release runs the browser Classroom authority regression instead of insisting on retired native-only placeholder; unchanged production triggers and embargo.",
-    "Frozen web artifact SHA, source identity and exact post-export workflow-only delta recorded; do not adopt a later unverified source export."
+    "Frozen web artifact SHA, source identity and exact post-export workflow-only delta recorded; do not adopt a later unverified source export.",
+    "Read-only exact web ZIP intake validates original successful run, frozen digest, every listed dist file and false claims, without extraction or publishing."
   ],
   "riskAreas": [
     "quiz-classroom",
