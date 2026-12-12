@@ -201,3 +201,22 @@ test('wrapper extraction refuses extra entries, wrong member and modified origin
  assert.throws(()=>unwrapPreserved(build('extra',{'original-16417681491.zip':'fixture','extra':'x'}),path.join(dir,'extra'),digest));
  assert.throws(()=>unwrapPreserved(build('wrong',{'../original-16417681491.zip':'fixture'}),path.join(dir,'wrong'),digest));
 });
+
+test('protected CDN verification carries protocol asset headers only to initial trusted URL',async()=>{
+ const {verifyBytes}=require('../scripts/promote-protected-genesis-android.cjs');
+ const bytes=Buffer.from('synthetic android bundle'),sha=require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+ const manifest={launchAsset:{key:'bundle',hash:Buffer.from(sha,'hex').toString('base64url'),url:'https://assets.eascdn.net/fixture'}};
+ const part=(name,body)=>'--xyz\r\nContent-Disposition: form-data; name="'+name+'"\r\n\r\n'+JSON.stringify(body)+'\r\n';
+ const env=(ext)=>new Response(part('manifest',manifest)+part('extensions',ext)+'--xyz--\r\n',{headers:{'content-type':'multipart/mixed; boundary=xyz'}});
+ const m=await decodeManifest(env({assetRequestHeaders:{bundle:{Authorization:'synthetic-fixture'},other:{Authorization:'wrong'}}}));
+ let calls=0;
+ await verifyBytes(m,sha,async(url,options)=>{
+  calls++;
+  if(calls===1){assert.equal(options.headers.get('authorization'),'synthetic-fixture');return new Response(null,{status:302,headers:{location:'https://assets.eascdn.net/redirected'}});}
+  assert.equal(options.headers,undefined);return new Response(bytes);
+ });
+ assert.equal(calls,2);
+ await assert.rejects(verifyBytes(m,sha,async()=>new Response('denied',{status:403})),/HTTP 403/);
+ await assert.rejects(verifyBytes(m,sha,async()=>new Response('wrong')),/hash mismatch/);
+ await assert.rejects(decodeManifest(env({assetRequestHeaders:{bundle:{Host:'evil.invalid'}}})),/Unsafe Expo asset header/);
+});

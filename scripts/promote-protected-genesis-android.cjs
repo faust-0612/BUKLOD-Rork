@@ -82,6 +82,7 @@ function expoUrl(raw,originOnly=false) {
   genericAssert(u.protocol==='https:'&&!u.username&&!u.password&&(/(^|\.)(expo\.dev|eascdn\.net|expo\.io)$/.test(u.hostname))&&(!originOnly||u.origin==='https://u.expo.dev'),'Unexpected Expo asset URL');
   return u;
 }
+const assetHeadersByManifest=new WeakMap();
 async function decodeManifest(response) {
   const type=response.headers.get('content-type')||'';
   const body=await response.text();
@@ -93,14 +94,27 @@ async function decodeManifest(response) {
     const data=await new Response(body,{headers:{'content-type':multipart}}).formData();
     const parts=data.getAll('manifest');
     genericAssert(parts.length===1,'Expo response must contain exactly one manifest');
-    return parseToolJson(typeof parts[0]==='string'?parts[0]:await parts[0].text(),'Expo manifest part');
+    const m=parseToolJson(typeof parts[0]==='string'?parts[0]:await parts[0].text(),'Expo manifest part');
+    const extensions=data.getAll('extensions');
+    genericAssert(extensions.length<=1,'Duplicate Expo extensions');
+    const ext=extensions.length?parseToolJson(typeof extensions[0]==='string'?extensions[0]:await extensions[0].text(),'Expo extensions'):{};
+    const supplied=ext.assetRequestHeaders?.[m.launchAsset?.key]??{};
+    genericAssert(supplied&&typeof supplied==='object'&&!Array.isArray(supplied),'Invalid Expo asset headers');
+    const headers=new Headers();
+    for(const [key,value] of Object.entries(supplied)){
+      genericAssert(typeof value==='string'&&value.length<=8192&&!/^(host|connection|content-length|transfer-encoding|cookie|proxy-.*)$/i.test(key),'Unsafe Expo asset header');
+      headers.set(key,value);
+    }
+    if(m.launchAsset?.contentType&&!headers.has('accept'))headers.set('accept',m.launchAsset.contentType+', */*');
+    assetHeadersByManifest.set(m,headers);
+    return m;
   }
   return parseToolJson(body,'Expo manifest');
 }
 async function manifest(rt) {
   const response=await fetch('https://u.expo.dev/'+project,{headers:{
     'expo-channel-name':channel,'expo-runtime-version':rt,'expo-platform':'android',
-    'expo-protocol-version':'1',accept:'application/expo+json, application/json, multipart/mixed',
+    'expo-protocol-version':'1',accept:'multipart/mixed',
   },signal:AbortSignal.timeout(15000)});
   if(response.status===204)return null;
   genericAssert(response.status===200,'Unexpected OTA manifest response '+response.status);
@@ -109,11 +123,11 @@ async function manifest(rt) {
   genericAssert(m.runtimeVersion===rt&&uuid.test(m.id||'')&&m.launchAsset?.hash,'Malformed OTA manifest');
   return m;
 }
-async function verifyBytes(m,sha) {
+async function verifyBytes(m,sha,fetchAsset=fetch) {
   genericAssert(m.launchAsset.hash===Buffer.from(sha,'hex').toString('base64url'),'Expo manifest launch hash differs from the reviewed Android bundle');
   let url=expoUrl(m.launchAsset.url),r;
   for(let i=0;i<3;i++){
-    r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(45000)});
+    r=await fetchAsset(url,{headers:i===0?assetHeadersByManifest.get(m):undefined,redirect:'manual',signal:AbortSignal.timeout(45000)});
     if(![301,302,303,307,308].includes(r.status))break;
     const next=r.headers.get('location');
     genericAssert(next,'Expo asset redirect missing destination');
@@ -128,7 +142,7 @@ async function verifySource(ota) {
   genericAssert(Array.isArray(group)&&group.length===1,'Source group must contain only the approved Android OTA');
   const update=group[0];
   genericAssert((!ota.branch||update.branch===ota.branch)&&!update.isRollBackToEmbedded&&update.id===ota.updateId&&update.group===ota.group&&update.runtimeVersion===runtime&&String(update.platform).toLowerCase()==='android','Wrong source channel update');
-  const rm=await fetch(expoUrl(update.manifestPermalink,true),{redirect:'error',signal:AbortSignal.timeout(15000)});
+  const rm=await fetch(expoUrl(update.manifestPermalink,true),{headers:{accept:'multipart/mixed'},redirect:'error',signal:AbortSignal.timeout(15000)});
   genericAssert(rm.ok,'Approved source manifest unavailable');
   const source=await decodeManifest(rm);
   genericAssert(source.runtimeVersion===runtime&&source.id===ota.updateId,'Wrong source manifest');
@@ -194,7 +208,7 @@ async function run() {
     await fs.rm(scratch,{recursive:true,force:true});
   }
 }
-module.exports={parseToolJson,decodeManifest,manifest,verifySource,validateBackendReceipt,backendChecks};
+module.exports={parseToolJson,decodeManifest,manifest,verifySource,verifyBytes,validateBackendReceipt,backendChecks};
 if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
 
 
