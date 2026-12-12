@@ -17,7 +17,7 @@ test('dashboard artwork is deferred without removing hero actions',()=>{
  const s=read('src/features/season2/genesis/GenesisVisuals.tsx');assert.match(s,/useDashboardDecorationReady\(active\)/);assert.match(s,/afterDashboardPaint\(\(\)=>setReady\(true\)\)/);assert.match(s,/onKingdom/);
 });
 test('Connect core data renders before optional notes and blur cancels focus refresh',()=>{
- const s=read('src/app/(tabs)/messages.tsx');const core=s.indexOf('if (!p.error && !r.error)');const notes=s.indexOf('enrichConnectSuggestedContactsWithNotes(recentContacts)');assert.ok(core>0&&notes>core);assert.ok(s.indexOf('setPersonal(',core)<notes);assert.match(s,/cancelRefresh\(\)/);assert.match(s,/sequence !== loadSequenceRef.current/);
+ const s=read('src/app/(tabs)/messages.tsx');const core=s.indexOf('if (!p.error && !r.error)');const notes=s.indexOf('enrichConnectSuggestedContactsWithNotes(recentContacts)');assert.ok(core>0&&notes>core);assert.ok(s.indexOf('setPersonal(',core)<notes);assert.ok(s.indexOf('setPersonal(',core)<s.indexOf('await suggestedPromise'));assert.match(s,/cancelRefresh\(\)/);assert.match(s,/sequence !== loadSequenceRef.current/);
 });
 test('Cluster independent responses keep stale-account guard',()=>{
  const s=read('src/app/clusters/index.tsx');assert.match(s,/getMyClusters\(\).then\(value =>/);assert.match(s,/discoverClusters\(searchValue\).then\(value =>/);assert.match(s,/stillCurrent\(\).*setMyClusters/);assert.match(s,/clusterMemory.owner === owner/);

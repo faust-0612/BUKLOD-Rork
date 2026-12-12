@@ -145,8 +145,7 @@ BuklodPersistentBottomNav() {
   React.useEffect(() => {
     if (!navigationSequence) return;
     const timer = setTimeout(() => {
-      finishDashboardNavigation(navigationSequence, 'timeout');
-      setPendingRoute(null);
+      if (finishDashboardNavigation(navigationSequence, 'timeout')) setPendingRoute(null);
     }, 8000);
     return () => clearTimeout(timer);
   }, [navigationSequence]);

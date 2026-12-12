@@ -769,7 +769,10 @@ function ConnectScreenInner({
     const sequence = ++loadSequenceRef.current;
     const requestedContext = connectContext;
     const requestedRevision = connectInboxRevision(profileId);
-    const [p, r, suggested, requests] = await Promise.all([
+    const suggestedPromise = withBuklodTimeout(
+      loadConnectSuggestedContacts(40), 6000, 'Connect people'
+    ).catch(() => [] as ConnectSuggestedContact[]);
+    const [p, r, requests] = await Promise.all([
       withBuklodTimeout<any>(
         (supabase as any).rpc(
           'buklod_connect_personal_threads'
@@ -784,11 +787,6 @@ function ConnectScreenInner({
         6000,
         'Connect rooms'
       ).catch(() => ({ data: null, error: { message: 'offline' } })),
-      withBuklodTimeout(
-        loadConnectSuggestedContacts(40),
-        6000,
-        'Connect people'
-      ).catch(() => [] as ConnectSuggestedContact[]),
       withBuklodTimeout<any>(
         (supabase as any).rpc('buklod_connect_message_requests_v1'),
         6000,
@@ -826,7 +824,8 @@ function ConnectScreenInner({
       );
     }
 
-    let nextSuggested = suggested;
+    let nextSuggested = await suggestedPromise;
+    if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
 
     if (!nextSuggested.length && !p.error && Array.isArray(p.data)) {
       const recentContacts = (p.data ?? [])
@@ -848,6 +847,7 @@ function ConnectScreenInner({
       // Optional notes must never block the Connect inbox.
       nextSuggested = recentContacts;
       if (recentContacts.length) {
+        setSuggestedContacts(current => current.length ? current : recentContacts);
         nextSuggested = await withBuklodTimeout(
           enrichConnectSuggestedContactsWithNotes(recentContacts),
           2000,
