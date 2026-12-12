@@ -8,12 +8,14 @@
     "src/lib/education/classroomWebAuthority.ts",
     "tests/classroom-live-web-authority.test.mjs",
     ".github/workflows/genesis-web-classroom-live-qa-20261212.yml",
-    ".buklod/scopes/genesis-web-classroom-live-20261212.json"
+    ".buklod/scopes/genesis-web-classroom-live-20261212.json",
+    ".github/workflows/genesis-web-classroom-export-smoke-20261212.yml"
   ],
   "acceptanceChecks": [
     "Synthetic authority tests reject stale sessions, revoked membership and expired sessions.",
     "TypeScript checks pass; no production deployment or native source change.",
-    "Actual controlled multi-user browser acceptance remains required."
+    "Actual controlled multi-user browser acceptance remains required.",
+    "Real Chromium login and protected route must never mount the unauthenticated Classroom Join control."
   ],
   "riskAreas": [
     "quiz-classroom",

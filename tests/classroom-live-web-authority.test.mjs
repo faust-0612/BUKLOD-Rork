@@ -47,3 +47,12 @@ test('only single-student server recitation can produce browser evidence',()=>{
  assert.equal(decide({mode:'GROUP_DISCUSSION',active_user_ids:['student','other']}).recitation,false);
  assert.equal(decide({mode:'ACTIVE_RECITATION',mute_all:true}).recitation,false);
 });
+
+test('web media room never mounts or exposes Join before authenticated account is resolved',()=>{
+ const source=read('src/components/classroom/ClassroomLiveView.web.tsx');
+ const wrapper=source.split('export default function ClassroomLiveView(props:Props)')[1].split('function BrowserRoom(')[0];
+ assert.match(wrapper,/const \{loading,user,session\}=useAuth\(\)/);
+ assert.ok(wrapper.indexOf('if(loading)')<wrapper.indexOf('return <BrowserRoom'));
+ assert.ok(wrapper.indexOf('if(!user?.id||session?.user.id!==user.id)')<wrapper.indexOf('return <BrowserRoom'));
+ assert.match(wrapper,/key=\{user.id\+':'.*props.sessionId\}/);
+});

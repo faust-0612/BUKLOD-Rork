@@ -21,18 +21,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f96dabb80d3d643f1ea9f9f496f26992f9c668be
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify explicit browser auth guard and classroom contracts
+        run: node --experimental-strip-types --test tests/classroom-live-web-authority.test.mjs
       - name: Export only updated Genesis web source with consolidated production flags
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'f96dabb80d3d643f1ea9f9f496f26992f9c668be'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           cat > "$RUNNER_TEMP/genesis-web-export.cjs" <<'NODE'
           const a=require('node:assert/strict'),path=require('node:path');
           const {resolveExportEnv}=require(path.join(process.cwd(),'scripts/genesis-206-ci-export.cjs'));
@@ -87,6 +89,7 @@ jobs:
                     await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:30000});
                     await page.getByPlaceholder('Mobile / Username / Email').waitFor({state:'visible',timeout:45000});
                     assert.equal(await page.getByPlaceholder('Enter your password').count(),1);
+                    await page.getByText('Join live classroom',{exact:true}).waitFor({state:'detached',timeout:15000});
                     assert.equal(await page.getByText('Join live classroom',{exact:true}).count(),0,'unauthenticated Classroom exposed');
                     assert.equal(fatal.length,0,'uncaught browser exception');
                     console.log('BROWSER_RENDER_PASS',name,route.split('?')[0]);
@@ -102,10 +105,10 @@ jobs:
           set -euo pipefail
           find dist -type f -print0 | sort -z | xargs -0 sha256sum > web-rc-sha256.txt
           sha256sum -c web-rc-sha256.txt >/dev/null
-          node -e 'require("fs").writeFileSync("web-rc-receipt.json",JSON.stringify({sourceSha:"f96dabb80d3d643f1ea9f9f496f26992f9c668be",academy:true,saliksik:true,classroomWebBundle:true,unauthenticatedBrowserSmoke:true,authenticatedMediaVerified:false,providerPermissionsVerified:false,fullParityVerified:false,hostingChanged:false},null,2))'
+          node -e 'require("fs").writeFileSync("web-rc-receipt.json",JSON.stringify({sourceSha:process.env.GITHUB_SHA,academy:true,saliksik:true,classroomWebBundle:true,unauthenticatedBrowserSmoke:true,authenticatedMediaVerified:false,providerPermissionsVerified:false,fullParityVerified:false,hostingChanged:false},null,2))'
       - uses: actions/upload-artifact@v4
         with:
-          name: genesis-web-classroom-candidate-f96dabb80d3d643f1ea9f9f496f26992f9c668be
+          name: genesis-web-classroom-candidate-${{ github.sha }}
           path: |
             dist/
             web-rc-sha256.txt

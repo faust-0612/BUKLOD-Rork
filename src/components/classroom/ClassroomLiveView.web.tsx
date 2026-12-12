@@ -2,6 +2,7 @@ import React,{createElement,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {StreamVideoClient,type Call,type StreamVideoParticipant} from '@stream-io/video-client';
 import {supabase} from '@/lib/supabase';
+import {useAuth} from '@/providers/AuthProvider';
 import {browserAuthority,browserRecitationDecision,normalizeBrowserRecitationPolicy,type RecitationSample,type RecitationPolicy,type BrowserAuthority,type BrowserClassroomAccess} from '@/lib/education/classroomWebAuthority';
 
 type Props={classroomId:string;sessionId:string;classroomName:string;onExit:()=>void};
@@ -48,8 +49,13 @@ function Tile({call,p}:{call:Call;p:StreamVideoParticipant}){
  </View>;
 }
 export default function ClassroomLiveView(props:Props){
- // Keying by scope prevents prior account/room data surviving navigation.
- return <BrowserRoom key={props.classroomId+':'+props.sessionId} {...props}/>;
+ const {loading,user,session}=useAuth();
+ // Do not mount the media room, policy lookup or Join control while the
+ // router retains an underlying route during auth bootstrap or login.
+ if(loading)return <View style={styles.screen}><ActivityIndicator color="#8de0b7"/></View>;
+ if(!user?.id||session?.user.id!==user.id)return <View style={styles.screen}><Text style={styles.white}>Sign in to access this Classroom.</Text><Pressable accessibilityRole="button" style={styles.button} onPress={props.onExit}><Text style={styles.white}>Back to Classroom</Text></Pressable></View>;
+ // Key by authenticated account as well as scope; sign-out unmounts room.
+ return <BrowserRoom key={user.id+':'+props.classroomId+':'+props.sessionId} {...props}/>;
 }
 function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
  const connection=useRef<Connection|null>(null),mounted=useRef(true),joining=useRef(false),actionBusy=useRef(false);
