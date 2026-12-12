@@ -199,7 +199,13 @@ jobs:
           grep -F 'auto_grading_mode: string;' 'src/app/profile/buklod-classroom-work.tsx'
           grep -F 'ai_suggested_score: number | null;' 'src/app/profile/buklod-classroom-work.tsx'
           grep -F 'buklod_classroom_start_live_v1' 'src/app/profile/buklod-classroom.tsx'
-          grep -F 'The full BUKLOD Classroom video room uses the native BUKLOD app' 'src/components/classroom/ClassroomLiveView.web.tsx'
+          # Genesis web implements the authenticated browser live room. Preserve
+          # the legacy fallback check for source revisions without that implementation.
+          if test -f tests/classroom-live-web-authority.test.mjs; then
+            node --experimental-strip-types --test tests/classroom-live-web-authority.test.mjs
+          else
+            grep -F 'The full BUKLOD Classroom video room uses the native BUKLOD app' 'src/components/classroom/ClassroomLiveView.web.tsx'
+          fi
           grep -F 'buklod_classroom_record_performance_v1' 'src/app/profile/buklod-classroom-monitor.tsx'
           grep -F 'BUKLOD_WEB_RESPONSIVE_SPLIT_R3' 'src/components/BuklodNavSafeShell.web.tsx'
           grep -F 'BUKLOD_DESKTOP_WEB_MIN_WIDTH = 1100' 'src/components/BuklodNavSafeShell.web.tsx'
