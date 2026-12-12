@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-progressive-visit-kingdom-20261213.json",
+  "objective": "Add playable progressive Visit Kingdom, named game navigation and event animations",
+  "baseRef": "dfd5e8abfe9987f1cb6d83ccf74ba5b9430dd300",
+  "productionBaselineEvidence": "Exact cumulative DEV dfd5e8ab inspected; production fingerprint and actual device behavior unverified.",
+  "chosenApproach": "15 bounded local resource missions across five tiers, monotonic account-scoped saves, 39-game catalog navigation and native spring feedback.",
+  "selectionRationale": "Extend existing client only; retain original reward and native boundaries.",
+  "alternativeApproaches": [
+    "Replace all games: high regression risk.",
+    "Award real rewards from local clears: not authoritative."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "kingdom-character"
+  ],
+  "preserveBehaviors": [
+    "Original routes, games, approved cinematic scenes and server mastery remain.",
+    "Account isolation, no local BP/QMP/XP/cash grants, ad and runtime compatibility preserved."
+  ],
+  "acceptanceChecks": [
+    "All 15 missions solvable and ordered; loss, duplicate, account and retry checks.",
+    "39 canonical games use validated station selection; actual staging device and motion/accessibility verification before promotion."
+  ],
+  "allowedPaths": [
+    "src/features/games/kingdom/platform/livingKingdomMissions.mjs",
+    "src/features/games/kingdom/platform/livingKingdomMissions.d.mts",
+    "src/features/games/kingdom/platform/LivingKingdomAdventure.tsx",
+    "src/app/genesis-kingdom.tsx",
+    "src/features/games/kingdom/platform/KingdomInteriorCenter.tsx",
+    "tests/kingdom-living-world-navigation-progression-20261213.test.mjs",
+    ".buklod/scopes/genesis-progressive-visit-kingdom-20261213.json"
+  ],
+  "regressionTests": [
+    "tests/kingdom-living-world-navigation-progression-20261213.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "New local gameplay and game navigation affect existing runtime presentation.",
+      "preservedBehaviors": [
+        "Existing authorization, reward isolation, ads and runtime compatibility preserved."
+      ],
+      "tests": [
+        "tests/kingdom-living-world-navigation-progression-20261213.test.mjs"
+      ]
+    }
+  ],
+  "productionOtaAuthorized": false,
+  "releaseMode": "dev-source-only"
+}

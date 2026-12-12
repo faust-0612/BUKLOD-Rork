@@ -11,6 +11,8 @@ import {getVillageHeroCount} from '@/features/season2/genesis/genesisLivingWorld
 import {APPROVED_WORLD_ATLASES} from '@/features/season2/genesis/genesisLivingWorldAtlas.generated';
 import BuklodKingdomAdSlot from '@/components/BuklodKingdomAdSlot';
 import {noteBuklodVideoScroll} from '@/lib/buklodVideoScrollSignal';
+import {LivingKingdomAdventure,LivingKingdomTabs,type LivingKingdomTab} from '@/features/games/kingdom/platform/LivingKingdomAdventure';
+import {useIsFocused} from '@react-navigation/native';
 
 const ART={
  kingdom:{large:require('../../assets/season2/genesis/kingdom/kingdom-nature-panorama.webp'),compact:require('../../assets/season2/genesis/kingdom/kingdom-nature-panorama-compact.webp')},
@@ -20,6 +22,8 @@ const REALMS=[{id:'kingdom',label:'Kingdom panorama',caption:'Discover the mount
 type Realm=typeof REALMS[number]['id'];
 function KingdomExperience(){
  const [realm,setRealm]=useState<Realm>('village');
+ const [tab,setTab]=useState<LivingKingdomTab>('world');
+ const focused=useIsFocused();
  const [motion,setMotion]=useState(true);
  const [variant,setVariant]=useState(0);
  const heroes=getVillageHeroCount();
@@ -40,6 +44,9 @@ function KingdomExperience(){
      <Text style={styles.sub}>Living World</Text>
     </View>
    </View>
+   <LivingKingdomTabs tab={tab} onChange={setTab}/>
+   <LivingKingdomAdventure tab={tab} motion={motion&&focused}/>
+   {tab==='world'?<>
    <Pressable accessibilityRole="button" accessibilityLabel="Play Kingdom games" onPress={()=>router.navigate('/games' as any)} style={[styles.toggle,styles.selected]}>
     <MaterialCommunityIcons name="gamepad-variant-outline" size={25} color={GENESIS_PALETTE.gold}/>
     <View style={{flex:1,marginHorizontal:10}}><Text style={styles.choiceText}>Play Kingdom games</Text><Text style={styles.sub}>39 games · 13 character stations</Text></View>
@@ -48,7 +55,7 @@ function KingdomExperience(){
    <View style={[styles.frame,{aspectRatio:16/9}]}>
     <Image key={'art-'+realm} source={quality==='minimal'?artwork.compact:artwork.large}
       style={StyleSheet.absoluteFill} resizeMode="stretch" fadeDuration={0} accessibilityLabel={realm==='kingdom'?'Illustrated kingdom panorama':'Illustrated village with farms, bridges and community market'}/>
-    <GenesisLivingWorldLayer key={realm} active={motion} surface="kingdom" scene={realm} variant={variant} scale={Math.min(1.8,Math.max(.7,(width-24)/390))}/>
+    <GenesisLivingWorldLayer key={realm} active={motion&&focused} surface="kingdom" scene={realm} variant={variant} scale={Math.min(1.8,Math.max(.7,(width-24)/390))}/>
     <LinearGradient pointerEvents="none" colors={['transparent','rgba(5,10,25,.52)']} style={styles.shade}/>
     <Text style={styles.sceneLabel}>{realm==='kingdom'?'Kingdom of Light':'Community Village'}</Text>
    </View>
@@ -67,12 +74,13 @@ function KingdomExperience(){
      <MaterialCommunityIcons name={motion?'toggle-switch':'toggle-switch-off-outline'} size={35} color={motion?GENESIS_PALETTE.teal:GENESIS_PALETTE.gold}/>
    </Pressable>
    <GenesisKingdomSoundtrack key={realm} realm={realm}/>
-   <Text style={styles.sub}>An offline visual experience using existing BUKLOD Arena character art and available approved animations. No combat, construction transactions or point rewards. Open Play Kingdom games for the original character stations and progression.</Text>
+   <Text style={styles.sub}>Explore the animated world, complete local resource missions and select games from the library. Local world progress does not grant points or authorize server construction.</Text>
    {credits.map(credit=><View key={credit.author+'|'+credit.sourceUrl}>
     <Text style={styles.credit}>{credit.author} · Rendered and optimized from original model.</Text>
     <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(credit.sourceUrl).catch(()=>{})}><Text style={styles.credit}>Original artwork: {credit.sourceUrl}</Text></Pressable>
     <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://creativecommons.org/licenses/by/4.0/').catch(()=>{})}><Text style={styles.credit}>CC BY 4.0 license</Text></Pressable>
    </View>)}
+   </>:null}
    <BuklodKingdomAdSlot placementId="kingdom_map_footer" kind="banner"/>
  </ScrollView>;
 }
