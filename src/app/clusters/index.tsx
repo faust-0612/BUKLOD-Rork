@@ -361,35 +361,29 @@ function ClusterDirectory({ owner }: { owner: string }) {
       }
 
       try {
-        // A slow discovery request must not hide the user's own clusters.
-        // Preserve the last successful results for either independent read.
-        const [mine, found] = await Promise.allSettled([
-          withBuklodTimeout(getMyClusters(), 8000, 'Cluster memberships'),
-          membershipOnly ? Promise.resolve(null) : withBuklodTimeout(discoverClusters(searchValue), 8000, 'Cluster discovery'),
-        ]);
-
-        if (requestId !== searchRequest.current || clusterMemory.owner !== owner) {
-          return;
-        }
-
-        if (mine.status === 'fulfilled') {
+        // Apply independent results as they arrive: discovery must not delay membership.
+        const current = () => requestId === searchRequest.current && clusterMemory.owner === owner;
+        const mineTask = withBuklodTimeout(getMyClusters(), 8000, 'Cluster memberships').then(rows => {
+          if (!current()) return;
           const prior = clusterMemory.mine ?? [];
-          const approved = mine.value.find(item => item.membership_status === 'ACTIVE' && prior.some(old => old.scope_id === item.scope_id && old.membership_status === 'PENDING'));
+          const approved = rows.find(item => item.membership_status === 'ACTIVE' && prior.some(old => old.scope_id === item.scope_id && old.membership_status === 'PENDING'));
           if (approved) void resolveScope(approved.scope_id).catch(() => undefined);
-          setMyClusters(mine.value);
-          clusterMemory.mine = mine.value;
+          setMyClusters(rows);
+          clusterMemory.mine = rows;
           setMembershipVerified(true);
-        }
-        if (found.status === 'fulfilled' && found.value !== null) {
-          setDiscover(found.value);
+          setLoading(false);
+        });
+        const discoveryTask = membershipOnly ? Promise.resolve() : withBuklodTimeout(discoverClusters(searchValue), 8000, 'Cluster discovery').then(rows => {
+          if (!current()) return;
+          setDiscover(rows);
           if (!searchValue.trim()) {
-            clusterMemory.found = found.value;
+            clusterMemory.found = rows;
             clusterMemory.query = '';
           }
-        }
-        if (mine.status === 'fulfilled' && found.status === 'fulfilled' && !searchValue.trim()) {
-          clusterMemory.at = Date.now();
-        }
+        });
+        const [mine, found] = await Promise.allSettled([mineTask, discoveryTask]);
+        if (!current()) return;
+        if (mine.status === 'fulfilled' && found.status === 'fulfilled' && !searchValue.trim() && !membershipOnly) clusterMemory.at = Date.now();
         if (mine.status === 'rejected' || found.status === 'rejected') {
           const failed = mine.status === 'rejected' ? mine.reason : found.status === 'rejected' ? found.reason : null;
           setLoadError('Some Cluster information could not load. Previous results are retained. ' + messageOf(failed));

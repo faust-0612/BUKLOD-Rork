@@ -55,9 +55,9 @@ function RequestsList({ scopeId }: { scopeId: string }) {
   const generation = useRef(0);
   const reviewing = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
     const current = ++generation.current;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setLoadError('');
     try {
       const rows = await withBuklodTimeout(getClusterRequests(scopeId), 8000, 'Cluster approval queue');
@@ -82,7 +82,7 @@ function RequestsList({ scopeId }: { scopeId: string }) {
     const timer = setInterval(() => {
       if (running || reviewing.current || AppState.currentState !== 'active') return;
       running = true;
-      void load().finally(() => { running = false; });
+      void load(true).finally(() => { running = false; });
     }, 20000);
     return () => clearInterval(timer);
   }, [load]));

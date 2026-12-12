@@ -717,7 +717,12 @@ function AccountScopeProvider({ children }: { children: React.ReactNode }) {
         snapshotEpoch.current += 1;
         recovery.current = null;
         refreshGeneration.current += 1;
-        void syncMembershipSnapshot().catch(() => undefined);
+        const epoch = snapshotEpoch.current;
+        void syncMembershipSnapshot().catch((cause: unknown) => {
+          if (!mounted.current || epoch !== snapshotEpoch.current) return;
+          setLoading(false);
+          if (!scopesRef.current.length) setError(cause instanceof Error ? cause.message : 'Could not verify workspace access.');
+        });
       }
       setMembershipRevision(value => value + 1);
     }, 150);

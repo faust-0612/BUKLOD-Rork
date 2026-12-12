@@ -117,7 +117,7 @@ export default function ClusterDetailScreen() {
     params.fromInvite === '1' ||
     params.fromInvite === 'true';
 
-  const { selectScope, resolveScope, membershipRevision } =
+  const { selectScope, resolveScope, membershipRevision, scopes } =
     useBuklodScope();
 
   const [cluster, setCluster] =
@@ -142,6 +142,8 @@ export default function ClusterDetailScreen() {
     useState(false);
   const [loadError, setLoadError] = useState('');
   const loadGeneration = useRef(0);
+  const knownScopes = useRef(scopes);
+  knownScopes.current = scopes;
 
   const [busy, setBusy] =
     useState(false);
@@ -200,7 +202,7 @@ export default function ClusterDetailScreen() {
         }
 
         setCluster(info);
-        if (info.membership_status === 'ACTIVE') void resolveScope(scopeId).catch(() => undefined);
+        if (info.membership_status === 'ACTIVE' && !knownScopes.current.some(row => row.scope_id === scopeId && row.membership_status === 'ACTIVE')) void resolveScope(scopeId).catch(() => undefined);
         setName(info.name || '');
         setCategory(info.category || '');
         setDescription(info.description || '');
