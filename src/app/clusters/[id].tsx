@@ -6,6 +6,7 @@
 
 import {
   ActivityIndicator,
+  AppState,
   Alert,
   Pressable,
   RefreshControl,
@@ -116,7 +117,7 @@ export default function ClusterDetailScreen() {
     params.fromInvite === '1' ||
     params.fromInvite === 'true';
 
-  const { selectScope } =
+  const { selectScope, resolveScope, membershipRevision } =
     useBuklodScope();
 
   const [cluster, setCluster] =
@@ -199,6 +200,7 @@ export default function ClusterDetailScreen() {
         }
 
         setCluster(info);
+        if (info.membership_status === 'ACTIVE') void resolveScope(scopeId).catch(() => undefined);
         setName(info.name || '');
         setCategory(info.category || '');
         setDescription(info.description || '');
@@ -218,13 +220,25 @@ export default function ClusterDetailScreen() {
         }
       }
     },
-    [scopeId]
+    [scopeId, resolveScope]
   );
 
   useFocusEffect(useCallback(() => {
     void load();
     return () => { loadGeneration.current += 1; };
-  }, [load]));
+  }, [load, membershipRevision]));
+
+  const waitingForApproval = cluster?.membership_status === 'PENDING';
+  useFocusEffect(useCallback(() => {
+    if (!waitingForApproval) return;
+    let running = false;
+    const timer = setInterval(() => {
+      if (running || AppState.currentState !== 'active') return;
+      running = true;
+      void load(true).finally(() => { running = false; });
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [waitingForApproval, load]));
 
   const run = async (
     work: () => Promise<void>

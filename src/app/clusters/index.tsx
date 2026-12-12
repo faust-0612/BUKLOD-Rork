@@ -8,6 +8,7 @@ import React, {
 
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   Platform,
   Alert,
@@ -34,6 +35,7 @@ import {
   joinCluster,
   respondClusterInvite,
 } from '@/lib/buklodClusters';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import { clusterScopeManageRoute } from '@/lib/buklodCluster';
 import { enterScopedWorkspace } from '@/lib/buklodScopeRoute';
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
@@ -272,7 +274,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
     });
     return () => listener.remove();
   }, []));
-  const { selectScope, scopes } = useBuklodScope();
+  const { selectScope, scopes, resolveScope, membershipRevision } = useBuklodScope();
   const { online } = useNetwork();
   const openCluster = useCallback((id: string) => {
     void enterScopedWorkspace(selectScope, id, { section: 'home', navigation: 'replace' }).catch((error) => {
@@ -328,7 +330,8 @@ function ClusterDirectory({ owner }: { owner: string }) {
   const load = useCallback(
     async (
       searchValue: string = query,
-      refresh = false
+      refresh = false,
+      membershipOnly = false
     ) => {
       const requestId = searchRequest.current + 1;
       searchRequest.current = requestId;
@@ -361,8 +364,8 @@ function ClusterDirectory({ owner }: { owner: string }) {
         // A slow discovery request must not hide the user's own clusters.
         // Preserve the last successful results for either independent read.
         const [mine, found] = await Promise.allSettled([
-          getMyClusters(),
-          discoverClusters(searchValue),
+          withBuklodTimeout(getMyClusters(), 8000, 'Cluster memberships'),
+          membershipOnly ? Promise.resolve(null) : withBuklodTimeout(discoverClusters(searchValue), 8000, 'Cluster discovery'),
         ]);
 
         if (requestId !== searchRequest.current || clusterMemory.owner !== owner) {
@@ -370,11 +373,14 @@ function ClusterDirectory({ owner }: { owner: string }) {
         }
 
         if (mine.status === 'fulfilled') {
+          const prior = clusterMemory.mine ?? [];
+          const approved = mine.value.find(item => item.membership_status === 'ACTIVE' && prior.some(old => old.scope_id === item.scope_id && old.membership_status === 'PENDING'));
+          if (approved) void resolveScope(approved.scope_id).catch(() => undefined);
           setMyClusters(mine.value);
           clusterMemory.mine = mine.value;
           setMembershipVerified(true);
         }
-        if (found.status === 'fulfilled') {
+        if (found.status === 'fulfilled' && found.value !== null) {
           setDiscover(found.value);
           if (!searchValue.trim()) {
             clusterMemory.found = found.value;
@@ -403,7 +409,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
         }
       }
     },
-    [query, owner, online]
+    [query, owner, online, resolveScope]
   );
 
   useFocusEffect(useCallback(() => {
@@ -416,7 +422,20 @@ function ClusterDirectory({ owner }: { owner: string }) {
       clearTimeout(timer);
       searchRequest.current += 1;
     };
-  }, [load, query, owner]));
+  }, [load, query, owner, membershipRevision]));
+
+  const hasPendingMembership = myClusters.some(item => item.membership_status === 'PENDING');
+  useFocusEffect(useCallback(() => {
+    if (!online || !hasPendingMembership) return;
+    let running = false;
+    // Fallback only for members actually waiting, not all signed-in users.
+    const timer = setInterval(() => {
+      if (running || AppState.currentState !== 'active') return;
+      running = true;
+      void load(query, false, true).finally(() => { running = false; });
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [online, hasPendingMembership, load, query]));
 
   const verifiedMembership = online && membershipVerified;
   // Saved active memberships remain useful offline, but pending/invited states

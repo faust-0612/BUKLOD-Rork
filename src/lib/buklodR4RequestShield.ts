@@ -361,6 +361,10 @@ function invalidateMatching(needle: string) {
   }
 }
 
+export function invalidateBuklodMembershipCaches() {
+  for (const rpc of liveMembershipReads) invalidateMatching('/rpc/' + rpc);
+}
+
 function invalidateTable(table: string) {
   invalidateMatching(`/rest/v1/${table}`);
 }
@@ -401,11 +405,7 @@ function invalidateAfterMutation(rawUrl: string, method: string) {
     invalidateMatching('/rpc/get_buklod_post_media_v2');
   }
   if (rpc && /^buklod_(create_cluster|join_cluster|respond_cluster_invite|leave_cluster|invite_cluster_member|update_cluster|remove_cluster_member|transfer_cluster_admin|archive_cluster|restore_cluster|review_cluster_request)/.test(rpc)) {
-    invalidateMatching('/rpc/buklod_my_clusters');
-    invalidateMatching('/rpc/buklod_discover_clusters');
-    invalidateMatching('/rpc/buklod_my_scopes');
-    invalidateMatching('/rpc/buklod_cluster_details');
-    invalidateMatching('/rpc/buklod_cluster_pending_requests');
+    invalidateBuklodMembershipCaches();
   }
 }
 

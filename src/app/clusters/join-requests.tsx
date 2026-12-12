@@ -5,6 +5,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Alert,
   RefreshControl,
   Pressable,
@@ -25,6 +26,8 @@ import {
   reviewClusterRequest,
   type ClusterRequest,
 } from '@/lib/buklodClusters';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
+import { useBuklodScope } from '@/providers/BuklodScopeProvider';
 import { readClusterScopeId } from '@/lib/buklodCluster';
 
 export default function ClusterJoinRequestsScreen() {
@@ -44,6 +47,7 @@ export default function ClusterJoinRequestsScreen() {
 }
 
 function RequestsList({ scopeId }: { scopeId: string }) {
+  const { membershipRevision } = useBuklodScope();
   const [requests, setRequests] = useState<ClusterRequest[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -56,7 +60,7 @@ function RequestsList({ scopeId }: { scopeId: string }) {
     setLoading(true);
     setLoadError('');
     try {
-      const rows = await getClusterRequests(scopeId);
+      const rows = await withBuklodTimeout(getClusterRequests(scopeId), 8000, 'Cluster approval queue');
       if (current === generation.current) setRequests(rows);
     } catch (error: any) {
       if (current === generation.current) {
@@ -71,6 +75,16 @@ function RequestsList({ scopeId }: { scopeId: string }) {
   useFocusEffect(useCallback(() => {
     void load();
     return () => { generation.current += 1; };
+  }, [load, membershipRevision]));
+
+  useFocusEffect(useCallback(() => {
+    let running = false;
+    const timer = setInterval(() => {
+      if (running || reviewing.current || AppState.currentState !== 'active') return;
+      running = true;
+      void load().finally(() => { running = false; });
+    }, 20000);
+    return () => clearInterval(timer);
   }, [load]));
 
   const review = async (userId: string, approve: boolean) => {

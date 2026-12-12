@@ -24,6 +24,7 @@ import {
   supabase,
 } from '@/lib/supabase';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
+import { invalidateBuklodMembershipCaches } from '@/lib/buklodR4RequestShield';
 import AsyncStorage
   from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
@@ -49,6 +50,8 @@ type BuklodScopeContextValue = {
   refresh: () => Promise<void>;
   selectScope: (scopeId: string) => Promise<void>;
   resolveScope: (scopeId: string) => Promise<BuklodScope | null>;
+  membershipRevision: number;
+  signalMembershipChange: (kind: string) => void;
   featureEnabled: (featureKey: string) => boolean;
 };
 
@@ -115,9 +118,13 @@ function AccountScopeProvider({ children }: { children: React.ReactNode }) {
   const mounted = useRef(true);
   const selectionGeneration = useRef(0);
   const recovery = useRef<Promise<BuklodScope[]> | null>(null);
+  const snapshotEpoch = useRef(0);
+  const signalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const signalNeedsSnapshot = useRef(false);
+  const [membershipRevision, setMembershipRevision] = useState(0);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; refreshGeneration.current += 1; selectionGeneration.current += 1; };
+    return () => { mounted.current = false; refreshGeneration.current += 1; selectionGeneration.current += 1; snapshotEpoch.current += 1; if (signalTimer.current) clearTimeout(signalTimer.current); };
   }, []);
 
   const refresh =
@@ -656,19 +663,19 @@ function AccountScopeProvider({ children }: { children: React.ReactNode }) {
     void refresh();
   }, [refresh]);
 
-  const resolveScope = useCallback(async (scopeId: string): Promise<BuklodScope | null> => {
+  const syncMembershipSnapshot = useCallback(async (): Promise<BuklodScope[]> => {
     if (!user?.id || !online) throw new Error('Connect to verify workspace access.');
+    const epoch = snapshotEpoch.current;
     let task = recovery.current;
     if (!task) {
-      task = withBuklodTimeout(getMyBuklodScopes(), SCOPE_PRIMARY_TIMEOUT_MS, 'Workspace access');
+      task = withBuklodTimeout(getMyBuklodScopes(true), SCOPE_PRIMARY_TIMEOUT_MS, 'Workspace access');
       recovery.current = task;
       const clear = () => { if (recovery.current === task) recovery.current = null; };
       void task.then(clear, clear);
     }
     const rows = await task;
     if (!mounted.current) throw new Error('Account changed. Please reopen the workspace.');
-    const target = rows.find(scope => scope.scope_id === scopeId);
-    if (!target || (target.scope_type !== 'PUBLIC' && target.membership_status !== 'ACTIVE' && !target.is_admin)) return null;
+    if (epoch !== snapshotEpoch.current) throw new Error('Membership changed. Verify workspace access again.');
     // The fresh exact-scope result wins over any older background snapshot.
     refreshGeneration.current += 1;
     const previousById = new Map(scopesRef.current.map(scope => [scope.scope_id, scope]));
@@ -677,7 +684,6 @@ function AccountScopeProvider({ children }: { children: React.ReactNode }) {
     // prior enrichment metadata without retaining memberships absent on the server.
     const next = rows.map(row => ({ ...previousById.get(row.scope_id), ...row,
       is_active_scope: currentId ? row.scope_id === currentId : row.is_active_scope }));
-    const verified = next.find(row => row.scope_id === scopeId)!;
     scopesRef.current = next;
     setScopes(next);
     const nextActive = next.find(row => row.scope_id === currentId) ?? pickActiveScope(next);
@@ -685,8 +691,37 @@ function AccountScopeProvider({ children }: { children: React.ReactNode }) {
     setActiveScope(nextActive);
     setLoading(false);
     setError(null);
-    return verified;
+    void AsyncStorage.setItem(scopeCacheKey(user.id), JSON.stringify({ scopes: next, activeScopeId: nextActive?.scope_id ?? null })).catch(() => undefined);
+    return next;
   }, [user?.id, online]);
+
+  const resolveScope = useCallback(async (scopeId: string): Promise<BuklodScope | null> => {
+    const rows = await syncMembershipSnapshot();
+    const target = rows.find(scope => scope.scope_id === scopeId);
+    return target && (target.scope_type === 'PUBLIC' || target.membership_status === 'ACTIVE' || target.is_admin) ? target : null;
+  }, [syncMembershipSnapshot]);
+
+  // Notifications are hints only; the authenticated RPC remains authoritative.
+  // Coalesce event bursts instead of adding a global database subscription per member.
+  const signalMembershipChange = useCallback((kind: string) => {
+    if (!user?.id || !online || !mounted.current) return;
+    if (!['cluster_join_result', 'cluster_invite', 'cluster_join_request', 'membership_changed', 'foreground'].includes(kind)) return;
+    if (kind !== 'cluster_join_request') signalNeedsSnapshot.current = true;
+    if (signalTimer.current) return;
+    signalTimer.current = setTimeout(() => {
+      signalTimer.current = null;
+      if (!mounted.current) return;
+      invalidateBuklodMembershipCaches();
+      if (signalNeedsSnapshot.current) {
+        signalNeedsSnapshot.current = false;
+        snapshotEpoch.current += 1;
+        recovery.current = null;
+        refreshGeneration.current += 1;
+        void syncMembershipSnapshot().catch(() => undefined);
+      }
+      setMembershipRevision(value => value + 1);
+    }, 150);
+  }, [user?.id, online, syncMembershipSnapshot]);
 
   const selectScope =
     useCallback(
@@ -798,6 +833,8 @@ function AccountScopeProvider({ children }: { children: React.ReactNode }) {
         refresh,
         selectScope,
         resolveScope,
+        membershipRevision,
+        signalMembershipChange,
         featureEnabled,
       }),
       [
@@ -808,6 +845,8 @@ function AccountScopeProvider({ children }: { children: React.ReactNode }) {
         refresh,
         selectScope,
         resolveScope,
+        membershipRevision,
+        signalMembershipChange,
         featureEnabled,
       ]
     );

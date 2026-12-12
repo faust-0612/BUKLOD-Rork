@@ -41,7 +41,7 @@ Notifications.setNotificationHandler({handleNotification:async n=>{
 
 export function NotificationProvider({children}:{children:ReactNode}){
  const {user}=useAuth();
- const {scopes,selectScope,activeScope,loading:scopesLoading}=useBuklodScope();
+ const {scopes,selectScope,activeScope,loading:scopesLoading,signalMembershipChange}=useBuklodScope();
  const [unreadCount,setUnreadCount]=useState(0);
  const faithEnabled=activeScope?.show_faith_content===true;
  useEffect(()=>{showFaithNotifications=faithEnabled;return()=>{showFaithNotifications=false}},[faithEnabled]);
@@ -151,12 +151,13 @@ export function NotificationProvider({children}:{children:ReactNode}){
   if(!user?.id)return;
 
   const appStateSub=AppState.addEventListener('change',state=>{
-   if(state==='active')void refreshUnread();
+   if(state==='active'){void refreshUnread();signalMembershipChange('foreground');}
   });
 
   const receivedSub=Notifications.addNotificationReceivedListener(notification=>{
    const data:any=notification.request.content.data||{};
    const kind=String(data.kind||'');
+   signalMembershipChange(kind);
    // Background PTT wake-up pushes must not inflate the app's unread badge.
    if(kind==='ptt_incoming')return;
    if(!faithEnabled && isFaithNotificationKind(kind))return;
@@ -177,7 +178,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
    appStateSub.remove();
    receivedSub.remove();
   };
- },[user?.id,refreshUnread,badge,faithEnabled]);
+ },[user?.id,refreshUnread,badge,faithEnabled,signalMembershipChange]);
 
  /* PATCH_171B_COLD_START_NOTIFICATION_RESPONSE */
  useEffect(()=>{
@@ -249,7 +250,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
      kind:String(d.kind||''),
      data:d,
      approve:actionId===CLUSTER_JOIN_APPROVE_ACTION,
-    }).catch(()=>{
+    }).then(()=>signalMembershipChange('membership_changed')).catch(()=>{
      void openNotification(String(d.kind||'general'),d);
     });
     return;
@@ -284,7 +285,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
    active=false;
    sub.remove();
   };
- },[openNotification,user?.id,scopesLoading]);
+ },[openNotification,user?.id,scopesLoading,signalMembershipChange]);
  const value=useMemo(()=>({unreadCount,refreshUnread,markAllRead}),[unreadCount,refreshUnread,markAllRead]);
  return <Context.Provider value={value}>{children}</Context.Provider>
 }
