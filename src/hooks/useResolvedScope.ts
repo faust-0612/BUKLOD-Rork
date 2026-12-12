@@ -41,6 +41,7 @@ export function useResolvedScope(
     loading,
     error,
     selectScope,
+    resolveScope,
     refresh,
   } = useBuklodScope();
 
@@ -99,6 +100,20 @@ export function useResolvedScope(
     ]
   );
 
+  const [recoveryState, setRecoveryState] = useState<{ id: string; state: 'checking' | 'done' | 'error'; message?: string } | null>(null);
+  const missingId = routeScopeId && resolution.access === 'not_found' ? routeScopeId : null;
+  useEffect(() => {
+    if (!missingId) return;
+    let active = true;
+    setRecoveryState({ id: missingId, state: 'checking' });
+    void resolveScope(missingId).then(() => {
+      if (active) setRecoveryState({ id: missingId, state: 'done' });
+    }).catch((error: unknown) => {
+      if (active) setRecoveryState({ id: missingId, state: 'error', message: error instanceof Error ? error.message : 'Could not verify workspace access.' });
+    });
+    return () => { active = false; };
+  }, [missingId, resolveScope]);
+
   useLayoutEffect(() => {
     if (
       !syncActiveScope ||
@@ -121,8 +136,22 @@ export function useResolvedScope(
     selectScope,
   ]);
 
-  return {
-    ...resolution,
-    refresh,
+  const retry = async () => {
+    if (missingId) {
+      setRecoveryState({ id: missingId, state: 'checking' });
+      try {
+        await resolveScope(missingId);
+        setRecoveryState({ id: missingId, state: 'done' });
+      } catch (error) {
+        setRecoveryState({ id: missingId, state: 'error', message: error instanceof Error ? error.message : 'Could not verify workspace access.' });
+      }
+    } else await refresh();
   };
+  if (missingId && (recoveryState?.id !== missingId || recoveryState.state === 'checking')) {
+    return { ...resolution, access: 'loading', message: undefined, refresh: retry };
+  }
+  if (missingId && recoveryState?.id === missingId && recoveryState.state === 'error') {
+    return { ...resolution, access: 'error', message: recoveryState.message, refresh: retry };
+  }
+  return { ...resolution, refresh: retry };
 }

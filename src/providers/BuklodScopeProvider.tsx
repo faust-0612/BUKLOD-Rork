@@ -48,6 +48,7 @@ type BuklodScopeContextValue = {
   error: string | null;
   refresh: () => Promise<void>;
   selectScope: (scopeId: string) => Promise<void>;
+  resolveScope: (scopeId: string) => Promise<BuklodScope | null>;
   featureEnabled: (featureKey: string) => boolean;
 };
 
@@ -80,8 +81,12 @@ export function BuklodScopeProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { user } =
-    useAuth();
+  const { user } = useAuth();
+  return <AccountScopeProvider key={user?.id ?? 'signed-out'}>{children}</AccountScopeProvider>;
+}
+
+function AccountScopeProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const { online } =
     useNetwork();
 
@@ -106,9 +111,19 @@ export function BuklodScopeProvider({
   scopesRef.current = scopes;
   const activeScopeRef = useRef(activeScope);
   activeScopeRef.current = activeScope;
+  const refreshGeneration = useRef(0);
+  const mounted = useRef(true);
+  const selectionGeneration = useRef(0);
+  const recovery = useRef<Promise<BuklodScope[]> | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; refreshGeneration.current += 1; selectionGeneration.current += 1; };
+  }, []);
 
   const refresh =
     useCallback(async () => {
+      const generation = ++refreshGeneration.current;
+      const current = () => mounted.current && generation === refreshGeneration.current;
       if (!user?.id) {
         setScopes([]);
         setActiveScope(null);
@@ -129,6 +144,7 @@ export function BuklodScopeProvider({
             scopeCacheKey(user.id)
           );
 
+        if (!current()) return;
         if (cachedRaw) {
           const cached = JSON.parse(cachedRaw) as {
             scopes?: BuklodScope[];
@@ -139,6 +155,7 @@ export function BuklodScopeProvider({
             loadedFromCache = true;
 
             if (scopesRef.current.length === 0) {
+              scopesRef.current = cached.scopes;
               setScopes(cached.scopes);
               /*
                * BUKLOD_WEB_PUBLIC_BOOT_FAST_R1
@@ -171,9 +188,8 @@ export function BuklodScopeProvider({
                       pickActiveScope(cached.scopes)
                     );
 
-              setActiveScope(
-                cachedBootScope
-              );
+              activeScopeRef.current = cachedBootScope;
+              setActiveScope(cachedBootScope);
               setLoading(false);
             }
           }
@@ -187,6 +203,7 @@ export function BuklodScopeProvider({
        * Scope cache is sufficient for startup. Do not begin the managed-scope
        * network waterfall until internet reachability is positively confirmed.
        */
+      if (!current()) return;
       if (!online) {
         setError(null);
         setLoading(false);
@@ -198,7 +215,7 @@ export function BuklodScopeProvider({
        * indicator forever if a browser/network request never settles.
        */
       const loadingWatchdog = setTimeout(() => {
-        setLoading(false);
+        if (current()) setLoading(false);
       }, SCOPE_LOADING_WATCHDOG_MS);
 
       try {
@@ -528,6 +545,7 @@ export function BuklodScopeProvider({
           ),
         }));
 
+        if (!current()) return;
         /* R3: publish fetched scopes to the synchronous ref before any immediate selectScope call. */
         scopesRef.current = rows;
         setScopes(rows);
@@ -564,9 +582,8 @@ export function BuklodScopeProvider({
           keptScope ??
           pickActiveScope(rows);
 
-        setActiveScope(
-          nextActive
-        );
+        activeScopeRef.current = nextActive;
+        setActiveScope(nextActive);
 
         if (freshPublicScope) {
           await AsyncStorage.removeItem(
@@ -607,6 +624,7 @@ export function BuklodScopeProvider({
           }),
         ).catch(() => undefined);
       } catch (nextError: any) {
+        if (!current()) return;
         console.warn(
           'BUKLOD scope load:',
           nextError
@@ -630,7 +648,7 @@ export function BuklodScopeProvider({
         }
       } finally {
         clearTimeout(loadingWatchdog);
-        setLoading(false);
+        if (current()) setLoading(false);
       }
     }, [user?.id, online]);
 
@@ -638,21 +656,47 @@ export function BuklodScopeProvider({
     void refresh();
   }, [refresh]);
 
+  const resolveScope = useCallback(async (scopeId: string): Promise<BuklodScope | null> => {
+    if (!user?.id || !online) throw new Error('Connect to verify workspace access.');
+    let task = recovery.current;
+    if (!task) {
+      task = withBuklodTimeout(getMyBuklodScopes(), SCOPE_PRIMARY_TIMEOUT_MS, 'Workspace access');
+      recovery.current = task;
+      const clear = () => { if (recovery.current === task) recovery.current = null; };
+      void task.then(clear, clear);
+    }
+    const rows = await task;
+    if (!mounted.current) throw new Error('Account changed. Please reopen the workspace.');
+    const target = rows.find(scope => scope.scope_id === scopeId);
+    if (!target || (target.scope_type !== 'PUBLIC' && target.membership_status !== 'ACTIVE' && !target.is_admin)) return null;
+    // The fresh exact-scope result wins over any older background snapshot.
+    refreshGeneration.current += 1;
+    const previous = scopesRef.current.find(scope => scope.scope_id === scopeId);
+    const verified = { ...previous, ...target, is_active_scope: activeScopeRef.current?.scope_id === scopeId };
+    const next = [...scopesRef.current.filter(scope => scope.scope_id !== scopeId), verified];
+    scopesRef.current = next;
+    setScopes(next);
+    setLoading(false);
+    setError(null);
+    return verified;
+  }, [user?.id, online]);
+
   const selectScope =
     useCallback(
       async (scopeId: string) => {
-        const target =
+        const selection = ++selectionGeneration.current;
+        let target =
           scopesRef.current.find(
             (scope) =>
               scope.scope_id ===
               scopeId
           );
 
-        if (!target) {
-          throw new Error(
-            'Scope is not available to this account.'
-          );
+        if (!target || (online && target.scope_type !== 'PUBLIC' && target.scope_type !== 'LOCAL' && target.scope_type !== 'SYSTEM' && target.membership_status !== 'ACTIVE' && !target.is_admin)) {
+          target = (await resolveScope(scopeId)) ?? undefined;
         }
+        if (!mounted.current || selection !== selectionGeneration.current) throw new Error('Workspace selection changed.');
+        if (!target) throw new Error('Scope is not available to this account.');
 
         if (
           target.scope_type ===
@@ -721,7 +765,7 @@ export function BuklodScopeProvider({
           });
         }
       },
-      [user?.id, online]
+      [user?.id, online, resolveScope]
     );
 
   const featureEnabled =
@@ -746,6 +790,7 @@ export function BuklodScopeProvider({
         error,
         refresh,
         selectScope,
+        resolveScope,
         featureEnabled,
       }),
       [
@@ -755,6 +800,7 @@ export function BuklodScopeProvider({
         error,
         refresh,
         selectScope,
+        resolveScope,
         featureEnabled,
       ]
     );

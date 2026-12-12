@@ -79,12 +79,9 @@ const tableTtlMs: Record<string, number> = {
  * remounts, not long-lived application state.
  */
 const rpcTtlMs: Record<string, number> = {
-  buklod_my_scopes: 30_000,
-  // Cluster reads: collapse remount bursts without caching membership mutations.
-  buklod_my_clusters: 10_000,
+  // Membership snapshots are live reads; concurrent identical requests still coalesce below.
   // Burst-only coalescing for read-only Connect unread badge RPC.
   buklod_connect_unread_count: 2_500,
-  buklod_discover_clusters: 10_000,
   get_member_circle_ranks_v1: 60_000,
   get_automatic_bible_today: 60_000,
   get_buklod_points_leaderboard: 30_000,
@@ -142,6 +139,7 @@ const rpcTtlMs: Record<string, number> = {
  * so bucket/path/expiry/user differences remain isolated.
  */
 const STORAGE_SIGNED_URL_TTL_MS = 30_000;
+const liveMembershipReads = new Set(['buklod_my_scopes', 'buklod_my_clusters', 'buklod_discover_clusters', 'buklod_cluster_details', 'buklod_cluster_pending_requests']);
 
 const invalidatedTables = new Set(Object.keys(tableTtlMs));
 
@@ -405,6 +403,9 @@ function invalidateAfterMutation(rawUrl: string, method: string) {
   if (rpc && /^buklod_(create_cluster|join_cluster|respond_cluster_invite|leave_cluster|invite_cluster_member|update_cluster|remove_cluster_member|transfer_cluster_admin|archive_cluster|restore_cluster|review_cluster_request)/.test(rpc)) {
     invalidateMatching('/rpc/buklod_my_clusters');
     invalidateMatching('/rpc/buklod_discover_clusters');
+    invalidateMatching('/rpc/buklod_my_scopes');
+    invalidateMatching('/rpc/buklod_cluster_details');
+    invalidateMatching('/rpc/buklod_cluster_pending_requests');
   }
 }
 
@@ -417,7 +418,8 @@ export function createBuklodR4RequestShield(baseFetch: typeof fetch): typeof fet
     const method = methodOf(input, init);
     const ttlMs = ttlFor(rawUrl, method);
 
-    if (ttlMs <= 0) {
+    const liveMembershipRead = method === 'POST' && liveMembershipReads.has(rpcFromUrl(rawUrl) ?? '');
+    if (ttlMs <= 0 && !liveMembershipRead) {
       const response = await baseFetch(input, init);
       if (response.ok) invalidateAfterMutation(rawUrl, method);
       return response;
@@ -429,7 +431,7 @@ export function createBuklodR4RequestShield(baseFetch: typeof fetch): typeof fet
     prune(now);
 
     const cached = shield.cache.get(key);
-    if (cached && cached.expiresAt > now) {
+    if (!liveMembershipRead && cached && cached.expiresAt > now) {
       recordShieldMetric(rawUrl, 'cacheHits');
       return responseFrom(cached.snapshot);
     }
@@ -447,7 +449,7 @@ export function createBuklodR4RequestShield(baseFetch: typeof fetch): typeof fet
     task = (async () => {
       const response = await baseFetch(input, init);
       const snapshot = await snapshotOf(response);
-      if (response.ok && shield.inFlight.get(key) === task) {
+      if (!liveMembershipRead && response.ok && shield.inFlight.get(key) === task) {
         shield.cache.set(key, {
           expiresAt: Date.now() + ttlMs,
           snapshot,
