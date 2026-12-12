@@ -45,7 +45,7 @@ test('route listeners fire once, late listeners receive the current state, and u
   .replace(/new Set<Listener>/g, 'new Set')
   .replace(/listener: Listener/g, 'listener')
   .replace(/export function /g, 'function ');
- const api = new Function(source + '\\nreturn {markBuklodStartupRouteReady,subscribeBuklodStartupRouteReady,markBuklodStartupChromeReady};')();
+ const api = new Function(source + '\nreturn {markBuklodStartupRouteReady,subscribeBuklodStartupRouteReady,markBuklodStartupChromeReady};')();
  let calls = 0;
  const cancelled = api.subscribeBuklodStartupRouteReady(() => { throw new Error('cancelled listener called'); });
  cancelled();
