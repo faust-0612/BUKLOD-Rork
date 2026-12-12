@@ -300,6 +300,7 @@ export default function TabsLayout() {
     session,
     loading,
     profile,
+    membershipState,
   } = useAuth();
   const {
     requiresAcceptance,
@@ -357,6 +358,11 @@ export default function TabsLayout() {
    * actionable onboarding/profile-completion flow below.
    */
   if (!profile) {
+    if (isGenesisPreviewBuild() && (loading || membershipState === 'loading')) {
+      return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.canvas }}>
+        <ActivityIndicator color={theme.accent} />
+      </View>;
+    }
     return <Redirect href="/onboarding" />;
   }
 
