@@ -2,7 +2,7 @@ name: BUKLOD Genesis Android production promotion
 on:
   workflow_dispatch:
   push:
-    branches: [release/genesis-only-production-promote-20261206, release/genesis-coordinated-direct-android-20261206]
+    branches: [release/genesis-only-production-promote-20261206, release/genesis-coordinated-direct-android-20261206, dev/genesis-protected-preserved-intake-20261212]
     paths:
       - '.github/workflows/genesis-android-production-promotion.yml'
       - 'scripts/promote-protected-genesis-android.cjs'
@@ -81,6 +81,38 @@ jobs:
                 dir,process.env.GITHUB_TOKEN);
               console.log('EXACT_GENESIS_ARTIFACT_DOWNLOAD_PASS (QA only; no Expo publish)');
             } finally { await fs.rm(dir,{recursive:true,force:true}); }
+          })().catch(e=>{console.error(String(e.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1;});
+          NODE
+  preserved-intake-qa:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/genesis-protected-preserved-intake-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Focused release intake and fail-closed tests
+        run: node --test tests/genesis-android-production-promotion.test.cjs
+      - name: Verify exact preserved ZIP and original bundle, no publication
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+          const {downloadArtifact}=require('./scripts/read-genesis-protected-android-artifact.cjs');
+          (async()=>{
+            const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genesis-preserved-qa-'));
+            try{
+              await downloadArtifact({...{"sourceSha":"9d80398b07fbe988f188bd50eaca7c419c3c4958","workflowRunId":48570123410,"artifactId":16417681491,"archiveSha256":"c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6","bundleSha256":"8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1"},releaseSha:process.env.GITHUB_SHA,preservedArchive:{"workflowRunId":48968345458,"artifactId":16614028400,"archiveSha256":"1307dd4681d4328281fb567176f3a810f942b2fb5d697f6f16cbd67481b84876","sourceSha":"bede5ae8e455ee1333d967b823be6ef1eb23f82c"}},dir,process.env.GITHUB_TOKEN);
+              console.log('PRESERVED_EXACT_ARCHIVE_AND_BUNDLE_VERIFIED; NO PUBLICATION');
+            }finally{await fs.rm(dir,{recursive:true,force:true});}
           })().catch(e=>{console.error(String(e.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1;});
           NODE
   promote:
