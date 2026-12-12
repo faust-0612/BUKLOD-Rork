@@ -23,6 +23,7 @@ import {
   buklodInstantNavigate,
 } from '@/lib/buklodInstantNavigation';
 import { rememberBuklodRoute } from '@/lib/buklodRouteDiagnostics';
+import { beginDashboardNavigation, currentDashboardNavigation, finishDashboardNavigation } from '@/lib/buklodDashboardNavigationTiming';
 
 import {
   useSafeAreaInsets,
@@ -79,6 +80,7 @@ BuklodPersistentBottomNav() {
   /* PATCH_167K_HIDE_NAV_ON_KEYBOARD */
   const [keyboardVisible, setKeyboardVisible] =
     React.useState(false);
+  const [navigationSequence, setNavigationSequence] = React.useState(0);
   const [pendingRoute, setPendingRoute] =
     React.useState<
       NavItem['route'] | null
@@ -126,6 +128,28 @@ BuklodPersistentBottomNav() {
     normalizedPath,
     pendingRoute,
   ]);
+
+  // Measure a committed route plus two animation frames, not a network response.
+  // The sample is a JS paint proxy, not physical frame timing.
+  React.useEffect(() => {
+    if (!navigationSequence) return;
+    const id = currentDashboardNavigation(normalizedPath);
+    if (id !== navigationSequence) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => finishDashboardNavigation(id, 'route-frame'));
+    });
+    return () => { cancelAnimationFrame(first); if (second) cancelAnimationFrame(second); };
+  }, [normalizedPath, navigationSequence]);
+
+  React.useEffect(() => {
+    if (!navigationSequence) return;
+    const timer = setTimeout(() => {
+      finishDashboardNavigation(navigationSequence, 'timeout');
+      setPendingRoute(null);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [navigationSequence]);
 
   const insets =
     useSafeAreaInsets();
@@ -252,9 +276,13 @@ BuklodPersistentBottomNav() {
             accessibilityLabel={displayLabel}
             accessibilityHint={`Open ${displayLabel}`}
             instant
+            microMotion="none"
             onPress={() => {
               // Capture the attempted route before React can render the destination.
               rememberBuklodRoute(item.route);
+              if (normalizedPath !== item.route || activeScope?.scope_type === 'ORGANIZATION' || activeScope?.scope_type === 'CLUSTER') {
+                setNavigationSequence(beginDashboardNavigation(item.route));
+              }
               void openGlobalDestination(item.route);
             }}
             style={({ pressed }) => [

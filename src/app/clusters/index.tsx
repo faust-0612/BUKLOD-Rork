@@ -397,26 +397,25 @@ function ClusterDirectory({ owner }: { owner: string }) {
       try {
         // A slow discovery request must not hide the user's own clusters.
         // Preserve the last successful results for either independent read.
+        const stillCurrent = () => requestId === searchRequest.current && clusterMemory.owner === owner;
         const [mine, found] = await Promise.allSettled([
-          getMyClusters(),
-          discoverClusters(searchValue),
+          getMyClusters().then(value => {
+            if (stillCurrent()) { setMyClusters(value); clusterMemory.mine = value; }
+            return value;
+          }),
+          discoverClusters(searchValue).then(value => {
+            if (stillCurrent()) {
+              setDiscover(value);
+              if (!searchValue.trim()) { clusterMemory.found = value; clusterMemory.query = ''; }
+            }
+            return value;
+          }),
         ]);
 
         if (requestId !== searchRequest.current || clusterMemory.owner !== owner) {
           return;
         }
 
-        if (mine.status === 'fulfilled') {
-          setMyClusters(mine.value);
-          clusterMemory.mine = mine.value;
-        }
-        if (found.status === 'fulfilled') {
-          setDiscover(found.value);
-          if (!searchValue.trim()) {
-            clusterMemory.found = found.value;
-            clusterMemory.query = '';
-          }
-        }
         if (mine.status === 'fulfilled' && found.status === 'fulfilled' && !searchValue.trim()) {
           clusterMemory.at = Date.now();
         }

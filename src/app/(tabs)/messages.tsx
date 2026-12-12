@@ -23,6 +23,7 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { afterDashboardPaint } from '@/lib/buklodAfterDashboardPaint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { organizeConnectInbox, isInboxArchived, loadConnectInboxPreferences, updateConnectInboxPreference, type InboxFilter, type InboxPreferences } from '@/lib/connectInboxPreferences';
 import { acquireBuklodAdSafetyLock } from '@/lib/buklodGlobalAdController';
@@ -797,6 +798,34 @@ function ConnectScreenInner({
 
     if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
 
+    if (!p.error && !r.error) {
+      lastInboxSyncRef.current = { context: requestedContext, at: Date.now(), revision: requestedRevision };
+    }
+
+    if (!p.error) {
+      setPersonal(
+        (p.data ?? []).map((x: any) => ({
+          ...x,
+          unread_count: n(x.unread_count),
+        }))
+      );
+    }
+
+    if (!requests.error && Array.isArray(requests.data)) {
+      setRequestThreadIds(requests.data
+        .map((row: any) => String(row.thread_id ?? '').trim())
+        .filter(Boolean));
+    }
+
+    if (!r.error) {
+      setRooms(
+        (r.data ?? []).map((x: any) => ({
+          ...x,
+          unread_count: n(x.unread_count),
+        }))
+      );
+    }
+
     let nextSuggested = suggested;
 
     if (!nextSuggested.length && !p.error && Array.isArray(p.data)) {
@@ -829,36 +858,8 @@ function ConnectScreenInner({
 
     if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
 
-    if (!p.error && !r.error) {
-      lastInboxSyncRef.current = { context: requestedContext, at: Date.now(), revision: requestedRevision };
-    }
-
-    if (!p.error) {
-      setPersonal(
-        (p.data ?? []).map((x: any) => ({
-          ...x,
-          unread_count: n(x.unread_count),
-        }))
-      );
-    }
-
-    if (!requests.error && Array.isArray(requests.data)) {
-      setRequestThreadIds(requests.data
-        .map((row: any) => String(row.thread_id ?? '').trim())
-        .filter(Boolean));
-    }
-
-    if (!r.error) {
-      setRooms(
-        (r.data ?? []).map((x: any) => ({
-          ...x,
-          unread_count: n(x.unread_count),
-        }))
-      );
-    }
-
     // Retain previously loaded suggestions on transient empty responses.
-    if (connectContextRef.current === requestedContext) {
+    if (connectContextRef.current === requestedContext && sequence === loadSequenceRef.current) {
       setSuggestedContacts(current => nextSuggested.length ? nextSuggested : current);
     }
 
@@ -922,7 +923,8 @@ function ConnectScreenInner({
   // with an account-scoped revision. Never render stale data on fast return.
   useFocusEffect(useCallback(() => {
     inboxFocusedRef.current = true;
-    if (profileId && connectOnline) {
+    const cancelRefresh = afterDashboardPaint(() => {
+    if (inboxFocusedRef.current && profileId && connectOnline) {
       const synced = lastInboxSyncRef.current;
       if (synced.context !== connectContext ||
           synced.revision !== connectInboxRevision(profileId) ||
@@ -930,7 +932,8 @@ function ConnectScreenInner({
         void loadRef.current();
       }
     }
-    return () => { inboxFocusedRef.current = false; };
+    });
+    return () => { inboxFocusedRef.current = false; cancelRefresh(); };
   }, [profileId, connectContext, connectOnline]));
 
   const refreshInboxOnSignal = useCallback(() => {
