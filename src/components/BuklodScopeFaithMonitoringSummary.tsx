@@ -282,7 +282,7 @@ export default function BuklodScopeFaithMonitoringSummary({
       </View>
 
       <Text style={styles.cardIntro}>
-        {showExtendedMonitoring ? `Faith progress for ${scope.name} — daily habits, lessons, SALIKSIK, personal notebook and follow-up.` : `Separate progress summary for this ${scope.name} workspace — Daily Reading, Devotion, and Buklod Lesson.`}
+        {showExtendedMonitoring ? `Faith progress for ${scope.name} — daily habits, lessons, SALIKSIK and verified member accomplishments.` : `Separate progress summary for this ${scope.name} workspace — Daily Reading, Devotion, and Buklod Lesson.`}
       </Text>
 
       {showExtendedMonitoring ? <BuklodFaithMonitoringExtended scope={scope} leadership={isAdmin} /> : null}

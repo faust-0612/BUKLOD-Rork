@@ -1,0 +1,65 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-home-faith-tools-20261213.json",
+  "objective": "Move personal notebook and operational follow-up from Faith Monitoring to Home; preserve exact scope reports and mentoring discovery.",
+  "baseRef": "dfd5e8abfe9987f1cb6d83ccf74ba5b9430dd300",
+  "productionBaselineEvidence": "Compared relevant source against frozen RC b63388ec; live read-only catalog confirms notebook/action RPCs installed, only faith period v1 exists and nine mentoring activation switches are false. No release or backend mutation.",
+  "chosenApproach": "Reuse existing scope Home tracker and private notebook routes; move count into private notebook; retain leadership-only reports; clarify existing lesson/mentoring doorway.",
+  "selectionRationale": "No new Home network dependencies or duplicate task engine, preserves data and exact-scope backend authorization.",
+  "alternativeApproaches": [
+    "Mount monitoring summary in Home; rejected due to extra reporting requests and privacy boundary.",
+    "Enable mentoring switches separately; rejected because protected coordinated release evidence is still required."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "navigation-scroll",
+    "account isolation"
+  ],
+  "preserveBehaviors": [
+    "Existing account-keyed notebook, report scope authorization, task approval and reminders, native/web routing, no production finance or activation changes."
+  ],
+  "acceptanceChecks": [
+    "Public and scoped Home opens private notebook, scoped tracker opens exact workspace, Faith Monitoring shows only reporting and no notebook query, unavailable data stays unavailable, existing mentoring portal remains accessible.",
+    "Run focused source tests, TypeScript and exact CI before staging."
+  ],
+  "allowedPaths": [
+    "src/components/BuklodFaithMonitoringExtended.tsx",
+    "src/components/BuklodScopeFaithMonitoringSummary.tsx",
+    "src/app/scope/index.tsx",
+    "src/components/home/BuklodHomeUtilityCards.tsx",
+    "src/app/profile/my-journey.tsx",
+    "src/components/BuklodScopeBuklodLessonPanel.tsx",
+    "tests/genesis-faith-monitoring-coverage-20261202.test.mjs",
+    ".buklod/scopes/genesis-home-faith-tools-20261213.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-faith-monitoring-coverage-20261202.test.mjs",
+    "tests/my-journey-privacy-navigation.test.mjs",
+    "tests/action-tracker-source-20261201.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Move existing UI entry points only.",
+      "preservedBehaviors": [
+        "No new Home network reads; existing authoritative task and notebook functions."
+      ],
+      "tests": [
+        "tests/genesis-faith-monitoring-coverage-20261202.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Reuse existing account and scoped routes.",
+      "preservedBehaviors": [
+        "Private journal is account-keyed; exact scope ID is passed to Action Tracker."
+      ],
+      "tests": [
+        "tests/genesis-faith-monitoring-coverage-20261202.test.mjs",
+        "tests/my-journey-privacy-navigation.test.mjs"
+      ]
+    }
+  ],
+  "productionOtaAuthorized": false,
+  "releaseMode": "dev-source-only"
+}

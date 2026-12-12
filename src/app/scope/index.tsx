@@ -536,9 +536,16 @@ return (
       {section === 'home' && workspaceScope ? (
         <View style={{ flex: 1, minHeight: 0 }}>
         {['ORGANIZATION','CLUSTER'].includes(workspaceScope.scope_type) ? (
-          <Pressable accessibilityRole="button" style={{padding:10,marginHorizontal:10,marginTop:8,borderRadius:12,backgroundColor:activeTheme.cardSurface,borderWidth:1,borderColor:activeTheme.border}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id}})}>
-            <Text style={{fontWeight:'700',color:activeTheme.accent}}>Utos sa BUKLOD · Action Tracker</Text>
-          </Pressable>
+          <View style={{flexDirection:'row',gap:8,marginHorizontal:10,marginTop:8}}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Open Action Tracker" style={{flex:1,minWidth:0,minHeight:48,padding:10,borderRadius:12,backgroundColor:activeTheme.cardSurface,borderWidth:1,borderColor:activeTheme.border}} onPress={()=>router.push({pathname:'/scope/action-tracker' as any,params:{scopeId:workspaceScope.scope_id,...(workspaceScope.show_faith_content?{sourceKind:'faith'}:{})}})}>
+              <Text style={{fontWeight:'700',color:activeTheme.accent}}>Utos sa BUKLOD · Action Tracker</Text>
+              <Text style={{fontSize:11,color:activeTheme.textMuted}}>{workspaceScope.show_faith_content?'Follow-up · Tasks · Reminders':'Tasks · Reminders'}</Text>
+            </Pressable>
+            {workspaceScope.show_faith_content ? <Pressable accessibilityRole="button" accessibilityLabel="Open My Journey private notebook" style={{flex:1,minWidth:0,minHeight:48,padding:10,borderRadius:12,backgroundColor:activeTheme.cardSurface,borderWidth:1,borderColor:activeTheme.border}} onPress={()=>router.push('/profile/my-journey' as any)}>
+              <Text style={{fontWeight:'700',color:activeTheme.accent}}>My Journey</Text>
+              <Text style={{fontSize:11,color:activeTheme.textMuted}}>Personal Notebook · Private</Text>
+            </Pressable> : null}
+          </View>
         ):null}
         <ScopeHome
           scope={workspaceScope}
