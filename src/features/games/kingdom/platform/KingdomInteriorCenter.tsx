@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import type { BuklodGameResult } from '@/features/games/types';
@@ -44,7 +45,11 @@ export function KingdomInteriorCenter({
 }: KingdomInteriorProps) {
   const { user } = useAuth();
   const { t } = useBuklodGameLanguage();
-  const [activeId, setActiveId] = useState(options[0]?.id ?? '');
+  const {gameId:requestedGame}=useLocalSearchParams<{gameId?:string|string[]}>();
+  const initialGame=typeof requestedGame==='string'&&options.some(option=>option.id===requestedGame)?requestedGame:options[0]?.id??'';
+  const [activeId, setActiveId] = useState(initialGame);
+  // Apply the incoming game selection once per route parameter, not on every render.
+  useEffect(()=>{if(typeof requestedGame==='string'&&options.some(option=>option.id===requestedGame)){setActiveId(requestedGame);onActiveGameChange?.(requestedGame);}},[requestedGame]);
   const [record, setRecord] = useState<KingdomPreviewRecord | null>(null);
   const [notice, setNotice] = useState('');
   const [masteryEligibility, setMasteryEligibility] = useState<{ owner: string; gameId: string } | null>(null);
@@ -97,6 +102,11 @@ export function KingdomInteriorCenter({
           onPress={() => router.replace('/games' as any)} style={styles.mapBack}>
           <Text style={styles.mapBackText}>{t('← BACK TO KINGDOM MAP', '← BALIK SA MAPA NG KINGDOM')}</Text>
         </Pressable>
+        <View style={styles.navigationMenu}>
+          <Pressable accessibilityRole="button" onPress={()=>router.navigate('/games' as any)} style={styles.navTile}><Text style={styles.mapBackText}>🎮 GAMES</Text></Pressable>
+          {isGenesisPreviewBuild()?<Pressable accessibilityRole="button" onPress={()=>router.navigate('/genesis-kingdom' as any)} style={styles.navTile}><Text style={styles.mapBackText}>🏰 WORLD</Text></Pressable>:null}
+          <Pressable accessibilityRole="button" onPress={()=>router.push('/games/legacy' as any)} style={styles.navTile}><Text style={styles.mapBackText}>🏆 PROGRESS</Text></Pressable>
+        </View>
         {compact ? (
           <Text style={styles.compactHeading}>{character.toUpperCase()} • FOREST TRAIL</Text>
         ) : (
@@ -169,6 +179,8 @@ export function KingdomInteriorCenter({
 }
 
 const styles = StyleSheet.create({
+  navigationMenu:{flexDirection:'row',gap:6},
+  navTile:{flex:1,minHeight:44,justifyContent:'center',alignItems:'center',backgroundColor:'#233c55',borderWidth:1,borderColor:'#c6b68f',borderRadius:10},
   practiceLink: { minHeight:44, padding:12, borderRadius:12, borderWidth:1, borderColor:'#e9ca88', backgroundColor:'#254a53', alignItems:'center', justifyContent:'center', marginVertical:7 },
   practiceText: { color:'#ffebbb', fontSize:12, fontWeight:'900', textAlign:'center' },
 

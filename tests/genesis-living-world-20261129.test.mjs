@@ -45,7 +45,9 @@ test('Kingdom games are the Home entry; Living World is an additional preview ro
  assert.match(route,/kingdom-nature-panorama-compact\.webp/);
  assert.match(route,/buklod-community-village-stage1\.webp/);
  assert.match(route,/kingdom_map_footer/);
- assert.doesNotMatch(route,/features\/games|supabase|awardPoints/);
+ // Approved local adventure is now embedded; server/reward isolation remains mandatory.
+ assert.match(route,/<LivingKingdomAdventure/);
+ assert.doesNotMatch(route,/supabase|awardPoints|redeemMyCharacterCollectible/);
  assert.match(route,/router\.navigate\('\/games'/);
  assert.match(read('src/app/games/_layout.tsx'),/isGenesisPreviewBuild\(\) && shouldBlockGenesisGameRoute\(pathname, stationIds\)/);
 });
