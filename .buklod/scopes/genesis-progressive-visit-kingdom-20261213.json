@@ -29,10 +29,13 @@
     "src/app/genesis-kingdom.tsx",
     "src/features/games/kingdom/platform/KingdomInteriorCenter.tsx",
     "tests/kingdom-living-world-navigation-progression-20261213.test.mjs",
-    ".buklod/scopes/genesis-progressive-visit-kingdom-20261213.json"
+    ".buklod/scopes/genesis-progressive-visit-kingdom-20261213.json",
+    "src/features/games/kingdom/platform/KingdomCinematicScene.web.tsx",
+    "tests/genesis-living-world-20261129.test.mjs"
   ],
   "regressionTests": [
-    "tests/kingdom-living-world-navigation-progression-20261213.test.mjs"
+    "tests/kingdom-living-world-navigation-progression-20261213.test.mjs",
+    "tests/genesis-living-world-20261129.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -42,7 +45,8 @@
         "Existing authorization, reward isolation, ads and runtime compatibility preserved."
       ],
       "tests": [
-        "tests/kingdom-living-world-navigation-progression-20261213.test.mjs"
+        "tests/kingdom-living-world-navigation-progression-20261213.test.mjs",
+        "tests/genesis-living-world-20261129.test.mjs"
       ]
     }
   ],

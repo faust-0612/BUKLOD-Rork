@@ -103,8 +103,8 @@ export function KingdomInteriorCenter({
           <Text style={styles.mapBackText}>{t('← BACK TO KINGDOM MAP', '← BALIK SA MAPA NG KINGDOM')}</Text>
         </Pressable>
         <View style={styles.navigationMenu}>
-          <Pressable accessibilityRole="button" onPress={()=>router.replace('/games' as any)} style={styles.navTile}><Text style={styles.mapBackText}>🗺 MAP</Text></Pressable>
-          {isGenesisPreviewBuild()?<Pressable accessibilityRole="button" onPress={()=>router.push('/genesis-kingdom' as any)} style={styles.navTile}><Text style={styles.mapBackText}>🏰 WORLD</Text></Pressable>:null}
+          <Pressable accessibilityRole="button" onPress={()=>router.navigate('/games' as any)} style={styles.navTile}><Text style={styles.mapBackText}>🎮 GAMES</Text></Pressable>
+          {isGenesisPreviewBuild()?<Pressable accessibilityRole="button" onPress={()=>router.navigate('/genesis-kingdom' as any)} style={styles.navTile}><Text style={styles.mapBackText}>🏰 WORLD</Text></Pressable>:null}
           <Pressable accessibilityRole="button" onPress={()=>router.push('/games/legacy' as any)} style={styles.navTile}><Text style={styles.mapBackText}>🏆 PROGRESS</Text></Pressable>
         </View>
         {compact ? (
