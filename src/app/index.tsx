@@ -16,9 +16,9 @@ import { colors } from '@/lib/theme';
 import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 
 export default function Index() {
-  const { session, loading, profile } = useAuth();
-  const { requiresAcceptance } = useCompliance();
-  const { config } = useRuntimeConfig();
+  const { session, loading, profile, membershipState } = useAuth();
+  const { loading: complianceLoading, requiresAcceptance } = useCompliance();
+  const { loading: runtimeLoading, config } = useRuntimeConfig();
 
   /*
    * BUKLOD_PUBLIC_BOOT_R21
@@ -117,7 +117,8 @@ export default function Index() {
           });
       }
 
-      setBootReady(true);
+      // Genesis must observe the local PUBLIC selection before leaving index.
+      if (!isGenesisPreviewBuild()) setBootReady(true);
       return;
     }
 
@@ -162,7 +163,14 @@ export default function Index() {
    * enforced only where those features actually require them.
    */
 
-  if (!bootReady) {
+  if (isGenesisPreviewBuild() && !profile && !loading && membershipState !== 'loading') {
+    return <Redirect href="/onboarding" />;
+  }
+
+  if (!bootReady || (isGenesisPreviewBuild() && (
+    (!profile && (loading || membershipState === 'loading')) ||
+    complianceLoading || (runtimeLoading && !config)
+  ))) {
     return (
       <View
         style={{

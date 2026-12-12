@@ -43,6 +43,7 @@ import BuklodMainHealthAgent from '@/components/BuklodMainHealthAgent';
 import BuklodSyncCoordinator from '@/components/BuklodSyncCoordinator';
 import ConnectReadReceiptRecovery from '@/components/connect/ConnectReadReceiptRecovery';
 import BuklodMainBrandIntro from '@/components/BuklodMainBrandIntro';
+import BuklodGenesisStartupRouteBridge from '@/components/BuklodGenesisStartupRouteBridge';
 import BuklodCenteredBrandMark, {
   BUKLOD_BRAND_LOGO_NATIVE,
   BUKLOD_BRAND_LOGO_WEB,
@@ -290,6 +291,7 @@ function RootLayout() {
               <BuklodEntitlementRouteGuard />
               <BuklodFocusAppRouteGuard />
               <BuklodCanonicalNavigationGuard />
+              <BuklodGenesisStartupRouteBridge />
               <BuklodClusterInviteDeepLinkHandler />
               <BuklodAttendanceDeepLinkHandler />
               <BuklodWebAdSenseProvider>
