@@ -2,7 +2,7 @@ import React,{createElement,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {StreamVideoClient,type Call,type StreamVideoParticipant} from '@stream-io/video-client';
 import {supabase} from '@/lib/supabase';
-import {browserAuthority,type BrowserAuthority,type BrowserClassroomAccess} from '@/lib/education/classroomWebAuthority';
+import {browserAuthority,browserRecitationDecision,normalizeBrowserRecitationPolicy,type RecitationSample,type RecitationPolicy,type BrowserAuthority,type BrowserClassroomAccess} from '@/lib/education/classroomWebAuthority';
 
 type Props={classroomId:string;sessionId:string;classroomName:string;onExit:()=>void};
 type Access=BrowserClassroomAccess & {api_key:string;token:string;user_name:string;call_id:string;call_type:string};
@@ -54,12 +54,19 @@ export default function ClassroomLiveView(props:Props){
 function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
  const connection=useRef<Connection|null>(null),mounted=useRef(true),joining=useRef(false),actionBusy=useRef(false);
  const generation=useRef(0),owner=useRef<string|null>(null),exitRef=useRef(onExit);
+ const policy=useRef<RecitationPolicy>(normalizeBrowserRecitationPolicy(null));
+ const observation=useRef<{id:string;started:number;optedIn:boolean;samples:RecitationSample[];sent:boolean;review?:boolean}|null>(null);
+ useEffect(()=>{
+  let active=true;
+  void supabase.rpc('buklod_classroom_live_policy_v1',{p_session_id:sessionId}).then(({data,error})=>{if(active&&!error)policy.current=normalizeBrowserRecitationPolicy(data);},()=>undefined);
+  return()=>{active=false;};
+ },[sessionId]);
  exitRef.current=onExit;
  const [current,setCurrent]=useState<Connection|null>(null),[authority,setAuthority]=useState(OFF),[participants,setParticipants]=useState<StreamVideoParticipant[]>([]);
  const [rooms,setRooms]=useState<Room[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('Ready to join with camera and microphone off.');
  const alive=(c:Connection)=>mounted.current&&connection.current===c&&!c.closed;
  const leave=()=>{
-  generation.current++;const c=connection.current;connection.current=null;
+  generation.current++;const c=connection.current;connection.current=null;observation.current=null;
   if(c)void closeRoom(c);
   if(mounted.current){setCurrent(null);setAuthority(OFF);setParticipants([]);setRooms([]);}
  };
@@ -77,6 +84,9 @@ function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
    const data=await rpc({action:'state',session_id:sessionId,participant_id:c.access.participant_id});
    if(!alive(c))return false;
    const next=browserAuthority(c.access,sessionId,data,c.version);
+   if(!next.recitation||!next.allowed)observation.current=null;
+   else if(next.interactionId&&observation.current?.id!==next.interactionId)observation.current={id:next.interactionId,started:Date.now(),optedIn:false,samples:[],sent:false};
+   if(observation.current?.review&&observation.current.id===next.interactionId)next.allowed=false;
    c.version=next.version;c.authority=next;c.verifiedAt=Date.now();
    setAuthority(next);
    if(next.ended){leave();setStatus('Classroom session ended or participant access was revoked.');return false;}
@@ -134,8 +144,26 @@ function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
    if(Date.now()-c.verifiedAt>6000&&c.authority.allowed){c.authority=OFF;setAuthority(OFF);void mediaOff(c.call);}
    void refresh(c);
   },3000);
-  return()=>{sub.unsubscribe();clearInterval(timer);void supabase.removeChannel(channel);};
+  const evidenceTimer=setInterval(()=>{void observe(c);},1000);
+  return()=>{sub.unsubscribe();clearInterval(timer);clearInterval(evidenceTimer);void supabase.removeChannel(channel);};
  },[current,sessionId]);
+ async function observe(c:Connection){
+  const o=observation.current;
+  if(!alive(c)||!o||o.sent||c.access.role!=='STUDENT'||!c.authority.recitation||c.authority.interactionId!==o.id)return;
+  const now=Date.now(),mine=c.call.state.participants.find(p=>p.isLocalParticipant&&p.userId===c.access.user_id);
+  const connected=typeof navigator==='undefined'||navigator.onLine!==false;
+  o.samples=[...o.samples.filter(s=>s.at>=now-30000),{at:now,connected,quality:String(mine?.connectionQuality??'')}].slice(-30);
+  const fresh=c.authority.allowed&&now-c.verifiedAt<=6000;
+  const decision=browserRecitationDecision({started:o.started,now,policy:policy.current,samples:o.samples,optedIn:o.optedIn,speaking:!!mine?.isSpeaking&&c.call.microphone.state.status==='enabled',fresh});
+  if(!decision)return;
+  // A new authenticated state check must still identify the same single-student interaction.
+  if(!(await refresh(c))||!alive(c)||observation.current!==o||o.sent||!c.authority.recitation||c.authority.interactionId!==o.id)return;
+  o.sent=true;
+  if(decision.result!=='SPEECH_ACTIVITY'){o.review=true;c.authority={...c.authority,allowed:false};setAuthority(c.authority);void mediaOff(c.call);}
+  try{
+   await rpc({action:'interaction_result',session_id:sessionId,interaction_id:o.id,result:decision.result,network_evidence:{source:'BUKLOD_CLASSROOM_WEB_ROLLING',interaction_received_at:new Date(o.started).toISOString(),observed_at:new Date(now).toISOString(),response_window_ms:policy.current.responseMs,network_extension_ms:decision.extension,sustained_degraded:decision.poor,samples:decision.samples.map(s=>({observed_at:new Date(s.at).toISOString(),is_connected:s.connected,stream_connection_quality:s.quality}))}});
+  }catch{if(alive(c))setStatus('Recitation evidence not confirmed; faculty review may be needed.');}
+ }
  async function action(fn:(c:Connection)=>Promise<void>){
   const c=connection.current;if(!c||!alive(c)||actionBusy.current)return;
   actionBusy.current=true;setBusy(true);setError('');
@@ -149,7 +177,8 @@ function BrowserRoom({classroomId,sessionId,classroomName,onExit}:Props){
    if(!(await refresh(c))||!alive(c)||!c.authority.allowed)return;
    const call=c.call;
    await device.enable();
-   if(!alive(c)||c.call!==call||!c.authority.allowed||Date.now()-c.verifiedAt>6000)await device.disable();
+   if(!alive(c)||c.call!==call||!c.authority.allowed||Date.now()-c.verifiedAt>6000){await device.disable();return;}
+   if(kind==='microphone'&&c.access.role==='STUDENT'&&observation.current?.id===c.authority.interactionId&&observation.current){observation.current.optedIn=true;observation.current.started=Date.now();observation.current.samples=[];}
   });
  }
  function issue(type:string,target?:string){

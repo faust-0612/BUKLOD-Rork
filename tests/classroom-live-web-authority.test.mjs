@@ -29,3 +29,21 @@ test('web room owns real media, attendance cleanup and server-only authority',()
  assert.match(src,/if\(kind==='screenShare'&&c.access.role!=='FACULTY'\)return/);
  assert.match(src,/await refresh\(c\)/);
 });
+
+const {browserRecitationDecision:decision,normalizeBrowserRecitationPolicy:normalize}=await import('data:text/javascript,'+encodeURIComponent(stripTypeScriptTypes(read('src/lib/education/classroomWebAuthority.ts'))));
+test('recitation review is consent-gated, fresh and network-aware',()=>{
+ const policy=normalize(null),samples=[{at:11000,connected:true,quality:'good'},{at:12000,connected:true,quality:'good'}];
+ const input={started:0,now:12000,policy,samples,optedIn:true,speaking:false,fresh:true};
+ assert.equal(decision(input).result,'NO_RESPONSE_REVIEW');
+ for(const patch of [{optedIn:false},{fresh:false},{samples:[]},{now:10000}])assert.equal(decision({...input,...patch}),null);
+ assert.equal(decision({...input,speaking:true}).result,'SPEECH_ACTIVITY');
+ const weak=[{at:11000,connected:false,quality:'poor'},{at:12000,connected:false,quality:'poor'}];
+ assert.equal(decision({...input,samples:weak}),null);
+ assert.equal(decision({...input,now:17000,samples:[...weak,{at:17000,connected:false,quality:'poor'}]}).result,'NO_RESPONSE_NETWORK_REVIEW');
+ assert.equal(normalize({response_window_ms:999999}).responseMs,30000);
+});
+test('only single-student server recitation can produce browser evidence',()=>{
+ assert.equal(decide({mode:'ACTIVE_RECITATION'}).recitation,true);
+ assert.equal(decide({mode:'GROUP_DISCUSSION',active_user_ids:['student','other']}).recitation,false);
+ assert.equal(decide({mode:'ACTIVE_RECITATION',mute_all:true}).recitation,false);
+});
