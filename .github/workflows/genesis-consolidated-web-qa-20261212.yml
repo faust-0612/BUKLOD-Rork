@@ -1,0 +1,72 @@
+name: Genesis consolidated WEB exact RC export and parity audit (NO DEPLOY)
+on:
+  push:
+    branches: [qa/genesis-consolidated-web-20261212]
+    paths: ['.github/workflows/genesis-consolidated-web-qa-20261212.yml']
+permissions:
+  contents: read
+concurrency:
+  group: genesis-consolidated-web-qa-20261212
+  cancel-in-progress: false
+jobs:
+  web-rc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      APP_VARIANT: production
+      BUKLOD_APP_TARGET: main
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7de008fb6b0ca3cda5fcc41e423e17c199a606e2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact reviewed source dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Focused browser contracts and typecheck
+        run: |
+          node --experimental-strip-types --test tests/buklod-desktop-navigation-20261107.test.mjs tests/buklod-desktop-web-source-20261107.test.mjs tests/buklod-ptt-web-contract.test.mjs tests/connect-upload-compact-web-20261130.test.mjs tests/web-bottom-nav-production-release-20261108.test.mjs tests/academy-qr-browser-security.test.mjs
+          npx --no-install tsc --noEmit
+      - name: Export Genesis web using exact consolidated feature flags (no hosting changes)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '7de008fb6b0ca3cda5fcc41e423e17c199a606e2'
+          cat > "$RUNNER_TEMP/genesis-web-export.cjs" <<'NODE'
+          const a=require('node:assert/strict'),path=require('node:path');
+          const {resolveExportEnv}=require(path.join(process.cwd(),'scripts/genesis-206-ci-export.cjs'));
+          const e=resolveExportEnv(process.env,true);
+          a.equal(e.EXPO_PUBLIC_SUPABASE_URL,'https://yhanxndaqbmuzbdqlblu.supabase.co');
+          a.ok(e.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+          a.equal(e.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED,'true');
+          a.equal(e.EXPO_PUBLIC_SALIKSIK_ENABLED,'true');
+          delete e.EXPO_TOKEN;
+          const r=require('node:child_process').spawnSync('npx',['--no-install','expo','export','--platform','web','--output-dir','dist'],{env:e,stdio:'inherit'});
+          if(r.error)throw r.error;
+          process.exit(r.status??1);
+          NODE
+          npx --yes eas-cli@21.1.0 env:exec production "node '$RUNNER_TEMP/genesis-web-export.cjs'"
+          test -s dist/index.html
+          grep -RFl --include='*.js' 'yhanxndaqbmuzbdqlblu.supabase.co' dist/_expo/static/js/web >/dev/null
+      - name: Record immutable web RC inventory and known parity gap
+        run: |
+          set -euo pipefail
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > web-rc-sha256.txt
+          sha256sum -c web-rc-sha256.txt >/dev/null
+          node -e 'const f=require("fs");const gap=f.readFileSync("src/components/classroom/ClassroomLiveView.web.tsx","utf8").includes("uses the native BUKLOD app");f.writeFileSync("web-rc-receipt.json",JSON.stringify({sourceSha:"7de008fb6b0ca3cda5fcc41e423e17c199a606e2",academy:true,saliksik:true,webExportVerified:true,knownClassroomVideoParityGap:gap,fullParityVerified:false,hostingChanged:false},null,2))'
+          cat web-rc-receipt.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-consolidated-web-exact-rc-7de008fb6b0ca3cda5fcc41e423e17c199a606e2
+          path: |
+            dist/
+            web-rc-sha256.txt
+            web-rc-receipt.json
+          retention-days: 14
+          if-no-files-found: error
