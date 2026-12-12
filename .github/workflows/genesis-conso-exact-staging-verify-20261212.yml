@@ -38,17 +38,31 @@ jobs:
           const cli=(...args)=>parseToolJson(cp.execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json',...(args[0]==='update:view'?[]:['--non-interactive'])],{encoding:'utf8',timeout:120000,stdio:['ignore','pipe','pipe']}),'EAS '+args[0]);
           const map=name=>{const raw=cli('channel:view',name,'--limit','1'),c=raw.currentPage??raw,m=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;a.equal(c.name,name);a.equal(m?.data?.length,1);const b=c.updateBranches?.find(x=>x.id===m.data[0].branchId);a.equal(b?.name,name);return b.id;};
           async function read(){
-            const r=await fetch('https://u.expo.dev/'+project,{headers:{'expo-channel-name':stage,'expo-runtime-version':runtime,'expo-platform':'android','expo-protocol-version':'1',accept:'application/expo+json, application/json, multipart/mixed'},signal:AbortSignal.timeout(20000)});
-            a.equal(r.status,200);const m=await decodeManifest(r);a.equal(m.runtimeVersion,runtime);a.equal(m.extra?.expoClient?.android?.package,'org.mzbministry.buklod');a.equal(m.launchAsset.hash,Buffer.from(sha,'hex').toString('base64url'));return m;
+            const r=await fetch('https://u.expo.dev/'+project,{headers:{'expo-channel-name':stage,'expo-runtime-version':runtime,'expo-platform':'android','expo-protocol-version':'1',accept:'multipart/mixed'},signal:AbortSignal.timeout(20000)});
+            a.equal(r.status,200);
+            const type=r.headers.get('content-type')||'';
+            a.match(type,/^multipart\/mixed\b/i,'Expected protocol multipart response with extensions');
+            const parts=await new Response(await r.arrayBuffer(),{headers:{'content-type':type.replace(/^multipart\/mixed/i,'multipart/form-data')}}).formData();
+            const asJson=async name=>{const p=parts.getAll(name);a.ok(p.length<=1);return p.length?JSON.parse(typeof p[0]==='string'?p[0]:await p[0].text()):{};};
+            const m=await asJson('manifest'),ext=await asJson('extensions');
+            const supplied=ext.assetRequestHeaders?.[m.launchAsset?.key]??{};
+            a.ok(supplied&&typeof supplied==='object'&&!Array.isArray(supplied));
+            const headers=new Headers();
+            for(const [k,v] of Object.entries(supplied)){a.ok(typeof v==='string'&&v.length<=8192&&!/^(host|connection|content-length|transfer-encoding|cookie|proxy-.*)$/i.test(k));headers.set(k,v);}
+            if(m.launchAsset?.contentType&&!headers.has('accept'))headers.set('accept',m.launchAsset.contentType+', */*');
+            console.log('Protocol extensions:',parts.has('extensions'),'launch asset header count:',Object.keys(supplied).length);
+            m.assetHeaders=headers;
+            a.equal(m.runtimeVersion,runtime);a.equal(m.extra?.expoClient?.android?.package,'org.mzbministry.buklod');a.equal(m.launchAsset.hash,Buffer.from(sha,'hex').toString('base64url'));return m;
           }
           async function bytes(m){
             let u=new URL(m.launchAsset.url);
             for(let i=0;i<5;i++){
               a.ok(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/(^|\.)(expo\.dev|eascdn\.net|expo\.io)$/.test(u.hostname));
-              const r=await fetch(u,{redirect:'manual',signal:AbortSignal.timeout(45000)});
+              const r=await fetch(u,{headers:i===0?m.assetHeaders:undefined,redirect:'manual',signal:AbortSignal.timeout(45000)});
               console.log('CDN response',r.status,'host',u.hostname);
               if([301,302,303,307,308].includes(r.status)){a.ok(r.headers.get('location'));u=new URL(r.headers.get('location'),u);continue;}
-              if([403,404,408,429,500,502,503,504].includes(r.status))return false;
+              if(r.status===403)throw Error('CDN denied protocol-compliant request; provider investigation required');
+              if([404,408,429,500,502,503,504].includes(r.status))return false;
               a.equal(r.status,200,'CDN GET failed');const data=Buffer.from(await r.arrayBuffer());a.equal(crypto.createHash('sha256').update(data).digest('hex'),sha);return true;
             }throw Error('CDN redirect bound exceeded');
           }
