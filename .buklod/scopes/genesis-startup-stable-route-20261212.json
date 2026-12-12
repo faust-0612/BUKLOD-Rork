@@ -1,0 +1,67 @@
+{
+  "contractVersion": 2,
+  "productionBaselineEvidence": "Current GitHub Genesis RC b63388e inspected; frozen production artifact unchanged. Exact installed production fingerprint and physical device timing not independently verified.",
+  "alternativeApproaches": [
+    "Eager mount all dashboard routes; rejected because hidden ads/media and memory pressure may regress.",
+    "Remove access or lifecycle guards; rejected because scope and session integrity must remain authoritative."
+  ],
+  "releaseMode": "dev-source-only",
+  "productionOtaAuthorized": false,
+  "scopeManifestPath": ".buklod/scopes/genesis-startup-stable-route-20261212.json",
+  "baseRef": "b63388ec0a6277a9620d192136e43eb388ac4ccf",
+  "objective": "Eliminate Genesis startup screen flicker through committed route readiness.",
+  "chosenApproach": "Keep cinematic overlay until route readiness, avoid premature onboarding and preserve all security routes.",
+  "selectionRationale": "Small isolated client-only changes preserve existing routes, authorization and approved release artifacts.",
+  "riskAreas": [
+    "navigation-scroll"
+  ],
+  "preserveBehaviors": [
+    "Existing session, scope permissions, mandatory update, privacy and account isolation.",
+    "Existing AdMob placement, consent, media focus, native runtime and frozen release artifact."
+  ],
+  "acceptanceChecks": [
+    "Changed focused behavioral/source checks pass and all existing mandatory CI checks pass.",
+    "Exact staging Android and web verification including weak/offline network, repeated switching, access guards and ads; no production promotion without evidence."
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/_layout.tsx",
+    "src/app/_layout.tsx",
+    "src/app/index.tsx",
+    "src/app/index.web.tsx",
+    "src/components/BuklodGenesisStartupRouteBridge.tsx",
+    "src/components/BuklodMainBrandIntro.web.tsx",
+    "src/features/season2/genesis/GenesisCinematicStartup.tsx",
+    "src/lib/buklodStartupChrome.ts",
+    "tests/genesis-startup-stable-route-20261212.test.mjs",
+    ".buklod/scopes/genesis-startup-stable-route-20261212.json",
+    "tests/genesis-startup-navigation-auth-20261212.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-startup-stable-route-20261212.test.mjs",
+    "tests/genesis-startup-navigation-auth-20261212.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Client navigation/rendering change requires protection of existing app-runtime behavior.",
+      "preservedBehaviors": [
+        "Existing auth, scoped access, media and release safeguards remain enforced."
+      ],
+      "tests": [
+        "tests/genesis-startup-stable-route-20261212.test.mjs",
+        "tests/genesis-startup-navigation-auth-20261212.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Client navigation/rendering change requires protection of existing navigation-auth behavior.",
+      "preservedBehaviors": [
+        "Existing auth, scoped access, media and release safeguards remain enforced."
+      ],
+      "tests": [
+        "tests/genesis-startup-stable-route-20261212.test.mjs",
+        "tests/genesis-startup-navigation-auth-20261212.test.mjs"
+      ]
+    }
+  ]
+}
