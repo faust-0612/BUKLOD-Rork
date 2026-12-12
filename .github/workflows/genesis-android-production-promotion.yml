@@ -2,7 +2,7 @@ name: BUKLOD Genesis Android production promotion
 on:
   workflow_dispatch:
   push:
-    branches: [release/genesis-only-production-promote-20261206, release/genesis-coordinated-direct-android-20261206, dev/genesis-protected-preserved-intake-20261212]
+    branches: [release/genesis-only-production-promote-20261206, release/genesis-coordinated-direct-android-20261206, dev/genesis-protected-preserved-intake-20261212, dev/genesis-protected-cdn-20261212]
     paths:
       - '.github/workflows/genesis-android-production-promotion.yml'
       - 'scripts/promote-protected-genesis-android.cjs'
@@ -115,6 +115,19 @@ jobs:
             }finally{await fs.rm(dir,{recursive:true,force:true});}
           })().catch(e=>{console.error(String(e.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1;});
           NODE
+  cdn-protocol-qa:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/genesis-protected-cdn-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify protected Expo CDN protocol and existing release guards without credentials
+        run: node --test tests/genesis-android-production-promotion.test.cjs
   promote:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     permissions:
