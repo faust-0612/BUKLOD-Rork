@@ -23,6 +23,7 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { afterDashboardPaint } from '@/lib/buklodAfterDashboardPaint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { organizeConnectInbox, isInboxArchived, loadConnectInboxPreferences, updateConnectInboxPreference, type InboxFilter, type InboxPreferences } from '@/lib/connectInboxPreferences';
 import { acquireBuklodAdSafetyLock } from '@/lib/buklodGlobalAdController';
@@ -768,7 +769,10 @@ function ConnectScreenInner({
     const sequence = ++loadSequenceRef.current;
     const requestedContext = connectContext;
     const requestedRevision = connectInboxRevision(profileId);
-    const [p, r, suggested, requests] = await Promise.all([
+    const suggestedPromise = withBuklodTimeout(
+      loadConnectSuggestedContacts(40), 6000, 'Connect people'
+    ).catch(() => [] as ConnectSuggestedContact[]);
+    const [p, r, requests] = await Promise.all([
       withBuklodTimeout<any>(
         (supabase as any).rpc(
           'buklod_connect_personal_threads'
@@ -783,49 +787,12 @@ function ConnectScreenInner({
         6000,
         'Connect rooms'
       ).catch(() => ({ data: null, error: { message: 'offline' } })),
-      withBuklodTimeout(
-        loadConnectSuggestedContacts(40),
-        6000,
-        'Connect people'
-      ).catch(() => [] as ConnectSuggestedContact[]),
       withBuklodTimeout<any>(
         (supabase as any).rpc('buklod_connect_message_requests_v1'),
         6000,
         'Connect message requests'
       ).catch(() => ({ data: null, error: { message: 'offline' } })),
     ]);
-
-    if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
-
-    let nextSuggested = suggested;
-
-    if (!nextSuggested.length && !p.error && Array.isArray(p.data)) {
-      const recentContacts = (p.data ?? [])
-        .map((thread: any) => ({
-          user_id: String(thread.other_user_id ?? ''),
-          full_name: String(thread.other_user_name ?? 'BUKLOD Member'),
-          avatar_url: thread.other_avatar_url
-            ? String(thread.other_avatar_url)
-            : null,
-          shared_scope_label: 'Recent chat',
-          rank_name: null,
-          thread_id: thread.thread_id
-            ? String(thread.thread_id)
-            : null,
-          unread_count: Number(thread.unread_count ?? 0),
-          quick_note: null,
-        }))
-        .filter((row: ConnectSuggestedContact) => !!row.user_id);
-      // Optional notes must never block the Connect inbox.
-      nextSuggested = recentContacts;
-      if (recentContacts.length) {
-        nextSuggested = await withBuklodTimeout(
-          enrichConnectSuggestedContactsWithNotes(recentContacts),
-          2000,
-          'Connect contact notes'
-        ).catch(() => recentContacts);
-      }
-    }
 
     if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
 
@@ -857,8 +824,42 @@ function ConnectScreenInner({
       );
     }
 
+    let nextSuggested = await suggestedPromise;
+    if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
+
+    if (!nextSuggested.length && !p.error && Array.isArray(p.data)) {
+      const recentContacts = (p.data ?? [])
+        .map((thread: any) => ({
+          user_id: String(thread.other_user_id ?? ''),
+          full_name: String(thread.other_user_name ?? 'BUKLOD Member'),
+          avatar_url: thread.other_avatar_url
+            ? String(thread.other_avatar_url)
+            : null,
+          shared_scope_label: 'Recent chat',
+          rank_name: null,
+          thread_id: thread.thread_id
+            ? String(thread.thread_id)
+            : null,
+          unread_count: Number(thread.unread_count ?? 0),
+          quick_note: null,
+        }))
+        .filter((row: ConnectSuggestedContact) => !!row.user_id);
+      // Optional notes must never block the Connect inbox.
+      nextSuggested = recentContacts;
+      if (recentContacts.length) {
+        setSuggestedContacts(current => current.length ? current : recentContacts);
+        nextSuggested = await withBuklodTimeout(
+          enrichConnectSuggestedContactsWithNotes(recentContacts),
+          2000,
+          'Connect contact notes'
+        ).catch(() => recentContacts);
+      }
+    }
+
+    if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
+
     // Retain previously loaded suggestions on transient empty responses.
-    if (connectContextRef.current === requestedContext) {
+    if (connectContextRef.current === requestedContext && sequence === loadSequenceRef.current) {
       setSuggestedContacts(current => nextSuggested.length ? nextSuggested : current);
     }
 
@@ -922,7 +923,8 @@ function ConnectScreenInner({
   // with an account-scoped revision. Never render stale data on fast return.
   useFocusEffect(useCallback(() => {
     inboxFocusedRef.current = true;
-    if (profileId && connectOnline) {
+    const cancelRefresh = afterDashboardPaint(() => {
+    if (inboxFocusedRef.current && profileId && connectOnline) {
       const synced = lastInboxSyncRef.current;
       if (synced.context !== connectContext ||
           synced.revision !== connectInboxRevision(profileId) ||
@@ -930,7 +932,8 @@ function ConnectScreenInner({
         void loadRef.current();
       }
     }
-    return () => { inboxFocusedRef.current = false; };
+    });
+    return () => { inboxFocusedRef.current = false; cancelRefresh(); };
   }, [profileId, connectContext, connectOnline]));
 
   const refreshInboxOnSignal = useCallback(() => {

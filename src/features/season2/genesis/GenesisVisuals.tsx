@@ -10,6 +10,18 @@ import {GenesisFirstLightScene} from './GenesisFirstLightScene';
 import {GENESIS_IDENTITY,GENESIS_MOTION_MS,GENESIS_PALETTE,resolveGenesisMotion,type GenesisQuality,type GenesisSurface} from './genesisContract';
 import {getGenesisDeviceQuality} from './genesisDeviceQuality';
 import GenesisLivingWorldLayer from './GenesisLivingWorldLayer';
+import {afterDashboardPaint} from '@/lib/buklodAfterDashboardPaint';
+
+// Keep static art mounted after first paint, but never start decorative work
+// on the critical first frame of a new dashboard.
+function useDashboardDecorationReady(active:boolean) {
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{
+    if(!active||ready)return;
+    return afterDashboardPaint(()=>setReady(true));
+  },[active,ready]);
+  return ready;
+}
 
 export function useGenesisReducedMotion() {
   const [reduced, setReduced] = useState(true);
@@ -159,8 +171,10 @@ export function GenesisAtmosphere({active,quality,surface='home',light=false,her
 export function GenesisCosmosBackground({active,livingProfile=false}:{active:boolean;livingProfile?:boolean}) {
   const {theme,paletteId}=useBuklodTheme();
   const light=paletteId==='cloudWhite';
+  const decorationReady=useDashboardDecorationReady(active);
   return <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:'100%',overflow:'hidden',backgroundColor:theme.canvas}}>
-    {light?<>
+    {decorationReady ? (
+    light?<>
       <GenesisAtmosphere active={active} light surface={livingProfile?'profile':'home'}/>
       {livingProfile?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
     </>:<>
@@ -170,7 +184,7 @@ export function GenesisCosmosBackground({active,livingProfile=false}:{active:boo
       {livingProfile?<GenesisLivingWorldLayer active={active} surface="profile" boundedHeight={220}/>:null}
       <LinearGradient colors={['rgba(5,10,25,.25)','rgba(5,10,25,.55)','rgba(5,10,25,.84)']}
         style={StyleSheet.absoluteFill}/>
-    </>}
+    </>) : null}
   </View>;
 }
 export function GenesisSeal({size=74,active=false}:{size?:number;active?:boolean}) {
@@ -219,14 +233,17 @@ export function GenesisHomeHero({active=true,quality,onExplore,onKingdom}:{
 }) {
   const {paletteId,theme}=useBuklodTheme();
   const light=paletteId==='cloudWhite';
+  const decorationReady=useDashboardDecorationReady(active);
   return <LinearGradient colors={light?['#E0EAF3','#F5F0E5','#EEF1F6']:['#060D24','#142044','#242449']} style={[styles.hero,light&&{borderColor:theme.border}]}
     start={{x:0,y:0}} end={{x:1,y:1}}>
+    {decorationReady ? <>
     <GenesisAtmosphere active={active} quality={quality} light={light} hero/>
     {!light?<Image source={GENESIS_GALAXY_IMAGES.creation} resizeMode="cover"
       style={[StyleSheet.absoluteFill,{opacity:.34}]}/>:null}
     <GenesisLivingWorldLayer active={active} surface="home"/>
     {!light?<LinearGradient colors={['rgba(4,11,29,.48)','rgba(4,11,29,.30)']}
       style={StyleSheet.absoluteFill}/>:null}
+    </> : null}
     <View style={[styles.copy,light&&styles.firstLightCopy]}>
       <Text style={[styles.kicker,light&&{color:theme.navLabelActive}]}>BUKLOD · SEASON 2 · CREATION</Text>
       <Text style={[styles.title,light&&{color:theme.textPrimary}]}>{GENESIS_IDENTITY.title}</Text>
@@ -236,7 +253,7 @@ export function GenesisHomeHero({active=true,quality,onExplore,onKingdom}:{
         <GenesisLivingButton label="Explore the Kingdom" onPress={onExplore}/>
       </View>:null}
     </View>
-    <View style={{width:64,zIndex:1}}><GenesisSeal size={64} active={active}/></View>
+    <View style={{width:64,zIndex:1}}>{decorationReady ? <GenesisSeal size={64} active={active}/> : <View style={{width:64,height:64}}/>}</View>
   </LinearGradient>;
 }
 const styles=StyleSheet.create({
