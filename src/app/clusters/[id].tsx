@@ -1,12 +1,12 @@
 ﻿import React, {
   useCallback,
-  useEffect,
   useRef,
   useState,
 } from 'react';
 
 import {
   ActivityIndicator,
+  AppState,
   Alert,
   Pressable,
   RefreshControl,
@@ -21,6 +21,7 @@ import BuklodPortalScrollView from '@/components/BuklodPortalScrollView';
 import {
   router,
   useLocalSearchParams,
+  useFocusEffect,
 } from 'expo-router';
 
 import { enterScopedWorkspace } from '@/lib/buklodScopeRoute';
@@ -116,7 +117,7 @@ export default function ClusterDetailScreen() {
     params.fromInvite === '1' ||
     params.fromInvite === 'true';
 
-  const { selectScope } =
+  const { selectScope, resolveScope, membershipRevision, scopes } =
     useBuklodScope();
 
   const [cluster, setCluster] =
@@ -141,6 +142,8 @@ export default function ClusterDetailScreen() {
     useState(false);
   const [loadError, setLoadError] = useState('');
   const loadGeneration = useRef(0);
+  const knownScopes = useRef(scopes);
+  knownScopes.current = scopes;
 
   const [busy, setBusy] =
     useState(false);
@@ -199,6 +202,7 @@ export default function ClusterDetailScreen() {
         }
 
         setCluster(info);
+        if (info.membership_status === 'ACTIVE' && !knownScopes.current.some(row => row.scope_id === scopeId && row.membership_status === 'ACTIVE')) void resolveScope(scopeId).catch(() => undefined);
         setName(info.name || '');
         setCategory(info.category || '');
         setDescription(info.description || '');
@@ -218,13 +222,25 @@ export default function ClusterDetailScreen() {
         }
       }
     },
-    [scopeId]
+    [scopeId, resolveScope]
   );
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     void load();
     return () => { loadGeneration.current += 1; };
-  }, [load]);
+  }, [load, membershipRevision]));
+
+  const waitingForApproval = cluster?.membership_status === 'PENDING';
+  useFocusEffect(useCallback(() => {
+    if (!waitingForApproval) return;
+    let running = false;
+    const timer = setInterval(() => {
+      if (running || AppState.currentState !== 'active') return;
+      running = true;
+      void load(true).finally(() => { running = false; });
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [waitingForApproval, load]));
 
   const run = async (
     work: () => Promise<void>
@@ -428,8 +444,8 @@ export default function ClusterDetailScreen() {
     );
   }
 
-  const membership =
-    cluster.membership_status;
+  const membership = cluster.membership_status;
+  const membershipVerified = !loadError && !refreshing;
 
   return (
     <BuklodPortalScrollView
@@ -490,7 +506,7 @@ export default function ClusterDetailScreen() {
             </Text>
           </View>
 
-          {!!membership && (
+          {!!membership && membershipVerified && (
             <View style={styles.status}>
               <Text style={styles.statusText}>
                 {membership}
@@ -499,7 +515,7 @@ export default function ClusterDetailScreen() {
           )}
         </View>
 
-        {!membership &&
+        {membershipVerified && !membership &&
           cluster.scope_status !==
             'ARCHIVED' &&
           cluster.visibility !==
@@ -539,7 +555,7 @@ export default function ClusterDetailScreen() {
             />
           )}
 
-        {!membership &&
+        {membershipVerified && !membership &&
           cluster.scope_status !==
             'ARCHIVED' &&
           cluster.visibility ===
@@ -552,7 +568,7 @@ export default function ClusterDetailScreen() {
             </Text>
           )}
 
-        {membership === 'INVITED' && (
+        {membershipVerified && membership === 'INVITED' && (
           <View style={styles.actions}>
             <ActionButton
               title="ACCEPT INVITATION"
@@ -589,7 +605,7 @@ export default function ClusterDetailScreen() {
           </View>
         )}
 
-        {membership === 'PENDING' && (
+        {membershipVerified && membership === 'PENDING' && (
           <ActionButton
             title="CANCEL JOIN REQUEST"
             outline

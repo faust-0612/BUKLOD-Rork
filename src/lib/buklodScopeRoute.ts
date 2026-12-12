@@ -518,7 +518,7 @@ export function resolveScopeContextSync(input: {
       fallbackScope = activeScope;
     }
 
-    if (fallbackScope) {
+    if (fallbackScope && !mzbOnly && (!requireMembership || scopeHasActiveMembership(fallbackScope))) {
       return {
         access: 'authorized',
         scope: fallbackScope,

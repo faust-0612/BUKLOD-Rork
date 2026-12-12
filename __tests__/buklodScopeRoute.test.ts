@@ -58,6 +58,16 @@ describe('buklodScopeRoute', () => {
     expect(resolution.access).toBe('loading');
   });
 
+  it('opens an already verified active cluster during background loading', () => {
+    const member = scope({ scope_id: 'cluster-a', scope_type: 'CLUSTER', membership_status: 'ACTIVE' });
+    expect(resolveScopeContextSync({ routeScopeId: member.scope_id, scopes: [member], scopesLoading: true }).access).toBe('authorized');
+  });
+
+  it('never authorizes a pending membership merely because scopes are loading', () => {
+    const member = scope({ scope_id: 'cluster-a', scope_type: 'CLUSTER', membership_status: 'PENDING' });
+    expect(resolveScopeContextSync({ routeScopeId: member.scope_id, scopes: [member], scopesLoading: true }).access).toBe('loading');
+  });
+
   it('labels sub-organization canonical kind', () => {
     expect(
       canonicalScopeKind(

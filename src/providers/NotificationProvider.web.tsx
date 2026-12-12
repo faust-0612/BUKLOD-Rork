@@ -8,6 +8,9 @@ import {
   useState,
 } from 'react';
 
+import { AppState } from 'react-native';
+import { useBuklodScope } from '@/providers/BuklodScopeProvider';
+
 import {
   supabase,
 } from '@/lib/supabase';
@@ -36,6 +39,7 @@ export function NotificationProvider({
     user,
   } = useAuth();
 
+  const { signalMembershipChange } = useBuklodScope();
   const [
     unreadCount,
     setUnreadCount,
@@ -159,13 +163,16 @@ export function NotificationProvider({
               filter:
                 `user_id=eq.${user.id}`,
             },
-            () => {
+            (payload) => {
               void refreshUnread();
+              if (payload.eventType === 'INSERT') signalMembershipChange(String((payload.new as { kind?: string })?.kind ?? ''));
             }
           )
           .subscribe();
 
+      const foreground = AppState.addEventListener('change', state => { if (state === 'active') signalMembershipChange('foreground'); });
       return () => {
+        foreground.remove();
         void supabase
           .removeChannel(
             channel
@@ -175,6 +182,7 @@ export function NotificationProvider({
     [
       user?.id,
       refreshUnread,
+      signalMembershipChange,
     ]
   );
 

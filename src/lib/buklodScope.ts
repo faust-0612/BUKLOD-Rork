@@ -396,7 +396,7 @@ async function getCurrentScopeUserId() {
   return data.session?.user?.id ?? null;
 }
 
-export async function getMyBuklodScopes():
+export async function getMyBuklodScopes(fresh = false):
   Promise<BuklodScope[]> {
   const userId =
     await getCurrentScopeUserId();
@@ -481,7 +481,7 @@ export async function getMyBuklodScopes():
     return mapped;
   };
 
-  if (!userId) {
+  if (!userId || fresh) {
     return load();
   }
 

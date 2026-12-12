@@ -1,0 +1,84 @@
+{
+  "contractVersion": 2,
+  "objective": "Prevent stale Cluster approvals and false scope denial; synchronize authenticated membership automatically on approval notification, foreground, and focused pending-screen fallback.",
+  "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
+  "productionBaselineEvidence": "Live BSN 2A aggregate: 38 active memberships, 0 pending at initial audit. Main source baseline verified; production device and OTA fingerprint not verified. No production database writes.",
+  "chosenApproach": "Reconcile existing authenticated scope RPC, reuse existing push and web notification stream, coalesce events and concurrent reads, retry only visible pending screens and approval queue, preserve role checks and offline active fallback.",
+  "selectionRationale": "Prevent cache-only false denial without adding a permanent CDC subscription or global polling for all members.",
+  "alternativeApproaches": [
+    "Global polling rejected due to capacity impact.",
+    "Optimistic grant rejected because backend authorization must remain authoritative."
+  ],
+  "riskAreas": [
+    "cluster-membership-auth",
+    "navigation-auth",
+    "offline-cache",
+    "runtime-performance"
+  ],
+  "preserveBehaviors": [
+    "Exact-scope authorization and backend approval permissions unchanged.",
+    "Existing notification routing and unread counts preserved.",
+    "No new persistent subscription or production migration.",
+    "Existing offline active membership fallback and request shield coalescing preserved."
+  ],
+  "regressionTests": [
+    "tests/cluster-membership-notification-sync.test.cjs",
+    "tests/request-shield-savings.test.cjs",
+    "__tests__/buklodScopeRoute.test.ts"
+  ],
+  "acceptanceChecks": [
+    "Focused source and request shield tests pass on exact PR head.",
+    "CI protected feature gates and compile verification pass.",
+    "Two-device approval test: pending becomes active without manual refresh, with missed push fallback and no privilege bypass.",
+    "Genesis release must preserve verified RC until coordinated integration and OTA verification."
+  ],
+  "allowedPaths": [
+    "src/providers/BuklodScopeProvider.tsx",
+    "src/providers/NotificationProvider.tsx",
+    "src/providers/NotificationProvider.web.tsx",
+    "src/app/clusters/index.tsx",
+    "src/app/clusters/[id].tsx",
+    "src/app/clusters/join-requests.tsx",
+    "src/lib/buklodR4RequestShield.ts",
+    "src/lib/buklodScope.ts",
+    "src/hooks/useResolvedScope.ts",
+    "src/lib/buklodScopeRoute.ts",
+    "tests/request-shield-savings.test.cjs",
+    "__tests__/buklodScopeRoute.test.ts",
+    "tests/cluster-membership-notification-sync.test.cjs",
+    ".buklod/scopes/cluster-approval-status-reconcile-20261212.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Automatic authenticated membership reconciliation and foreground fallback.",
+      "preservedBehaviors": [
+        "Existing authenticated scope and offline fallback remain available."
+      ],
+      "tests": [
+        "tests/cluster-membership-notification-sync.test.cjs",
+        "tests/request-shield-savings.test.cjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Remove false pending and unavailable membership status across Cluster entry and approval queue.",
+      "preservedBehaviors": [
+        "Only authorized members may access the exact workspace."
+      ],
+      "tests": [
+        "tests/cluster-membership-notification-sync.test.cjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Use existing notification lifecycle to trigger membership reconciliation without changing routing.",
+      "preservedBehaviors": [
+        "Notification routing and user-specific authorization preserved."
+      ],
+      "tests": [
+        "tests/cluster-membership-notification-sync.test.cjs"
+      ]
+    }
+  ]
+}

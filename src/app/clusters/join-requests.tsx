@@ -1,10 +1,13 @@
 import React, {
   useCallback,
-  useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
+  ActivityIndicator,
+  AppState,
   Alert,
+  RefreshControl,
   Pressable,
   StyleSheet,
   Text,
@@ -14,6 +17,7 @@ import {
 import BuklodPortalScrollView from '@/components/BuklodPortalScrollView';
 import {
   Stack,
+  useFocusEffect,
   useLocalSearchParams,
 } from 'expo-router';
 import ClusterManageGate from '@/components/ClusterManageGate';
@@ -22,6 +26,8 @@ import {
   reviewClusterRequest,
   type ClusterRequest,
 } from '@/lib/buklodClusters';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
+import { useBuklodScope } from '@/providers/BuklodScopeProvider';
 import { readClusterScopeId } from '@/lib/buklodCluster';
 
 export default function ClusterJoinRequestsScreen() {
@@ -34,47 +40,82 @@ export default function ClusterJoinRequestsScreen() {
     <>
       <Stack.Screen options={{ title: 'Join Requests' }} />
       <ClusterManageGate scopeId={scopeId}>
-        {() => <RequestsList scopeId={scopeId} />}
+        {() => <RequestsList key={scopeId} scopeId={scopeId} />}
       </ClusterManageGate>
     </>
   );
 }
 
 function RequestsList({ scopeId }: { scopeId: string }) {
+  const { membershipRevision } = useBuklodScope();
   const [requests, setRequests] = useState<ClusterRequest[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const generation = useRef(0);
+  const reviewing = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
+    const current = ++generation.current;
+    if (!quiet) setLoading(true);
+    setLoadError('');
     try {
-      const rows = await getClusterRequests(scopeId);
-      setRequests(rows);
+      const rows = await withBuklodTimeout(getClusterRequests(scopeId), 8000, 'Cluster approval queue');
+      if (current === generation.current) setRequests(rows);
     } catch (error: any) {
-      Alert.alert(
-        'Join Requests',
-        error?.message || 'Could not load requests.'
-      );
+      if (current === generation.current) {
+        setRequests([]);
+        setLoadError(error?.message || 'Could not load requests.');
+      }
+    } finally {
+      if (current === generation.current) setLoading(false);
     }
   }, [scopeId]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     void load();
-  }, [load]);
+    return () => { generation.current += 1; };
+  }, [load, membershipRevision]));
+
+  useFocusEffect(useCallback(() => {
+    let running = false;
+    const timer = setInterval(() => {
+      if (running || reviewing.current || AppState.currentState !== 'active') return;
+      running = true;
+      void load(true).finally(() => { running = false; });
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [load]));
 
   const review = async (userId: string, approve: boolean) => {
+    if (reviewing.current) return;
+    reviewing.current = true;
     setBusy(true);
     try {
       await reviewClusterRequest(scopeId, userId, approve);
       await load();
     } catch (error: any) {
       Alert.alert('Join Requests', error?.message || 'Action failed.');
+      await load();
     } finally {
+      reviewing.current = false;
       setBusy(false);
     }
   };
 
   return (
-    <BuklodPortalScrollView contentContainerStyle={styles.content}>
-      {requests.length === 0 ? (
+    <BuklodPortalScrollView contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}>
+      {loading ? (
+        <ActivityIndicator accessibilityLabel="Checking join requests" />
+      ) : loadError ? (
+        <View>
+          <Text style={styles.muted}>Unable to verify pending requests. {loadError}</Text>
+          <Pressable accessibilityRole="button" onPress={() => void load()}>
+            <Text style={styles.name}>Retry</Text>
+          </Pressable>
+        </View>
+      ) : requests.length === 0 ? (
         <Text style={styles.muted}>No pending requests.</Text>
       ) : (
         requests.map((request) => (
