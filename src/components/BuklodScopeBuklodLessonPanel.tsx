@@ -56,7 +56,7 @@ export default function BuklodScopeBuklodLessonPanel({
         <View style={{ flex: 1 }}>
           <Text style={styles.cardTitle}>BUKLOD LESSON</Text>
           <Text style={styles.cardSubtitle}>
-            BUKLOD 101–107 learning portal for {scope.name}
+            BUKLOD 101–107 lessons and mentoring for {scope.name}
           </Text>
         </View>
 
@@ -70,7 +70,7 @@ export default function BuklodScopeBuklodLessonPanel({
         </View>
       </View>
 
-      <Text style={styles.metaText}>BUKLOD 101–107 • Tap to open lessons and view available stages.</Text>
+      <Text style={styles.metaText}>BUKLOD 101–107 • Lessons, mentoring sessions and exemptions.</Text>
     </Pressable>
   );
 }

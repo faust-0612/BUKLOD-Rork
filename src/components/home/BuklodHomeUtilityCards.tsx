@@ -24,6 +24,15 @@ export default function BuklodHomeUtilityCards() {
           <MaterialCommunityIcons name="chevron-right" size={24} color="#FFFFFF" />
         </LinearGradient>
       </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open My Journey private notebook"
+        onPress={()=>router.push('/profile/my-journey' as any)}
+        style={({pressed})=>[styles.launcher,pressed&&styles.pressed]}>
+        <LinearGradient colors={['#214C4A','#326E64']} start={{x:0,y:0}} end={{x:1,y:1}} style={styles.gradient}>
+          <MaterialCommunityIcons name="book-open-page-variant" size={28} color="#FFFFFF"/>
+          <View style={styles.copy}><Text style={styles.title}>My Journey · Personal Notebook</Text><Text style={styles.subtitle}>Private lifetime journal and activity history</Text></View>
+          <MaterialCommunityIcons name="chevron-right" size={24} color="#FFFFFF"/>
+        </LinearGradient>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Children's Story World"
       onPress={() => router.push('/children-stories' as any)}
       style={({ pressed }) => [styles.launcher, pressed && styles.pressed]}>

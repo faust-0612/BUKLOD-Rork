@@ -21,6 +21,7 @@ function Journal({userId}:{userId:string}){
  const insets=useSafeAreaInsets();
  const shared=useThemedShared(); const {theme}=useBuklodTheme();
  const [loaded,setLoaded]=useState(false);
+ const [lifetimeCount,setLifetimeCount]=useState<number|null>(null);
  const [rows,setRows]=useState<JourneyEntry[]>([]);
  const [kind,setKind]=useState<typeof manualKinds[number]>('journal');
  const [title,setTitle]=useState(''),[body,setBody]=useState('');
@@ -44,10 +45,12 @@ function Journal({userId}:{userId:string}){
  },[query]);
  const load=useCallback(async()=>{
    const token=++generation.current;
-   setRows([]);setMore(false);setLoaded(false);
+   setRows([]);setMore(false);setLoaded(false);setLifetimeCount(null);
+   // Personal lifetime count is loaded only after the notebook is opened; no Home network dependency.
+   void (async()=>{try{const result=await (supabase as any).from('buklod_my_journey').select('id',{count:'exact',head:true}).eq('user_id',userId);if(token===generation.current&&!result.error&&typeof result.count==='number'&&Number.isSafeInteger(result.count)&&result.count>=0)setLifetimeCount(result.count);}catch{/* Unavailable is not zero. */}})();
    try{const data=await page();if(token===generation.current){setRows(data);setMore(data.length===PAGE);setLoaded(true);}}
    catch(e){if(token===generation.current)setNotice(message(e));}
- },[page]);
+ },[page,userId]);
  useEffect(()=>()=>{generation.current++;},[load]);
  const run=async(fn:()=>Promise<void>)=>{
    if(lock.current)return;lock.current=true;setBusy(true);setNotice('');
@@ -82,6 +85,7 @@ function Journal({userId}:{userId:string}){
  return <View style={{flex:1,paddingTop:insets.top,backgroundColor:theme.canvas}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,paddingTop:12,paddingBottom:insets.bottom+30,maxWidth:880,width:'100%',alignSelf:'center',gap:12}}>
    <Action label="Back" onPress={()=>router.back()}/><Text style={shared.h2}>My Journey · Lifetime Notebook</Text>
    <Text style={shared.muted}>Private cloud diary across seasons. Imported entries are preserved copies; original activity records are unchanged. No spiritual ranking.</Text>
+   <Text style={shared.muted}>Your saved entries (all time): {lifetimeCount===null?'Not available':lifetimeCount}</Text>
    <Card><Text style={shared.h2}>Write a new entry</Text>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{manualKinds.map(k=><Action key={k} label={(kind===k?'✓ ':'')+k} disabled={busy} onPress={()=>setKind(k)}/>)}</View>
    <TextInput accessibilityLabel="Entry title" value={title} onChangeText={setTitle} editable={!busy} maxLength={240} placeholder="Title" placeholderTextColor={theme.textMuted} style={[input,{borderColor:theme.border,backgroundColor:theme.inputSurface},shared.body]}/>

@@ -20,15 +20,26 @@ test('canonical verified SALIKSIK counts are explicit, not fabricated or mandato
  assert.match(read('src/lib/buklodScopeFaithPeriodReport.ts'),/'SALIKSIK investigations': displayAccomplishment/);
 });
 test('notebook count is self-only and no confidential journal content enters reports',()=>{
- assert.match(extended,/select\('id',\{count:'exact',head:true\}\).eq\('user_id',userId\)/);
+ const notebook=read('src/app/profile/my-journey.tsx');
+ assert.match(notebook,/select\('id',\{count:'exact',head:true\}\)\.eq\('user_id',userId\)/);
+ assert.match(notebook,/token===generation.current/);
+ assert.match(notebook,/<Journal key=\{user.id\}/);
  assert.ok(extended.includes("key={user.id+':'+props.scope.scope_id+':'+props.leadership}"));
  assert.match(extended,/isSameSignedInAccount\(userId\)/);
  assert.match(extended,/return \(\)=>\{current=false;\}/);
- assert.doesNotMatch(extended,/select\([^\n]*\b(?:body|title|source_key)\b/);
+ assert.doesNotMatch(extended,/buklod_my_journey|select\([^\n]*\b(?:body|title|source_key)\b/);
 });
-test('existing follow-up and reports are reused, not duplicated',()=>{
- assert.match(extended,/pathname:'\/scope\/action-tracker',params:\{scopeId,sourceKind:'faith'\}/);
+test('Home reuses existing scoped tracker and private notebook without loading reports',()=>{
+ const scope=read('src/app/scope/index.tsx');
+ const home=read('src/components/home/BuklodHomeUtilityCards.tsx');
+ assert.match(scope,/pathname:'\/scope\/action-tracker' as any,params:\{scopeId:workspaceScope.scope_id/);
+ assert.match(scope,/section === 'home' && workspaceScope/);
+ assert.match(scope,/router.push\('\/profile\/my-journey'/);
+ assert.match(home,/router.push\('\/profile\/my-journey'/);
+ assert.doesNotMatch(home,/fetchFaithPeriodReport|buklod_my_journey/);
+ assert.doesNotMatch(extended,/scope\/action-tracker|profile\/my-journey/);
  assert.match(extended,/pathname:'\/scope\/faith-monitoring\/report',params:scopeRouteParams\(scopeId\)/);
- assert.match(extended,/router.push\('\/profile\/my-journey'/);
  assert.match(extended,/if\(leadership\) void loadReport\(\)/);
+ assert.match(extended,/Consolidated faith report and CSV/);
+ assert.match(read('src/components/BuklodScopeBuklodLessonPanel.tsx'),/Lessons, mentoring sessions and exemptions/);
 });
