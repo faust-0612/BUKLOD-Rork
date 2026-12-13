@@ -54,7 +54,8 @@
     "tests/offline-outbox-storage-integrity-20261213.test.cjs",
     "tests/word-offline-submission-20261213.test.cjs",
     "tests/offline-submission-auth-security-20261213.test.cjs",
-    ".buklod/scopes/appwide-offline-durability-20261213.json"
+    ".buklod/scopes/appwide-offline-durability-20261213.json",
+    "tests/faith-classroom-offline-regression-20261213.test.cjs"
   ],
   "regressionTests": [
     "tests/classwork-offline-submission-20261213.test.cjs",
@@ -62,7 +63,8 @@
     "tests/offline-appwide-cache-wake-20261213.test.cjs",
     "tests/offline-outbox-storage-integrity-20261213.test.cjs",
     "tests/word-offline-submission-20261213.test.cjs",
-    "tests/offline-submission-auth-security-20261213.test.cjs"
+    "tests/offline-submission-auth-security-20261213.test.cjs",
+    "tests/faith-classroom-offline-regression-20261213.test.cjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -83,7 +85,8 @@
         "Existing faith permission and server approval remain authoritative."
       ],
       "tests": [
-        "tests/lesson-local-draft-classwork-receipt-20261213.test.cjs"
+        "tests/lesson-local-draft-classwork-receipt-20261213.test.cjs",
+        "tests/faith-classroom-offline-regression-20261213.test.cjs"
       ]
     },
     {
@@ -93,7 +96,8 @@
         "Preserve enrollment, deadline, grading and RLS."
       ],
       "tests": [
-        "tests/classwork-offline-submission-20261213.test.cjs"
+        "tests/classwork-offline-submission-20261213.test.cjs",
+        "tests/faith-classroom-offline-regression-20261213.test.cjs"
       ]
     },
     {
