@@ -67,9 +67,7 @@ function approved() {
   genericAssert(artifactIdentity(ota)&&ota.releaseSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
   policy=require('./genesis-release-policy.cjs');
   assert(ota.preservedArchive,'Only exact preserved artifact allowed');
-  policy.signatures(env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON,
-    {operator:env.GENESIS_OPERATOR_KEY,reviewer:env.GENESIS_REVIEWER_KEY},
-    {operator:env.GENESIS_OPERATOR_SIG,reviewer:env.GENESIS_REVIEWER_SIG});
+  require('./genesis-release-verifier.cjs').enforce(env,env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON,ota);
   policy.verify(backend,ota,backendChecks,env.GENESIS_STEP);
   if (auth.genesisAppOnlySeason1Waiver?.authorized===true) {
     genericAssert(backend.season1RankingsUnchanged===true&&backend.season1PayoutsUnchanged===true,

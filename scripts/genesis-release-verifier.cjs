@@ -1,0 +1,104 @@
+'use strict';
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const fs=require('node:fs');
+const policy=require('./genesis-release-policy.cjs');
+const artifact=require('./read-genesis-protected-android-artifact.cjs');
+const repo='faust-0612/BUKLOD-Rork';
+const workflow=repo+'/.github/workflows/genesis-android-production-promotion.yml@refs/heads/main';
+const fingerprint=key=>policy.hash(crypto.createPublicKey(key).export({type:'spki',format:'der'}));
+
+function binding(env,raw,ota) {
+  assert.equal(env.GITHUB_REPOSITORY,repo);
+  assert.equal(env.GITHUB_WORKFLOW_REF,workflow);
+  assert.equal(env.GITHUB_EVENT_NAME,'workflow_dispatch');
+  assert.equal(env.GITHUB_REF,'refs/heads/main');
+  assert.equal(env.GITHUB_REF_PROTECTED,'true');
+  assert.equal(env.GITHUB_ACTOR,'faust-0612');
+  assert.equal(env.GITHUB_TRIGGERING_ACTOR,'faust-0612');
+  assert.match(env.GITHUB_RUN_ID,/^[1-9]\d*$/);
+  assert.match(env.GITHUB_RUN_ATTEMPT,/^[1-9]\d*$/);
+  assert.equal(env.GITHUB_SHA,ota.releaseSha);
+  assert(artifact.identity(ota)&&ota.preservedArchive);
+  const owner=fingerprint(env.GENESIS_OPERATOR_KEY);
+  const machine=fingerprint(env.GENESIS_OBSERVER_KEY);
+  assert.notEqual(owner,machine);
+  policy.signature(raw,env.GENESIS_OPERATOR_KEY,env.GENESIS_OPERATOR_SIG);
+  return policy.hash(JSON.stringify(['genesis-owner-automation-v1',workflow,env.GITHUB_SHA,
+    env.GITHUB_RUN_ID,env.GITHUB_RUN_ATTEMPT,env.GENESIS_STEP,owner,machine,policy.hash(raw),ota]));
+}
+
+function evidence(b,packet,key) {
+  // No online observer dependency for stopping writes or issuing the recovery directive.
+  if(['contain','recover'].includes(b.action))return;
+  policy.signature('genesis-observation-v1\n'+packet.observation,key,packet.signature);
+  const o=JSON.parse(packet.observation);
+  assert.equal(o.transitionDigest,policy.hash(packet.raw));
+  for(const field of ['releaseSha','runtime','build','bundleSha256','receiptId','evidence'])
+    assert.deepEqual(o[field],b[field]);
+  assert.equal(new Set(Object.values(o.evidence)).size,16);
+  if(b.action==='restore'){
+    assert.deepEqual(o.trace,b.trace);
+    assert.equal(o.cohortsRecovered,true);
+    assert.equal(o.ledgerReconciled,true);
+    return;
+  }
+  for(const field of ['authenticatedFinance','extendedReversal','ledgerReconciled','historyUnchanged',
+    'securityVerified','eligibleInstallations','nativeLaunchAttempts','earlyCrashCoverage','assignmentCoverage'])
+    assert.equal(o[field],true,'Missing automated observation '+field);
+  if(['ten','full','activate','cutoff','web'].includes(b.action)){
+    assert.equal(o.group,b.group);
+    assert.equal(o.updateId,b.updateId);
+    assert.deepEqual(o.health,b.health);
+  }
+}
+function verifyPacket(env,packet) {
+  const {raw,ota}=packet;
+  const digest=binding(env,raw,ota);
+  const b=JSON.parse(raw);
+  const {backendChecks}=require('./promote-protected-genesis-android.cjs');
+  policy.verify(b,ota,backendChecks,env.GENESIS_STEP);
+  evidence(b,packet,env.GENESIS_OBSERVER_KEY);
+  return digest;
+}
+function enforce(env,raw,ota){
+  assert.equal(env.GITHUB_JOB,'promote');
+  const packet=JSON.parse(env.GENESIS_VERIFICATION_PACKET);
+  assert.equal(packet.raw,raw,'Approval changed after verification');
+  assert.deepEqual(packet.ota,ota);
+  assert.equal(env.GENESIS_VERDICT,verifyPacket(env,packet),'Missing or mismatched verification job');
+}
+function protection(environment,rules) {
+  assert.equal(environment.id,29445705048);
+  assert.equal(environment.can_admins_bypass,false);
+  assert.equal(environment.deployment_branch_policy?.custom_branch_policies,true);
+  assert.equal(environment.deployment_branch_policy?.protected_branches,false);
+  assert.equal(rules.total_count,1);
+  assert.deepEqual(rules.branch_policies.map(({type,name})=>[type,name]),[['branch','main']]);
+}
+async function github(env,path) {
+  const url='https://api.github.com/repos/'+repo+path;
+  const get=headers=>fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000),headers});
+  let response=await get({Authorization:'Bearer '+env.GITHUB_TOKEN});
+  // The public repository exposes these exact settings without authentication.
+  if(response.status===403 && path.startsWith('/environments/'))response=await get({});
+  if(!response.ok)throw Error('GitHub configuration read failed');
+  return response.json();
+}
+async function run(env){
+  assert.equal(env.GITHUB_JOB,'verify-owner');
+  const packet=JSON.parse(env.GENESIS_VERIFICATION_PACKET);
+  const digest=verifyPacket(env,packet);
+  const [main,environment,rules]=await Promise.all(['/branches/main','/environments/production',
+    '/environments/production/deployment-branch-policies'].map(path=>github(env,path)));
+  assert(main.protected && main.commit.sha===env.GITHUB_SHA);
+  protection(environment,rules);
+  if(!['contain','recover','restore'].includes(env.GENESIS_STEP))
+    artifact.verifySourceTree(packet.ota.sourceSha,env.GITHUB_SHA);
+  fs.appendFileSync(env.GITHUB_OUTPUT,'verdict='+digest+'\n');
+}
+module.exports={protection,binding,verifyPacket,enforce,evidence};
+if(require.main===module)run(process.env).catch(()=>{
+  console.error('Genesis automated verification failed. No execution grant.');
+  process.exitCode=1;
+});

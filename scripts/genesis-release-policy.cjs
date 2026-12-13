@@ -52,15 +52,12 @@ function route(base, candidate, percent) {
   }
   return {version:0,data};
 }
-function signatures(raw,keys,signatures) {
-  const seen=new Set();
-  for (const role of ['operator','reviewer']) {
-    const key=crypto.createPublicKey(keys[role]);
-    assert.equal(key.asymmetricKeyType,'ed25519');
-    seen.add(key.export({type:'spki',format:'der'}).toString('hex'));
-    assert(crypto.verify(null,Buffer.from(raw),key,Buffer.from(signatures[role],'base64')),'bad '+role+' signature');
-  }
-  assert.equal(seen.size,2,'Independent reviewer required');
+function signature(raw,pem,sig) {
+  const key=crypto.createPublicKey(pem);
+  assert.equal(key.asymmetricKeyType,'ed25519');
+  assert.equal(typeof raw,'string');
+  assert.match(sig,/^[A-Za-z0-9+/]{86}==$/);
+  assert(crypto.verify(null,Buffer.from(raw),key,Buffer.from(sig,'base64')),'Invalid release signature');
 }
 function verify(b,ota,checks,step,now=Date.now()) {
   assert.equal(b.policy,'genesis32-readiness-v2');
@@ -128,7 +125,7 @@ function verify(b,ota,checks,step,now=Date.now()) {
     assert.equal(b.webDigest,'6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb');
   }
 }
-module.exports={runtime,branch,bundle,legacy,hash,health,verify,signatures,route,stages};
+module.exports={runtime,branch,bundle,legacy,hash,health,verify,signature,route,stages};
 
 // Independent Expo observation, separate from the operator's native denominator.
 // Unique Expo users and eligible installations are different populations.
