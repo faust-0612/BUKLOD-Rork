@@ -35,8 +35,12 @@ function evidence(b,packet,key) {
   // No online observer dependency for stopping writes or issuing the recovery directive.
   if(['contain','recover'].includes(b.action))return;
   policy.signature('genesis-observation-v1\n'+packet.observation,key,packet.signature);
-  const o=JSON.parse(packet.observation);
-  assert.equal(o.transitionDigest,policy.hash(packet.raw));
+  validateObservation(b,packet.raw,JSON.parse(packet.observation));
+}
+// Semantic validation is shared with a future independently authenticated
+// GitHub verifier. Calling it is NOT a substitute for provenance verification.
+function validateObservation(b,raw,o){
+  assert.equal(o.transitionDigest,policy.hash(raw));
   for(const field of ['releaseSha','runtime','build','bundleSha256','receiptId','evidence'])
     assert.deepEqual(o[field],b[field]);
   assert.equal(new Set(Object.values(o.evidence)).size,16);
@@ -134,7 +138,7 @@ async function run(env){
     artifact.verifySourceTree(packet.ota.sourceSha,env.GITHUB_SHA);
   fs.appendFileSync(env.GITHUB_OUTPUT,'verdict='+digest+'\n');
 }
-module.exports={protection,binding,verifyPacket,enforce,evidence,approvalDigest,runIdentity};
+module.exports={protection,binding,verifyPacket,enforce,evidence,validateObservation,approvalDigest,runIdentity};
 if(require.main===module)run(process.env).catch(()=>{
   console.error('Genesis automated verification failed. No execution grant.');
   process.exitCode=1;

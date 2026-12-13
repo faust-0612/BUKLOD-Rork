@@ -7,7 +7,7 @@ const crypto=require('node:crypto');
 const policy=require('./genesis-release-policy.cjs');
 const {identity}=require('./read-genesis-protected-android-artifact.cjs');
 const {backendChecks}=require('./promote-protected-genesis-android.cjs');
-const {evidence}=require('./genesis-release-verifier.cjs');
+const {evidence,validateObservation}=require('./genesis-release-verifier.cjs');
 const root='/etc/buklod/genesis32/';
 const hex=/^[a-f0-9]{64}$/;
 const positive=n=>Number.isSafeInteger(n)&&n>0;
@@ -135,7 +135,11 @@ function provider(feed,b,now,raw=JSON.stringify(b)){
     policy.expoWindow(b,feed.expoReport);
   }
 }
-function collect({raw,ota},read=trusted,now=Date.now()){
+// Common evidence validation, deliberately independent of the signing transport.
+// `read` must come from an independently trusted evidence source; this function
+// alone never authenticates provenance or authorizes a production transition.
+function collectObservation({raw,ota},read,now=Date.now()){
+  assert.equal(typeof read,'function');
   assert(typeof raw==='string'&&raw.length<=16384&&identity(ota)&&ota.preservedArchive);
   // This process attests independently checked evidence, never owner consent.
   // Consent is bound separately by the protected GitHub dispatch digest.
@@ -200,6 +204,13 @@ function collect({raw,ota},read=trusted,now=Date.now()){
     }
     if(b.health)Object.assign(observation,{health:b.health,group:b.group,updateId:b.updateId});
   }
+  validateObservation(b,raw,observation);
+  return observation;
+}
+function collect(input,read=trusted,now=Date.now()){
+  const {raw,ota}=input;
+  const observation=collectObservation(input,read,now);
+  const b=JSON.parse(raw);
   const key=crypto.createPrivateKey(read('observer.pem'));
   const pub=crypto.createPublicKey(key);
   assert.equal(key.asymmetricKeyType,'ed25519');
@@ -208,7 +219,7 @@ function collect({raw,ota},read=trusted,now=Date.now()){
   evidence(b,packet,pub.export({type:'spki',format:'pem'}));
   return packet;
 }
-module.exports={native,finance,collect,provider};
+module.exports={native,finance,collect,collectObservation,provider};
 if(require.main===module){
   try{
     assert(!process.env.GITHUB_ACTIONS&&!process.env.EXPO_TOKEN&&!process.env.GENESIS_PGPASSWORD);

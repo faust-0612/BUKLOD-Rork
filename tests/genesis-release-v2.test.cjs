@@ -379,3 +379,27 @@ test('standby finance deferral is explicit and cannot authorize expansion or act
   const compose=fs.readFileSync('scripts/db-reconcile/compose-genesis-release-v2.mjs','utf8');
   assert.match(compose,/\['reserve','publish','one','ten','full'\].*compatibility/);
 });
+
+// The verifier's semantic core can be reused without an external signing key.
+ // The existing publisher must never accept unsigned observations.
+test('GitHub verifier preparation: evidence validation independent of signing; unsigned publication still fails closed',()=>{
+  const {input,files,env}=collectorData(true,true);
+  const read=k=>{
+    assert.notEqual(k,'observer.pem','semantic checks must not read a signing key');
+    return files[k];
+  };
+  const observation=collector.collectObservation(input,read,now);
+  assert.equal(observation.financeStandbyVerified,true);
+  assert.equal(observation.authenticatedFinance,false);
+  assert.equal(observation.actualVerificationDeferred,true);
+  assert.equal(observation.providerReportsVerified,false);
+  assert.equal(observation.historyUnchanged,true);
+  assert.equal(observation.securityVerified,true);
+  const v=require('../scripts/genesis-release-verifier.cjs');
+  v.validateObservation(JSON.parse(input.raw),input.raw,observation);
+  assert.throws(()=>v.validateObservation(JSON.parse(input.raw),input.raw,{...observation,historyUnchanged:false}));
+  assert.throws(()=>v.validateObservation(JSON.parse(input.raw),input.raw,{...observation,authenticatedFinance:true}));
+  assert.throws(()=>verifyPacket(env,{...input,observation:JSON.stringify(observation)}));
+  assert.throws(()=>collector.collectObservation(input,k=>k==='security.json'?'{}':read(k),now));
+  assert.throws(()=>collector.collectObservation(input,k=>k==='RollbackReadiness.receipt'?'tampered':read(k),now));
+});
