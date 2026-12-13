@@ -1,12 +1,13 @@
 {
   "contractVersion": 2,
-  "objective": "Defer actual client telemetry until first production OTA delivery without waiving financial or recovery guards",
+  "objective": "Defer actual client telemetry until first production OTA delivery without waiving financial or recovery guards; allow initial limited delivery with finance verified disabled",
   "baseRef": "6ae4b98433ce97c982c88d546a904389086dbf41",
   "productionBaselineEvidence": "Protected hosted database preflight run 49115507310 passed; original RC and preserved artifact reused; no publication",
   "chosenApproach": "Explicit bounded pre-delivery deferral in policy, collector and signed verifier",
   "selectionRationale": "Owner requests actual functional verification after publication; telemetry before first delivery is redundant for initial limited release",
   "preserveBehaviors": [
-    "Exact artifact, protected owner identity, signed financial and security evidence, journal, recovery readiness, runtime routing and post-delivery health and cutoff unchanged"
+    "Exact artifact, protected owner identity, signed financial and security evidence, journal, recovery readiness, runtime routing and post-delivery health and cutoff unchanged",
+    "Standby financial flags and jobs remain disabled; actual financial lifecycle mandatory before expansion/activation"
   ],
   "alternativeApproaches": [
     "Fabricate telemetry (rejected)",
@@ -16,7 +17,8 @@
     "Reserve/publish/one may explicitly defer telemetry",
     "Collector does not read telemetry for deferred stages",
     "Financial and security evidence still mandatory",
-    "Later stages reject deferral and false telemetry claims"
+    "Later stages reject deferral and false telemetry claims",
+    "Explicit finance deferral only reserve/publish/one; reject positive actual claims; verify disabled finance; real lifecycle required later"
   ],
   "riskAreas": [
     "production-release",
@@ -37,7 +39,7 @@
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Defer only actual client telemetry before initial delivery",
+      "reason": "Defer only actual client telemetry before initial delivery and separate actual finance lifecycle from standby delivery",
       "preservedBehaviors": [
         "Financial, recovery, identity, signature, post-delivery health and mandatory update gates"
       ],

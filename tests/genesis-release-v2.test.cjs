@@ -85,13 +85,14 @@ test('live Expo insights must corroborate signed time slice, failures, group and
 const fs=require('node:fs');
 const {verifyPacket,enforce,evidence,approvalDigest,runIdentity}=require('../scripts/genesis-release-verifier.cjs');
 const {hash}=require('../scripts/genesis-release-policy.cjs');
-function signedFixture(action='one',defer=false){
+function signedFixture(action='one',defer=false,financeDefer=false){
   const {ota,b}=fixture();
   const pins=fs.readFileSync('scripts/read-genesis-protected-android-artifact.cjs','utf8');
   const pin=name=>JSON.parse(pins.split('const '+name+'=Object.freeze(')[1].split(');')[0]);
   Object.assign(ota,pin('originalPin'),{preservedArchive:pin('preservationPin')});
   Object.assign(b,{sourceSha:ota.sourceSha,archiveSha256:ota.archiveSha256,action});
   if(defer)b.deferActualVerification=true;
+  if(financeDefer)b.deferFinanceVerification=true;
   const owner=generateKeyPairSync('ed25519'),observer=generateKeyPairSync('ed25519');
   const pem=k=>k.publicKey.export({type:'spki',format:'pem'});
   const signed=(k,data)=>sign(null,Buffer.from(data),k.privateKey).toString('base64');
@@ -188,8 +189,8 @@ test('consolidated inventory admits only scoped publisher changes and stays sour
 });
 
 const collector=require('../scripts/genesis-release-collector.cjs');
-function collectorData(defer=false){
-  const {env,ota,owner,b}=signedFixture('one',defer);
+function collectorData(defer=false,financeDefer=false){
+  const {env,ota,owner,b}=signedFixture('one',defer,financeDefer);
   const project='yhanxndaqbmuzbdqlblu';
   const credit={kind:'MentoringFinance',role:'authenticated',isolated:true,project,result:'committed',
     actorAudit:hash('audit'),transaction:hash('credit'),source:hash('source'),historyBefore:hash('before'),
@@ -353,4 +354,28 @@ test('owner-approved pre-delivery telemetry deferral does not waive finance, sec
   assert.equal(JSON.parse(packet.observation).actualVerificationDeferred,true);
   assert.throws(()=>collect({'MentoringFinance.receipt':'tampered'}));
   assert.throws(()=>collect({'security.json':'{}'}));
+});
+
+test('standby finance deferral is explicit and cannot authorize expansion or activation',()=>{
+  const {env,packet,b,ota}=signedFixture('one',true,true);
+  const deferred={actualVerificationDeferred:true,providerReportsVerified:false,
+    eligibleInstallations:false,nativeLaunchAttempts:false,earlyCrashCoverage:false,assignmentCoverage:false,
+    financeVerificationDeferred:true,financeStandbyVerified:true,authenticatedFinance:false,
+    extendedReversal:false,ledgerReconciled:false};
+  assert.match(verifyPacket(env,packet(deferred)),/^[a-f0-9]{64}$/);
+  for(const action of ['ten','full','activate','cutoff','web','restore'])
+    assert.throws(()=>verify({...b,action},ota,backendChecks,action,now));
+  for(const delta of [{financeStandbyVerified:false},{authenticatedFinance:true},{extendedReversal:true},
+    {ledgerReconciled:true},{historyUnchanged:false},{securityVerified:false}])
+    assert.throws(()=>verifyPacket(env,packet({...deferred,...delta})));
+  const f=collectorData(true,true);
+  const p=collector.collect(f.input,k=>f.files[k],now);
+  assert.equal(JSON.parse(p.observation).financeVerificationDeferred,true);
+  assert.equal(JSON.parse(p.observation).authenticatedFinance,false);
+  assert.throws(()=>collector.collect(f.input,k=>k==='main.json'?JSON.stringify({...JSON.parse(f.files[k]),financeEnabled:true}):f.files[k],now));
+  const sql=fs.readFileSync('scripts/db-reconcile/genesis_release_compatibility.sql','utf8');
+  assert.match(sql,/Active or missing flag/);
+  assert.match(sql,/Standby schedule drift/);
+  const compose=fs.readFileSync('scripts/db-reconcile/compose-genesis-release-v2.mjs','utf8');
+  assert.match(compose,/\['reserve','publish','one','ten','full'\].*compatibility/);
 });

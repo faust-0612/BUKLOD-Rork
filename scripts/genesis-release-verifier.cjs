@@ -46,8 +46,18 @@ function evidence(b,packet,key) {
     assert.equal(o.ledgerReconciled,true);
     return;
   }
-  for(const field of ['authenticatedFinance','extendedReversal','ledgerReconciled','historyUnchanged','securityVerified'])
+  for(const field of ['historyUnchanged','securityVerified'])
     assert.equal(o[field],true,'Missing automated observation '+field);
+  if(policy.deferredFinance(b)){
+    assert.equal(o.financeVerificationDeferred,true);
+    assert.equal(o.financeStandbyVerified,true);
+    for(const field of ['authenticatedFinance','extendedReversal','ledgerReconciled'])
+      assert.equal(o[field],false,'Deferred finance cannot claim actual lifecycle proof');
+  }else{
+    for(const field of ['authenticatedFinance','extendedReversal','ledgerReconciled'])
+      assert.equal(o[field],true,'Missing automated observation '+field);
+    if(b.actualFinanceProofs)assert.deepEqual(o.actualFinanceProofs,b.actualFinanceProofs);
+  }
   if(policy.deferredActual(b)){
     assert.equal(o.actualVerificationDeferred,true);
     for(const field of ['eligibleInstallations','nativeLaunchAttempts','earlyCrashCoverage','assignmentCoverage','providerReportsVerified'])
