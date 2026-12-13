@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { subscribeBuklodStartupRouteReady } from '@/lib/buklodStartupChrome';
 import { GENESIS_IDENTITY, GENESIS_PALETTE, isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import {
   Image,
@@ -50,12 +51,32 @@ export default function BuklodMainBrandIntro({
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     const animations: any[] = [];
     let finished = false;
+    let animationDone = false;
+    let routeReady = !genesisPreview;
+    let disposed = false;
+    let revealing = false;
 
     const finish = () => {
-      if (finished) return;
+      if (finished || disposed) return;
       finished = true;
       setVisible(false);
     };
+
+    const revealWhenReady = () => {
+      if (!animationDone || !routeReady || disposed || finished || revealing) return;
+      revealing = true;
+      const overlay = overlayRef.current;
+      if (genesisPreview && overlay && typeof overlay.animate === 'function') {
+        const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: reducedMotion ? 100 : 180, fill: 'forwards', easing: 'ease-out',
+        });
+        animations.push(fade);
+        fade.onfinish = finish;
+      } else finish();
+    };
+    const completeAnimation = () => { animationDone = true; revealWhenReady(); };
+    const unsubscribe = subscribeBuklodStartupRouteReady(() => { routeReady = true; revealWhenReady(); });
+    const routeBackup = setTimeout(() => { routeReady = true; revealWhenReady(); }, 20000);
 
     raf = window.requestAnimationFrame(() => {
       const overlay = overlayRef.current;
@@ -70,13 +91,23 @@ export default function BuklodMainBrandIntro({
         typeof mark.animate !== 'function' ||
         typeof copy.animate !== 'function'
       ) {
+        if (genesisPreview) {
+          if (mark?.style) mark.style.opacity = '1';
+          if (copy?.style) copy.style.opacity = '1';
+        }
         fallbackTimer = setTimeout(
-          finish,
+          genesisPreview ? completeAnimation : finish,
           reducedMotion ? 220 : 2550,
         );
         return;
       }
 
+      if (reducedMotion && genesisPreview) {
+        mark.style.opacity = '1';
+        copy.style.opacity = '1';
+        completeAnimation();
+        return;
+      }
       if (reducedMotion) {
         const fade = overlay.animate(
           [
@@ -133,7 +164,7 @@ export default function BuklodMainBrandIntro({
         [
           { opacity: 1, offset: 0 },
           { opacity: 1, offset: 0.82 },
-          { opacity: 0, offset: 1 },
+          { opacity: genesisPreview ? 1 : 0, offset: 1 },
         ],
         {
           duration: 2550,
@@ -148,10 +179,13 @@ export default function BuklodMainBrandIntro({
         overlayAnimation,
       );
 
-      overlayAnimation.onfinish = finish;
+      overlayAnimation.onfinish = genesisPreview ? completeAnimation : finish;
     });
 
     return () => {
+      disposed = true;
+      unsubscribe();
+      clearTimeout(routeBackup);
       window.cancelAnimationFrame(raf);
       if (fallbackTimer) clearTimeout(fallbackTimer);
 
@@ -163,7 +197,7 @@ export default function BuklodMainBrandIntro({
         }
       }
     };
-  }, [visible]);
+  }, [visible, genesisPreview]);
 
   return (
     <View style={styles.root}>
@@ -172,7 +206,7 @@ export default function BuklodMainBrandIntro({
       {visible ? (
         <View
           ref={overlayRef}
-          pointerEvents="none"
+          pointerEvents={genesisPreview ? "auto" : "none"}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={[styles.overlay, genesisPreview && styles.genesisOverlay]}

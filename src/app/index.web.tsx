@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Redirect } from 'expo-router';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { ActivityIndicator, View } from 'react-native';
 
 import { colors } from '@/lib/theme';
@@ -74,7 +75,7 @@ export default function IndexWeb() {
             if (publicResetInFlight.current === reset) publicResetInFlight.current = null;
           });
       }
-      setBootReady(true);
+      if (!isGenesisPreviewBuild()) setBootReady(true);
       return;
     }
 
@@ -91,7 +92,7 @@ export default function IndexWeb() {
   if (config?.pilot_access_required && !config?.pilot_access_granted) return <Redirect href="/system/pilot-access" />;
   if (requiresAcceptance) return <Redirect href="/privacy/consent" />;
 
-  if (!bootReady) {
+  if (!bootReady || (isGenesisPreviewBuild() && (complianceLoading || (runtimeLoading && !config)))) {
     return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white }}><ActivityIndicator color={colors.green} /></View>;
   }
 

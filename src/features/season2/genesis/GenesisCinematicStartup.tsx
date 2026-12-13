@@ -10,7 +10,7 @@ import * as Device from 'expo-device';
 import { classifyGenesisMemory } from './genesisDeviceQuality';
 import Svg, { Circle, Defs, Ellipse, LinearGradient as SvgLinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { GENESIS_IDENTITY, GENESIS_PALETTE } from './genesisContract';
-import { markBuklodStartupChromeReady, subscribeBuklodStartupChromeReady } from '@/lib/buklodStartupChrome';
+import { markBuklodStartupChromeReady, subscribeBuklodStartupChromeReady, subscribeBuklodStartupRouteReady } from '@/lib/buklodStartupChrome';
 
 // This file is deliberately different from the full-square, opaque launcher
 // artwork. Only the original green B pixels remain; surrounding alpha is zero.
@@ -136,6 +136,7 @@ function FirstLightBurst({ phase, lightweight }: { phase: Animated.Value; lightw
 export default function GenesisCinematicStartup({ children }: { children: React.ReactNode }) {
   const [splashGone, setSplashGone] = useState(false);
   const [chromeReady, setChromeReady] = useState(false);
+  const [routeReady, setRouteReady] = useState(false);
   const [motionReduced, setMotionReduced] = useState<boolean | null>(null);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const [holdDone, setHoldDone] = useState(false);
@@ -163,7 +164,10 @@ export default function GenesisCinematicStartup({ children }: { children: React.
     // The overlay still honors its normal animation and chrome-readiness guards.
     const handoffBackup = setTimeout(() => setSplashGone(true), 2000);
     const readySubscription = subscribeBuklodStartupChromeReady(() => setChromeReady(true));
+    const routeSubscription = subscribeBuklodStartupRouteReady(() => setRouteReady(true));
     const chromeBackup = setTimeout(() => markBuklodStartupChromeReady(), 20000);
+    // Visual timeout only: preserve every authentication and policy guard.
+    const routeBackup = setTimeout(() => setRouteReady(true), 20000);
     const appSubscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
     let subscribed = true;
     let motionEventReceived = false;
@@ -186,6 +190,8 @@ export default function GenesisCinematicStartup({ children }: { children: React.
       clearTimeout(backup);
       clearTimeout(handoffBackup);
       clearTimeout(chromeBackup);
+      clearTimeout(routeBackup);
+      routeSubscription();
       clearTimeout(motionBackup);
       readySubscription();
       appSubscription.remove();
@@ -215,11 +221,11 @@ export default function GenesisCinematicStartup({ children }: { children: React.
   }, [phase, splashGone, motionReduced, visible, foreground, holdDone]);
 
   useEffect(() => {
-    if (!splashGone || !holdDone || !chromeReady || !visible || !foreground) return;
+    if (!splashGone || !holdDone || !chromeReady || !routeReady || !visible || !foreground) return;
     const fade = Animated.timing(fadeOut, { toValue: 0, duration: motionReduced ? 100 : 180, useNativeDriver: true, isInteraction: false });
     fade.start(({ finished }) => { if (finished) setVisible(false); });
     return () => fade.stop();
-  }, [fadeOut, splashGone, holdDone, chromeReady, motionReduced, visible, foreground]);
+  }, [fadeOut, splashGone, holdDone, chromeReady, routeReady, motionReduced, visible, foreground]);
 
   const haloSize = useMemo(() => Math.max(270, MARK_SIZE * 1.9), []);
   return (
