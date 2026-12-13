@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "objective": "Verify existing protected database credentials in hosted runner without release effects",
+  "baseRef": "76d48b4f410d16ac6c391cc517debfde83081f12",
+  "productionBaselineEvidence": "MAIN 76d48b4; owner verified local pooler TLS and authentication and installed three production secrets",
+  "chosenApproach": "Owner-only read-only preflight in existing protected release workflow",
+  "selectionRationale": "Verify actual runner access independently of release evidence without exposing credentials or changing data",
+  "preserveBehaviors": [
+    "Protected MAIN, owner identity, TLS verify-full, independent evidence and production transition gates"
+  ],
+  "alternativeApproaches": [
+    "Publish to test connectivity (rejected)",
+    "Expose secrets to PR (rejected)"
+  ],
+  "acceptanceChecks": [
+    "Read-only transaction and rollback",
+    "No Expo or packet secrets in preflight",
+    "Normal promotion still requires existing verifier"
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity",
+    "database-connectivity"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "scripts/genesis-release-store.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    ".buklod/scopes/genesis-db-preflight-20261213.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Verify protected connection without transition",
+      "preservedBehaviors": [
+        "No production mutation or publish, existing verifier unchanged for transitions"
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}
