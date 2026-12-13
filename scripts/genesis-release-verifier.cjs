@@ -48,7 +48,11 @@ function evidence(b,packet,key) {
   }
   for(const field of ['authenticatedFinance','extendedReversal','ledgerReconciled','historyUnchanged','securityVerified'])
     assert.equal(o[field],true,'Missing automated observation '+field);
-  if(b.monitoring?.mode===policy.providerMode){
+  if(policy.deferredActual(b)){
+    assert.equal(o.actualVerificationDeferred,true);
+    for(const field of ['eligibleInstallations','nativeLaunchAttempts','earlyCrashCoverage','assignmentCoverage','providerReportsVerified'])
+      assert.equal(o[field],false,'Deferred verification cannot claim telemetry');
+  }else if(b.monitoring?.mode===policy.providerMode){
     assert.deepEqual(o.monitoring,b.monitoring);
     assert.equal(o.providerReportsVerified,true);
     for(const field of ['nativeLaunchAttempts','earlyCrashCoverage','assignmentCoverage','eligibleInstallations'])

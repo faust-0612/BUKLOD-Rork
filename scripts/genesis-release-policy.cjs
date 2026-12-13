@@ -105,9 +105,21 @@ function signature(raw,pem,sig) {
   assert.match(sig,/^[A-Za-z0-9+/]{86}==$/);
   assert(crypto.verify(null,Buffer.from(raw),key,Buffer.from(sig,'base64')),'Invalid release signature');
 }
+// Owner-approved deferral applies only before the first limited production delivery.
+// It is not a claim that client telemetry or actual recovery has been verified.
+function deferredActual(b) {
+  if (b.deferActualVerification !== true) {
+    assert(!Object.hasOwn(b,'deferActualVerification'),'Invalid verification deferral');
+    return false;
+  }
+  assert(['reserve','publish','one'].includes(b.action),'Actual verification cannot be deferred after first delivery');
+  assert(!Object.hasOwn(b,'health') && !Object.hasOwn(b,'monitoring'),'Deferred telemetry must not be asserted');
+  return true;
+}
 function verify(b,ota,checks,step,now=Date.now()) {
   assert.equal(b.policy,'genesis32-readiness-v2');
   assert.equal(b.action,step);
+  deferredActual(b);
   assert(stages.includes(step)||['contain','recover','restore'].includes(step));
   assert.equal(b.releaseSha,ota.releaseSha);
   assert.equal(b.sourceSha,ota.sourceSha);
@@ -173,7 +185,7 @@ function verify(b,ota,checks,step,now=Date.now()) {
     assert.equal(b.webDigest,'6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb');
   }
 }
-module.exports={runtime,branch,bundle,legacy,hash,health,verify,signature,route,stages,providerMode,providerMonitoring,providerHealth};
+module.exports={runtime,branch,bundle,legacy,hash,health,verify,signature,route,stages,providerMode,providerMonitoring,providerHealth,deferredActual};
 
 // Independent Expo observation, separate from the operator's native denominator.
 // Unique Expo users and eligible installations are different populations.

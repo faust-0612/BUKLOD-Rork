@@ -177,7 +177,10 @@ function collect({raw,ota},read=trusted,now=Date.now()){
     assert.equal(review.transitionDigest,observation.transitionDigest);
     Object.assign(observation,{authenticatedFinance:true,extendedReversal:true,ledgerReconciled:true,
       historyUnchanged:true,securityVerified:true});
-    if(b.monitoring?.mode===policy.providerMode){
+    if(policy.deferredActual(b)){
+      Object.assign(observation,{actualVerificationDeferred:true,providerReportsVerified:false,
+        eligibleInstallations:false,nativeLaunchAttempts:false,earlyCrashCoverage:false,assignmentCoverage:false});
+    }else if(b.monitoring?.mode===policy.providerMode){
       provider(load('provider'),b,now,raw);
       Object.assign(observation,{monitoring:b.monitoring,providerReportsVerified:true,
         eligibleInstallations:false,nativeLaunchAttempts:false,earlyCrashCoverage:false,assignmentCoverage:false});
