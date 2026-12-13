@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-saliksik-transport-recovery-20261204.json",
+  "objective": "Extend the existing SALIKSIK bounded fallback to provider connection failures and deadlines without adding an endpoint, grant or reward path.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "Read-only exact preflight found 1189 canonical chapters, all endpoint definitions, zero unexpected or anonymous grants, member access OFF, 17 grants and four reward rules held.",
+  "chosenApproach": "Treat connection failures and a reached deadline like the existing transient HTTP policy; retain one attempt per configured model. Sanitize response parse errors. Lock direct table and column ACL in fixture SQL.",
+  "selectionRationale": "Protects automatic member research from transient network interruption without retrying quota, bad credentials or bad provider output, or touching financial state.",
+  "riskAreas": [
+    "app-runtime",
+    "backend-security"
+  ],
+  "allowedPaths": [
+    "supabase/functions/saliksik-auto-v1/index.ts",
+    "tests/saliksik-provider-recovery-auth-security-20261203.test.mjs",
+    "supabase/tests/saliksik_auto_research_security_r4.sql",
+    ".buklod/scopes/genesis-saliksik-transport-recovery-20261204.json"
+  ],
+  "regressionTests": [
+    "tests/saliksik-provider-recovery-auth-security-20261203.test.mjs",
+    "supabase/tests/saliksik_auto_research_security_r4.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Bounded provider transport recovery in existing authenticated handler.",
+      "tests": [
+        "tests/saliksik-provider-recovery-auth-security-20261203.test.mjs"
+      ],
+      "preservedBehaviors": [
+        "No extra endpoints, no premature draft publication, no change to how review settles rewards."
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Preserves the existing service-only non-terminal hold and direct request/evidence table privacy.",
+      "tests": [
+        "tests/saliksik-provider-recovery-auth-security-20261203.test.mjs",
+        "supabase/tests/saliksik_auto_research_security_r4.sql"
+      ],
+      "preservedBehaviors": [
+        "No new privilege, no new secret, no production state change."
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "No fallbacks for rejected authentication, quota, invalid schema or malformed provider response; private output is not logged."
+  ],
+  "acceptanceChecks": [
+    "Mock success, timeout at fetch/body, connection error, two exhausted calls, denied status with no retry; isolated SQL access and cutover rollback.",
+    "Live provider readiness, controlled release verification and approval remain separate. No production test data."
+  ],
+  "alternativeApproaches": [
+    "Unbounded attempts increase quota pressure and can run past request deadlines; rejected.",
+    "A public provider health endpoint would add a new paid-call surface and does not attest review or settlement; rejected."
+  ]
+}

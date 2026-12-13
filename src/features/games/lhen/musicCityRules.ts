@@ -6,10 +6,12 @@ export const MELODY_LEVELS=[
  {notes:[3,2,0,1,2,3,0],tempoMs:450},
 ] as const;
 export type MelodyRound={level:number;notes:number[];index:number;misses:number;hintUsed:boolean;status:'playing'|'won'|'lost';score:number};
-export function createMelodyRound(level:number):MelodyRound{
+export function createMelodyRound(level:number,variation=0):MelodyRound{
  const s=MELODY_LEVELS[level];
  if(!s||!Number.isInteger(level))throw Error('Invalid melody level');
- return {level,notes:[...s.notes],index:0,misses:0,hintUsed:false,status:'playing',score:0};
+ let seed=(Math.imul(variation|0,0x9e3779b1)^level)||1;
+ const notes=variation?Array.from({length:s.notes.length},()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>13)%NOTE_NAMES.length;}):[...s.notes];
+ return {level,notes,index:0,misses:0,hintUsed:false,status:'playing',score:0};
 }
 export function hintMelody(r:MelodyRound):MelodyRound{
  if(r.status!=='playing'||r.hintUsed)return r;
@@ -36,11 +38,11 @@ export const BEAT_LEVELS:readonly BeatConfig[]=[
 ];
 export type BeatRound={level:number;target:boolean[][];draft:boolean[][];attempts:number;hintUsed:boolean;status:'playing'|'won'|'lost';score:number};
 function emptyBeat():boolean[][]{return Array.from({length:4},()=>Array<boolean>(8).fill(false));}
-export function createBeatRound(level:number):BeatRound{
+export function createBeatRound(level:number,variation=0):BeatRound{
  const cfg=BEAT_LEVELS[level];if(!cfg||!Number.isInteger(level))throw Error('Invalid beat level');
  const target=emptyBeat();
  const patterns=[cfg.kick,cfg.clap,cfg.hat,cfg.bell];
- patterns.forEach((line,track)=>line.forEach(step=>{if(!Number.isInteger(step)||step<0||step>7)throw Error('Invalid authored beat');target[track][step]=true;}));
+ patterns.forEach((line,track)=>line.forEach(step=>{if(!Number.isInteger(step)||step<0||step>7)throw Error('Invalid authored beat');target[track][variation?(step+((variation>>> (track*3))&7))%8:step]=true;}));
  return {level,target,draft:emptyBeat(),attempts:0,hintUsed:false,status:'playing',score:0};
 }
 export function toggleBeat(r:BeatRound,lane:number,step:number):BeatRound{

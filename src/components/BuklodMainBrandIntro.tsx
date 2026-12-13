@@ -5,9 +5,11 @@ import {
   Easing,
   Platform,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
+import { GENESIS_IDENTITY, isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import BuklodCenteredBrandMark, {
   BUKLOD_BRAND_LOGO_NATIVE,
   BUKLOD_BRAND_LOGO_WEB,
@@ -17,6 +19,28 @@ import {
   subscribeBuklodStartupChromeReady,
 } from '@/lib/buklodStartupChrome';
 
+/**
+ * Prevent premature native splash disappearance while the Genesis-only
+ * cinematic scene is code-split. The production intro remains unchanged.
+ */
+if (Platform.OS !== 'web' && isGenesisPreviewBuild()) {
+  void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+}
+
+const GenesisCinematicStartup = React.lazy(() =>
+  import('@/features/season2/genesis/GenesisCinematicStartup')
+);
+
+/**
+ * The seasonal backdrop is code-split and only mounts inside an explicitly
+ * non-production preview. Keep Season 1 boot and AdMob first-paint budget.
+ */
+const GenesisStartupAtmosphere = React.lazy(() =>
+  import('@/features/season2/genesis/GenesisVisuals').then(module => ({
+    default: module.GenesisAtmosphere,
+  }))
+);
+
 /*
  * BUKLOD_MAIN_CANONICAL_BRAND_R1
  *
@@ -24,12 +48,21 @@ import {
  * Asset source is the same canonical app icon used by Expo config.
  * No alternate/legacy logo may be rendered here.
  */
-export default function BuklodMainBrandIntro({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function BuklodMainBrandIntro({ children }: { children: React.ReactNode }) {
+  if (isGenesisPreviewBuild()) {
+    return (
+      <React.Suspense fallback={<View style={{ flex: 1, backgroundColor: '#050A19' }} />}>
+        <GenesisCinematicStartup>{children}</GenesisCinematicStartup>
+      </React.Suspense>
+    );
+  }
+  return <LegacyBrandIntro>{children}</LegacyBrandIntro>;
+}
+
+/** Keep all existing non-Genesis startup hooks and production rendering unchanged. */
+function LegacyBrandIntro({ children }: { children: React.ReactNode }) {
   const isWeb = Platform.OS === 'web';
+  const genesisPreview = isGenesisPreviewBuild();
 
   /* BUKLOD_WEB_INTRO_ONCE_PER_TAB_R2
    * The web startup brand is a boot-only experience. Browser back/forward
@@ -205,10 +238,17 @@ export default function BuklodMainBrandIntro({
           importantForAccessibility="no-hide-descendants"
           style={[
             isWeb ? styles.overlay : styles.nativeOverlay,
+            genesisPreview ? styles.genesisOverlay : null,
             { opacity: screenOpacity },
           ]}
         >
+          {genesisPreview ? (
+            <React.Suspense fallback={null}>
+              <GenesisStartupAtmosphere active={false} quality="minimal" surface="home" />
+            </React.Suspense>
+          ) : null}
           <BuklodCenteredBrandMark
+            showTagline={!genesisPreview}
             logoSize={isWeb ? BUKLOD_BRAND_LOGO_WEB : BUKLOD_BRAND_LOGO_NATIVE}
             lockToScreen={!isWeb}
             onLogoLoad={hideNativeSplash}
@@ -218,6 +258,17 @@ export default function BuklodMainBrandIntro({
             }}
             taglineStyle={{ opacity: textOpacity }}
           />
+          {genesisPreview ? (
+            <Animated.View pointerEvents="none" style={[
+              styles.genesisCopy,
+              { top: isWeb ? '73%' : NATIVE_SCREEN.height / 2 + BUKLOD_BRAND_LOGO_NATIVE / 2 + 18 },
+              { opacity: textOpacity },
+            ]}>
+              <Text style={styles.genesisTitle}>{GENESIS_IDENTITY.title}</Text>
+              <Text style={styles.genesisQuote}>{GENESIS_IDENTITY.subtitle}</Text>
+              <Text style={styles.genesisVerse}>{GENESIS_IDENTITY.verse}</Text>
+            </Animated.View>
+          ) : null}
         </Animated.View>
       ) : null}
     </View>
@@ -240,6 +291,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#FFFDF7',
   },
+  genesisOverlay: { backgroundColor: '#050A19' },
+  genesisCopy: { position: 'absolute', left: 18, right: 18, alignItems: 'center' },
+  genesisTitle: { color: '#F3D399', fontSize: 17, letterSpacing: 0.3,
+    fontWeight: '900', textAlign: 'center' },
+  genesisQuote: { color: '#FFF3D4', fontSize: 11, marginTop: 6,
+    fontWeight: '900', textAlign: 'center' },
+  genesisVerse: { color: '#D3E1FA', fontSize: 11, letterSpacing: 1.2,
+    marginTop: 5, textAlign: 'center' },
   nativeOverlay: {
     position: 'absolute',
     top: 0,

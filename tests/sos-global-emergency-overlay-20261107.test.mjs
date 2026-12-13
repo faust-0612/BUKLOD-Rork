@@ -31,7 +31,7 @@ test('Recipient push and tap route to the same global alert, old account payload
   assert.match(bridge, /String\(payload\?\.kind \?\? ''\) !== 'community_emergency'/);
   assert.match(bridge, /isBuklodEmergencyId\(id\)/);
   assert.match(bridge, /emitBuklodEmergencySignal\(\{ incidentId: id, origin: 'recipient' \}\)/);
-  assert.match(nativeNotifications, /emitBuklodEmergencySignal\(\{ incidentId:id, origin:'recipient' \}\)/);
+  assert.match(nativeNotifications, /emitBuklodEmergencySignal\(\{ incidentId:id, origin:'recipient', tapped:true \}\)/);
   assert.match(host, /\.eq\('user_id', owner\)/);
   assert.match(host, /\.eq\('kind', 'community_emergency'\)/);
   assert.match(host, /\.contains\('data', \{ help_request_id: incidentId \}\)/);
@@ -112,7 +112,7 @@ test('Push is primary; bounded foreground polling and dedupe recover missed push
 test('Current canonical SOS notification fan-out, expiry, limited radius and no-double-push preserved',()=>{
   assert.match(push, /notification\.kind === 'community_emergency'/);
   assert.match(push, /emergency_alert_mode_version/);
-  assert.match(push, /androidEmergencyReady \? 'buklod-emergency-v1' : 'buklod-activity-v2'/);
+  assert.match(push, /androidEmergencyReady \? 'buklod-emergency-v2' : 'buklod-activity-v2'/);
   assert.match(push, /ttl: isCommunityEmergency \? 600/);
   const server=read('supabase/functions/buklod-help-alert/index.ts');
   assert.match(server, /within1>=3\?1:within3>=3\?3:5/);

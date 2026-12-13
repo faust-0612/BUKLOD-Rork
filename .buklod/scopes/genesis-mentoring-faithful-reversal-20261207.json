@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "objective": "Implement auditable reversal of a credited Faithful Mentor achievement when an exact qualifying session is finally disqualified.",
+  "baseRef": "cf84579cee20046e5a87620ce9610f767b8a34ff",
+  "productionBaselineEvidence": "Existing private evidence helper supports extended receipts, but existing public operator only routes timed awards. Faithful achievement already queues integrity review for exact qualifying sessions. Production finance operator remains off.",
+  "chosenApproach": "New candidate exact case linkage with final upheld appeal and all-participant safeguard, use existing proven reversal transaction pattern, shared audit and finance hold records; extend current admin preview/apply without changing timed path.",
+  "selectionRationale": "Avoid new unrelated financial semantics or a parallel ledger; preserve operator API and existing reward amounts.",
+  "preserveBehaviors": [
+    "Timed award reversal remains unchanged, no auto-debit, no balance changes on pending credit void, closed/spent awards durable hold.",
+    "No new public RPC, private helper grants revoked, no activation or legacy finance changes."
+  ],
+  "alternativeApproaches": [
+    "Direct automatic reversal on review queue risks debit before appeal.",
+    "Add a separate finance ledger creates reconciliation risk."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-mentoring-faithful-reversal-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/mentoring_faithful_reversal_candidate.sql",
+    "tests/fixtures/mentoring-faithful-reversal-pglite-assertions.sql",
+    "scripts/db-reconcile/mentoring-finance-fixtures.mjs",
+    "tests/genesis-mentoring-faithful-reversal-security.test.mjs",
+    ".github/workflows/genesis-mentoring-faithful-reversal-qa.yml",
+    ".buklod/scopes/genesis-mentoring-faithful-reversal-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Synthetic full finance suite including final appeal, wrong case, disabled operator, closed and spent holds, claimed and pending reversal, audit failure rollback and exact replay.",
+    "Share source invalidation reversal and production-equivalent concurrency/ACL evidence remain separate blockers."
+  ],
+  "lockedFeatureChanges": []
+}

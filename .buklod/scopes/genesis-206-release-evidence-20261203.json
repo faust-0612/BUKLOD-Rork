@@ -1,0 +1,69 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-206-release-evidence-20261203.json",
+  "objective": "Verify the BUKLOD MAIN Genesis 2.0.6 backend and export-only Android release inputs without enabling or publishing them.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "Production project yhanxndaqbmuzbdqlblu readback and Android QA proof documented in docs/genesis-206-production-gate-evidence-20261203.md. This is not OTA readiness.",
+  "chosenApproach": "Use exact-source QA export, isolated PostgreSQL checks, fixed synthetic provider probe and official local-news proof.",
+  "selectionRationale": "Keeps QA reversible and preserves existing release and production data protections until the final review.",
+  "riskAreas": [
+    "release-identity",
+    "production-release"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-206-release-evidence-20261203.json",
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml",
+    ".github/workflows/genesis-206-provider-readiness.yml",
+    "docs/genesis-206-production-gate-evidence-20261203.md",
+    "scripts/db-reconcile/genesis-gemini-release-smoke.mjs",
+    "scripts/db-reconcile/genesis-gemini-release-smoke.test.mjs",
+    "scripts/db-reconcile/run-abaka-worker-isolated-qa.mjs",
+    "scripts/db-reconcile/run-open-discipleship-isolated-qa.mjs",
+    "scripts/db-reconcile/run-saliksik-canonical-cutover-qa.mjs",
+    "scripts/db-reconcile/saliksik_r4_canonical_cutover_candidate.sql",
+    "scripts/db-reconcile/saliksik_r4_release_preflight.sql",
+    "scripts/genesis-206-ci-export.cjs",
+    "scripts/government-feed-release-gate.mjs",
+    "scripts/test-bottom-nav-concurrency.cjs",
+    "scripts/test-pending-client-reconciliation-20261027.cjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs",
+    "tests/genesis-206-consolidated-export.test.cjs",
+    "tests/genesis-206-release-guard.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-release-guard.test.mjs",
+    "tests/genesis-206-consolidated-export.test.cjs",
+    "tests/buklod-igpat-retirement-release-marker-20261111.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Add export-only feature flag, provider, and local feed release checks without creating a publishing route.",
+      "preservedBehaviors": [
+        "Existing mandatory update, store distribution and publication protections stay unchanged."
+      ],
+      "tests": [
+        "tests/genesis-206-release-guard.test.mjs"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "No change to production grants, BP/QMP balances, payout, mandatory update or announcements.",
+    "Keep exact Android MAIN identity and existing standalone targets."
+  ],
+  "acceptanceChecks": [
+    "Run the repository protected feature and exact scope regression gates.",
+    "Verify the released backend and exact final artifact separately before handoff.",
+    "Replace retired runtime regex with behavioral checks of legacy production, Genesis RC and standalone isolation; keep marker-only publisher assertions.",
+    "Verify separate online-only Cluster and Organization retry handlers and retain production security checks."
+  ],
+  "alternativeApproaches": [
+    "Do not infer release readiness from Play Store availability.",
+    "Do not execute activation in the QA workflow or bypass the signed production gate."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}

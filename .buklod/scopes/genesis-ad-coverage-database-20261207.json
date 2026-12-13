@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "objective": "Complete isolated privacy, abuse-limit and retention QA for already-approved ad coverage v2 candidate without duplicating existing ad placement changes.",
+  "baseRef": "3d511fb92f33950e20070ea9cb02940b3a6d6394",
+  "productionBaselineEvidence": "Read-only catalog Dec 7 confirms v2 RPC/table absent; prior PR 1185 client placements already incorporated including normalized Connect inbox; production v1 unchanged.",
+  "chosenApproach": "Harden reviewed v2 schema only, strict event field allowlist, private bounded retention function and disposable PGlite QA.",
+  "selectionRationale": "No new SDK calls or ad display changes; maintain distinct operational v1 and coverage v2, avoid unnecessary personal data.",
+  "preserveBehaviors": [
+    "Existing ad placements, focus and route/consent gates unchanged.",
+    "No financial, reward, v1 telemetry or live scheduler changes."
+  ],
+  "alternativeApproaches": [
+    "Replay old placement patch would duplicate or regress newer slots.",
+    "Unbounded retention deletion risks DB load."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-ad-coverage-database-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/sql/buklod-ad-coverage-v2-candidate.sql",
+    "scripts/db-reconcile/run-genesis-ad-coverage-fixture.mjs",
+    "tests/genesis-ad-coverage-database-security.test.mjs",
+    ".github/workflows/genesis-ad-coverage-database-qa.yml",
+    "docs/BUKLOD_GLOBAL_AD_COVERAGE_RECOVERY_20261129.md",
+    ".buklod/scopes/genesis-ad-coverage-database-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Exact static inventory, authenticated hourly budget, replay, strict payload, ACL and bounded retention fixture PASS.",
+    "Actual production deployment, authorized retention scheduler, and genuine AdMob SDK visibility proof remain separate."
+  ],
+  "lockedFeatureChanges": []
+}

@@ -1,0 +1,49 @@
+name: Genesis production AAB candidate (build only)
+on:
+  push:
+    branches:
+      - dev/genesis-production-aab-native-baseline-20261202
+    paths:
+      - '.eas/workflows/genesis-production-aab-rc.yml'
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS_PROD_AAB_BUILD_20261202') }}
+concurrency:
+  group: genesis-production-aab-rc
+  cancel_in_progress: false
+jobs:
+  preflight:
+    name: Source and production identity preflight
+    environment: production
+    runs_on: linux-medium
+    image: sdk-57
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.ref_name == 'dev/genesis-production-aab-native-baseline-20261202' }}
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+      EXPO_PUBLIC_APP_ENV: production
+    steps:
+      - uses: eas/checkout
+      - name: Exact source and locked dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          timeout 8m npm ci --no-audit --no-fund
+      - name: Native config and critical source gates
+        run: |
+          set -euo pipefail
+          node scripts/genesis-production-aab-preflight.cjs --environment
+          node scripts/verify-production-ads-env.cjs
+          npm run genesis:theme:gate
+          npm run release:gate
+          timeout 12m npx --no-install tsc --noEmit
+          node --test tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs tests/genesis-main-home-no-empire-20261124.test.mjs tests/ptt-media-audio-mixing-20261111.test.mjs
+          node scripts/build-empire-godot-pack.mjs --out=/tmp/genesis-rc-pack.zip
+          test -s /tmp/genesis-rc-pack.zip
+          echo "GENESIS_AAB_SOURCE_PREFLIGHT_PASS"
+  build_aab:
+    name: Signed MAIN Android AAB only
+    needs: [preflight]
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.ref_name == 'dev/genesis-production-aab-native-baseline-20261202' }}
+    type: build
+    params:
+      platform: android
+      profile: season2-genesis-production-aab
+      message: Genesis 2.0.6 production candidate - no Play submission

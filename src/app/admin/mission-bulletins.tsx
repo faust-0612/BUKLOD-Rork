@@ -1,4 +1,5 @@
 /* PATCH_161C1_MISSION_BULLETIN_PHOTO */
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import {
   decode as decodeBulletinMedia,
 } from 'base64-arraybuffer';
@@ -148,8 +149,7 @@ export default function MissionBulletinsScreen() {
 
 
         const result =
-          await ImagePicker
-            .launchImageLibraryAsync({
+          await launchResilientMediaLibrary({
               mediaTypes:
                 ['images'] as any,
               allowsEditing:

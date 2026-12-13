@@ -250,7 +250,12 @@ export function mergeConnectServerMessages<T extends MergeableMessage>(
     String(item.id).startsWith('local-')
   );
 
+  const serverIds = new Set(server.map(row => String(row.id)));
   const keptLocals = locals.filter(local => {
+    const candidate = String(local.id).slice(6);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate)) {
+      return !serverIds.has(candidate) && (local.delivery_state === 'pending' || local.delivery_state === 'not_sent');
+    }
     if (local.delivery_state === 'not_sent') {
       return true;
     }
@@ -341,6 +346,25 @@ export function connectScrollAction(args: {
  * measured height inserted before the visible history. Do this ONCE for a
  * history prepend; ordinary media/layout updates must never adjust the list.
  */
+export function connectCanConfirmLatestJump(args: {
+  anchored: boolean;
+  atEnd: boolean;
+  latestMessageId: string | null;
+  viewableIds: ReadonlySet<string>;
+}): boolean {
+  return args.anchored && args.atEnd && args.latestMessageId !== null &&
+    args.viewableIds.has(args.latestMessageId);
+}
+
+/** Follow the last row through keyboard reflows unless the user is scrolling. */
+export function connectFollowingLatest(args: {
+  composerFocused: boolean;
+  jumpPending: boolean;
+  userInteracting: boolean;
+}): boolean {
+  return !args.userInteracting && (args.composerFocused || args.jumpPending);
+}
+
 export function connectOlderPrependScrollOffset(
   anchor: { offset: number; height: number } | null,
   currentHeight: number
@@ -595,6 +619,19 @@ export function visibleReaderAvatars<T>(
     shown: readers.slice(0, max),
     extra: Math.max(0, readers.length - max),
   };
+}
+
+/** Latest verified room cursor among displayed readers; never infer from send time. */
+export function latestConnectReaderReadAt(
+  readers: Array<{ lastReadAt?: string | null }>
+): Date | null {
+  let latest = Number.NEGATIVE_INFINITY;
+  for (const reader of readers) {
+    if (!reader.lastReadAt) continue;
+    const timestamp = Date.parse(reader.lastReadAt);
+    if (Number.isFinite(timestamp)) latest = Math.max(latest, timestamp);
+  }
+  return Number.isFinite(latest) ? new Date(latest) : null;
 }
 
 export function connectPhotoSlots(args: {

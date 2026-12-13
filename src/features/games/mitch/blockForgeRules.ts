@@ -21,6 +21,7 @@ export type BlockState = {
   board: number[][];
   hand: (number | null)[];
   round: number;
+  variation?:number;
   score: number;
   cleared: number;
   moves: number;
@@ -30,14 +31,15 @@ export type BlockState = {
 export const emptyBlockBoard = (): number[][] =>
   Array.from({ length: BLOCK_SIZE }, () => Array<number>(BLOCK_SIZE).fill(0));
 
-export function blockHand(round: number): number[] {
+export function blockHand(round: number,variation=0): number[] {
   if (!Number.isInteger(round) || round < 0) throw new Error('Invalid block round');
+  if(variation){let x=(Math.imul(variation|0,0x9e3779b1)^Math.imul(round+1,0x85ebca6b))||1;return Array.from({length:3},()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>16)%BLOCK_SHAPES.length;});}
   // Stable per-round hand; never depend on global random state or user ID.
   return [(round * 3 + 4) % BLOCK_SHAPES.length, (round * 5 + 1) % BLOCK_SHAPES.length, (round * 7 + 0) % BLOCK_SHAPES.length];
 }
 
-export function createBlockState(): BlockState {
-  return { board: emptyBlockBoard(), hand: blockHand(0), round: 0, score: 0, cleared: 0, moves: 0, status: 'playing' };
+export function createBlockState(variation=0): BlockState {
+  return { board: emptyBlockBoard(), hand: blockHand(0,variation), ...(variation?{variation}:{}), round: 0, score: 0, cleared: 0, moves: 0, status: 'playing' };
 }
 
 export function canPlaceBlock(board: readonly (readonly number[])[], shapeId: number, row: number, col: number): boolean {
@@ -77,11 +79,12 @@ export function placeBlock(state: BlockState, slot: number, row: number, col: nu
   let round = state.round;
   if (hand.every(item => item === null)) {
     round += 1;
-    hand = blockHand(round);
+    hand = blockHand(round,state.variation);
   }
   const score = state.score + points;
   return {
     board: next,
+    ...(state.variation?{variation:state.variation}:{}),
     hand,
     round,
     score,

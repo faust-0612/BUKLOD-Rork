@@ -1,0 +1,62 @@
+{
+  "contractVersion": 2,
+  "baseRef": "5fde0844d778530b9ab928d63ec60e4ebeb69690",
+  "objective": "Show current signed-in member verification for the exact authorized Mentoring session.",
+  "productionBaselineEvidence": "Draft exact QA 48254903752 was green. Active production confirmation endpoint and payout behavior not verified.",
+  "chosenApproach": "Only read status after scoped session membership resolves; replace prior snapshots during refresh and fence replies by signed-in actor and screen generation.",
+  "selectionRationale": "An invitation/session link is not evidence of membership, and an old verified display is not current server proof.",
+  "alternativeApproaches": [
+    "Fetching every session creates unnecessary calls.",
+    "Deriving verification from attendance or local confirmation is not server evidence."
+  ],
+  "preserveBehaviors": [
+    "Existing read-only confirmation RPC and authorization; no change to award, escrow, reversal, worker or permission behavior."
+  ],
+  "riskAreas": [
+    "Member data isolation",
+    "Stale verification display"
+  ],
+  "acceptanceChecks": [
+    "Mounted signed-in card checks authorized links only; failed refresh clears old status, an account switch rejects delayed results, and rewards stay separate."
+  ],
+  "regressionTests": [
+    "tests/genesis-mentoring-verification-readback.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-mentoring-verification-readback-20261209.json",
+    "src/components/BuklodTimedMentoringCard.tsx",
+    "tests/genesis-mentoring-verification-readback.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "cluster-faith",
+      "reason": "Maintain account-safe Mentoring evidence on session links and refresh.",
+      "preservedBehaviors": [
+        "Server ownership and verification remain authoritative."
+      ],
+      "tests": [
+        "tests/genesis-mentoring-verification-readback.test.cjs"
+      ]
+    },
+    {
+      "id": "app-runtime",
+      "reason": "Maintain account-safe Mentoring evidence on session links and refresh.",
+      "preservedBehaviors": [
+        "Server ownership and verification remain authoritative."
+      ],
+      "tests": [
+        "tests/genesis-mentoring-verification-readback.test.cjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Maintain account-safe Mentoring evidence on session links and refresh.",
+      "preservedBehaviors": [
+        "Server ownership and verification remain authoritative."
+      ],
+      "tests": [
+        "tests/genesis-mentoring-verification-readback.test.cjs"
+      ]
+    }
+  ]
+}

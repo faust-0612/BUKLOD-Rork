@@ -1,7 +1,7 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
@@ -158,7 +158,7 @@ export default function KlAdminMediaUpload({ episodeNumber, episodeId: overrideI
 
   const uploadImage = () => {
     void perform('Pumipili ng larawan', async () => {
-      const picked = await ImagePicker.launchImageLibraryAsync({
+      const picked = await launchResilientMediaLibrary({
         mediaTypes: ['images'], allowsEditing: false, base64: true, quality: 0.85,
       });
       if (picked.canceled || !picked.assets[0]) {

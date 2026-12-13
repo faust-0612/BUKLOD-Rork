@@ -736,6 +736,10 @@ export function buklodNotificationTarget(
     scopeId
   );
 
+  if (kind === 'formation_mentee_follow_up') {
+    return { path: buildScopedWorkspacePath('home', scopeId), scopeId };
+  }
+
   if (data.conversation_id) {
     return {
       path: buildScopedConnectThreadPath({

@@ -1,0 +1,21 @@
+import { buildDailyReportCoverage } from '../supabase/functions/buklod-admob-revenue-preview-sync/daily-report-coverage.mjs';
+import test from 'node:test';
+test('daily report coverage, corrections and malformed reports', ()=>{
+ const app='test-app',key='2026-12',end='2026-12-03',tz='Asia/Manila';
+ const header={header:{dateRange:{startDate:{year:2026,month:12,day:1},endDate:{year:2026,month:12,day:3}},localizationSettings:{currencyCode:'PHP'}}};
+ const row=(day,value)=>({row:{dimensionValues:{APP:{value:app},DATE:{value:day}},metricValues:{ESTIMATED_EARNINGS:{microsValue:value}}}});
+ const footer={footer:{matchingRowCount:'2'}};
+ const report=[header,row('20261201','5000000'),row('20261203','0'),footer];
+ const call=(r=report,zone=tz)=>buildDailyReportCoverage(r,app,key,end,zone);
+ const check=(v,msg)=>{if(!v)throw Error(msg);};
+ const reject=(fn)=>{let failed=false;try{fn()}catch{failed=true}check(failed,'Expected rejection');};
+ let p=call(); check(p.totalMicros==='5000000'&&p.days[1].earningsMicros===null&&p.days[2].earningsMicros==='0'&&p.cashCredited===false,'missing/zero distinction');
+ p=call([header,row('20261201','6000000'),row('20261203','0'),footer]); check(p.days[0].earningsMicros==='6000000','corrected prior day');
+ reject(()=>call([header,row('20261201','5'),row('20261201','6'),footer]));
+ reject(()=>call([header,row('20261201','5'),row('20261204','6'),footer]));
+ reject(()=>call([header,row('20261201','5'),row('20261203','6'),{footer:{matchingRowCount:'3'}}]));
+ reject(()=>call([header,row('20261201','5'),row('20261203','6'),{footer:{matchingRowCount:'2',warnings:[{}]}}]));
+ reject(()=>call(report,'UTC'));
+ reject(()=>call(report.slice(0,-1)));
+ return 8;
+});

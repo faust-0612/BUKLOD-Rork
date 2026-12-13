@@ -1,0 +1,36 @@
+{
+  "contractVersion": 2,
+  "objective": "Package the already verified extended mentoring reversal and scanner for guarded transactional standby installation, without activating production.",
+  "baseRef": "df5375455032350bc3f34f07cd015327c3744b28",
+  "productionBaselineEvidence": "Dec 7 live read-only catalog: existing five function signatures, definition fingerprints and ACLs captured; replaced three source bodies match reviewed baseline. Six new functions and two private tables absent, finance and dispatcher flags and cron OFF.",
+  "chosenApproach": "Separate generation-only exact baseline guard, existing verified candidates in dependency order, one SQL transaction, post-install privilege and standby checks. Rehearse exact generated transaction against the full existing synthetic baseline, not merely separate candidate files.",
+  "selectionRationale": "Prevents overwriting production drift or partially installing extended finance while retaining protected release boundary.",
+  "preserveBehaviors": [
+    "No SQL executed by generator. No flag enable, worker start, existing ledger or learner mutation.",
+    "Existing timed reward and finance operator semantics preserved; coordinated release remains separately gated."
+  ],
+  "alternativeApproaches": [
+    "Blind SQL execution risks overwriting changed functions.",
+    "Independent migrations can leave partial finance schema."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-mentoring-finance-standby-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/compose-genesis-mentoring-finance-standby.mjs",
+    "tests/genesis-mentoring-finance-standby-security.test.mjs",
+    "docs/genesis-mentoring-finance-standby.md",
+    ".github/workflows/genesis-mentoring-finance-standby-package-qa.yml",
+    ".buklod/scopes/genesis-mentoring-finance-standby-20261207.json",
+    "scripts/db-reconcile/run-genesis-mentoring-finance-standby-fixture.mjs"
+  ],
+  "acceptanceChecks": [
+    "Generation-only source QA verifies wrapper, dependency order, pre/post guard and malformed input rejection.",
+    "Disposable full transaction replay, exact authenticated production-equivalent proof, protected deployment approval and rollback evidence remain required.",
+    "Execute exact generated package in pinned isolated PGlite using unmodified production fingerprint expectations; reject ACL drift and active job, inject late postflight failure and prove rollback; compare BP/QMP snapshots and exercise all extended behavior fixtures."
+  ],
+  "lockedFeatureChanges": []
+}

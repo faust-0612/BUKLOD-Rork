@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
@@ -134,7 +135,7 @@ export default function MentorTeachingPhotoEvidence() {
     }
     const selection = source === 'camera'
       ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, allowsEditing: false })
-      : await ImagePicker.launchImageLibraryAsync({
+      : await launchResilientMediaLibrary({
           mediaTypes: ['images'], quality: 1, allowsEditing: false,
           allowsMultipleSelection: false,
         });

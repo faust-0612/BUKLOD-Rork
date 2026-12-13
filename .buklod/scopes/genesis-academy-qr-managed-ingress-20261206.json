@@ -1,0 +1,67 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare a bounded Academy QR gateway without disabling the existing Supabase JWT boundary or exposing privileged credentials.",
+  "baseRef": "7c27cdba334fed9fb60f766f70a6449c573248ce",
+  "productionBaselineEvidence": "Current Expo web returned SPA fallback rather than QR assets; Supabase v1 verifier remains JWT-protected standby. No live gateway or rate-limit evidence exists.",
+  "chosenApproach": "Create separately deployable managed WAF ingress and a new opt-in token-guarded Supabase upstream; no v1 changes and no direct browser credential.",
+  "selectionRationale": "Keep membership records and service credentials isolated while making status verification testable with disposable fixtures before activation.",
+  "preserveBehaviors": [
+    "Keep v1, certificate identifiers and existing issuer untouched.",
+    "Keep JWT verification required and closed unless both services and the managed limiter are ready."
+  ],
+  "alternativeApproaches": [
+    "Direct anonymous browser call rejected: cannot clear the protected Edge gateway safely.",
+    "Disabling JWT or service-role forwarding rejected: exceeds minimum privileges and bypasses the security boundary."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "app-runtime"
+  ],
+  "regressionTests": [
+    "tests/academy-qr-ingress-security.test.mjs",
+    "tests/academy-qr-upstream-security.test.mjs",
+    "supabase/tests/academy_qr_ingress_v2_role_contract.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-academy-qr-managed-ingress-20261206.json",
+    ".github/workflows/academy-qr-managed-ingress-qa.yml",
+    "docs/academy-qr-managed-ingress.md",
+    "services/academy-qr-ingress/academy-qr-ingress.mjs",
+    "services/academy-qr-ingress/api/verify-academy-qr.mjs",
+    "services/academy-qr-ingress/package-lock.json",
+    "services/academy-qr-ingress/package.json",
+    "supabase/functions/buklod-academy-verify-paper-v2/index.ts",
+    "supabase/tests/academy_qr_ingress_v2_role_contract.sql",
+    "tests/academy-qr-ingress-security.test.mjs",
+    "tests/academy-qr-upstream-security.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Local synthetic proof crosses only the metered ingress with the gateway-only token.",
+    "Postgres ACL verifies the lookup remains service-role only and budget table inaccessible.",
+    "Production WAF, server secrets and hosted browser asset proof required before activation."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add a standby status-only upstream without modifying the existing verifier or certificate issuance.",
+      "preservedBehaviors": [
+        "Do not grant public lookup or change the issuer’s saved records."
+      ],
+      "tests": [
+        "tests/academy-qr-upstream-security.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Require JWT gateway, QR-scoped interservice token and bounded status response behind managed limits.",
+      "preservedBehaviors": [
+        "Only service_role may call the bounded status lookup; private metadata cannot leave the function."
+      ],
+      "tests": [
+        "tests/academy-qr-ingress-security.test.mjs",
+        "tests/academy-qr-upstream-security.test.mjs",
+        "supabase/tests/academy_qr_ingress_v2_role_contract.sql"
+      ]
+    }
+  ]
+}

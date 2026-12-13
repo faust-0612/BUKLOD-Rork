@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -98,6 +99,7 @@ export default function BayanihanScreen() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const ownerRef = useRef<string | null>(null);
   const requestRef = useRef(0);
+  const inFlightRef = useRef(false);
   const lastSyncedRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -117,15 +119,17 @@ export default function BayanihanScreen() {
     }
     if (!force && lastSyncedRef.current > 0
       && Date.now() - lastSyncedRef.current < 30_000) return;
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     const request = ++requestRef.current;
     try {
       setError('');
       setQmpError('');
       setSupportCode(null);
       const [financialResult, communityResult, referralResult, monthlyResult] = await Promise.allSettled([
-        loadMyBuklodFinancialSummaryV3(),
+        withBuklodTimeout(loadMyBuklodFinancialSummaryV3(), 22000, 'Financial summary'),
         withBuklodTimeout(loadMyCommunityContribution(), 8000, 'Community QMP'),
-        loadMyBuklodReferralReconciliationV1(),
+        withBuklodTimeout(loadMyBuklodReferralReconciliationV1(), 10000, 'Referral reconciliation'),
         withBuklodTimeout(loadMyBuklodMonthlyEarnings(), 8000, 'Monthly Earnings'),
       ]);
       if (request !== requestRef.current) return;
@@ -174,7 +178,7 @@ export default function BayanihanScreen() {
         setLastUpdatedAt(null);
       }
     } finally {
-      if (request === requestRef.current) setLoading(false);
+      if (request === requestRef.current) { inFlightRef.current = false; setLoading(false); }
     }
   }, [t, userId, authLoading]);
 
@@ -192,7 +196,9 @@ export default function BayanihanScreen() {
       setLoading(true);
     }
     void load();
-    return () => { ++requestRef.current; };
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') void load(true); });
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 60_000 + Math.floor(Math.random() * 30_000));
+    return () => { ++requestRef.current; inFlightRef.current = false; clearInterval(timer); listener.remove(); };
   }, [load, userId]));
 
   const refresh = useCallback(async () => {

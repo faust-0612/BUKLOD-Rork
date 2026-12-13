@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -30,6 +31,9 @@ import { repairMojibakeText } from '@/lib/repairMojibakeText';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
+import { GENESIS_GALAXY_IMAGES } from '@/features/season2/genesis/genesisGalleryAssets';
+const GENESIS_WALL = isGenesisPreviewBuild();
 import { ConnectThemeProvider } from '@/providers/ConnectThemeProvider';
 
 const MAX_BUBBLES = 14;
@@ -43,95 +47,30 @@ function firstName(name: string) {
   return String(name ?? 'Member').trim().split(/\s+/)[0] || 'Member';
 }
 
-function isExpired(expiresAt: string | null | undefined, now = Date.now()) {
-  if (!expiresAt) return false;
-  const expires = new Date(expiresAt).getTime();
-  return Number.isFinite(expires) && expires <= now;
-}
-
-async function pruneExpiredContactNotes(
-  rows: ConnectSuggestedContact[],
-): Promise<ConnectSuggestedContact[]> {
-  const ids = [
-    ...new Set(
-      rows
-        .map(row => String(row.user_id ?? '').trim())
-        .filter(Boolean),
-    ),
-  ];
-
-  if (!ids.length) return rows;
-
-  try {
-    const { data, error } = await supabase
-      .from('buklod_profile_status')
-      .select('user_id, quick_note_expires_at')
-      .in('user_id', ids);
-
-    if (error) return rows;
-
-    const expired = new Set<string>();
-    const now = Date.now();
-
-    for (const row of data ?? []) {
-      const userId = String(row.user_id ?? '').trim();
-      if (
-        userId &&
-        row.quick_note_expires_at &&
-        isExpired(String(row.quick_note_expires_at), now)
-      ) {
-        expired.add(userId);
-      }
-    }
-
-    if (!expired.size) return rows;
-
-    return rows.map(row =>
-      expired.has(row.user_id)
-        ? { ...row, quick_note: null }
-        : row,
-    );
-  } catch {
-    return rows;
-  }
-}
-
-function hoursLeftLabel(
-  expiresAt: string | null | undefined,
-  now: number,
-) {
-  if (!expiresAt) return '';
-  const diff = new Date(expiresAt).getTime() - now;
-  if (!Number.isFinite(diff) || diff <= 0) return '';
-  const hours = Math.min(24, Math.max(1, Math.ceil(diff / 3600000)));
-  return `${hours}h`;
-}
+// All Notes are persistent; no expiry filtering or extra Note-only network read.
 
 function NoteBubble({
   note,
   textColor,
   secondaryColor = textColor,
+  labelBackground,
   editable = false,
   mine = false,
-  expiresAt = null,
-  now = Date.now(),
   saving = false,
   onSave,
 }: {
   note?: string | null;
   textColor: string;
   secondaryColor?: string;
+  labelBackground?: string;
   editable?: boolean;
   mine?: boolean;
-  expiresAt?: string | null;
-  now?: number;
   saving?: boolean;
   onSave?: (value: string) => Promise<boolean>;
 }) {
   const value = repairMojibakeText(String(note ?? '')).trim();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
-  const timeLabel = mine ? hoursLeftLabel(expiresAt, now) : '';
 
   useEffect(() => {
     if (!editing) setDraft(value);
@@ -193,7 +132,11 @@ function NoteBubble({
         onPress={() => setEditing(true)}
         style={styles.noteAddWrap}
       >
-        <Text style={[styles.noteAddText, { color: secondaryColor }]}>
+        <Text style={[
+          styles.noteAddText,
+          { color: secondaryColor, backgroundColor: labelBackground },
+          GENESIS_WALL && { opacity: 1 },
+        ]}>
           Add note
         </Text>
       </Pressable>
@@ -216,24 +159,21 @@ function NoteBubble({
           {value}
         </Text>
       </View>
-      {timeLabel ? (
-        <Text style={[styles.noteTime, { color: secondaryColor }]}>
-          {timeLabel}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
 
 function BuklodCommunityConnectRail() {
-  const { theme } = useBuklodTheme();
+  const { theme, paletteId } = useBuklodTheme();
+  // Only back the labels where First Light can place a planet behind them.
+  const labelBackground = GENESIS_WALL && paletteId === 'cloudWhite'
+    ? 'rgba(255,254,250,0.88)' : undefined;
   const { profile, user } = useAuth();
   const [contacts, setContacts] = useState<ConnectSuggestedContact[]>([]);
   const [searchContacts, setSearchContacts] = useState<ConnectSuggestedContact[]>([]);
   const [query, setQuery] = useState('');
   const [selfNote, setSelfNote] = useState<MessagesStatusNote | null>(null);
   const [selfSaving, setSelfSaving] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
 
   const currentUser = useMemo(() => {
     const userId = String(
@@ -270,9 +210,7 @@ function BuklodCommunityConnectRail() {
 
     if (viewerRef.current !== viewerId) return;
     if (contactsResult.status === 'fulfilled') {
-      const clean = await pruneExpiredContactNotes(
-        contactsResult.value.slice(0, MAX_BUBBLES),
-      );
+      const clean = contactsResult.value.slice(0, MAX_BUBBLES);
       if (viewerRef.current === viewerId) {
         // Preserve the painted list when an intermittent read comes back empty.
         setContacts(previous => clean.length ? clean : previous);
@@ -283,7 +221,6 @@ function BuklodCommunityConnectRail() {
       setSelfNote(selfNoteResult.value);
     }
 
-    if (viewerRef.current === viewerId) setNow(Date.now());
   }, [viewerId]);
 
   // Hydrate per-user notes and avatars without a blank/loading flash.
@@ -316,12 +253,6 @@ function BuklodCommunityConnectRail() {
     const interval = setInterval(() => { void refreshRail(); }, NOTE_REFRESH_MS);
     return () => { clearInterval(interval); };
   }, [viewerId, refreshRail]));
-
-  useEffect(() => {
-    if (selfNote && isExpired(selfNote.expires_at, now)) {
-      setSelfNote(null);
-    }
-  }, [now, selfNote]);
 
   useEffect(() => {
     const clean = query.trim();
@@ -366,7 +297,7 @@ function BuklodCommunityConnectRail() {
 
         const enriched =
           await enrichConnectSuggestedContactsWithNotes(mapped);
-        const cleanRows = await pruneExpiredContactNotes(enriched);
+        const cleanRows = enriched;
 
         if (!cancelled) setSearchContacts(cleanRows);
       })();
@@ -422,7 +353,6 @@ function BuklodCommunityConnectRail() {
     try {
       const saved = await saveMessagesStatusNote(value);
       setSelfNote(saved);
-      setNow(Date.now());
       return !!saved;
     } catch (error) {
       console.warn(
@@ -446,12 +376,9 @@ function BuklodCommunityConnectRail() {
       rank_name: null,
       thread_id: null,
       unread_count: 0,
-      quick_note:
-        selfNote && !isExpired(selfNote.expires_at, now)
-          ? selfNote.quick_note
-          : null,
+      quick_note: selfNote?.quick_note ?? null,
     };
-  }, [currentUser, now, selfNote]);
+  }, [currentUser, selfNote]);
 
   if (!selfContact && !visibleContacts.length && !searching) {
     return null;
@@ -459,6 +386,7 @@ function BuklodCommunityConnectRail() {
 
   return (
     <View style={styles.shell}>
+      {GENESIS_WALL && paletteId !== 'cloudWhite' ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Image source={GENESIS_GALAXY_IMAGES.nebula} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.20}]}/></View> : null}
       <View style={styles.searchWrap}>
         <ConnectInboxSearch
           inline
@@ -480,10 +408,9 @@ function BuklodCommunityConnectRail() {
               note={selfContact.quick_note}
               textColor="#173626"
               secondaryColor={theme.textSecondary}
+              labelBackground={labelBackground}
               editable
               mine
-              expiresAt={selfNote?.expires_at}
-              now={now}
               saving={selfSaving}
               onSave={persistSelfNote}
             />
@@ -499,11 +426,11 @@ function BuklodCommunityConnectRail() {
 
             <Text
               numberOfLines={1}
-              style={[styles.name, { color: theme.textPrimary }]}
+              style={[styles.name, { color: theme.textPrimary, backgroundColor: labelBackground }]}
             >
               {firstName(selfContact.full_name)}
             </Text>
-            <Text numberOfLines={1} style={[styles.rank, { color: theme.textMuted }]}>
+            <Text numberOfLines={1} style={[styles.rank, { color: theme.textMuted, backgroundColor: labelBackground }]}>
               My note
             </Text>
           </View>
@@ -521,6 +448,7 @@ function BuklodCommunityConnectRail() {
               <ConnectTappableAvatar
                 userId={contact.user_id}
                 name={contact.full_name}
+                rankName={contact.rank_name}
                 uri={contact.avatar_url}
                 size={AVATAR_SIZE}
                 onPress={() => openConversation(contact)}
@@ -547,6 +475,7 @@ function BuklodCommunityConnectRail() {
                 styles.name,
                 {
                   color: theme.textSecondary,
+                  backgroundColor: labelBackground,
                   fontWeight: contact.unread_count > 0 ? '900' : '800',
                 },
               ]}
@@ -556,7 +485,7 @@ function BuklodCommunityConnectRail() {
 
             <Text
               numberOfLines={1}
-              style={[styles.rank, { color: theme.textMuted }]}
+              style={[styles.rank, { color: theme.textMuted, backgroundColor: labelBackground }]}
             >
               {contact.rank_name || 'Circle Starter V'}
             </Text>
@@ -579,6 +508,7 @@ const styles = StyleSheet.create({
   shell: {
     paddingTop: 2,
     paddingBottom: 2,
+    overflow: 'hidden',
   },
   searchWrap: {
     paddingHorizontal: 12,

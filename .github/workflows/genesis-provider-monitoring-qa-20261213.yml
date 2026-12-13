@@ -1,0 +1,19 @@
+name: Genesis provider monitoring policy focused QA (NO DEPLOY)
+on:
+  push:
+    branches: [dev/genesis-provider-monitoring-20261213]
+    paths: ['scripts/genesis-release-policy.cjs','scripts/genesis-release-verifier.cjs','scripts/genesis-release-collector.cjs','tests/genesis-release-provider-monitoring.test.cjs','.github/workflows/genesis-provider-monitoring-qa-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/genesis-release-provider-monitoring.test.cjs tests/genesis-release-v2.test.cjs

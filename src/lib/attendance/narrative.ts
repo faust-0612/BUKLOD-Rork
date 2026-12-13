@@ -36,17 +36,17 @@ function trendDirection(metrics: AttendanceMetrics) {
 export function generateAttendanceNarrative(
   dataset: AttendanceReportDataset
 ): NarrativeSection[] {
-  const { metrics, filters, records } = dataset;
+  const { metrics, filters } = dataset;
   const [methodName, methodCount] = topMethod(metrics);
   const attended = metrics.status.present + metrics.status.late;
 
   const summary =
     metrics.totalRecords === 0
       ? `No attendance records matched ${filters.dateFrom} through ${filters.dateTo} for this scope.`
-      : `${metrics.totalRecords} attendance records from ${metrics.uniqueParticipants} unique participants. Attendance rate (present + late) is ${metrics.attendanceRate}%.`;
+      : `${metrics.totalRecords} attendance records from ${metrics.uniqueParticipants} unique participants. ${metrics.attendanceRate}% of recorded entries are present or late; there is no verified expected roster in this report.`;
 
   const trend = metrics.comparison.available
-    ? `${trendDirection(metrics)} Attendance rate moved ${metrics.comparison.deltaRate >= 0 ? '+' : ''}${metrics.comparison.deltaRate} points (${metrics.comparison.label}).`
+    ? `${trendDirection(metrics)} Present-or-late share of recorded entries moved ${metrics.comparison.deltaRate >= 0 ? '+' : ''}${metrics.comparison.deltaRate} points (${metrics.comparison.label}).`
     : 'Insufficient comparison data for period-over-period trend analysis.';
 
   const statusDistribution =
@@ -64,17 +64,13 @@ export function generateAttendanceNarrative(
     metrics.totalRecords === 0
       ? 'No daily pattern detected in the selected range.'
       : peakDay && peakDay.count > 0
-        ? `Peak activity on ${peakDay.date} with ${peakDay.count} records (${peakDay.present} present, ${peakDay.late} late). QR check-ins: ${metrics.methods.qr ?? 0}; location/self cluster check-ins: ${(metrics.methods.cluster_self ?? 0) + (metrics.methods.location ?? 0)}.`
+        ? `Peak activity on ${peakDay.date} with ${peakDay.count} records (${peakDay.present} present, ${peakDay.late} late). QR check-ins: ${metrics.methods.qr ?? 0}; location/self cluster check-ins: ${(metrics.methods.cluster_self ?? 0) + (metrics.methods.location ?? 0) + (metrics.methods.home_checkin ?? 0)}.`
         : 'Activity was spread evenly across the selected dates.';
 
   const evaluation =
     metrics.totalRecords === 0
       ? 'Evaluation deferred until attendance data is recorded for this scope and date range.'
-      : metrics.attendanceRate >= 85
-        ? `Strong participation with ${attended} attended records and ${metrics.status.late} late arrivals.`
-        : metrics.attendanceRate >= 60
-          ? `Moderate participation at ${metrics.attendanceRate}%. Review late (${metrics.status.late}) and absent (${metrics.status.absent}) counts.`
-          : `Participation below target at ${metrics.attendanceRate}%. ${metrics.status.absent} absent records need follow-up.`;
+      : `${attended} recorded entries are present or late. No record means unknown, not absent; an expected roster is needed to assess overall turnout.`;
 
   const recommendations: string[] = [];
 
@@ -110,7 +106,7 @@ export function generateAttendanceNarrative(
 
   if (recommendations.length === 0) {
     recommendations.push(
-      'Maintain current attendance methods; metrics are within expected ranges for this period.'
+      'Review recorded entries with the event roster before drawing conclusions about overall turnout.'
     );
   }
 

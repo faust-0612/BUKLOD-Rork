@@ -1,3 +1,4 @@
+import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import React from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -15,7 +16,8 @@ const destinations = [
 /** Two-column touch-safe quick launchers on phones; grow to one column
  * for very narrow layouts or extremely large accessibility fonts. */
 export default function BuklodHomeDestinations() {
-  const { theme } = useBuklodTheme();
+  const { theme,paletteId } = useBuklodTheme();
+  const genesisLight=isGenesisPreviewBuild()&&paletteId==='cloudWhite';
   const { width, fontScale } = useWindowDimensions();
   const suggestedColumns = buklodVisualColumns(width, fontScale);
   const columns = width >= 360 && fontScale < 1.8
@@ -34,7 +36,7 @@ export default function BuklodHomeDestinations() {
               minHeight: buklodVisual.size.touch + 6, paddingVertical: 9,
               paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 9,
               borderRadius: buklodVisual.radius.control, borderWidth: 1, borderColor: theme.border,
-              backgroundColor: pressed ? theme.accentSoft : theme.surface,
+              backgroundColor: pressed ? theme.accentSoft : genesisLight ? 'rgba(255,254,250,.82)' : theme.surface,
             })}>
             <MaterialCommunityIcons name={item.icon} size={21} color={theme.accent} />
             <Text allowFontScaling numberOfLines={2}

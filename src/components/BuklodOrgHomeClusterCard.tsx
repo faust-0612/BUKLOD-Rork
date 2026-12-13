@@ -1,3 +1,4 @@
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -19,6 +20,8 @@ export default function BuklodOrgHomeClusterCard({
 }: {
   organizationId: string;
 }) {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   const { selectScope } = useBuklodScope();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -78,7 +81,7 @@ export default function BuklodOrgHomeClusterCard({
         <Text style={styles.eyebrow}>MY CLUSTER</Text>
         {loading ? (
           <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
-            <ActivityIndicator size="small" color={colors.green} />
+            <ActivityIndicator size="small" color={gc(colors.green, 'accent')} />
             <Text style={styles.body}>Checking Cluster...</Text>
           </View>
         ) : loadError ? (
@@ -123,9 +126,11 @@ export default function BuklodOrgHomeClusterCard({
               Cluster features. Join or request to join a Cluster to continue.
             </Text>
             {context?.pending_clusters[0] ? (
-              <Text style={styles.pending}>
-                Request pending: {context.pending_clusters[0].cluster_name}
-              </Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="View pending Cluster request"
+                onPress={()=>router.push({pathname:'/clusters/[id]',params:{id:context.pending_clusters[0].cluster_id}} as any)}
+                style={{minHeight:48,justifyContent:'center'}}>
+                <Text style={styles.pending}>Request pending: {context.pending_clusters[0].cluster_name} ›</Text>
+              </Pressable>
             ) : null}
             <Pressable
               onPress={() => router.push('/clusters' as any)}
@@ -140,15 +145,15 @@ export default function BuklodOrgHomeClusterCard({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   stack: {
     gap: 12,
   },
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#DCE5E0',
-    backgroundColor: '#FFFFFF',
+    borderColor: gc('#DCE5E0', 'border'),
+    backgroundColor: gc('#FFFFFF', 'card'),
     padding: 14,
     gap: 8,
   },
@@ -156,16 +161,16 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '900',
     letterSpacing: 0.8,
-    color: '#61766C',
+    color: gc('#61766C', 'gold'),
   },
-  title: { fontSize: 16, fontWeight: '900', color: '#173B2F' },
-  meta: { fontSize: 12, fontWeight: '700', color: '#2D6A4F' },
-  body: { fontSize: 12, lineHeight: 18, color: '#5F6F67' },
-  pending: { fontSize: 12, fontWeight: '700', color: '#8A5A12' },
+  title: { fontSize: 16, fontWeight: '900', color: gc('#173B2F', 'ink') },
+  meta: { fontSize: 12, fontWeight: '700', color: gc('#2D6A4F', 'accent') },
+  body: { fontSize: 12, lineHeight: 18, color: gc('#5F6F67', 'muted') },
+  pending: { fontSize: 12, fontWeight: '700', color: gc('#8A5A12', 'warning') },
   button: {
     minHeight: 44,
     borderRadius: 12,
-    backgroundColor: '#2D6A4F',
+    backgroundColor: gc('#2D6A4F', 'button'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -174,9 +179,9 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#2D6A4F',
+    borderColor: gc('#2D6A4F', 'accent'),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryText: { color: '#2D6A4F', fontWeight: '900', fontSize: 11 },
+  secondaryText: { color: gc('#2D6A4F', 'accent'), fontWeight: '900', fontSize: 11 },
 });

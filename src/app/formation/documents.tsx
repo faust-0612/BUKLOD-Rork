@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -119,7 +120,7 @@ export default function FormationDocumentsScreen() {
   const selected = requirements.find((r) => r.requirement_code === selectedCode);
 
   const pickDocument = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const result = await launchResilientMediaLibrary({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.8,
     });

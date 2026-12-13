@@ -1,8 +1,10 @@
-import React,{useCallback,useEffect,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Image,Pressable,SafeAreaView,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {router} from 'expo-router';
 import {supabase} from '@/lib/supabase';
 import {showBuklodAdOpportunity} from '@/lib/buklodAdOpportunities';
+type FarmingActivity={activity_type:string;events:number;bp:number;pending_bp:number;max_events_per_user_day:number;max_bp_per_user_day:number;user_days_over_ten:number;missing_source_keys:number};
+type FarmingReport={as_of:string;start_at:string;activities:FarmingActivity[];qmp:{qualified:number;disqualified:number;pending_or_held:number};social:{qualified:number;held:number;self_excluded:number};referral_flags:number;anon_mint_open:boolean;comment_budget_present:boolean};
 type Activity={type:string;label:string;configured_points:number|null;active:boolean|null;source?:string;earned_count:number;earned_points:number};
 type Nom={id:string;user_id:string;type:string;status:string;evidence_note:string;submitted_at:string};
 type Pipeline={
@@ -21,7 +23,21 @@ export default function R2AdminMonitor(){
  const[notes,setNotes]=useState<Record<string,string>>({});
  const[photos,setPhotos]=useState<Evidence[]>([]);
  const[photoUrls,setPhotoUrls]=useState<Record<string,string>>({});
+ const [farming,setFarming]=useState<FarmingReport|null>(null);
+ const [farmingStatus,setFarmingStatus]=useState<'loading'|'ready'|'unavailable'>('loading');
+ const farmingRequest=useRef(0);
+ const loadFarming=useCallback(async()=>{
+  const seq=++farmingRequest.current;
+  setFarming(null);setFarmingStatus('loading');
+  try{
+   const {data,error}=await (supabase as any).rpc('admin_get_buklod_point_farming_monitor_v1');
+   if(error||!data||!Array.isArray(data.activities)||!data.qmp||!data.social)throw new Error('Farming report unavailable');
+   if(seq===farmingRequest.current){setFarming(data as FarmingReport);setFarmingStatus('ready');}
+  }catch{if(seq===farmingRequest.current)setFarmingStatus('unavailable');}
+ },[]);
+ useEffect(()=>()=>{farmingRequest.current++},[]);
  const load=useCallback(async()=>{
+  void loadFarming();
   setLoading(true);setError('');
   try{const [overview,evidence,pipelineResult]=await Promise.all([
     (supabase as any).rpc('admin_get_buklod_r2_rewards_monitor_v1'),
@@ -37,7 +53,7 @@ export default function R2AdminMonitor(){
    setPhotoUrls({});
   }catch{setError('System Admin access or live monitor unavailable.');}
   finally{setLoading(false)}
- },[]);
+ },[loadFarming]);
  useEffect(()=>{void load()},[load]);
 
 
@@ -78,6 +94,26 @@ export default function R2AdminMonitor(){
  <Text style={s.subtitle}>Server-authoritative rewards, attendance, and photo-backed mentoring. System Admin reviews completed evidence before any mentor BP award.</Text>
  {loading&&<ActivityIndicator color="#0A7436"/>}
  {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+ <View style={s.card}>
+ <Text style={s.heading}>Point Farming Watch · rolling 7 days</Text>
+ {farmingStatus==='loading'&&<ActivityIndicator color="#0A7436"/>}
+ {farmingStatus==='unavailable'&&<Text style={s.error}>Farming telemetry unavailable or backend not deployed. Do not interpret this as zero risk.</Text>}
+ {farmingStatus==='ready'&&farming&&<>
+ <Text style={s.info}>{new Date(farming.start_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})} – {new Date(farming.as_of).toLocaleString('en-PH',{timeZone:'Asia/Manila'})} PHT</Text>
+ <Text style={farming.anon_mint_open?s.error:s.stat}>{farming.anon_mint_open?'RED · Anonymous legacy mint permission open':'Legacy anonymous mint permission closed'}</Text>
+ <Text style={s.info}>Comment budget helper: {farming.comment_budget_present?'Present (enforcement needs release evidence)':'Not deployed'}</Text>
+ <Text style={s.stat}>QMP: {farming.qmp.qualified} qualified · {farming.qmp.disqualified} excluded · {farming.qmp.pending_or_held} pending/held</Text>
+ <Text style={s.stat}>Social: {farming.social.held} held · {farming.social.self_excluded} self-interactions excluded</Text>
+ <Text style={s.info}>Referral fraud flags recorded: {farming.referral_flags}</Text>
+ {farming.activities.map(a=><View key={a.activity_type} style={s.row}>
+  <Text style={s.name}>{a.activity_type.replace(/_/g,' ')}</Text>
+  <Text style={s.stat}>{a.bp} BP · {a.events} credits · {a.pending_bp} BP pending</Text>
+  <Text style={s.info}>Peak/member/Manila day: {a.max_bp_per_user_day} BP · {a.max_events_per_user_day} credits; {a.user_days_over_ten} member-days over 10 credits</Text>
+  {a.missing_source_keys>0&&<Text style={s.error}>{a.missing_source_keys} missing source keys — investigate</Text>}
+ </View>)}
+ <Text style={s.info}>Volumes are settlement-time signals, not proof of fraud. Catch-up activity and legitimate tier progression can raise peaks. No automatic sanctions or historical deductions.</Text>
+ </>}
+ </View>
  {report&&<>
  <Text style={s.info}>Updated {new Date(report.as_of).toLocaleString('en-PH')}</Text>
  <View style={s.card}>

@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useKingdomBoardDrop } from '../kingdom/platform/useKingdomBoardDrop';
 import type { BuklodGameResult } from '@/features/games/types';
 import { useBuklodGameLanguage } from '@/features/games/runtime/BuklodGameLanguage';
 import { playBuklodGameFeedback } from '@/features/games/runtime/BuklodGameFeedback';
@@ -33,12 +34,13 @@ export function CodeBreakerGameV1({ onFinish }: Props) {
   const [message, setMessage] = useState('');
   const finishedRef = useRef(false);
   const sessionRef = useRef('');
+  const variationRef=useRef(0);
   const spec = CODE_LEVELS[level];
 
   const switchPhase = (next: Phase) => { phaseRef.current = next; setPhase(next); };
 
   const resetLevel = useCallback((nextLevel: number) => {
-    const newRound = createCodeRound(nextLevel);
+    const newRound = createCodeRound(nextLevel,variationRef.current);
     roundRef.current = newRound;
     setRound(newRound);
     const fresh = Array<number | null>(CODE_LEVELS[nextLevel].digits).fill(null);
@@ -61,6 +63,7 @@ export function CodeBreakerGameV1({ onFinish }: Props) {
     hintCountRef.current = 0;
     attemptsRef.current = 0;
     finishedRef.current = false;
+    variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;
     resetLevel(0);
   }, [resetLevel]);
 
@@ -152,6 +155,8 @@ export function CodeBreakerGameV1({ onFinish }: Props) {
     void playBuklodGameFeedback('move');
   }
 
+  const drag=useKingdomBoardDrop<number>({enabled:phase==='playing',revision:draft,size:spec.digits,padding:0,gap:0,
+    onDrop:(number,cell)=>{slotRef.current=cell.col;explicitSlotRef.current=true;setActiveSlot(cell.col);putGem(number);}});
   return (
     <View style={s.shell}>
       <View style={s.top}>
@@ -206,10 +211,11 @@ export function CodeBreakerGameV1({ onFinish }: Props) {
           {round.hintedIndex !== null && (
             <Text style={s.hintText}>{t('FIRST GEM', 'UNANG HIYAS')}: {round.secret[round.hintedIndex]} • {t('Hint used', 'Nagamit ang hint')}</Text>
           )}
-          <View style={s.draft}>
+          <Text style={s.body}>{t('Drag gems into code slots, or tap a slot and gem.','I-drag ang mga hiyas sa code slots, o i-tap ang slot at hiyas.')}</Text>
+          <View ref={drag.boardRef} collapsable={false} style={[s.draft,{alignSelf:'center',gap:0}]}>
             {draft.map((value, i) => <Pressable key={i} accessibilityRole="button"
               accessibilityLabel={t('Slot', 'Puwesto') + ' ' + (i + 1)}
-              style={[s.draftSlot, activeSlot === i && s.draftActive]}
+              style={[s.draftSlot,{width:54}, activeSlot === i && s.draftActive]}
               onPress={() => { slotRef.current = i; explicitSlotRef.current = true; setActiveSlot(i); }}>
               {value === null
                 ? <Text style={s.slotNumber}>{i + 1}</Text>
@@ -218,11 +224,11 @@ export function CodeBreakerGameV1({ onFinish }: Props) {
                   </View>}
             </Pressable>)}
           </View>
-          <View style={s.palette}>
+          <View {...drag.panHandlers} onTouchEnd={drag.disarm} onTouchCancel={drag.disarm} style={s.palette}>
             {Array.from({ length: spec.palette }, (_, i) => i + 1).map(number => <Pressable
               key={number} style={[s.paletteGem, { backgroundColor: GEM_COLORS[number - 1] }]}
               accessibilityRole="button" accessibilityLabel={t('Gem', 'Hiyas') + ' ' + number}
-              onPress={() => putGem(number)}>
+              onTouchStart={()=>drag.arm(number)} onPress={() => putGem(number)}>
               <Text style={s.gemNumber}>{number}</Text>
             </Pressable>)}
           </View>

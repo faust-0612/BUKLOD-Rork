@@ -1,0 +1,180 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare isolated mentoring commitment and session accountability DEV candidate for Genesis consolidation; retain existing assessment and reward behavior until complete verified cutover.",
+  "baseRef": "29a8e2bfabe0ece0fdf6fa36ab2aea5d3bac51b8",
+  "productionBaselineEvidence": "Read-only production scope and mentor schema inspected; current served OTA fingerprint not verified. Integration baseline is source only.",
+  "chosenApproach": "Add idempotent cluster-scoped consent candidate and guarded portal integration, extend existing DEV policy; no production changes.",
+  "selectionRationale": "Prevent live learner lockout and preserve unrelated features; schema candidate is not auto-applied.",
+  "alternativeApproaches": [
+    "Direct production activation rejected because full session and reward wiring is incomplete."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "cluster-faith",
+    "backend-security",
+    "rewards"
+  ],
+  "preserveBehaviors": [
+    "Existing learning progression, point ledgers, active cluster scope authorization and historical records unchanged."
+  ],
+  "acceptanceChecks": [
+    "Valid active cluster can accept exact agreement version; unauthorized users denied; rolling session thresholds and recovery; no assessment lock before complete RC.",
+    "Per-mentee one-hour then 24-hour spacing enforced across mentors and pending sessions; public recognition is consented and idempotent; monthly global report uses authorized verified records.",
+    "Global monthly admin-only report, read-only canonical source aggregation and explicit unavailable categories.",
+    "Candidate server-timed session start, roster reservations, independent check-in/end attendance and 1h/24h pacing; requires authenticated SQL integration and evidence/assessment wiring before release.",
+    "Role-specific timed session context, qualified lesson/roster selection, own session recovery, code entry, independent attendance, end/cancel controls; never claims approval before evidence/assessment.",
+    "Exact lesson version hash, trusted evidence attestation with duplicate screening, learner confirmation receipt, official source approval, per-learner uniqueness and idempotent reward outbox; no ledger activation before integration.",
+    "Disabled-by-default verified session ledger consumer; BP/QMP source-only service RPC and atomic receipt, protected principal exclusion, no global Wall cap change, closed settlement hold; enable only after integration and verification.",
+    "Exemption workflow candidate: single proof, private upload, same revision, BSOC case, explicit AI processing enable flag, structured review and user-bound grant; human review, retention and gate activation still require verification.",
+    "Mobile/web exemption form with one private PDF/image, explicit AI consent, status, upload and retry.",
+    "System Admin and delegated case-assigned BSOC reviewer UI; short-lived proof link and revision-bound review/revocation; no public files.",
+    "Disabled provisional assessment gate for canonical and numbered release response writes; exact Cluster, commitment, official stage/lesson prerequisite, verified evidence+attendance or approved exemption. Completion guards and pending legacy reconciliation required before enabling.",
+    "Candidate server-stamped response binding and separate progress/approved attempt/release completion guards, same source and enrollment, disabled by default; historical pending reconciliation and authenticated SQL tests mandatory.",
+    "Default-disabled canonical Daily Reading/Word/ABAKA activity attribution at verification transition, one eligible active assigned mentor, exact shared Cluster, unique completion source and source-credit lookup; no credit until verified accountability and reversal consumers.",
+    "Automatically enqueue one verified-session recognition intent; all actual participants independently consent; separate photo consent and withdrawal; no direct Wall posting or reward until actual Cluster identity/publisher verified.",
+    "Disabled server-derived mentor rolling accountability candidate with actual eligible teaching opportunities, 7/14/21/30-day flags, first valid pending 48h pause, documented admin pause, recovery and new-assignment-only guard. Requires hourly scheduler, actual SQL tests, event-time share and learner/exempted clocks before enabling.",
+    "Opt-in rollback-only local Supabase SQL install/smoke harness with actual catalog RLS/grants and disabled finance/negative auth assertions; no remote DSN, no production execution, no new project. Authenticated fixture/concurrency tests still required.",
+    "Disabled service-only activity-sharing and initial Faithful Mentor consumers, exact source and event-time eligibility, atomic BP/QMP receipt, existing settlement guard, no repeat initial achievement or automatic historical debit. Actual reversal reconciliation and SQL testing mandatory.",
+    "Cluster Admin Home read-only exact-scope assigned mentee progress, published/assigned lesson denominator, monthly verified completions, advisory 7/14/21/30-day reminders, pause/exemption/valid pending/eligibility and interval handling, Connect and existing mentoring portal. Automatic in-app refresh on focus and pull-to-refresh; proactive push scheduler and authenticated SQL fixtures remain release gates; no penalties or reward mutations.",
+    "Default-disabled service finalization batch, exact same-session assessment receipt, bounded retry and System Admin requeue; scheduler deployment and trusted evidence worker still required.",
+    "Default-disabled service-only bounded automatic mentee reminders use the existing queue and personal Show Faith opt-in, one notification per scope/day, weekly or escalation, generic payload and exact Cluster Home routing. Explicit scheduler registration and activation only after runtime verification.",
+    "Separate executable named pg_cron registration step, verifies disabled cutover and leaves flag disabled; no backend deployment without full verified RC. Dashboard server also checks personal Show Faith and active actor.",
+    "Canonical consolidated backend catalog gate reconciled from latest standby and now requires mentee report/dispatcher ACL, private RLS and named cron registration before release; catalog is not runtime verification."
+  ],
+  "regressionTests": [
+    "tests/mentoring-dual-verification-policy.test.mjs",
+    "tests/mentoring-cluster-scope-accountability.test.mjs",
+    "tests/mentoring-faith-admin-auth-report.test.mjs",
+    "tests/mentoring-timed-session-security.test.mjs",
+    "tests/mentoring-dual-verification-database.test.mjs",
+    "tests/mentoring-session-reward-finance.test.mjs",
+    "tests/mentoring-exemption-security.test.mjs",
+    "tests/mentoring-assessment-gate-security.test.mjs",
+    "tests/mentoring-activity-share-source.test.mjs",
+    "tests/mentoring-publication-consent.test.mjs",
+    "tests/mentoring-accountability-enforcement.test.mjs",
+    "tests/mentoring-local-sql-gate.test.mjs",
+    "tests/mentoring-extended-reward-consumer.test.mjs",
+    "tests/mentoring-mentee-progress.test.mjs",
+    "tests/mentoring-finalization-worker.test.mjs",
+    "tests/mentoring-mentee-reminder.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/mentoring_commitment_candidate.sql",
+    "src/components/BuklodMentoringCommitmentCard.tsx",
+    "src/lib/mentoringDualVerificationPolicy.mjs",
+    "src/app/scope/buklod-lesson/index.tsx",
+    "tests/mentoring-dual-verification-policy.test.mjs",
+    "tests/mentoring-cluster-scope-accountability.test.mjs",
+    "docs/BUKLOD_MENTORING_FOUNDING_MENTOR_EXEMPTION_20261202.md",
+    ".buklod/scopes/mentoring-genesis-conso-20261202.json",
+    "docs/BUKLOD_MENTORING_INTERVALS_ANALYTICS_PUBLIC_REPORTS_20261202.md",
+    "scripts/db-reconcile/mentoring_admin_faith_monthly_candidate.sql",
+    "src/components/BuklodAdminFaithMonthlyReport.tsx",
+    "src/app/admin/index.tsx",
+    "tests/mentoring-faith-admin-auth-report.test.mjs",
+    "scripts/db-reconcile/mentoring_timed_sessions_candidate.sql",
+    "tests/mentoring-timed-session-security.test.mjs",
+    "src/components/BuklodTimedMentoringCard.tsx",
+    "scripts/db-reconcile/mentoring_assessment_verification_candidate.sql",
+    "tests/mentoring-dual-verification-database.test.mjs",
+    "scripts/db-reconcile/mentoring_session_reward_consumer_candidate.sql",
+    "tests/mentoring-session-reward-finance.test.mjs",
+    "scripts/db-reconcile/mentoring_exemption_candidate.sql",
+    "supabase/functions/buklod-mentoring-exemption-review/index.ts",
+    "tests/mentoring-exemption-security.test.mjs",
+    "src/components/BuklodMentoringExemptionCard.tsx",
+    "src/components/BuklodMentoringExemptionReviewCard.tsx",
+    "src/app/admin/bsoc-support.tsx",
+    "scripts/db-reconcile/mentoring_assessment_gate_candidate.sql",
+    "tests/mentoring-assessment-gate-security.test.mjs",
+    "scripts/db-reconcile/mentoring_activity_share_candidate.sql",
+    "tests/mentoring-activity-share-source.test.mjs",
+    "scripts/db-reconcile/mentoring_publication_queue_candidate.sql",
+    "tests/mentoring-publication-consent.test.mjs",
+    "scripts/db-reconcile/mentoring_accountability_candidate.sql",
+    "tests/mentoring-accountability-enforcement.test.mjs",
+    "scripts/db-reconcile/test-mentoring-candidates-local.sh",
+    "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
+    "tests/mentoring-local-sql-gate.test.mjs",
+    "scripts/db-reconcile/mentoring_extended_reward_consumer_candidate.sql",
+    "tests/mentoring-extended-reward-consumer.test.mjs",
+    "src/components/BuklodClusterHomeCommandCenterImpl.tsx",
+    "src/components/BuklodMenteeProgressCard.tsx",
+    "scripts/db-reconcile/mentoring_mentee_progress_candidate.sql",
+    "tests/mentoring-mentee-progress.test.mjs",
+    "scripts/db-reconcile/mentoring_finalization_worker_candidate.sql",
+    "tests/mentoring-finalization-worker.test.mjs",
+    "scripts/db-reconcile/mentoring_mentee_reminder_candidate.sql",
+    "src/lib/buklodScopeRoute.ts",
+    "tests/mentoring-mentee-reminder.test.mjs",
+    ".eas/workflows/genesis-206-production-runtime-qa.yml",
+    "scripts/db-reconcile/mentoring_mentee_reminder_schedule_candidate.sql",
+    "docs/BUKLOD_MENTORING_MENTEE_REMINDER_RELEASE.md",
+    "scripts/sql/genesis-206-backend-catalog-gate.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add isolated commitment portal component and reference accountability logic.",
+      "preservedBehaviors": [
+        "Existing lesson portal and live progression remain available."
+      ],
+      "tests": [
+        "tests/mentoring-cluster-scope-accountability.test.mjs",
+        "tests/mentoring-faith-admin-auth-report.test.mjs",
+        "tests/mentoring-timed-session-security.test.mjs",
+        "tests/mentoring-dual-verification-database.test.mjs",
+        "tests/mentoring-session-reward-finance.test.mjs",
+        "tests/mentoring-exemption-security.test.mjs",
+        "tests/mentoring-assessment-gate-security.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Add versioned commitment entry to the existing Cluster BUKLOD Lesson portal.",
+      "preservedBehaviors": [
+        "Existing membership and scope gates remain authoritative."
+      ],
+      "tests": [
+        "tests/mentoring-cluster-scope-accountability.test.mjs",
+        "tests/mentoring-mentee-progress.test.mjs",
+        "tests/mentoring-mentee-reminder.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Add authenticated private proof workflow and narrowly scoped service-only AI worker; no active grant or changes to existing assessment enforcement.",
+      "preservedBehaviors": [
+        "No change to existing public storage, BSOC proof access, point ledger or lesson progression."
+      ],
+      "tests": [
+        "tests/mentoring-exemption-security.test.mjs",
+        "tests/mentoring-publication-consent.test.mjs",
+        "tests/mentoring-local-sql-gate.test.mjs",
+        "tests/mentoring-finalization-worker.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Add protected verified-session BP/QMP consumer and read-only faith reporting; activation disabled pending integration and financial verification.",
+      "preservedBehaviors": [
+        "Existing community Wall caps and AdMob behavior unchanged; no historical settlement rewrite, withdrawal or direct client awards."
+      ],
+      "tests": [
+        "tests/mentoring-session-reward-finance.test.mjs",
+        "tests/mentoring-dual-verification-policy.test.mjs",
+        "tests/mentoring-activity-share-source.test.mjs",
+        "tests/mentoring-accountability-enforcement.test.mjs",
+        "tests/mentoring-extended-reward-consumer.test.mjs"
+      ]
+    }
+  ],
+  "releaseIntent": {
+    "target": "future-consolidated-ota",
+    "nativeRuntimeChanged": false,
+    "dbMigrationRequired": true,
+    "prodPublishAuthorized": false,
+    "status": "DEV_HOLD_FULL_BACKEND_RC_REQUIRED"
+  }
+}

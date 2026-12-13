@@ -2,6 +2,7 @@ import { buklodVisual } from '@/lib/buklodVisual';
 import React, {
   useCallback,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -24,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   initializeSmartDrawerStore,
+  getSmartDrawerMigrationWarning,
   querySmartDrawerItems,
 } from '@/lib/smartDrawer/localStore';
 import {
@@ -189,13 +191,20 @@ export default function SmartDrawerScreen() {
   const [query, setQuery] = useState(initialQuery);
   const [view, setView] = useState('for-you');
   const [items, setItems] = useState<SmartDrawerItem[]>([]);
+  const [itemsAccount,setItemsAccount]=useState<string|null>(null);
+  const activeAccount=useRef(user?.id);
+  activeAccount.current=user?.id;
+  const requestSeq=useRef(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
+  const [migrationNotice, setMigrationNotice] = useState('');
 
   const load = useCallback(
     async (append = false, offset = 0) => {
+      const request=++requestSeq.current;
+      const owner=user?.id;
       if (!user?.id) {
         setItems([]);
         setLoading(false);
@@ -215,9 +224,11 @@ export default function SmartDrawerScreen() {
           offset: append ? offset : 0,
         });
 
+        if(activeAccount.current!==owner||requestSeq.current!==request)return;
+        setItemsAccount(owner??null);
         setItems(current =>
           append
-            ? [
+            && current.every(x=>x.userId===owner) ? [
                 ...current,
                 ...next.filter(
                   row => !current.some(existing => existing.id === row.id),
@@ -226,15 +237,16 @@ export default function SmartDrawerScreen() {
             : next,
         );
         setHasMore(next.length === PAGE);
+        setMigrationNotice(getSmartDrawerMigrationWarning(user.id));
       } catch (cause) {
+        if(activeAccount.current!==owner||requestSeq.current!==request)return;
         setError(
           cause instanceof Error
             ? cause.message
             : 'Could not open Smart Drawer.',
         );
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if(activeAccount.current===owner&&requestSeq.current===request){setLoading(false);setLoadingMore(false);}
       }
     },
     [query, user?.id, view],
@@ -263,8 +275,8 @@ export default function SmartDrawerScreen() {
   );
 
   const sections = useMemo(
-    () => groupItems(items),
-    [items],
+    () => groupItems(itemsAccount===user?.id?items:[]),
+    [items,itemsAccount,user?.id],
   );
 
   const openWall = () => {
@@ -303,7 +315,7 @@ export default function SmartDrawerScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>My Drawer</Text>
           <Text style={styles.headerSubtitle}>
-            Your things, automatically organized.
+            Private cloud files • available on your devices
           </Text>
         </View>
 
@@ -426,6 +438,7 @@ export default function SmartDrawerScreen() {
               })}
             </ScrollView>
 
+            {!!migrationNotice && <Text style={styles.errorText}>{migrationNotice}</Text>}
             {!!error && (
               <View style={styles.errorCard}>
                 <MaterialCommunityIcons
@@ -449,7 +462,7 @@ export default function SmartDrawerScreen() {
               <View style={styles.loading}>
                 <ActivityIndicator color="#0A6EBD" />
                 <Text style={styles.loadingText}>
-                  Opening your local Drawer…
+                  Opening your online Drawer…
                 </Text>
               </View>
             )}
@@ -535,7 +548,7 @@ export default function SmartDrawerScreen() {
         onEndReachedThreshold={0.35}
         onEndReached={() => {
           if (hasMore && !loadingMore) {
-            void load(true, items.length);
+            if(itemsAccount===user?.id)void load(true, items.length);
           }
         }}
         ListFooterComponent={

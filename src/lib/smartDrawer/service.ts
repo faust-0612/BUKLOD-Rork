@@ -25,10 +25,6 @@ export async function commitSmartDrawerItem(
     ? await getSmartDrawerItem(userId, draft.id)
     : null;
 
-  if (previous?.reminderIds?.length) {
-    await cancelSmartDrawerReminders(previous.reminderIds);
-  }
-
   let item = await saveSmartDrawerItem(userId, {
     ...draft,
     reminderIds: [],
@@ -37,6 +33,7 @@ export async function commitSmartDrawerItem(
   let reminderWarning: string | null = null;
 
   try {
+    if(previous?.reminderIds?.length) await cancelSmartDrawerReminders(previous.reminderIds);
     const reminderIds =
       await scheduleSmartDrawerReminders(item);
 

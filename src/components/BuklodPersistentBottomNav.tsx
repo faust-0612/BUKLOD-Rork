@@ -18,6 +18,7 @@ import {
 } from 'expo-router';
 
 import BuklodPressable from '@/components/BuklodPressable';
+import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import {
   buklodInstantNavigate,
 } from '@/lib/buklodInstantNavigation';
@@ -144,7 +145,11 @@ BuklodPersistentBottomNav() {
 
   const { theme } = useBuklodTheme();
 
-  const items = BASE_ITEMS;
+  // Season 2 uses the owner-approved five-slot order. Season 1 keeps its original order.
+  const genesisNav = isGenesisPreviewBuild();
+  const items = genesisNav
+    ? [BASE_ITEMS[0],BASE_ITEMS[2],BASE_ITEMS[3],BASE_ITEMS[1],BASE_ITEMS[4]]
+    : BASE_ITEMS;
 
   /*
    * PATCH_172E_GLOBAL_BOTTOM_NAV
@@ -168,7 +173,10 @@ BuklodPersistentBottomNav() {
     }
     const needsScopeReset = activeScope?.scope_type === 'ORGANIZATION' || activeScope?.scope_type === 'CLUSTER';
     // A global destination cannot be skipped when a scope reset is still needed.
-    if (isOnGlobalNavDestination(normalizedPath, route) && !needsScopeReset) return;
+    if (isOnGlobalNavDestination(normalizedPath, route) && !needsScopeReset) {
+      setPendingRoute(null);
+      return;
+    }
     navigationInFlight.current = true;
     setPendingRoute(route);
     try {
@@ -233,6 +241,7 @@ BuklodPersistentBottomNav() {
       ]}
     >
       {items.map(item => {
+        const displayLabel = genesisNav && item.key === 'community' ? 'Community' : item.label;
         const selected =
           active === item.key;
 
@@ -240,18 +249,9 @@ BuklodPersistentBottomNav() {
           <BuklodPressable
             key={item.key}
             accessibilityRole="button"
-            accessibilityLabel={item.label}
-            accessibilityHint={`Open ${item.label}`}
+            accessibilityLabel={displayLabel}
+            accessibilityHint={`Open ${displayLabel}`}
             instant
-            onPressIn={() => {
-              // Visual response begins on touch-down; navigation remains release-only.
-              setPendingRoute(item.route);
-            }}
-            onPressOut={() => {
-              if (!navigationInFlight.current && normalizedPath === item.route) {
-                setPendingRoute(null);
-              }
-            }}
             onPress={() => {
               // Capture the attempted route before React can render the destination.
               rememberBuklodRoute(item.route);
@@ -290,7 +290,7 @@ BuklodPersistentBottomNav() {
 
 
             </View>
-            <Text allowFontScaling numberOfLines={2} style={{ fontSize: 12, lineHeight: 16, textAlign: 'center', color: selected ? theme.navIconActive : theme.navIconInactive }}>{item.label}</Text>
+            <Text allowFontScaling numberOfLines={2} style={{ fontSize: 12, lineHeight: 16, textAlign: 'center', color: selected ? theme.navIconActive : theme.navIconInactive }}>{displayLabel}</Text>
           </BuklodPressable>
         );
       })}

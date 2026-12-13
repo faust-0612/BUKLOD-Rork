@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -59,7 +60,7 @@ export default function BuklodClassroomMaterialsScreen() {
     if (!result.canceled && result.assets[0]) { const a=result.assets[0]; accept({uri:a.uri,name:a.name,mimeType:a.mimeType,size:a.size}); }
   };
   const chooseMedia = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes:['images','videos'], quality:1 });
+    const result = await launchResilientMediaLibrary({ mediaTypes:['images','videos'], quality:1 });
     if (!result.canceled && result.assets[0]) { const a=result.assets[0]; accept({uri:a.uri,name:a.fileName || `classroom-${Date.now()}`,mimeType:a.mimeType,size:a.fileSize}); }
   };
   const capture = async (videoMode=false) => {

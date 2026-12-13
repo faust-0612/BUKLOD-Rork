@@ -24,7 +24,8 @@ type PrefetchDeps = {
   load: (item: CommunityMediaPrefetchItem) => Promise<void>;
 };
 
-const inFlight = new Map<string, Promise<'hit' | 'miss' | 'deduped'>>();
+type PrefetchOutcome = 'hit' | 'miss' | 'deduped' | 'skipped';
+const inFlight = new Map<string, Promise<PrefetchOutcome>>();
 let activeLoads = 0;
 
 function itemKey(item: CommunityMediaPrefetchItem) {
@@ -72,12 +73,13 @@ export function planCommunityMediaPrefetch(
 async function prefetchOne(
   item: CommunityMediaPrefetchItem,
   deps: PrefetchDeps,
-): Promise<'hit' | 'miss' | 'deduped'> {
+  concurrency: number,
+): Promise<PrefetchOutcome> {
   const key = itemKey(item);
   const pending = inFlight.get(key);
   if (pending) {
-    await pending;
-    return 'deduped';
+    const outcome = await pending;
+    return outcome === 'skipped' ? 'skipped' : 'deduped';
   }
 
   const task = (async () => {
@@ -86,6 +88,8 @@ async function prefetchOne(
       if (cached) return 'hit' as const;
     }
 
+    // All overlapping feed refreshes share the same speculative download cap.
+    if (activeLoads >= concurrency) return 'skipped' as const;
     activeLoads += 1;
     try {
       await deps.load(item);
@@ -130,15 +134,20 @@ export async function runCommunityMediaPrefetch(
   let cursor = 0;
   let hits = 0;
   let misses = 0;
+  let skipped = 0;
+  let failures = 0;
   const started = Date.now();
 
   async function worker() {
     while (cursor < plan.jobs.length) {
       const job = plan.jobs[cursor];
       cursor += 1;
-      const result = await prefetchOne(job, deps).catch(() => 'miss' as const);
-      if (result === 'hit' || result === 'deduped') hits += 1;
-      else misses += 1;
+      try {
+        const result = await prefetchOne(job, deps, plan.concurrency);
+        if (result === 'hit' || result === 'deduped') hits += 1;
+        else if (result === 'skipped') skipped += 1;
+        else misses += 1;
+      } catch { failures += 1; }
     }
   }
 
@@ -152,8 +161,8 @@ export async function runCommunityMediaPrefetch(
   recordCommunityFeedMetric({
     stage: 'media_prefetch',
     elapsedMs: Date.now() - started,
-    status: 'ok',
-    cache: misses ? 'miss' : 'hit',
+    status: failures ? 'error' : 'ok',
+    cache: misses || failures ? 'miss' : hits ? 'hit' : undefined,
     prefetchCount: plan.jobs.length,
     prefetchInFlight: activeLoads,
     quality,
@@ -161,7 +170,7 @@ export async function runCommunityMediaPrefetch(
     degraded: quality === 'degraded',
   });
 
-  return { ...plan, hits, misses };
+  return { ...plan, hits, misses, skipped, failures };
 }
 
 function defaultPrefetchDeps(): PrefetchDeps {

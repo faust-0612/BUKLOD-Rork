@@ -1,0 +1,36 @@
+name: Genesis Mentoring finance standby package QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'scripts/db-reconcile/compose-genesis-mentoring-finance-standby.mjs'
+      - 'tests/genesis-mentoring-finance-standby-security.test.mjs'
+      - 'scripts/db-reconcile/run-genesis-mentoring-finance-standby-fixture.mjs'
+      - 'scripts/db-reconcile/mentoring-finance-fixtures.mjs'
+      - 'tests/fixtures/mentoring-*.sql'
+      - '.github/workflows/genesis-mentoring-finance-standby-package-qa.yml'
+      - 'scripts/db-reconcile/mentoring_*_candidate.sql'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact standby package without executing production SQL
+        run: |
+          node --test tests/genesis-mentoring-finance-standby-security.test.mjs
+          node scripts/db-reconcile/compose-genesis-mentoring-finance-standby.mjs > "$RUNNER_TEMP/mentoring-finance-standby.sql"
+          sha256sum "$RUNNER_TEMP/mentoring-finance-standby.sql"
+      - name: Rehearse exact guarded install and late transaction rollback in disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/mentoring" @electric-sql/pglite@0.3.15
+          export BUKLOD_PGLITE_PACKAGE_DIR="$RUNNER_TEMP/mentoring/node_modules/@electric-sql/pglite"
+          node scripts/db-reconcile/run-genesis-mentoring-finance-standby-fixture.mjs

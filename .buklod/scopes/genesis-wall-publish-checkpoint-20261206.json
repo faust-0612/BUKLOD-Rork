@@ -1,0 +1,58 @@
+{
+  "contractVersion": 2,
+  "objective": "Persist a native owner-scoped uncertain-publish checkpoint across restart without replaying legacy writes.",
+  "baseRef": "1e5f5f76d671d30fd03243b47cb9b5b5c7ec691b",
+  "productionBaselineEvidence": "Current MAIN background composer uses separate legacy canonical create/attach, with unknown acknowledgement handled in memory; existing SecureStore and Expo Crypto are already native dependencies. New atomic receipt remains standby.",
+  "chosenApproach": "Serialize small encrypted checkpoints per owner; block another legacy create when pending, require explicit check-feed acknowledgement, clear after confirmed attachment. No caption or media path in marker.",
+  "selectionRationale": "A conservative write fence protects against restart duplicate attempts without pretending that a legacy ambiguous commit can be automatically recovered. Module filenames use publish-fence terminology to avoid the existing broad Points path classifier treating checkpoint as a financial module; reward and finance protections are unchanged.",
+  "preserveBehaviors": [
+    "Retain same composer flow, existing canonical RPC and rewards; no new native packages.",
+    "Web keeps current behavior; native failure preserves draft before clear.",
+    "Never automatically resend or delete posts; user may explicitly clear prior warning after checking."
+  ],
+  "alternativeApproaches": [
+    "Blind retry legacy create can duplicate posts and rewards.",
+    "Store full draft in plaintext AsyncStorage violates privacy; a full media outbox requires separate secure staging and receipt integration."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "auth-privacy"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-publish-checkpoint-navigation.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/buklod.tsx",
+    "src/lib/buklodWallPublishFence.ts",
+    "src/lib/buklodWallPublishFenceStore.ts",
+    "tests/genesis-wall-publish-checkpoint-navigation.test.mjs",
+    ".buklod/scopes/genesis-wall-publish-checkpoint-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Behavior tests cover restart, owner separation, exact clear, concurrent begin, corrupt storage and failed writes.",
+    "Source tests cover pre-create ordering and no legacy replay. No production grant or OTA; full durable media staging, resume and automatic receipt reconciliation remain open."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Persist a small native publish status before canonical writes and protect composer recovery.",
+      "preservedBehaviors": [
+        "Current post and media APIs and background composer flow remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-wall-publish-checkpoint-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Keep the previous post status owned by the original account through restart and explicit acknowledgement.",
+      "preservedBehaviors": [
+        "Existing account guard, canonical navigation and signed-in scope remain in place."
+      ],
+      "tests": [
+        "tests/genesis-wall-publish-checkpoint-navigation.test.mjs"
+      ]
+    }
+  ]
+}

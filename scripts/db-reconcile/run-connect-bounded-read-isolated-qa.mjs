@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+test('server-bounded replay preserves new messages, account isolation, permissions and timestamp ties',async()=>{
+ const dir=process.env.BUKLOD_PGLITE_PACKAGE_DIR;assert.ok(dir);
+ const {PGlite}=await import(pathToFileURL(join(dir,'dist/index.js')).href);
+ const db=new PGlite();const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ const u=id(1),other=id(2),room=id(3),direct=id(4),a=id(5),b=id(6),c=id(7),d=id(8),e=id(9);
+ const q=(s,p=[])=>db.query(s,p);const auth=user=>q("select set_config('request.jwt.claim.sub',$1,false)",[user]);
+ const send=async(user,mode,container,message)=>(await q('select public.buklod_connect_mark_seen_message_v2($1,$2,$3,$4) as r',[user,mode,container,message])).rows[0].r.status;
+ try{
+  await db.exec(read('tests/fixtures/connect-alert-cursor-sync-postgres17.sql'));
+  await db.exec(read('tests/fixtures/connect-bounded-read-postgres17.sql'));
+  await db.exec(read('scripts/db-reconcile/connect_alert_read_sync_v1_candidate.sql'));
+  await db.exec(read('scripts/db-reconcile/connect_bounded_read_receipt_v2_candidate.sql'));
+  await q('insert into test_direct_access values($1,$2)',[direct,u]);
+  await q('insert into test_scope_access values($1,$2)',[room,u]);
+  await q('insert into buklod_scopes values($1,\'LOCAL\',\'Synthetic\')',[room]);
+  await q('insert into buklod_connect_direct_messages values($1,$2,$3),($4,$2,$5),($6,$2,$5)',[a,direct,'2026-01-01',b,'2026-01-02',c]);
+  await q("insert into buklod_connect_scope_messages(id,scope_id,created_at,body) values($1,$2,'2026-01-01','ok'),($3,$2,'2026-01-02',$4)",[d,room,e,'[[BUKLOD_SHARED_POST:'+a+']]']);
+  for(const message of [a,b,c])await q("insert into notifications(user_id,kind,data) values($1,'direct_message',$2)",[u,JSON.stringify({conversation_id:direct,message_id:message})]);
+  await auth(u);
+  assert.equal(await send(u,'direct',direct,a),'confirmed');
+  assert.equal(Number((await q("select count(*) n from notifications where read_at is null")).rows[0].n),2);
+  assert.equal(await send(u,'direct',direct,b),'ambiguous');
+  assert.equal(Number((await q("select count(*) n from notifications where read_at is null")).rows[0].n),2);
+  assert.equal(await send(u,'direct',direct,c),'confirmed');
+  assert.equal(await send(u,'direct',direct,a),'confirmed');
+  assert.equal((await q("select last_read_at::text as t from buklod_connect_direct_reads")).rows[0].t.slice(0,10),'2026-01-02');
+  assert.equal(await send(u,'direct',direct,d),'obsolete');
+  assert.equal(await send(u,'scope',room,e),'obsolete');
+  assert.equal(await send(u,'scope',room,d),'confirmed');
+  await assert.rejects(send(other,'direct',direct,a),/Authentication required/);
+  await auth(other);
+  await assert.rejects(send(other,'direct',direct,a),/Conversation not available/);
+  await assert.rejects(send(other,'scope',room,d),/Community room not available/);
+  await auth(u);
+  await q('delete from test_scope_access where user_id=$1',[u]);
+  await assert.rejects(send(u,'scope',room,d),/Community room not available/);
+  const acl=(await q("select has_function_privilege('anon','public.buklod_connect_mark_seen_message_v2(uuid,text,uuid,uuid)','execute') anon,has_function_privilege('authenticated','public.buklod_connect_mark_seen_message_v2(uuid,text,uuid,uuid)','execute') member")).rows[0];
+  assert.deepEqual(acl,{anon:false,member:true});
+ }finally{await db.close();}
+});

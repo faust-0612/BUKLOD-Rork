@@ -26,6 +26,7 @@ export function PicturePairsGameV1({ onFinish }: Props) {
   const [message, setMessage] = useState('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionRef = useRef('');
+  const variationRef=useRef(0);
   const completedRef = useRef(false);
 
   const changePhase = (value: Phase) => { phaseRef.current = value; setPhase(value); };
@@ -36,7 +37,7 @@ export function PicturePairsGameV1({ onFinish }: Props) {
   useEffect(() => clearPending, [clearPending]);
   const startLevel = useCallback((index: number) => {
     clearPending();
-    const next = createPairRound(index);
+    const next = createPairRound(index,variationRef.current);
     roundRef.current = next;
     setRound(next);
     setLevel(index);
@@ -50,6 +51,7 @@ export function PicturePairsGameV1({ onFinish }: Props) {
     setTotal(0); setTotalMisses(0);
     completedRef.current = false;
     sessionRef.current = 'pp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;
     startLevel(0);
   }, [clearPending, startLevel]);
   const finish = useCallback((score: number) => {

@@ -1,0 +1,77 @@
+{
+  "contractVersion": 2,
+  "objective": "Reconcile main-target failures from obsolete Connect first-view, Quiz v1 and Arena entry expectations and close actual direct-link Arena production regression.",
+  "baseRef": "90c8a14ac6602ba34f4e840d609ac75294a5c71b",
+  "productionBaselineEvidence": "Main-target PR #1291 six failed workflows, observed compact and comment source assertions reference superseded UI, Quiz workflows expect retired v1 despite central v2 client and passing tsc, Arena portal intentionally removed but direct guard mistakenly includes Genesis production RC.",
+  "chosenApproach": "Update precise regression assertions to approved current five-conversation actual AdMob banners, theme roles, controlled comment preview fallback, central Quiz v2 and retired Arena door. Add explicit production RC/environment direct guard; retain development simulation, native compatibility, authorization, all original tests.",
+  "selectionRationale": "Do not bypass CI or restore retired features. Isolate only real runtime change to direct Arena route guard; preserve safe scrolling, ads, quiz token validation and playback.",
+  "preserveBehaviors": [
+    "Existing MAIN Connect rows, ads, auth and theme unchanged; no user data or financial writes.",
+    "Historical offline Arena engine and native runtime remain intact; production direct route redirects before any Arena mount.",
+    "Quiz central endpoint and one-time destination guard retained."
+  ],
+  "alternativeApproaches": [
+    "Re-add removed first-view and Arena doors to satisfy stale checks: violates approved UX.",
+    "Skip failing workflows: loses automated regression coverage."
+  ],
+  "riskAreas": [
+    "release-identity",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/appwide-compact-density-20261116.test.mjs",
+    "tests/messenger-navigation-scroll-20261117.test.mjs",
+    "tests/messenger-wall-nav-density-20261117.test.mjs",
+    "tests/navigation-scroll-density-20261116.test.mjs",
+    "tests/nov14-connect-green-profile-posts-ota.test.mjs",
+    "tests/nov16-wall-connect-dynamic-note-rail.test.mjs",
+    "tests/community-fullscreen-video-ota-20261111.test.mjs",
+    "tests/empire-arena-v2-inapp-visual-baseline-20261121.test.mjs",
+    "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
+    "tests/season2-arena-responsive-navigation-20261121.test.mjs",
+    "tests/quiz-central-entry-retired-backend.test.cjs"
+  ],
+  "allowedPaths": [
+    "tests/appwide-compact-density-20261116.test.mjs",
+    "tests/messenger-navigation-scroll-20261117.test.mjs",
+    "tests/messenger-wall-nav-density-20261117.test.mjs",
+    "tests/navigation-scroll-density-20261116.test.mjs",
+    "tests/nov14-connect-green-profile-posts-ota.test.mjs",
+    "tests/nov16-wall-connect-dynamic-note-rail.test.mjs",
+    "tests/community-fullscreen-video-ota-20261111.test.mjs",
+    "tests/empire-arena-v2-inapp-visual-baseline-20261121.test.mjs",
+    "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs",
+    "tests/season2-arena-responsive-navigation-20261121.test.mjs",
+    "src/app/games/empire-arena.tsx",
+    ".github/workflows/quiz_sso_pr_qa.yml",
+    ".github/workflows/my_classroom_pr_qa.yml",
+    "tests/quiz-central-entry-retired-backend.test.cjs",
+    ".github/workflows/genesis-main-legacy-contract-reconciliation-qa.yml",
+    ".buklod/scopes/genesis-main-legacy-contract-reconciliation-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Focused 11 existing suites and MAIN/Engineering QA pass; no publishing. Full main-target governance remains separate."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Retire Arena direct link in production RC without touching native implementation.",
+      "preservedBehaviors": [
+        "Preview offline simulation retained, production redirects."
+      ],
+      "tests": [
+        "tests/empire-arena-v2-inapp-visual-baseline-20261121.test.mjs"
+      ]
+    },
+    {
+      "id": "kingdom-character",
+      "reason": "Remove direct entry into retired MAIN Arena while preserving Kingdom map.",
+      "preservedBehaviors": [
+        "Canonical renderer and ads remain."
+      ],
+      "tests": [
+        "tests/kingdom-empire-arena-inapp-regression-20261121.test.mjs"
+      ]
+    }
+  ]
+}

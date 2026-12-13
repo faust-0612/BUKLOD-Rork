@@ -61,7 +61,13 @@ import {
   useStreamVideoClient,
 } from '@/lib/streamVideoSdk';
 import { supabase } from '@/lib/supabase';
+import { boundedBuklodRead, readBuklodRoomDetails } from '@/lib/buklodReadBudget';
 import { notifyConnectRead } from '@/lib/connectReadSync';
+import { latestVisibleConnectReadReceipt } from '@/lib/connectReadReceiptIdentity.mjs';
+import { requestConnectReadReceipt,queueConnectReadReceipt } from '@/lib/connectReadReceipt';
+import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
+import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
+import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { playBuklodCue, setBuklodActiveMessageThread } from '@/lib/buklodSounds';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
 import { useNetwork } from '@/providers/NetworkProvider';
@@ -88,6 +94,7 @@ import { ConnectPressable } from '@/components/connect/ConnectPressable';
 import { ConnectThreadBackground } from '@/components/connect/ConnectThreadBackground';
 import { ConnectThemeSelectorButton } from '@/components/connect/ConnectThemeSelector';
 import { ConnectThreadHeader } from '@/components/connect/ConnectThreadHeader';
+import { ConnectThreadLibrary } from '@/components/connect/ConnectThreadLibrary';
 import { HIBLA, hiblaCalendarDay, hiblaDayHeading } from '@/lib/connectHibla';
 import {
   type ConnectPickedFile,
@@ -137,6 +144,8 @@ import {
   connectBubbleGrouping,
   connectPhotoSlots,
   connectScrollAction,
+  connectFollowingLatest,
+  connectCanConfirmLatestJump,
   connectOlderPrependScrollOffset,
   connectSignedUrlNeedsRefresh,
   connectThreadSessionKey,
@@ -176,6 +185,7 @@ type Props = {
   initialOtherUserId?: string;
   pendingTargetUserId?: string;
   onBackOverride?: () => void;
+  onWorkspaceSection?: (section: 'home' | 'community' | 'connect') => void;
 };
 
 /* PATCH_173E_R3_SHARED_POST_RECEIVER
@@ -376,6 +386,9 @@ type Message = {
     | 'sent'
     | 'not_sent';
   pending_album?: ComposerPhoto[] | null;
+  pending_file?: ConnectPickedFile | null;
+  pending_file_upload?: ComposerPhoto['storageMeta'];
+  outbox_text?: boolean;
 };
 
 type ReactionKey = ConnectMessageReactionKey;
@@ -621,6 +634,7 @@ function BuklodConnectThreadInner({
   initialOtherUserId,
   pendingTargetUserId,
   onBackOverride,
+  onWorkspaceSection,
 }: Props) {
   // Web dock closes in-place on navigation, lookup failure and Back.
   // Keep the override in a ref so pending RPCs do not restart on re-renders.
@@ -688,6 +702,7 @@ function BuklodConnectThreadInner({
 
   const {
     profile,
+    user,
   } =
     useAuth();
 
@@ -749,81 +764,7 @@ function BuklodConnectThreadInner({
       | null
     >(null);
 
-  /* PATCH_171H_PERSONAL_CALL_STATUS */
-  useEffect(
-    () => {
-      if (!directVideoClient) {
-        return;
-      }
-
-      return directVideoClient.on(
-        'call.rejected',
-        (event: any) => {
-          const scope =
-            String(
-              event?.call?.custom
-                ?.buklod_call_scope ??
-              ''
-            ).toUpperCase();
-
-          if (
-            scope !== 'PERSONAL'
-          ) {
-            return;
-          }
-
-          const myId =
-            directVideoClient
-              .state
-              .connectedUser
-              ?.id;
-
-          if (
-            !myId ||
-            event?.call
-              ?.created_by
-              ?.id !== myId
-          ) {
-            return;
-          }
-
-          const reason =
-            String(
-              event?.reason ?? ''
-            ).toLowerCase();
-
-          if (reason === 'busy') {
-            Alert.alert(
-              'Call unavailable',
-              'This person is currently on another call.'
-            );
-            return;
-          }
-
-          if (reason === 'timeout') {
-            Alert.alert(
-              'Call unavailable',
-              'This person is not available or offline.'
-            );
-            return;
-          }
-
-          if (
-            reason === 'decline' ||
-            reason === 'rejected'
-          ) {
-            Alert.alert(
-              'Call declined',
-              'This person declined the call.'
-            );
-          }
-        }
-      );
-    },
-    [
-      directVideoClient,
-    ]
-  );
+  // Global call lifecycle owns the single truthful call outcome.
 
   const startDirectCall =
     useCallback(
@@ -1019,6 +960,8 @@ const [
         ReactionSummary
       >
     >({});
+  const messageReactionBusyRef=useRef(new Set<string>());
+  const reactionReadSeqRef=useRef(0);
 
   const [draft, setDraft] =
     useState('');
@@ -1141,6 +1084,7 @@ const [
 
   const sendInFlightRef =
     useRef(false);
+  const retriedMessageIdsRef = useRef(new Set<string>());
 
   const draftRef =
     useRef(draft);
@@ -1249,15 +1193,7 @@ const [
 
     void (async () => {
       const details =
-        await (
-          supabase as any
-        ).rpc(
-          'buklod_connect_room_details',
-          {
-            _scope_id:
-              effectiveContainerId,
-          }
-        );
+        await readBuklodRoomDetails(effectiveContainerId, user?.id).catch(error => ({data:null,error}));
 
       if (!active) {
         return;
@@ -1302,6 +1238,7 @@ const [
   }, [
     effectiveContainerId,
     mode,
+    user?.id,
   ]);
 
   const [
@@ -1388,6 +1325,23 @@ const [
 
   const connectScrollOffsetRef =
     useRef(0);
+  const viewportHeightRef = useRef(0);
+  const openAnchorFrameRef = useRef<number | null>(null);
+  const visibleMessageCountRef = useRef(0);
+  visibleMessageCountRef.current = visibleMessages.length;
+  const latestVisibleMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
+  const latestVisibleMessageIdRef = useRef<string | null>(null);
+  latestVisibleMessageIdRef.current = latestVisibleMessageId;
+  const viewableMessageIdsRef = useRef(new Set<string>());
+  const explicitLatestJumpRef = useRef<{ session: string; atEnd: boolean } | null>(null);
+  const confirmExplicitLatestRef = useRef<() => void>(() => {});
+  const requestOpenAnchorRef = useRef<() => void>(() => {});
+  const latestViewabilityConfig = useRef({ itemVisiblePercentThreshold: 1 }).current;
+  const onLatestViewabilityChanged = useCallback(({ viewableItems }: { viewableItems: Array<{ item: Message; isViewable: boolean }> }) => {
+    viewableMessageIdsRef.current = new Set(viewableItems.filter(row => row.isViewable).map(row => row.item.id));
+    requestOpenAnchorRef.current();
+    confirmExplicitLatestRef.current();
+  }, []);
 
   const nearBottomRef =
     useRef(true);
@@ -1415,16 +1369,25 @@ const [
   const userScrolledUpRef = useRef(false);
   // Focus opts into newest-message following, an actual user swipe opts out.
   const composerFollowsLatestRef = useRef(false);
+  // Keep an explicit Latest request through IME/list reflow until real scroll
+  // geometry confirms arrival at the newest message.
+  const pendingLatestScrollRef = useRef(false);
+  const followingLatest = useCallback(() => connectFollowingLatest({
+    composerFocused: composerFollowsLatestRef.current,
+    jumpPending: pendingLatestScrollRef.current,
+    userInteracting: userDraggingRef.current || userMomentumRef.current,
+  }), []);
   const followComposerToLatest = useCallback(() => {
-    if (!composerFollowsLatestRef.current || userDraggingRef.current || userMomentumRef.current) return;
+    if (userDraggingRef.current || userMomentumRef.current ||
+        (!composerFollowsLatestRef.current && !pendingLatestScrollRef.current)) return;
     listRef.current?.scrollToEnd({ animated: false });
   }, []);
   useEffect(() => {
-    if (!keyboardVisible || !composerFollowsLatestRef.current) return;
+    if (!keyboardVisible || !followingLatest()) return;
     // Android sometimes finishes IME resizing after TextInput onFocus.
     const frame = requestAnimationFrame(followComposerToLatest);
     return () => cancelAnimationFrame(frame);
-  }, [keyboardVisible, composerDockBottom, followComposerToLatest]);
+  }, [keyboardVisible, composerDockBottom, followComposerToLatest, followingLatest]);
   // Only history prepends may adjust a prior visible message's offset.
   const pendingOlderAnchorRef =
     useRef<{ offset: number; height: number } | null>(null);
@@ -1476,11 +1439,27 @@ const [
     setThreadSession,
   ] = useState(threadSessionKeyValue);
   const [offlineHydrated, setOfflineHydrated] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryFocusId, setLibraryFocusId] = useState<string | null>(null);
+  const targetFocusMessageId = libraryFocusId ?? focusMessageId;
+  const scrollIndexRecoveryRef = useRef({ index: -1, attempts: 0 });
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
+  const outboxActiveRef = useRef(new Set<string>());
+  const outboxDrainRef = useRef<() => void>(() => {});
 
   if (threadSession !== threadSessionKeyValue) {
     setThreadSession(threadSessionKeyValue);
     setOfflineHydrated(false);
+    setLibraryOpen(false);
+    setLibraryFocusId(null);
+    scrollIndexRecoveryRef.current = { index: -1, attempts: 0 };
     setMessages([]);
+    setDraft('');
+    setFile(null);
+    setPhotos([]);
+    setReplyTo(null);
+    setUploadingAttachment(false);
     setReactions({});
     setAttachmentUrls({});
     setDirectPeerReadAt(null);
@@ -1493,12 +1472,14 @@ const [
     setHistoryLoadError(null);
     listAnchoredRef.current = false;
     pendingVisibleReadRef.current = null;
+    explicitLatestJumpRef.current = null;
     setAwayFromLatest(false);
     setNewWhileAway(0);
     setFailedAttachmentPaths({});
     pinLatestOnOpenRef.current = true;
     followOwnSendRef.current = false;
     composerFollowsLatestRef.current = false;
+    pendingLatestScrollRef.current = false;
     suppressStickRef.current = false;
     userDraggingRef.current = false;
     userMomentumRef.current = false;
@@ -1511,10 +1492,17 @@ const [
     messagesLengthRef.current = 0;
     messagesRef.current = [];
     contentHeightRef.current = 0;
+    viewportHeightRef.current = 0;
+    connectScrollOffsetRef.current = 0;
+    viewableMessageIdsRef.current.clear();
+    if (openAnchorFrameRef.current !== null) cancelAnimationFrame(openAnchorFrameRef.current);
+    openAnchorFrameRef.current = null;
     nearBottomRef.current = true;
     attachmentSignedAtRef.current = {};
     attachmentSigningRef.current = new Map();
     attachmentRetryRef.current = {};
+    retriedMessageIdsRef.current.clear();
+    sendInFlightRef.current = false;
   }
 
   messagesLengthRef.current = messages.length;
@@ -1560,11 +1548,16 @@ const [
         if (
           value.messages?.length
         ) {
-          setMessages(current =>
-            current.length
-              ? current
-              : value.messages
-          );
+          // Interrupted sends must not remain permanently pending after restart.
+          const recovered = value.messages.filter(row => !row.outbox_text && row.sender_id === profileId && row.id.startsWith('local-') &&
+            (row.delivery_state === 'pending' || row.delivery_state === 'not_sent'))
+            .map(row => ({ ...row, delivery_state: 'not_sent' as const }));
+          setMessages(current => {
+            const visible = current.length ? current : value.messages.filter(row => !row.id.startsWith('local-'));
+            const existingIds = new Set(visible.map(row => row.id));
+            return [...visible, ...recovered.filter(row => !existingIds.has(row.id) &&
+              !existingIds.has(connectServerId(row.id) ?? ''))];
+          });
           // Render locally saved messages immediately while the network
           // refresh and secondary user/reaction lookups continue.
           if (!initialLoadSettledRef.current) {
@@ -1643,7 +1636,7 @@ const [
         void setOfflineCache(
           connectThreadOfflineCacheKey,
           {
-            messages,
+            messages: messages.filter(row => !row.outbox_text || !row.id.startsWith('local-')),
             title,
             subtitle,
             otherUserId,
@@ -1681,6 +1674,9 @@ const [
           return;
         }
 
+        const requestSession=threadSessionKeyValue;
+        const requestId=++reactionReadSeqRef.current;
+        const pendingAtStart=new Set(messageReactionBusyRef.current);
         const table =
           mode === 'direct'
             ? 'buklod_connect_direct_message_reactions'
@@ -1705,10 +1701,7 @@ const [
               SCALE_LIMITS.connectReactions
             );
 
-        if (result.error) {
-          setReactions({});
-          return;
-        }
+        if (result.error || currentLoadSessionRef.current!==requestSession || requestId!==reactionReadSeqRef.current) return;
 
         const next:
           Record<
@@ -1764,12 +1757,20 @@ const [
           }
         }
 
-        setReactions(next);
+        setReactions(current=>{
+          for(const messageId of Object.keys(current)){
+            const key=JSON.stringify([requestSession,messageId]);
+            if(pendingAtStart.has(key) || messageReactionBusyRef.current.has(key))next[messageId]=current[messageId];
+          }
+          return next;
+        });
       },
       [
         effectiveContainerId,
         mode,
         profileId,
+        user?.id,
+        threadSessionKeyValue,
       ]
     );
 
@@ -1832,6 +1833,7 @@ const [
       ]
     );
 
+  const lastReadIntentRef=useRef<{session:string;messageId:string}|null>(null);
   const markVisibleRoomRead = (
     reason: ConnectReadCursorReason
   ) => {
@@ -1849,37 +1851,37 @@ const [
       return;
     }
 
+    const receipt=latestVisibleConnectReadReceipt({userId:profileId,mode,containerId:effectiveContainerId},messagesRef.current,viewableMessageIdsRef.current);
+    if(!receipt)return;
+    const readSession=threadSessionKeyValue;
+    if(lastReadIntentRef.current?.session===readSession&&lastReadIntentRef.current.messageId===receipt.messageId)return;
+    lastReadIntentRef.current={session:readSession,messageId:receipt.messageId};
     pendingVisibleReadRef.current = null;
 
     const containerId = effectiveContainerId;
     const readMode = mode;
-
+    const persist=()=>queueConnectReadReceipt(receipt).catch(()=>{
+      if(lastReadIntentRef.current?.session===readSession&&lastReadIntentRef.current.messageId===receipt.messageId)lastReadIntentRef.current=null;
+      console.warn('Connect read receipt could not be saved');
+    });
+    if(!onlineRef.current){void persist();return;}
     void (async () => {
-      const result = await (supabase as any).rpc(
-        readMode === 'direct'
-          ? 'buklod_connect_mark_direct_read'
-          : 'buklod_connect_mark_scope_read',
-        readMode === 'direct'
-          ? { _thread_id: containerId }
-          : { _scope_id: containerId }
-      );
-
+      const result = await requestConnectReadReceipt(receipt);
       if (result.error) {
-        console.warn(
-          'Connect mark read:',
-          result.error.message
-        );
+        await persist();
         return;
       }
+      if(result.data?.status!=='confirmed')return;
 
       // Only a confirmed database cursor update may clear unread UI.
       notifyConnectRead(profileId);
+      if(currentLoadSessionRef.current!==readSession)return;
 
       if (readMode === 'scope') {
         const readers = await fetchScopeConnectReaders(
           containerId
         );
-        if (readers) {
+        if (readers && currentLoadSessionRef.current===readSession) {
           setScopeReaders(readers);
           setScopeReadersAvailable(true);
         }
@@ -1890,42 +1892,76 @@ const [
     })();
   };
 
-  const scheduleInitialAnchor = (
-    markOnReveal = false
-  ) => {
-    const action = connectScrollAction({
-      intent: 'open',
-      nearBottom: nearBottomRef.current,
-      initialSettled: initialLoadSettledRef.current,
-    });
+  // Scroll and viewability callbacks can arrive in either order.
+  confirmExplicitLatestRef.current = () => {
+    const jump = explicitLatestJumpRef.current;
+    if (!jump || jump.session !== currentLoadSessionRef.current || !connectCanConfirmLatestJump({
+      anchored: listAnchoredRef.current,
+      atEnd: jump.atEnd,
+      latestMessageId: latestVisibleMessageIdRef.current,
+      viewableIds: viewableMessageIdsRef.current,
+    })) return;
+    explicitLatestJumpRef.current = null;
+    pendingLatestScrollRef.current = false;
+    markVisibleRoomRead('returned-to-latest');
+  };
 
-    if (action === 'wait') {
-      return;
-    }
+  // An imperative scroll request is not evidence that Android/Web has reached
+  // the newest row. Keep the list hidden until measured geometry confirms it.
+  const finishInitialAnchor = (markOnReveal: boolean) => {
+    if (!pinLatestOnOpenRef.current || !initialLoadSettledRef.current) return;
+    pinLatestOnOpenRef.current = false;
+    pendingLatestScrollRef.current = false;
+    nearBottomRef.current = true;
+    listAnchoredRef.current = true;
+    setAwayFromLatest(false);
+    setNewWhileAway(0);
+    setListAnchored(true);
+    if (markOnReveal && visibleMessageCountRef.current > 0) markVisibleRoomRead('open');
+  };
 
-    // One post-layout anchor, not two timed jumps that look like an animation.
-    // onContentSizeChange also pins while first layout is still incomplete.
-    requestAnimationFrame(() => {
-      if (!pinLatestOnOpenRef.current) return;
-      if (messagesLengthRef.current < 1) {
-        pinLatestOnOpenRef.current = false;
-        nearBottomRef.current = true;
-        listAnchoredRef.current = true;
-        setListAnchored(true);
-        if (markOnReveal) markVisibleRoomRead('open');
+  const scheduleInitialAnchor = (markOnReveal = true) => {
+    if (!pinLatestOnOpenRef.current || !initialLoadSettledRef.current ||
+        openAnchorFrameRef.current !== null) return;
+    const session = threadSessionKeyValue;
+    openAnchorFrameRef.current = requestAnimationFrame(() => {
+      openAnchorFrameRef.current = null;
+      if (currentLoadSessionRef.current !== session || !pinLatestOnOpenRef.current) return;
+      if (messagesLengthRef.current === 0) {
+        finishInitialAnchor(false);
         return;
       }
-      if (contentHeightRef.current <= 0) return; // content callback owns the first anchor
-      listRef.current?.scrollToEnd({ animated: false });
-      pinLatestOnOpenRef.current = false;
-      nearBottomRef.current = true;
-      listAnchoredRef.current = true;
-      setAwayFromLatest(false);
-      setNewWhileAway(0);
-      setListAnchored(true);
-      if (markOnReveal) markVisibleRoomRead('open');
+      if (!listRef.current || viewportHeightRef.current <= 0 ||
+          contentHeightRef.current <= 0 || visibleMessageCountRef.current === 0) {
+        if (visibleMessageCountRef.current === 0 && messagesRef.current.length > 0 &&
+            messagesRef.current.every(row => hiddenMessageIds.has(row.id))) finishInitialAnchor(false);
+        return;
+      }
+      const remaining = contentHeightRef.current - viewportHeightRef.current -
+        Math.max(0, connectScrollOffsetRef.current);
+      if (remaining <= 2) {
+        const latestId = latestVisibleMessageIdRef.current;
+        // Estimated FlatList content height is not proof that its last row
+        // has mounted. Wait for native viewability to confirm that row.
+        if (latestId && viewableMessageIdsRef.current.has(latestId)) finishInitialAnchor(markOnReveal);
+        return;
+      }
+      pendingLatestScrollRef.current = true;
+      listRef.current.scrollToEnd({ animated: false });
+      // onScroll confirms the real position; content/layout changes can
+      // request another non-animated anchor without ever flashing history.
     });
   };
+
+  requestOpenAnchorRef.current = scheduleInitialAnchor;
+  useEffect(() => {
+    if (!listAnchored && initialLoadSettledRef.current) scheduleInitialAnchor();
+  }, [listAnchored, visibleMessages.length, latestVisibleMessageId, threadSessionKeyValue]);
+
+  useEffect(() => () => {
+    if (openAnchorFrameRef.current !== null) cancelAnimationFrame(openAnchorFrameRef.current);
+    openAnchorFrameRef.current = null;
+  }, []);
 
   const applyHistoryPage = (
     page: {
@@ -1949,7 +1985,8 @@ const [
     if (
       initialLoadSettledRef.current &&
       !pinLatestOnOpenRef.current &&
-      !nearBottomRef.current
+      !nearBottomRef.current &&
+      !followingLatest()
     ) {
       const known = new Set(
         current.map(item => item.id)
@@ -2022,12 +2059,10 @@ const [
         ) {
           const [details, page] =
             await Promise.all([
-              (supabase as any).rpc(
+              boundedBuklodRead<any>((supabase as any).rpc(
                 'buklod_connect_direct_thread_details',
-                {
-                  _thread_id: effectiveContainerId,
-                }
-              ),
+                { _thread_id: effectiveContainerId }
+              ), 6500, 'Direct thread details'),
               fetchDirectConnectHistoryPage(
                 effectiveContainerId
               ),
@@ -2073,12 +2108,7 @@ const [
         else {
           const [details, page] =
             await Promise.all([
-              (supabase as any).rpc(
-                'buklod_connect_room_details',
-                {
-                  _scope_id: effectiveContainerId,
-                }
-              ),
+              readBuklodRoomDetails(effectiveContainerId, user?.id),
               fetchScopeConnectHistoryPage(
                 effectiveContainerId
               ),
@@ -2113,7 +2143,7 @@ const [
           setSubtitle(
             d?.scope_type ===
             'LOCAL'
-              ? 'BARANGAY ' + String.fromCodePoint(0x2022) + ' AUTOMATIC ROOM'
+              ? `${d?.geo_level === 'MUNICIPALITY_CITY' ? 'CITY / MUNICIPALITY' : d?.geo_level || 'LOCATION'} ${String.fromCodePoint(0x2022)} AUTOMATIC ROOM`
               : `${
                   d?.scope_type ??
                   'COMMUNITY'
@@ -2182,7 +2212,8 @@ const [
         setHistoryLoadError('Messages could not be refreshed. Check your connection and retry.');
 
         initialLoadSettledRef.current = true;
-        scheduleInitialAnchor(false);
+        // A measured cached message is safe for the exact-ID receipt, even on refresh failure.
+        scheduleInitialAnchor(true);
 
       } finally {
         if (currentLoadSessionRef.current === requestSession) {
@@ -2199,6 +2230,7 @@ const [
         loadReactions,
         mode,
         profileId,
+        user?.id,
         threadSessionKeyValue,
       ]
     );
@@ -2524,6 +2556,7 @@ const [
       return;
     }
 
+    const olderSession = threadSessionKeyValue;
     loadingOlderRef.current = true;
     setLoadingOlder(true);
     suppressStickRef.current = true;
@@ -2542,6 +2575,7 @@ const [
               historyCursorRef.current
             );
 
+      if (currentLoadSessionRef.current !== olderSession) return;
       const previousCursor = historyCursorRef.current;
       const cursorMoved =
         !!page.oldestCursor &&
@@ -2581,13 +2615,16 @@ const [
         error?.message ?? error
       );
     } finally {
-      loadingOlderRef.current = false;
-      setLoadingOlder(false);
+      if (currentLoadSessionRef.current === olderSession) {
+        loadingOlderRef.current = false;
+        setLoadingOlder(false);
+      }
     }
   }, [
     effectiveContainerId,
     hasOlder,
     mode,
+    threadSessionKeyValue,
   ]);
 
   // Notification-to-message focus survives paginated history and never
@@ -2597,9 +2634,11 @@ const [
   useEffect(() => {
     focusMessageAttemptsRef.current=0;
     focusedMessageRef.current=null;
-  },[effectiveContainerId,focusMessageId]);
+    scrollIndexRecoveryRef.current = { index: -1, attempts: 0 };
+  },[effectiveContainerId,targetFocusMessageId]);
+  useEffect(() => { setLibraryFocusId(null); }, [focusMessageId]);
   useEffect(() => {
-    const id=String(focusMessageId??'').trim();
+    const id=String(targetFocusMessageId??'').trim();
     if(!id||!effectiveContainerId||!listAnchored)return;
     const index=visibleMessages.findIndex(row=>String(row.id)===id);
     if(index>=0){
@@ -2614,7 +2653,7 @@ const [
       focusMessageAttemptsRef.current++;
       void loadOlder();
     }
-  },[effectiveContainerId,focusMessageId,visibleMessages,hasOlder,loadingOlder,listAnchored,loadOlder]);
+  },[effectiveContainerId,targetFocusMessageId,visibleMessages,hasOlder,loadingOlder,listAnchored,loadOlder]);
 
   const closeOptionMenu =
     () => {
@@ -2688,10 +2727,9 @@ const [
       }
     };
 
-  const handleAttachPress =
-    () => {
-      void chooseFile();
-    };
+  const handleAttachPress = () => {
+    setOptionMenu('attach');
+  };
 
   const openMessageActions =
     (
@@ -2798,6 +2836,23 @@ const [
         return;
       }
 
+      if (actionTargetMessage.outbox_text && outboxContext) {
+        const id = actionTargetMessage.id;
+        if (outboxActiveRef.current.has(threadSessionKeyValue + ':' + id)) {
+          Alert.alert('Sending', 'This message is being processed. Try again after it finishes.');
+          return;
+        }
+        const deletingSession = threadSessionKeyValue;
+        const deletingKey = deletingSession + ':' + id;
+        outboxActiveRef.current.add(deletingKey);
+        try { await removeConnectTextOutbox(outboxContext, id); }
+        catch { Alert.alert('Message not removed', 'Local storage is unavailable.'); return; }
+        finally { outboxActiveRef.current.delete(deletingKey); }
+        if (currentLoadSessionRef.current !== deletingSession) return;
+        setMessages(current => current.filter(row => row.id !== id));
+        closeMessageActions();
+        return;
+      }
       const next = new Set(
         hiddenMessageIds
       );
@@ -2824,6 +2879,10 @@ const [
 
       const target =
         actionTargetMessage;
+      if (target.id.startsWith('local-')) {
+        Alert.alert('Unsent message', 'Use Delete for me to remove a queued message.');
+        return;
+      }
 
       setReactionTargetId(null);
       setActionAnchor(null);
@@ -2898,10 +2957,10 @@ const [
         null
       );
 
-      if (!profileId) {
-        return;
-      }
-
+      if (!profileId || !effectiveContainerId) return;
+      const requestSession=threadSessionKeyValue;
+      const lockKey=JSON.stringify([requestSession,messageId]);
+      if(messageReactionBusyRef.current.has(lockKey))return;
       const previous =
         reactions[
           messageId
@@ -2960,6 +3019,9 @@ const [
           ) + 1;
       }
 
+      messageReactionBusyRef.current.add(lockKey);
+      ++reactionReadSeqRef.current;
+      try {
       setReactions(
         current => ({
           ...current,
@@ -2976,7 +3038,6 @@ const [
         null
       );
 
-      try {
         const result =
           await setConnectMessageReaction(
             {
@@ -2995,12 +3056,12 @@ const [
         /* PATCH_167L_R10: realtime sync only; no immediate reaction refetch. */
       }
       catch (e: any) {
+        if(currentLoadSessionRef.current!==requestSession)return;
         setReactions(
-          current => ({
+          current => current[messageId]?.mine === nextMine ? ({
             ...current,
-            [messageId]:
-              previousSnapshot,
-          })
+            [messageId]: previousSnapshot,
+          }) : current
         );
 
         const message =
@@ -3019,15 +3080,14 @@ const [
           backendMissing
             ? 'Reaction update is not active yet. Apply the latest Supabase migrations, then try again.'
             : message
+
         );
+      }finally{
+        messageReactionBusyRef.current.delete(lockKey);
       }
     };
 
-  const makeLocalMessageId =
-    () =>
-      `local-${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 8)}`;
+  const makeLocalMessageId = makeConnectLocalId;
 
   const appendOptimisticMessage =
     (
@@ -3071,24 +3131,17 @@ const [
       });
     };
 
-  const markLocalMessageSent =
-    (localId: string) => {
-      setMessages(
-        current =>
-          current.map(
-            item =>
-              item.id ===
-              localId
-                ? {
-                    ...item,
-                    delivery_state:
-                      'sent',
-                  }
-                : item
-          )
-      );
-      void playBuklodCue('message_sent');
-    };
+  const markLocalMessageSent = (localId: string, receipt: ConnectSendReceipt, patch: Partial<Message> = {}) => {
+    setMessages(current => {
+      if (current.some(item => item.id === receipt.id)) return current.filter(item => item.id !== localId);
+      return current.map(item => item.id === localId ? {
+        ...item, ...patch, id: receipt.id, created_at: receipt.created_at,
+        delivery_state: 'sent', pending_file: null, pending_file_upload: null, pending_album: null, outbox_text: false,
+      } : item);
+    });
+    if (profileId) notifyConnectInboxChanged(profileId);
+    void playBuklodCue('message_sent');
+  };
 
   const markLocalMessageFailed =
     (localId: string) => {
@@ -3109,47 +3162,6 @@ const [
       void playBuklodCue('error');
     };
 
-  const appendNotSent =
-    (
-      text: string,
-      attachmentName:
-        string | null =
-          null
-    ) => {
-      if (!profileId) {
-        return;
-      }
-
-      setMessages(
-        current => [
-          ...current,
-          {
-            id:
-              `local-not-sent-${Date.now()}-${Math.random()
-                .toString(36)
-                .slice(2, 8)}`,
-            sender_id:
-              profileId,
-            body:
-              text,
-            attachment_path:
-              null,
-            attachment_name:
-              attachmentName,
-            attachment_mime:
-              null,
-            attachment_size:
-              null,
-            created_at:
-              new Date()
-                .toISOString(),
-            delivery_state:
-              'not_sent',
-          },
-        ]
-      );
-    };
-
   const insertDraftEmoji =
     (
       emoji: string
@@ -3167,164 +3179,36 @@ const [
       );
     };
 
-  const sendQuickBody =
-    async (
-      text: string
-    ) => {
-      if (
-        mode !== 'direct' ||
-        !profileId ||
-        !effectiveContainerId ||
-        !text.trim()
-      ) {
-        return;
-      }
+  const sendQuickBody = async (text: string) => {
+    if (mode !== 'direct' || !profileId || !effectiveContainerId || !text.trim()) return;
+    if (!online) { Alert.alert('Offline', 'Reconnect to send this message.'); return; }
+    const trimmed = text.trim();
+    const inflightKey = `${threadSessionKeyValue}:quick:${trimmed}`;
+    if (inflightTextSendsRef.current.has(inflightKey)) return;
+    inflightTextSendsRef.current.add(inflightKey);
+    setComposerPickerOpen(false);
+    const localId = makeLocalMessageId();
+    const sendSession = threadSessionKeyValue;
+    appendOptimisticMessage(trimmed, localId);
+    try {
+      const receipt = await insertConnectMessage(supabase, 'buklod_connect_direct_messages', {
+        thread_id: effectiveContainerId, sender_id: profileId, body: trimmed,
+        attachment_path: null, attachment_name: null, attachment_mime: null, attachment_size: null,
+      }, localId);
+      if (currentLoadSessionRef.current === sendSession) markLocalMessageSent(localId, receipt);
+    } catch {
+      if (currentLoadSessionRef.current === sendSession) markLocalMessageFailed(localId);
+    } finally { inflightTextSendsRef.current.delete(inflightKey); }
+  };
 
-      const trimmed =
-        text.trim();
-      const inflightKey =
-        `quick:${trimmed}`;
-
-      if (
-        inflightTextSendsRef.current.has(
-          inflightKey
-        )
-      ) {
-        return;
-      }
-
-      inflightTextSendsRef.current.add(
-        inflightKey
-      );
-
-      setComposerPickerOpen(
-        false
-      );
-
-      const localId =
-        makeLocalMessageId();
-
-      appendOptimisticMessage(
-        trimmed,
-        localId
-      );
-
-      try {
-        const result =
-          await (
-            supabase as any
-          )
-            .from(
-              'buklod_connect_direct_messages'
-            )
-            .insert({
-              thread_id:
-                effectiveContainerId,
-              sender_id:
-                profileId,
-              body:
-                trimmed,
-              attachment_path:
-                null,
-              attachment_name:
-                null,
-              attachment_mime:
-                null,
-              attachment_size:
-                null,
-            });
-
-        if (result.error) {
-          throw result.error;
-        }
-
-        markLocalMessageSent(
-          localId
-        );
-      }
-      catch {
-        markLocalMessageFailed(
-          localId
-        );
-      }
-      finally {
-        inflightTextSendsRef.current.delete(
-          inflightKey
-        );
-      }
-    };
-
-  const sendConnectGifFile =
-    async (
-      picked: ConnectPickedFile
-    ) => {
-      if (
-        mode !== 'direct' ||
-        !profileId ||
-        !effectiveContainerId ||
-        uploadingAttachment
-      ) {
-        return;
-      }
-
-      setComposerPickerOpen(false);
-
-      setUploadingAttachment(true);
-
-      try {
-        const uploaded =
-          await uploadConnectFile({
-            mode: 'direct',
-            containerId:
-              effectiveContainerId,
-            file: picked,
-          });
-
-        const result =
-          await (
-            supabase as any
-          )
-            .from(
-              'buklod_connect_direct_messages'
-            )
-            .insert({
-              thread_id:
-                effectiveContainerId,
-              sender_id:
-                profileId,
-              body: '',
-              attachment_path:
-                uploaded.path,
-              attachment_name:
-                uploaded.name,
-              attachment_mime:
-                'image/gif',
-              attachment_size:
-                uploaded.size,
-            });
-
-        if (result.error) {
-          throw result.error;
-        }
-      }
-      catch (e: any) {
-        appendNotSent(
-          'GIF',
-          picked.name
-        );
-
-        Alert.alert(
-          'GIF',
-          e?.message ||
-            String(e)
-        );
-      }
-      finally {
-        setUploadingAttachment(
-          false
-        );
-      }
-    };
+  const sendConnectGifFile = async (picked: ConnectPickedFile) => {
+    if (mode !== 'direct' || !profileId || !effectiveContainerId || sendInFlightRef.current) return;
+    if (!online) { Alert.alert('Offline', 'Reconnect to send this GIF.'); return; }
+    setComposerPickerOpen(false);
+    sendInFlightRef.current = true;
+    setUploadingAttachment(true);
+    sendFile(picked, '');
+  };
 
   const sendCatalogGif =
     async (gifId: string) => {
@@ -3362,111 +3246,102 @@ const [
         `${AVATAR_REACTION_PREFIX}${key}]]`
       );
 
-  const sendCapturedText =
-    (
-      trimmed: string,
-      replyMessage?: Message | null
-    ) => {
-      if (
-        !profileId ||
-        !effectiveContainerId ||
-        !trimmed
-      ) {
-        return;
-      }
-
-      const reply =
-        replyMessage ??
-        replyToRef.current;
-      const outbound =
-        reply?.id &&
-        !/^\[\[BUKLOD_REPLY:v1:/i.test(
-          trimmed
-        )
-          ? buildConnectReplyBody(
-              reply.id,
-              trimmed
-            )
-          : trimmed;
-
-      const localId =
-        makeLocalMessageId();
-
-      inflightTextSendsRef.current.add(
-        localId
-      );
-
-      appendOptimisticMessage(
-        outbound,
-        localId
-      );
-
-      void (async () => {
+  const outboxContext = profileId && effectiveContainerId
+    ? { userId: profileId, mode, containerId: effectiveContainerId } : null;
+  const drainTextOutbox = () => {
+    if (!outboxContext) return;
+    const context = outboxContext;
+    const session = threadSessionKeyValue;
+    const isCurrent = () => currentLoadSessionRef.current === session && roomReadFocusedRef.current;
+    const asMessage = (row: ConnectTextOutboxRow): Message => ({
+      id: row.id, sender_id: context.userId, body: row.body, created_at: row.created_at,
+      delivery_state: row.state === 'queued' ? 'pending' : 'not_sent', outbox_text: true,
+    });
+    void runConnectTextOutboxDrain(context, async () => {
+      if (!isCurrent()) return;
+      const rows = await readConnectTextOutbox(context);
+      if (!isCurrent()) return;
+      setMessages(current => {
+        const ids = new Set(current.map(row => row.id));
+        return [...current, ...rows.filter(row => !ids.has(row.id) && !ids.has(connectServerId(row.id) ?? '')).map(asMessage)];
+      });
+      for (const row of rows) {
+        if (!isCurrent() || !onlineRef.current || AppState.currentState === 'background' || AppState.currentState === 'inactive') break;
+        if (row.state !== 'queued') continue;
+        const activeKey = session + ':' + row.id;
+        if (outboxActiveRef.current.has(activeKey)) continue;
+        outboxActiveRef.current.add(activeKey);
         try {
-          const table =
-            mode === 'direct'
-              ? 'buklod_connect_direct_messages'
-              : 'buklod_connect_scope_messages';
-
-          const payload: any = {
-            sender_id:
-              profileId,
-            body:
-              outbound,
-            attachment_path:
-              null,
-            attachment_name:
-              null,
-            attachment_mime:
-              null,
-            attachment_size:
-              null,
-          };
-
-          if (
-            mode === 'direct'
-          ) {
-            payload.thread_id =
-              effectiveContainerId;
+          const latest = await getConnectTextOutboxRow(context, row.id);
+          if (!latest || latest.state !== 'queued' || !isCurrent() || !onlineRef.current) continue;
+          const auth = await supabase.auth.getSession();
+          if (auth.error || auth.data.session?.user.id !== context.userId || !isCurrent() || !onlineRef.current) break;
+          const table = context.mode === 'direct' ? 'buklod_connect_direct_messages' : 'buklod_connect_scope_messages';
+          const receipt = await insertConnectMessage(supabase, table, {
+            sender_id: context.userId, body: row.body,
+            ...(context.mode === 'direct' ? { thread_id: context.containerId } : { scope_id: context.containerId }),
+            attachment_path: null, attachment_name: null, attachment_mime: null, attachment_size: null,
+          }, row.id);
+          await removeConnectTextOutbox(context, row.id).catch(() => undefined);
+          if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt);
+        } catch {
+          if (currentLoadSessionRef.current === session) {
+            const stillQueued = await getConnectTextOutboxRow(context, row.id).catch(() => null);
+            if (stillQueued && currentLoadSessionRef.current === session) await storeConnectTextOutbox(context, { ...row, state: 'failed' }).catch(() => undefined);
+            if (currentLoadSessionRef.current === session) markLocalMessageFailed(row.id);
           }
-          else {
-            payload.scope_id =
-              effectiveContainerId;
-          }
+        } finally { outboxActiveRef.current.delete(activeKey); }
+      }
+    }).catch(() => {
+      if (isCurrent()) Alert.alert('Message recovery', 'Saved messages could not be read. Reopen this conversation to retry.');
+    });
+  };
+  outboxDrainRef.current = drainTextOutbox;
+  useFocusEffect(useCallback(() => { outboxDrainRef.current(); }, [threadSessionKeyValue]));
+  useEffect(() => { if (offlineHydrated) outboxDrainRef.current(); }, [online, offlineHydrated, threadSessionKeyValue]);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') outboxDrainRef.current(); });
+    return () => listener.remove();
+  }, []);
 
-          const result =
-            await (
-              supabase as any
-            )
-              .from(table)
-              .insert(payload);
-
-          if (result.error) {
-            throw result.error;
-          }
-
-          markLocalMessageSent(
-            localId
-          );
-        }
-        catch {
-          markLocalMessageFailed(
-            localId
-          );
-        }
-        finally {
-          inflightTextSendsRef.current.delete(
-            localId
-          );
-        }
-      })();
-    };
+  const sendCapturedText = async (trimmed: string, replyMessage?: Message | null, retryId?: string, retainDraftOnFailure = false): Promise<boolean> => {
+    if (!outboxContext || !trimmed) return false;
+    const context = outboxContext;
+    const session = threadSessionKeyValue;
+    const reply = replyMessage === undefined ? replyToRef.current : replyMessage;
+    const body = reply?.id && !/^\[\[BUKLOD_REPLY:v1:/i.test(trimmed) ? buildConnectReplyBody(reply.id, trimmed) : trimmed;
+    const id = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
+    const activeKey = session + ':' + id;
+    if (outboxActiveRef.current.has(activeKey)) return false;
+    outboxActiveRef.current.add(activeKey);
+    const row: ConnectTextOutboxRow = { id, body, created_at: new Date().toISOString(), state: 'queued' };
+    const local: Message = { id, body, sender_id: context.userId, created_at: row.created_at, delivery_state: 'pending', outbox_text: true };
+    setMessages(current => [...current.filter(item => item.id !== id), local]);
+    followOwnSendRef.current = true;
+    requestAnimationFrame(() => { if (currentLoadSessionRef.current === session) listRef.current?.scrollToEnd({ animated: false }); });
+    try {
+      const auth = await supabase.auth.getSession();
+      if (auth.error || auth.data.session?.user.id !== context.userId) throw new Error('Please sign in again.');
+      await storeConnectTextOutbox(context, row);
+    } catch (error: any) {
+      if (currentLoadSessionRef.current === session) {
+        const draftStillPresent = retainDraftOnFailure && String(draftRef.current ?? '').trim() === trimmed;
+        if (draftStillPresent) setMessages(current => current.filter(item => item.id !== id));
+        else setMessages(current => current.map(item => item.id === id ? { ...item, outbox_text: false, delivery_state: 'not_sent' } : item));
+        Alert.alert('Message not queued', error?.message ?? 'Local storage is unavailable.');
+      }
+      return false;
+    } finally { outboxActiveRef.current.delete(activeKey); }
+    if (currentLoadSessionRef.current === session) outboxDrainRef.current();
+    return true;
+  };
 
   const sendAlbum =
     (
       album: ComposerPhoto[],
       caption: string,
-      replyMessage?: Message | null
+      replyMessage?: Message | null,
+      retryId?: string,
     ) => {
       if (
         !profileId ||
@@ -3476,8 +3351,8 @@ const [
         return;
       }
 
-      const localId =
-        makeLocalMessageId();
+      const localId = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
+      const sendSession = threadSessionKeyValue;
       const snapshot =
         album.map(photo => ({
           ...photo,
@@ -3485,8 +3360,7 @@ const [
       const first =
         snapshot[0];
       const reply =
-        replyMessage ??
-        replyToRef.current;
+        replyMessage === undefined ? replyToRef.current : replyMessage;
       const outboundCaption =
         reply?.id
           ? buildConnectReplyBody(
@@ -3556,6 +3430,7 @@ const [
           const writeAlbum = (
             nextAlbum: ComposerPhoto[]
           ) => {
+            if (currentLoadSessionRef.current !== sendSession) return;
             setMessages(current =>
               current.map(item =>
                 item.id === localId
@@ -3604,7 +3479,7 @@ const [
               };
               uploaded.push(row);
               writeAlbum([...snapshot]);
-              setAttachmentUrls(current => ({
+              if (currentLoadSessionRef.current === sendSession) setAttachmentUrls(current => ({
                 ...current,
                 [row.path]: photo.uri,
               }));
@@ -3622,22 +3497,11 @@ const [
             throw new Error('Photo upload did not finish.');
           }
 
-          const paths =
-            uploaded.map(
-              row => row.path
-            );
-          const body =
-            encodeConnectAlbumBody(
-              paths,
-              caption
-            );
-          const outbound =
-            reply?.id
-              ? buildConnectReplyBody(
-                  reply.id,
-                  body
-                )
-              : body;
+          const paths = uploaded.map(row => row.path);
+          const replyPrefix = outboundCaption.match(/^\[\[BUKLOD_REPLY:v1:[^\]]+\]\](?:\n|$)/i);
+          const plainCaption = replyPrefix ? outboundCaption.slice(replyPrefix[0].length) : outboundCaption;
+          const body = encodeConnectAlbumBody(paths, plainCaption);
+          const outbound = replyPrefix ? replyPrefix[0].trimEnd() + '\n' + body : body;
           const table =
             mode === 'direct'
               ? 'buklod_connect_direct_messages'
@@ -3665,93 +3529,210 @@ const [
               effectiveContainerId;
           }
 
-          const result =
-            await (
-              supabase as any
-            )
-              .from(table)
-              .insert(payload);
-
-          if (result.error) {
-            throw result.error;
-          }
-
-          setMessages(
-            current =>
-              current.map(
-                item =>
-                  item.id ===
-                  localId
-                    ? {
-                        ...item,
-                        body: outbound,
-                        attachment_path:
-                          uploaded[0]
-                            .path,
-                        attachment_name:
-                          uploaded[0]
-                            .name,
-                        attachment_mime:
-                          uploaded[0]
-                            .mimeType,
-                        attachment_size:
-                          uploaded[0]
-                            .size,
-                        delivery_state:
-                          'sent',
-                      }
-                    : item
-              )
-          );
-          void playBuklodCue('message_sent');
-        }
-        catch {
-          markLocalMessageFailed(
-            localId
-          );
+          const receipt = await insertConnectMessage(supabase, table, payload, localId);
+          if (currentLoadSessionRef.current === sendSession) markLocalMessageSent(localId, receipt, {
+            body: outbound, attachment_path: uploaded[0].path, attachment_name: uploaded[0].name,
+            attachment_mime: uploaded[0].mimeType, attachment_size: uploaded[0].size,
+          });
+        } catch {
+          if (currentLoadSessionRef.current === sendSession) markLocalMessageFailed(localId);
         }
       })();
     };
 
-  const retryFailedMessage =
-    (
-      item: Message
-    ) => {
-      if (
-        item.delivery_state !==
-        'not_sent'
-      ) {
-        return;
-      }
-
-      const caption =
-        parseConnectAlbumBody(
-          item.body
-        ).caption.trim();
-
-      setMessages(
-        current =>
-          current.filter(
-            row =>
-              row.id !==
-              item.id
-          )
-      );
-
-      if (item.pending_album?.length) {
-        sendAlbum(
-          item.pending_album,
-          caption
+  // Retrying a file reuses the uploaded storage object when only the DB insert failed.
+  // Never consume an unrelated composer draft or attach it to the failed message.
+  const sendFile = (savedFile: ConnectPickedFile, savedText: string, previouslyUploaded?: ComposerPhoto['storageMeta'], retryId?: string) => {
+    if (!profileId || !effectiveContainerId) {
+      sendInFlightRef.current = false;
+      return;
+    }
+    const sendSession = threadSessionKeyValue;
+    const localId = retryId && connectServerId(retryId) ? retryId : makeLocalMessageId();
+    const isImage =
+      savedFile.mimeType
+        .toLowerCase()
+        .startsWith(
+          'image/'
         );
-        return;
-      }
 
-      if (!caption) {
-        return;
-      }
+    if (isImage) {
+      setAttachmentUrls(
+        current => ({
+          ...current,
+          [savedFile.uri]:
+            savedFile.uri,
+        })
+      );
+    }
 
-      sendCapturedText(caption);
-    };
+    setMessages(
+      current => [
+        ...current,
+        {
+          id: localId,
+          sender_id:
+            profileId,
+          body: savedText,
+          attachment_path:
+            savedFile.uri,
+          attachment_name:
+            savedFile.name,
+          attachment_mime:
+            savedFile.mimeType,
+          attachment_size:
+            savedFile.size,
+          created_at:
+            new Date()
+              .toISOString(),
+          delivery_state:
+            'pending',
+          pending_file: savedFile,
+          pending_file_upload: previouslyUploaded ?? null,
+          pending_album:
+            isImage
+              ? [
+                  {
+                    ...savedFile,
+                    id: localId,
+                  },
+                ]
+              : null,
+        },
+      ]
+    );
+
+    followOwnSendRef.current = true;
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToEnd({
+        animated: false,
+      });
+    });
+
+    void (async () => {
+      try {
+        const uploaded = previouslyUploaded ??
+          await uploadConnectFile(
+            {
+              mode,
+              containerId:
+                effectiveContainerId,
+              file:
+                savedFile,
+            }
+          );
+
+        if (currentLoadSessionRef.current === sendSession) {
+          setMessages(current => current.map(item => item.id === localId ? { ...item, pending_file_upload: uploaded } : item));
+        }
+        if (isImage && currentLoadSessionRef.current === sendSession) {
+          setAttachmentUrls(
+            current => ({
+              ...current,
+              [uploaded.path]:
+                savedFile.uri,
+            })
+          );
+        }
+
+        const table =
+          mode === 'direct'
+            ? 'buklod_connect_direct_messages'
+            : 'buklod_connect_scope_messages';
+
+        const payload: any = {
+          sender_id:
+            profileId,
+          body:
+            savedText,
+          attachment_path:
+            uploaded.path,
+          attachment_name:
+            uploaded.name,
+          attachment_mime:
+            uploaded.mimeType,
+          attachment_size:
+            uploaded.size,
+        };
+
+        if (
+          mode === 'direct'
+        ) {
+          payload.thread_id =
+            effectiveContainerId;
+        }
+        else {
+          payload.scope_id =
+            effectiveContainerId;
+        }
+
+        const receipt = await insertConnectMessage(supabase, table, payload, localId);
+        if (currentLoadSessionRef.current !== sendSession) return;
+        markLocalMessageSent(localId, receipt, {
+          attachment_path: uploaded.path, attachment_name: uploaded.name,
+          attachment_mime: uploaded.mimeType, attachment_size: uploaded.size,
+        });
+      }
+      catch (e: any) {
+        if (currentLoadSessionRef.current !== sendSession) return;
+        markLocalMessageFailed(
+          localId
+        );
+
+        Alert.alert(
+          'Send Message',
+          e?.message ||
+            String(e)
+        );
+      }
+      finally {
+        if (currentLoadSessionRef.current === sendSession) {
+          sendInFlightRef.current = false;
+          setUploadingAttachment(false);
+        }
+      }
+    })();
+
+  };
+
+  const retryFailedMessage = (item: Message) => {
+    if (item.delivery_state !== 'not_sent' || !profileId || !effectiveContainerId || retriedMessageIdsRef.current.has(item.id)) return;
+    if (!messagesRef.current.some(row => row.id === item.id && row.delivery_state === 'not_sent')) return;
+    if (!online) {
+      Alert.alert('Offline', 'Reconnect to retry this message.');
+      return;
+    }
+    const caption = parseConnectAlbumBody(item.body).caption.trim();
+    if (item.pending_file && sendInFlightRef.current) return;
+    if (item.pending_file && !item.pending_file_upload && !item.pending_file.uri) {
+      Alert.alert('Attachment unavailable', 'Select the original file again. The failed message has been kept.');
+      return;
+    }
+    if (!item.pending_file && !item.pending_album?.length && item.attachment_name) {
+      Alert.alert('Attachment unavailable', 'Select the original file again to resend it. The failed message has been kept.');
+      return;
+    }
+    if (!item.pending_file && !item.pending_album?.length && !caption) return;
+    // Synchronous claim prevents a double tap from enqueuing the same failed row twice.
+    retriedMessageIdsRef.current.add(item.id);
+    if (retriedMessageIdsRef.current.size > 500) {
+      const oldest = retriedMessageIdsRef.current.values().next().value;
+      if (oldest) retriedMessageIdsRef.current.delete(oldest);
+    }
+    messagesRef.current = messagesRef.current.filter(row => row.id !== item.id);
+    setMessages(current => current.filter(row => row.id !== item.id));
+    retriedMessageIdsRef.current.delete(item.id);
+    if (item.pending_file) {
+      sendInFlightRef.current = true;
+      sendFile(item.pending_file, item.body, item.pending_file_upload, item.id);
+      return;
+    }
+    if (item.pending_album?.length) {
+      sendAlbum(item.pending_album, caption, null, item.id);
+      return;
+    }
+    sendCapturedText(caption, null, item.id);
+  };
 
   const send =
     () => {
@@ -3786,10 +3767,10 @@ const [
         return;
       }
 
-      if (!online) {
+      if (!online && (currentFile || currentPhotos.length)) {
         Alert.alert(
           'Offline',
-          'Your message draft is saved on this device. Reconnect to send it.'
+          'Your attachment is still selected. Reconnect to send it.'
         );
         return;
       }
@@ -3801,9 +3782,9 @@ const [
         true;
       const activeReply =
         replyToRef.current;
-      setReplyTo(null);
 
       if (currentPhotos.length) {
+        setReplyTo(null);
         const savedPhotos =
           currentPhotos.map(
             photo => ({
@@ -3830,202 +3811,30 @@ const [
       }
 
       if (currentFile) {
-        const savedFile =
-          currentFile;
-        const savedText =
-          activeReply?.id
-            ? buildConnectReplyBody(
-                activeReply.id,
-                text
-              )
-            : text;
-        const localId =
-          makeLocalMessageId();
-        const isImage =
-          savedFile.mimeType
-            .toLowerCase()
-            .startsWith(
-              'image/'
-            );
-
+        setReplyTo(null);
+        const savedText = activeReply?.id ? buildConnectReplyBody(activeReply.id, text) : text;
         draftRef.current = '';
         fileRef.current = null;
         setDraft('');
         setFile(null);
-
-        if (isImage) {
-          setAttachmentUrls(
-            current => ({
-              ...current,
-              [savedFile.uri]:
-                savedFile.uri,
-            })
-          );
-        }
-
-        setMessages(
-          current => [
-            ...current,
-            {
-              id: localId,
-              sender_id:
-                profileId,
-              body: savedText,
-              attachment_path:
-                savedFile.uri,
-              attachment_name:
-                savedFile.name,
-              attachment_mime:
-                savedFile.mimeType,
-              attachment_size:
-                savedFile.size,
-              created_at:
-                new Date()
-                  .toISOString(),
-              delivery_state:
-                'pending',
-              pending_album:
-                isImage
-                  ? [
-                      {
-                        ...savedFile,
-                        id: localId,
-                      },
-                    ]
-                  : null,
-            },
-          ]
-        );
-
-        followOwnSendRef.current = true;
-        requestAnimationFrame(() => {
-          listRef.current?.scrollToEnd({
-            animated: false,
-          });
-        });
-
-        void (async () => {
-          try {
-            const uploaded =
-              await uploadConnectFile(
-                {
-                  mode,
-                  containerId:
-                    effectiveContainerId,
-                  file:
-                    savedFile,
-                }
-              );
-
-            if (isImage) {
-              setAttachmentUrls(
-                current => ({
-                  ...current,
-                  [uploaded.path]:
-                    savedFile.uri,
-                })
-              );
-            }
-
-            const table =
-              mode === 'direct'
-                ? 'buklod_connect_direct_messages'
-                : 'buklod_connect_scope_messages';
-
-            const payload: any = {
-              sender_id:
-                profileId,
-              body:
-                savedText,
-              attachment_path:
-                uploaded.path,
-              attachment_name:
-                uploaded.name,
-              attachment_mime:
-                uploaded.mimeType,
-              attachment_size:
-                uploaded.size,
-            };
-
-            if (
-              mode === 'direct'
-            ) {
-              payload.thread_id =
-                effectiveContainerId;
-            }
-            else {
-              payload.scope_id =
-                effectiveContainerId;
-            }
-
-            const result =
-              await (
-                supabase as any
-              )
-                .from(table)
-                .insert(payload);
-
-            if (result.error) {
-              throw result.error;
-            }
-
-            setMessages(
-              current =>
-                current.map(
-                  item =>
-                    item.id ===
-                    localId
-                      ? {
-                          ...item,
-                          attachment_path:
-                            uploaded.path,
-                          attachment_name:
-                            uploaded.name,
-                          attachment_mime:
-                            uploaded.mimeType,
-                          attachment_size:
-                            uploaded.size,
-                          delivery_state:
-                            'sent',
-                        }
-                      : item
-                )
-            );
-            void playBuklodCue('message_sent');
-          }
-          catch (e: any) {
-            markLocalMessageFailed(
-              localId
-            );
-
-            Alert.alert(
-              'Send Message',
-              e?.message ||
-                String(e)
-            );
-          }
-          finally {
-            sendInFlightRef.current =
-              false;
-          }
-        })();
-
+        sendFile(currentFile, savedText);
         return;
       }
 
-      draftRef.current = '';
-      setDraft('');
-      sendCapturedText(
-        text,
-        activeReply
-      );
-      setTimeout(
-        () => {
-          sendInFlightRef.current =
-            false;
-        },
-        450
-      );
+      // Keep the draft until the outbox write succeeds; a full disk, lost
+      // session or an interrupted write must not silently consume typed text.
+      const capturedDraft = draftRef.current;
+      const sendSession = threadSessionKeyValue;
+      void sendCapturedText(text, activeReply, undefined, true).then(saved => {
+        if (!saved || currentLoadSessionRef.current !== sendSession) return;
+        if (draftRef.current === capturedDraft) {
+          draftRef.current = '';
+          setDraft('');
+          if (replyToRef.current?.id === activeReply?.id) setReplyTo(null);
+        }
+      }).finally(() => {
+        if (currentLoadSessionRef.current === sendSession) sendInFlightRef.current = false;
+      });
     };
 
   /* PATCH_172H_ORGANIZATION_SCOPE_FLAG */
@@ -4074,12 +3883,13 @@ const [
       );
 
   const managedCompactScope =
+    (mode === 'scope' && Boolean(onWorkspaceSection)) ||
     organizationScope ||
     clusterScope;
 
   const embeddedInWorkspace =
-    managedCompactScope &&
-    Boolean(onBackOverride);
+    (mode === 'scope' && Boolean(onWorkspaceSection)) ||
+    (managedCompactScope && Boolean(onBackOverride));
 
   return (
     <ConnectThreadBackground
@@ -4095,6 +3905,11 @@ const [
         subtitle={subtitle}
         showSubtitle={!managedCompactScope}
         compactEmbedded={embeddedInWorkspace}
+        onWorkspaceSection={onWorkspaceSection}
+        onOpenScopeFiles={onWorkspaceSection && officeEnabled ? () => router.push({
+          pathname: '/office/[scopeId]',
+          params: { scopeId: effectiveContainerId },
+        } as any) : undefined}
         paddingTop={
           embeddedInWorkspace
             ? 4
@@ -4104,6 +3919,7 @@ const [
         showDirectCalls={mode === 'direct' && !!otherUserId}
         callStarting={directCallStarting}
         onBack={leaveThread}
+        onOpenLibrary={() => setLibraryOpen(true)}
         onAudioCall={() => void startDirectCall('audio')}
         onVideoCall={() => void startDirectCall('video')}
         appearanceSlot={
@@ -4112,7 +3928,7 @@ const [
           />
         }
         rightSlot={
-          managedCompactScope && officeEnabled ? (
+          onWorkspaceSection ? (officeEnabled ? <BuklodScopeCallLauncher scopeId={effectiveContainerId} title={title} compact /> : undefined) : managedCompactScope && officeEnabled ? (
             <View style={styles.headerActions}>
               <ConnectPressable
                 accessibilityLabel="Open Organizer Office"
@@ -4138,6 +3954,27 @@ const [
             </View>
           ) : undefined
         }
+      />
+
+      <ConnectThreadLibrary
+        key={threadSessionKeyValue}
+        visible={libraryOpen}
+        messages={visibleMessages}
+        hasOlder={hasOlder}
+        loadingOlder={loadingOlder}
+        onLoadOlder={() => void loadOlder()}
+        onClose={() => setLibraryOpen(false)}
+        onSelect={id => {
+          focusedMessageRef.current = null;
+          focusMessageAttemptsRef.current = 0;
+          scrollIndexRecoveryRef.current = { index: -1, attempts: 0 };
+          setLibraryFocusId(id);
+          setLibraryOpen(false);
+          if (targetFocusMessageId === id) {
+            const index = visibleMessages.findIndex(row => row.id === id);
+            if (index >= 0) requestAnimationFrame(() => listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.4 }));
+          }
+        }}
       />
 
       {/* PATCH_172G_ORG_AUTOMATIC_NOTE */}
@@ -4244,20 +4081,31 @@ const [
         style={{ flex: 1 }}
       >
 <FlatList
+        key={threadSessionKeyValue}
         ref={listRef}
-        onLayout={() => {
-          if (composerFollowsLatestRef.current) {
+        onLayout={(event) => {
+          const height = event.nativeEvent.layout.height;
+          if (explicitLatestJumpRef.current && viewportHeightRef.current !== height) {
+            explicitLatestJumpRef.current.atEnd = false;
+          }
+          viewportHeightRef.current = height;
+          if (pinLatestOnOpenRef.current) {
+            scheduleInitialAnchor();
+            return;
+          }
+          if (followingLatest()) {
             requestAnimationFrame(followComposerToLatest);
           }
         }}
         style={{ flex: 1, opacity: listAnchored ? 1 : 0 }}
+        scrollEnabled={listAnchored}
+        viewabilityConfig={latestViewabilityConfig}
+        onViewableItemsChanged={onLatestViewabilityChanged}
         data={visibleMessages}
         keyboardShouldPersistTaps="always"
         keyboardDismissMode="none"
         removeClippedSubviews={false}
-        initialNumToRender={
-          FLATLIST_TUNING.connectThread.initialNumToRender
-        }
+        initialNumToRender={Math.max(24, FLATLIST_TUNING.connectThread.initialNumToRender)}
         maxToRenderPerBatch={
           FLATLIST_TUNING.connectThread.maxToRenderPerBatch
         }
@@ -4272,14 +4120,20 @@ const [
             item.id
         }
         onScrollToIndexFailed={info=>{
-          const len=Math.max(1,visibleMessages.length);
-          listRef.current?.scrollToOffset({
-            offset:Math.max(0,info.averageItemLength*Math.min(info.index,len-1)),
-            animated:false,
+          if (!visibleMessages.length) return;
+          const index = Math.min(info.index, visibleMessages.length - 1);
+          const recovery = scrollIndexRecoveryRef.current;
+          if (recovery.index !== index) { recovery.index = index; recovery.attempts = 0; }
+          if (recovery.attempts >= 3) return;
+          recovery.attempts += 1;
+          const session = threadSessionKeyValue;
+          const targetId = visibleMessages[index]?.id;
+          listRef.current?.scrollToOffset({ offset: Math.max(0, info.averageItemLength * index), animated: false });
+          requestAnimationFrame(() => {
+            if (currentLoadSessionRef.current !== session) return;
+            const next = messagesRef.current.filter(row => !hiddenMessageIds.has(row.id)).findIndex(row => row.id === targetId);
+            if (next >= 0) listRef.current?.scrollToIndex?.({ index: next, animated: true, viewPosition: 0.4 });
           });
-          requestAnimationFrame(()=>listRef.current?.scrollToIndex?.({
-            index:Math.min(info.index,len-1),animated:true,viewPosition:0.4,
-          }));
         }}
         contentContainerStyle={[
           styles.messages,
@@ -4321,6 +4175,7 @@ const [
         }
         onContentSizeChange={(_width, height) => {
           const previous = contentHeightRef.current;
+          if (explicitLatestJumpRef.current && previous !== height) explicitLatestJumpRef.current.atEnd = false;
           const delta = previous > 0 ? height - previous : 0;
           contentHeightRef.current = height;
 
@@ -4352,28 +4207,8 @@ const [
             return;
           }
 
-          if (
-            pinLatestOnOpenRef.current &&
-            initialLoadSettledRef.current &&
-            messagesLengthRef.current > 0
-          ) {
-            listRef.current?.scrollToEnd({ animated: false });
-            pinLatestOnOpenRef.current = false;
-            nearBottomRef.current = true;
-            listAnchoredRef.current = true;
-            setListAnchored(true);
-            markVisibleRoomRead('open');
-            return;
-          }
-
-          if (
-            pinLatestOnOpenRef.current &&
-            initialLoadSettledRef.current &&
-            messagesLengthRef.current < 1
-          ) {
-            pinLatestOnOpenRef.current = false;
-            listAnchoredRef.current = true;
-            setListAnchored(true);
+          if (pinLatestOnOpenRef.current) {
+            scheduleInitialAnchor();
             return;
           }
 
@@ -4394,8 +4229,9 @@ const [
             return;
           }
 
-          if (composerFollowsLatestRef.current && !userDraggingRef.current && !userMomentumRef.current) {
-            listRef.current?.scrollToEnd({ animated: false });
+          if (followingLatest()) {
+            // Give FlatList a frame to apply the resized content dimensions.
+            requestAnimationFrame(followComposerToLatest);
             return;
           }
           const action = connectScrollAction({
@@ -4489,11 +4325,24 @@ const [
 
           const previousOffset = connectScrollOffsetRef.current;
           connectScrollOffsetRef.current = contentOffset.y;
+          viewportHeightRef.current = layoutMeasurement.height;
+          if (pinLatestOnOpenRef.current) {
+            if (initialLoadSettledRef.current && contentSize.height > 0 &&
+                latestVisibleMessageIdRef.current !== null &&
+                viewableMessageIdsRef.current.has(latestVisibleMessageIdRef.current) &&
+                contentSize.height - (Math.max(0, contentOffset.y) + layoutMeasurement.height) <= 2) {
+              finishInitialAnchor(true);
+            } else {
+              scheduleInitialAnchor();
+            }
+            return;
+          }
           if (userDraggingRef.current || userMomentumRef.current) {
-            composerFollowsLatestRef.current = false;
             if (contentOffset.y < previousOffset - 2) {
               userScrolledUpRef.current = true;
             }
+            composerFollowsLatestRef.current = false;
+            pendingLatestScrollRef.current = false;
           }
 
           const distanceFromBottom =
@@ -4507,9 +4356,21 @@ const [
             distanceFromBottom <= CONNECT_NEAR_BOTTOM_PX;
           const wasNearLatest = nearBottomRef.current;
           nearBottomRef.current = nearBottom;
+          const explicitJump = explicitLatestJumpRef.current;
+          if (explicitJump) {
+            explicitJump.atEnd = contentSize.height > 0 && layoutMeasurement.height > 0 && distanceFromBottom <= 2;
+            confirmExplicitLatestRef.current();
+          }
+          if (nearBottom && listAnchoredRef.current) {
+            if (!explicitJump) pendingLatestScrollRef.current = false;
+            if (!userDraggingRef.current && !userMomentumRef.current) {
+              userScrolledUpRef.current = false;
+            }
+          }
 
           if (
             nearBottom &&
+            !explicitJump &&
             !wasNearLatest &&
             listAnchoredRef.current
           ) {
@@ -4524,7 +4385,7 @@ const [
               setAwayFromLatest(false);
               setNewWhileAway(0);
             }
-          } else if (!awayFromLatest && listAnchored) {
+          } else if (!followingLatest() && !awayFromLatest && listAnchored) {
             setAwayFromLatest(true);
           }
 
@@ -4543,7 +4404,11 @@ const [
           }
         }}
         scrollEventThrottle={16}
-        onScrollBeginDrag={() => { userDraggingRef.current = true; }}
+        onScrollBeginDrag={() => {
+          userDraggingRef.current = true;
+          if (explicitLatestJumpRef.current) pendingLatestScrollRef.current = false;
+          explicitLatestJumpRef.current = null;
+        }}
         onScrollEndDrag={() => { userDraggingRef.current = false; }}
         onMomentumScrollBegin={() => { userMomentumRef.current = true; }}
         onMomentumScrollEnd={() => { userMomentumRef.current = false; }}
@@ -4764,7 +4629,7 @@ const [
             own && item.delivery_state === 'not_sent'
               ? '\u2022 Not sent'
               : own && item.delivery_state === 'pending'
-                ? item.pending_album && item.pending_album.length > 1
+                ? item.outbox_text && !online ? '\u2022 Queued offline' : item.pending_album && item.pending_album.length > 1
                   ? `\u2022 Sending ${uploadedAlbumCount}/${item.pending_album.length}`
                   : '\u2022 Sending'
                 : own && mode === 'scope' && isClusterConnect &&
@@ -4772,7 +4637,7 @@ const [
                   ? '\u2022 Sent'
                 : own && mode === 'direct' && grouping.endsGroup
                   ? (
-                      directPeerReadAt &&
+                      hasConfirmedDelivery && directPeerReadAt &&
                       new Date(directPeerReadAt).getTime() >=
                         new Date(item.created_at).getTime()
                     )
@@ -4783,7 +4648,7 @@ const [
           void hasMine;
 
           return (
-            <View style={focusMessageId===item.id?{
+            <View style={targetFocusMessageId===item.id?{
               backgroundColor:'rgba(20,139,93,0.11)',borderRadius:12,borderWidth:1,
               borderColor:'#42B98A',
             }:undefined}>
@@ -4800,7 +4665,7 @@ const [
               own={own}
               deleted={messageDeleted}
               replyQuote={replyQuote}
-              showSenderAvatar={mode === 'direct' && !own && grouping.startsGroup}
+              showSenderAvatar={!own && grouping.startsGroup}
               senderUserId={item.sender_id}
               senderName={
                 own
@@ -4810,16 +4675,9 @@ const [
                       item.sender_id,
                     )
               }
-              senderLabel={
-                mode === 'scope' &&
-                !own &&
-                grouping.startsGroup &&
-                item.sender_name
-                  ? repairBuklodMessageText(item.sender_name)
-                  : null
-              }
+              senderLabel={null}
               compact={!grouping.endsGroup}
-              showTime={grouping.endsGroup || !!deliveryLabel}
+              showTime={false}
               standaloneReaction={standaloneReaction}
               avatarReaction={avatarReaction}
               standaloneEmoji={
@@ -4872,18 +4730,17 @@ const [
                 attachmentRetryRef.current[path] = retries + 1;
                 void signAttachmentPath(path, true);
               }}
-              seenReaders={seenReaders}
-              showSeenReport={mode === 'scope' && isClusterConnect && own && !messageDeleted && hasConfirmedDelivery}
+              seenReaders={own && grouping.endsGroup ? seenReaders : []}
+              showSeenReport={mode === 'scope' && own && grouping.endsGroup && !messageDeleted && hasConfirmedDelivery}
               seenReportAvailable={scopeReadersAvailable}
               onPressSeenReaders={() => {
-                if (!own || mode !== 'scope' ||
-                    (!isClusterConnect && !seenReaders.length)) return;
+                if (!own || mode !== 'scope') return;
                 setSeenDetail({
                   messageId: item.id,
                   readers: seenReaders,
                   available: scopeReadersAvailable,
                 });
-                if (!isClusterConnect || !effectiveContainerId) return;
+                if (!effectiveContainerId) return;
                 // An explicit Cluster report refreshes its real room cursor;
                 // never write a read receipt or refetch all message history.
                 const session = threadSessionKeyValue;
@@ -4895,10 +4752,17 @@ const [
                     setSeenDetail(current => current?.messageId === item.id
                       ? {
                           messageId: item.id,
-                          readers: readers.filter(reader =>
-                            reader.userId !== profileId &&
-                            roomCursorCoversMessage(item.created_at, reader.lastReadAt)
-                          ),
+                          readers: isClusterConnect
+                            ? readers.filter(reader =>
+                                reader.userId !== profileId &&
+                                roomCursorCoversMessage(item.created_at, reader.lastReadAt)
+                              )
+                            : readersForMessageWindow({
+                                messageCreatedAt: item.created_at,
+                                nextMessageCreatedAt: next?.created_at ?? null,
+                                readers,
+                                selfUserId: profileId,
+                              }),
                           available: true,
                         }
                       : current);
@@ -5048,7 +4912,7 @@ const [
         </View>
       )}
 
-      {listAnchored && (awayFromLatest || newWhileAway > 0) && (
+      {listAnchored && !followingLatest() && (awayFromLatest || newWhileAway > 0) && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
@@ -5058,16 +4922,15 @@ const [
           }
           onPress={() => {
             followOwnSendRef.current = false;
-            listRef.current?.scrollToEnd({
-              animated: false,
-            });
-            nearBottomRef.current = true;
+            userDraggingRef.current = false;
+            userMomentumRef.current = false;
+            userScrolledUpRef.current = false;
+            pendingLatestScrollRef.current = true;
             setAwayFromLatest(false);
             setNewWhileAway(0);
-            pendingVisibleReadRef.current = 'returned-to-latest';
-            setTimeout(() => {
-              markVisibleRoomRead('returned-to-latest');
-            }, 32);
+            // Follow list reflow until the newest row is actually visible at the end.
+            explicitLatestJumpRef.current = { session: threadSessionKeyValue, atEnd: false };
+            listRef.current?.scrollToEnd({ animated: false });
           }}
           style={{
             position: 'absolute',
@@ -5215,6 +5078,8 @@ const [
           file
             ? {
                 name: file.name,
+                uri: file.uri,
+                mimeType: file.mimeType,
                 sizeLabel: formatConnectBytes(file.size),
                 isImage: file.mimeType
                   .toLowerCase()
@@ -5250,6 +5115,7 @@ const [
         onSend={send}
         onFocus={() => {
           composerFollowsLatestRef.current = true;
+          pendingLatestScrollRef.current = true;
           setAwayFromLatest(false);
           setNewWhileAway(0);
           requestAnimationFrame(followComposerToLatest);
@@ -5508,7 +5374,7 @@ const [
                 styles.sheetTitle
               }
             >
-              Attach
+              Add attachment
             </Text>
 
             <Pressable
@@ -5520,7 +5386,7 @@ const [
               }
             >
               <MaterialCommunityIcons
-                name="image-edit-outline"
+                name="image-multiple-outline"
                 size={23}
                 color={
                   theme.accent
@@ -5537,7 +5403,7 @@ const [
                     styles.optionTitle
                   }
                 >
-                  Photo
+                  Gallery · Photos
                 </Text>
 
                 <Text
@@ -5545,7 +5411,7 @@ const [
                     styles.optionSub
                   }
                 >
-                  Choose from Gallery, then crop/edit before attaching.
+                  Select photos, preview and edit before sending.
                 </Text>
               </View>
             </Pressable>
@@ -5576,7 +5442,7 @@ const [
                     styles.optionTitle
                   }
                 >
-                  File
+                  Files · Documents
                 </Text>
 
                 <Text
@@ -5584,7 +5450,7 @@ const [
                     styles.optionSub
                   }
                 >
-                  Choose a document or other supported file.
+                  Browse PDFs, documents and other files (up to 25 MB).
                 </Text>
               </View>
             </Pressable>

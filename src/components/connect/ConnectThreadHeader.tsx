@@ -26,10 +26,13 @@ import {
 import {
   ConnectTappableAvatar,
 } from '@/components/connect/ConnectTappableAvatar';
-import { HIBLA } from '@/lib/connectHibla';
 import {useBuklodScopePhoto} from '@/hooks/useBuklodScopePhoto';
 
+import { ScopedConnectToolbar } from '@/components/connect/ScopedConnectToolbar';
+
 type Props = {
+  onWorkspaceSection?: (section: 'home' | 'community' | 'connect') => void;
+  onOpenScopeFiles?: () => void;
   title: string;
   subtitle?: string;
   showSubtitle?: boolean;
@@ -41,6 +44,7 @@ type Props = {
   showDirectCalls?: boolean;
   callStarting?: 'audio' | 'video' | null;
   onBack: () => void;
+  onOpenLibrary?: () => void;
   onAudioCall?: () => void;
   onVideoCall?: () => void;
   rightSlot?: React.ReactNode;
@@ -48,7 +52,7 @@ type Props = {
   appearanceSlot?: React.ReactNode;
 };
 
-function createStyles(_theme: ConnectThemeRoles) {
+function createStyles(theme: ConnectThemeRoles) {
   return StyleSheet.create({
     header: {
       paddingHorizontal: 12,
@@ -58,7 +62,7 @@ function createStyles(_theme: ConnectThemeRoles) {
       gap: 10,
       borderBottomLeftRadius: 24,
       borderBottomRightRadius: 24,
-      backgroundColor: HIBLA.pine,
+      backgroundColor: theme.headerSurface,
       overflow: 'visible',
       zIndex: 40,
     },
@@ -86,15 +90,15 @@ function createStyles(_theme: ConnectThemeRoles) {
     },
     title: {
       ...connectTypography.headerTitle,
-      color: '#FFFFFF',
+      color: theme.textPrimary,
       fontSize: 17,
       lineHeight: 21,
-      fontFamily: 'serif',
+      fontFamily: undefined,
     },
     sub: {
       marginTop: 5,
       ...connectTypography.headerSub,
-      color: '#CEEFDD',
+      color: theme.textSecondary,
       fontSize: 11,
       letterSpacing: 0.7,
     },
@@ -115,7 +119,7 @@ function createStyles(_theme: ConnectThemeRoles) {
       paddingHorizontal: 12,
       minHeight: 44,
       borderRadius: 0,
-      backgroundColor: HIBLA.pine,
+      backgroundColor: theme.headerSurface,
     },
     arc: {
       position: 'absolute',
@@ -125,12 +129,12 @@ function createStyles(_theme: ConnectThemeRoles) {
       right: -60,
       borderRadius: 90,
       borderWidth: 1,
-      borderColor: 'rgba(157,231,192,0.26)',
+      borderColor: theme.border,
     },
     arcGold: {
       right: -72,
       top: -40,
-      borderColor: 'rgba(242,197,101,0.62)',
+      borderColor: theme.accentMuted,
     },
     menuPopover: {
       position: 'absolute',
@@ -140,13 +144,13 @@ function createStyles(_theme: ConnectThemeRoles) {
       minWidth: 150,
       borderRadius: 15,
       borderWidth: 1,
-      borderColor: HIBLA.outline,
-      backgroundColor: '#FFFFFF',
+      borderColor: theme.border,
+      backgroundColor: theme.surface,
       elevation: 16,
       zIndex: 90,
     },
     menuLabel: {
-      color: HIBLA.ink,
+      color: theme.textPrimary,
       fontSize: 12,
       fontWeight: '800',
       marginBottom: 7,
@@ -159,12 +163,15 @@ export function ConnectThreadHeader({
   subtitle,
   showSubtitle = true,
   compactEmbedded = false,
+  onWorkspaceSection,
+  onOpenScopeFiles,
   paddingTop,
   otherUserId,
   scopeId,
   showDirectCalls = false,
   callStarting = null,
   onBack,
+  onOpenLibrary,
   onAudioCall,
   onVideoCall: _onVideoCall,
   rightSlot,
@@ -180,6 +187,10 @@ export function ConnectThreadHeader({
 
   const callBusy = callStarting !== null;
 
+  if (compactEmbedded && onWorkspaceSection) {
+    return <ScopedConnectToolbar onSection={onWorkspaceSection} onSearch={onOpenLibrary} onFiles={onOpenScopeFiles} callSlot={rightSlot} appearanceSlot={appearanceSlot} />;
+  }
+
   if (compactEmbedded) {
     return (
       <View
@@ -193,6 +204,9 @@ export function ConnectThreadHeader({
         ]}
       >
         <View style={styles.actions}>
+          {onOpenLibrary ? <ConnectPressable accessibilityRole="button" accessibilityLabel="Search and shared media" onPress={onOpenLibrary} style={styles.headerButton}>
+            <MaterialCommunityIcons name="magnify" size={22} color={theme.textPrimary} />
+          </ConnectPressable> : null}
           {appearanceSlot}
           {rightSlot}
         </View>
@@ -220,7 +234,7 @@ export function ConnectThreadHeader({
         <MaterialCommunityIcons
           name="arrow-left"
           size={23}
-          color="#FFFFFF"
+          color={theme.textPrimary}
         />
       </ConnectPressable>
 
@@ -245,6 +259,9 @@ export function ConnectThreadHeader({
         )}
       </View>
 
+      {onOpenLibrary ? <ConnectPressable accessibilityRole="button" accessibilityLabel="Search and shared media" onPress={onOpenLibrary} style={styles.headerButton}>
+            <MaterialCommunityIcons name="magnify" size={22} color={theme.textPrimary} />
+          </ConnectPressable> : null}
       {showDirectCalls ? (
         <View style={styles.actions}>
           <ConnectPressable
@@ -264,13 +281,13 @@ export function ConnectThreadHeader({
             {callStarting === 'audio' ? (
               <ActivityIndicator
                 size="small"
-                color="#FFFFFF"
+                color={theme.textPrimary}
               />
             ) : (
               <MaterialCommunityIcons
                 name="phone"
                 size={22}
-                color="#FFFFFF"
+                color={theme.textPrimary}
               />
             )}
           </ConnectPressable>
@@ -288,7 +305,7 @@ export function ConnectThreadHeader({
         onPress={() => setMenuOpen(current => !current)}
         style={styles.headerButton}
       >
-        <MaterialCommunityIcons name="dots-vertical" size={25} color="#FFFFFF" />
+        <MaterialCommunityIcons name="dots-vertical" size={25} color={theme.textPrimary} />
       </ConnectPressable>
       {menuOpen && !!appearanceSlot && (
         <View style={styles.menuPopover}>

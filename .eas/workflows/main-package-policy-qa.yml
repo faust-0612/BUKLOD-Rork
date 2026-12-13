@@ -1,0 +1,26 @@
+name: MAIN package mandatory update isolation QA (no publish)
+on:
+  push:
+    branches:
+      - dev/genesis-main-package-update-isolation-20261203
+      - dev/main-132-package-update-isolation-20261203
+    paths:
+      - '.eas/workflows/main-package-policy-qa.yml'
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'MAIN_PACKAGE_POLICY_QA') }}
+jobs:
+  qa:
+    name: Scoped policy source and disposable PostgreSQL contract
+    runs_on: linux-medium
+    image: sdk-57
+    steps:
+      - uses: eas/checkout
+      - name: Source tests
+        run: node --experimental-strip-types --test tests/main-package-runtime-policy-20261203.test.mjs
+      - name: Install disposable PostgreSQL test tools if missing
+        run: |
+          set -euo pipefail
+          if ! find /usr/lib/postgresql -path '*/bin/initdb' -print 2>/dev/null | grep -q initdb; then
+            if [ "$(id -u)" = 0 ]; then apt-get update && apt-get install -y postgresql postgresql-client; else sudo apt-get update && sudo apt-get install -y postgresql postgresql-client; fi
+          fi
+      - name: Verify policy in isolated local fixture database
+        run: bash scripts/db-reconcile/test-main-package-policy-local.sh

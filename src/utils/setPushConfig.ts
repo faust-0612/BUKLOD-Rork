@@ -48,11 +48,16 @@ const productionRuntime =
   appEnvironment !== 'preview' &&
   appEnvironment !== 'staging';
 
+// Standalone Connect uses the same pinned Firebase project and Stream backend,
+// but retains its independent native package and EAS channel.
+const connectStandaloneRuntime =
+  process.env.EXPO_PUBLIC_BUKLOD_APP_TARGET === 'connect';
+
 const androidPushProviderName =
   explicitAndroidPushProviderName ||
   (
     Platform.OS === 'android'
-      ? productionRuntime
+      ? (connectStandaloneRuntime || productionRuntime)
         ? 'firebase-video-production'
         : 'firebase-video-staging'
       : ''
@@ -100,7 +105,7 @@ export async function rememberStreamPushUser(
   ]);
 }
 
-async function createTokenProvider():
+async function createTokenProvider(expectedUserId: string):
   Promise<string> {
   const { data: sessionData, error: sessionError } =
     await supabase.auth.getSession();
@@ -110,6 +115,9 @@ async function createTokenProvider():
   }
 
   let session = sessionData.session;
+  if (session?.user?.id !== expectedUserId) {
+    throw new Error('BUKLOD incoming call session no longer matches the recipient.');
+  }
 
   // FCM can wake a killed app with a still-valid session. A forced refresh on
   // every incoming ring adds network latency and can fail under weak signal.
@@ -128,8 +136,8 @@ async function createTokenProvider():
     session = refreshed.data.session;
   }
 
-  if (!session?.access_token) {
-    throw new Error('No active BUKLOD session for Stream push.');
+  if (session?.user?.id !== expectedUserId || !session?.access_token) {
+    throw new Error('No matching active BUKLOD session for Stream push.');
   }
 
   if (
@@ -188,6 +196,11 @@ async function createTokenProvider():
     );
   }
 
+  // Do not return a prior account's token after a concurrent logout or switch.
+  const current = await supabase.auth.getSession();
+  if (current.error || current.data.session?.user?.id !== expectedUserId) {
+    throw new Error('BUKLOD incoming call recipient changed during token retrieval.');
+  }
   return token;
 }
 
@@ -219,86 +232,26 @@ async function fetchStreamApiKeyFromServer():
 
 async function resolvePushUser():
   Promise<AuthenticatedStreamUser | undefined> {
+  // A persisted Supabase session survives a normal background/terminated app.
+  // A cached user ID alone is not authentication and must never resurrect logout.
   try {
-    const {
-      data,
-    } =
-      await supabase.auth
-        .getSession();
-
-    const authUser =
-      data.session?.user;
-
-    if (authUser?.id) {
-      const name = resolvePersonDisplayName(
-        {
-          full_name:
-            authUser.user_metadata?.full_name ??
-            authUser.user_metadata?.name,
-          username: authUser.email,
-        },
-        authUser.id,
-      );
-
-      await rememberStreamPushUser(
-        authUser.id,
-        name
-      );
-
-      return {
-        id:
-          authUser.id,
-
-        name,
-
-        type:
-          'authenticated',
-      };
-    }
-  }
-  catch (error) {
-    console.warn(
-      'BUKLOD Stream killed-state session lookup:',
-      error
+    const { data, error } = await supabase.auth.getSession();
+    const authUser = data.session?.user;
+    if (error || !authUser?.id) return undefined;
+    const name = resolvePersonDisplayName(
+      {
+        full_name: authUser.user_metadata?.full_name ?? authUser.user_metadata?.name,
+        username: authUser.email,
+      },
+      authUser.id,
     );
-  }
-
-  const values =
-    await AsyncStorage.multiGet([
-      STREAM_USER_ID_KEY,
-      STREAM_USER_NAME_KEY,
-    ]);
-
-  const map =
-    Object.fromEntries(
-      values
-    );
-
-  const id =
-    (
-      map[
-        STREAM_USER_ID_KEY
-      ]
-      ?? ''
-    ).trim();
-
-  if (!id) {
+    // A cache-write failure must not block a valid incoming call.
+    await rememberStreamPushUser(authUser.id, name).catch(() => undefined);
+    return { id: authUser.id, name, type: 'authenticated' };
+  } catch {
+    console.warn('BUKLOD Stream killed-state session unavailable.');
     return undefined;
   }
-
-  const name = resolvePersonDisplayName(
-    map[STREAM_USER_NAME_KEY],
-    id,
-  );
-
-  return {
-    id,
-
-    name,
-
-    type:
-      'authenticated',
-  };
 }
 
 export function setPushConfig() {
@@ -409,7 +362,7 @@ export function setPushConfig() {
 
         const tokenProvider =
           async () =>
-            createTokenProvider();
+            createTokenProvider(user.id);
 
         return StreamVideoClient
           .getOrCreateInstance({

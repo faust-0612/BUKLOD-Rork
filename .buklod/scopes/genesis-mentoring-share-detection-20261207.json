@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "objective": "Automatically discover invalidated or unverifiable credited mentor shares without automatic reversal.",
+  "baseRef": "62fa815330a4de52e90b3e70db708f89c9d7c559",
+  "productionBaselineEvidence": "Verified source candidate excludes already credited shares from ordinary dispatch. Existing finance operator remains separate and disabled in production; source invalidation registry otherwise only populated on manual replay.",
+  "chosenApproach": "Private persisted cyclic keyset scanner, bounded 100 per dispatcher run; review registry only, isolate detection errors from existing reward lanes, reuse existing cron without changes.",
+  "selectionRationale": "No extra scheduler, no unbounded full-history per-call scan, no automatic deduction or client-facing worker.",
+  "preserveBehaviors": [
+    "All reward dispatcher lanes and policy retained; existing cutover gates required.",
+    "Private scan state and review only, no learner/mentor balance mutation, no terminal reversal reprocessing."
+  ],
+  "alternativeApproaches": [
+    "Trigger on every source change risks blocking canonical writes.",
+    "Full history scan on every dispatch wastes database resources."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-mentoring-share-detection-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/mentoring_share_invalidation_detection_candidate.sql",
+    "tests/fixtures/mentoring-share-invalidation-detection-pglite-assertions.sql",
+    "scripts/db-reconcile/mentoring-finance-fixtures.mjs",
+    "tests/genesis-mentoring-share-detection-security.test.mjs",
+    ".github/workflows/genesis-mentoring-share-detection-qa.yml",
+    ".buklod/scopes/genesis-mentoring-share-detection-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Synthetic bounded keyset cycle, idempotent review discovery, ACL and ledger immutability. Exact source preservation test.",
+    "Before deployment compare live dispatcher function definition with reviewed baseline; production-equivalent concurrency and authenticated operator evidence remain required."
+  ],
+  "lockedFeatureChanges": []
+}

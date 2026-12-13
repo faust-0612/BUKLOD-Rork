@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "objective": "Re-run exact integrated Genesis RC QA on relevant changes and verify Finance, Coordinator, Wall and MAIN Connect together",
+  "baseRef": "14188618c282990f2c49376dc7b5449f0bb7923c",
+  "productionBaselineEvidence": "Integration #1296 verified merged at 14188618c282990f2c49376dc7b5449f0bb7923c; source-only PR CI passed on daf1bd2; prior integrated cumulative QA 47749839065 passed at d3dd112 only. Current production runtime and deployment not newly verified.",
+  "chosenApproach": "Extend existing nonpublishing exact-source push QA; add one credential-free isolated fixture job, preserving existing release guards and export",
+  "selectionRationale": "Prevents late merged fixes from escaping consolidated QA; reuses pinned existing fixtures and no extra publishing path.",
+  "alternativeApproaches": [
+    "Reuse stale artifact (rejected, wrong source)",
+    "Manual repeated workflow edits (rejected, misses later changes)",
+    "Enable publication from QA (rejected, unsafe)"
+  ],
+  "preserveBehaviors": [
+    "Existing QA, protected approval, native identity, backend and export gates remain intact; no activation or payout changes",
+    "No standalone Connect or Arena feature inclusion; existing compatibility checks unchanged"
+  ],
+  "riskAreas": [
+    "CI coverage",
+    "release evidence",
+    "finance",
+    "backend isolation"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-release-guard.test.mjs"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml",
+    "tests/genesis-206-release-guard.test.mjs",
+    ".buklod/scopes/genesis-exact-conso-coverage-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Run focused release guard on PR, then exact integrated QA including all four existing isolated fixture suites and Android export. No deployment or backend mutation."
+  ],
+  "lockedFeatureChanges": []
+}

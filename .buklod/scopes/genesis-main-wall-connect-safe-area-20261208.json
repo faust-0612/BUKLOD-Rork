@@ -1,0 +1,15 @@
+{
+  "contractVersion": 2,
+  "baseRef": "74d164ceaf9f295ea8cfc0010d69114d4f19effa",
+  "objective": "Verify Android status-bar clearance through current MAIN dashboard navigation.",
+  "productionBaselineEvidence": "DEV only. The targeted cumulative failure from run 47979189920 reproduced at the baseRef. Installed production behavior unverified.",
+  "chosenApproach": "Replace the obsolete scene-inset assertion with mounted shared-header and navigator coverage.",
+  "selectionRationale": "The restored header already owns Android clearance in normal flow.",
+  "alternativeApproaches": ["A second scene inset would move the content twice.", "A source-only assertion would miss rendered header controls and their actions."],
+  "riskAreas": ["navigation-scroll"],
+  "regressionTests": ["tests/season2-premium-ad-navigation-guard-20261121.test.mjs"],
+  "allowedPaths": [".buklod/scopes/genesis-main-wall-connect-safe-area-20261208.json", "tests/genesis-main-dashboard-insets.cjs", "tests/season2-premium-ad-navigation-guard-20261121.test.mjs"],
+  "preserveBehaviors": ["Single bottom navigation and shared header", "Compact Connect scroll behavior", "Dashboard scene spacing"],
+  "acceptanceChecks": ["Exercise synthetic regular, tall and boot-time insets on Wall, Connect, Home, Profile and Learn.", "Invoke menu, search and notification controls with 48dp minimum height and verify the resulting state or route."],
+  "lockedFeatureChanges": []
+}

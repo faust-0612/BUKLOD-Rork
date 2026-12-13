@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -10,7 +10,8 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { Button, Card, SectionTitle } from '@/components/UI';
-import { colors } from '@/lib/theme';
+import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
+import type { BuklodThemeRoles } from '@/lib/buklodTheme';
 
 export type AttendanceEventMethod =
   | 'qr'
@@ -62,6 +63,8 @@ export function BuklodAttendanceEventForm({
   onChange,
   onSubmit,
 }: Props) {
+  const { theme } = useBuklodTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const {
     title,
     location,
@@ -81,6 +84,8 @@ export function BuklodAttendanceEventForm({
         <TextInput
           style={styles.input}
           placeholder="Sunday worship, cluster meeting, etc."
+          placeholderTextColor={theme.textMuted}
+          selectionColor={theme.accent}
           value={title}
           onChangeText={value => onChange('title', value)}
         />
@@ -89,6 +94,8 @@ export function BuklodAttendanceEventForm({
         <TextInput
           style={styles.input}
           placeholder="Optional venue or area"
+          placeholderTextColor={theme.textMuted}
+          selectionColor={theme.accent}
           value={location}
           onChangeText={value => onChange('location', value)}
         />
@@ -97,6 +104,8 @@ export function BuklodAttendanceEventForm({
         <TextInput
           style={styles.input}
           placeholder="YYYY-MM-DD"
+          placeholderTextColor={theme.textMuted}
+          selectionColor={theme.accent}
           value={date}
           onChangeText={value => onChange('date', value)}
           autoCapitalize="none"
@@ -108,6 +117,8 @@ export function BuklodAttendanceEventForm({
             <TextInput
               style={styles.input}
               placeholder="08:00"
+              placeholderTextColor={theme.textMuted}
+              selectionColor={theme.accent}
               value={startTime}
               onChangeText={value => onChange('startTime', value)}
             />
@@ -117,6 +128,8 @@ export function BuklodAttendanceEventForm({
             <TextInput
               style={styles.input}
               placeholder="10:00"
+              placeholderTextColor={theme.textMuted}
+              selectionColor={theme.accent}
               value={endTime}
               onChangeText={value => onChange('endTime', value)}
             />
@@ -130,6 +143,8 @@ export function BuklodAttendanceEventForm({
         <TextInput
           style={styles.input}
           placeholder="08:15"
+          placeholderTextColor={theme.textMuted}
+          selectionColor={theme.accent}
           value={lateTime}
           onChangeText={value => onChange('lateTime', value)}
         />
@@ -144,6 +159,8 @@ export function BuklodAttendanceEventForm({
             return (
               <Pressable
                 key={option.key}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
                 onPress={() =>
                   onChange(
                     'methods',
@@ -157,7 +174,7 @@ export function BuklodAttendanceEventForm({
                 <MaterialCommunityIcons
                   name={option.icon}
                   size={18}
-                  color={on ? colors.greenDark : colors.muted}
+                  color={on ? theme.accent : theme.textMuted}
                 />
                 <Text style={[styles.methodText, on && styles.methodTextOn]}>
                   {option.label}
@@ -176,6 +193,9 @@ export function BuklodAttendanceEventForm({
             </Text>
           </View>
           <Switch
+            accessibilityLabel="Open attendance now"
+            trackColor={{ false: theme.border, true: theme.accent }}
+            thumbColor={openNow ? theme.onAccent : theme.textMuted}
             value={openNow}
             onValueChange={value => onChange('openNow', value)}
           />
@@ -194,27 +214,27 @@ export function BuklodAttendanceEventForm({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: BuklodThemeRoles) => StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: '800',
-    color: colors.text,
+    color: theme.textPrimary,
     marginBottom: 6,
   },
   help: {
     fontSize: 12,
-    color: colors.muted,
+    color: theme.textMuted,
     marginBottom: 10,
     lineHeight: 17,
   },
   input: {
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: theme.border,
     borderRadius: 11,
     padding: 12,
     marginBottom: 12,
-    backgroundColor: colors.white,
-    color: colors.text,
+    backgroundColor: theme.inputSurface,
+    color: theme.textPrimary,
   },
   twoCol: {
     flexDirection: 'row',
@@ -230,26 +250,26 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   methodChip: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 10,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: theme.border,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
   methodChipOn: {
-    backgroundColor: colors.greenSoft,
-    borderColor: colors.green,
+    backgroundColor: theme.accentSoft,
+    borderColor: theme.accent,
   },
   methodText: {
     fontSize: 12,
     fontWeight: '800',
-    color: colors.muted,
+    color: theme.textMuted,
   },
   methodTextOn: {
-    color: colors.greenDark,
+    color: theme.accent,
   },
   switchRow: {
     flexDirection: 'row',

@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useKingdomBoardDrop } from '../kingdom/platform/useKingdomBoardDrop';
 import type { BuklodGameResult } from '@/features/games/types';
 import { useBuklodGameLanguage } from '@/features/games/runtime/BuklodGameLanguage';
 import { playBuklodGameFeedback } from '@/features/games/runtime/BuklodGameFeedback';
@@ -48,12 +49,13 @@ export function DominoVillageGameV1({ onFinish }: Props) {
   const winsRef = useRef(0);
   const finishedRef = useRef(false);
   const sessionRef = useRef('');
+  const variationRef=useRef(0);
   const [message, setMessage] = useState('');
 
   const setGamePhase = (next: Phase) => { phaseRef.current = next; setPhase(next); };
 
   const beginRound = useCallback((nextRound: number) => {
-    let fresh = createDominoRound(nextRound);
+    let fresh = createDominoRound(nextRound,variationRef.current);
     if (fresh.turn === 1) fresh = takeDominoAiTurn(fresh);
     roundRef.current = fresh;
     setRound(fresh);
@@ -61,7 +63,7 @@ export function DominoVillageGameV1({ onFinish }: Props) {
     selectedRef.current = null;
     setSelectedId(null);
     setGamePhase('playing');
-    setMessage(t('Select one of your tiles and place it on the matching LEFT or RIGHT endpoint.', 'Pumili ng domino sa iyong kamay at ilagay sa tumutugmang KALIWA o KANANG dulo.'));
+    setMessage(t('Drag a tile to the LEFT or RIGHT drop zone, or select and tap a matching end.', 'I-drag ang domino sa KALIWA o KANANG drop zone, o pumili at i-tap ang dulo.'));
     void playBuklodGameFeedback('move');
   }, [t]);
 
@@ -70,6 +72,7 @@ export function DominoVillageGameV1({ onFinish }: Props) {
     finishedRef.current = false;
     humanRef.current = 0; opponentRef.current = 0; winsRef.current = 0;
     setHumanTotal(0); setOpponentTotal(0);
+    variationRef.current=Math.floor(Math.random()*0x7fffffff)+1;
     beginRound(0);
   }, [beginRound]);
 
@@ -123,6 +126,9 @@ export function DominoVillageGameV1({ onFinish }: Props) {
     advance(next);
   }, [advance, t]);
 
+  const drag=useKingdomBoardDrop<number>({enabled:phase==='playing'&&round?.turn===0,revision:round,size:2,padding:0,gap:0,
+    onDragStart:id=>{selectedRef.current=id;setSelectedId(id);},
+    onDrop:(id,cell)=>{selectedRef.current=id;setSelectedId(id);play(cell.col===0?'left':'right');}});
   const drawOrPass = useCallback(() => {
     const current = roundRef.current;
     if (!current || phaseRef.current !== 'playing' || current.turn !== 0 || dominoLegalMoves(current, 0).length) return;
@@ -198,14 +204,18 @@ export function DominoVillageGameV1({ onFinish }: Props) {
           </ScrollView>
           <Text style={styles.endpoints}>{t('LEFT END', 'KALIWA')}: {round.chain[0].left}
             {'  •  '}{t('RIGHT END', 'KANAN')}: {round.chain[round.chain.length - 1].right}</Text>
+          <View ref={drag.boardRef} collapsable={false} style={{flexDirection:'row',alignSelf:'stretch',borderRadius:10,overflow:'hidden'}}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Place at left end" disabled={!selectedMoves.some(m=>m.side==='left')} onPress={()=>play('left')} style={{flex:1,minHeight:48,justifyContent:'center',alignItems:'center',backgroundColor:'#36535a'}}><Text style={styles.actionText}>← {round.chain[0].left} • {t('DROP LEFT','KALIWA')}</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Place at right end" disabled={!selectedMoves.some(m=>m.side==='right')} onPress={()=>play('right')} style={{flex:1,minHeight:48,justifyContent:'center',alignItems:'center',backgroundColor:'#29474e'}}><Text style={styles.actionText}>{t('DROP RIGHT','KANAN')} • {round.chain[round.chain.length-1].right} →</Text></Pressable>
+          </View>
           <Text style={styles.boardTitle}>{t('YOUR TILES', 'IYONG MGA DOMINO')} ({round.hands[0].length})</Text>
-          <View style={styles.hand}>
+          <View {...drag.panHandlers} onTouchEnd={drag.disarm} onTouchCancel={drag.disarm} style={styles.hand}>
             {round.hands[0].map(id => {
               const tile = DOMINO_TILES[id];
               const legal = humanMoves.some(move => move.id === id);
               return <Pressable key={id} accessibilityRole="button"
                 accessibilityLabel={t('Domino tile', 'Domino') + ' ' + tile.a + '-' + tile.b}
-                onPress={() => { selectedRef.current = id; setSelectedId(id); void playBuklodGameFeedback('move'); }}
+                onTouchStart={()=>drag.arm(id)} onPress={() => { selectedRef.current = id; setSelectedId(id); void playBuklodGameFeedback('move'); }}
                 style={[styles.handPiece, selectedId === id && styles.handSelected, !legal && styles.handDisabled]}>
                 <DominoFace a={tile.a} b={tile.b} selected={selectedId === id} />
               </Pressable>;

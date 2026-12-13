@@ -1,0 +1,38 @@
+{
+  "contractVersion": 2,
+  "objective": "Use a verified CC0 texture in the Genesis startup reveal and record reusable design assets",
+  "baseRef": "35ec264015e36b108027655663b9e335af56089d",
+  "productionBaselineEvidence": "No live production readback was performed for this DEV change.",
+  "allowedPaths": [
+    "src/features/season2/genesis/GenesisCinematicStartup.tsx",
+    "assets/season2/genesis/particles/kenney-flare-01.webp",
+    "design-library/genesis/particles/kenney-spark-03.webp",
+    "design-library/genesis/particles/kenney-star-04.webp",
+    "design-library/genesis/particles/KENNEY-LICENSE.txt",
+    "design-library/genesis/asset-registry.json",
+    "design-library/genesis/ASSET_MANIFEST.md",
+    ".buklod/scopes/genesis-premium-visual-assets-20261129.json",
+    "tests/genesis-premium-visual-assets-20261129.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-premium-visual-assets-20261129.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Bundle one small offline CC0 texture inside the existing startup effect.",
+      "preservedBehaviors": [
+        "Existing startup timing, navigation, splash readiness, and audio handoff"
+      ],
+      "tests": [
+        "tests/genesis-premium-visual-assets-20261129.test.mjs"
+      ]
+    }
+  ],
+  "riskAreas": [
+    "Startup image decoding and contrast"
+  ],
+  "acceptanceChecks": [
+    "Verify licensed WebP bytes, size and startup integration."
+  ]
+}

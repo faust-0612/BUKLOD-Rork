@@ -1,3 +1,4 @@
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { buklodVisual } from '@/lib/buklodVisual';
 import React, {
   useMemo,
@@ -35,9 +36,9 @@ function createGlassStyles(
   return StyleSheet.create({
     card: {
       borderWidth: 1,
-      borderColor: withAlpha(theme.border, 0.88),
+      borderColor: isGenesisPreviewBuild() ? 'rgba(243,211,153,.30)' : withAlpha(theme.border, 0.88),
       borderRadius: buklodRadii.card,
-      backgroundColor: theme.cardSurface,
+      backgroundColor: isGenesisPreviewBuild() ? withAlpha(theme.cardSurface, 0.82) : theme.cardSurface,
       overflow: 'hidden',
       shadowColor: theme.shadow,
       shadowOpacity: 0.03,

@@ -1,3 +1,4 @@
+import './buklod-ads-rendering-baseline-20261123.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -73,7 +74,8 @@ test('All approved high-traffic, game and points advertising surfaces remain in 
   const required = [
     ['src/app/(tabs)/hub.tsx', 'new_home_first_view', 'hub_mid_native'],
     ['src/app/(tabs)/me.tsx', 'profile_first_view', 'profile_mid_native'],
-    ['src/app/(tabs)/messages.tsx', 'connect_community_inline_4', 'connect_personal_inline_4'],
+    ['src/app/(tabs)/messages.tsx', 'buildConnectInboxAdRows', 'BuklodAdMobBanner placement="messages" placementId={item.id}'],
+    ['src/lib/connectInboxAdCadence.ts', 'CONNECT_INBOX_AD_INTERVAL = 5', 'connect_${options.namespace}_inline_${index + 1}'],
     ['src/components/BuklodScopeHomeDashboard.tsx', 'organization_scope_home_mid_view', 'cluster_scope_home_mid_view'],
     ['src/components/BuklodClusterHomeCommandCenterImpl.tsx', 'cluster_command_mid_view'],
     ['src/app/games/index.tsx', 'kingdom_map_footer'],

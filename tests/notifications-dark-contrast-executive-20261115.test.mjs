@@ -42,3 +42,16 @@ test('cluster notification decision buttons use accessible palette colors',()=>{
  assert.match(actions,/minHeight: 44/);
  assert.doesNotMatch(actions,/backgroundColor: '#FFFFFF'/);
 });
+
+test('Genesis notifications give heading a full row and let both actions wrap',()=>{
+ const header=screen.split('ListHeaderComponent={')[1]?.split('ListEmptyComponent=')[0];
+ assert.ok(header);
+ assert.match(header,/<View style=\{s\.heading\}>[\s\S]*?>Notifications<\/Text>[\s\S]*?>\{unreadCount\} unread<\/Text>\s*<\/View>\s*<View style=\{s\.headerActions\}>/);
+ assert.match(screen,/header:\{gap:8,marginBottom:12\}/);
+ assert.match(screen,/headerActions:\{flexDirection:'row',flexWrap:'wrap'/);
+ assert.match(screen,/trackerAction:\{minHeight:44,maxWidth:'100%'/);
+ assert.match(screen,/markRead:\{minHeight:44,maxWidth:'100%'/);
+ assert.match(screen,/actionText:\{[^}]*flexShrink:1/);
+ assert.match(header,/buklodInstantPush\('\/scope\/action-tracker\?scopeId=mine'/);
+ assert.match(header,/\{unreadCount>0&&\([\s\S]*disabled=\{markingAll\}[\s\S]*onPress=\{\(\)=>void markAll\(\)\}/);
+});

@@ -1,0 +1,108 @@
+'use strict';
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const {verifyProductionCheckout}=require('./buklod-season2-production-embargo.cjs');
+const {hash}=require('./genesis-release-policy.cjs');
+const alias='https://buklod.expo.app';
+const source='ac535e6532fdfd5240505953fd2e7a179ffbb43f';
+const digest='6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb';
+const hex=/^[0-9a-f]{64}$/;
+const deployment=/^[a-z0-9-]{4,100}$/;
+function host(raw) {
+  const u=new URL(raw);
+  assert(/^https:\/\/[a-z0-9-]+\.expo\.app$/.test(u.origin) && !u.username && !u.password &&
+    u.pathname==='/' && !u.search && !u.hash && u.origin!==alias,'Unexpected hosting address');
+  return u.origin;
+}
+function webApproval(b,raw) {
+  assert(b.action==='web' && b.webArtifact===16622891120 && b.webDigest===digest && b.webSource===source);
+  assert.equal(hash(raw),b.webApprovalDigest);
+  const auth=JSON.parse(raw);
+  assert.equal(auth.sourceSha,b.releaseSha);
+  assert.equal(auth.webArtifactId,b.webArtifact);
+  assert.equal(auth.webArchiveSha256,digest);
+  assert.equal(auth.webSourceSha,source);
+  assert.equal(auth.productionScope,'season2');
+  assert.equal(auth.webProductionAuthorized,true);
+  assert.equal(auth.genesisAppOnlySeason1Waiver,undefined);
+  assert(b.cutoffVerified===true && b.webSecurityVerified===true && b.webContractsVerified===true);
+  assert.match(b.baselineIndex,hex);
+  assert.match(b.baselineId,deployment);
+  host(b.baselineUrl);
+}
+async function readHash(url,read=fetch) {
+  const res=await read(url,{redirect:'error',signal:AbortSignal.timeout(30000),
+    headers:{'cache-control':'no-cache','accept-encoding':'identity'}});
+  assert.equal(res.status,200,'Hosted file unavailable');
+  const h=crypto.createHash('sha256');
+  let size=0;
+  for await(const bytes of res.body){
+    size+=bytes.length;
+    assert(size<=128*1024*1024);
+    h.update(bytes);
+  }
+  return h.digest('hex');
+}
+async function readback(origin,inventory,read=fetch){
+  const queue=Object.entries(inventory).filter(([name])=>name==='dist/index.html' ||
+    (name.startsWith('dist/_expo/static/js/web/') && name.endsWith('.js')));
+  assert(queue.length>=2 && inventory['dist/index.html'],'Missing web entrypoints');
+  for(const [name,d] of queue){
+    assert.match(d,hex);
+    const segments=name.split('/').slice(1);
+    assert(segments.every(s=>s && s!=='.' && s!=='..' && !s.includes('\\')));
+    const route=name==='dist/index.html'?'/':'/'+segments.map(encodeURIComponent).join('/');
+    assert.equal(await readHash(origin+route,read),d,'Hosted Web bytes differ');
+  }
+}
+async function baseline(b,read){
+  assert.equal(await readHash(host(b.baselineUrl)+'/',read),b.baselineIndex,'Rollback baseline unavailable');
+  assert.equal(await readHash(alias+'/',read),b.baselineIndex,'Production alias moved');
+}
+async function promote({b,inventory,dir,cli,check,read=fetch}) {
+  await baseline(b,read);
+  await check();
+  const preview=cli('deploy','--export-dir',dir,'--environment','production');
+  assert.match(preview.identifier,deployment);
+  assert(preview.identifier!==b.baselineId && !preview.production);
+  const url=host(preview.url);
+  assert.notEqual(url,host(b.baselineUrl));
+  await readback(url,inventory,read);
+  await baseline(b,read);
+  await check();
+  const live=cli('deploy:alias','--prod','--id',preview.identifier);
+  assert.equal(live.identifier,preview.identifier);
+  assert.equal(host(live.url),url);
+  assert.equal(new URL(live.production.url).href,alias+'/');
+  await readback(alias,inventory,read);
+  return {deployment:preview.identifier,rollback:b.baselineId,alias};
+}
+async function web({b,cli,check,claim}){
+  const env=process.env;
+  const raw=env.GENESIS_WEB_APPROVAL_JSON;
+  webApproval(b,raw);
+  const guard=async(pending=false)=>{
+    await check(pending);
+    verifyProductionCheckout({detachedApprovalJson:raw});
+    const r=await fetch('https://api.github.com/repos/faust-0612/BUKLOD-Rork/commits/main',{
+      redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.GITHUB_TOKEN}});
+    assert(r.ok && (await r.json()).sha===b.releaseSha,'MAIN advanced');
+  };
+  await guard();
+  const tmp=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
+  try{
+    const inventory=JSON.parse(execFileSync('python3',['-B','scripts/genesis-release-web-intake.py',tmp],
+      {timeout:180000,encoding:'utf8',stdio:'pipe',env:{PATH:env.PATH,GITHUB_TOKEN:env.GITHUB_TOKEN}}));
+    assert.equal(Object.keys(inventory).length,423);
+    await guard();
+    const finish=await claim();
+    const result=await promote({b,inventory,dir:path.basename(tmp)+'/dist',cli,check:()=>guard(true)});
+    await guard(true);
+    finish();
+    console.log('Verified Genesis Web alias and entrypoints',JSON.stringify(result));
+  } finally {await fs.rm(tmp,{recursive:true,force:true});}
+}
+module.exports={web,promote,webApproval};

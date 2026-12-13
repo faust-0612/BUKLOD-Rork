@@ -1,8 +1,11 @@
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 export default function BuklodOrgHomeBayanihanCard() {
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
   return (
     <View style={styles.card}>
       <Text style={styles.eyebrow}>BUKLOD BAYANIHAN</Text>
@@ -22,12 +25,12 @@ export default function BuklodOrgHomeBayanihanCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#DCE5E0',
-    backgroundColor: '#FFFFFF',
+    borderColor: gc('#DCE5E0', 'border'),
+    backgroundColor: gc('#FFFFFF', 'card'),
     padding: 14,
     gap: 8,
   },
@@ -35,14 +38,14 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '900',
     letterSpacing: 0.8,
-    color: '#61766C',
+    color: gc('#61766C', 'gold'),
   },
-  title: { fontSize: 16, fontWeight: '900', color: '#173B2F' },
-  body: { fontSize: 12, lineHeight: 18, color: '#5F6F67' },
+  title: { fontSize: 16, fontWeight: '900', color: gc('#173B2F', 'ink') },
+  body: { fontSize: 12, lineHeight: 18, color: gc('#5F6F67', 'muted') },
   button: {
     minHeight: 44,
     borderRadius: 12,
-    backgroundColor: '#2D6A4F',
+    backgroundColor: gc('#2D6A4F', 'button'),
     alignItems: 'center',
     justifyContent: 'center',
   },

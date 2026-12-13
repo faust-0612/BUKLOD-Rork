@@ -11,6 +11,8 @@ import {
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import BuklodMentoringExemptionReviewCard from '@/components/BuklodMentoringExemptionReviewCard';
+import BuklodAdminFaithMonthlyReport from '@/components/BuklodAdminFaithMonthlyReport';
 import { AdminGate } from '@/components/AdminGate';
 import { AdminPriorityBanner } from '@/components/AdminPriorityBanner';
 import { BuklodSyncStatusBadge } from '@/components/BuklodSyncStatusBadge';
@@ -516,6 +518,8 @@ export default function AdminDashboard() {
               open={openDrawer === 'content'}
               onPress={() => toggle('content')}
             >
+              <BuklodAdminFaithMonthlyReport />
+              <BuklodMentoringExemptionReviewCard systemAdmin />
               <AdminRow
                 icon="trophy-award"
                 title="Bible V4 Events & Essay Review"
@@ -557,6 +561,17 @@ export default function AdminDashboard() {
                 path="/admin/learning"
               />
 
+              <AdminRow
+                icon="book-search-outline"
+                title="SALIKSIK Knowledge Vault"
+                subtitle="Optional private source rights and legacy manuscript governance; member research runs automatically"
+                path="/admin/saliksik-library"
+              />
+
+              {process.env.EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED==='true' && <>
+                <AdminRow icon="certificate-outline" title="Academy Completion Recipients" subtitle="Verified internal completion records" path="/admin/academy-recipients" />
+                <AdminRow icon="file-document-check-outline" title="Academy Research & Quality" subtitle="Automated assessment and quality oversight" path="/admin/academy-research-review" />
+              </>}
               <AdminRow
                 icon="clipboard-check-outline"
                 title="Learning Progress Approval"

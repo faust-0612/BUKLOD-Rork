@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "objective": "Expand BUKLOD sound options using bundled audio, preserve call isolation and apply global theme to sound settings.",
+  "baseRef": "5ef483aa6d20feeb355a0c1e3108f8b86c8d23d7",
+  "productionBaselineEvidence": "Current sound settings have only three profiles and hard-coded light colors; async hydration/seek can finish after a call begins. Existing WAV assets and native audio runtime already support additional mixes.",
+  "chosenApproach": "Add three local profile combinations (Original, Focus, Bright), shared profile catalog, three preview cues, save lock, post-await call guards and semantic palette.",
+  "selectionRationale": "More useful choices without additional native builds, audio downloads or changes to system notifications/ringing.",
+  "preserveBehaviors": [
+    "Keep original three profiles, stored preferences, cooldowns, quiet hours and volume safety limits.",
+    "Only optional BUKLOD foreground cue players are paused during calls; native ringback, PTT, media audio and notification channels unchanged."
+  ],
+  "alternativeApproaches": [
+    "Add new native audio libraries or download sound packs: not required.",
+    "Use platform ringtone controls for UI feedback: would affect unrelated call behavior."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "sound",
+    "theme"
+  ],
+  "regressionTests": [
+    "tests/genesis-expanded-sound-call-theme.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/lib/buklodSounds.ts",
+    "src/app/settings/sounds.tsx",
+    "tests/genesis-expanded-sound-call-theme.test.mjs",
+    ".buklod/scopes/genesis-expanded-sound-styles-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Executable source/asset tests validate six profiles and existing audio bytes, call guards, theme, save lock and preview.",
+    "Exact Main CI required; no physical playback claim and no production rollout."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Expand local sound choices and prevent optional cue playback after call/background transitions.",
+      "preservedBehaviors": [
+        "Existing event sound preferences, native ringing and audio assets are retained."
+      ],
+      "tests": [
+        "tests/genesis-expanded-sound-call-theme.test.mjs"
+      ]
+    }
+  ]
+}

@@ -7,11 +7,10 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   formatMinorPhp,
   loadMyCommunityContribution,
-  loadMyCommunityQmpHistory,
   recordCommunityEconomyAnalytics,
   type CommunityContributionDashboard,
 } from '@/lib/buklodCommunityContributionEconomy';
-import type { CommunityQmpHistory } from '@/lib/buklodQmpHistory';
+import { composeCurrentMonthProjectedBalance, loadMyBuklodMonthlyEarnings, type BuklodMonthlyEarnings } from '@/lib/buklodMonthlyEarnings';
 import { getBuklodCardTone } from '@/lib/buklodCardTones';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -26,8 +25,14 @@ const revenueTone = getBuklodCardTone('mint');
 export default function BuklodCommunityContributionCard() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
+  if (!userId) return null;
+  return <AccountContributionCard key={userId} userId={userId} />;
+}
+
+function AccountContributionCard({ userId }: { userId: string }) {
+  const [monthly, setMonthly] = useState<BuklodMonthlyEarnings | null>(null);
+  const [monthlyStatus, setMonthlyStatus] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [data, setData] = useState<CommunityContributionDashboard | null>(null);
-  const [history, setHistory] = useState<CommunityQmpHistory | null>(null);
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [retryEpoch, setRetryEpoch] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -37,23 +42,27 @@ export default function BuklodCommunityContributionCard() {
     let lastLoaded = 0;
     let loading = false;
     let analyticsSent = false;
-    let historyRequestId = 0;
-    setHistory(null); // Account-scoped history must never leak on user switch.
+    let monthlyLoading = false;
+    setMonthly(null);
+    setMonthlyStatus('loading');
     setData(null); // Never reuse another account's financial preview.
     setStatus('loading');
     if (!userId) return () => { alive = false; };
     const refresh = async () => {
       if (!alive || loading) return;
       loading = true;
-      // Separate read-only lifetime query: never delay the existing Wall QMP paint.
-      const historyRequest = ++historyRequestId;
-      void loadMyCommunityQmpHistory()
-        .then(next => {
-          if (alive && historyRequest === historyRequestId) setHistory(next);
-        })
-        .catch(() => {
-          // Keep the prior authentic snapshot; never replace a load error with 0 QMP.
-        });
+      // The canonical wallet is independent of current-month QMP and does not block card paint.
+      if (!monthlyLoading) {
+        monthlyLoading = true;
+        void loadMyBuklodMonthlyEarnings()
+          .then(next => {
+            if (alive) { setMonthly(next); setMonthlyStatus('ready'); }
+          })
+          .catch(() => {
+            if (alive) { setMonthly(null); setMonthlyStatus('failed'); }
+          })
+          .finally(() => { monthlyLoading = false; });
+      }
       try {
         const next = await loadMyCommunityContribution();
         if (!alive) return;
@@ -104,10 +113,15 @@ export default function BuklodCommunityContributionCard() {
     );
   }
 
-  const estimate = data.estimated_share_minor === null
-    ? 'No safe estimate yet'
+  const projected = composeCurrentMonthProjectedBalance(monthly, data);
+  const estimate = data.estimate_status !== 'PROVISIONAL_ADMOB'
+    || data.estimated_share_minor === null
+    || (monthly !== null && data.period.key !== monthly.current_month_key)
+    ? 'No fresh estimate'
     : data.estimate_below_cent ? 'Below ₱0.01' : formatMinorPhp(data.estimated_share_minor);
-  const breakdown = data.engagement_breakdown;
+  const available = monthly
+    ? formatMinorPhp(monthly.available_finalized_minor)
+    : monthlyStatus === 'loading' ? 'Loading…' : 'Unavailable · tap to retry';
 
   return (
     <View style={s.shell}>
@@ -124,21 +138,19 @@ export default function BuklodCommunityContributionCard() {
 
       <View style={s.metrics}>
         <View style={s.metric}>
-          <Text style={s.metricValue}>{data.this_month_qmp}</Text>
-          <Text style={s.metricLabel}>THIS MONTH QMP</Text>
+          <Text style={s.metricValue}>{data.qualified_posts}</Text>
+          <Text style={s.metricLabel}>USEFUL POSTS</Text>
         </View>
         <View style={[s.metric, { backgroundColor: shareTone.surface }]}>
           <Text style={[s.metricValue, { color: shareTone.ink }]}>{data.meaningful_replies}</Text>
           <Text style={s.metricLabel}>MEANINGFUL REPLIES</Text>
         </View>
         <View style={[s.metric, { backgroundColor: contentTone.surface }]}>
-          <Text style={[s.metricValue, { color: contentTone.ink }]}>{data.qualified_posts + data.qualified_videos}</Text>
-          <Text style={s.metricLabel}>QUALIFIED CONTENT</Text>
+          <Text style={[s.metricValue, { color: contentTone.ink }]}>{data.qualified_videos}</Text>
+          <Text style={s.metricLabel}>QUALIFIED VIDEOS</Text>
         </View>
       </View>
-      <Text style={s.historyLine}>
-        Lifetime QMP: {history ? history.lifetime_qmp.toLocaleString() : '—'} · Period: {data.period.key}
-      </Text>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/points' as any)}><Text style={s.historyLine}>View my BP · Period: {data.period.key}</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Contribution breakdown"
         accessibilityState={{ expanded: detailsOpen }} onPress={() => setDetailsOpen(value => !value)}
         style={{ minHeight: buklodVisual.size.touch, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -146,28 +158,25 @@ export default function BuklodCommunityContributionCard() {
         <MaterialCommunityIcons name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={20} color="#1E6B45" />
       </Pressable>
       {detailsOpen && <View style={{ gap: 8 }}>
-      <Text style={s.periodNote}>
-        Monthly QMP starts fresh each month. Your lifetime QMP is preserved as a record of your contributions.
-      </Text>
-
-      <View style={s.impact}>
-        <Text style={s.impactTitle}>THIS MONTH’S QUALIFIED CONTRIBUTION</Text>
-        <Text style={s.impactText}>
-          Posts {breakdown?.useful_post_qmp ?? 0} QMP · Videos {breakdown?.qualified_video_qmp ?? 0} QMP · Replies {breakdown?.meaningful_reply_qmp ?? 0} QMP
-        </Text>
-        <Text style={s.impactText}>
-          Validated engagement {breakdown?.validated_engagement_qmp ?? 0} QMP
-        </Text>
-      </View>
+      <Text style={s.periodNote}>Earn BP through genuine participation. Estimated earnings depend on verified contributions and available funded revenue.</Text>
       </View>}
 
       <Pressable accessibilityRole="button"
         accessibilityLabel="View my community contributions and earnings"
-        onPress={() => router.push('/community-contribution' as any)}
+        onPress={() => {
+          if (monthlyStatus === 'failed') setRetryEpoch(current => current + 1);
+          else router.push('/community-contribution' as any);
+        }}
         style={s.estimate}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.estimateLabel}>YOUR ESTIMATED REVENUE SHARE</Text>
-          <Text style={s.estimateValue}>{estimate}</Text>
+          <Text style={s.estimateLabel}>TOTAL AVAILABLE REVENUE</Text>
+          <Text style={s.estimateValue}>{available}</Text>
+          <Text style={s.estimateGuard}>Finalized balance · Carries forward monthly · Excludes reserved and paid</Text>
+          {monthly?.last_month.status === 'AWAITING_FINALIZATION' ? (
+            <Text style={s.periodNote}>{monthly.previous_month_key}: Awaiting finalization</Text>
+          ) : null}
+          <Text style={s.periodNote}>YOUR ESTIMATED REVENUE SHARE ({data.period.key}): {estimate}</Text>
+          {projected ? <Text style={s.periodNote}>Projected total: {formatMinorPhp(projected.projectedTotalMinor)}</Text> : null}
           <Text style={s.estimateGuard}>Estimate only · Not final · Not withdrawable</Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={24} color="#1E6B45" />

@@ -1,0 +1,65 @@
+{
+  "baseline": "35ec264015e36b108027655663b9e335af56089d",
+  "verifiedStagingGroup": "c2c5e06d-3d93-4bdb-ac7c-7a8cb26ad100",
+  "pointsSource": "2ec8ba8d4af9b9cb1939fd008cf0208cc38b62b1",
+  "objective": "Reconcile existing point security patch and run outstanding isolated backend fixtures without republishing unchanged frontend",
+  "productionMutation": false,
+  "backendMutation": false,
+  "otaMutation": false,
+  "allowedPaths": [
+    "docs/buklod-point-farming-release-gate-20261129.md",
+    "scripts/local-genesis-point-antifarming-isolated-qa.sh",
+    "supabase/migrations/20261129100000_buklod_comment_budget_internal_rpc_hardening.sql",
+    "supabase/migrations/20261129130620_buklod_p0_internal_reward_rpc_acl_lockdown.sql",
+    "tests/buklod-universal-antifarming-20261129.test.mjs",
+    "tests/fixtures/point-antifarming-postgres17-20261129.sql",
+    "tests/fixtures/point-antifarming-postgres17-verification-20261129.sql",
+    "scripts/local-genesis-206-cumulative-runtime-qa.sh",
+    "scripts/local-genesis-held-backend-readiness-20261129.sh",
+    ".buklod/scopes/genesis-held-backend-reconciliation-20261129.json"
+  ],
+  "holds": [
+    "comment budget policy candidate pending full concurrency and rate approval",
+    "academy",
+    "saliksik",
+    "children teaching",
+    "rank redemption",
+    "wall persistence",
+    "QMP and revenue",
+    "KL automation"
+  ],
+  "pending": [
+    "isolated fixtures",
+    "full schema integration and worker checks",
+    "native PTT and ads/navigation device acceptance",
+    "production AAB configuration"
+  ],
+  "publicationStatus": "DEV_ONLY",
+  "contractVersion": 2,
+  "historicalMetadataNormalization": true,
+  "baseRef": "35ec264015e36b108027655663b9e335af56089d",
+  "productionBaselineEvidence": "Historical source receipt only. Original no-mutation/hold fields retained. No live release evidence inferred.",
+  "chosenApproach": "Preserve point anti-farming patch evidence and prior backend and publication holds.",
+  "selectionRationale": "Normalize archival metadata for cumulative source review only; original evidence and hold status remain unchanged.",
+  "preserveBehaviors": [
+    "Preserve point anti-farming patch evidence and prior backend and publication holds.",
+    "No production authorization inferred."
+  ],
+  "alternativeApproaches": [
+    "Discard historical record: loses traceability.",
+    "Treat historical record as live approval: rejected."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "acceptanceChecks": [
+    "isolated fixtures",
+    "full schema integration and worker checks",
+    "native PTT and ads/navigation device acceptance",
+    "production AAB configuration"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-comment-budget-release-security.test.mjs"
+  ],
+  "productionOtaAuthorized": false
+}

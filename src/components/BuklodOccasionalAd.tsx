@@ -5,6 +5,7 @@ import React, {
 
 import AsyncStorage
   from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 import BuklodAdMobBanner
   from '@/components/BuklodAdMobBanner';
@@ -44,6 +45,10 @@ export default function BuklodOccasionalAd({
   useEffect(
     () => {
 
+      // Android passive inventory is already governed by the shared ad
+      // controller, viewport, consent and remount cooldown. Do not consume
+      // an artificial 20-minute quota before an actual ad even loads.
+      if (Platform.OS === 'android') return;
       let mounted =
         true;
 
@@ -126,6 +131,10 @@ export default function BuklodOccasionalAd({
     []
   );
 
+
+  if (Platform.OS === 'android') {
+    return <BuklodAdMobBanner placement={placement} format="adaptive" compact requireViewport showLabel />;
+  }
 
   if (!visible) {
     return null;

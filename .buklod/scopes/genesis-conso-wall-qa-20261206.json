@@ -1,0 +1,242 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-conso-wall-qa-20261206.json",
+  "objective": "Verify combined Wall performance/fair feed and v8 backend drafts, Android artifact verifier, Genesis theme readability and Bible GIF pack",
+  "baseRef": "ba6149b54354e94bfa6bf275ca4b1a8dca4f3323",
+  "productionBaselineEvidence": "Exact integration baseline ba6149b and original candidate heads d99813f, 6511096, a39e500; source CI evidence #1241/#1245/#1246/#1240. No exact live OTA fingerprint or coordinated backend cutover verified.",
+  "chosenApproach": "One isolated workstream with a single explicit V2 manifest covering every changed path. The original component manifests remain in their original branches and Git parents. Both backend SQL drafts remain nondeploying.",
+  "selectionRationale": "Meet the existing single-scope rule without modifying or bypassing any engineering or production gate; preserve all original component regression proofs.",
+  "alternativeApproaches": [
+    "Override or skip protected-feature checks (rejected).",
+    "Merge unfinished production migrations or activate flags (rejected).",
+    "Maintain multiple competing isolated manifests on a single PR (rejected by current gate)."
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "wall-media",
+    "security",
+    "backend-security",
+    "release-identity",
+    "release-guard",
+    "faith-cluster",
+    "theme-contrast",
+    "connect",
+    "ads-finance-points"
+  ],
+  "preserveBehaviors": [
+    "Preserve R2 offline cache, stale-response isolation, ad placement, native runtime, reward logic, and v7 Following/Latest.",
+    "No live migration or client RPC switch; existing v7 remains.",
+    "Require active auth and location authorization; never disclose anonymous owner or mentions.",
+    "Preserve visibility, deletion, moderation, author-only and following filters.",
+    "No ads, reward, native dependencies or production release changes.",
+    "Keep notification focus, navigation scroll anchors and For You/Following/Latest ranking.",
+    "Preserve signed media privacy, visible-only Android photo priority and offline cache.",
+    "Preserve current ad slots, SDK visibility, reward rules, anti-farming and existing server RPC.",
+    "Keep native package, runtime, and production OTA untouched.",
+    "Legacy OTA, production workflows, rollout flags, and release authorization are unchanged.",
+    "All existing RPC calls, scope authorization, ad placement, navigation, notebook privacy and mentoring behavior",
+    "Existing GIF categories, GIPHY search and fallback behavior.",
+    "Current chat attachment upload and room permissions.",
+    "Existing Wall comment media flow and Expo runtime.",
+    "Retain existing exact mentoringSessionId route and stronger current production-runtime regression; the theme inventory runs through focused Node tests without editing the global governance workflow."
+  ],
+  "regressionTests": [
+    "tests/community-wall-fair-ranking.test.mjs",
+    "tests/community-wall-fair-session.test.mjs",
+    "tests/community-wall-performance-r2.test.mjs",
+    "supabase/tests/community-wall-fair-v8-assertions.sql",
+    "tests/community-wall-performance-navigation-session.test.mjs",
+    "tests/community-wall-performance-media.test.mjs",
+    "tests/community-wall-feed-backend-privacy.test.mjs",
+    "tests/community-wall-performance-pagination.test.mjs",
+    "tests/genesis-android-ota-artifact-gate.test.cjs",
+    "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs",
+    "tests/connect-bible-punchlines-gif.test.mjs",
+    "tests/genesis-theme-header-ad-preservation.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-conso-wall-qa-20261206.json",
+    ".github/workflows/community-wall-fair-feed.yml",
+    ".github/workflows/community-wall-feed-v8-qa.yml",
+    ".github/workflows/community-wall-performance-r2.yml",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Daniel-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Daniel.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-David-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-David.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Esther-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Esther.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Gideon-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Gideon.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Jonah-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Jonah.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Joseph-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Joseph.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Moses-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Moses.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Noah-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Noah.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Peter-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Peter.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Ruth.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Samson-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Samson.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Zacchaeus-Kanto.gif",
+    "assets/gifs/bible-punchlines-v1/BUKLOD-Bible-Punchlines-Zacchaeus.gif",
+    "docs/BUKLOD_WALL_FAIR_V8_DEV.md",
+    "docs/genesis-android-ota-artifact-gate.md",
+    "scripts/buklod-theme-appwide-audit.mjs",
+    "scripts/db-reconcile/community_wall_feed_v8_candidate.sql",
+    "scripts/db-reconcile/run-community-wall-feed-v8-isolated-qa.mjs",
+    "scripts/genesis-android-ota-artifact-gate.cjs",
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/profile/my-journey.tsx",
+    "src/app/scope/action-intake.tsx",
+    "src/app/scope/action-memory.tsx",
+    "src/app/scope/action-tracker.tsx",
+    "src/app/scope/buklod-lesson/index.tsx",
+    "src/app/scope/formation-approvals.tsx",
+    "src/app/scope/index.tsx",
+    "src/components/BuklodScopedDashboardHeader.tsx",
+    "src/lib/buklodConnectGifCatalog.ts",
+    "src/lib/communityMediaPrefetch.ts",
+    "src/lib/communityWallFairRanking.mjs",
+    "src/lib/communityWallPageSession.ts",
+    "supabase/drafts/community-wall-fair-v8.sql",
+    "supabase/tests/community-wall-fair-v8-assertions.sql",
+    "supabase/tests/community-wall-fair-v8-fixture.sql",
+    "tests/community-wall-fair-ranking.test.mjs",
+    "tests/community-wall-fair-session.test.mjs",
+    "tests/community-wall-feed-backend-privacy.test.mjs",
+    "tests/community-wall-performance-media.test.mjs",
+    "tests/community-wall-performance-navigation-session.test.mjs",
+    "tests/community-wall-performance-pagination.test.mjs",
+    "tests/community-wall-performance-r2.test.mjs",
+    "tests/connect-bible-punchlines-gif.test.mjs",
+    "tests/fixtures/community-wall-feed-v8-postgres17.sql",
+    "tests/genesis-android-ota-artifact-gate.test.cjs",
+    "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs",
+    "tests/genesis-theme-header-ad-preservation.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Isolated PostgreSQL and source CI, full real-schema eligibility and query performance, full TS/Android/Web export, exact verified RC and production gates.",
+    "Isolated PostgreSQL fixture passes all modes and privacy regressions.",
+    "Production-like query plan and full compatibility verified before migration promotion.",
+    "Frozen For You snapshot and client cursor adoption separately gated.",
+    "Dependency-free governance source test and dedicated actual PostgreSQL runner both pass; missing PostgreSQL engine fails the dedicated job.",
+    "Run focused Node source tests and Engineering Accountability at exact PR head.",
+    "Verify server-consumed offsets, failed append retry, stale account/location/mode completion, and globally bounded media.",
+    "Full TypeScript, Android export, device profiling and verified RC are required before production.",
+    "Reject preview and legacy runtimes, incorrect build, mismatched SHA or tree, corrupted artifacts, and claimed publication authority.",
+    "Reconcile both v8 draft contracts into one reviewed backend path, and validate exact merged-source CI. No activation or production release before all required independent gates pass.",
+    "Contrast >=4.5:1 for tested normal text pairs in both Genesis modes",
+    "Full source audit inventory",
+    "Exact CI, Android/web visual QA before production",
+    "Dedicated category returns all 24 GIFs and no GIPHY results.",
+    "Search the original captions with paging and use normal GIF send.",
+    "Confirm animated preview and send in a verified Android and web RC.",
+    "Run the Expo config under normal production, staging, Classroom and authorized Genesis RC environments, including rejected RC flag combinations."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add versioned feed API without native changes; Isolate feed requests and bound speculative media work within the existing runtime.",
+      "preservedBehaviors": [
+        "Keep v7 and native runtime",
+        "Keep native runtime and dependency versions, server contract and all production settings unchanged."
+      ],
+      "tests": [
+        "tests/community-wall-fair-session.test.mjs",
+        "tests/community-wall-performance-r2.test.mjs",
+        "tests/community-wall-performance-pagination.test.mjs",
+        "tests/community-wall-performance-media.test.mjs",
+        "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs",
+        "tests/connect-bible-punchlines-gif.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Account-scoped cursor and auth; Isolate paginated feed and notification focus by authenticated account and feed context.",
+      "preservedBehaviors": [
+        "Keep privacy and navigation",
+        "Preserve notification focus, scrolling controls, and account privacy boundaries."
+      ],
+      "tests": [
+        "tests/community-wall-fair-session.test.mjs",
+        "tests/community-wall-performance-navigation-session.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "The v8 feed changes row selection, not media rendering or authorization; preserve canonical media hydration and no clearing on failed refresh.; Limit duplicate speculative photo downloads and preserve existing cache/visible rendering.",
+      "preservedBehaviors": [
+        "Keep same media hydration and Android visible-only priority, retain media metadata on refresh, preserve ads and signed media access.",
+        "Keep Android visible-only priority and existing authorized media rendering."
+      ],
+      "tests": [
+        "tests/community-wall-performance-media.test.mjs",
+        "tests/community-wall-fair-session.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Check Genesis artifacts without changing or enabling the legacy publisher.",
+      "preservedBehaviors": [
+        "Production workflow, proof requirements, and authorization remain fail-closed."
+      ],
+      "tests": [
+        "tests/genesis-android-ota-artifact-gate.test.cjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Forward-port semantic theme roles for workspace, action workflows and the lesson portal",
+      "preservedBehaviors": [
+        "Keep all existing RPCs, permissions, route scope, mentoring session focus and navigation."
+      ],
+      "tests": [
+        "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Add 24 original GIF reactions to the existing catalog",
+      "preservedBehaviors": [
+        "Existing GIF categories, GIPHY search and fallback behavior.",
+        "Current chat attachment upload and room permissions.",
+        "Existing Wall comment media flow and Expo runtime."
+      ],
+      "tests": [
+        "tests/connect-bible-punchlines-gif.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Theme-only shared header matches broad protected ad-component path classifier; verify its geometry and unchanged scoped sponsored placement.",
+      "preservedBehaviors": [
+        "Exactly one existing scoped sponsor slot; no duplicate header ad; keep safe-area and compact header geometry; no finance or reward change."
+      ],
+      "tests": [
+        "tests/genesis-theme-header-ad-preservation.test.mjs"
+      ]
+    }
+  ],
+  "componentEvidence": {
+    "sourceManifestPaths": [
+      ".buklod/scopes/community-wall-fair-v8-20261206.json",
+      ".buklod/scopes/community-wall-feed-v8-20261206.json",
+      ".buklod/scopes/community-wall-performance-r2-20261206.json",
+      ".buklod/scopes/genesis-android-ota-artifact-gate.json",
+      ".buklod/scopes/genesis-appwide-theme-readability-20261204.json",
+      ".buklod/scopes/connect-bible-punchlines-gif-20261203.json"
+    ],
+    "sourceHeads": [
+      "d99813fd703ca4fbf3c8412993a3fd7035b24e82",
+      "651109642c8c8d7c66166aa9797ac9c7cac52145",
+      "a39e500694db4fe0d68041a0f8cc1c4bf5a22555",
+      "1a11083d916aaaf99280b8e466ecaf8d0fa29878",
+      "d536fcdc2c21ca1b25a427a3be4567843c89602c"
+    ]
+  },
+  "publicationStatus": "DEV_ONLY_NOT_MIGRATION_OR_RELEASE"
+}

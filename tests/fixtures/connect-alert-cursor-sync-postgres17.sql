@@ -1,0 +1,11 @@
+create schema private;
+create role anon; create role authenticated;
+create table public.notifications(id uuid primary key default gen_random_uuid(), user_id uuid not null,title text,body text,kind text,data jsonb,read_at timestamptz,created_at timestamptz default now());
+create table public.buklod_connect_direct_messages(id uuid primary key,thread_id uuid not null,created_at timestamptz not null);
+create table public.buklod_connect_direct_reads(thread_id uuid not null,user_id uuid not null,last_read_at timestamptz not null,primary key(thread_id,user_id));
+create table public.buklod_connect_scope_messages(id uuid primary key,scope_id uuid not null,created_at timestamptz not null);
+create table public.buklod_connect_scope_reads(scope_id uuid not null,user_id uuid not null,last_read_at timestamptz not null,primary key(scope_id,user_id));
+create table public.buklod_scopes(id uuid primary key,scope_type text,name text);
+create table public.profiles(id uuid primary key,full_name text,username text);
+create table public.buklod_scope_role_assignments(scope_id uuid,user_id uuid,status text,role_key text);
+create table public.test_memberships(scope_id uuid,user_id uuid,membership_status text,membership_source text);

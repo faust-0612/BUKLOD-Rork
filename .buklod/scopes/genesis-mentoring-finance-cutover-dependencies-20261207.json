@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "objective": "Correct the coordinated Mentoring dispatch dependency contract, with separate exact finance and extended reversal evidence and transactional rollback.",
+  "baseRef": "414104c0b47c8d0db0f2895ddaba3957237ea283",
+  "productionBaselineEvidence": "Read-only catalog on Dec 7: all 13 private mentoring/ABAKA cutover flags disabled, six reviewed jobs inactive, SALIKSIK member off, no coordinated receipt. Live dispatcher requires both share and extended flags, which the existing switchboard omits. Private timed reversal exists; extended reversal completeness is not proven.",
+  "chosenApproach": "Include dispatcher prerequisite flags and finance operator in exact coordinated prepare/enable/rollback plan, require additional MentoringFinance and MentoringExtendedReversal proofs; extend synthetic fixture and dependency contract tests.",
+  "selectionRationale": "Eliminates silent dispatcher no-op without bypassing the independent extended finance/reversal gate. Candidate-only, no production changes.",
+  "preserveBehaviors": [
+    "Private switchboard remains non-executable by clients or service_role, existing rollback and ABAKA pg_net disabled policies retained.",
+    "Legacy finances and unrelated reporting unchanged; no actual ledger updates or activation."
+  ],
+  "alternativeApproaches": [
+    "Enable only original flags: dispatcher remains disabled despite apparent success.",
+    "Enable extended rewards without separately verified reversal: unacceptable financial integrity risk."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/genesis_coordinated_cutover_switchboard_candidate.sql",
+    "scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs",
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs",
+    "docs/genesis-coordinated-switchboard.md",
+    ".buklod/scopes/genesis-mentoring-finance-cutover-dependencies-20261207.json"
+  ],
+  "acceptanceChecks": [
+    "Source and disposable PGlite tests check dispatcher prerequisites, missing reversal proof rejection, exact rollback of all new flags.",
+    "Separate real extended reversal implementation, provider evidence, signed receipt and exact artifact remain required before any production activation."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Correct coordinated cutover prerequisites with additional financial evidence and rollback requirements.",
+      "preservedBehaviors": [
+        "No production privilege expansion, publish or actual reward mutation."
+      ],
+      "tests": [
+        "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+      ]
+    }
+  ]
+}

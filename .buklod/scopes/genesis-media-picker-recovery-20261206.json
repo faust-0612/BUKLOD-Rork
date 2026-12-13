@@ -1,0 +1,86 @@
+{
+  "contractVersion": 2,
+  "objective": "Recover unavailable Android cloud media selection without changing upload or release authorization",
+  "baseRef": "96f221b773eb359af26d84499fbba3448e778d23",
+  "productionBaselineEvidence": "Canonical main source 7660dc1e7a509f8ca1ccf148b81a8e8f14cce190 compared with Genesis integration source 96f221b773eb359af26d84499fbba3448e778d23; physical installed runtime and live fingerprint not independently verified.",
+  "chosenApproach": "Expose Android legacy provider explicitly and keep existing bounded rejection recovery; preserve all upload contracts.",
+  "selectionRationale": "Provider-level unavailable dialogs may return cancellation; retry-on-throw alone cannot expose an alternative. User-directed alternative respects deliberate cancellation.",
+  "alternativeApproaches": [
+    "Automatically reopen on cancellation (rejected: overrides user choice).",
+    "Use arbitrary document videos (rejected: missing duration metadata).",
+    "Offer an explicit alternate provider preserving original metadata (chosen)."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "connect",
+    "faith-cluster"
+  ],
+  "regressionTests": [
+    "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs",
+    "tests/resilient-media-picker-20261206.test.ts"
+  ],
+  "allowedPaths": [
+    "src/lib/buklodPickCommunityPhotos.ts",
+    "src/lib/buklodConnect.ts",
+    "src/lib/buklodScopeHomeAssets.ts",
+    "src/components/BuklodExclusiveScopeCommunity.tsx",
+    "src/app/scope/bulletin-editor.tsx",
+    "src/lib/buklodResilientMediaPicker.ts",
+    "tests/resilient-media-picker-20261206.test.ts",
+    "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs",
+    ".buklod/scopes/genesis-media-picker-recovery-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Mock normal, unavailable, alternate, cancel and dismissal paths in actual adapter.",
+    "Verify original options and direct web gesture.",
+    "Verify Wall photo-only fallback and scoped caller wiring.",
+    "Physical Android cloud/local video selection and native export must be independently verified before release."
+  ],
+  "preserveBehaviors": [
+    "Original picker media type, duration, count and editing options; no raw video bypass",
+    "Existing native permissions, Supabase storage policies and upload limits",
+    "Web user gesture and iOS picker behavior",
+    "Existing photo compression, TUS progress and retry; no release authorization"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Provide explicit Android media provider recovery without altering existing feature contracts.",
+      "preservedBehaviors": [
+        "Original picker media type, duration, count and editing options; no raw video bypass",
+        "Existing native permissions, Supabase storage policies and upload limits",
+        "Web user gesture and iOS picker behavior",
+        "Existing photo compression, TUS progress and retry; no release authorization"
+      ],
+      "tests": [
+        "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Provide explicit Android media provider recovery without altering existing feature contracts.",
+      "preservedBehaviors": [
+        "Original picker media type, duration, count and editing options; no raw video bypass",
+        "Existing native permissions, Supabase storage policies and upload limits",
+        "Web user gesture and iOS picker behavior",
+        "Existing photo compression, TUS progress and retry; no release authorization"
+      ],
+      "tests": [
+        "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Provide explicit Android media provider recovery without altering existing feature contracts.",
+      "preservedBehaviors": [
+        "Original picker media type, duration, count and editing options; no raw video bypass",
+        "Existing native permissions, Supabase storage policies and upload limits",
+        "Web user gesture and iOS picker behavior",
+        "Existing photo compression, TUS progress and retry; no release authorization"
+      ],
+      "tests": [
+        "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs"
+      ]
+    }
+  ]
+}

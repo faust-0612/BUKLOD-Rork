@@ -1,0 +1,73 @@
+{
+  "contractVersion": 2,
+  "objective": "Add a private season-independent personal notebook and diary compilation foundation.",
+  "baseRef": "d882db6b94a7c0eed50323c7bd20f2c0d25afa3e",
+  "productionBaselineEvidence": "Cumulative integration SHA and production source schema metadata inspected; exact installed OTA runtime not verified.",
+  "chosenApproach": "Private RLS notebook with invoker-only source capture, isolated profile route and local exports.",
+  "selectionRationale": "Avoids modifying authoritative activity writes and cross-account access.",
+  "alternativeApproaches": [
+    "Source triggers risk coupling notebook failure to existing activity writes.",
+    "Using organization reports would expose unrelated information and not preserve private entries."
+  ],
+  "allowedPaths": [
+    "supabase/migrations/20261202010000_buklod_my_journey.sql",
+    "src/lib/myJourney/model.ts",
+    "src/lib/myJourney/export.ts",
+    "src/app/profile/my-journey.tsx",
+    "src/app/(tabs)/me.tsx",
+    "tests/my-journey-privacy-navigation.test.mjs",
+    "supabase/tests/my_journey_rls.sql",
+    "docs/BUKLOD_MY_JOURNEY_20261202.md",
+    ".buklod/scopes/my-journey-20261202.json"
+  ],
+  "preserveBehaviors": [
+    "Existing source activities, answers, authorization, rewards, navigation and organizational monitoring are unchanged."
+  ],
+  "riskAreas": [
+    "account isolation",
+    "source snapshot completeness",
+    "export privacy",
+    "native and browser navigation"
+  ],
+  "regressionTests": [
+    "tests/my-journey-privacy-navigation.test.mjs",
+    "supabase/tests/my_journey_rls.sql"
+  ],
+  "acceptanceChecks": [
+    "Own entries only; duplicate source capture must be idempotent.",
+    "Diary preserves original text in chronological order; private exports require current account.",
+    "Verify database migration, activity fidelity, native/web exports and navigation before RC."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add isolated lifetime notebook with owner-scoped privacy and profile access.",
+      "preservedBehaviors": [
+        "Existing source activities, answers, authorization, rewards, navigation and organizational monitoring are unchanged."
+      ],
+      "tests": [
+        "tests/my-journey-privacy-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Add isolated lifetime notebook with owner-scoped privacy and profile access.",
+      "preservedBehaviors": [
+        "Existing source activities, answers, authorization, rewards, navigation and organizational monitoring are unchanged."
+      ],
+      "tests": [
+        "tests/my-journey-privacy-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Add isolated lifetime notebook with owner-scoped privacy and profile access.",
+      "preservedBehaviors": [
+        "Existing source activities, answers, authorization, rewards, navigation and organizational monitoring are unchanged."
+      ],
+      "tests": [
+        "supabase/tests/my_journey_rls.sql"
+      ]
+    }
+  ]
+}

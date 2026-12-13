@@ -59,6 +59,7 @@ function normalizeMethod(raw: string): AttendanceMethod {
     'device_biometric',
     'manual',
     'cluster_self',
+    'home_checkin',
     'location',
     'external_fingerprint',
   ];
@@ -67,7 +68,7 @@ function normalizeMethod(raw: string): AttendanceMethod {
 }
 
 function isVerifiedMethod(method: AttendanceMethod) {
-  return ['qr', 'face', 'device_biometric', 'location'].includes(method);
+  return ['qr', 'face', 'device_biometric', 'location', 'home_checkin'].includes(method);
 }
 
 function mapScopeLogRow(row: ScopeLogRow): NormalizedAttendanceRecord {

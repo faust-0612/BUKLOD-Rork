@@ -1,0 +1,36 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-206-after-mentoring-exact-export-20261203.json",
+  "objective": "Trigger exact MAIN Genesis QA exports when the reviewed Mentoring or SALIKSIK release scope changes.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "Previous integrated build at 31cc01e verified artifact identity; not current source or production publication.",
+  "chosenApproach": "Add exact source-only triggers to the existing read-only integration export.",
+  "selectionRationale": "The artifact must reflect the merged release scope without broadening workflow authority or publishing.",
+  "riskAreas": [
+    "release-identity"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml",
+    "tests/genesis-206-release-guard.test.mjs",
+    ".buklod/scopes/genesis-206-after-mentoring-exact-export-20261203.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-release-guard.test.mjs"
+  ],
+  "lockedFeatureChanges": [],
+  "preserveBehaviors": [
+    "Legacy publisher, existing production release hold, application runtime, rewards and other apps stay unchanged."
+  ],
+  "acceptanceChecks": [
+    "Re-export after integration using constrained QA-only workflow and verify exact bundled SHA."
+  ],
+  "alternativeApproaches": [
+    "Do not promote the older 31cc01e proof as current.",
+    "Do not expand production publish permissions or reuse the legacy 1.3.2 publisher."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA",
+  "releaseIntent": {
+    "prodPublishAuthorized": false,
+    "nativeRuntimeChanged": false
+  }
+}

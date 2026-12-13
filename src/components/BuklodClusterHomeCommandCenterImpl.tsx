@@ -1,3 +1,5 @@
+import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
+import {GenesisFirstLightScene} from '@/features/season2/genesis/GenesisFirstLightScene';
 import { BuklodGivingSettingsButton } from './BuklodGivingSettingsButton';
 /* PATCH_170B_CLUSTER_HOME_COMMAND_CENTER */
 import React,{useCallback,useEffect,useMemo,useRef,useState}from'react';
@@ -8,6 +10,11 @@ import{router,useFocusEffect}from'expo-router';
 import { clusterScopeManageRoute } from '@/lib/buklodCluster';
 import{supabase}from'@/lib/supabase';
 import{colors}from'@/lib/theme';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
+import GenesisCosmicSky from '@/features/season2/genesis/GenesisCosmicSky';
+import { GENESIS_GALAXY_IMAGES } from '@/features/season2/genesis/genesisGalleryAssets';
+const GENESIS_CLUSTER = isGenesisPreviewBuild();
+
 import { clusterHomeResources, createClusterReadCache } from '@/lib/clusterHomeLoading';
 import{useBuklodCharacterEventsOptional}from'@/components/character/BuklodCharacterEventProvider';
 import{CharacterEventType}from'@/lib/buklodCharacterEvents';
@@ -15,13 +22,17 @@ import{useAuth}from'@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import BuklodHomeScopeBulletins from'@/components/BuklodHomeScopeBulletins';
 import BuklodHomeFaithPanel from'@/components/BuklodHomeFaithPanel';
+import BuklodMenteeProgressCard from '@/components/BuklodMenteeProgressCard';
 import BuklodHomeCheckinToday from '@/components/BuklodHomeCheckinToday';
 import BuklodNonFaithEncouragementDoor from '@/components/BuklodNonFaithEncouragementDoor';
 import BuklodScopeBuklodLessonPanel from'@/components/BuklodScopeBuklodLessonPanel';
 import BuklodScopeFaithMonitoringDoor from'@/components/BuklodScopeFaithMonitoringDoor';
+import BuklodSaliksikDoor from '@/components/BuklodSaliksikDoor';
+import BuklodChildrenTeachingDoor from '@/components/BuklodChildrenTeachingDoor';
 import BuklodScopeCallLauncher from'@/components/BuklodScopeCallLauncher';
 import BuklodScopeProfilePhoto from '@/components/BuklodScopeProfilePhoto';
 import BuklodScopeFundCard from '@/components/BuklodScopeFundCard';
+import BuklodClusterJoinRequestAction from '@/components/BuklodClusterJoinRequestAction';
 import BuklodScopeBPTop10 from '@/components/BuklodScopeBPTop10';
 import {
  type BuklodScopeHomeFile,pickBuklodScopeHomeMedia,pickBuklodScopeHomeResource,
@@ -65,7 +76,9 @@ const sd=(v?:string|null)=>{if(!v)return'';const d=new Date(v);return Number.isN
 const total=(x?:Record<string,number>|null)=>Object.values(x??{}).reduce((a,b)=>a+Number(b??0),0);
 const localClusterDate=(date=new Date())=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 
-const clusterReads = createClusterReadCache();
+// The transport's 12s abort must settle before the local 10s cache watchdog.
+// Keep the local guard bounded but avoid discarding a valid slow response prematurely.
+const clusterReads = createClusterReadCache(90_000, 14_000);
 async function clusterData(promise: PromiseLike<{data: any; error: any}>) {
  const {data,error}=await promise;
  if(error)throw error;
@@ -92,16 +105,19 @@ async function hydratePostMedia(posts: Post[]) {
 }
 
 function Card({icon,title,action,onAction,children,cardColor}:{icon:any;title:string;action?:string;onAction?:()=>void;children:React.ReactNode;cardColor:string}){
- return <View style={[s.card,{backgroundColor:cardColor}]}><View style={s.head}><View style={s.hleft}><View style={s.ico}><MaterialCommunityIcons name={icon} size={18} color={colors.greenDark}/></View><Text style={s.ht}>{title}</Text></View>{action&&onAction?<Pressable onPress={onAction} style={s.action}><Text style={s.actionText}>{action}</Text></Pressable>:null}</View>{children}</View>
+ const {s,light}=useClusterStyles();
+ return <View style={[s.card,{backgroundColor:GENESIS_CLUSTER ? (light?'rgba(255,254,250,.86)':'rgba(12,27,55,.80)') : cardColor}]}>{GENESIS_CLUSTER && light ? <View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:.10}]}><GenesisFirstLightScene hero/></View> : GENESIS_CLUSTER ? <View pointerEvents="none" needsOffscreenAlphaCompositing style={[StyleSheet.absoluteFill,{opacity:.14}]}><Image source={GENESIS_GALAXY_IMAGES.earth} resizeMode="cover" style={StyleSheet.absoluteFill}/><GenesisCosmicSky active={false} minimal transparent/></View> : null}<View style={s.head}><View style={s.hleft}><View style={s.ico}><MaterialCommunityIcons name={icon} size={18} color={colors.greenDark}/></View><Text style={s.ht}>{title}</Text></View>{action&&onAction?<Pressable onPress={onAction} style={s.action}><Text style={s.actionText}>{action}</Text></Pressable>:null}</View>{children}</View>
 }
-const Empty=({children}:{children:React.ReactNode})=><Text style={s.empty}>{children}</Text>;
+const Empty=({children}:{children:React.ReactNode})=>{const {s}=useClusterStyles();return <Text style={s.empty}>{children}</Text>;};
 
 export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,onOpenConnect,manageMode=false,theme}:Props){
+ const {s,light}=useClusterStyles();
  const dashboardTheme=theme??DEFAULT_DASHBOARD_THEME;
  const cardColor=dashboardTheme.cardColor||DEFAULT_DASHBOARD_THEME.cardColor;
  const{user}=useAuth();const {online}=useNetwork();const characterEvents=useBuklodCharacterEventsOptional();
  const isAdmin=manageMode;
- const[loading,setLoading]=useState(true),[refreshing,setRefreshing]=useState(false),[members,setMembers]=useState<Member[]>([]),[notices,setNotices]=useState<Notice[]>([]),[events,setEvents]=useState<Event[]>([]),[rsvps,setRsvps]=useState<Rsvp[]>([]),[tasks,setTasks]=useState<Task[]>([]),[polls,setPolls]=useState<Poll[]>([]),[options,setOptions]=useState<Option[]>([]),[votes,setVotes]=useState<Vote[]>([]),[resources,setResources]=useState<Resource[]>([]),[recognitions,setRecognitions]=useState<Recognition[]>([]),[settings,setSettings]=useState<Settings|null>(null),[posts,setPosts]=useState<Post[]>([]),[attendance,setAttendance]=useState<any[]>([]),[description,setDescription]=useState('');
+ const [menteeRefresh,setMenteeRefresh]=useState(0);
+ const[loading,setLoading]=useState(true),[refreshing,setRefreshing]=useState(false),[members,setMembers]=useState<Member[]>([]),[notices,setNotices]=useState<Notice[]>([]),[events,setEvents]=useState<Event[]>([]),[rsvps,setRsvps]=useState<Rsvp[]>([]),[tasks,setTasks]=useState<Task[]>([]),[polls,setPolls]=useState<Poll[]>([]),[options,setOptions]=useState<Option[]>([]),[votes,setVotes]=useState<Vote[]>([]),[resources,setResources]=useState<Resource[]>([]),[recognitions,setRecognitions]=useState<Recognition[]>([]),[settings,setSettings]=useState<Settings|null>(null),[posts,setPosts]=useState<Post[]>([]),[attendance,setAttendance]=useState<{checked_in:number;members:number;pending:number;event_count:number}|null>(null),[description,setDescription]=useState('');
  const[kind,setKind]=useState<Kind>(null),[title,setTitle]=useState(''),[body,setBody]=useState(''),[extra,setExtra]=useState(''),[when,setWhen]=useState(''),[saving,setSaving]=useState(false);
  const[customizeOpen,setCustomizeOpen]=useState(false);
  const[pickedAsset,setPickedAsset]=useState<BuklodScopeHomeFile|null>(null);
@@ -122,20 +138,19 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
   const key=contextKey;
   const generation=contextRef.current.generation;
   const valid=()=>mounted.current&&contextRef.current.key===key&&contextRef.current.generation===generation;
-  const today=localClusterDate();
   const loaders:Record<string,()=>Promise<any>>={
    members:()=>fetchClusterHomeMembers(scope.scope_id),
    notices:async()=>{
     const rows=(await clusterData(supabase.from('buklod_cluster_home_notices')
       .select('id,title,body,priority,expires_at,created_at,media_path,media_mime_type')
       .eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(5)))??[];
-    return Promise.all(rows.map(async(x:Notice)=>({...x,media_url:await signedBuklodScopeHomeAsset(x.media_path)})));
+    return rows.map((x:Notice)=>({...x,media_url:null}));
    },
    events:async()=>{
     const rows=(await clusterData(supabase.from('buklod_cluster_events')
       .select('id,title,description,starts_at,location,media_path,media_mime_type')
       .eq('scope_id',scope.scope_id).gte('starts_at',new Date(Date.now()-86400000).toISOString()).order('starts_at').limit(20)))??[];
-    return Promise.all(rows.map(async(x:Event)=>({...x,media_url:await signedBuklodScopeHomeAsset(x.media_path)})));
+    return rows.map((x:Event)=>({...x,media_url:null}));
    },
    rsvps:()=>clusterData(supabase.from('buklod_cluster_event_rsvps').select('event_id,status').eq('user_id',user.id)),
    tasks:()=>clusterData(supabase.from('buklod_cluster_tasks').select('id,title,description,assigned_to,due_at,status').eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(30)),
@@ -152,11 +167,11 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
     const rows=(await clusterData(supabase.from('buklod_cluster_resources')
       .select('id,title,description,resource_url,storage_path,original_name,mime_type')
       .eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(12)))??[];
-    return Promise.all(rows.map(async(x:Resource)=>({...x,asset_url:await signedBuklodScopeHomeAsset(x.storage_path)})));
+    return rows.map((x:Resource)=>({...x,asset_url:null}));
    },
    recognitions:()=>clusterData(supabase.from('buklod_cluster_recognitions').select('id,title,recipient_name,body').eq('scope_id',scope.scope_id).order('created_at',{ascending:false}).limit(10)),
    settings:()=>clusterData(supabase.from('buklod_cluster_home_settings').select('scope_id,about_text,hidden_widgets').eq('scope_id',scope.scope_id).maybeSingle()),
-   attendance:()=>clusterData(supabase.from('buklod_cluster_attendance').select('user_id').eq('scope_id',scope.scope_id).eq('checkin_date',today)),
+   attendance:async()=>{const {data,error}=await (supabase as any).rpc('buklod_cluster_attendance_snapshot_v1',{p_scope_id:scope.scope_id});if(error)throw error;if(!data||!['checked_in','members','pending','event_count'].every(key=>Number.isFinite(data[key])))throw new Error('Attendance snapshot unavailable');return data;},
    description:async()=>String((await clusterData(supabase.from('buklod_scopes').select('description').eq('id',scope.scope_id).maybeSingle()))?.description??''),
    posts:async()=>((await clusterData((supabase as any).rpc('buklod_scope_social_feed_v1',{p_scope_id:scope.scope_id,p_limit:4})))??[]).map((post:Post)=>({...post,media_url:null})),
   };
@@ -175,7 +190,12 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
    try{
     const data=await clusterReads.read(cacheKey,loaders[resource],Boolean(options?.background));
     if(!latest())return;
-    setters[resource](data??(resource==='settings'?null:[]));
+    setters[resource](data??(resource==='settings'||resource==='attendance'?null:[]));
+    if(resource==='notices'||resource==='events'||resource==='resources'){
+     const field=resource==='resources'?'asset_url':'media_url';
+     const pathField=resource==='resources'?'storage_path':'media_path';
+     void Promise.all((data??[]).map(async(row:any)=>({...row,[field]:await signedBuklodScopeHomeAsset(row[pathField]).catch(()=>null)}))).then(rows=>{if(latest())setters[resource](rows);}).catch(()=>undefined);
+    }
     if(resource==='posts'){
      // Text appears immediately; signing media never holds the Home loader.
      void hydratePostMedia(data??[]).then(signed=>{if(latest())setPosts(signed);}).catch(()=>undefined);
@@ -185,9 +205,9 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
   if(valid()){setLoading(false);setRefreshing(false);setPendingCount(n=>Math.max(0,n-1));}
  },[contextKey,online,manageMode,openWidget,scope.scope_id,scope.scope_type,user?.id]);
  useEffect(()=>{
-  setMembers([]);setNotices([]);setEvents([]);setRsvps([]);setTasks([]);setPolls([]);setOptions([]);setVotes([]);setResources([]);setRecognitions([]);setSettings(null);setPosts([]);setAttendance([]);setDescription('');setPendingCount(0);setLoading(true);setLoadError(null);
+  setMembers([]);setNotices([]);setEvents([]);setRsvps([]);setTasks([]);setPolls([]);setOptions([]);setVotes([]);setResources([]);setRecognitions([]);setSettings(null);setPosts([]);setAttendance(null);setDescription('');setPendingCount(0);setLoading(true);setLoadError(null);
  },[contextKey]);
- useFocusEffect(useCallback(()=>{void load();},[load]));
+ useFocusEffect(useCallback(()=>{void load();if(!online||!['attendance','members','insights'].includes(openWidget??''))return;const timer=setInterval(()=>void load({background:true,resources:['attendance']}),30000);return()=>clearInterval(timer);},[load,online,openWidget]));
 
  const notice=notices.find(x=>!x.expires_at||new Date(x.expires_at).getTime()>Date.now())??null,upcoming=events.filter(x=>new Date(x.starts_at).getTime()>=Date.now()-3600000),week=upcoming.filter(x=>new Date(x.starts_at).getTime()<=Date.now()+7*86400000),officers=members.filter(x=>x.is_admin),myTasks=tasks.filter(x=>!x.assigned_to||x.assigned_to===user?.id||isAdmin),openTasks=myTasks.filter(x=>x.status!=='DONE'),poll=polls[0]??null,pollOptions=poll?options.filter(x=>x.poll_id===poll.id):[],myVote=poll&&user?.id?votes.find(x=>x.poll_id===poll.id&&x.user_id===user.id):null;
 
@@ -320,8 +340,18 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
  const scrollBottomInset=useBuklodScrollBottomInset({extra:12});
  const drawerBottomInset=useBuklodDrawerBottomInset();
 
- return <><ScrollView contentContainerStyle={[s.content,{paddingBottom:scrollBottomInset}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);void load({background:true})}}/>} showsVerticalScrollIndicator={false}>
-  {loadError ? <View style={s.loadingNotice}><Text style={s.empty}>{loadError} Saved content is retained.</Text><Pressable onPress={()=>void load({background:true})}><Text style={s.actionText}>RETRY</Text></Pressable></View> : null}
+ const featureTiles=WIDGETS.filter(([k])=>k!=='notice' && k!=='bulletin' && show(k) && (k!=='insights'||isAdmin)).map(([k,l])=>(
+      <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Open ${TILE_LABELS[k] ?? l}`}
+        accessibilityState={{expanded:openWidget===k}}
+        onPress={()=>setOpenWidget(current=>current===k?null:k)}
+        style={[s.featureTile,GENESIS_CLUSTER&&s.genesisFeatureTile,openWidget===k&&s.featureTileActive]}>
+        <MaterialCommunityIcons name={TILE_ICONS[k] as any} size={GENESIS_CLUSTER?26:20} color={openWidget===k?'#FFFFFF':(GENESIS_CLUSTER ? (light?'#76501A':'#F0D49B') : (TILE_COLORS[k] ?? '#0874DE'))} />
+        <Text style={[s.featureTileText,GENESIS_CLUSTER&&s.genesisFeatureText,openWidget===k&&{color:'#FFFFFF'}]}>{TILE_LABELS[k] ?? l}</Text>
+        {GENESIS_CLUSTER?<Text style={[s.genesisFeatureHint,openWidget===k&&s.genesisFeatureHintActive]}>{openWidget===k?'Open · tap to close':'Explore'}</Text>:null}
+      </Pressable>
+    ));
+ return <><ScrollView contentContainerStyle={[s.content,{paddingBottom:scrollBottomInset}]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);setMenteeRefresh(v=>v+1);void load({background:true})}}/>} showsVerticalScrollIndicator={false}>
+  {loadError ? <View style={s.loadingNotice}><Text style={s.empty}>{loadError} Saved content is retained.</Text><Pressable onPress={()=>void load({background:true})}><Text style={[s.actionText,s.retryInk]}>RETRY</Text></Pressable></View> : null}
   {openWidget && pendingCount>0 ? <Text style={s.empty}>Updating selected feature…</Text> : null}
   {loading && !notices.length && !events.length && !posts.length ? <View style={s.loadingNotice}><ActivityIndicator size="small" color="#0874DE"/><Text style={s.empty}>Loading Cluster details; actions remain available.</Text></View> : null}
   <View style={s.topBar}>
@@ -333,8 +363,10 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
     </Pressable> : null}
   </View>
   <BuklodScopeProfilePhoto scopeId={scope.scope_id} scopeName={scope.name} isAdmin={isAdmin}/>
+  {isAdmin && scope.show_faith_content && user?.id ? <BuklodMenteeProgressCard key={`${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id} refreshKey={menteeRefresh}/> : null}
   <BuklodScopeFundCard scopeId={scope.scope_id} scopeName={scope.name} />
-  {show('notice')&&<Card icon={notice?.priority==='EMERGENCY'?'alert-octagon-outline':'alert-circle-outline'} title={notice?.priority==='EMERGENCY'?'EMERGENCY NOTICE':'IMPORTANT NOTICE'} action={isAdmin?'EDIT':undefined} onAction={isAdmin?()=>edit('notice'):undefined} cardColor={cardColor}>{notice?<><Text style={[s.big,notice.priority==='EMERGENCY'&&{color:'#A82020'}]}>{notice.title}</Text>{notice.body?<Text style={s.body}>{notice.body}</Text>:null}
+  {GENESIS_CLUSTER && isAdmin && user?.id ? <BuklodClusterJoinRequestAction key={`${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id}/> : null}
+  {show('notice')&&<Card icon={notice?.priority==='EMERGENCY'?'alert-octagon-outline':'alert-circle-outline'} title={notice?.priority==='EMERGENCY'?'EMERGENCY NOTICE':'IMPORTANT NOTICE'} action={isAdmin?'EDIT':undefined} onAction={isAdmin?()=>edit('notice'):undefined} cardColor={cardColor}>{notice?<><Text style={[s.big,notice.priority==='EMERGENCY'&&s.emergencyTitle]}>{notice.title}</Text>{notice.body?<Text style={s.body}>{notice.body}</Text>:null}
  {notice.media_url&&notice.media_mime_type?.startsWith('image/')?
    <Image source={{uri:notice.media_url}} style={s.homeMedia} resizeMode="cover"/>:null}
  {notice.media_url&&notice.media_mime_type?.startsWith('video/')?
@@ -349,23 +381,15 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
     <>
       <BuklodScopeFaithMonitoringDoor scope={scope} />
       <BuklodScopeBuklodLessonPanel scope={scope} />
+      <BuklodSaliksikDoor scope={scope} />
+      <BuklodChildrenTeachingDoor scope={scope} />
       <BuklodHomeFaithPanel scopeId={scope.scope_id} compact />
     </>
   ) : <BuklodNonFaithEncouragementDoor />}
   <BuklodFirstViewAd placement="cluster" placementId="cluster_command_mid_view" />
   {/* 14 existing configurable widgets as buttons; selecting opens the original fully functional card below. */}
-  <View style={s.featureGrid}>
-    {WIDGETS.filter(([k])=>k!=='notice' && k!=='bulletin' && show(k) && (k!=='insights'||isAdmin)).map(([k,l])=>(
-      <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Open ${TILE_LABELS[k] ?? l}`}
-        accessibilityState={{expanded:openWidget===k}}
-        onPress={()=>setOpenWidget(current=>current===k?null:k)}
-        style={[s.featureTile,openWidget===k&&s.featureTileActive]}>
-        <MaterialCommunityIcons name={TILE_ICONS[k] as any} size={20} color={openWidget===k?'#FFFFFF':(TILE_COLORS[k] ?? '#0874DE')} />
-        <Text style={[s.featureTileText,openWidget===k&&{color:'#FFFFFF'}]}>{TILE_LABELS[k] ?? l}</Text>
-      </Pressable>
-    ))}
-  </View>
-  {openWidget ? <View style={s.expandedLabel}><Text style={s.expandedText}>Selected Cluster feature</Text><Pressable onPress={()=>setOpenWidget(null)} accessibilityRole="button" accessibilityLabel="Close expanded feature"><MaterialCommunityIcons name="close" size={19} color="#0B5FA9"/></Pressable></View> : null}
+  {GENESIS_CLUSTER?<><Text style={s.genesisRailTitle}>Explore your cluster · Swipe</Text><ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={s.genesisFeatureRail}>{featureTiles}</ScrollView></>:<View style={s.featureGrid}>{featureTiles}</View>}
+  {openWidget ? <View style={s.expandedLabel}><Text style={s.expandedText}>Selected Cluster feature</Text><Pressable onPress={()=>setOpenWidget(null)} accessibilityRole="button" accessibilityLabel="Close expanded feature"><MaterialCommunityIcons name="close" size={19} color={GENESIS_CLUSTER ? (light?'#76501A':'#FFE8B6') : '#0B5FA9'}/></Pressable></View> : null}
   {show('today')&&openWidget==='today'&&<Card icon="calendar-today-outline" title="TODAY / THIS WEEK" cardColor={cardColor}>{filteredWeek.length?filteredWeek.slice(0,4).map(x=><View key={x.id} style={s.row}><View style={s.badge}><Text style={s.badgeText}>{sd(x.starts_at)}</Text></View><View style={{flex:1}}><Text style={s.item}>{x.title}</Text><Text style={s.meta}>{dt(x.starts_at)}</Text></View></View>):<Empty>No scheduled activity in the next 7 days.</Empty>}</Card>}
   {show('events')&&openWidget==='events'&&<Card icon="calendar-star" title="UPCOMING EVENTS" action={isAdmin?'ADD':undefined} onAction={isAdmin?()=>edit('event'):undefined} cardColor={cardColor}>{filteredUpcoming.length?filteredUpcoming.slice(0,6).map(x=>{const mine=rsvps.find(y=>y.event_id===x.id)?.status;return <View key={x.id} style={s.block}><Text style={s.item}>{x.title}</Text><Text style={s.meta}>{dt(x.starts_at)}{x.location?` · ${x.location}`:''}</Text>{x.description?<Text style={s.body}>{x.description}</Text>:null}
  {x.media_url&&x.media_mime_type?.startsWith('image/')?
@@ -375,7 +399,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
      onOpenFullscreen={()=>{if(x.media_url)void Linking.openURL(x.media_url);}}/></View>:null}
  <View style={s.chips}>{['GOING','MAYBE','NOT_GOING'].map(z=><Pressable key={z} onPress={()=>void rsvp(x.id,z)} style={[s.chip,mine===z&&s.chipOn]}><Text style={[s.chipText,mine===z&&s.chipTextOn]}>{z.replace('_',' ')}</Text></Pressable>)}</View></View>}):<Empty>No upcoming event.</Empty>}</Card>}
 
-  {show('members')&&openWidget==='members'&&<Card icon="account-multiple-outline" title="MEMBER SNAPSHOT" cardColor={cardColor}><View style={s.stats}><Stat v={scope.member_count??members.length} l="MEMBERS"/><Stat v={officers.length} l="ADMINS"/><Stat v={attendance.length} l="CHECKED IN"/></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.people}>{filteredMembers.slice(0,12).map(x=><View key={x.user_id} style={s.person}><BuklodTappableAvatar userId={x.user_id} uri={x.avatar_url} name={x.full_name} size={42}/><Text numberOfLines={1} style={s.personName}>{x.full_name}</Text></View>)}</ScrollView></Card>}
+  {show('members')&&openWidget==='members'&&<Card icon="account-multiple-outline" title="MEMBER SNAPSHOT" cardColor={cardColor}><View style={s.stats}><Stat v={attendance?.members??(members.length || (scope.member_count ?? '—'))} l="MEMBERS"/><Stat v={officers.length} l="ADMINS"/><Stat v={attendance?.checked_in??'—'} l="CHECKED IN"/></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.people}>{filteredMembers.slice(0,12).map(x=><View key={x.user_id} style={s.person}><BuklodTappableAvatar userId={x.user_id} uri={x.avatar_url} name={x.full_name} size={42}/><Text numberOfLines={1} style={s.personName}>{x.full_name}</Text></View>)}</ScrollView></Card>}
   {show('officers')&&openWidget==='officers'&&<Card icon="shield-account-outline" title="CLUSTER OFFICERS / ADMINS" cardColor={cardColor}>{officers.length?officers.map(x=><View key={x.user_id} style={s.row}><BuklodTappableAvatar userId={x.user_id} uri={x.avatar_url} name={x.full_name} size={36}/><Text style={s.item}>{x.full_name}</Text></View>):<Empty>No officer information available.</Empty>}</Card>}
   {show('tasks')&&openWidget==='tasks'&&<Card icon="clipboard-check-outline" title="TASKS & ASSIGNMENTS" action={isAdmin?'ADD':undefined} onAction={isAdmin?()=>edit('task'):undefined} cardColor={cardColor}>{filteredTasks.length?filteredTasks.slice(0,8).map(x=><View key={x.id} style={s.block}><View style={s.between}><Text style={[s.item,x.status==='DONE'&&s.done]}>{x.title}</Text><Text style={s.status}>{x.status}</Text></View>{x.description?<Text style={s.body}>{x.description}</Text>:null}{x.due_at?<Text style={s.meta}>Due {dt(x.due_at)}</Text>:null}{x.status!=='DONE'?<Pressable onPress={()=>void taskDone(x)} style={s.small}><Text style={s.smallText}>MARK DONE</Text></Pressable>:null}</View>):<Empty>No tasks assigned.</Empty>}</Card>}
   {show('poll')&&openWidget==='poll'&&<Card icon="poll" title="POLL / QUICK VOTE" action={isAdmin?'NEW':undefined} onAction={isAdmin?()=>edit('poll'):undefined} cardColor={cardColor}>{poll?<><Text style={s.big}>{poll.question}</Text>{pollOptions.map(o=>{const count=votes.filter(v=>v.option_id===o.id).length,sel=myVote?.option_id===o.id;return <Pressable key={o.id} onPress={()=>void vote(o.id)} style={[s.poll,sel&&s.pollOn]}><Text style={[s.item,sel&&{color:colors.white}]}>{o.label}</Text><Text style={[s.status,sel&&{color:colors.white}]}>{count}</Text></Pressable>})}</>:<Empty>No active poll.</Empty>}</Card>}
@@ -386,7 +410,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
    title="ATTENDANCE SNAPSHOT"
    action="OPEN"
    onAction={()=>router.push({pathname:'/scope/attendance',params:scopeRouteParams(scope.scope_id,{scopeType:'CLUSTER'})} as any)}
-  cardColor={cardColor}><View style={s.stats}><Stat v={attendance.length} l="CHECKED IN"/><Stat v={scope.member_count??members.length} l="MEMBERS"/></View><Text style={s.body}>Check In Today is available only during an official live Cluster attendance event. Each submission needs Cluster Admin verification before Points are issued.</Text><BuklodHomeCheckinToday scopeId={scope.scope_id}/>{isAdmin&&<Pressable onPress={()=>router.push({pathname:'/clusters/home-checkin-review',params:scopeRouteParams(scope.scope_id,{scopeType:'CLUSTER'})} as any)} style={{padding:11,backgroundColor:'#E8F3EC',borderRadius:10,marginTop:8}}><Text style={{fontWeight:'900',color:'#176B4A',textAlign:'center'}}>Verify pending check-ins</Text></Pressable>}</Card>}
+  cardColor={cardColor}><View style={s.stats}><Stat v={attendance?.checked_in??'—'} l="CHECKED IN TODAY"/><Stat v={attendance?.members??'—'} l="MEMBERS"/>{isAdmin&&<Stat v={attendance?.pending??'—'} l="PENDING"/>}</View>{attendance===null&&<Text style={s.meta}>Attendance totals unavailable. Refresh to retrieve verified records.</Text>}<Text style={s.body}>Check In Today is available only during an official live Cluster attendance event. Each submission needs Cluster Admin verification before Points are issued.</Text><BuklodHomeCheckinToday scopeId={scope.scope_id}/>{isAdmin&&<Pressable onPress={()=>router.push({pathname:'/clusters/home-checkin-review',params:scopeRouteParams(scope.scope_id,{scopeType:'CLUSTER'})} as any)} style={{padding:11,backgroundColor:GENESIS_CLUSTER?(light?'#DCEFEA':'#1B4255'):'#E8F3EC',borderRadius:10,marginTop:8}}><Text style={{fontWeight:'900',color:GENESIS_CLUSTER?(light?'#16665F':'#65D8CC'):'#176B4A',textAlign:'center'}}>Verify pending check-ins</Text></Pressable>}</Card>}
   {show('resources')&&openWidget==='resources'&&<Card icon="folder-multiple-outline" title="FILES & RESOURCES" action={isAdmin?'ADD':undefined} onAction={isAdmin?()=>edit('resource'):undefined} cardColor={cardColor}>{filteredResources.length?filteredResources.map(x=><Pressable key={x.id} onPress={()=>{
    const url=x.asset_url||(/^https?:\/\//i.test(x.resource_url)?x.resource_url:null);
    if(url)void Linking.openURL(url);
@@ -397,7 +421,7 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
   {show('calls')&&openWidget==='calls'&&<Card icon="phone-in-talk-outline" title="LIVE CLUSTER AUDIO / VIDEO CALL" cardColor={cardColor}><BuklodScopeCallLauncher scopeId={scope.scope_id} title={scope.name}/></Card>}
   {show('invite')&&openWidget==='invite'&&<Card icon="qrcode" title="INVITE / QR" cardColor={cardColor}><View style={s.invite}><BuklodQrMatrix value={invite} size={176}/><View style={{flex:1}}><Text style={s.item}>Cluster invitation link</Text><Pressable onPress={()=>void copyInvite()} accessibilityRole="button" accessibilityLabel="Copy Cluster invite link"><Text selectable numberOfLines={2} style={[s.meta,s.inviteLink]}>{invite}</Text></Pressable></View></View><View style={s.inviteActions}><Pressable onPress={()=>void shareInvite()} style={s.primary}><MaterialCommunityIcons name="share-variant-outline" size={18} color="#fff"/><Text style={s.primaryText}>SHARE INVITE</Text></Pressable><Pressable onPress={()=>void copyInvite()} style={s.secondary}><MaterialCommunityIcons name="content-copy" size={18} color={colors.greenDark}/><Text style={s.secondaryText}>COPY LINK</Text></Pressable></View><Text style={s.help}>Scan or share this invite link. Join approval depends on Cluster privacy settings.</Text></Card>}
   {show('about')&&openWidget==='about'&&<Card icon="information-outline" title="ABOUT CLUSTER" action={isAdmin?'EDIT':undefined} onAction={isAdmin?()=>edit('about'):undefined} cardColor={cardColor}><Text style={s.body}>{settings?.about_text||description||'No Cluster description yet.'}</Text><Text style={[s.meta,{marginTop:8}]}>Visibility: {scope.visibility??'—'} · Status: {scope.scope_status??'ACTIVE'}</Text></Card>}
-  {isAdmin&&show('insights')&&openWidget==='insights'&&<Card icon="chart-box-outline" title="ADMIN INSIGHTS" cardColor={cardColor}><View style={s.stats}><Stat v={scope.member_count??members.length} l="MEMBERS"/><Stat v={openTasks.length} l="OPEN TASKS"/><Stat v={upcoming.length} l="EVENTS"/><Stat v={attendance.length} l="TODAY"/></View></Card>}
+  {isAdmin&&show('insights')&&openWidget==='insights'&&<Card icon="chart-box-outline" title="ADMIN INSIGHTS" cardColor={cardColor}><View style={s.stats}><Stat v={attendance?.members??(members.length || (scope.member_count ?? '—'))} l="MEMBERS"/><Stat v={openTasks.length} l="OPEN TASKS"/><Stat v={upcoming.length} l="EVENTS"/><Stat v={attendance?.checked_in??'—'} l="TODAY"/></View></Card>}
   {/* PATCH_170B_R3_CUSTOMIZE_DRAWER preserved in the existing modal; entry now beside Search. */}
   <BuklodScreenBottomBanner placement="cluster" variant="large" />
   <View style={{height:28}}/>
@@ -570,14 +594,14 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
            <Text style={s.secondaryText}>{kind==='resource'?'UPLOAD FILE':'UPLOAD PHOTO / VIDEO'}</Text>
          </Pressable>
          {pickedAsset&&(
-           <View style={{padding:9,backgroundColor:'#E8F8EF',borderRadius:10,gap:5}}>
+           <View style={{padding:9,backgroundColor:GENESIS_CLUSTER && !light ? '#102B47' : '#E8F8EF',borderRadius:10,gap:5}}>
              <Text style={s.item}>{pickedAsset.name}</Text>
              <Text style={s.meta}>{pickedAsset.mediaType.toUpperCase()} · {(pickedAsset.size/1048576).toFixed(1)} MB · Upload starts when you save</Text>
              {pickedAsset.mediaType==='image'&&(
                <Image source={{uri:pickedAsset.uri}} style={s.homeMedia} resizeMode="cover"/>
              )}
              <Pressable accessibilityRole="button" onPress={()=>setPickedAsset(null)}>
-               <Text style={[s.actionText,{color:'#AA3737'}]}>REMOVE SELECTED FILE</Text>
+               <Text style={[s.actionText,{color:GENESIS_CLUSTER && !light ? '#FFE2DE' : '#AA3737'}]}>REMOVE SELECTED FILE</Text>
              </Pressable>
            </View>
          )}
@@ -601,13 +625,24 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
  </Modal>
  </>;
 }
-function Quick({icon,text,onPress}:{icon:any;text:string;onPress:()=>void}){return <Pressable onPress={onPress} style={s.quick}><MaterialCommunityIcons name={icon} size={22} color={colors.greenDark}/><Text style={s.quickText}>{text}</Text></Pressable>}
-function Stat({v,l}:{v:number|string;l:string}){return <View style={s.stat}><Text style={s.statV}>{v}</Text><Text style={s.statL}>{l}</Text></View>}
+function Quick({icon,text,onPress}:{icon:any;text:string;onPress:()=>void}){const {s}=useClusterStyles();return <Pressable onPress={onPress} style={s.quick}><MaterialCommunityIcons name={icon} size={22} color={colors.greenDark}/><Text style={s.quickText}>{text}</Text></Pressable>}
+function Stat({v,l}:{v:number|string;l:string}){const {s}=useClusterStyles();return <View style={s.stat}><Text style={s.statV}>{v}</Text><Text style={s.statL}>{l}</Text></View>}
 
-const s=StyleSheet.create({
+function useClusterStyles(){
+ const {paletteId}=useBuklodTheme();
+ const light=GENESIS_CLUSTER&&paletteId==='cloudWhite';
+ const s=useMemo(()=>createStyles(light),[light]);
+ return {s,light};
+}
+const createStyles=(light:boolean)=>{
+ const dark = GENESIS_CLUSTER && !light;
+ const actionInk = dark ? '#D1F5EC' : colors.greenDark;
+ const clusterInk = GENESIS_CLUSTER ? (light?'#152740':'#F8FAFF') : colors.text;
+ const clusterMuted = GENESIS_CLUSTER ? (light?'#516179':'#D4E3F4') : colors.muted;
+ return StyleSheet.create({
  homeMedia:{width:'100%',height:190,borderRadius:12,marginTop:6,backgroundColor:'#DAEAE3'},
- loadingNotice:{flexDirection:'row',alignItems:'center',gap:9,padding:10,backgroundColor:'#FFFFFF',borderRadius:12},
- content:{paddingHorizontal:10,paddingTop:9,paddingBottom:30,gap:9,backgroundColor:'#F2F7FD'},topBar:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6,marginBottom:2},topSearch:{flexGrow:1,flexShrink:1,minWidth:125,minHeight:40,maxHeight:40,borderRadius:9,borderWidth:1,borderColor:'#CDE1F7',paddingHorizontal:10,color:colors.text,backgroundColor:colors.white,fontSize:11},manageMini:{minHeight:40,paddingHorizontal:8,borderRadius:9,flexDirection:'row',alignItems:'center',gap:4,backgroundColor:'#0874DE'},manageMiniText:{fontSize:9,color:'#FFFFFF',fontWeight:'900'},customizeMini:{minHeight:40,paddingHorizontal:8,borderRadius:9,borderWidth:1,borderColor:'#87B9ED',flexDirection:'row',alignItems:'center',gap:4,backgroundColor:'#FFFFFF'},customizeMiniText:{fontSize:9,color:'#0869C9',fontWeight:'900'},featureGrid:{flexDirection:'row',flexWrap:'wrap',gap:6},featureTile:{width:'22%',minWidth:73,flexGrow:1,minHeight:69,paddingHorizontal:4,paddingVertical:9,borderRadius:10,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DEECFA',justifyContent:'center',alignItems:'center',gap:5},featureTileActive:{backgroundColor:'#0874DE',borderColor:'#0874DE'},featureTileText:{color:'#224D78',fontSize:9,fontWeight:'800',textAlign:'center'},expandedLabel:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:5,paddingTop:7},expandedText:{fontSize:10,color:'#0B5FA9',fontWeight:'800'},topInvite:{minHeight:48,minWidth:48,paddingHorizontal:14,borderRadius:12,backgroundColor:colors.greenDark,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},topInviteText:{color:'#fff',fontSize:10,fontWeight:'900',letterSpacing:.2},loading:{flex:1,alignItems:'center',justifyContent:'center',gap:9,padding:30},card:{borderWidth:StyleSheet.hairlineWidth,borderColor:colors.line,borderRadius:18,padding:12,backgroundColor:colors.white},head:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:10},hleft:{flex:1,flexDirection:'row',alignItems:'center',gap:8},ico:{width:31,height:31,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenSoft},ht:{flex:1,color:colors.text,fontSize:12,fontWeight:'900'},action:{paddingHorizontal:9,paddingVertical:6,borderRadius:999,backgroundColor:colors.greenSoft},actionText:{color:colors.greenDark,fontSize:8,fontWeight:'900'},empty:{color:colors.muted,fontSize:11,lineHeight:17},big:{color:colors.text,fontSize:13,fontWeight:'900',marginBottom:5},body:{color:colors.text,fontSize:11.5,lineHeight:18},meta:{color:colors.muted,fontSize:9,lineHeight:14},row:{flexDirection:'row',alignItems:'center',gap:9,paddingVertical:7},block:{paddingVertical:9,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:colors.line,gap:5},between:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:9},badge:{width:52,minHeight:38,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenSoft},badgeText:{color:colors.greenDark,fontSize:9,fontWeight:'900'},item:{flex:1,color:colors.text,fontSize:11,fontWeight:'900'},chips:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:6},chip:{paddingHorizontal:9,paddingVertical:6,borderRadius:999,borderWidth:1,borderColor:colors.line,flexDirection:'row',alignItems:'center',gap:4},chipOn:{backgroundColor:colors.greenDark,borderColor:colors.greenDark},chipText:{color:colors.muted,fontSize:7.5,fontWeight:'900'},chipTextOn:{color:colors.white},grid:{flexDirection:'row',flexWrap:'wrap',gap:8},quick:{width:'22%',minWidth:72,flexGrow:1,minHeight:50,padding:6,borderRadius:10,alignItems:'center',justifyContent:'center',gap:3,backgroundColor:'#E9F4FF'},quickText:{color:'#145EAA',fontSize:8,fontWeight:'900',textAlign:'center'},stats:{flexDirection:'row',flexWrap:'wrap',gap:8},stat:{minWidth:78,flex:1,padding:10,borderRadius:13,alignItems:'center',backgroundColor:colors.greenSoft},statV:{color:colors.greenDark,fontSize:20,fontWeight:'900'},statL:{marginTop:2,color:colors.muted,fontSize:7,fontWeight:'900'},people:{gap:10,paddingTop:12},person:{width:64,alignItems:'center',gap:4},avatar:{width:42,height:42,borderRadius:21,backgroundColor:colors.greenSoft},avFallback:{alignItems:'center',justifyContent:'center'},personName:{width:'100%',color:colors.text,fontSize:8,fontWeight:'800',textAlign:'center'},status:{color:colors.greenDark,fontSize:8,fontWeight:'900'},done:{textDecorationLine:'line-through',color:colors.muted},small:{alignSelf:'flex-start',paddingHorizontal:9,paddingVertical:6,borderRadius:999,backgroundColor:colors.greenSoft},smallText:{color:colors.greenDark,fontSize:8,fontWeight:'900'},poll:{minHeight:42,paddingHorizontal:12,paddingVertical:9,borderRadius:12,borderWidth:1,borderColor:colors.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:6},pollOn:{backgroundColor:colors.greenDark,borderColor:colors.greenDark},post:{borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:colors.line,paddingVertical:10,gap:7},author:{flex:1,color:colors.text,fontSize:10.5,fontWeight:'900'},postImage:{width:'100%',height:180,borderRadius:13,backgroundColor:colors.greenSoft},video:{minHeight:200,borderRadius:13,overflow:'hidden'},postMeta:{flexDirection:'row',gap:14},cal:{width:49,height:49,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenDark},calDay:{color:'#fff',fontSize:17,fontWeight:'900'},calMonth:{color:'#fff',fontSize:7,fontWeight:'900'},primary:{minHeight:42,paddingHorizontal:14,paddingVertical:9,borderRadius:12,backgroundColor:colors.greenDark,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},primaryText:{color:'#fff',fontSize:9,fontWeight:'900'},recipient:{color:'#8A6214',fontSize:9,fontWeight:'900'},invite:{flexDirection:'row',alignItems:'center',gap:12,marginBottom:10},inviteLink:{color:colors.greenDark,textDecorationLine:'underline'},inviteActions:{flexDirection:'row',flexWrap:'wrap',gap:8},secondary:{minHeight:42,paddingHorizontal:14,paddingVertical:9,borderRadius:12,borderWidth:1,borderColor:colors.greenDark,backgroundColor:colors.white,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,flex:1},secondaryText:{color:colors.greenDark,fontSize:9,fontWeight:'900'},qr:{width:82,height:82,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenSoft},code:{marginVertical:4,color:colors.greenDark,fontSize:17,fontWeight:'900',letterSpacing:2},help:{color:colors.muted,fontSize:9,lineHeight:14,marginTop:8},
+ loadingNotice:{flexDirection:'row',alignItems:'center',gap:9,padding:10,backgroundColor:GENESIS_CLUSTER ? (light?'#E3EDF4':'#102B47') : '#FFFFFF',borderRadius:12},
+ content:{paddingHorizontal:10,paddingTop:9,paddingBottom:30,gap:9,backgroundColor:GENESIS_CLUSTER ? 'transparent' : '#F2F7FD'},topBar:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6,marginBottom:2},topSearch:{flexGrow:1,flexShrink:1,minWidth:125,minHeight:40,maxHeight:40,borderRadius:9,borderWidth:1,borderColor:'#CDE1F7',paddingHorizontal:10,color:colors.text,backgroundColor:colors.white,fontSize:11},manageMini:{minHeight:40,paddingHorizontal:8,borderRadius:9,flexDirection:'row',alignItems:'center',gap:4,backgroundColor:'#0874DE'},manageMiniText:{fontSize:9,color:'#FFFFFF',fontWeight:'900'},customizeMini:{minHeight:40,paddingHorizontal:8,borderRadius:9,borderWidth:1,borderColor:'#87B9ED',flexDirection:'row',alignItems:'center',gap:4,backgroundColor:'#FFFFFF'},customizeMiniText:{fontSize:9,color:'#0869C9',fontWeight:'900'},featureGrid:{flexDirection:'row',flexWrap:'wrap',gap:6},genesisRailTitle:{color:(light?'#152740':'#F4F8FF'),fontSize:13,fontWeight:'800',marginTop:4},genesisFeatureRail:{gap:8,paddingVertical:3,paddingRight:10},genesisFeatureTile:{width:126,minHeight:100,flexGrow:0,paddingHorizontal:8,borderRadius:16},genesisFeatureText:{fontSize:12},genesisFeatureHint:{fontSize:10,color:(light?'#516179':'#D5E3F8')},genesisFeatureHintActive:{color:'#FFFFFF'},featureTile:{width:'22%',minWidth:73,flexGrow:1,minHeight:69,paddingHorizontal:4,paddingVertical:9,borderRadius:10,backgroundColor:GENESIS_CLUSTER ? (light?'rgba(255,254,250,.86)':'rgba(18,39,72,.76)') : '#FFFFFF',borderWidth:1,borderColor:GENESIS_CLUSTER ? (light?'rgba(117,141,165,.65)':'rgba(166,206,236,.48)') : '#DEECFA',justifyContent:'center',alignItems:'center',gap:5},featureTileActive:{backgroundColor:GENESIS_CLUSTER ? (light?'#16665F':'#185996') : '#0874DE',borderColor:GENESIS_CLUSTER ? (light?'#97661E':'#F3D399') : '#0874DE'},featureTileText:{color:GENESIS_CLUSTER ? (light?'#152740':'#F4F8FF') : '#224D78',fontSize:9,fontWeight:'800',textAlign:'center'},expandedLabel:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:5,paddingTop:7},expandedText:{fontSize:10,color:GENESIS_CLUSTER ? (light?'#76501A':'#FFE8B6') : '#0B5FA9',fontWeight:'800'},topInvite:{minHeight:48,minWidth:48,paddingHorizontal:14,borderRadius:12,backgroundColor:colors.greenDark,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},topInviteText:{color:'#fff',fontSize:10,fontWeight:'900',letterSpacing:.2},loading:{flex:1,alignItems:'center',justifyContent:'center',gap:9,padding:30},card:{borderWidth:1,borderColor:GENESIS_CLUSTER ? (light?'rgba(117,141,165,.65)':'rgba(222,200,157,.48)') : colors.line,borderRadius:18,padding:12,backgroundColor:GENESIS_CLUSTER ? (light?'#FFFEFA':'#101E3C') : colors.white,overflow:'hidden'},head:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:10},hleft:{flex:1,flexDirection:'row',alignItems:'center',gap:8},ico:{width:31,height:31,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenSoft},ht:{flex:1,color:clusterInk,fontSize:12,fontWeight:'900'},action:{paddingHorizontal:9,paddingVertical:6,borderRadius:999,backgroundColor:colors.greenSoft},actionText:{color:colors.greenDark,fontSize:8,fontWeight:'900'},empty:{color:clusterMuted,fontSize:11,lineHeight:17},big:{color:clusterInk,fontSize:13,fontWeight:'900',marginBottom:5},body:{color:clusterInk,fontSize:11.5,lineHeight:18},meta:{color:clusterMuted,fontSize:9,lineHeight:14},row:{flexDirection:'row',alignItems:'center',gap:9,paddingVertical:7},block:{paddingVertical:9,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:colors.line,gap:5},between:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:9},badge:{width:52,minHeight:38,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenSoft},badgeText:{color:colors.greenDark,fontSize:9,fontWeight:'900'},item:{flex:1,color:clusterInk,fontSize:11,fontWeight:'900'},chips:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:6},chip:{paddingHorizontal:9,paddingVertical:6,borderRadius:999,borderWidth:1,borderColor:colors.line,flexDirection:'row',alignItems:'center',gap:4},chipOn:{backgroundColor:colors.greenDark,borderColor:colors.greenDark},chipText:{color:clusterMuted,fontSize:7.5,fontWeight:'900'},chipTextOn:{color:colors.white},grid:{flexDirection:'row',flexWrap:'wrap',gap:8},quick:{width:'22%',minWidth:72,flexGrow:1,minHeight:50,padding:6,borderRadius:10,alignItems:'center',justifyContent:'center',gap:3,backgroundColor:'#E9F4FF'},quickText:{color:'#145EAA',fontSize:8,fontWeight:'900',textAlign:'center'},stats:{flexDirection:'row',flexWrap:'wrap',gap:8},stat:{minWidth:78,flex:1,padding:10,borderRadius:13,alignItems:'center',backgroundColor:GENESIS_CLUSTER?(light?'#E8F1EE':'#1B4255'):colors.greenSoft},statV:{color:GENESIS_CLUSTER?(light?'#16665F':'#65D8CC'):colors.greenDark,fontSize:20,fontWeight:'900'},statL:{marginTop:2,color:clusterMuted,fontSize:7,fontWeight:'900'},people:{gap:10,paddingTop:12},person:{width:64,alignItems:'center',gap:4},avatar:{width:42,height:42,borderRadius:21,backgroundColor:colors.greenSoft},avFallback:{alignItems:'center',justifyContent:'center'},personName:{width:'100%',color:clusterInk,fontSize:8,fontWeight:'800',textAlign:'center'},emergencyTitle:{color:dark?'#FFE2DE':'#A82020'},retryInk:{color:actionInk},status:{color:actionInk,fontSize:8,fontWeight:'900'},done:{textDecorationLine:'line-through',color:dark?clusterMuted:colors.muted},small:{alignSelf:'flex-start',paddingHorizontal:9,paddingVertical:6,borderRadius:999,backgroundColor:colors.greenSoft},smallText:{color:colors.greenDark,fontSize:8,fontWeight:'900'},poll:{minHeight:42,paddingHorizontal:12,paddingVertical:9,borderRadius:12,borderWidth:1,borderColor:colors.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:6},pollOn:{backgroundColor:colors.greenDark,borderColor:colors.greenDark},post:{borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:colors.line,paddingVertical:10,gap:7},author:{flex:1,color:clusterInk,fontSize:10.5,fontWeight:'900'},postImage:{width:'100%',height:180,borderRadius:13,backgroundColor:colors.greenSoft},video:{minHeight:200,borderRadius:13,overflow:'hidden'},postMeta:{flexDirection:'row',gap:14},cal:{width:49,height:49,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenDark},calDay:{color:'#fff',fontSize:17,fontWeight:'900'},calMonth:{color:'#fff',fontSize:7,fontWeight:'900'},primary:{minHeight:42,paddingHorizontal:14,paddingVertical:9,borderRadius:12,backgroundColor:colors.greenDark,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},primaryText:{color:'#fff',fontSize:9,fontWeight:'900'},recipient:{color:dark?'#FFE8B6':'#8A6214',fontSize:9,fontWeight:'900'},invite:{flexDirection:'row',alignItems:'center',gap:12,marginBottom:10},inviteLink:{color:actionInk,textDecorationLine:'underline'},inviteActions:{flexDirection:'row',flexWrap:'wrap',gap:8},secondary:{minHeight:42,paddingHorizontal:14,paddingVertical:9,borderRadius:12,borderWidth:1,borderColor:colors.greenDark,backgroundColor:colors.white,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,flex:1},secondaryText:{color:colors.greenDark,fontSize:9,fontWeight:'900'},qr:{width:82,height:82,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenSoft},code:{marginVertical:4,color:colors.greenDark,fontSize:17,fontWeight:'900',letterSpacing:2},help:{color:clusterMuted,fontSize:9,lineHeight:14,marginTop:8},
  customizeLauncher:{minHeight:76,borderWidth:StyleSheet.hairlineWidth,borderColor:colors.line,borderRadius:18,paddingHorizontal:13,paddingVertical:12,backgroundColor:colors.white,flexDirection:'row',alignItems:'center',gap:11},
  customizeIcon:{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:colors.greenSoft},
  customizeCopy:{flex:1,gap:3},
@@ -637,4 +672,4 @@ const s=StyleSheet.create({
  drawerDoneText:{color:colors.white,fontSize:10,fontWeight:'900',letterSpacing:.6},
  backdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(0,0,0,.35)'},modal:{maxHeight:'86%',minHeight:0,flexShrink:1,borderTopLeftRadius:24,borderTopRightRadius:24,padding:18,gap:10,backgroundColor:colors.white},modalTitle:{flex:1,color:colors.text,fontSize:16,fontWeight:'900'},editorFieldsScroll:{flexGrow:0,flexShrink:1,minHeight:0},editorFields:{gap:10,paddingBottom:2},editorSave:{minHeight:48,flexShrink:0},input:{minHeight:46,borderRadius:12,borderWidth:1,borderColor:colors.line,paddingHorizontal:12,paddingVertical:10,color:colors.text,backgroundColor:colors.white,fontSize:11},area:{minHeight:96,textAlignVertical:'top'}
 });
-
+};

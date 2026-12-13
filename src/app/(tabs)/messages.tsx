@@ -1,3 +1,6 @@
+import {COORDINATOR_RELEASE_ENABLED} from '@/lib/communityCoordinatorMarketing';
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { buklodVisual } from '@/lib/buklodVisual';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import React, {
@@ -10,6 +13,8 @@ import React, {
 import {
   Alert,
   FlatList,
+  Modal,
+  Pressable,
   Platform,
   RefreshControl,
   StyleSheet,
@@ -18,6 +23,9 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { organizeConnectInbox, isInboxArchived, loadConnectInboxPreferences, updateConnectInboxPreference, type InboxFilter, type InboxPreferences } from '@/lib/connectInboxPreferences';
+import { acquireBuklodAdSafetyLock } from '@/lib/buklodGlobalAdController';
 import { tryOpenBuklodDesktopDock } from '@/lib/buklodDesktopContextDock';
 import { ensureBuklodStreamVideoClient } from '@/lib/buklodStreamVideoClient';
 import {
@@ -85,24 +93,33 @@ import {
   ConnectThemeSelectorButton,
 } from '@/components/connect/ConnectThemeSelector';
 import { ConnectPressable } from '@/components/connect/ConnectPressable';
-import BuklodFirstViewAd from '@/components/BuklodFirstViewAd';
-import BuklodNativeSponsoredCard from '@/components/BuklodNativeSponsoredCard';
+import BuklodAdMobBanner from '@/components/BuklodAdMobBanner';
+import { buildConnectInboxAdRows, isConnectInboxAdRow } from '@/lib/connectInboxAdCadence';
 import {
   ConnectThreadBackground,
 } from '@/components/connect/ConnectThreadBackground';
 import {
   BuklodFocusVisibleRow,
 } from '@/components/HomeMotion';
-import { HIBLA } from '@/lib/connectHibla';
 import ConnectRenderBoundary from '@/components/connect/ConnectRenderBoundary';
 import { partitionConnectInboxThreads } from '@/lib/connectInboxClassification';
+import { matchesConnectInboxSearch } from '@/lib/connectInboxSearch';
+import {
+  applyConnectInboxRealtimeActivity,
+  sortConnectInboxByActivity,
+} from '@/lib/connectInboxActivity';
 import { communityUnreadTabCounts } from '@/lib/connectInboxBadgeTotals';
 import { invalidateBuklodConnectUnreadCaches } from '@/lib/buklodR4RequestShield';
+import {
+  connectInboxRevision,
+  subscribeConnectInboxChanged,
+} from '@/lib/connectInboxSignal';
 
 type PersonalThread = {
   thread_id: string;
   other_user_id: string;
   other_user_name: string;
+  other_avatar_url?: string | null;
   last_message: string | null;
   last_message_at: string | null;
   unread_count: number;
@@ -398,7 +415,7 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       paddingTop: 7,
       paddingBottom: 8,
       paddingHorizontal: 14,
-      backgroundColor: HIBLA.pine,
+      backgroundColor: theme.headerSurface,
       borderBottomLeftRadius: 25,
       borderBottomRightRadius: 25,
       overflow: 'hidden',
@@ -414,21 +431,21 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       borderColor: 'rgba(237,201,120,0.55)',
     },
     heroEyebrow: {
-      color: HIBLA.gold,
+      color: theme.accent,
       fontSize: 10,
       letterSpacing: 2.1,
       fontWeight: '900',
     },
     heroTitle: {
       marginTop: 2,
-      color: '#FFFFFF',
+      color: theme.textPrimary,
       fontSize: buklodVisual.type.title,
       fontWeight: '900',
       lineHeight: 27,
       fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia' }),
     },
     heroSubtitle: {
-      color: '#DBF3E4',
+      color: theme.textSecondary,
       fontSize: 13,
       marginTop: 1,
     },
@@ -437,11 +454,11 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       marginTop: 3,
       paddingHorizontal: 9,
       paddingVertical: 3,
-      backgroundColor: '#E8F7ED',
+      backgroundColor: theme.accentMuted,
       borderRadius: 14,
     },
     heroCountText: {
-      color: HIBLA.pineDeep,
+      color: theme.textPrimary,
       fontSize: 11,
       fontWeight: '800',
     },
@@ -452,7 +469,7 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       paddingTop: 0,
       paddingBottom: 2,
       borderRadius: 12,
-      backgroundColor: theme.surface,
+      backgroundColor: isGenesisPreviewBuild() && theme.canvas==='#050A19' ? 'rgba(16,30,60,.72)' : theme.surface,
     },
     contactsTitle: {
       color: theme.textPrimary,
@@ -475,21 +492,21 @@ function createInboxStyles(theme: ConnectThemeRoles) {
       marginBottom: 8,
       padding: 11,
       borderRadius: 20,
-      backgroundColor: '#FFF2CD',
+      backgroundColor: theme.surface,
     },
     priorityLabel: {
-      color: '#705015',
+      color: theme.accent,
       fontWeight: '900',
       fontSize: 12,
       marginBottom: 6,
     },
     priorityName: {
-      color: HIBLA.ink,
+      color: theme.textPrimary,
       fontSize: 15,
       fontWeight: '800',
     },
     priorityPreview: {
-      color: HIBLA.muted,
+      color: theme.textMuted,
       fontSize: 13,
       marginTop: 3,
     },
@@ -571,21 +588,53 @@ function ConnectScreenInner({
     useState(false);
   const [communityFilter, setCommunityFilter] =
     useState<CommunityFilterKey>('all');
+  const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
+  const [prefState, setPrefState] = useState<{owner?: string; prefs: InboxPreferences; ready: boolean}>({prefs:{},ready:false});
+  const preferences = useMemo<InboxPreferences>(()=>prefState.owner === profileId ? prefState.prefs : {},[prefState,profileId]);
+  const prefsReady = prefState.owner === profileId && prefState.ready;
+  const [manageTarget,setManageTarget] = useState<{key:string; name:string; row:PersonalThread|CommunityRoom; owner:string}|null>(null);
+  const [manageBusy,setManageBusy] = useState(false);
+  const [manageError,setManageError] = useState('');
+  const manageBusyRef=useRef(false);
 
   /* BUKLOD_OFFLINE_R2_CONNECT_HUB */
   const connectHubOfflineCacheKey =
     `connect-hub:${forcedScopeId ?? 'public'}`;
   const connectContext = `${profileId ?? ''}:${forcedScopeId ?? 'public'}`;
   const connectContextRef = useRef(connectContext);
+  const previousConnectContextRef = useRef(connectContext);
   connectContextRef.current = connectContext;
 
   useEffect(() => {
     // Do not show the previous account or previous scoped room after a switch.
+    if(previousConnectContextRef.current!==connectContext){setQuery('');previousConnectContextRef.current=connectContext;}
     setPersonal([]);
     setRequestThreadIds([]);
     setRooms([]);
     setSuggestedContacts([]);
+    setPeople([]);
+    setInboxFilter('all');
+    setManageTarget(null);
+    setManageError('');
   }, [connectContext]);
+  useEffect(()=>{
+    let active=true;
+    if(!profileId) {setPrefState({prefs:{},ready:false});return;}
+    void loadConnectInboxPreferences(profileId).then(prefs=>{if(active)setPrefState({owner:profileId,prefs,ready:true});}).catch(()=>{if(active)setPrefState({owner:profileId,prefs:{},ready:false});});
+    return ()=>{active=false;};
+  },[profileId]);
+  useEffect(()=>{if(manageTarget && manageTarget.owner===profileId)return acquireBuklodAdSafetyLock('form');},[manageTarget,profileId]);
+  const applyPreference=async(action:'pin'|'unpin'|'archive'|'restore')=>{
+    const selected=manageTarget;
+    if(!selected||selected.owner!==profileId||!prefsReady||manageBusyRef.current)return;
+    const context=connectContext;
+    manageBusyRef.current=true;setManageBusy(true);setManageError('');
+    try{
+      const prefs=await updateConnectInboxPreference(selected.owner,selected.key,action,selected.row);
+      if(connectContextRef.current===context){setPrefState({owner:selected.owner,prefs,ready:true});setManageTarget(null);}
+    }catch(error:any){if(connectContextRef.current===context)setManageError(error?.message??'Could not save conversation preferences.');}
+    finally{manageBusyRef.current=false;setManageBusy(false);}
+  };
 
   useEffect(() => {
     if (!profileId) {
@@ -699,9 +748,13 @@ function ConnectScreenInner({
     '/connect/community/[scopeId]';
 
   const loadSequenceRef = useRef(0);
+  const inboxFocusedRef = useRef(false);
+  const refreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Focus changes within a warm inbox must not replay four network requests.
   // Realtime and periodic refreshes remain active independently.
-  const lastInboxSyncRef = useRef<{ context: string; at: number }>({ context: '', at: 0 });
+  const lastInboxSyncRef = useRef<{ context: string; at: number; revision: number }>({
+    context: '', at: 0, revision: -1,
+  });
   const load = useCallback(async () => {
     if (!profileId) {
       return;
@@ -714,6 +767,7 @@ function ConnectScreenInner({
     // A slower previous refresh must never restore an already-read badge.
     const sequence = ++loadSequenceRef.current;
     const requestedContext = connectContext;
+    const requestedRevision = connectInboxRevision(profileId);
     const [p, r, suggested, requests] = await Promise.all([
       withBuklodTimeout<any>(
         (supabase as any).rpc(
@@ -776,7 +830,7 @@ function ConnectScreenInner({
     if (connectContextRef.current !== requestedContext || sequence !== loadSequenceRef.current) return;
 
     if (!p.error && !r.error) {
-      lastInboxSyncRef.current = { context: requestedContext, at: Date.now() };
+      lastInboxSyncRef.current = { context: requestedContext, at: Date.now(), revision: requestedRevision };
     }
 
     if (!p.error) {
@@ -864,16 +918,50 @@ function ConnectScreenInner({
       .sort()
       .join(',');
 
-  // Reuse a warm authorized inbox during rapid tab changes. An actual
-  // stale snapshot, first entry, reconnect, polling or realtime still syncs.
+  // Notifications/sends received while this route was hidden are remembered
+  // with an account-scoped revision. Never render stale data on fast return.
   useFocusEffect(useCallback(() => {
-    if (!profileId || !connectOnline) return;
-    const synced = lastInboxSyncRef.current;
-    if (synced.context !== connectContext ||
-        Date.now() - synced.at >= 15_000) {
-      void loadRef.current();
+    inboxFocusedRef.current = true;
+    if (profileId && connectOnline) {
+      const synced = lastInboxSyncRef.current;
+      if (synced.context !== connectContext ||
+          synced.revision !== connectInboxRevision(profileId) ||
+          Date.now() - synced.at >= 15_000) {
+        void loadRef.current();
+      }
     }
+    return () => { inboxFocusedRef.current = false; };
   }, [profileId, connectContext, connectOnline]));
+
+  const refreshInboxOnSignal = useCallback(() => {
+    if (!inboxFocusedRef.current || !connectOnline || refreshDebounceRef.current) return;
+    refreshDebounceRef.current = setTimeout(() => {
+      refreshDebounceRef.current = null;
+      if (inboxFocusedRef.current) void loadRef.current();
+    }, 180);
+  }, [connectOnline]);
+
+  useEffect(() => () => {
+    if (refreshDebounceRef.current) {
+      clearTimeout(refreshDebounceRef.current);
+      refreshDebounceRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!profileId) return;
+    return subscribeConnectInboxChanged(changedProfile => {
+      if (changedProfile !== profileId) return;
+      // No global message subscription needed for a first-contact push.
+      // The authenticated RPC retrieves eligible threads and requests.
+      invalidateBuklodConnectUnreadCaches('both');
+      // Invalidate a snapshot already in flight; otherwise its older result
+      // can briefly undo the latest activity before the debounced reload.
+      ++loadSequenceRef.current;
+      lastInboxSyncRef.current.at = 0;
+      refreshInboxOnSignal();
+    });
+  }, [profileId, refreshInboxOnSignal]);
 
   // Inbox polling is only useful while Connect is visible. Background
   // badges still arrive through the existing realtime/notification paths.
@@ -921,10 +1009,29 @@ function ConnectScreenInner({
 
       const release = acquireSharedRealtimeSubscription(
         registryKey,
-        () => {
+        (payload: any) => {
+          // Reorder a known thread/room before the inbox RPC roundtrip. The
+          // authenticated RPC remains the source of truth for unread counts.
+          const incoming = payload?.new;
+          const activityId = String(
+            kind === 'direct' ? incoming?.thread_id ?? '' : incoming?.scope_id ?? ''
+          ).trim();
+          if (activityId) {
+            if (kind === 'direct') {
+              setPersonal(current => applyConnectInboxRealtimeActivity(
+                current, item => item.thread_id === activityId, incoming,
+              ));
+            } else {
+              setRooms(current => applyConnectInboxRealtimeActivity(
+                current, item => item.scope_id === activityId, incoming,
+              ));
+            }
+          }
           // Realtime inserts must bypass the 10s inbox snapshot TTL.
           invalidateBuklodConnectUnreadCaches(kind);
-          void loadRef.current();
+          ++loadSequenceRef.current;
+          lastInboxSyncRef.current.at = 0;
+          refreshInboxOnSignal();
         },
         emit => {
           const channelName =
@@ -972,6 +1079,7 @@ function ConnectScreenInner({
     profileId,
     personalRealtimeKey,
     scopeRealtimeKey,
+    refreshInboxOnSignal,
   ]);
 
   useEffect(() => {
@@ -1122,10 +1230,22 @@ function ConnectScreenInner({
     }
   };
 
+  // One navigation activation per rapid tap sequence; desktop docking remains supported.
+  const lastInboxOpenRef = useRef<{ key: string; at: number } | null>(null);
+  useFocusEffect(useCallback(() => { lastInboxOpenRef.current = null; }, []));
+  const claimInboxOpen = (key: string) => {
+    const last = lastInboxOpenRef.current;
+    const now = Date.now();
+    if (last && now - last.at < 650 && (Platform.OS !== 'web' || last.key === key)) return false;
+    lastInboxOpenRef.current = { key, at: now };
+    return true;
+  };
+
   const openPerson = (
     userId: string,
     fullName?: string
   ) => {
+    if (!userId || !claimInboxOpen(`person:${userId}`)) return;
     setQuery('');
     setPeople([]);
 
@@ -1166,6 +1286,7 @@ function ConnectScreenInner({
     threadId: string,
     item?: PersonalThread
   ) => {
+    if (!threadId || !claimInboxOpen(`direct:${threadId}`)) return;
     if (tryOpenBuklodDesktopDock({
       kind: 'direct', threadId,
       otherUserName: item?.other_user_name ?? '',
@@ -1186,6 +1307,7 @@ function ConnectScreenInner({
     scopeId: string,
     item?: CommunityRoom
   ) => {
+    if (!scopeId || !claimInboxOpen(`community:${scopeId}`)) return;
     if (tryOpenBuklodDesktopDock({
       kind: 'community', scopeId,
       scopeName: item?.scope_name ?? '',
@@ -1198,29 +1320,51 @@ function ConnectScreenInner({
         scopeId,
         scopeName: item?.scope_name ?? '',
         scopeType: item?.scope_type ?? '',
+        geoLevel: item?.geo_level ?? '',
       },
     } as any);
   };
 
-  const visibleRooms = forcedScopeId
-    ? rooms.filter(room => room.scope_id === forcedScopeId)
-    : rooms;
-
-  const filteredRooms = visibleRooms.filter(room =>
-    matchesCommunityFilter(room, communityFilter)
+  const filteredRooms = useMemo(
+    () => sortConnectInboxByActivity(rooms.filter(room =>
+      (!forcedScopeId || room.scope_id === forcedScopeId) &&
+      matchesCommunityFilter(room, communityFilter) &&
+      matchesConnectInboxSearch(room, query)
+    )),
+    [rooms, forcedScopeId, communityFilter, query],
   );
 
+  const sortedPersonal = useMemo(
+    () => sortConnectInboxByActivity(personal),
+    [personal],
+  );
   const isSearching = query.trim().length >= 2;
-  const { requests: requestThreads, personal: regularThreads } =
-    partitionConnectInboxThreads(personal, requestThreadIds);
-  // A single chronological inbox avoids the duplicated unread priority card.
-  const personalListData = (
-    isSearching
-      ? people
-      : tab === 'requests'
-        ? requestThreads
-        : regularThreads
-  ) as any[];
+  const { requests: requestThreads, personal: regularThreads } = useMemo(()=>
+    partitionConnectInboxThreads(sortedPersonal, requestThreadIds),[sortedPersonal,requestThreadIds]);
+  // Search stays within the active inbox tab. Other users remain discoverable
+  // in Personal, without duplicating existing threads or exposing Requests.
+  const currentThreads = tab === 'requests' ? requestThreads : regularThreads;
+  const personalListData = useMemo(()=>isSearching
+    ? [
+        ...currentThreads.filter(thread => matchesConnectInboxSearch(thread, query)),
+        ...(tab === 'requests'
+          ? []
+          : people.filter(person => !personal.some(thread => thread.other_user_id === person.user_id))),
+      ]
+    : currentThreads,[isSearching,currentThreads,query,tab,people,personal]);
+
+  const organizedRooms = useMemo(()=>organizeConnectInbox(filteredRooms, row=>`scope:${row.scope_id}`, preferences, inboxFilter, isSearching),[filteredRooms,preferences,inboxFilter,isSearching]);
+  const organizedThreads = useMemo(()=>organizeConnectInbox(currentThreads.filter(row=>!isSearching||matchesConnectInboxSearch(row,query)), row=>`direct:${row.thread_id}`, preferences, inboxFilter, isSearching),[currentThreads,isSearching,query,preferences,inboxFilter]);
+  const organizedPersonal = useMemo(()=>tab === 'requests' ? personalListData : [...organizedThreads, ...(isSearching && inboxFilter==='all' ? personalListData.filter((row): row is Person => 'user_id' in row && !('thread_id' in row)) : [])],[tab,personalListData,organizedThreads,isSearching,inboxFilter]);
+  const inboxRows = useMemo(() => buildConnectInboxAdRows<CommunityRoom | PersonalThread | Person>(
+    tab === 'community' ? organizedRooms : organizedPersonal,
+    { enabled: !isSearching && !query.trim() && tab !== 'requests' && inboxFilter === 'all', namespace: tab === 'community' ? `community_${communityFilter}` : 'personal' },
+  ), [tab, organizedRooms, organizedPersonal, isSearching, query, communityFilter,inboxFilter]);
+  const renderManage = (key:string,name:string,row:PersonalThread|CommunityRoom) => prefsReady && profileId ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Manage conversation ${name}`} onPress={()=>{setManageError('');setManageTarget({key,name,row,owner:profileId});}} style={{width:44,minHeight:48,alignItems:'center',justifyContent:'center'}}>
+      <MaterialCommunityIcons name={preferences[key]?.pinned ? 'pin' : 'dots-vertical'} size={20} color={theme.textMuted}/>
+    </Pressable>
+  ) : null;
 
   const { cluster: clusterUnread, org: orgUnread } =
     communityUnreadTabCounts(rooms);
@@ -1237,11 +1381,12 @@ function ConnectScreenInner({
             inputRef={searchInputRef}
             value={query}
             onChangeText={setQuery}
-            placeholder={isSearching ? 'Hanapin ang miyembro…' : 'Hanapin ang usapan'}
+            placeholder="Hanapin ang usapan o miyembro"
           />
           <ConnectThemeSelectorButton />
         </View>
       </View>
+      {COORDINATOR_RELEASE_ENABLED&&profileId&&!query.trim()&&<Pressable accessibilityRole="button" onPress={()=>router.push('/community-coordinator' as any)} style={{paddingHorizontal:16,paddingVertical:12}}><Text style={{color:theme.accent,fontWeight:'700'}}>Community Coordinator Office</Text></Pressable>}
       <ConnectInboxTabs
         tab={tab}
         requestCount={requestThreads.length}
@@ -1249,10 +1394,13 @@ function ConnectScreenInner({
         clusterUnread={clusterUnread}
         orgUnread={orgUnread}
         communityFilter={communityFilter}
-        onTabChange={setTab}
-        onCommunityFilterChange={setCommunityFilter}
+        onTabChange={next=>{setTab(next);setInboxFilter('all');}}
+        onCommunityFilterChange={next=>{setCommunityFilter(next);setInboxFilter('all');}}
       />
-      {tab === 'personal' && !community && !isSearching && (
+      {tab !== 'requests' && <View style={{flexDirection:'row',gap:8,paddingHorizontal:12,paddingVertical:6}}>
+        {(['all','unread','archived'] as const).map(filter=><Pressable key={filter} accessibilityRole="tab" accessibilityState={{selected:inboxFilter===filter}} onPress={()=>setInboxFilter(filter)} style={{paddingHorizontal:12,minHeight:38,justifyContent:'center',borderRadius:14,backgroundColor:inboxFilter===filter?theme.accentSoft:theme.surface}}><Text style={{color:inboxFilter===filter?theme.accent:theme.textMuted,fontWeight:'700'}}>{filter==='all'?'All':filter==='unread'?'Unread':'Archived'}</Text></Pressable>)}
+      </View>}
+      {((tab === 'personal' && !community) || (tab === 'community' && !forcedScopeId)) && !query.trim() && !isSearching && inboxFilter==='all' && (
         <>
           <ConnectSuggestedContacts
             currentUser={profileId ? {
@@ -1267,13 +1415,6 @@ function ConnectScreenInner({
           />
         </>
       )}
-      {!isSearching ? (
-        <BuklodFirstViewAd
-          placement="messages"
-          placementId={community ? 'connect_community_first_view' : 'connect_personal_first_view'}
-        />
-      ) : null}
-
       {community && !forcedScopeId && (
         <ConnectCommunityFilters active={communityFilter} onChange={setCommunityFilter} />
       )}
@@ -1297,15 +1438,16 @@ function ConnectScreenInner({
   // Preserve the same VirtualizedList across tab taps. Its header contains
   // the appearance modal and SDK ads; replacing the list destroys them mid-press.
   return (
-    <ConnectThreadBackground style={styles.screen}>
+    <ConnectThreadBackground style={styles.screen} genesisInbox>
       <View style={styles.body}>
         <FlatList
           onScroll={event => reportBuklodDashboardScroll('connect', event.nativeEvent.contentOffset.y)}
           scrollEventThrottle={64}
           ListHeaderComponent={renderHiblaHeader(tab === 'community')}
-          data={tab === 'community' ? filteredRooms : personalListData}
-          keyExtractor={(item: any) =>
-            String(tab === 'community' ? item.scope_id : (item.thread_id ?? item.user_id))
+          data={inboxRows}
+          keyExtractor={(item: any) => isConnectInboxAdRow(item)
+            ? item.id
+            : String(tab === 'community' ? item.scope_id : (item.thread_id ?? item.user_id))
           }
           initialNumToRender={FLATLIST_TUNING.inbox.initialNumToRender}
           maxToRenderPerBatch={FLATLIST_TUNING.inbox.maxToRenderPerBatch}
@@ -1323,10 +1465,11 @@ function ConnectScreenInner({
           keyboardShouldPersistTaps="always"
           ListEmptyComponent={(
             <View style={styles.empty}>
+              {!isSearching ? <GenesisEditorialArtwork variant="community" /> : null}
               <Text style={styles.emptyTitle}>
-                {tab === 'community'
-                  ? 'No community rooms yet'
-                  : isSearching ? 'No user found'
+                {tab !== 'requests' && inboxFilter !== 'all' ? (inboxFilter==='archived'?'No archived conversations':'No unread conversations') : tab === 'community'
+                  ? (isSearching ? 'Walang tumugmang usapan' : 'No community rooms yet')
+                  : isSearching ? 'Walang tumugmang usapan o miyembro'
                     : tab === 'requests' ? 'Walang message requests'
                       : 'No personal conversations yet'}
               </Text>
@@ -1340,10 +1483,17 @@ function ConnectScreenInner({
             </View>
           )}
           renderItem={({ item, index }: any) => {
+            if (isConnectInboxAdRow(item)) {
+              // Separate, non-navigable row; the SDK owns the creative and click target.
+              return <View style={{ paddingVertical: 2 }}>
+                <BuklodAdMobBanner placement="messages" placementId={item.id} format="inline" maxHeight={50} requireViewport showLabel />
+              </View>;
+            }
             if (tab === 'community') {
               return (
                 <>
                 <BuklodFocusVisibleRow index={index}>
+                  <View style={{flexDirection:'row',alignItems:'center',backgroundColor:theme.surface}}><View style={{flex:1}}>
                   <ConnectCommunityRow
                     scopeId={item.scope_id}
                     scopeName={item.scope_name}
@@ -1354,10 +1504,8 @@ function ConnectScreenInner({
                     iconName={iconFor(item.scope_type)}
                     onPressRow={() => openCommunityRoom(item.scope_id, item)}
                   />
+                  </View>{renderManage(`scope:${item.scope_id}`,item.scope_name,item)}</View>
                 </BuklodFocusVisibleRow>
-                {index === 3 && !isSearching ? (
-                  <BuklodNativeSponsoredCard surface="connect" slotId="connect_community_inline_4" prefetch />
-                ) : null}
                 </>
               );
             }
@@ -1366,27 +1514,39 @@ function ConnectScreenInner({
             return (
               <>
               <BuklodFocusVisibleRow index={index}>
+                <View style={{flexDirection:'row',alignItems:'center',backgroundColor:theme.surface}}><View style={{flex:1}}>
                 <ConnectInboxRow
                   userId={isPerson ? item.user_id : item.other_user_id}
                   name={isPerson ? item.full_name : item.other_user_name}
-                  avatarUri={isPerson ? item.avatar_url : null}
+                  avatarUri={isPerson ? item.avatar_url : item.other_avatar_url ?? null}
                   preview={isPerson ? 'Start personal conversation' : connectMessagePreview(item.last_message)}
                   timeLabel={!isPerson ? formatInboxTime(item.last_message_at) : undefined}
                   unreadCount={unread}
                   isSearchResult={isPerson}
-                  showSentIndicator={!isPerson && unread === 0 && !!item.last_message_at}
                   onPressRow={() => isPerson
                     ? openPerson(item.user_id, item.full_name)
                     : openPersonalThread(item.thread_id, item)}
                 />
+                </View>{!isPerson && tab!=='requests' ? renderManage(`direct:${item.thread_id}`,item.other_user_name,item) : null}</View>
               </BuklodFocusVisibleRow>
-              {index === 3 && !isSearching ? (
-                <BuklodNativeSponsoredCard surface="connect" slotId="connect_personal_inline_4" prefetch />
-              ) : null}
               </>
             );
           }}
         />
+        <Modal visible={!!manageTarget && manageTarget.owner===profileId} transparent animationType="fade" onRequestClose={()=>{if(!manageBusy)setManageTarget(null);}}>
+          <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.5)',justifyContent:'center',padding:24}}>
+            <View style={{backgroundColor:theme.surface,borderRadius:16,padding:18,gap:10}}>
+              <Text style={{fontSize:18,fontWeight:'700',color:theme.textPrimary}}>{manageTarget?.name}</Text>
+              <Text style={{color:theme.textMuted}}>Conversation organization on this device only. Notifications remain unchanged.</Text>
+              {manageTarget && <>
+                <Pressable accessibilityRole="button" disabled={manageBusy} onPress={()=>void applyPreference(preferences[manageTarget.key]?.pinned?'unpin':'pin')} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:theme.accent,fontWeight:'700'}}>{preferences[manageTarget.key]?.pinned?'Unpin':'Pin to top'}</Text></Pressable>
+                <Pressable accessibilityRole="button" disabled={manageBusy} onPress={()=>void applyPreference(isInboxArchived(manageTarget.row,preferences[manageTarget.key])?'restore':'archive')} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:theme.accent,fontWeight:'700'}}>{isInboxArchived(manageTarget.row,preferences[manageTarget.key])?'Restore to inbox':'Archive'}</Text></Pressable>
+              </>}
+              {!!manageError&&<Text accessibilityRole="alert" style={{color:theme.textPrimary}}>{manageError}</Text>}
+              <Pressable accessibilityRole="button" disabled={manageBusy} onPress={()=>setManageTarget(null)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:theme.textMuted,fontWeight:'700'}}>{manageBusy?'Saving…':'Close'}</Text></Pressable>
+            </View>
+          </View>
+        </Modal>
       </View>
     </ConnectThreadBackground>
   );

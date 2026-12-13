@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
+import { boundedBuklodRead } from '@/lib/buklodReadBudget';
 import {
   loadPersonDisplayNames,
   resolvePersonDisplayName,
@@ -147,12 +149,12 @@ function createGateway(): ConnectHistoryGateway<any> {
           ? { _thread_id: containerId }
           : { _scope_id: containerId };
 
-      const result = await (supabase as any).rpc(rpcName, {
+      const result = await boundedBuklodRead<any>((supabase as any).rpc(rpcName, {
         ...idArg,
         _limit: plan.limit,
         _before: plan.before?.createdAt ?? null,
         _before_id: plan.before?.id ?? null,
-      });
+      }), 6000, 'Message page');
 
       return {
         data: result.data ?? null,
@@ -170,7 +172,7 @@ function createGateway(): ConnectHistoryGateway<any> {
         kind === 'direct'
           ? { _thread_id: containerId, _limit: pageSize }
           : { _scope_id: containerId, _limit: pageSize };
-      const result = await (supabase as any).rpc(rpcName, args);
+      const result = await boundedBuklodRead<any>((supabase as any).rpc(rpcName, args), 6000, 'Legacy message page');
 
       return {
         data: result.data ?? null,
@@ -204,9 +206,9 @@ async function hydrate(
   kind: 'direct' | 'scope',
   rows: any[]
 ) {
-  const names = await loadPersonDisplayNames(
+  const names = await withBuklodTimeout(loadPersonDisplayNames(
     rows.map(row => row.sender_id)
-  );
+  ), 1000, 'Sender names').catch(() => ({} as Record<string, string>));
 
   return kind === 'direct'
     ? mapDirectRows(rows, names)
@@ -219,14 +221,14 @@ export async function fetchConnectHistoryPage(args: {
   limit?: number;
   before?: ConnectHistoryCursor | null;
 }): Promise<ConnectHistoryPage> {
-  const selected = await selectConnectHistoryRows({
+  const selected = await withBuklodTimeout(selectConnectHistoryRows({
     gateway: createGateway(),
     kind: args.kind,
     containerId: args.containerId,
     limit: args.limit ?? SCALE_LIMITS.connectHistory,
     before: args.before,
     availability: historyAvailability,
-  });
+  }), 6500, 'Message history');
   const messages = await hydrate(args.kind, selected.rows);
 
   return {

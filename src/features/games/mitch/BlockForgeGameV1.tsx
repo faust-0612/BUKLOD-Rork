@@ -1,5 +1,5 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BuklodGameResult } from '@/features/games/types';
 import { playBuklodGameFeedback } from '@/features/games/runtime/BuklodGameFeedback';
 import { useBuklodGameLanguage } from '@/features/games/runtime/BuklodGameLanguage';
@@ -9,6 +9,7 @@ import {
 } from './blockForgeRules';
 
 type Props = { onFinish?: (result: BuklodGameResult, sessionId: string) => void };
+import { kingdomDropCell } from '../kingdom/platform/gestureRules.mjs';
 const GAME_ID = 'mitch-block-forge';
 
 export function BlockForgeGameV1({ onFinish }: Props) {
@@ -20,9 +21,14 @@ export function BlockForgeGameV1({ onFinish }: Props) {
   const [selected, setSelected] = useState(0);
   const [paused, setPaused] = useState(false);
   const [notice, setNotice] = useState('');
+  const boardRef = useRef<View>(null);
+  const mounted = useRef(true);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   const start = useCallback(() => {
-    const initial = createBlockState();
+    const initial = createBlockState(Math.floor(Math.random()*0x7fffffff)+1);
     gameRef.current = initial;
     completedRef.current = false;
     sessionRef.current = 'bf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 13);
@@ -33,16 +39,16 @@ export function BlockForgeGameV1({ onFinish }: Props) {
     void playBuklodGameFeedback('move');
   }, [t]);
 
-  const put = useCallback((row: number, col: number) => {
+  const put = useCallback((row: number, col: number, slot = selected) => {
     const current = gameRef.current;
-    if (!current || paused || current.status !== 'playing') return;
-    if (!canPlaceBlock(current.board, current.hand[selected] ?? -1, row, col)) {
+    if (!mounted.current || !current || pausedRef.current || current.status !== 'playing') return;
+    if (!canPlaceBlock(current.board, current.hand[slot] ?? -1, row, col)) {
       setNotice(t('That shape cannot fit there. Pick another cell or piece.', 'Hindi kasya ang piraso roon. Pumili ng ibang puwesto o piraso.'));
       void playBuklodGameFeedback('impact');
       return;
     }
     try {
-      const next = placeBlock(current, selected, row, col);
+      const next = placeBlock(current, slot, row, col);
       gameRef.current = next; // Synchronous guard against multi-tap double placement.
       setGame(next);
       const nextSlot = next.hand.findIndex(id => id !== null);
@@ -68,6 +74,30 @@ export function BlockForgeGameV1({ onFinish }: Props) {
     }
   }, [onFinish, paused, selected, t]);
 
+  const putRef = useRef(put);
+  putRef.current = put;
+  const dragHandlers = useMemo(() => [0,1,2].map(slot => {
+    let originGame: BlockState | null = null;
+    let multiTouch = false;
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponderCapture: (_event,g) => !pausedRef.current && gameRef.current?.status === 'playing' && gameRef.current.hand[slot] != null && Math.hypot(g.dx,g.dy)>12,
+      onPanResponderGrant: () => { originGame=gameRef.current; multiTouch=false; setSelected(slot); },
+      onPanResponderMove: (_event,g) => { if(g.numberActiveTouches>1)multiTouch=true; },
+      onPanResponderRelease: (_event,g) => {
+        const original=originGame; originGame=null;
+        if(!original||multiTouch||g.numberActiveTouches>1)return;
+        const x=g.moveX,y=g.moveY;
+        boardRef.current?.measure((_x,_y,width,height,pageX,pageY) => {
+          if(!mounted.current||pausedRef.current||gameRef.current!==original)return;
+          const cell=kingdomDropCell(x,y,{x:pageX,y:pageY,width,height},BLOCK_SIZE);
+          if(cell)putRef.current(cell.row,cell.col,slot);
+        });
+      },
+      onPanResponderTerminate: () => { originGame=null; },
+      onPanResponderTerminationRequest: () => true,
+    });
+  }),[]);
   const activeId = game?.hand[selected];
   const selectedShape = activeId == null ? null : BLOCK_SHAPES[activeId];
   const isFinished = game?.status === 'won' || game?.status === 'lost';
@@ -98,7 +128,7 @@ export function BlockForgeGameV1({ onFinish }: Props) {
       {!game ? (
         <View style={s.panel}>
           <Text style={s.panelTitle}>{t('Restore the kingdom mosaic', 'Ayusin ang mosaic ng kaharian')}</Text>
-          <Text style={s.body}>{t('Choose from three shapes and tap the board to place one. Complete rows or columns for bonus points. Reach 1,200 before your board runs out of legal moves.', 'Pumili sa tatlong piraso at i-tap ang board. Kumpletuhin ang hanay o kolum para sa bonus. Umabot sa 1,200 bago maubos ang mga legal na galaw.')}</Text>
+          <Text style={s.body}>{t('Drag a shape onto the board, or select a shape and tap a cell to place it. Complete rows or columns for bonus points. Reach 1,200 before your board runs out of legal moves.', 'I-drag ang piraso sa board o pumili ng piraso at i-tap ang cell. Kumpletuhin ang hanay o kolum para sa bonus. Umabot sa 1,200 bago maubos ang mga legal na galaw.')}</Text>
           <Pressable style={s.primary} onPress={start}><Text style={s.primaryText}>{t('START BLOCK FORGE', 'SIMULAN ANG BLOCK FORGE')}</Text></Pressable>
         </View>
       ) : isFinished ? (
@@ -116,7 +146,7 @@ export function BlockForgeGameV1({ onFinish }: Props) {
         </View>
       ) : (
         <>
-          <View style={s.board} accessibilityLabel={t('Eight by eight block board', 'Walong hanay at walong kolum na board')}>
+          <View ref={boardRef} collapsable={false} style={s.board} accessibilityLabel={t('Eight by eight block board', 'Walong hanay at walong kolum na board')}>
             {game.board.map((line, row) => (
               <View style={s.boardRow} key={row}>
                 {line.map((cell, col) => {
@@ -133,14 +163,15 @@ export function BlockForgeGameV1({ onFinish }: Props) {
               </View>
             ))}
           </View>
-          <Text style={s.helper}>{t('CHOOSE A SHAPE — TAP ITS TOP-LEFT POSITION', 'PUMILI NG PIRASO — I-TAP ANG KALIWANG ITAAS NA PUWESTO')}</Text>
+          <Text style={s.helper}>{t('DRAG A SHAPE TO ITS TOP-LEFT POSITION OR TAP', 'I-DRAG ANG PIRASO SA KALIWANG ITAAS NA PUWESTO O I-TAP')}</Text>
           <View style={s.hand}>
             {game.hand.map((id, i) => {
               const shape = id == null ? null : BLOCK_SHAPES[id];
               return (
+                <View key={i} style={{width:'29%',maxWidth:126}} {...dragHandlers[i].panHandlers}>
                 <Pressable accessibilityRole="button" accessibilityLabel={shape?.id ?? 'Used'}
-                  key={i} disabled={!shape} onPress={() => { setSelected(i); void playBuklodGameFeedback('move'); }}
-                  style={[s.shapeSlot, selected === i && s.shapeSelected, !shape && s.shapeUsed]}>
+                  disabled={!shape} onPress={() => { setSelected(i); void playBuklodGameFeedback('move'); }}
+                  style={[s.shapeSlot, {width:'100%'}, selected === i && s.shapeSelected, !shape && s.shapeUsed]}>
                   {shape ? <View style={s.shapePreview}>
                     {Array.from({ length: 3 }, (_, r) => (
                       <View key={r} style={s.previewRow}>{Array.from({ length: 3 }, (_, c) => (
@@ -149,7 +180,7 @@ export function BlockForgeGameV1({ onFinish }: Props) {
                     ))}
                   </View> : <Text style={s.usedText}>{t('USED', 'GAMIT')}</Text>}
                   <Text style={s.shapeLabel}>{shape?.id.toUpperCase() ?? '—'}</Text>
-                </Pressable>
+                </Pressable></View>
               );
             })}
           </View>

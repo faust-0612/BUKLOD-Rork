@@ -1,0 +1,30 @@
+name: Genesis Ad coverage isolated database QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'scripts/sql/buklod-ad-coverage-v2-candidate.sql'
+      - 'scripts/db-reconcile/run-genesis-ad-coverage-fixture.mjs'
+      - 'tests/genesis-ad-coverage-database-security.test.mjs'
+      - '.github/workflows/genesis-ad-coverage-database-qa.yml'
+      - 'src/lib/buklodAdCoverageTelemetry.ts'
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute synthetic bounded privacy and retention contract
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/ad-fixture" @electric-sql/pglite@0.3.15
+          export BUKLOD_PGLITE_PACKAGE_DIR="$RUNNER_TEMP/ad-fixture/node_modules/@electric-sql/pglite"
+          node --test tests/genesis-ad-coverage-database-security.test.mjs tests/genesis-global-ad-coverage-recovery-20261129.test.mjs
+          node scripts/db-reconcile/run-genesis-ad-coverage-fixture.mjs

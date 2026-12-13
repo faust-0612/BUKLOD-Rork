@@ -1,0 +1,56 @@
+{
+  "contractVersion": 2,
+  "objective": "Protect scoped MAIN Community background publication from session-switch and stale-screen side effects.",
+  "baseRef": "b26e5a3505134d728444b8681bf64e9ad6408476",
+  "productionBaselineEvidence": "Scoped composer captures owner and scope, remounts on account/scope change, but detached publication previously issued writes without rechecking the current session.",
+  "chosenApproach": "Check live session ownership at create/attach/notification boundaries and suppress stale private UI updates after unmount.",
+  "selectionRationale": "Retains canonical scope RPC, existing upload pipeline, authorization and safe ambiguous-commit behavior without new dependencies or schema changes.",
+  "preserveBehaviors": [
+    "Continue background publishing during ordinary navigation if the same account remains authenticated.",
+    "Preserve current scope text/photo policy, ad behavior, canonical create and media attachment.",
+    "Never delete a committed or uncertain post, and retain safe check-feed warning."
+  ],
+  "alternativeApproaches": [
+    "Cancel on every screen unmount would break background publishing.",
+    "Blind retry under newly authenticated session risks cross-account writes."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media",
+    "faith-cluster"
+  ],
+  "regressionTests": [
+    "tests/genesis-scoped-community-publish-account-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/components/BuklodExclusiveScopeCommunity.tsx",
+    "tests/genesis-scoped-community-publish-account-security.test.mjs",
+    ".buklod/scopes/genesis-scoped-community-publish-account-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Run focused account and stale-screen source tests and exact Main QA.",
+    "No production release or native changes; server-side owner binding and durable queue still required."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Guard detached scope publication and avoid stale screen updates after account transition.",
+      "preservedBehaviors": [
+        "Keep current composer dismissal, upload pipeline and server RPC."
+      ],
+      "tests": [
+        "tests/genesis-scoped-community-publish-account-security.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Preserve organization and cluster membership publication while checking live account ownership.",
+      "preservedBehaviors": [
+        "Existing scoped Community media limits and membership rules remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-scoped-community-publish-account-security.test.mjs"
+      ]
+    }
+  ]
+}

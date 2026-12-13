@@ -27,6 +27,8 @@ test('No ad restoration regression, native runtime change, or production credent
   assert.match(workflow, /node scripts\/android-ota-rc.cjs baseline/);
   assert.match(workflow, /node scripts\/android-ota-rc.cjs verify/);
   assert.match(workflow, /git ls-remote origin refs\/heads\/main/);
-  const app = read('app.config.js');
-  assert.match(app, /runtimeVersion: isClassroom \? '1\.3\.0' : '1\.3\.2'/);
+  const runtime = execFileSync(process.execPath, ['-e',
+    "console.log(require('./app.config.js')({config:{}}).runtimeVersion)"],
+    {env:{BUKLOD_APP_TARGET:'main', APP_VARIANT:'production'}, encoding:'utf8'});
+  assert.equal(runtime.trim(), '1.3.2');
 });

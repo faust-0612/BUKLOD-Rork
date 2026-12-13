@@ -1,0 +1,7 @@
+:root{color-scheme:light;font:100% system-ui,sans-serif;color:#16372d;background:#f5f9f6}
+body{margin:0;padding:clamp(18px,6vw,70px);line-height:1.55}
+main{max-width:34rem;margin:auto;padding:clamp(20px,6vw,48px);background:#fff;border:1px solid #bed6cb;border-radius:16px}
+h1{font-size:clamp(1.6rem,6vw,2.25rem);line-height:1.2;margin:.4rem 0 1.4rem}
+.brand{font-weight:750;letter-spacing:.12em;font-size:.78rem}
+#result{font-weight:700}
+.note{font-size:.95rem;color:#3c534c}

@@ -1,6 +1,7 @@
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, {
   useCallback,
-  useEffect,
+  useRef,
   useMemo,
   useState,
 } from 'react';
@@ -39,6 +40,7 @@ import BuklodBulletinVideo
   from '@/components/BuklodBulletinVideo';
 
 import SquareMediaCard from '@/components/SquareMediaCard';
+import { useAuth } from '@/providers/AuthProvider';
 
 type MyScope = {
   scope_id: string;
@@ -219,20 +221,21 @@ function sortScopes(
 }
 
 export default function BuklodHomeScopeBulletins() {
+  const gc=useGenesisHomeColor();
   const {
     colors,
   } = useBuklodPresentation();
   const styles = useMemo(
-    () => createStyles(colors),
-    [colors]
+    () => createStyles(colors,gc),
+    [colors,gc]
   );
 
   const {
     activeScope,
   } = useBuklodScope();
 
-  const [cards, setCards] =
-    useState<BulletinCard[]>([]);
+  const { user } = useAuth();
+  const [cardState, setCardState] = useState<{ key: string; cards: BulletinCard[] }>({ key: '', cards: [] });
 
   const [loading, setLoading] =
     useState(false);
@@ -261,8 +264,9 @@ export default function BuklodHomeScopeBulletins() {
     );
 
   const activeKey =
-    active
+    active && user?.id
       ? [
+          user.id,
           active.scope_type,
           active.scope_id,
           showFaithContent
@@ -271,10 +275,17 @@ export default function BuklodHomeScopeBulletins() {
         ].join(':')
       : '';
 
+  const currentKey = useRef(activeKey);
+  currentKey.current = activeKey;
+  const generation = useRef(0);
+  const cards = cardState.key === activeKey ? cardState.cards : [];
   const load =
     useCallback(
       async () => {
-        if (!active) {
+        const request = ++generation.current;
+        const isCurrent = () => currentKey.current === activeKey && generation.current === request;
+        const setCards = (next: BulletinCard[]) => { if (isCurrent()) setCardState({ key: activeKey, cards: next }); };
+        if (!active || !activeKey) {
           setCards([]);
           return;
         }
@@ -326,23 +337,17 @@ export default function BuklodHomeScopeBulletins() {
         setLoading(false);
 
         try {
-          const {
-            data: scopeRows,
-            error: scopeError,
-          } = await (
-            supabase as any
-          ).rpc(
-            'buklod_my_scopes'
-          );
-
-          if (scopeError) {
-            throw scopeError;
+          // A Cluster already selected by the scope provider needs only its own
+          // read; the bulletin table's RLS remains the authority for content.
+          let scopes: MyScope[];
+          if (active.scope_type === 'CLUSTER' && isActiveMember(active)) {
+            scopes = [active];
+          } else {
+            const { data: scopeRows, error: scopeError } = await (supabase as any).rpc('buklod_my_scopes');
+            if (scopeError) throw scopeError;
+            scopes = (scopeRows ?? []) as MyScope[];
           }
-
-          const scopes =
-            (
-              scopeRows ?? []
-            ) as MyScope[];
+          if (!isCurrent()) return;
 
           const targets =
             scopes
@@ -428,6 +433,7 @@ export default function BuklodHomeScopeBulletins() {
             throw bulletinError;
           }
 
+          if (!isCurrent()) return;
           const rows =
             (
               bulletinRows ?? []
@@ -463,6 +469,9 @@ export default function BuklodHomeScopeBulletins() {
             }
           }
 
+          // Publish text immediately; optional signed media must not hold up the section.
+          const textCards = targets.map(scope => ({ scope, bulletin: firstByScope.get(scope.scope_id) ?? null }));
+          setCards(textCards);
           const withMedia =
             await Promise.all(
               targets.map(
@@ -482,19 +491,12 @@ export default function BuklodHomeScopeBulletins() {
                     };
                   }
 
-                  const {
-                    data: signed,
-                  } = await (
-                    supabase as any
-                  )
-                    .storage
-                    .from(
-                      'scope-bulletin-media'
-                    )
-                    .createSignedUrl(
-                      bulletin.media_path,
-                      3600
-                    );
+                  const signed = await (async () => {
+                    try {
+                      const { data } = await supabase.storage.from('scope-bulletin-media').createSignedUrl(bulletin.media_path!, 3600);
+                      return data;
+                    } catch { return null; }
+                  })();
 
                   return {
                     scope,
@@ -510,6 +512,7 @@ export default function BuklodHomeScopeBulletins() {
               )
             );
 
+          if (!isCurrent()) return;
           setCards(
             withMedia
           );
@@ -537,18 +540,19 @@ export default function BuklodHomeScopeBulletins() {
             setCards([]);
           }
         } finally {
-          setLoading(false);
+          if (isCurrent()) setLoading(false);
         }
       },
       [
         activeKey,
+        active?.name,
+        active?.is_admin,
+        active?.membership_status,
         showFaithContent,
       ]
     );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Focus is the sole loading trigger: mounting also focuses the route.
   /*
    * PATCH_170C_BULLETIN_FOCUS_REFRESH
    *
@@ -560,13 +564,13 @@ export default function BuklodHomeScopeBulletins() {
     useCallback(() => {
       void load();
 
-      return undefined;
+      return () => { generation.current += 1; };
     }, [load])
   );
 
 
   if (
-    !active ||
+    !active || !activeKey ||
     ![
       'PUBLIC',
       'CLUSTER',
@@ -601,7 +605,7 @@ export default function BuklodHomeScopeBulletins() {
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator
-            color={colors.green}
+            color={gc(colors.green, 'accent')}
           />
         </View>
       ) : (
@@ -665,9 +669,7 @@ export default function BuklodHomeScopeBulletins() {
                     <MaterialCommunityIcons
                       name="pencil-outline"
                       size={18}
-                      color={
-                        colors.greenDark
-                      }
+                      color={gc(colors.greenDark, 'accent')}
                     />
                   </Pressable>
                 )}
@@ -734,7 +736,8 @@ export default function BuklodHomeScopeBulletins() {
 function createStyles(
   colors: ReturnType<
     typeof useBuklodPresentation
-  >['colors']
+  >['colors'],
+  gc:GenesisHomeColor
 ) {
   return StyleSheet.create({
   section: {
@@ -751,7 +754,7 @@ function createStyles(
   },
 
   sectionTitle: {
-    color: colors.greenDark,
+    color: gc(colors.greenDark, 'accent'),
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.75,
@@ -768,9 +771,9 @@ function createStyles(
     paddingHorizontal: 0,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: gc(colors.line, 'border'),
     borderRadius: 0,
-    backgroundColor: colors.white,
+    backgroundColor: gc(colors.white, 'card'),
     width: '100%',
     alignSelf: 'stretch',
     marginHorizontal: 0,
@@ -795,7 +798,7 @@ function createStyles(
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor:
-      colors.greenDark,
+      gc(colors.greenDark, 'accent'),
   },
 
   scopeCopy: {
@@ -803,7 +806,7 @@ function createStyles(
   },
 
   scopeType: {
-    color: colors.green,
+    color: gc(colors.green, 'gold'),
     fontSize: 8,
     fontWeight: '900',
     letterSpacing: 0.65,
@@ -811,7 +814,7 @@ function createStyles(
 
   scopeName: {
     marginTop: 2,
-    color: colors.text,
+    color: gc(colors.text, 'ink'),
     fontSize: 13,
     fontWeight: '900',
   },
@@ -821,7 +824,7 @@ function createStyles(
     height: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: gc(colors.line, 'border'),
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor:
@@ -837,7 +840,7 @@ function createStyles(
   },
 
   bulletinTitle: {
-    color: colors.text,
+    color: gc(colors.text, 'ink'),
     fontSize: 16,
     fontWeight: '900',
     lineHeight: 21,
@@ -846,14 +849,14 @@ function createStyles(
 
   body: {
     marginTop: 6,
-    color: colors.text,
+    color: gc(colors.text, 'ink'),
     fontSize: 13,
     lineHeight: 20,
     paddingHorizontal: 12,
   },
 
   empty: {
-    color: colors.muted,
+    color: gc(colors.muted, 'muted'),
     fontSize: 12,
     lineHeight: 18,
     paddingVertical: 8,

@@ -1,0 +1,32 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-206-finance-cloud-contract-20261204.json",
+  "objective": "Verify the exact shared Mentoring fixture sequence without requiring the runner to duplicate the SQL inventory.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "Integrated export run 47144256841 backend passed; client source test failed on an obsolete inline fixture assumption. No publish.",
+  "chosenApproach": "Import the same exact fixture list as the CI runner and assert order and proof coverage.",
+  "selectionRationale": "Tests the executed inventory rather than a source text duplication.",
+  "riskAreas": [
+    "release-identity"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-206-finance-cloud-contract-20261204.json",
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml",
+    "tests/mentoring-finance-cloud-qa.test.mjs"
+  ],
+  "regressionTests": [
+    "tests/mentoring-finance-cloud-qa.test.mjs"
+  ],
+  "lockedFeatureChanges": [],
+  "preserveBehaviors": [
+    "No change to finance SQL, permissions, live data or publishing controls."
+  ],
+  "acceptanceChecks": [
+    "All finance cloud tests pass, prior fixtures and safe verdict handling preserved."
+  ],
+  "alternativeApproaches": [
+    "Do not disable or skip the failing test.",
+    "Do not move the shared fixture list back into one runner and cause concurrency drift."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA"
+}

@@ -1,3 +1,6 @@
+import {useLocalSearchParams} from 'expo-router';
+import {confirmSavedMentoringResponse} from '@/lib/buklodMentoringSubmission';
+import {BuklodMentoringIntegrityMemberCard} from '@/components/BuklodMentoringIntegrityCards';
 import React, {
   useCallback,
   useEffect,
@@ -138,6 +141,7 @@ function MentoringAudio({
 
 
 export default function MentoringScreen() {
+  const {integrityCaseId,releaseId,mentoringSessionId}=useLocalSearchParams<{integrityCaseId?:string;releaseId?:string;mentoringSessionId?:string}>();
   const [
     rows,
     setRows,
@@ -462,9 +466,10 @@ export default function MentoringScreen() {
       );
     }
 
+    const confirmation=await confirmSavedMentoringResponse(mentoringSessionId);
     Alert.alert(
       'Mentoring Submitted',
-      'Your answers and Personal Reflection were submitted for approval.',
+      confirmation ?? 'Your answers and Personal Reflection were submitted for approval.',
       [{ text: 'OK', onPress: () => { void showBuklodAdOpportunity('mentoring_response_submitted'); } }]
     );
 
@@ -500,6 +505,7 @@ export default function MentoringScreen() {
       </Text>
 
 
+      <BuklodMentoringIntegrityMemberCard focusId={typeof integrityCaseId==='string'?integrityCaseId:undefined}/>
       <View style={styles.flow}>
         <Text style={styles.flowTitle}>
           LEARNING FLOW
@@ -522,7 +528,7 @@ export default function MentoringScreen() {
 
 
       {!loading &&
-        rows.length === 0 && (
+        !rows.some(row=>!releaseId||row.release_id===releaseId) && (
           <Card>
             <Text style={shared.muted}>
               No mentoring lesson is
@@ -533,7 +539,7 @@ export default function MentoringScreen() {
         )}
 
 
-      {rows.map((row) => {
+      {rows.filter(row=>!releaseId||row.release_id===releaseId).map((row) => {
         const fil =
           fourQuestions(
             row.generated_questions_fil

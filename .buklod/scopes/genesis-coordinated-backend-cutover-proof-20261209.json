@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "objective": "Require distinct Genesis and legacy manifest UUID identities before coordinated worker activation.",
+  "baseRef": "bda4a94761e4e0426bc0d6cf46484f200745312e",
+  "productionBaselineEvidence": "QA base only. Production state and protected receipts unverified.",
+  "chosenApproach": "Compare validated UUID strings case-insensitively and exercise generated enable SQL in PGlite.",
+  "selectionRationale": "Case folding avoids cast errors on malformed input and retains the existing rejection path.",
+  "preserveBehaviors": [
+    "Do not change Season 1, existing reports, manual escrow, or valid historical reward/finance state.",
+    "Retain member Journal behavior and leave mandatory update to a separately verified protected step."
+  ],
+  "alternativeApproaches": [
+    "Require lowercase IDs throughout, which would reject valid uppercase identifiers.",
+    "Normalize in the publisher only, which would leave the database entry point exposed."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity",
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-coordinated-backend-cutover-proof-20261209.json",
+    "scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs",
+    "scripts/db-reconcile/genesis_coordinated_cutover_switchboard_candidate.sql",
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Reject a case-only legacy UUID alias and preserve prepared phase and standby workers.",
+    "Accept distinct delivery and restore prior synthetic worker states on rollback."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Make coordinated backend cutover and automatic failure rollback auditable without executing production changes.",
+      "preservedBehaviors": [
+        "Keep separately verified exact publishing and legacy safeguards on the existing protected path."
+      ],
+      "tests": [
+        "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+      ]
+    }
+  ]
+}

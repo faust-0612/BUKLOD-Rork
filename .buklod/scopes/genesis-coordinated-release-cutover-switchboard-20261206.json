@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "objective": "Prepare exact protected Genesis backend activation and rollback with no production side effects in QA.",
+  "baseRef": "1b29165720a5919c303175d7f5953cd6eaf8630c",
+  "productionBaselineEvidence": "Read-only catalog verified Wall v8 is absent, exact standby cron contracts are present, SALIKSIK canonical grants are standby, and Mission Journal requires a member but has broad EXECUTE. No production publication claimed.",
+  "chosenApproach": "Use private invoker-only phases and compose the approved SALIKSIK and Wall candidates in one explicit transaction, while keeping worker activation behind exact client readback.",
+  "selectionRationale": "An exact rollback receipt preserves prior timestamps and protects existing scheduled reporting, old runtime and live economy history. The pg_net ABAKA job remains off.",
+  "preserveBehaviors": [
+    "Do not change Season 1, existing reports, manual escrow, or valid historical reward/finance state.",
+    "Retain member Journal behavior and leave mandatory update to a separately verified protected step."
+  ],
+  "alternativeApproaches": [
+    "Activating each flag independently rejected because partial commits are hard to reverse.",
+    "Calling workers before verified delivery rejected because it could notify real members or process stale flows."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity",
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-coordinated-release-cutover-switchboard-20261206.json",
+    ".github/workflows/genesis-coordinated-release-cutover-fixture.yml",
+    "docs/genesis-coordinated-switchboard.md",
+    "scripts/db-reconcile/genesis_coordinated_cutover_switchboard_candidate.sql",
+    "scripts/db-reconcile/genesis_mission_journal_member_grant_candidate.sql",
+    "scripts/db-reconcile/run-genesis-cutover-switchboard-fixture.mjs",
+    "scripts/db-reconcile/compose-genesis-coordinated-cutover.mjs",
+    "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Disposable fixture verifies exact roles, missing evidence and partial-failure rollback.",
+    "Protected readback binds Genesis SHA/hash and unchanged legacy manifest before workers run.",
+    "No production contact or privileged credentials in any fixture."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Make coordinated backend cutover and automatic failure rollback auditable without executing production changes.",
+      "preservedBehaviors": [
+        "Keep separately verified exact publishing and legacy safeguards on the existing protected path."
+      ],
+      "tests": [
+        "tests/genesis-coordinated-release-cutover-switchboard-security.test.mjs"
+      ]
+    }
+  ]
+}

@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -60,9 +61,14 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function BuklodUnifiedEarningsHomeCard({ scopeId, scopeType, compact = true }: Props) {
+export default function BuklodUnifiedEarningsHomeCard(props: Props) {
   const { session } = useAuth();
-  const userId = session?.user?.id ?? null;
+  const userId = session?.user?.id;
+  if (!userId) return null;
+  return <AccountEarningsCard key={JSON.stringify([userId, props.scopeId ?? null])} {...props} userId={userId} />;
+}
+
+function AccountEarningsCard({ scopeId, scopeType, compact = true, userId }: Props & { userId: string }) {
   const serial = useRef(0);
   const [cash, setCash] = useState<CashReport | null>(null);
   const [contribution, setContribution] = useState<CommunityContributionDashboard | null>(null);
@@ -70,21 +76,20 @@ export default function BuklodUnifiedEarningsHomeCard({ scopeId, scopeType, comp
   const [scopeFund, setScopeFund] = useState<ScopeFund | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [retries, setRetries] = useState(0);
+  const inFlight = useRef(false);
+  const [lastReadAt, setLastReadAt] = useState<number | null>(null);
 
   const load = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     const id = ++serial.current;
-    if (!userId) {
-      setCash(null); setContribution(null); setMonthly(null); setScopeFund(null);
-      setLoading(false); return;
-    }
     setLoading(true);
     const [personal, community, month, group] = await Promise.allSettled([
-      (supabase as any).rpc('get_my_buklod_financial_earnings_breakdown_v1'),
-      loadMyCommunityContribution(),
-      loadMyBuklodMonthlyEarnings(),
+      withBuklodTimeout<{ data: any; error: any }>((supabase as any).rpc('get_my_buklod_financial_earnings_breakdown_v1'), 10000, 'Earnings cash summary'),
+      withBuklodTimeout(loadMyCommunityContribution(), 10000, 'Earnings QMP'),
+      withBuklodTimeout(loadMyBuklodMonthlyEarnings(), 22000, 'Monthly earnings'),
       scopeId
-        ? (supabase as any).rpc('get_buklod_scope_revenue_fund_summary_v1', { p_scope_id: scopeId })
+        ? withBuklodTimeout<{ data: any; error: any }>((supabase as any).rpc('get_buklod_scope_revenue_fund_summary_v1', { p_scope_id: scopeId }), 10000, 'Scope fund')
         : Promise.resolve({ data: null, error: null }),
     ]);
     if (id !== serial.current) return;
@@ -115,23 +120,28 @@ export default function BuklodUnifiedEarningsHomeCard({ scopeId, scopeType, comp
       issues.push('Scope fund summary unavailable');
     }
     setErrors(issues);
+    if (community.status === 'fulfilled') setLastReadAt(Date.now());
+    inFlight.current = false;
     setLoading(false);
   }, [userId, scopeId]);
 
-  useEffect(() => {
-    ++serial.current;
-    setCash(null); setContribution(null); setMonthly(null); setScopeFund(null); setErrors([]);
+  // Read only while this screen is focused; avoid overlapping requests or
+  // background polling. Jitter spreads load across simultaneously active users.
+  useFocusEffect(useCallback(() => {
     void load();
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') void load();
     });
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void load();
+    }, 60_000 + Math.floor(Math.random() * 30_000));
     return () => {
       ++serial.current;
+      inFlight.current = false;
+      clearInterval(timer);
       listener.remove();
     };
-  }, [load, retries]);
-
-  if (!userId) return null;
+  }, [load]));
   const estimate = contribution?.estimated_share_minor == null
     ? 'Source not available'
     : contribution.estimate_below_cent ? 'Below ₱0.01' : formatMinorPhp(contribution.estimated_share_minor);
@@ -149,7 +159,7 @@ export default function BuklodUnifiedEarningsHomeCard({ scopeId, scopeType, comp
           <Text style={styles.sub}>Personal account only · separate from Organization/Cluster funds</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Refresh earnings"
-          onPress={() => setRetries(v => v + 1)} style={styles.reload}>
+          onPress={() => void load()} disabled={loading} style={styles.reload}>
           <MaterialCommunityIcons name="refresh" size={17} color="#205741" />
         </Pressable>
       </View>
@@ -211,6 +221,9 @@ export default function BuklodUnifiedEarningsHomeCard({ scopeId, scopeType, comp
       <View style={styles.estimateBox}>
         <Text style={styles.category}>PRELIMINARY COMMUNITY REVENUE SHARE</Text>
         <Text style={styles.estimateValue}>{activeProvisional ? estimate : 'No fresh estimate'}</Text>
+        <Text style={styles.note}>{contribution?.estimate_status === 'STALE' ? 'Official revenue delayed · awaiting provider recovery.' : activeProvisional ? 'Latest official estimate · provider reporting may lag.' : 'Official estimate unavailable.'}</Text>
+        {contribution?.estimate_updated_at ? <Text style={styles.note}>Revenue source: {new Date(contribution.estimate_updated_at).toLocaleString()}</Text> : null}
+        {lastReadAt !== null ? <Text style={styles.note}>QMP last checked: {new Date(lastReadAt).toLocaleTimeString()}{loading ? ' · refreshing' : errors.length ? ' · partial refresh' : ''}</Text> : null}
         <Text style={styles.warning}>Estimate only. Not finalized, funded, or withdrawable.</Text>
       </View>
 

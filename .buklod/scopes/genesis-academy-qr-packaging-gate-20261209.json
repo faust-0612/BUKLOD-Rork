@@ -1,0 +1,33 @@
+{
+  "contractVersion": 2,
+  "objective": "Block QR web export configuration pending independent exact web artifact approval.",
+  "baseRef": "358ca12447e614ffa1a42748ec178da726449742",
+  "productionBaselineEvidence": "Production web artifact and live relay unverified. Draft #1291 and checkpoint #1305 record pending Academy evidence.",
+  "chosenApproach": "Keep the packaging entry blocked before filesystem access.",
+  "selectionRationale": "Protected Android approval and backend receipts do not authorize a QR web artifact.",
+  "preserveBehaviors": [
+    "QR proof format, certificate issuance and existing v1/v2 upstream unchanged; no secret in static assets.",
+    "Existing privacy status-only and rate-limit behavior, production flags remain unchanged."
+  ],
+  "alternativeApproaches": [
+    "Accepting the proposed origin would skip artifact approval.",
+    "A packager-generated receipt would lack independent approval."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/academy-qr-browser-security.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-academy-qr-packaging-gate-20261209.json",
+    "docs/academy-qr-managed-ingress.md",
+    "scripts/configure-academy-qr-web-export.mjs",
+    "tests/academy-qr-browser-security.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Run the packaging CLI on a synthetic export with the proposed origin alone and with synthetic receipts; verify failure and identical bytes.",
+    "Run browser and provider regressions with synthetic inputs."
+  ],
+  "lockedFeatureChanges": []
+}

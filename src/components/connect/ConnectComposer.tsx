@@ -41,7 +41,6 @@ import {
 } from '@/components/connect/ConnectPressable';
 import {
   DEFAULT_HIBLA_REACTION,
-  HIBLA,
   HIBLA_QUICK_REACTIONS,
   hiblaReactionPreferenceKey,
   isHiblaQuickReaction,
@@ -49,6 +48,8 @@ import {
 
 type SelectedFile = {
   name: string;
+  uri: string;
+  mimeType: string;
   sizeLabel: string;
   isImage: boolean;
 } | null;
@@ -99,6 +100,13 @@ function createStyles(theme: ConnectThemeRoles) {
       borderWidth: 1,
       borderColor: theme.border,
       borderRadius: 12,
+      backgroundColor: theme.surface,
+    },
+    selectedImagePreview: {
+      width: 64,
+      height: 64,
+      marginVertical: 6,
+      borderRadius: 8,
       backgroundColor: theme.surface,
     },
     photoStrip: {
@@ -169,8 +177,8 @@ function createStyles(theme: ConnectThemeRoles) {
       alignItems: 'center',
       gap: 5,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: HIBLA.outline,
-      backgroundColor: HIBLA.paper,
+      borderTopColor: theme.border,
+      backgroundColor: theme.composerSurface,
       paddingVertical: 6,
       paddingHorizontal: 8,
     },
@@ -186,7 +194,7 @@ function createStyles(theme: ConnectThemeRoles) {
        borderRadius: 19,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#E6F3E9',
+      backgroundColor: theme.accentMuted,
     },
     emojiHit: {
       width: EMOJI_HIT_SIZE,
@@ -202,9 +210,9 @@ function createStyles(theme: ConnectThemeRoles) {
       flexDirection: 'row',
       alignItems: 'center',
       borderWidth: 1,
-      borderColor: HIBLA.outline,
+      borderColor: theme.border,
       borderRadius: 24,
-      backgroundColor: '#FFFFFF',
+      backgroundColor: theme.surface,
     },
     emojiGlyph: {
       fontSize: 20,
@@ -220,9 +228,8 @@ function createStyles(theme: ConnectThemeRoles) {
       borderWidth: 0,
       borderRadius: 24,
       backgroundColor: 'transparent',
-      // The pill is permanently white even when Messages/BUKLOD use dark mode.
-      // Couple its foreground to that *actual* surface, never to theme.textPrimary.
-      color: HIBLA.ink,
+      // Keep input foreground and surface in the same resolved palette.
+      color: theme.textPrimary,
       ...connectTypography.composerInput,
       textAlignVertical: 'center',
     },
@@ -232,7 +239,7 @@ function createStyles(theme: ConnectThemeRoles) {
       borderRadius: ICON_SIZE / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: HIBLA.pine,
+      backgroundColor: theme.accent,
     },
     reactionText: {
       fontSize: 23,
@@ -245,7 +252,7 @@ function createStyles(theme: ConnectThemeRoles) {
       backgroundColor: 'rgba(5,30,19,0.38)',
     },
     chooserCard: {
-      backgroundColor: HIBLA.paper,
+      backgroundColor: theme.composerSurface,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       paddingHorizontal: 20,
@@ -255,12 +262,12 @@ function createStyles(theme: ConnectThemeRoles) {
     chooserTitle: {
       fontSize: 17,
       fontWeight: '800',
-      color: HIBLA.ink,
+      color: theme.textPrimary,
     },
     chooserHint: {
       marginTop: 5,
       fontSize: 12,
-      color: HIBLA.muted,
+      color: theme.textMuted,
     },
     chooserRow: {
       flexDirection: 'row',
@@ -273,20 +280,20 @@ function createStyles(theme: ConnectThemeRoles) {
       width: 68,
       minHeight: 78,
       borderRadius: 16,
-      backgroundColor: HIBLA.mint,
+      backgroundColor: theme.accentMuted,
       alignItems: 'center',
       justifyContent: 'center',
       gap: 5,
     },
     chooserOptionSelected: {
       borderWidth: 2,
-      borderColor: HIBLA.jade,
+      borderColor: theme.accent,
     },
     chooserEmoji: {
       fontSize: 28,
     },
     chooserLabel: {
-      color: HIBLA.ink,
+      color: theme.textPrimary,
       fontSize: 11,
       fontWeight: '700',
     },
@@ -297,13 +304,13 @@ function createStyles(theme: ConnectThemeRoles) {
       paddingVertical: 8,
       borderLeftWidth: 0,
       borderRadius: 16,
-      backgroundColor: HIBLA.mint,
+      backgroundColor: theme.accentMuted,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
     },
     replyLabel: {
-      color: HIBLA.pine,
+      color: theme.textSecondary,
       fontSize: 10,
       fontWeight: '900',
       letterSpacing: 0.5,
@@ -311,14 +318,14 @@ function createStyles(theme: ConnectThemeRoles) {
     },
     replyName: {
       marginTop: 2,
-      color: HIBLA.ink,
+      color: theme.textPrimary,
       fontSize: 12.5,
       fontWeight: '800',
     },
     replyPreview: {
       marginTop: 2,
       // This mint banner needs stronger text than the white input placeholder.
-      color: HIBLA.ink,
+      color: theme.textPrimary,
       fontSize: 12,
     },
   });
@@ -415,7 +422,7 @@ export function ConnectComposer({
                 <ExpoImage
                   source={{ uri: photo.uri }}
                   style={styles.photoThumbImage}
-                  contentFit="cover"
+                  contentFit="contain"
                 />
                 <Pressable
                   accessibilityLabel={`Remove photo ${index + 1}`}
@@ -473,24 +480,29 @@ export function ConnectComposer({
 
       {!!selectedFile && (
         <View style={styles.selectedFile}>
-          <MaterialCommunityIcons
-            name={
-              selectedFile.isImage
-                ? 'image-outline'
-                : 'file-outline'
-            }
-            size={18}
-            color={theme.accent}
-          />
+          {selectedFile.isImage ? (
+            <ExpoImage
+              source={{ uri: selectedFile.uri }}
+              style={styles.selectedImagePreview}
+              contentFit="contain"
+              accessibilityLabel="Selected image preview"
+            />
+          ) : (
+            <MaterialCommunityIcons
+              name="file-document-outline"
+              size={28}
+              color={theme.accent}
+            />
+          )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={styles.selectedName}>
+            <Text numberOfLines={2} ellipsizeMode="middle" style={styles.selectedName}>
               {selectedFile.name}
             </Text>
             <Text style={styles.selectedSize}>
-              {selectedFile.sizeLabel}
+              {selectedFile.isImage ? 'Image' : (selectedFile.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase() || selectedFile.mimeType || 'File')} · {selectedFile.sizeLabel}
             </Text>
           </View>
-          <Pressable onPress={onClearFile} hitSlop={BUKLOD_HIT_SLOP}>
+          <Pressable accessibilityLabel="Remove attachment" onPress={onClearFile} hitSlop={BUKLOD_HIT_SLOP}>
             <MaterialCommunityIcons
               name="close"
               size={20}
@@ -530,7 +542,7 @@ export function ConnectComposer({
               <MaterialCommunityIcons
                 name="close"
                 size={20}
-                color={HIBLA.muted}
+                color={theme.textMuted}
               />
             </Pressable>
           ) : null}
@@ -547,7 +559,7 @@ export function ConnectComposer({
           style={styles.iconHit}
         >
           <View style={styles.iconCircle} pointerEvents="none">
-            <MaterialCommunityIcons name="plus" size={23} color={HIBLA.pine} />
+            <MaterialCommunityIcons name="plus" size={23} color={theme.textSecondary} />
           </View>
         </ConnectPressable>
 
@@ -560,8 +572,8 @@ export function ConnectComposer({
             onFocus={onFocus}
             onBlur={onBlur}
             placeholder={mode === 'direct' ? 'Mag-type ng mensahe…' : 'Mensahe sa grupo…'}
-            placeholderTextColor={HIBLA.muted}
-            selectionColor={HIBLA.jade}
+            placeholderTextColor={theme.textMuted}
+            selectionColor={theme.accent}
             multiline
             blurOnSubmit={false}
             returnKeyType={Platform.OS === 'web' ? 'send' : undefined}
@@ -599,7 +611,7 @@ export function ConnectComposer({
         >
           <View style={styles.send} pointerEvents="none">
             {hasMessagePayload ? (
-              <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" />
+              <MaterialCommunityIcons name="send" size={20} color={theme.textOnAccent} />
             ) : (
               <Text style={styles.reactionText}>{quickReaction}</Text>
             )}

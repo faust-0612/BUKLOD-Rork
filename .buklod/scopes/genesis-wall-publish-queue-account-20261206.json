@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "objective": "Isolate detached MAIN publication notices and current-session write boundaries per account.",
+  "baseRef": "1e08d2a7eed7b44a6d5d0b9b0c6a652037d63687",
+  "productionBaselineEvidence": "Global queue broadcasts all notices and raw errors. Initial canonical create guard exists but upload and follow-up boundaries lack repeated live-session checks.",
+  "chosenApproach": "Owner-keyed subscriptions and banner remount, generic error notice, live-session checks before photo upload and follow-up writes.",
+  "selectionRationale": "Retain queue timing and composer behavior without exposing previous-account notices or adding dependencies.",
+  "preserveBehaviors": [
+    "Same-owner background notices, canonical create and media pipeline, rewards and local outbox remain intact.",
+    "Scoped Community does not invoke queue; no standalone target changes."
+  ],
+  "alternativeApproaches": [
+    "Global reset hides original owner's pending work.",
+    "Raw error output can expose private signed URLs."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "auth-privacy"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-publish-queue-account-navigation.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/lib/buklodCommunityPublishQueue.ts",
+    "src/components/BuklodPublishBanner.tsx",
+    "src/app/(tabs)/buklod.tsx",
+    "tests/genesis-wall-publish-queue-account-navigation.test.mjs",
+    ".buklod/scopes/genesis-wall-publish-queue-account-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Executable queue account isolation and subscriber failure tests; source checks; exact MAIN CI.",
+    "No production activation or atomic server auth binding claim."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Prevent cross-account notice exposure and stale publication side effects.",
+      "preservedBehaviors": [
+        "Existing same-owner background queue and notice timeout retained."
+      ],
+      "tests": [
+        "tests/genesis-wall-publish-queue-account-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Account-keyed banner and live session verification at detached write boundaries.",
+      "preservedBehaviors": [
+        "Canonical Wall navigation and normal upload completion retained."
+      ],
+      "tests": [
+        "tests/genesis-wall-publish-queue-account-navigation.test.mjs"
+      ]
+    }
+  ]
+}

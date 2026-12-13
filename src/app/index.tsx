@@ -1,9 +1,11 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
 } from 'react';
 import { Redirect } from 'expo-router';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import { ActivityIndicator, View } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import {
@@ -34,13 +36,13 @@ export default function Index() {
     loading: scopeLoading,
   } = useBuklodScope();
 
-  const [
-    bootReady,
-    setBootReady,
-  ] = useState(false);
-
-  const publicResetInFlight =
-    useRef(false);
+  const accountId = session?.user?.id ?? null;
+  const [readyAccountId, setReadyAccountId] = useState<string | null>(null);
+  const bootReady = accountId !== null && readyAccountId === accountId;
+  const setBootReady = useCallback((ready: boolean) => {
+    setReadyAccountId(ready ? accountId : null);
+  }, [accountId]);
+  const publicResetInFlight = useRef<{ accountId: string } | null>(null);
 
   /*
    * BUKLOD_BOOT_READY_WATCHDOG_R1
@@ -50,7 +52,7 @@ export default function Index() {
    * selectScope, scope refresh race, or in-flight guard skip).
    */
   useEffect(() => {
-    if (bootReady || !session?.user?.id) {
+    if (bootReady || !accountId) {
       return;
     }
 
@@ -58,19 +60,19 @@ export default function Index() {
       console.warn(
         'BUKLOD boot: releasing index spinner after Public reset watchdog.'
       );
-      publicResetInFlight.current = false;
+      if (publicResetInFlight.current?.accountId === accountId) publicResetInFlight.current = null;
       setBootReady(true);
     }, 4000);
 
     return () => clearTimeout(watchdog);
-  }, [bootReady, session?.user?.id]);
+  }, [accountId, bootReady, setBootReady]);
 
   useEffect(() => {
     if (
-      !session?.user?.id ||
+      !accountId ||
       (loading && !profile)
     ) {
-      publicResetInFlight.current = false;
+      publicResetInFlight.current = null;
       setBootReady(false);
       return;
     }
@@ -79,7 +81,7 @@ export default function Index() {
       activeScope?.scope_type ===
       'PUBLIC'
     ) {
-      publicResetInFlight.current = false;
+      publicResetInFlight.current = null;
       setBootReady(true);
       return;
     }
@@ -92,10 +94,9 @@ export default function Index() {
       );
 
     if (publicScope) {
-      if (
-        !publicResetInFlight.current
-      ) {
-        publicResetInFlight.current = true;
+      if (publicResetInFlight.current?.accountId !== accountId) {
+        const reset = { accountId };
+        publicResetInFlight.current = reset;
 
         /*
          * PERF_STARTUP_R1: selectScope updates local activeScope
@@ -112,7 +113,7 @@ export default function Index() {
             );
           })
           .finally(() => {
-            publicResetInFlight.current = false;
+            if (publicResetInFlight.current === reset) publicResetInFlight.current = null;
           });
       }
 
@@ -128,7 +129,8 @@ export default function Index() {
       setBootReady(true);
     }
   }, [
-    session?.user?.id,
+    accountId,
+    setBootReady,
     loading,
     profile,
     scopeLoading,
@@ -178,9 +180,6 @@ export default function Index() {
     );
   }
 
-  return (
-    <Redirect
-      href="/(tabs)/buklod"
-    />
-  );
+  if (isGenesisPreviewBuild()) return <Redirect href="/(tabs)/hub" />;
+  return <Redirect href="/(tabs)/buklod" />;
 }

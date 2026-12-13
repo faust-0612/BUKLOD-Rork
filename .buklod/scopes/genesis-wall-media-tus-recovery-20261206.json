@@ -1,0 +1,50 @@
+{
+  "contractVersion": 2,
+  "objective": "Prevent false upload success and blind PATCH retry under interrupted community media transport",
+  "baseRef": "ace6ec5615137dddec617954318a675199864e96",
+  "productionBaselineEvidence": "Source-only Genesis integration ace6ec5615137dddec617954318a675199864e96 includes verified picker PRs 1244 and 1247. No installed Android or production artifact verification.",
+  "chosenApproach": "Require server-confirmed offsets; retry ambiguous HEAD with bounded recovery; reject cross-origin upload locations and short reads.",
+  "selectionRationale": "Preserves TUS protocol and avoids speculative post creation replay without server idempotency.",
+  "alternativeApproaches": [
+    "Blindly resend chunks after HEAD errors (rejected)",
+    "Replay whole post submission after interruption (rejected until idempotent server contract exists)"
+  ],
+  "riskAreas": [
+    "wall-media",
+    "app-runtime"
+  ],
+  "regressionTests": [
+    "tests/wall-media-tus-acknowledgement-recovery-20261206.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/lib/uploadCommunityResumableTus.ts",
+    "tests/wall-media-tus-acknowledgement-recovery-20261206.test.mjs",
+    ".buklod/scopes/genesis-wall-media-tus-recovery-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Focused synthetic transport tests pass: lost acknowledgement, invalid offset, failed HEAD, valid resume, cross-origin location and short read",
+    "Existing TUS source contracts and TypeScript/web QA pass",
+    "Physical Android and production release remain separate gates"
+  ],
+  "preserveBehaviors": [
+    "Private Supabase community-media bucket, no AWS fallback or x-upsert changes",
+    "6 MiB chunks and existing timeout bounds",
+    "Existing media validation, user feedback and progress reporting",
+    "No automatic replay of post creation; no production release"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Harden existing TUS transfer acknowledgement without changing app behavior outside media transfer",
+      "preservedBehaviors": [
+        "Private Supabase community-media bucket, no AWS fallback or x-upsert changes",
+        "6 MiB chunks and existing timeout bounds",
+        "Existing media validation, user feedback and progress reporting",
+        "No automatic replay of post creation; no production release"
+      ],
+      "tests": [
+        "tests/wall-media-tus-acknowledgement-recovery-20261206.test.mjs"
+      ]
+    }
+  ]
+}

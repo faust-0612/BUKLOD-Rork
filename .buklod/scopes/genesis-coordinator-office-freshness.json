@@ -1,0 +1,48 @@
+{
+  "contractVersion": 2,
+  "objective": "Refresh the selected MAIN Coordinator Office conversation in the foreground.",
+  "baseRef": "da173f06b4ed5c4ff02fdcd661371a98a06dc4fd",
+  "productionBaselineEvidence": "Verified #1291 DEV source against #1305 coordination record. Live runtime unverified. Coordinator gate is off.",
+  "chosenApproach": "Fetch one authenticated 50-row page per foreground refresh, merge by ID and preserve pagination cursors at gaps.",
+  "selectionRationale": "The existing scoped RPC enforces access on each request and requires no subscription or backend changes.",
+  "alternativeApproaches": [
+    "Replacing the latest page loses older loaded history.",
+    "A push subscription would require separate privacy and background delivery controls."
+  ],
+  "preserveBehaviors": [
+    "Explicit opens and pagination acknowledge incoming page IDs. Passive refresh does not. Keep release gate OFF."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "account switching",
+    "pagination"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-coordinator-office-freshness.json",
+    "src/app/community-coordinator.tsx",
+    "tests/genesis-coordinator-office-freshness.test.cjs",
+    "tests/genesis-coordinator-offline-drafts.test.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-coordinator-office-freshness.test.cjs",
+    "tests/genesis-coordinator-offline-drafts.test.cjs"
+  ],
+  "acceptanceChecks": [
+    "Mount route with synthetic accounts and confirm no extra receipt, duplicate rows or lost older pages.",
+    "Drop stale responses after blur, reconnect, permission loss and account change.",
+    "A transient refresh failure keeps the same-authorized in-memory draft; access loss still clears it."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Refresh the selected MAIN Coordinator Office conversation in the foreground.",
+      "preservedBehaviors": [
+        "Explicit opens and pagination acknowledge incoming page IDs. Passive refresh does not. Keep release gate OFF."
+      ],
+      "tests": [
+        "tests/genesis-coordinator-office-freshness.test.cjs",
+        "tests/genesis-coordinator-offline-drafts.test.cjs"
+      ]
+    }
+  ]
+}

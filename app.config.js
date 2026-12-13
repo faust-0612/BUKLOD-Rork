@@ -24,6 +24,43 @@ module.exports = ({ config }) => {
     variant === 'staging' ||
     variant === 'preview' ||
     variant === 'development';
+  // The Season 2 Genesis preview is a distinct signed native runtime.
+  // Production ignores the flag until a separately authorized Play Store release.
+  const genesisProductionRc = !isClassroom && appTarget === 'main' &&
+    variant === 'production' && process.env.EXPO_PUBLIC_APP_ENV === 'production' &&
+    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC === 'true';
+  const genesisNativePreview =
+    !isClassroom && ((isStaging &&
+    process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true') || genesisProductionRc);
+  if (genesisProductionRc && (
+    process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true' ||
+    process.env.EXPO_PUBLIC_BUKLOD_ARENA_RANKED_ENABLED !== 'false' ||
+    process.env.EXPO_PUBLIC_BUKLOD_ARENA_EXPERIMENTAL !== 'false' ||
+    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW === 'true' ||
+    ['EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3','EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED',
+      'EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS','EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE',
+      'EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205','EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206']
+      .some(key => process.env[key] !== 'true'))) {
+    throw new Error('Genesis production RC requires exact native flags and no staging/ranked authority');
+  }
+  // SOS R3 custom native notification sound requires a separate signed APK.
+  // Old 2.0.0 staging builds must retain their already-published runtime.
+  const sosNativePreview = genesisNativePreview &&
+    process.env.EXPO_PUBLIC_BUKLOD_SOS_NATIVE_R3 === 'true';
+  // New Godot main-pack changes the native APK and must not reuse older OTA runtime.
+  const godotArenaNativePreview = genesisNativePreview &&
+    process.env.EXPO_PUBLIC_BUKLOD_ARENA_GODOT_ENABLED === 'true';
+  // One additional compatible native runtime holds Arena and all three
+  // guarded Genesis world scene entrypoints. Never changes production.
+  const unifiedGodotWorldsPreview = godotArenaNativePreview &&
+    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_WORLDS === 'true';
+  const libraryArenaNativePreview = unifiedGodotWorldsPreview &&
+    process.env.EXPO_PUBLIC_BUKLOD_ARENA_LIBRARY_BUNDLE === 'true';
+  // Native Godot Android changes cannot ship on the old 2.0.4 runtime via OTA.
+  const godotLaunchRecoveryPreview = libraryArenaNativePreview &&
+    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V205 === 'true';
+  const godotOtaNativePreview = godotLaunchRecoveryPreview &&
+    process.env.EXPO_PUBLIC_BUKLOD_GENESIS_GODOT_V206 === 'true';
 
   const webOutput = (process.env.BUKLOD_WEB_OUTPUT || 'single').trim();
 
@@ -44,7 +81,13 @@ module.exports = ({ config }) => {
 
     name: appName,
     slug: isClassroom ? 'buklod-classroom' : 'buklod',
-    version: isClassroom ? '1.3.4' : '1.3.6',
+    version: isClassroom ? '1.3.4' : (genesisNativePreview ? '2.0.0' : '1.3.6'),
+    ...(sosNativePreview ? { version: '2.0.1' } : {}),
+    ...(godotArenaNativePreview ? { version: '2.0.2' } : {}),
+    ...(unifiedGodotWorldsPreview ? { version: '2.0.3' } : {}),
+    ...(libraryArenaNativePreview ? { version: '2.0.4' } : {}),
+    ...(godotLaunchRecoveryPreview ? { version: '2.0.5' } : {}),
+    ...(godotOtaNativePreview ? { version: '2.0.6' } : {}),
 
     orientation: 'default',
     scheme,
@@ -53,7 +96,7 @@ module.exports = ({ config }) => {
 
     icon: isClassroom
       ? './assets/classroom/app-icon.png'
-      : (isStaging ? './assets/release/buklod-main-canonical.png' : './assets/release/app-icon.png'),
+      : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : (isStaging ? './assets/release/buklod-main-canonical.png' : './assets/release/app-icon.png')),
 
     assetBundlePatterns: [
       'assets/**',
@@ -81,7 +124,7 @@ module.exports = ({ config }) => {
     android: {
       package: packageId,
 
-      versionCode: isStaging ? undefined : (isClassroom ? 28 : 30),
+      versionCode: genesisProductionRc ? 32 : (isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30)),
 
       // Never silently reuse Main Firebase credentials for the standalone Classroom package.
       googleServicesFile: isClassroom
@@ -110,10 +153,10 @@ module.exports = ({ config }) => {
       adaptiveIcon: {
         foregroundImage: isClassroom
           ? './assets/classroom/adaptive-icon.png'
-          : (isStaging ? './assets/release/buklod-main-canonical.png' : './assets/release/app-icon.png'),
+          : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : (isStaging ? './assets/release/buklod-main-canonical.png' : './assets/release/app-icon.png')),
 
         backgroundColor:
-          '#FFFFFF',
+          genesisNativePreview ? '#050A19' : '#FFFFFF',
       },
     },
 
@@ -181,6 +224,7 @@ module.exports = ({ config }) => {
       '@react-native-firebase/messaging',
 
       './plugins/withBuklodWebRTC.js',
+      ...(godotArenaNativePreview ? ['./plugins/withBuklodGodotArenaPack.js'] : []),
       './plugins/withBuklodPttHardwareFoundation.js',
 
 
@@ -192,6 +236,7 @@ module.exports = ({ config }) => {
         'expo-notifications',
         {
           enableBackgroundRemoteNotifications: true,
+          sounds: ['./assets/sounds/buklod_alert.wav'],
         },
       ],
 
@@ -344,21 +389,21 @@ module.exports = ({ config }) => {
         'expo-splash-screen',
         {
           backgroundColor:
-            '#FFFFFF',
+            genesisNativePreview ? '#050A19' : '#FFFFFF',
 
           image: isClassroom
             ? './assets/classroom/splash-icon.png'
-            : './assets/release/splash-icon.png',
+            : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : './assets/release/splash-icon.png'),
 
-          imageWidth: 200,
+          imageWidth: genesisNativePreview ? 220 : 200,
 
           dark: {
             backgroundColor:
-              '#0E4F20',
+              genesisNativePreview ? '#050A19' : '#0E4F20',
 
             image: isClassroom
               ? './assets/classroom/splash-icon.png'
-              : './assets/release/splash-icon.png',
+              : (genesisNativePreview ? './assets/season2/genesis/genesis-green-b-transparent.png' : './assets/release/splash-icon.png'),
           },
         },
       ],
@@ -395,7 +440,14 @@ module.exports = ({ config }) => {
     // Main BUKLOD V30 (versionCode 30) removes unused connectedDevice foreground service
     // permission from the manifest, without adding or changing the native JS module ABI.
     // Keep Expo runtime 1.3.2 for existing V28/V29 production OTA compatibility. Classroom has its independent runtime.
-    runtimeVersion: isClassroom ? '1.3.0' : '1.3.2',
+    runtimeVersion: isClassroom ? '1.3.0' : (genesisNativePreview ? '2.0.0-genesis-preview' : '1.3.2'),
+    ...(sosNativePreview ? { runtimeVersion: '2.0.1-genesis-sos' } : {}),
+    ...(godotArenaNativePreview ? { runtimeVersion: '2.0.2-genesis-godot-arena' } : {}),
+    ...(unifiedGodotWorldsPreview ? { runtimeVersion: '2.0.3-genesis-unified-godot' } : {}),
+    ...(libraryArenaNativePreview ? { runtimeVersion: '2.0.4-genesis-library-godot' } : {}),
+    ...(godotLaunchRecoveryPreview ? { runtimeVersion: '2.0.5-genesis-godot-launch' } : {}),
+    ...(godotOtaNativePreview ? { runtimeVersion: '2.0.6-genesis-godot-ota' } : {}),
+    ...(genesisProductionRc ? { runtimeVersion: '2.0.6-genesis-production-rc' } : {}),
   };
 };
 

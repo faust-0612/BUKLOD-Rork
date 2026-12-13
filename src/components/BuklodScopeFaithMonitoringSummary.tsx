@@ -1,3 +1,4 @@
+import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -9,6 +10,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 
+import BuklodFaithMonitoringExtended from '@/components/BuklodFaithMonitoringExtended';
 import BuklodScopeFaithMonitoringMemberFeedback from '@/components/BuklodScopeFaithMonitoringMemberFeedback';
 import { useBuklodAccess } from '@/hooks/useBuklodAccess';
 import {
@@ -23,14 +25,15 @@ import { colors } from '@/lib/theme';
 
 type Props = {
   scope: BuklodScope;
+  showExtendedMonitoring?: boolean;
 };
 
 function summaryEmptyCopy(scopeName: string, activeMembers: number) {
   if (activeMembers <= 0) {
-    return `No active members in ${scopeName} yet. Counts will appear once members join and start Daily Reading, Devotion, and Buklod Lessons.`;
+    return `No active members in ${scopeName} yet. Daily habit counts will appear once members join and start Daily Reading, Devotion, and Buklod Lessons.`;
   }
 
-  return `No member activity recorded yet today in ${scopeName}. Counts update as members submit Daily Reading, complete Devotion, and progress in Buklod Lessons.`;
+  return `No daily reading, devotion or lesson activity recorded yet today in ${scopeName}. Counts update as members submit Daily Reading, complete Devotion, and progress in Buklod Lessons.`;
 }
 
 function ProgressBar({
@@ -136,6 +139,7 @@ function MonitorSection({
 
 export default function BuklodScopeFaithMonitoringSummary({
   scope,
+  showExtendedMonitoring = false,
 }: Props) {
   const { isExactScopeAdmin } = useBuklodAccess();
   const [canLeadership, setCanLeadership] = useState(false);
@@ -278,12 +282,14 @@ export default function BuklodScopeFaithMonitoringSummary({
       </View>
 
       <Text style={styles.cardIntro}>
-        Separate progress summary for this {scope.name} workspace — Daily
-        Reading, Devotion, and Buklod Lesson.
+        {showExtendedMonitoring ? `Faith progress for ${scope.name} — daily habits, lessons, SALIKSIK, personal notebook and follow-up.` : `Separate progress summary for this ${scope.name} workspace — Daily Reading, Devotion, and Buklod Lesson.`}
       </Text>
+
+      {showExtendedMonitoring ? <BuklodFaithMonitoringExtended scope={scope} leadership={isAdmin} /> : null}
 
       {emptyNotice ? (
         <View style={styles.notice}>
+          <GenesisEditorialArtwork variant="reading" size={48} />
           <Text style={styles.noticeText}>{emptyNotice}</Text>
         </View>
       ) : null}

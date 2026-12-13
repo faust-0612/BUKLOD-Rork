@@ -1,0 +1,41 @@
+{
+  "contractVersion": 2,
+  "baseRef": "5bdf033212419552f491944d81aba185bd2354e6",
+  "objective": "Prove the existing PDF QR drawing to status-only relay locally without forwarding on packaged builds.",
+  "productionBaselineEvidence": "Exact draft QA only; managed hosted verifier and protected deployment proof absent.",
+  "chosenApproach": "Render a synthetic production-layout QR and route the decoded proof through the current browser script and an injected in-memory relay.",
+  "selectionRationale": "Historical independent component passes do not establish continuity across the exact current PDF, browser and relay contracts.",
+  "alternativeApproaches": [
+    "A live request would not prove host control and could expose private certificate proof."
+  ],
+  "preserveBehaviors": [
+    "Keep the packaged endpoint blank, CSP disabled for external forwarding, status-only response, rollout disabled and issuer unchanged."
+  ],
+  "riskAreas": [
+    "Private certificate data",
+    "Hosted verification readiness"
+  ],
+  "acceptanceChecks": [
+    "Synthetic scanned PDF verifies via local stubs; packaged page makes zero requests; wrong origin, limit and rollback do not call upstream."
+  ],
+  "regressionTests": [
+    "tests/academy-qr-browser-security.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-academy-qr-synthetic-proof-20261209.json",
+    ".github/workflows/academy-qr-managed-ingress-qa.yml",
+    "tests/academy-qr-pdf-relay.fixture.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "backend-security",
+      "reason": "Exercise existing privacy and rollback guards with an actual scanned synthetic QR.",
+      "preservedBehaviors": [
+        "No real certificate records or credentials; no deployed behavior changes."
+      ],
+      "tests": [
+        "tests/academy-qr-browser-security.test.mjs"
+      ]
+    }
+  ]
+}

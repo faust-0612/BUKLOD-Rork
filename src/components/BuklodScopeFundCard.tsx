@@ -1,3 +1,4 @@
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -21,6 +22,8 @@ const money = (v:number | null | undefined) => typeof v === 'number' && Number.i
   ? formatMinorPhp(v) : 'Unavailable';
 
 export default function BuklodScopeFundCard({scopeId,scopeName}:Props) {
+  const gc=useGenesisHomeColor();
+  const s=React.useMemo(()=>createStyles(gc),[gc]);
   const [fund,setFund]=useState<Fund | null>(null);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
@@ -54,14 +57,14 @@ export default function BuklodScopeFundCard({scopeId,scopeName}:Props) {
   const open=()=>router.push({pathname:'/scope-fund',params:{scopeId}} as any);
   return <View style={s.card} accessibilityLabel="Exact-scope community fund, separate from personal earnings">
     <View style={s.top}>
-      <MaterialCommunityIcons name="bank-outline" color="#1B6544" size={22}/>
+      <MaterialCommunityIcons name="bank-outline" color={gc('#1B6544', 'accent')} size={22}/>
       <View style={s.flex}>
         <Text style={s.title}>{scopeName} FUND</Text>
         <Text style={s.sub}>Cluster / Organization account only</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh scope fund"
         onPress={()=>setRetry(v=>v+1)} style={s.refresh}>
-        <MaterialCommunityIcons name="refresh" color="#1B6544" size={21}/>
+        <MaterialCommunityIcons name="refresh" color={gc('#1B6544', 'accent')} size={21}/>
       </Pressable>
     </View>
     {loading && !fund ? <Text style={s.note}>Loading verified fund records…</Text> : null}
@@ -96,22 +99,22 @@ export default function BuklodScopeFundCard({scopeId,scopeName}:Props) {
     <Text style={s.note}>Local GCash receipts are held by this Cluster/Organization, not by BUKLOD. Reporting never credits the BUKLOD-funded available balance or personal cash.</Text>
   </View>;
 }
-const s=StyleSheet.create({
-  card:{borderRadius:17,backgroundColor:'#FFFFFF',borderColor:'#D2E4D9',borderWidth:1,padding:14,gap:12},
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
+  card:{borderRadius:17,backgroundColor:gc('#FFFFFF', 'card'),borderColor:gc('#D2E4D9', 'border'),borderWidth:1,padding:14,gap:12},
   top:{flexDirection:'row',alignItems:'center',gap:10},
-  title:{fontSize:16,fontWeight:'900',color:'#174832'},
-  sub:{fontSize:12,color:'#5E7067',marginTop:2},
-  flex:{flex:1},refresh:{padding:8,backgroundColor:'#E9F6EE',borderRadius:10},
-  total:{backgroundColor:'#E8F5ED',padding:14,borderRadius:13,gap:8},
-  caption:{color:'#526D5D',fontSize:12,fontWeight:'700'},
-  amount:{fontSize:27,color:'#14523A',fontWeight:'900'},
+  title:{fontSize:16,fontWeight:'900',color:gc('#174832', 'ink')},
+  sub:{fontSize:12,color:gc('#5E7067', 'muted'),marginTop:2},
+  flex:{flex:1},refresh:{padding:8,backgroundColor:gc('#E9F6EE', 'inset'),borderRadius:10},
+  total:{backgroundColor:gc('#E8F5ED', 'inset'),padding:14,borderRadius:13,gap:8},
+  caption:{color:gc('#526D5D', 'muted'),fontSize:12,fontWeight:'700'},
+  amount:{fontSize:27,color:gc('#14523A', 'accent'),fontWeight:'900'},
   row:{flexDirection:'row',gap:11},
-  metric:{fontSize:17,fontWeight:'900',color:'#16503A',marginTop:3},
-  note:{fontSize:12,lineHeight:18,color:'#627369'},
-  warning:{fontSize:12,lineHeight:18,color:'#936229'},
-  button:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:13,paddingHorizontal:6,backgroundColor:'#176B49',borderRadius:10,minHeight:48},
+  metric:{fontSize:17,fontWeight:'900',color:gc('#16503A', 'ink'),marginTop:3},
+  note:{fontSize:12,lineHeight:18,color:gc('#627369', 'muted')},
+  warning:{fontSize:12,lineHeight:18,color:gc('#936229', 'warning')},
+  button:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:13,paddingHorizontal:6,backgroundColor:gc('#176B49', 'button'),borderRadius:10,minHeight:48},
   buttonText:{fontSize:11,color:'#FFF',fontWeight:'900',textAlign:'center'},
-  outline:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#8BB29C'},
-  outlineText:{fontSize:11,color:'#176B49',fontWeight:'900',textAlign:'center'},
+  outline:{backgroundColor:gc('#FFFFFF', 'card'),borderWidth:1,borderColor:gc('#8BB29C', 'border')},
+  outlineText:{fontSize:11,color:gc('#176B49', 'accent'),fontWeight:'900',textAlign:'center'},
   disabled:{opacity:0.5}
 });

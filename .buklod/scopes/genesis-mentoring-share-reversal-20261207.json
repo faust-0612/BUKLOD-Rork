@@ -1,0 +1,50 @@
+{
+  "contractVersion": 2,
+  "objective": "Audited reversal of invalidated Daily Reading, Word and ABAKA mentor shares without altering the learner's reward or fabricating a session case.",
+  "baseRef": "a7a09367c36a53c194ee5f835eea9e533d132836",
+  "productionBaselineEvidence": "Existing source-review registry and ledger evidence handle shares but timed and Faithful operator routes are session-case specific; credited shares are excluded from normal dispatch. Finance operator remains OFF.",
+  "chosenApproach": "Separate source-linked admin review and explicit single-award action, bounded keyset, immutable source and ledger match, exact revalidation under locks, distinct audit/hold receipts, same canonical BP/QMP accounting. Add admin-only interface and make synthetic fault injection independent of previously successful fixture rows.",
+  "selectionRationale": "Avoid automatic debit or fake integrity cases. Preserve learner ledgers and existing timed/achievement audit schema.",
+  "preserveBehaviors": [
+    "Existing timed and Faithful reversal untouched; protected admin authorization and disabled operator preserved.",
+    "No source record mutation, no automatic debit, closed/spent awards durable hold, no re-credit on replay."
+  ],
+  "alternativeApproaches": [
+    "Fabricate session cases for activity shares: invalid audit evidence.",
+    "Automatic reversal on source change: risks transient review state or restored approval."
+  ],
+  "riskAreas": [
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/genesis-mentoring-share-reversal-security.test.mjs",
+    "tests/genesis-mentoring-faithful-reversal-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/mentoring_share_reversal_candidate.sql",
+    "tests/fixtures/mentoring-share-reversal-pglite-assertions.sql",
+    "scripts/db-reconcile/mentoring-finance-fixtures.mjs",
+    "tests/genesis-mentoring-share-reversal-security.test.mjs",
+    ".github/workflows/genesis-mentoring-share-reversal-qa.yml",
+    ".buklod/scopes/genesis-mentoring-share-reversal-20261207.json",
+    "tests/genesis-mentoring-faithful-reversal-security.test.mjs",
+    "src/components/BuklodMentoringIntegrityCards.tsx"
+  ],
+  "acceptanceChecks": [
+    "Exact synthetic finance suite for three source types, restored source rejection, ACL, keyset, holds, void and debit, atomic rollback and learner ledger preservation.",
+    "Admin UI, automatic bounded invalidation discovery, production-equivalent concurrent source/claim/settlement verification and full activation evidence remain mandatory.",
+    "Admin interface offers explicit single invalid award review with note, bounded pages and account checks. No real production UI acceptance claimed."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Expose exact source-linked correction and bounded review only within existing System Admin Mentoring screen.",
+      "preservedBehaviors": [
+        "Existing timed and achievement review and finance holds screens remain unchanged; owner key and server authorization retained."
+      ],
+      "tests": [
+        "tests/genesis-mentoring-share-reversal-security.test.mjs"
+      ]
+    }
+  ]
+}

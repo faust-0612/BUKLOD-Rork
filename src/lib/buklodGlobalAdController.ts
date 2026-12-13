@@ -149,6 +149,12 @@ function hasInteractionLock() {
 }
 
 function placementEnabled(placementId: string) {
+  // Keep existing Connect kill switches effective after moving to five-row slots.
+  const personalInbox = /^connect_personal_inline_\d+$/.test(placementId);
+  const communityInbox = /^connect_community_[a-z0-9_]+_inline_\d+$/.test(placementId);
+  if ((personalInbox || communityInbox) && !enabled('ads_placement_connect_inbox_banner')) return false;
+  if (personalInbox && (!enabled('ads_placement_connect_personal_inline_4') || !enabled('ads_placement_connect_personal_first_view'))) return false;
+  if (communityInbox && (!enabled('ads_placement_connect_community_inline_4') || !enabled('ads_placement_connect_community_first_view'))) return false;
   return (
     enabled('ads_all') &&
     enabled('ads_placements') &&

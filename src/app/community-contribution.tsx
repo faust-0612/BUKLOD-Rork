@@ -4,12 +4,12 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/providers/AuthProvider';
+import { loadMyDailyEarnings, type DailyEarnings } from '@/lib/buklodDailyEarnings';
 
 import {
-  formatMinorPhp, formatQuotaBytes, loadMyCommunityContribution, loadMyCommunityQmpHistory,
+  formatMinorPhp, formatQuotaBytes, loadMyCommunityContribution,
   type CommunityContributionDashboard,
 } from '@/lib/buklodCommunityContributionEconomy';
-import type { CommunityQmpHistory } from '@/lib/buklodQmpHistory';
 import {
   composeCurrentMonthProjectedBalance,
   loadMyBuklodMonthlyEarnings,
@@ -24,21 +24,18 @@ export default function CommunityContributionScreen() {
   const userId = session?.user.id ?? null;
   const [report,setReport]=useState<{owner:string;value:CommunityContributionDashboard}|null>(null);
   const data = report?.owner === userId ? report.value : null;
-  const [historyReport,setHistoryReport]=useState<{owner:string;value:CommunityQmpHistory}|null>(null);
-  const history = historyReport?.owner === userId ? historyReport.value : null;
   const [monthlyReport, setMonthlyReport] = useState<{owner:string;value:BuklodMonthlyEarnings}|null>(null);
   const monthly = monthlyReport?.owner === userId ? monthlyReport.value : null;
+  const [dailyReport,setDailyReport]=useState<{owner:string;value:DailyEarnings|null}|null>(null);
+  const daily=dailyReport?.owner===userId?dailyReport.value:null;
   const requestId = useRef(0);
   const [busy,setBusy]=useState(true); const [refreshing,setRefreshing]=useState(false);
   const load=useCallback(async(silent=false)=>{
     if(!userId){setBusy(false);return;}
     const request=++requestId.current;
-    // Independent, authenticated read-only request. Never block monthly QMP UI.
-    void loadMyCommunityQmpHistory()
-      .then(next => {
-        if(request===requestId.current)setHistoryReport({owner:userId,value:next});
-      })
-      .catch(()=>{ /* Unavailable history is not a legitimate zero. */ });
+    void loadMyDailyEarnings().then(value=>{
+      if(request===requestId.current)setDailyReport({owner:userId,value});
+    }).catch(()=>{if(request===requestId.current)setDailyReport({owner:userId,value:null});});
     void loadMyBuklodMonthlyEarnings()
       .then(next => {
         if(request===requestId.current)setMonthlyReport({owner:userId,value:next});
@@ -68,32 +65,8 @@ export default function CommunityContributionScreen() {
   return <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh}/>}>
     <Pressable onPress={()=>router.back()} style={s.back}><MaterialCommunityIcons name="arrow-left" size={19} color="#1E6B45"/><Text style={s.backText}>BACK TO COMMUNITY</Text></Pressable>
     <View style={s.hero}><Text style={s.eyebrow}>PRIVATE · YOUR COMMUNITY CONTRIBUTION</Text><Text style={s.title}>Create value. Build community.</Text><Text style={s.heroBody}>Track your contributions, history, and estimated earnings here. Estimates can change until finalized.</Text></View>
-    <View style={s.grid}><Metric label="THIS MONTH QMP" value={String(data.this_month_qmp)}/><Metric label="LIFETIME QMP" value={history ? history.lifetime_qmp.toLocaleString() : '—'}/><Metric label="LEVEL" value={data.contribution_level}/><Metric label="PERIOD" value={data.period.key}/></View>
-    <Card title="QMP HISTORY · ALL MONTHS">
-      <Text style={s.note}>Lifetime QMP records your qualified contributions across months. It does not reset when you withdraw finalized earnings.</Text>
-      {history ? (
-        history.periods.length > 0
-          ? history.periods.map(item => (
-              <Row
-                key={item.period_key}
-                label={`${item.period_key} · ${item.status}`}
-                value={`${item.qualified_qmp.toLocaleString()} QMP${item.held_qmp > 0 ? ` · ${item.held_qmp.toLocaleString()} held` : ''}`}
-              />
-            ))
-          : <Text style={s.note}>No qualified monthly QMP history yet.</Text>
-      ) : <Text style={s.note}>Historical QMP unavailable. Your current monthly data is unchanged.</Text>}
-    </Card>
-    <Card title="QUALIFIED CONTRIBUTION"><Row label="Useful posts" value={String(data.qualified_posts)}/><Row label="Qualified videos" value={String(data.qualified_videos)}/><Row label="Meaningful replies" value={String(data.meaningful_replies)}/><Row label="Held for review" value={`${data.held_qmp} QMP`}/><Text style={s.note}>{data.next_level?`${data.next_level.remaining_qmp} QMP to ${data.next_level.label}.`:'Highest current contribution level.'}</Text></Card>
-    <Card title="YOUR CONTRIBUTION ACTIVITY">
-      <Row label="Useful posts QMP" value={String(data.engagement_breakdown?.useful_post_qmp ?? 0)}/>
-      <Row label="Qualified video QMP" value={String(data.engagement_breakdown?.qualified_video_qmp ?? 0)}/>
-      <Row label="Meaningful reply QMP" value={String(data.engagement_breakdown?.meaningful_reply_qmp ?? 0)}/>
-      <Row label="Validated engagement QMP" value={String(data.engagement_breakdown?.validated_engagement_qmp ?? 0)}/>
-      <Row label="Reaction bonus QMP" value={String(data.engagement_breakdown?.reaction_bonus_qmp ?? 0)}/>
-      <Row label="Internal share bonus QMP" value={String(data.engagement_breakdown?.internal_share_bonus_qmp ?? 0)}/>
-      <Row label="Helpful reply engagement QMP" value={String(data.engagement_breakdown?.reply_engagement_bonus_qmp ?? 0)}/>
-      <Text style={s.note}>Only legitimate, qualified activity counts. Duplicates, spam, and artificial engagement do not count.</Text>
-    </Card>
+    <View style={s.grid}><Metric label="USEFUL POSTS" value={String(data.qualified_posts)}/><Metric label="QUALIFIED VIDEOS" value={String(data.qualified_videos)}/><Metric label="MEANINGFUL REPLIES" value={String(data.meaningful_replies)}/><Metric label="PERIOD" value={data.period.key}/></View>
+    <Card title="YOUR BUKLOD POINTS"><Text style={s.note}>Track your BP earned through meaningful participation. Earnings depend on verified eligible contributions and funded revenue, not a fixed BP-to-peso conversion.</Text><Pressable onPress={()=>router.push('/points' as any)} accessibilityRole="button"><Text style={s.backText}>VIEW MY BP AND ACTIVITY</Text></Pressable></Card>
     <Card title="MONTHLY EARNINGS · YOUR PERSONAL ACCOUNT">
       {monthly ? (
         <>
@@ -106,13 +79,20 @@ export default function CommunityContributionScreen() {
             value={projected?formatMinorPhp(projected.projectedTotalMinor):'Current estimate unavailable'}/>
           <Row label="Available finalized cash" value={formatMinorPhp(monthly.available_finalized_minor)}/>
           <Row label="Withdrawal minimum" value={formatMinorPhp(monthly.minimum_withdrawal_minor)}/>
-          <Text style={s.note}>Last month's earnings are fixed only after funded settlement. Older finalized earnings carry forward even if your new QMP is zero. The projected total changes with this month's estimate, and cannot be withdrawn.</Text>
+          <Text style={s.note}>Last month's earnings are fixed only after funded settlement. Older finalized earnings carry forward even if you have no new qualifying activity. The projected total changes with this month's estimate, and cannot be withdrawn.</Text>
           <Text style={s.warn}>{monthly.withdrawal_enabled&&monthly.meets_amount_threshold
             ?'Amount threshold met. Payout identity, finance approval and outstanding requests still determine eligibility.'
             :'Withdrawal is not yet available. Only eligible finalized cash counts toward the minimum.'}</Text>
         </>
       ) : <Text style={s.note}>Finalized monthly history unavailable. No cash amount has been assumed.</Text>}
     </Card>
+    {daily&&daily.status!=='NOT_ACTIVE'&&<Card title="DAILY EARNINGS · YOUR ACCOUNT ONLY">
+      <Text style={s.note}>Preliminary daily estimates. Monthly funded settlement determines final earnings. Individual rounded days may not add up exactly to the rounded monthly estimate.</Text>
+      {daily.status==='UNAVAILABLE'?<Text style={s.note}>Daily earnings unavailable.</Text>:<>
+      <Row label="Current month daily estimate" value={daily.estimated_total_minor==null?'Incomplete report':formatMinorPhp(daily.estimated_total_minor)}/>
+      {daily.days?.map(day=><Row key={day.date} label={day.date} value={day.estimated_minor==null?'Unavailable':formatMinorPhp(day.estimated_minor)}/>)}
+      </>}
+    </Card>}
     <Card title="YOUR EARNINGS">
       <Row label="Estimated share" value={data.estimated_share_minor===null?'Not available':data.estimate_below_cent?'Below ₱0.01':formatMinorPhp(data.estimated_share_minor)}/>
       <Text style={s.warn}>Estimate only · not yet withdrawable. Your amount may change until finalized.</Text>
@@ -120,10 +100,10 @@ export default function CommunityContributionScreen() {
       <Row label="Finalized share" value={data.finalized_share?`${formatMinorPhp(data.finalized_share.amount_minor)} · ${data.finalized_share.status}`:'Not finalized'}/>
       <Text style={s.note}>Estimated earnings are not finalized, funded, or withdrawable. Referral rewards and Community Fund remain separate.</Text>
     </Card>
-    <View style={[s.card,guide&&s.guide]}><Text style={s.cardTitle}>HOW CAN I INCREASE MY SHARE?</Text>{['Create useful original Community posts.','Upload legitimate original Wall videos within your quota.','Give meaningful replies that help other people.','Join useful discussions across multiple days.','Improve content quality instead of repeating low-value activity.'].map(x=><View key={x} style={s.bulletRow}><MaterialCommunityIcons name="check-circle-outline" size={16} color="#1E6B45"/><Text style={s.bullet}>{x}</Text></View>)}<Text style={s.warn}>Never watch/click ads, refresh, loop videos, spam comments, create fake accounts, or manipulate engagement to earn QMP. Those actions do not create cash entitlement.</Text></View>
+    <View style={[s.card,guide&&s.guide]}><Text style={s.cardTitle}>HOW CAN I INCREASE MY SHARE?</Text>{['Create useful original Community posts.','Upload legitimate original Wall videos within your quota.','Give meaningful replies that help other people.','Join useful discussions across multiple days.','Improve content quality instead of repeating low-value activity.'].map(x=><View key={x} style={s.bulletRow}><MaterialCommunityIcons name="check-circle-outline" size={16} color="#1E6B45"/><Text style={s.bullet}>{x}</Text></View>)}<Text style={s.warn}>Never watch/click ads, refresh, loop videos, spam comments, create fake accounts, or manipulate engagement to manipulate earnings. Those actions do not create cash entitlement.</Text></View>
     <Card title="MONTHLY VIDEO ALLOWANCE"><Row label="Used" value={formatQuotaBytes(q.used_bytes)}/><Row label="Remaining" value={formatQuotaBytes(q.remaining_bytes)}/><Row label="Allowance" value={formatQuotaBytes(q.allowance_bytes)}/><Row label="Reset" value={new Date(q.reset_at).toLocaleDateString()}/><Text style={s.note}>Per video: maximum 1 GB and 30 minutes.</Text></Card>
 
-    <Card title="TRANSPARENCY"><Text style={s.body}>QMP is validated automatically using original posts, media, legitimate replies and engagement. Short, duplicate, artificial or excessively repeated activities remain available in the app but do not earn QMP. Estimates may change and cannot be withdrawn until finalized.</Text></Card>
+    <Card title="TRANSPARENCY"><Text style={s.body}>Only genuine, eligible contributions qualify. Duplicate or artificial activity does not qualify. Estimates may change and cannot be withdrawn until finalized. Contact support to request review of an eligibility or earnings adjustment.</Text></Card>
   </ScrollView>;
 }
 function Metric({label,value}:{label:string;value:string}){return <View style={s.metric}><Text style={s.metricValue}>{value}</Text><Text style={s.metricLabel}>{label}</Text></View>}

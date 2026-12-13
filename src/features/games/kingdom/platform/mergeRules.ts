@@ -46,12 +46,12 @@ export function mergeLegalMoves(board:ReadonlyArray<ReadonlyArray<number>>):Merg
  if(board.length!==4||board.some(row=>row.length!==4))return [];
  return (['up','down','left','right'] as MergeDirection[]).filter(dir=>slide(clone(board),dir).changed);
 }
-export function createMergeRound(gameId:MergeGameId,level:number):MergeRound{
+export function createMergeRound(gameId:MergeGameId,level:number,variation=0):MergeRound{
  const config=MERGE_LEVELS[gameId]?.[level];
  if(!config||!Number.isInteger(level))throw Error('Invalid merge world or level');
  const board=Array.from({length:4},()=>[0,0,0,0]);
- let rng=spawn(board,config.seed);rng=spawn(board,rng);
- return {gameId,level,board,rng,moves:0,score:0,highest:4,goal:config.goal,maxMoves:config.maxMoves,
+ let rng=spawn(board,(config.seed^Math.imul(variation|0,0x9e3779b1))||config.seed);rng=spawn(board,rng);
+ return {gameId,level,board,rng,moves:0,score:0,highest:Math.max(...board.flat()),goal:config.goal,maxMoves:config.maxMoves,
   status:'playing',lastGained:0};
 }
 export function moveMerge(run:MergeRound,dir:MergeDirection):MergeRound{

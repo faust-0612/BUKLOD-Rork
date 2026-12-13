@@ -4,6 +4,7 @@
   setBackgroundMessageHandler,
 } from '@react-native-firebase/messaging';
 import * as Notifications from 'expo-notifications';
+import { supabase } from '@/lib/supabase';
 
 import {
   firebaseDataHandler,
@@ -110,9 +111,10 @@ async function handleStreamMessage(
     eventType ===
     'call.missed'
   ) {
-    await recordBuklodStreamPushEvent(
-      data
-    );
+    // Do not display delayed private missed-call details on a signed-out device.
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData.session?.user?.id) return;
+    await recordBuklodStreamPushEvent(data);
 
     await displayMissedCall(
       data

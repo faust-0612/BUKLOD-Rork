@@ -19,6 +19,8 @@ import {
 import * as Haptics from 'expo-haptics';
 import { useAudioPlayer } from 'expo-audio';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import GenesisRewardReveal from '@/features/season2/genesis/GenesisRewardReveal';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 
 export type BuklodCelebrationType =
   | 'points'
@@ -120,8 +122,9 @@ export default function BuklodClaimCelebration({
     new Animated.Value(0.8)
   ).current;
 
+  // Genesis only admits independently mastered sound, not historical cues.
   const player = useAudioPlayer(
-    soundSource ?? null
+    isGenesisPreviewBuild() ? null : soundSource ?? null
   );
 
   const displayTitle = useMemo(
@@ -264,7 +267,8 @@ export default function BuklodClaimCelebration({
 
     if (
       soundEnabled &&
-      soundSource
+      soundSource &&
+      !isGenesisPreviewBuild()
     ) {
       try {
         player.seekTo(0);
@@ -286,6 +290,19 @@ export default function BuklodClaimCelebration({
   const close = () => {
     onClose();
   };
+
+  // Season 2 presentation only: preserve canonical verified reward handling,
+  // sound focus and haptics in the existing caller.
+  if (isGenesisPreviewBuild()) {
+    return <GenesisRewardReveal
+      visible={visible}
+      onClose={close}
+      title={displayTitle}
+      message={message || encouragement}
+      rewardText={rewardText}
+      characterSource={characterSource}
+    />;
+  }
 
   return (
     <Modal

@@ -100,8 +100,8 @@ export function BuklodAttendanceReportCharts({
           <Text style={styles.verifyLabel}>UNVERIFIED</Text>
         </View>
         <View style={styles.verifyStat}>
-          <Text style={styles.verifyValue}>{metrics.attendanceRate}%</Text>
-          <Text style={styles.verifyLabel}>RATE</Text>
+          <Text style={styles.verifyValue}>{metrics.totalRecords ? `${metrics.attendanceRate}%` : '—'}</Text>
+          <Text style={styles.verifyLabel}>PRESENT/LATE IN LOGS</Text>
         </View>
       </View>
     </View>

@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import React, {
   useCallback,
   useMemo,
@@ -386,7 +387,7 @@ export function ConnectChatBackgroundPanel({
     }
 
     const result =
-      await ImagePicker.launchImageLibraryAsync({
+      await launchResilientMediaLibrary({
         mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.85,

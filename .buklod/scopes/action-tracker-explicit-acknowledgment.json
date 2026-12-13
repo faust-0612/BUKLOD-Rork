@@ -1,0 +1,61 @@
+{
+  "contractVersion": 2,
+  "baseRef": "7004e932ce1560e125ed04392d60d37799f48722",
+  "objective": "Show explicit recipient acknowledgment in the selected assignment history.",
+  "productionBaselineEvidence": "Verified draft #1291 only. Production unverified.",
+  "chosenApproach": "Use the canonical assignee transition and event history.",
+  "selectionRationale": "The server already checks current scope membership, assignee and version while locking the task.",
+  "alternativeApproaches": [
+    "Announcement opens do not establish acknowledgment.",
+    "A second receipt table would duplicate the versioned audit event."
+  ],
+  "preserveBehaviors": [
+    "Existing task membership, private history, version locks, completion approval and reminder behavior."
+  ],
+  "riskAreas": [
+    "faith-cluster",
+    "app-runtime"
+  ],
+  "regressionTests": [
+    "tests/scope-action-acknowledgment.test.mjs",
+    "supabase/tests/buklod_action_tracker_behavior_20261201.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/action-tracker-explicit-acknowledgment.json",
+    "src/app/scope/action-tracker.tsx",
+    "src/lib/actionAcknowledgment.ts",
+    "tests/scope-action-acknowledgment.test.mjs",
+    "supabase/tests/buklod_action_tracker_behavior_20261201.sql",
+    "scripts/test-action-acknowledgment-isolated.cjs"
+  ],
+  "acceptanceChecks": [
+    "Opening and completing an assignment create no acknowledgment.",
+    "Recipient tap yields exactly one event on the selected task version.",
+    "Stale item and account callbacks cannot acknowledge another assignment.",
+    "Run scripts/test-action-acknowledgment-isolated.cjs against in-memory PGlite 0.6.3."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Show the explicit assignee event in the existing private task detail.",
+      "preservedBehaviors": [
+        "Existing task membership, private history, version locks, completion approval and reminder behavior."
+      ],
+      "tests": [
+        "tests/scope-action-acknowledgment.test.mjs",
+        "supabase/tests/buklod_action_tracker_behavior_20261201.sql"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Show the explicit assignee event in the existing private task detail.",
+      "preservedBehaviors": [
+        "Existing task membership, private history, version locks, completion approval and reminder behavior."
+      ],
+      "tests": [
+        "tests/scope-action-acknowledgment.test.mjs",
+        "supabase/tests/buklod_action_tracker_behavior_20261201.sql"
+      ]
+    }
+  ]
+}

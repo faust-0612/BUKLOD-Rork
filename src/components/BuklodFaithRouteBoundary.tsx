@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Redirect, Slot } from 'expo-router';
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
 
@@ -9,13 +9,16 @@ import { useBuklodScope } from '@/providers/BuklodScopeProvider';
  * account's server-derived preference is OFF or cannot be resolved.
  */
 export function BuklodFaithRouteBoundary({ children }: { children: React.ReactNode }) {
-  const { activeScope, loading } = useBuklodScope();
+  const { activeScope, loading, refresh } = useBuklodScope();
 
   if (loading || !activeScope) {
     return (
       <View style={styles.waiting}>
-        <ActivityIndicator color="#2F7A4F" />
-        <Text style={styles.message}>Checking content preference…</Text>
+        {loading ? <><ActivityIndicator color="#2F7A4F" />
+        <Text style={styles.message}>Checking content preference…</Text></> : <>
+          <Text style={styles.message}>No verified content preference is available. Reconnect to check access.</Text>
+          <Pressable accessibilityRole="button" onPress={()=>void refresh()} style={{padding:12}}><Text style={styles.message}>RETRY</Text></Pressable>
+        </>}
       </View>
     );
   }

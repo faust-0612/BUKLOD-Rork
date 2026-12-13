@@ -1,5 +1,6 @@
 import React,{useCallback,useRef,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
+import {useKingdomBoardDrop} from '../kingdom/platform/useKingdomBoardDrop';
 import type {BuklodGameResult} from '@/features/games/types';
 import {useBuklodGameLanguage} from '@/features/games/runtime/BuklodGameLanguage';
 import {playBuklodGameFeedback} from '@/features/games/runtime/BuklodGameFeedback';
@@ -37,7 +38,7 @@ export function ChessMasterGameV1({onFinish}:Props){
   gameRef.current=new Chess();setFen(gameRef.current.fen());setSelected(null);selectedRef.current=null;setPromotion(null);
   setLevel(nextLevel);undosRef.current=0;setUndos(0);setRoundOutcome('');
   if(!keepTries){attemptsRef.current=0;setAttempts(0);}
-  setNotice(t('You play White. Tap a piece, then a highlighted legal destination.','Ikaw ang White. I-tap ang piyesa, saka ang naka-highlight na legal na galaw.'));
+  setNotice(t('You play White. Drag a white piece to a legal destination, or tap both squares.','Ikaw ang White. I-drag ang puting piyesa sa legal na puwesto o i-tap ang dalawang square.'));
   setGamePhase('playing');void playBuklodGameFeedback('move');
  },[t]);
  const start=useCallback(()=>{
@@ -102,6 +103,14 @@ export function ChessMasterGameV1({onFinish}:Props){
   }
   execute({from,to:square});
  },[execute,t]);
+ const drag=useKingdomBoardDrop<ChessSquare>({enabled:phase==='playing',revision:fen,size:8,padding:3,gap:0,
+  onDragStart:from=>{if(gameRef.current.get(from)?.color==='w'){selectedRef.current=from;setSelected(from);}},
+  onDrop:(from,cell)=>{
+   if(phaseRef.current!=='playing'||gameRef.current.turn()!=='w'||gameRef.current.get(from)?.color!=='w'){clearSelection();return;}
+   const to=(FILES[cell.col]+(8-cell.row)) as ChessSquare;
+   if(from===to){clearSelection();return;}
+   selectedRef.current=from;setSelected(from);tapSquare(to);
+  },onCancel:clearSelection});
  const promote=(piece:'q'|'r'|'b'|'n')=>{
   if(phaseRef.current!=='promotion'||!promotion)return;
   const input:ChessInput={...promotion,promotion:piece};
@@ -139,12 +148,12 @@ export function ChessMasterGameV1({onFinish}:Props){
     <Text style={s.stat}>{game.isCheck()?'CHECK!':t('WHITE TO MOVE','GALAW NG WHITE')}</Text>
     <Text style={s.stat}>{t('UNDO','BAWI')}: {undos}</Text>
     <Pressable onPress={()=>{clearSelection();setGamePhase('paused');}} style={s.minor}><Text style={s.minorText}>{t('PAUSE','IHINTO')}</Text></Pressable></View>
-   <View style={s.board}>{board.map((line,row)=><View key={row} style={s.row}>{line.map((p,col)=>{
+   <View ref={drag.boardRef} collapsable={false} {...drag.panHandlers} onTouchEnd={drag.disarm} onTouchCancel={drag.disarm} style={s.board}>{board.map((line,row)=><View key={row} style={s.row}>{line.map((p,col)=>{
     const square=(FILES[col]+(8-row)) as ChessSquare;
     const isSelected=selected===square,legal=available.includes(square);
     return <Pressable key={col} disabled={phase==='promotion'} accessibilityRole="button"
      accessibilityLabel={square+' '+(p?(p.color==='w'?'white ':'black ')+p.type:'empty')}
-     accessibilityState={{selected:isSelected}} onPress={()=>tapSquare(square)}
+     accessibilityState={{selected:isSelected}} onTouchStart={()=>drag.arm(square)} onPress={()=>tapSquare(square)}
      style={[s.cell,(row+col)%2===1?s.dark:s.light,isSelected&&s.selected,legal&&s.legal]}>
      <Text style={[s.piece,p?.color==='b'&&s.black]}>{p?PIECES[p.color+p.type]:legal?'·':''}</Text>
     </Pressable>;

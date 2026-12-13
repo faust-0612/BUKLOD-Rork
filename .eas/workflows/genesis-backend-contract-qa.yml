@@ -1,0 +1,32 @@
+name: Genesis backend isolated contract QA (no publish)
+on:
+  push:
+    branches:
+      - dev/genesis-main-package-update-isolation-20261203
+    paths:
+      - '.eas/workflows/genesis-backend-contract-qa.yml'
+    if: ${{ app.id == '23dad7d0-389a-406e-8dec-08965dab85d8' && github.repository == 'faust-0612/BUKLOD-Rork' && startsWith(github.commit_message, 'GENESIS_BACKEND_CONTRACT_QA') }}
+jobs:
+  qa:
+    name: ABAKA and Action Tracker isolated PostgreSQL contracts
+    runs_on: linux-medium
+    image: sdk-57
+    steps:
+      - uses: eas/checkout
+      - name: Source regression tests
+        run: node --experimental-strip-types --test tests/abaka-private-rls-20261203.test.mjs tests/abaka-endless-draft.test.mjs tests/abaka-doctrine-unbounded-progression-20261126.test.cjs tests/abaka-doctrine-genesis-integration-20261124.test.cjs tests/action-tracker-source-20261201.test.cjs
+      - name: Install disposable PostgreSQL test tools if missing
+        run: |
+          set -euo pipefail
+          if [ ! -x /usr/lib/postgresql/17/bin/initdb ]; then
+            if [ "$(id -u)" = 0 ]; then apt-get update && apt-get install -y postgresql-17 postgresql-client-17; else sudo apt-get update && sudo apt-get install -y postgresql-17 postgresql-client-17; fi
+          fi
+      - name: Run isolated backend contracts
+        run: bash scripts/db-reconcile/test-genesis-backend-contract-local.sh
+      - name: Existing comprehensive PG17 behavior suites
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          export PG17_BIN=/usr/lib/postgresql/17/bin
+          bash scripts/local-genesis-abaka-isolated-qa.sh
+          bash scripts/local-genesis-action-tracker-isolated-qa.sh "$(git rev-parse HEAD)"

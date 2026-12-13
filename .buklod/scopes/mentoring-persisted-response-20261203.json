@@ -1,0 +1,74 @@
+{
+  "contractVersion": 2,
+  "objective": "Prevent orphaned mentoring receipts on canonical upsert, preserve timely confirmation while official grader is pending, and close disabled direct finalizer path",
+  "baseRef": "0fce8f8ecf07382977e8503d63e95f231ed68f1d",
+  "productionBaselineEvidence": "Read-only production catalog confirmed canonical ON CONFLICT(user_id,lesson_id) and existing AFTER approval enqueue. No mentoring candidate installation. Exact source requires isolated PostgreSQL validation.",
+  "chosenApproach": "BEFORE validation/stamping, ordered AFTER binding actual persisted ID, official approval-only finalization, strict periodic AI readback, disabled direct worker guard.",
+  "preserveBehaviors": [
+    "Existing official graders, rewards, user data and production cutoffs unchanged; no new native dependencies."
+  ],
+  "acceptanceChecks": [
+    "No receipt for discarded insert id; release completion guard runs after binding; confirmation is not official approval; direct finalizer fails closed when either cutover disabled; actual SQL/RC verification mandatory.",
+    "Learner UI can explicitly reconfirm a revised submitted assessment; server deadline and verified state remain authoritative.",
+    "Independent EAS cloud actual PostgreSQL-WASM fixture test, no live DB, exact PR receipt, pinned temporary test-only dependency; does not replace full Supabase integration/RC gate.",
+    "Separate actual embedded PostgreSQL lifecycle integration across seven mentoring candidates with synthetic dependencies, independent checkpoints, lease enforcement, revised receipt, delayed grade, one base and two mentee outbox receipts, consent withdrawal. No repeated prior assessment test, no production DB or publish.",
+    "Separate Expo actual PostgreSQL finance QA using catalog-derived canonical BP/QMP helper definitions and synthetic constraints, atomic rollback, reward retries, activity source recheck, three-session achievement, accounting holds and immutable settlement. Session lock order and current accountability guard corrected. No activation."
+  ],
+  "regressionTests": [
+    "tests/mentoring-assessment-gate-security.test.mjs",
+    "tests/mentoring-dual-verification-database.test.mjs",
+    "tests/mentoring-finalization-worker.test.mjs",
+    "tests/mentoring-checkpoints-recovery.test.mjs",
+    "tests/mentoring-cloud-sql-qa.test.mjs",
+    "tests/mentoring-lifecycle-cloud-qa.test.mjs",
+    "tests/mentoring-session-reward-finance.test.mjs",
+    "tests/mentoring-finance-cloud-qa.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/mentoring_assessment_gate_candidate.sql",
+    "scripts/db-reconcile/mentoring_assessment_verification_candidate.sql",
+    "tests/mentoring-assessment-gate-security.test.mjs",
+    "tests/mentoring-dual-verification-database.test.mjs",
+    "tests/mentoring-finalization-worker.test.mjs",
+    "scripts/db-reconcile/mentoring_candidates_local_assertions.sql",
+    ".buklod/scopes/mentoring-persisted-response-20261203.json",
+    "src/components/BuklodTimedMentoringCard.tsx",
+    "tests/mentoring-checkpoints-recovery.test.mjs",
+    ".eas/workflows/genesis-206-isolated-sql-qa.yml",
+    "scripts/db-reconcile/run-mentoring-pglite-qa.mjs",
+    "tests/fixtures/mentoring-assessment-pglite-fixture.sql",
+    "tests/fixtures/mentoring-assessment-pglite-assertions.sql",
+    "tests/mentoring-cloud-sql-qa.test.mjs",
+    ".eas/workflows/genesis-206-mentoring-lifecycle-qa.yml",
+    "scripts/db-reconcile/run-mentoring-lifecycle-pglite-qa.mjs",
+    "tests/fixtures/mentoring-lifecycle-pglite-fixture.sql",
+    "tests/fixtures/mentoring-lifecycle-pglite-assertions.sql",
+    "tests/mentoring-lifecycle-cloud-qa.test.mjs",
+    "scripts/db-reconcile/mentoring_session_reward_consumer_candidate.sql",
+    "tests/mentoring-session-reward-finance.test.mjs",
+    "tests/fixtures/mentoring-finance-pglite-fixture.sql",
+    "tests/fixtures/mentoring-finance-pglite-assertions.sql",
+    "scripts/db-reconcile/run-mentoring-finance-pglite-qa.mjs",
+    ".eas/workflows/genesis-206-mentoring-finance-qa.yml",
+    "tests/mentoring-finance-cloud-qa.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Expose explicit revised assessment reconfirmation without changing official grader or rewards.",
+      "preservedBehaviors": [
+        "Existing official graders, rewards, user data and production cutoffs unchanged; no new native dependencies."
+      ],
+      "tests": [
+        "tests/mentoring-checkpoints-recovery.test.mjs"
+      ]
+    }
+  ],
+  "releaseIntent": {
+    "target": "genesis-206-consolidated-ota",
+    "dbMigrationRequired": true,
+    "nativeRuntimeChanged": false,
+    "prodPublishAuthorized": false,
+    "status": "DEV_HOLD"
+  }
+}

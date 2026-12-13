@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rankFairFeed } from '../src/lib/communityWallFairRanking.mjs';
+const asOf=1e12;
+const pool=Array.from({length:240},(_,i)=>({id:'p'+i,authorKey:'a'+i%30,createdAt:asOf-(i%100)*3600000,verifiedImpressions:i%4?30:0,distinctVerifiedEngagers:i%10===0?20:0,relevance:i%3===0?1:0,seen:i%5===0}));
+const rank=(seed,previousTop=[],p=pool,limit=500)=>rankFairFeed(p,{seed,asOf,previousTop,limit});
+test('stable complete unique session, including beyond old 100 row limit',()=>{const a=rank('a');assert.equal(a.length,240);assert.equal(new Set(a).size,240);assert.deepEqual(a,rank('a'));assert.deepEqual(a,rank('a',[],[...pool].reverse()));});
+test('consecutive explicit refresh replaces at least three top ten',()=>{let a=rank('a');for(let i=0;i<30;i++){const b=rank('seed'+i,a.slice(0,10));assert.ok(b.slice(0,10).filter(x=>!a.slice(0,10).includes(x)).length>=3);a=b;}});
+test('small pools and duplicates',()=>{assert.equal(rank('a',[],[pool[0],pool[0],pool[1]]).length,2);assert.deepEqual(rank('a',[],[]),[]);});
+test('invalid seed, oversized input, future rows',()=>{assert.throws(()=>rank(''));assert.throws(()=>rank('a',[],Array(501).fill(pool[0])));assert.deepEqual(rank('a',[],[{...pool[0],createdAt:asOf+1}]),[]);});
+test('popular posts receive higher top window exposure across sessions',()=>{let popular=0;for(let i=0;i<100;i++)popular+=rank('pop'+i).slice(0,20).filter(id=>Number(id.slice(1))%10===0).length;assert.ok(popular>200);});

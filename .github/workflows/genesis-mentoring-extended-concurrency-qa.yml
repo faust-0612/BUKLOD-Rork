@@ -1,0 +1,45 @@
+name: Genesis Mentoring real PostgreSQL concurrency QA
+on:
+  pull_request:
+    branches: [qa/genesis-206-coordinated-final-20261206]
+    paths:
+      - 'scripts/db-reconcile/run-mentoring-finance-concurrency-qa.mjs'
+      - 'tests/genesis-mentoring-extended-concurrency-security.test.mjs'
+      - '.github/workflows/genesis-mentoring-extended-concurrency-qa.yml'
+      - 'scripts/db-reconcile/mentoring_*_candidate.sql'
+      - 'scripts/db-reconcile/mentoring-finance-fixtures.mjs'
+      - 'tests/fixtures/mentoring-*.sql'
+permissions:
+  contents: read
+jobs:
+  concurrency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      BUKLOD_FIXTURE_PG_PORT: '55432'
+      BUKLOD_FIXTURE_PG_USER: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Ensure disposable PostgreSQL client
+        run: command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+      - name: Verify contract and execute timed and extended correction races
+        run: |
+          node --test tests/genesis-mentoring-extended-concurrency-security.test.mjs
+          node scripts/db-reconcile/run-mentoring-finance-concurrency-qa.mjs

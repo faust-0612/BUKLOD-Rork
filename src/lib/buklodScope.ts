@@ -396,10 +396,14 @@ async function getCurrentScopeUserId() {
   return data.session?.user?.id ?? null;
 }
 
-export async function getMyBuklodScopes():
+export async function getMyBuklodScopes(options: { fresh?: boolean; expectedUserId?: string } = {}):
   Promise<BuklodScope[]> {
   const userId =
     await getCurrentScopeUserId();
+
+  if (options.expectedUserId && userId !== options.expectedUserId) {
+    throw new Error('Account changed. Please reopen the workspace.');
+  }
 
   const load = async () => {
     const { data, error } =
@@ -409,6 +413,10 @@ export async function getMyBuklodScopes():
 
     if (error) {
       throw error;
+    }
+
+    if (options.expectedUserId && await getCurrentScopeUserId() !== options.expectedUserId) {
+      throw new Error('Account changed. Please reopen the workspace.');
     }
 
     const rows =
@@ -481,7 +489,7 @@ export async function getMyBuklodScopes():
     return mapped;
   };
 
-  if (!userId) {
+  if (!userId || options.fresh) {
     return load();
   }
 

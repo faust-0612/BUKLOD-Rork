@@ -38,6 +38,8 @@ export type SmartDrawerAsset = {
   height?: number | null;
   originalName?: string | null;
   cloudPath?: string | null;
+  /** Legacy note migrated; original bytes still need recovery. */
+  recoveryPending?: boolean;
 };
 
 export type SmartDrawerListItem = {

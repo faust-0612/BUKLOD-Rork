@@ -162,6 +162,8 @@ export type MaritesStory = {
   /** Storage paths aligned with photo_uris for community stories. */
   photo_paths?: string[];
   video_uri?: string | null;
+  /** Private, signed preview for a Quick Video. Never persisted as a credential. */
+  video_preview_uri?: string | null;
   /** Local offline metadata; shared stories load soundtracks on Full View. */
   music_track?: BuklodPostMusicTrack | null;
   music_clip_start_seconds?: number | null;
@@ -264,6 +266,7 @@ function normalizeStory(row: Record<string, unknown>): MaritesStory | null {
     photo_uris: mergedPhotos.slice(0, MARITES_MAX_PHOTOS),
     photo_uri: mergedPhotos[0] ?? null,
     video_uri: row.video_uri ? String(row.video_uri) : null,
+    video_preview_uri: row.video_preview_uri ? String(row.video_preview_uri) : null,
     music_track: row.music_track && typeof row.music_track === 'object' &&
       typeof (row.music_track as BuklodPostMusicTrack).id === 'string' &&
       typeof (row.music_track as BuklodPostMusicTrack).audio_path === 'string'
@@ -562,6 +565,7 @@ function mapCommunityPostToMaritesStory(
   const photoUris = communityPostPhotoUris(post);
   const videoItem = (Array.isArray(post.media_items) ? post.media_items : []).find((item: any) => String(item?.media_mime_type ?? '').toLowerCase().startsWith('video/'));
   const videoUri = String(videoItem?.media_url || (String(post.media_mime_type ?? '').toLowerCase().startsWith('video/') ? post.media_url : '') || '').trim();
+  const videoPreviewUri = String(videoItem?.preview_url || (String(post.media_mime_type ?? '').toLowerCase().startsWith('video/') ? post.preview_url : '') || '').trim();
   const body = stripMaritesPostMarker(
     repairMojibakeText(String(post.body ?? ''))
   ).trim();
@@ -584,6 +588,7 @@ function mapCommunityPostToMaritesStory(
     photo_uri: photoUris[0] ?? null,
     photo_paths: communityPostPhotoPaths(post),
     video_uri: videoUri || null,
+    video_preview_uri: videoPreviewUri || null,
     mentions: Array.isArray(post.mentions)
       ? post.mentions.map((item) => String(item))
       : [],
@@ -1116,37 +1121,6 @@ export async function appendMaritesStory(
   return next;
 }
 
-async function encodeMaritesPhotoBase64(uri: string) {
-  const M = await import('expo-image-manipulator');
-  const { decode } = await import('base64-arraybuffer');
-
-  const context = M.ImageManipulator.manipulate(uri);
-  context.resize({ width: 1600 });
-
-  const rendered = await context.renderAsync();
-  const image = await rendered.saveAsync({
-    format: M.SaveFormat.JPEG,
-    compress: 0.86,
-    base64: true,
-  });
-
-  if (!image.base64) {
-    throw new Error('Could not prepare this photo.');
-  }
-
-  const sizeBytes = Math.ceil(image.base64.length * 0.75);
-
-  if (sizeBytes > 5 * 1024 * 1024) {
-    throw new Error('Photo is too large.');
-  }
-
-  return {
-    base64: image.base64,
-    sizeBytes,
-    decode,
-  };
-}
-
 /**
  * Publish a Marites story to the shared community wall so other
  * accounts can see it. Falls back to device-local storage if the
@@ -1161,6 +1135,7 @@ export async function publishMaritesStory(input: {
   video?: { uri: string; durationSeconds: number; mimeType: string } | null;
   musicTrack?: BuklodPostMusicTrack | null;
   musicClipStartSeconds?: number | null;
+  onProgress?: (status: string) => void;
 }): Promise<{
   story: MaritesStory;
   shared: boolean;
@@ -1201,6 +1176,8 @@ export async function publishMaritesStory(input: {
     media_path: string;
     media_mime_type: string;
     media_size_bytes: number;
+    preview_path?: string;
+    preview_bytes?: number;
   }> = [];
 
   let createdPostId: string | null = null;
@@ -1210,33 +1187,86 @@ export async function publishMaritesStory(input: {
     if (input.video) {
       const { uploadCommunityVideoFile } = await import('@/lib/uploadCommunityVideoFile');
       videoPath = `${input.userId}/marites-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`;
-      await uploadCommunityVideoFile({ path: videoPath, uri: input.video.uri, contentType: input.video.mimeType });
-      uploaded.push({ media_path: videoPath, media_mime_type: input.video.mimeType, media_size_bytes: 0 });
-    }
-    for (let index = 0; index < photoUris.length; index += 1) {
-      const encoded = await encodeMaritesPhotoBase64(
-        photoUris[index]
-      );
-      const path =
-        `${input.userId}/marites-${Date.now()}-${index}-${Math.random().toString(36).slice(2)}.jpg`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('community-media')
-        .upload(path, encoded.decode(encoded.base64), {
-          contentType: 'image/jpeg',
-          upsert: false,
-        });
-
-      if (uploadError) {
-        throw uploadError;
-      }
-
+      let lastPercent = -1;
+      input.onProgress?.('Uploading video 0%');
+      const preview = await uploadCommunityVideoFile({
+        path: videoPath,
+        uri: input.video.uri,
+        contentType: input.video.mimeType,
+        generateWallPreview: true,
+        onProgress: ({ ratio }) => {
+          // Avoid rerendering the composer for every network progress event.
+          const percent = Math.max(0, Math.min(100, Math.round(ratio * 20) * 5));
+          if (percent === lastPercent) return;
+          lastPercent = percent;
+          input.onProgress?.(`Uploading video ${percent}%`);
+        },
+      });
       uploaded.push({
-        media_path: path,
-        media_mime_type: 'image/jpeg',
-        media_size_bytes: encoded.sizeBytes,
+        media_path: videoPath, media_mime_type: input.video.mimeType,
+        media_size_bytes: 0, ...preview,
       });
     }
+
+    if (photoUris.length) {
+      const { mapWithConcurrency, uploadCommunityPhotoFile } = await import('@/lib/uploadCommunityVideoFile');
+      let completed = 0;
+      const ratios = photoUris.map(() => 0);
+      let lastStatus = '';
+      const reportPhotoProgress = () => {
+        const percent = Math.min(completed === photoUris.length ? 100 : 95,
+          Math.floor(ratios.reduce((sum, ratio) => sum + ratio, 0) / photoUris.length * 20) * 5);
+        const status = `Uploading photos ${completed}/${photoUris.length} · ${percent}%`;
+        if (status === lastStatus) return;
+        lastStatus = status;
+        input.onProgress?.(status);
+      };
+      input.onProgress?.('Preparing photos…');
+
+      // Use the same adaptive, direct-file uploader as the Community Wall.
+      // Catch per-item failures so in-flight uploads settle before cleanup.
+      const photoResults = await mapWithConcurrency(
+        photoUris,
+        Platform.OS === 'web' ? 2 : 3,
+        async (uri, index) => {
+          const path = `${input.userId}/marites-${Date.now()}-${index}-${Math.random().toString(36).slice(2)}.jpg`;
+          try {
+            const result = await uploadCommunityPhotoFile({
+              path, uri, profile: 'story',
+              onProgress: ({ ratio }) => {
+                if (!Number.isFinite(ratio)) return;
+                ratios[index] = Math.max(ratios[index], Math.min(1, Math.max(0, ratio)));
+                reportPhotoProgress();
+              },
+            });
+            ratios[index] = 1;
+            completed += 1;
+            reportPhotoProgress();
+            return {
+              media: {
+                media_path: result.path,
+                media_mime_type: 'image/jpeg',
+                media_size_bytes: result.sizeBytes,
+              },
+              error: null as Error | null,
+            };
+          } catch (error) {
+            return {
+              media: null,
+              error: error instanceof Error ? error : new Error('Photo upload failed. Please try again.'),
+            };
+          }
+        },
+      );
+      // Preserve the selected photo order in the published story.
+      for (const result of photoResults) {
+        if (result.media) uploaded.push(result.media);
+      }
+      const failed = photoResults.find((result) => result.error);
+      if (failed?.error) throw failed.error;
+    }
+
+    input.onProgress?.('Finishing story…');
 
     const first = uploaded[0] ?? null;
 
@@ -1311,12 +1341,15 @@ export async function publishMaritesStory(input: {
     // Immediately use the same provider-aware source as feed refreshes.
     // A newly uploaded AWS video has no object in Supabase to sign.
     let publishedVideoUrl: string | null = null;
+    let publishedVideoPreviewUrl: string | null = null;
     if (input.video) {
       try {
         const rows = await loadCommunityPostMediaByPostIds([createdPostId]);
-        publishedVideoUrl = rows[createdPostId]?.find(
+        const publishedVideo = rows[createdPostId]?.find(
           (row) => String(row.media_mime_type ?? '').startsWith('video/'),
-        )?.media_url ?? null;
+        );
+        publishedVideoUrl = publishedVideo?.media_url ?? null;
+        publishedVideoPreviewUrl = publishedVideo?.preview_url ?? null;
       } catch {
         // Publication already committed; next feed refresh can recover URL.
       }
@@ -1332,6 +1365,7 @@ export async function publishMaritesStory(input: {
       photo_uri: input.video ? null : (signedPhotos.find(Boolean) ?? null),
       photo_paths: input.video ? [] : uploaded.map((item) => item.media_path),
       video_uri: input.video ? (publishedVideoUrl || input.video.uri) : null,
+      video_preview_uri: input.video ? publishedVideoPreviewUrl : null,
       music_track: input.musicTrack ?? null,
       music_clip_start_seconds: localStory.music_clip_start_seconds,
       mentions: [],

@@ -1,0 +1,93 @@
+{
+  "baseline": "44567dbc8b912c2ac35c64058ce056c00d0d70cf",
+  "objective": "Exact-scope dashboard action navigation and translucent Genesis Home cards",
+  "paths": [
+    "src/lib/buklodScopeActionRoute.ts",
+    "src/features/season2/genesis/genesisHomeSurface.ts",
+    "src/components/BuklodScopeActionCenterSlot.tsx",
+    "src/components/BuklodScopeHomeDashboard.tsx",
+    "src/app/organizations/join-requests.tsx",
+    "src/lib/buklodNotificationNavigation.ts",
+    "src/components/BuklodClusterHomeCommandCenterImpl.tsx",
+    "src/components/BuklodClusterJoinRequestAction.tsx",
+    "src/components/BuklodOrgHomeBayanihanCard.tsx",
+    "src/components/BuklodScopeFaithMonitoringDoor.tsx",
+    "src/components/BuklodOrgHomeClusterCard.tsx",
+    "src/components/BuklodScopeBuklodLessonPanel.tsx",
+    "src/components/BuklodScopeFundCard.tsx",
+    "src/components/BuklodScopeAttendanceCard.tsx",
+    "src/components/BuklodReportDoorCard.tsx",
+    "src/components/BuklodScopeProfilePhoto.tsx",
+    "src/components/BuklodNonFaithEncouragementDoor.tsx",
+    "src/components/BuklodScopeBPTop10.tsx",
+    "src/components/BuklodHomeCheckinToday.tsx",
+    "src/components/BuklodHomeScopeBulletins.tsx",
+    "src/components/BuklodHomeFaithPanel.tsx",
+    "tests/genesis-home-action-cards-20261129.test.mjs",
+    "scripts/prepare-genesis-206-modern-completion-20261129.sh",
+    ".buklod/scopes/genesis-home-action-cards-20261129.json"
+  ],
+  "backendMutation": false,
+  "productionMutation": false,
+  "requires": [
+    "source regression",
+    "TypeScript",
+    "existing ad/navigation gates",
+    "device acceptance",
+    "compatible staging OTA"
+  ],
+  "contractVersion": 2,
+  "historicalMetadataNormalization": true,
+  "baseRef": "44567dbc8b912c2ac35c64058ce056c00d0d70cf",
+  "productionBaselineEvidence": "Historical source receipt only. Original no-mutation/hold fields retained. No live release evidence inferred.",
+  "chosenApproach": "Exact-scope action routes and translucent cards; preserve original navigation/authorization boundaries.",
+  "selectionRationale": "Normalize archival metadata for cumulative source review only; original evidence and hold status remain unchanged.",
+  "preserveBehaviors": [
+    "Exact-scope action routes and translucent cards; preserve original navigation/authorization boundaries.",
+    "No production authorization inferred."
+  ],
+  "alternativeApproaches": [
+    "Discard historical record: loses traceability.",
+    "Treat historical record as live approval: rejected."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "acceptanceChecks": [
+    "source regression",
+    "TypeScript",
+    "existing ad/navigation gates",
+    "device acceptance",
+    "compatible staging OTA"
+  ],
+  "allowedPaths": [
+    "src/lib/buklodScopeActionRoute.ts",
+    "src/features/season2/genesis/genesisHomeSurface.ts",
+    "src/components/BuklodScopeActionCenterSlot.tsx",
+    "src/components/BuklodScopeHomeDashboard.tsx",
+    "src/app/organizations/join-requests.tsx",
+    "src/lib/buklodNotificationNavigation.ts",
+    "src/components/BuklodClusterHomeCommandCenterImpl.tsx",
+    "src/components/BuklodClusterJoinRequestAction.tsx",
+    "src/components/BuklodOrgHomeBayanihanCard.tsx",
+    "src/components/BuklodScopeFaithMonitoringDoor.tsx",
+    "src/components/BuklodOrgHomeClusterCard.tsx",
+    "src/components/BuklodScopeBuklodLessonPanel.tsx",
+    "src/components/BuklodScopeFundCard.tsx",
+    "src/components/BuklodScopeAttendanceCard.tsx",
+    "src/components/BuklodReportDoorCard.tsx",
+    "src/components/BuklodScopeProfilePhoto.tsx",
+    "src/components/BuklodNonFaithEncouragementDoor.tsx",
+    "src/components/BuklodScopeBPTop10.tsx",
+    "src/components/BuklodHomeCheckinToday.tsx",
+    "src/components/BuklodHomeScopeBulletins.tsx",
+    "src/components/BuklodHomeFaithPanel.tsx",
+    "tests/genesis-home-action-cards-20261129.test.mjs",
+    "scripts/prepare-genesis-206-modern-completion-20261129.sh",
+    ".buklod/scopes/genesis-home-action-cards-20261129.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-home-action-cards-20261129.test.mjs"
+  ],
+  "productionOtaAuthorized": false
+}

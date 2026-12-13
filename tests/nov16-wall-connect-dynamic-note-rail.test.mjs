@@ -33,6 +33,6 @@ test('Long Notes, editing, 56dp avatars, ranking and ads remain intact', () => {
   assert.match(block(connect, 'noteZoneEditing'), /height:\s*NOTE_ZONE_HEIGHT/);
   assert.match(wall, /onSave=\{persistSelfNote\}/);
   assert.match(connect, /onSave=\{onSaveSelfNote\}/);
-  assert.match(inbox, /BuklodFirstViewAd/);
+  assert.match(inbox, /<BuklodAdMobBanner placement="messages" placementId=\{item.id\} format="inline" maxHeight=\{50\} requireViewport showLabel/);
   assert.match(feed, /BuklodFirstViewAd/);
 });

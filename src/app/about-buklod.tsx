@@ -14,6 +14,7 @@ import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
+import BuklodOpenDiscipleshipStatement from '@/components/formation/BuklodOpenDiscipleshipStatement';
 import {
   BUKLOD_FOUNDER,
   BUKLOD_PRINCIPLES,
@@ -98,6 +99,8 @@ export default function AboutBuklodScreen() {
           </Text>
           <Text style={[styles.signoff, { color: theme.textMuted }]}>— Faustino Jr. M. Gabut</Text>
         </View>
+
+        <BuklodOpenDiscipleshipStatement initiallyExpanded />
 
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>My Story</Text>
         <Text style={[styles.introduction, { color: theme.textSecondary }]}>{BUKLOD_FOUNDER.introduction}</Text>

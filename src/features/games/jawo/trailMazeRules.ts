@@ -31,12 +31,13 @@ function shuffle<T>(list: T[], rand: () => number): T[] {
   }
   return result;
 }
-export function makeMazeLevel(level: number): MazeLevel {
+export function makeMazeLevel(level: number, variation = 0): MazeLevel {
   const spec = MAZE_SPECS[level];
   if (!spec || !Number.isInteger(level)) throw new Error('Invalid maze level');
   const size = spec.size;
   const grid = Array.from({ length: size }, () => Array<number>(size).fill(1));
-  const rand = random(spec.seed);
+  const seed = (spec.seed ^ Math.imul(variation | 0, 0x9e3779b1)) || spec.seed;
+  const rand = random(seed);
   const stack: MazeCell[] = [{ row: 1, col: 1 }];
   grid[1][1] = 0;
   while (stack.length > 0) {
@@ -67,11 +68,11 @@ export function makeMazeLevel(level: number): MazeLevel {
   const relics = spaced.slice(0, spec.relics);
   if (relics.length !== spec.relics || grid[exit.row][exit.col] !== 0)
     throw new Error('Maze generation was not solvable');
-  return { size, grid, exit, relics, seed: spec.seed, maxMoves: size * size * 4 };
+  return { size, grid, exit, relics, seed, maxMoves: size * size * 4 };
 }
-export function createMazeRun(level: number): MazeRun {
+export function createMazeRun(level: number, variation = 0): MazeRun {
   return {
-    level, board: makeMazeLevel(level), position: { row: 1, col: 1 },
+    level, board: makeMazeLevel(level, variation), position: { row: 1, col: 1 },
     found: [], moves: 0, status: 'playing', score: 0,
   };
 }

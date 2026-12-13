@@ -1,13 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useBuklodPresentation } from '@/hooks/useBuklodPresentation';
+import type { BuklodThemeRoles } from '@/lib/buklodTheme';
 import {
   DEFAULT_BUKLOD_SOUND_SETTINGS,
+  BUKLOD_SOUND_PROFILES,
   getBuklodSoundSettings,
   playBuklodCue,
   saveBuklodSoundSettings,
   type BuklodSoundCategory,
-  type BuklodSoundProfile,
   type BuklodSoundVolume,
   type BuklodSoundCue,
   type BuklodSoundSettings,
@@ -29,6 +31,9 @@ const choices: Array<{
 ];
 
 export default function BuklodSoundSettingsScreen() {
+  const {theme,scrollBottomInset}=useBuklodPresentation();
+  const styles=useMemo(()=>createStyles(theme),[theme]);
+  const saveLock=useRef(false);
   const [settings, setSettings] = useState<BuklodSoundSettings>(DEFAULT_BUKLOD_SOUND_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,7 +49,8 @@ export default function BuklodSoundSettingsScreen() {
   }, []);
 
   const update = async <K extends keyof BuklodSoundSettings>(key: K, value: BuklodSoundSettings[K]) => {
-    if (saving) return;
+    if (saveLock.current || loading) return;
+    saveLock.current=true;
     const previous = settings;
     const next = { ...settings, [key]: value };
     setSettings(next);
@@ -55,12 +61,13 @@ export default function BuklodSoundSettingsScreen() {
       setSettings(previous);
       Alert.alert('Could not save', 'Sound settings were not changed. Please try again.');
     } finally {
+      saveLock.current=false;
       setSaving(false);
     }
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content,{paddingBottom:Math.max(50,scrollBottomInset)}]}>
       <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
         <Text style={styles.backText}>‹ Back</Text>
       </Pressable>
@@ -70,21 +77,19 @@ export default function BuklodSoundSettingsScreen() {
         <Text style={styles.label}>Sound style</Text>
         <Text style={styles.sub}>All choices use existing BUKLOD sounds—no additional download required.</Text>
         <View style={styles.optionRow}>
-          {([
-            {id:'classic',name:'Classic',hint:'Original BUKLOD'},
-            {id:'gentle',name:'Gentle',hint:'Subtle & brief'},
-            {id:'celebration',name:'Celebration',hint:'Lively feedback'},
-          ] as const).map(item=><Pressable key={item.id} accessibilityRole="button"
+          {BUKLOD_SOUND_PROFILES.map(item=><Pressable key={item.id} accessibilityRole="button"
             accessibilityState={{selected:settings.soundProfile===item.id}}
             disabled={loading||saving}
-            onPress={()=>void update('soundProfile',item.id as BuklodSoundProfile)}
+            onPress={()=>void update('soundProfile',item.id)}
             style={[styles.option,settings.soundProfile===item.id&&styles.selected]}>
             <Text style={styles.optionTitle}>{item.name}</Text>
             <Text style={styles.optionHint}>{item.hint}</Text>
           </Pressable>)}
         </View>
-        <Pressable accessibilityRole="button" onPress={()=>void playBuklodCue('community',{preview:true})}
-          style={styles.preview}><Text style={styles.previewText}>▶ Preview selected style</Text></Pressable>
+        <Text style={styles.sub}>Classic, Gentle and Celebration retain their existing sounds. New styles remix bundled tones; no extra download.</Text>
+        <View style={styles.optionRow}>
+          {([{cue:'message',label:'Message'},{cue:'community',label:'Community'},{cue:'achievement',label:'Achievement'}] as const).map(item=><Pressable key={item.cue} accessibilityRole="button" accessibilityLabel={'Preview selected style: '+item.label} disabled={loading||saving} onPress={()=>void playBuklodCue(item.cue,{preview:true})} style={styles.preview}><Text style={styles.previewText}>▶ {item.label}</Text></Pressable>)}
+        </View>
       </View>
       <View style={styles.group}>
         <Text style={styles.label}>Playback volume</Text>
@@ -110,6 +115,7 @@ export default function BuklodSoundSettingsScreen() {
             {!!item.preview && (
               <Pressable
                 accessibilityRole="button"
+                disabled={loading||saving}
                 onPress={() => void playBuklodCue(item.preview!,{preview:true})}
                 style={styles.preview}
               >
@@ -121,7 +127,7 @@ export default function BuklodSoundSettingsScreen() {
             disabled={loading || saving}
             value={settings[item.category]}
             onValueChange={value => void update(item.category, value)}
-            trackColor={{ false: '#BDD2CF', true: '#4CA58D' }}
+            trackColor={{ false: theme.border, true: theme.accent }}
           />
         </View>
       ))}
@@ -141,25 +147,25 @@ export default function BuklodSoundSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F2F7F6' },
+const createStyles=(theme:BuklodThemeRoles)=>StyleSheet.create({
+  page: { flex: 1, backgroundColor: theme.canvas },
   content: { padding: 20, paddingBottom: 50, gap: 12 },
   back: { paddingVertical: 8, alignSelf: 'flex-start' },
-  backText: { color: '#176F69', fontSize: 16, fontWeight: '700' },
-  title: { color: '#153B39', fontSize: 25, fontWeight: '800' },
-  help: { color: '#526B69', fontSize: 14, lineHeight: 21, marginBottom: 10 },
-  row: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  backText: { color: theme.textPrimary, fontSize: 16, fontWeight: '700' },
+  title: { color: theme.textPrimary, fontSize: 25, fontWeight: '800' },
+  help: { color: theme.textSecondary, fontSize: 14, lineHeight: 21, marginBottom: 10 },
+  row: { backgroundColor: theme.surface, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   description: { flex: 1 },
-  label: { color: '#153B39', fontWeight: '700', fontSize: 15 },
-  sub: { color: '#657B78', fontSize: 12, lineHeight: 17, marginTop: 4 },
+  label: { color: theme.textPrimary, fontWeight: '700', fontSize: 15 },
+  sub: { color: theme.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 4 },
   preview: { paddingVertical: 8, alignSelf: 'flex-start', marginTop: 3 },
-  previewText: { color: '#176F69', fontWeight: '700', fontSize: 12 },
-  foot: { color: '#627D7A', lineHeight: 19, fontSize: 12, padding: 8 },
-  group:{padding:16,backgroundColor:'#FFFFFF',borderRadius:13,gap:9},
+  previewText: { color: theme.textPrimary, fontWeight: '700', fontSize: 12 },
+  foot: { color: theme.textMuted, lineHeight: 19, fontSize: 12, padding: 8 },
+  group:{padding:16,backgroundColor:theme.surface,borderRadius:13,gap:9},
   optionRow:{flexDirection:'row',flexWrap:'wrap',gap:8},
-  option:{flex:1,minWidth:90,padding:11,borderRadius:10,borderWidth:1,borderColor:'#CFE0D6',
-    backgroundColor:'#F8FBF9',alignItems:'center',gap:3},
-  selected:{backgroundColor:'#E1F3E9',borderColor:'#1B8162',borderWidth:2},
-  optionTitle:{color:'#174C3D',fontWeight:'900',fontSize:12},
-  optionHint:{color:'#637A71',fontSize:10,textAlign:'center'},
+  option:{flex:1,minWidth:90,padding:11,borderRadius:10,borderWidth:1,borderColor:theme.border,
+    backgroundColor:theme.surfaceElevated,alignItems:'center',gap:3},
+  selected:{backgroundColor:theme.accentSoft,borderColor:theme.accent,borderWidth:2},
+  optionTitle:{color:theme.textPrimary,fontWeight:'900',fontSize:12},
+  optionHint:{color:theme.textSecondary,fontSize:10,textAlign:'center'},
 });

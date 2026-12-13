@@ -26,6 +26,8 @@ import {
 import { enterScopedWorkspace } from '@/lib/buklodScopeRoute';
 
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
+import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
+import type { BuklodThemeRoles } from '@/lib/buklodTheme';
 
 import {
   ClusterDetails,
@@ -77,6 +79,8 @@ function ActionButton({
   outline?: boolean;
   disabled?: boolean;
 }) {
+  const { theme } = useBuklodTheme();
+  const styles = createStyles(theme);
   return (
     <Pressable
       onPress={onPress}
@@ -92,6 +96,7 @@ function ActionButton({
         style={[
           styles.buttonText,
           outline && styles.buttonTextOutline,
+          danger && styles.buttonTextDanger,
         ]}
       >
         {title}
@@ -101,6 +106,9 @@ function ActionButton({
 }
 
 export default function ClusterDetailScreen() {
+  const { theme } = useBuklodTheme();
+  const styles = createStyles(theme);
+  const opening = useRef(false);
   const params =
     useLocalSearchParams<{
       id?: string;
@@ -359,14 +367,16 @@ export default function ClusterDetailScreen() {
   };
 
   const openClusterHome = async () => {
-    await enterScopedWorkspace(
-      selectScope,
-      scopeId,
-      {
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      await enterScopedWorkspace(selectScope, scopeId, {
         section: 'home',
         navigation: 'replace',
-      }
-    );
+      });
+    } finally {
+      opening.current = false;
+    }
   };
 
   const confirmLeave = () => {
@@ -474,7 +484,7 @@ export default function ClusterDetailScreen() {
           {Number(
             cluster.member_count || 0
           ).toLocaleString()}
-          {' members'}
+          {Number(cluster.member_count || 0) === 1 ? ' member' : ' members'}
         </Text>
 
         {!!cluster.description && (
@@ -493,7 +503,7 @@ export default function ClusterDetailScreen() {
           {!!membership && (
             <View style={styles.status}>
               <Text style={styles.statusText}>
-                {membership}
+                {membership === 'ACTIVE' ? (cluster.is_admin ? 'ADMIN' : 'MEMBER') : membership}
               </Text>
             </View>
           )}
@@ -610,7 +620,7 @@ export default function ClusterDetailScreen() {
               title="OPEN CLUSTER HOME"
               disabled={busy}
               onPress={() =>
-                void openClusterHome()
+                void openClusterHome().catch(error => Alert.alert('Cluster Home', messageOf(error)))
               }
             />
 
@@ -642,10 +652,10 @@ export default function ClusterDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: BuklodThemeRoles) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F5F7F6',
+    backgroundColor: theme.canvas,
   },
 
   content: {
@@ -659,14 +669,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 14,
     padding: 24,
-    backgroundColor: '#F5F7F6',
+    backgroundColor: theme.canvas,
   },
 
   hero: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.cardSurface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E1E7E3',
+    borderColor: theme.border,
     padding: 18,
     gap: 9,
   },
@@ -675,29 +685,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1.5,
-    color: '#2D6A4F',
+    color: theme.accent,
   },
 
   title: {
     fontSize: 28,
     lineHeight: 33,
     fontWeight: '900',
-    color: '#19362A',
+    color: theme.textPrimary,
   },
 
   meta: {
-    color: '#748079',
+    color: theme.textSecondary,
     fontWeight: '700',
     fontSize: 12,
   },
 
   description: {
-    color: '#526259',
+    color: theme.textSecondary,
     lineHeight: 20,
   },
 
   inviteOnly: {
-    color: '#617068',
+    color: theme.textSecondary,
     lineHeight: 20,
     fontSize: 13,
   },
@@ -709,27 +719,27 @@ const styles = StyleSheet.create({
   },
 
   status: {
-    backgroundColor: '#EDF3EF',
+    backgroundColor: theme.surfaceMuted,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
 
   statusText: {
-    color: '#436052',
+    color: theme.textPrimary,
     fontSize: 10,
     fontWeight: '900',
   },
 
   adminStatus: {
-    backgroundColor: '#DFF2E7',
+    backgroundColor: theme.accentSoft,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
 
   adminStatusText: {
-    color: '#236043',
+    color: theme.accent,
     fontSize: 10,
     fontWeight: '900',
   },
@@ -737,15 +747,15 @@ const styles = StyleSheet.create({
   sectionTitle: {
     marginTop: 14,
     fontSize: 13,
-    color: '#365347',
+    color: theme.textPrimary,
     fontWeight: '900',
     letterSpacing: 1,
   },
 
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.cardSurface,
     borderWidth: 1,
-    borderColor: '#E1E7E3',
+    borderColor: theme.border,
     borderRadius: 16,
     padding: 14,
     gap: 9,
@@ -755,18 +765,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 0.7,
-    color: '#496056',
+    color: theme.textSecondary,
     marginTop: 3,
   },
 
   input: {
     minHeight: 46,
     borderWidth: 1,
-    borderColor: '#D8E1DC',
+    borderColor: theme.border,
     borderRadius: 11,
-    backgroundColor: '#FAFBFA',
+    backgroundColor: theme.inputSurface,
     paddingHorizontal: 12,
-    color: '#1C362B',
+    color: theme.textPrimary,
   },
 
   multiline: {
@@ -778,33 +788,33 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#DFE6E2',
+    borderColor: theme.border,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
   },
 
   visibilityActive: {
-    borderColor: '#2D6A4F',
-    backgroundColor: '#F0F7F3',
+    borderColor: theme.accent,
+    backgroundColor: theme.accentSoft,
   },
 
   visibilityText: {
     flex: 1,
     fontWeight: '800',
-    color: '#40544A',
+    color: theme.textPrimary,
   },
 
   checkText: {
-    color: '#2D6A4F',
+    color: theme.accent,
     fontWeight: '900',
     fontSize: 10,
   },
 
   personCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.cardSurface,
     borderWidth: 1,
-    borderColor: '#E1E7E3',
+    borderColor: theme.border,
     borderRadius: 14,
     padding: 13,
     gap: 8,
@@ -814,17 +824,17 @@ const styles = StyleSheet.create({
   },
 
   personName: {
-    color: '#243C31',
+    color: theme.textPrimary,
     fontWeight: '900',
   },
 
   muted: {
-    color: '#748079',
+    color: theme.textSecondary,
     fontSize: 12,
   },
 
   notFound: {
-    color: '#263F34',
+    color: theme.textPrimary,
     fontWeight: '900',
     fontSize: 20,
   },
@@ -841,27 +851,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 11,
-    backgroundColor: '#2D6A4F',
+    backgroundColor: theme.buttonPrimary,
   },
 
   buttonOutline: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.cardSurface,
     borderWidth: 1,
-    borderColor: '#2D6A4F',
+    borderColor: theme.accent,
   },
 
   buttonDanger: {
-    backgroundColor: '#9E2A2B',
+    backgroundColor: theme.surface,
+    borderWidth: 1,
+    borderColor: theme.danger,
   },
 
   buttonText: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: theme.onAccent,
   },
 
   buttonTextOutline: {
-    color: '#2D6A4F',
+    color: theme.accent,
+  },
+
+  buttonTextDanger: {
+    color: theme.danger,
   },
 
   searchRow: {
@@ -873,16 +889,16 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     borderWidth: 1,
-    borderColor: '#D8E1DC',
+    borderColor: theme.border,
     borderRadius: 11,
     paddingHorizontal: 11,
-    color: '#1C362B',
+    color: theme.textPrimary,
   },
 
   empty: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.cardSurface,
     borderWidth: 1,
-    borderColor: '#E1E7E3',
+    borderColor: theme.border,
     borderRadius: 14,
     padding: 15,
   },

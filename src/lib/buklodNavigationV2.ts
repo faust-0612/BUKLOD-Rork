@@ -5,7 +5,10 @@ export type BuklodFeatureLink = {
   route: string;
   aliases: readonly string[];
 };
+/** Keep hidden while the guarded coordinator route and backend are in standby. */
+export const COORDINATOR_NAVIGATION_ENABLED: boolean = false;
 export const BUKLOD_FEATURE_LINKS: readonly BuklodFeatureLink[] = [
+  ...(COORDINATOR_NAVIGATION_ENABLED ? [{ id: 'coordinator', title: 'Community Coordinator', route: '/community-coordinator', aliases: ['coordinator','barangay coordinator','municipal coordinator','welfare','leadership'] }] : []),
   { id: 'wall', title: 'Community Wall', route: '/buklod', aliases: ['post', 'magpost', 'community', 'feed', 'photo'] },
   { id: 'connect', title: 'Connect', route: '/messages', aliases: ['chat', 'message', 'usapan', 'mensahe', 'tawag'] },
   { id: 'cluster', title: 'My Cluster', route: '/clusters', aliases: ['grupo', 'members', 'kasapi', 'how to join cluster', 'paano sumali sa cluster'] },
@@ -37,13 +40,18 @@ export const BUKLOD_FEATURE_LINKS: readonly BuklodFeatureLink[] = [
   { id:'announcements', title:'Public Announcements', route:'/hub', aliases:['announcement','announcements','public notice','bulletin','advisory'] },
 ];
 
+/** Both seasons share Kingdom navigation; route-level guards retain other restrictions. */
+export function getBuklodFeatureLinks(_genesisMain: boolean): readonly BuklodFeatureLink[] {
+  return BUKLOD_FEATURE_LINKS;
+}
+
 export function normalizeBuklodFeatureSearch(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim().replace(/\s+/g, ' ');
 }
 
 const QUESTION_WORDS=new Set(['how','what','where','when','do','does','can','i','you','me','my','is','are','the','to','in','of','for','with','and','show','find','see','check','open','paano','ko','ang','ng','sa','na','ba','mga','nasa','nasaan','pwede','pwedeng','makita','yung','ung','ano','saan']);
 /** No network, no behavior tracking, no privileged/admin destinations and no private content search. */
-export function findBuklodFeatures(query: string, maxResults = 5): BuklodFeatureLink[] {
+export function findBuklodFeatures(query: string, maxResults = 5, links: readonly BuklodFeatureLink[] = BUKLOD_FEATURE_LINKS): BuklodFeatureLink[] {
   const q = normalizeBuklodFeatureSearch(query);
   if (q.length < 2) return [];
   const max = Number.isFinite(maxResults) ? Math.max(0, Math.floor(maxResults)) : 5;
@@ -59,7 +67,7 @@ export function findBuklodFeatures(query: string, maxResults = 5): BuklodFeature
     if(coverage>0)return 15+Math.round(30*coverage/tokens.length);
     return 0;
   };
-  return BUKLOD_FEATURE_LINKS.map(item=>({item,rank:score(item)}))
+  return links.map(item=>({item,rank:score(item)}))
     .filter(row=>row.rank>0).sort((a,b)=>b.rank-a.rank)
     .slice(0,max).map(row=>row.item);
 }

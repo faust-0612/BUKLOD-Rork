@@ -1,0 +1,36 @@
+{
+  "contractVersion": 2,
+  "objective": "Prevent duplicate canonical Wall create/reward on ambiguous publish through an isolated additive standby receipt.",
+  "baseRef": "d38e95c435f1a12e4777b031099c1a06018dc9d6",
+  "productionBaselineEvidence": "Read-only live catalog confirms canonical create v3 and attachment v7 and existing reward triggers; receipt not deployed.",
+  "chosenApproach": "Owner-bound private transaction receipt and canonical write delegation, no new production grants.",
+  "selectionRationale": "Atomic write avoids ambiguous create/attach split and preserves existing policy and triggers.",
+  "preserveBehaviors": [
+    "Existing canonical APIs, legacy users, media and reward policy unchanged.",
+    "No client grant, production migration, or release."
+  ],
+  "alternativeApproaches": [
+    "Blind client replay rejected: duplicate posts and awards.",
+    "Replacing canonical insert rejected: bypasses established authorization and reward rules."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media"
+  ],
+  "regressionTests": [
+    "tests/genesis-wall-publish-receipt-security.test.mjs"
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/genesis_wall_publish_receipt_candidate.sql",
+    "scripts/db-reconcile/run-genesis-wall-publish-receipt-fixture.mjs",
+    "tests/genesis-wall-publish-receipt-security.test.mjs",
+    ".github/workflows/genesis-wall-publish-receipt-qa.yml",
+    "docs/genesis-wall-publish-receipt.md",
+    ".buklod/scopes/genesis-wall-publish-receipt-20261206.json"
+  ],
+  "acceptanceChecks": [
+    "Disposable fixture tests exact replay, conflict, owner isolation, attachment rollback and deleted-post replay.",
+    "No production activation. Client outbox and multi-session real-schema rehearsal remain required."
+  ],
+  "lockedFeatureChanges": []
+}

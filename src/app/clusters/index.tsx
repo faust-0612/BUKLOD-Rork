@@ -22,6 +22,7 @@ import {
   View,
 } from 'react-native';
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -37,12 +38,20 @@ import {
 } from '@/lib/buklodClusters';
 import { clusterScopeManageRoute } from '@/lib/buklodCluster';
 import { enterScopedWorkspace } from '@/lib/buklodScopeRoute';
+import { isSubOrganizationScope } from '@/lib/buklodScope';
+import { isActiveMembershipStatus, organizationScopeManageRoute } from '@/lib/buklodOrganization';
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import {useBuklodScopePhoto} from '@/hooks/useBuklodScopePhoto';
 import { getBuklodCardTone, getStableBuklodCardTone, isBuklodDarkPaletteId, type BuklodCardToneName } from '@/lib/buklodCardTones';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
+import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
+import { GenesisCosmosBackground } from '@/features/season2/genesis/GenesisVisuals';
+
+import { createClusterOpenHistory, rankOpenedClusters, type ClusterOpenHistory } from '@/lib/buklodClusterOpenHistory';
+
+const clusterOpenHistory = createClusterOpenHistory(AsyncStorage);
 
 function messageOf(error: unknown) {
   if (error && typeof error === 'object' && 'code' in error &&
@@ -234,7 +243,7 @@ function DashboardMetric({
   );
 }
 
-type ClusterDirectorySection = 'mine' | 'discover' | 'invitations' | 'pending';
+type ClusterDirectorySection = 'mine' | 'organizations' | 'suborganizations' | 'discover' | 'invitations' | 'pending';
 
 // Session-memory cache: never persist private membership across app restarts.
 // A successful mutation invalidates it before any follow-up read.
@@ -266,6 +275,12 @@ export default function ClustersScreen() {
 
 function ClusterDirectory({ owner }: { owner: string }) {
   const { theme } = useBuklodTheme();
+  const genesisClusterCanvas = isGenesisPreviewBuild();
+  const [clusterFocused, setClusterFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setClusterFocused(true);
+    return () => setClusterFocused(false);
+  }, []));
   useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'android') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -274,13 +289,31 @@ function ClusterDirectory({ owner }: { owner: string }) {
     });
     return () => listener.remove();
   }, []));
-  const { selectScope, scopes } = useBuklodScope();
+  const { selectScope, scopes, loading: scopesLoading, error: scopesError, refresh: refreshScopes } = useBuklodScope();
   const { online } = useNetwork();
+  const [openHistory, setOpenHistory] = useState<ClusterOpenHistory>({});
+  const opening = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!owner) return;
+    let focused = true;
+    void clusterOpenHistory.load(owner).then(history => {
+      if (focused) setOpenHistory(history);
+    }).catch(() => {});
+    return () => { focused = false; };
+  }, [owner]));
+
   const openCluster = useCallback((id: string) => {
-    void enterScopedWorkspace(selectScope, id, { section: 'home', navigation: 'replace' }).catch((error) => {
-      Alert.alert('Cluster Home', messageOf(error));
-    });
-  }, [selectScope]);
+    if (!owner || opening.current || clusterMemory.owner !== owner) return;
+    opening.current = true;
+    void enterScopedWorkspace(selectScope, id, { section: 'home', navigation: 'replace' })
+      .then(() => {
+        void clusterOpenHistory.record(owner, id).catch(() => {});
+      })
+      .catch(error => {
+        if (clusterMemory.owner === owner) Alert.alert('Cluster Home', messageOf(error));
+      })
+      .finally(() => { opening.current = false; });
+  }, [owner, selectScope]);
   // Profile and Cluster tab share this already account-isolated scope snapshot.
   // It is a display-only fallback; server authorization still controls actions.
   const savedScopeClusters = useMemo<ClusterSummary[]>(() => scopes
@@ -307,6 +340,10 @@ function ClusterDirectory({ owner }: { owner: string }) {
   const [query, setQuery] = useState('');
   const [section, setSection] = useState<ClusterDirectorySection>('mine');
   const [myQuery, setMyQuery] = useState('');
+  const [orgQuery, setOrgQuery] = useState('');
+  const [subOrgQuery, setSubOrgQuery] = useState('');
+  const [orgRefreshing, setOrgRefreshing] = useState(false);
+  const organizationRefreshInFlight = useRef(false);
   const [showAllMyClusters, setShowAllMyClusters] = useState(false);
   const [showAllSuggested, setShowAllSuggested] = useState(false);
 
@@ -425,13 +462,11 @@ function ClusterDirectory({ owner }: { owner: string }) {
     : myClusters, [usingSavedClusters, savedScopeClusters, myClusters]);
 
   const activeClusters = useMemo(
-    () =>
-      visibleMyClusters.filter(
-        (item) =>
-          item.membership_status ===
-          'ACTIVE'
-      ),
-    [visibleMyClusters]
+    () => rankOpenedClusters(
+      visibleMyClusters.filter(item => item.membership_status === 'ACTIVE'),
+      openHistory
+    ),
+    [visibleMyClusters, openHistory]
   );
 
   const invitations = useMemo(
@@ -472,6 +507,54 @@ function ClusterDirectory({ owner }: { owner: string }) {
     ? discoverableClusters.slice(0, 20)
     : discoverableClusters.slice(0, 6);
 
+  // Reuse the account-isolated provider; never enumerate private scopes or broaden access.
+  const joinedOrganizations = useMemo(() => {
+    if (!owner) return [];
+    return scopes.filter(scope =>
+      scope.scope_type === 'ORGANIZATION' &&
+      isActiveMembershipStatus(scope.membership_status) &&
+      !['DELETED', 'ARCHIVED', 'SUSPENDED', 'INACTIVE'].includes(String(scope.scope_status ?? '').toUpperCase())
+    ).sort((a, b) => a.name.localeCompare(b.name));
+  }, [owner, scopes]);
+  const roots = useMemo(() => joinedOrganizations.filter(scope => !isSubOrganizationScope(scope)), [joinedOrganizations]);
+  const subOrganizations = useMemo(() => joinedOrganizations.filter(isSubOrganizationScope), [joinedOrganizations]);
+  const parentNames = useMemo(() => new Map(joinedOrganizations.map(scope => [scope.scope_id, scope.name])), [joinedOrganizations]);
+  const isOrganizationSection = section === 'organizations' || section === 'suborganizations';
+  const isSubOrgSection = section === 'suborganizations';
+  const organizationLabel = isSubOrgSection ? 'Sub-organizations' : 'Organizations';
+  const organizationQuery = isSubOrgSection ? subOrgQuery : orgQuery;
+  const setOrganizationQuery = isSubOrgSection ? setSubOrgQuery : setOrgQuery;
+  const organizationRows = isSubOrgSection ? subOrganizations : roots;
+  const filteredOrganizations = useMemo(() => {
+    const search = organizationQuery.trim().toLocaleLowerCase();
+    return organizationRows.filter(scope => !search ||
+      [scope.name, parentNames.get(scope.parent_scope_id ?? '') ?? ''].some(value => value.toLocaleLowerCase().includes(search)));
+  }, [organizationRows, organizationQuery, parentNames]);
+
+  const openOrganization = useCallback((id: string) => {
+    if (!owner || opening.current || clusterMemory.owner !== owner ||
+        !joinedOrganizations.some(scope => scope.scope_id === id)) return;
+    opening.current = true;
+    void enterScopedWorkspace(selectScope, id, { section: 'home', navigation: 'push' })
+      .catch(error => {
+        if (clusterMemory.owner === owner) Alert.alert('Organization Home', messageOf(error));
+      })
+      .finally(() => { opening.current = false; });
+  }, [owner, selectScope, joinedOrganizations]);
+
+  const refreshOrganizations = useCallback(async () => {
+    if (!owner || !online || organizationRefreshInFlight.current) return;
+    organizationRefreshInFlight.current = true;
+    setOrgRefreshing(true);
+    try { await refreshScopes(); }
+    catch (error) {
+      if (clusterMemory.owner === owner) Alert.alert('Organizations', messageOf(error));
+    } finally {
+      organizationRefreshInFlight.current = false;
+      if (clusterMemory.owner === owner) setOrgRefreshing(false);
+    }
+  }, [owner, online, refreshScopes]);
+
   const sections: Array<{
     key: ClusterDirectorySection;
     label: string;
@@ -479,6 +562,8 @@ function ClusterDirectory({ owner }: { owner: string }) {
     icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   }> = [
     { key: 'mine', label: 'My Clusters', count: activeClusters.length, icon: 'view-grid-outline' },
+    { key: 'organizations', label: 'Org', count: roots.length, icon: 'office-building-outline' },
+    { key: 'suborganizations', label: 'Sub-org', count: subOrganizations.length, icon: 'sitemap' },
     { key: 'discover', label: 'Explore', icon: 'compass-outline' },
     { key: 'invitations', label: 'Invites', count: invitations.length, icon: 'email-outline' },
     { key: 'pending', label: 'Requests', count: pending.length, icon: 'clock-outline' },
@@ -542,14 +627,16 @@ function ClusterDirectory({ owner }: { owner: string }) {
 
 
   return (
+    <View style={[styles.screen, { backgroundColor: genesisClusterCanvas ? '#070D22' : theme.canvas }]}>
+      {genesisClusterCanvas ? <GenesisCosmosBackground active={clusterFocused} /> : null}
     <BuklodPortalScrollView
-      style={[styles.screen, { backgroundColor: theme.canvas }]}
+      style={[styles.screen, { backgroundColor: 'transparent' }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => void load(query, true)}
+          refreshing={isOrganizationSection ? orgRefreshing : refreshing}
+          onRefresh={() => isOrganizationSection ? void refreshOrganizations() : void load(query, true)}
         />
       }
     >
@@ -557,8 +644,8 @@ function ClusterDirectory({ owner }: { owner: string }) {
         <View style={styles.heroHeading}>
           <View style={styles.heroCopy}>
             <Text style={[styles.eyebrow, {color:theme.accent}]}>BUKLOD · COMMUNITY</Text>
-            <Text allowFontScaling style={[styles.title, {color:theme.textPrimary}]}>Your Clusters</Text>
-            <Text numberOfLines={1} style={[styles.subtitle, {color:theme.textSecondary}]}>Your communities in one place</Text>
+            <Text allowFontScaling style={[styles.title, {color:theme.textPrimary}]}>Your Communities</Text>
+            <Text numberOfLines={1} style={[styles.subtitle, {color:theme.textSecondary}]}>Organizations, Sub-orgs and Clusters</Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -583,10 +670,10 @@ function ClusterDirectory({ owner }: { owner: string }) {
       {!online ? (
         <View style={styles.feedback}>
           <MaterialCommunityIcons name="cloud-off-outline" size={18} color="#956B30" />
-          <Text style={styles.feedbackText}>Offline · saved memberships are available. Search and changes need internet.</Text>
+          <Text style={styles.feedbackText}>Offline · search saved memberships locally. Discovery and changes need internet.</Text>
         </View>
       ) : null}
-      {Boolean(loadError) && online ? (
+      {Boolean(loadError) && online && !isOrganizationSection ? (
         <View style={styles.feedback}>
           <MaterialCommunityIcons name="alert-circle-outline" size={18} color="#956B30" />
           <View style={{ flex: 1, gap: 5 }}>
@@ -633,10 +720,90 @@ function ClusterDirectory({ owner }: { owner: string }) {
         <BuklodFirstViewAd placement="cluster" placementId="cluster_directory_first_view" />
       ) : null}
 
-      {loading && visibleMyClusters.length === 0 && online ? (
+      {!isOrganizationSection && loading && visibleMyClusters.length === 0 && online ? (
         <View style={styles.loading}>
           <ActivityIndicator color="#1C6B48" />
           <Text style={styles.muted}>Loading your communities…</Text>
+        </View>
+      ) : null}
+
+      {isOrganizationSection ? (
+        <View style={styles.directorySection}>
+          <View style={styles.sectionHeading}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.sectionTitle, {color:theme.textPrimary}]}>{organizationLabel}</Text>
+              <Text style={[styles.sectionNote, {color:theme.textSecondary}]}>Open your joined workspace directly.</Text>
+            </View>
+            <Text style={[styles.sectionCount, {color:theme.accent}]}>{organizationRows.length} joined</Text>
+          </View>
+          <View style={[styles.searchRow, {backgroundColor:theme.inputSurface,borderColor:theme.border}]}>
+            <MaterialCommunityIcons name="magnify" size={20} color={theme.textMuted} />
+            <TextInput
+              style={[styles.search, {color:theme.textPrimary}]}
+              placeholder={isSubOrgSection ? 'Search my sub-organizations' : 'Search my organizations'}
+              placeholderTextColor={theme.textMuted}
+              accessibilityLabel={isSubOrgSection ? 'Search my sub-organizations' : 'Search my organizations'}
+              value={organizationQuery}
+              onChangeText={setOrganizationQuery}
+              returnKeyType="search"
+            />
+            {!!organizationQuery && (
+              <Pressable accessibilityRole="button" accessibilityLabel={'Clear ' + organizationLabel + ' search'}
+                onPress={() => setOrganizationQuery('')} hitSlop={10}>
+                <MaterialCommunityIcons name="close-circle" size={20} color={theme.textMuted} />
+              </Pressable>
+            )}
+          </View>
+          {scopesLoading && organizationRows.length === 0 ? (
+            <View style={styles.loading}><ActivityIndicator color={theme.accent} />
+              <Text style={[styles.muted, {color:theme.textSecondary}]}>Loading memberships…</Text></View>
+          ) : null}
+          {online && !!scopesError ? (
+            <View style={styles.feedback}>
+              <View style={{flex:1}}>
+                <Text style={styles.feedbackText}>Could not refresh memberships. Saved results may be out of date.</Text>
+                <Pressable accessibilityRole="button" onPress={() => void refreshOrganizations()}>
+                  <Text style={styles.retryLink}>Retry loading</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+          {filteredOrganizations.map(scope => (
+            <View key={scope.scope_id} style={[styles.card, {backgroundColor:theme.cardSurface,borderColor:theme.border}]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={'Open ' + scope.name}
+                onPress={() => openOrganization(scope.scope_id)} style={styles.cardHeadPress}>
+                <View style={[styles.clusterIcon, {backgroundColor:theme.inputSurface}]}>
+                  <MaterialCommunityIcons name={isSubOrgSection ? 'sitemap' : 'office-building-outline'}
+                    color={theme.accent} size={23} />
+                </View>
+                <View style={styles.cardBody}>
+                  <Text numberOfLines={2} style={[styles.cardTitle, {color:theme.textPrimary}]}>{scope.name}</Text>
+                  <Text numberOfLines={2} style={[styles.cardMeta, {color:theme.textSecondary}]}>
+                    {isSubOrgSection ? (parentNames.get(scope.parent_scope_id ?? '') || 'Sub-organization') : 'Organization'}
+                  </Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={22} color={theme.accent} />
+              </Pressable>
+              {scope.is_admin && online ? (
+                <View style={styles.actions}>
+                  <ActionButton title="Manage" outline tone={getStableBuklodCardTone(scope.scope_id)}
+                    onPress={() => router.push(organizationScopeManageRoute(scope.scope_id, scope.name) as any)} />
+                </View>
+              ) : null}
+            </View>
+          ))}
+          {!scopesLoading && filteredOrganizations.length === 0 ? (
+            <View style={[styles.empty, {backgroundColor:theme.cardSurface,borderColor:theme.border}]}>
+              <Text style={[styles.emptyTitle, {color:theme.textPrimary}]}>{organizationQuery.trim() ? 'No matching membership' : 'No joined ' + organizationLabel.toLowerCase()}</Text>
+              <Text style={[styles.muted, {color:theme.textSecondary}]}>{organizationQuery.trim() ? 'Try another name.' : 'Join an organization or sub-organization to open it here.'}</Text>
+            </View>
+          ) : null}
+          {online ? (
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+              <ActionButton title="Explore & join" onPress={() => router.push('/organizations/join' as any)} />
+              <ActionButton title="Organization directory" outline onPress={() => router.push('/organizations/manage' as any)} />
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -836,6 +1003,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
       ) : null}
 
     </BuklodPortalScrollView>
+    </View>
   );
 }
 

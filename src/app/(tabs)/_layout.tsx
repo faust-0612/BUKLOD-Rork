@@ -1,5 +1,6 @@
 import { buklodDashboardRoute, isBuklodDashboardScrollCompact, subscribeBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import BuklodDashboardContextBar from '@/components/BuklodDashboardContextBar';
+import { GENESIS_IDENTITY, GENESIS_PALETTE, isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContract';
 import BuklodDashboardAdWarmup from '@/components/BuklodDashboardAdWarmup';
 import BuklodAndroidDashboardTabs from '@/components/BuklodAndroidDashboardTabs';
 import BuklodHeaderSponsor from '@/components/BuklodHeaderSponsor';
@@ -19,6 +20,7 @@ import {
   Image,
   Platform,
   Pressable,
+  StatusBar,
   Text,
   useWindowDimensions,
   View,
@@ -47,9 +49,9 @@ import { buildScopedWorkspacePath, isManagedCommunityScope } from '@/lib/buklodS
  * Community Wall must be the first route instead of the retired Public Home.
  * Organization/Cluster workspaces remain route-owned by /scope.
  */
-export const unstable_settings = {
-  initialRouteName: 'buklod',
-};
+export const unstable_settings = isGenesisPreviewBuild()
+  ? { initialRouteName: 'hub' }
+  : { initialRouteName: 'buklod' };
 
 function SwipeDashboardHeader() {
   const pathname =
@@ -57,10 +59,18 @@ function SwipeDashboardHeader() {
 
   const insets =
     useSafeAreaInsets();
+  // The restored header owns the device status bar, including the Android
+  // cutout case where the safe-area provider briefly returns zero on OTA boot.
+  // Keep the normal production header inset unchanged.
+  const genesisPreview = isGenesisPreviewBuild();
+  const headerTopInset = genesisPreview && Platform.OS === 'android'
+    ? Math.max(insets.top, StatusBar.currentHeight ?? 0)
+    : insets.top;
   const { width: headerWidth, fontScale: headerFontScale } = useWindowDimensions();
   const showTagline = headerWidth >= 460 && headerFontScale <= 1.25;
-
-  const { theme } = useBuklodTheme();
+  const { theme, paletteId } = useBuklodTheme();
+  const genesisLight = genesisPreview && paletteId === 'cloudWhite';
+  const headerForeground = genesisLight ? theme.textPrimary : '#FFFFFF';
   const { unreadCount, refreshUnread } = useNotifications();
   const [navigationMenuOpen, setNavigationMenuOpen] = useState(false);
   const route = buklodDashboardRoute(pathname);
@@ -135,15 +145,15 @@ function SwipeDashboardHeader() {
     <>
     <View
       style={{
-        paddingTop: insets.top,
-        minHeight: (scrollCompact ? 48 : 56) + insets.top,
-        backgroundColor: publicMinimal ? '#0B2048' : theme.headerSurface,
+        paddingTop: headerTopInset,
+        minHeight: (scrollCompact ? 48 : 56) + headerTopInset,
+        backgroundColor: genesisLight ? theme.headerSurface : genesisPreview ? GENESIS_PALETTE.cosmos : (publicMinimal ? '#0B2048' : theme.headerSurface),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingLeft: publicMinimal ? 4 : 12,
         borderBottomWidth: 1,
-        borderBottomColor: publicMinimal ? '#1D3D70' : theme.border,
+        borderBottomColor: genesisLight ? theme.border : genesisPreview ? GENESIS_PALETTE.line : (publicMinimal ? '#1D3D70' : theme.border),
       }}
     >
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -152,13 +162,13 @@ function SwipeDashboardHeader() {
             accessibilityHint="Shows BUKLOD destinations" onPress={() => setNavigationMenuOpen(true)}
             style={({ pressed }) => ({ minWidth: 48, minHeight: 48, borderRadius: 12,
               justifyContent: 'center', alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
-            <MaterialCommunityIcons name="menu" size={26} color="#FFFFFF" />
+            <MaterialCommunityIcons name="menu" size={26} color={headerForeground} />
           </Pressable>
         )}
         <View
           accessibilityLabel="BUKLOD Green B logo"
           style={{width:scrollCompact?31:35,height:scrollCompact?31:35,
-            borderRadius:10,overflow:'hidden',backgroundColor:publicMinimal?'#0B2048':theme.headerSurface}}>
+            borderRadius:10,overflow:'hidden',backgroundColor:genesisLight?theme.headerSurface:genesisPreview?GENESIS_PALETTE.cosmos:(publicMinimal?'#0B2048':theme.headerSurface)}}>
           <Image
             source={require('../../../assets/release/buklod-main-canonical.png')}
             resizeMode="contain"
@@ -170,9 +180,14 @@ function SwipeDashboardHeader() {
           />
         </View>
         <View style={{flex:1,minWidth:0}}>
-          <Text numberOfLines={1} style={{color:publicMinimal?'#FFFFFF':theme.accent,fontSize:scrollCompact?19:21,
+          <Text numberOfLines={1} style={{color:genesisLight?theme.textPrimary:genesisPreview?GENESIS_PALETTE.textOnDark:(publicMinimal?'#FFFFFF':theme.accent),fontSize:scrollCompact?19:21,
             lineHeight:scrollCompact?26:29,fontWeight:'900'}}>{title}</Text>
-          {!scrollCompact && showTagline ? <Text numberOfLines={1} style={{color:publicMinimal?'#D6E5FF':theme.textMuted,fontSize:10,
+          {genesisPreview ? (
+            <Text accessibilityLabel={GENESIS_IDENTITY.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}
+              style={{color:genesisLight?theme.warning:GENESIS_PALETTE.goldLight,fontSize:9,lineHeight:12,fontWeight:'900',letterSpacing:0.2}}>
+              {GENESIS_IDENTITY.title}
+            </Text>
+          ) : !scrollCompact && showTagline ? <Text numberOfLines={1} style={{color:publicMinimal?'#D6E5FF':theme.textMuted,fontSize:10,
             fontWeight:'800',letterSpacing:0.8}}>KOMUNIDAD · KAIBIGAN · PAGLAGO</Text> : null}
         </View>
       </View>
@@ -199,7 +214,7 @@ function SwipeDashboardHeader() {
               accessibilityHint="Search BUKLOD features and see suggestions" onPress={() => router.push('/feature-search' as any)}
               style={({ pressed }) => ({ minWidth: 46, minHeight: 48, borderRadius: 13,
                 alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.72 : 1 })}>
-              <MaterialCommunityIcons name="magnify" size={25} color="#FFFFFF" />
+              <MaterialCommunityIcons name="magnify" size={25} color={headerForeground} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -222,14 +237,14 @@ function SwipeDashboardHeader() {
                 borderRadius: 14,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: pressed ? 'rgba(255,255,255,0.14)' : 'transparent',
+                backgroundColor: pressed ? (genesisLight ? theme.accentSoft : 'rgba(255,255,255,0.14)') : 'transparent',
                 opacity: pressed ? 0.72 : 1,
               })}
             >
               <MaterialCommunityIcons
                 name="bell-outline"
                 size={23}
-                color="#FFFFFF"
+                color={headerForeground}
               />
 
               {unreadCount > 0 ? (
@@ -247,7 +262,7 @@ function SwipeDashboardHeader() {
                     justifyContent: 'center',
                     backgroundColor: theme.danger,
                     borderWidth: 2,
-                    borderColor: '#0B2048',
+                    borderColor: genesisLight ? theme.headerSurface : '#0B2048',
                   }}
                 >
                   <Text
@@ -397,6 +412,9 @@ export default function TabsLayout() {
       width,
     );
 
+  // The shared dashboard top bar is restored for Genesis native screens.
+  // It owns top status-bar clearance; never add a second scene inset.
+
   // Non-auth Train A: Android reuses frozen dashboard instances; Web/iOS keep Stack.
   // Session, compliance and existing profile checks above remain exactly as main.
   const workspaceStack = Platform.OS === 'android' ? (
@@ -464,7 +482,7 @@ export default function TabsLayout() {
             }}
           >
             <BuklodDashboardAdWarmup />
-            <BuklodDashboardContextBar />
+            {!isGenesisPreviewBuild() ? <BuklodDashboardContextBar /> : null}
             {workspaceStack}
           </View>
         </View>

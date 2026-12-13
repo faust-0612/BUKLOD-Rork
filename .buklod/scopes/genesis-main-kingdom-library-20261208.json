@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-main-kingdom-library-20261208.json",
+  "baseRef": "2e52405cc94d76e8bea561f589823597e301e323",
+  "objective": "Verify signed Genesis member access to the existing playable library and separate Living World.",
+  "productionBaselineEvidence": "Run 48027132070 on the draft head passed Android export and targeted backend. Installed production behavior is unverified.",
+  "chosenApproach": "Exercise existing routes and replace the duplicate sibling artwork key that retained a stale image after switching Living World scenes.",
+  "selectionRationale": "Mounted routes confirm existing authorized game access; the host tree reproduced the stale scene image.",
+  "alternativeApproaches": [
+    "Replaying the station restoration would duplicate existing behavior.",
+    "Remounting the whole world would reset unrelated controls."
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "app-runtime",
+    "kingdom-character"
+  ],
+  "regressionTests": [
+    "tests/genesis-main-kingdom-library-20261208.test.cjs",
+    "tests/genesis-kingdom-stations-ad-footer-20261121.test.mjs",
+    "tests/season2-genesis-kingdom-cinematic-assets-20261120.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-main-kingdom-library-20261208.json",
+    ".buklod/scopes/genesis-main-consolidated-20261207.json",
+    "src/app/genesis-kingdom.tsx",
+    "tests/genesis-main-kingdom-library-20261208.test.cjs",
+    "tests/genesis-kingdom-stations-ad-footer-20261121.test.mjs",
+    "tests/season2-genesis-kingdom-cinematic-assets-20261120.test.mjs"
+  ],
+  "preserveBehaviors": [
+    "Direct Home, authorized Specials, separate world scenes and existing game routes.",
+    "Single Kingdom landing footer in normal scroll flow."
+  ],
+  "acceptanceChecks": [
+    "Press the Home Kingdom control, both world scenes, all authorized station and game selectors, and the Home return.",
+    "Verify eight locked Specials and a single rendered backdrop after each realm switch."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Give each realm backdrop a distinct sibling key.",
+      "preservedBehaviors": [
+        "World motion, soundtrack, routes and game progress."
+      ],
+      "tests": [
+        "tests/genesis-main-kingdom-library-20261208.test.cjs"
+      ]
+    }
+  ]
+}

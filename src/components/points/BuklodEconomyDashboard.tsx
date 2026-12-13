@@ -17,8 +17,6 @@ import { useAuth } from '@/providers/AuthProvider';
 import {
   economyEstimatedBayanihanPhp,
   economyFinalizedBayanihanPhp,
-  economyPoolSharePct,
-  economyQmpWeight,
   formatEconomyPhp,
   formatEconomyPts,
   loadBuklodEconomyLedger,
@@ -41,7 +39,7 @@ type SectionKey =
 const SECTIONS: { key: SectionKey; label: string }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'points', label: 'Points' },
-  { key: 'shares', label: 'Shares/QMP' },
+  { key: 'shares', label: 'Earnings' },
   { key: 'bayanihan', label: 'Bayanihan' },
   { key: 'rewards', label: 'Rewards' },
   { key: 'transactions', label: 'Transactions' },
@@ -174,8 +172,6 @@ export default function BuklodEconomyDashboard() {
   const lifetime = snapshot?.points?.lifetime_points ?? snapshot?.points?.total_points ?? 0;
   const claimable = snapshot?.claimablePoints ?? 0;
   const spent = snapshot?.pointsSpent ?? 0;
-  const poolPct = snapshot ? economyPoolSharePct(snapshot) : null;
-  const qmp = snapshot ? economyQmpWeight(snapshot) : null;
   const estimatedPhp = snapshot ? economyEstimatedBayanihanPhp(snapshot) : null;
   const finalizedPhp = snapshot ? economyFinalizedBayanihanPhp(snapshot) : null;
   const withdrawable = snapshot?.financial?.earnings?.withdrawable_php
@@ -252,7 +248,7 @@ export default function BuklodEconomyDashboard() {
           <Text style={styles.eyebrow}>BUKLOD ECONOMY & BAYANIHAN</Text>
           <Text style={styles.title}>Your ledger & action center</Text>
           <Text style={styles.subtitle}>
-            Points, Pool/QMP share weight, and Bayanihan ₱ are separate. No conversion between them.
+            Earn Buklod Points through participation. Eligible earnings depend on verified contributions and funded revenue, not a fixed BP-to-peso conversion.
           </Text>
         </View>
       </View>
@@ -311,16 +307,6 @@ export default function BuklodEconomyDashboard() {
               <Metric label="Lifetime Points Earned" value={formatEconomyPts(lifetime)} />
               <Metric label="Points Used / Spent" value={formatEconomyPts(spent)} />
               <Metric label="Pending / Claimable" value={formatEconomyPts(claimable)} />
-              <Metric
-                label="QMP Participation Share"
-                value={poolPct == null ? '—' : `${poolPct.toLocaleString(undefined, { maximumFractionDigits: 4 })}%`}
-                note="Qualified participation only, not cash entitlement"
-              />
-              <Metric
-                label="QMP Weight"
-                value={qmp == null ? '—' : formatEconomyPts(qmp)}
-                note="Qualified monthly participation weight"
-              />
               <Metric
                 label="Estimated Bayanihan ₱"
                 value={estimatedPhp == null ? '—' : formatEconomyPhp(estimatedPhp)}
@@ -466,21 +452,10 @@ export default function BuklodEconomyDashboard() {
 
       {section === 'shares' ? (
         <SectionCard
-          title="Pool / QMP Shares"
-          caption="“Shares” here means Pool participation and QMP weight — not cooperative certificates. Separate from Points and Bayanihan ₱."
+          title="Participation Earnings"
+          caption="Qualified contributions may earn a revenue share. BP is not convertible directly to cash."
         >
           <View style={styles.grid}>
-            <Metric
-              label="Pool Share"
-              value={poolPct == null ? '—' : `${poolPct.toLocaleString(undefined, { maximumFractionDigits: 4 })}%`}
-              note="Estimated pool participation"
-              emphasis
-            />
-            <Metric
-              label="QMP Weight"
-              value={qmp == null ? '—' : formatEconomyPts(qmp)}
-              note="This period / qualified weight"
-            />
             <Metric
               label="Estimated Bayanihan Value"
               value={estimatedPhp == null ? '—' : formatEconomyPhp(estimatedPhp)}
@@ -490,16 +465,6 @@ export default function BuklodEconomyDashboard() {
               label="Finalized Bayanihan Value"
               value={finalizedPhp == null ? '—' : formatEconomyPhp(finalizedPhp)}
               note="Funded"
-            />
-            <Metric
-              label="This month QMP"
-              value={snapshot?.community ? formatEconomyPts(snapshot.community.this_month_qmp) : '—'}
-            />
-            <Metric
-              label="Total qualified QMP"
-              value={snapshot?.community
-                ? formatEconomyPts(snapshot.community.total_qualified_qmp)
-                : formatEconomyPts(snapshot?.financial?.progress?.total_qualified_monthly_points)}
             />
           </View>
           <Text style={styles.guardText}>

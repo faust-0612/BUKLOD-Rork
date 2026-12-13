@@ -1,3 +1,4 @@
+import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -305,7 +306,7 @@ export default function BuklodFacultyGradeScannerScreen() {
         return Alert.alert('Photo Permission', 'Photo access is required to import paper images.');
       }
 
-      const picked = await picker.launchImageLibraryAsync({
+      const picked = await launchResilientMediaLibrary({
         quality: 0.65,
         allowsMultipleSelection: true,
         selectionLimit: 20,

@@ -1,0 +1,56 @@
+{
+  "contractVersion": 2,
+  "objective": "Verify Genesis MAIN Home and Kingdom artwork motion and preserve the approved staging map assertions.",
+  "baseRef": "264e02aaf41b297afa0b9fc8c38c6d94c53f2886",
+  "productionBaselineEvidence": "Checkpoint #1305 and exact CI 48077663286 cover draft source. Installed production appearance and motion are unverified.",
+  "chosenApproach": "Hold decorative motion until the accessibility preference arrives and prioritize subsequent preference events. Read retired route and shell source from the approved November 22 consolidation.",
+  "selectionRationale": "The historical source retains the actual map implementation and the existing signed-profile fixture exercises the current Home to Kingdom interaction.",
+  "alternativeApproaches": [
+    "Restoring the preview entry would change MAIN navigation.",
+    "A fixed animation tier would bypass device-specific quality limits."
+  ],
+  "riskAreas": [
+    "Genesis artwork accessibility",
+    "Home and Kingdom navigation"
+  ],
+  "preserveBehaviors": [
+    "Retain Home startup, Kingdom access, account guards, device graphics tiers and owner artwork."
+  ],
+  "acceptanceChecks": [
+    "Mount the saved map route, follow its Home redirect and use the Kingdom door with the production profile settings.",
+    "Hold motion for unknown and enabled reduced-motion settings, including when an obsolete initial read completes.",
+    "Verify historical map, guide, navigation, banner and inset assertions against immutable preview source."
+  ],
+  "regressionTests": [
+    "tests/genesis-conso-ui-legibility-reliability-20261122.test.mjs",
+    "tests/genesis-main-kingdom-library-20261208.test.cjs",
+    "tests/season2-approved-portrait-art-20261121.test.mjs",
+    "tests/season2-genesis-full-experience-20261120.test.mjs",
+    "tests/season2-one-tap-kingdom-guide-20261121.test.mjs",
+    "tests/season2-premium-ad-navigation-guard-20261121.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-final-artwork-nav-contract-20261208.json",
+    "src/features/season2/genesis/GenesisKingdomPortal.tsx",
+    "src/features/season2/genesis/GenesisVisuals.tsx",
+    "tests/genesis-conso-ui-legibility-reliability-20261122.test.mjs",
+    "tests/genesis-main-kingdom-library-20261208.test.cjs",
+    "tests/season2-approved-portrait-art-20261121.test.mjs",
+    "tests/season2-genesis-full-experience-20261120.test.mjs",
+    "tests/season2-one-tap-kingdom-guide-20261121.test.mjs",
+    "tests/season2-premium-ad-navigation-guard-20261121.test.mjs"
+  ],
+  "productionMutation": false,
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Genesis decorative motion preference ordering.",
+      "preservedBehaviors": [
+        "Maintain authenticated Home and Kingdom access and device-tier rendering."
+      ],
+      "tests": [
+        "tests/genesis-main-kingdom-library-20261208.test.cjs"
+      ]
+    }
+  ]
+}

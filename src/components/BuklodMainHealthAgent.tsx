@@ -12,11 +12,15 @@ import {
   flushBuklodMainHealthQueue,
   pollBuklodMainRecoveryCommands,
   verifyBuklodMainRecovery,
+  getBuklodRecoveryFollowups,
+  confirmBuklodRecoveryFollowup,
 } from '@/lib/buklodMainHealth';
 import { supabase } from '@/lib/supabase';
+import { persistRecoveryReceipt, flushRecoveryReceipts, claimRecoveryExecution } from '@/lib/bsocRecoveryReceiptQueue';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import {
-  getOfflineQueueSnapshot,
+  getAccountRecoveryItems,
+  hasOfflineRecoveryReceipt,
 } from '@/lib/offlineSyncQueue';
 import {
   getMyBuklodScopes,
@@ -76,12 +80,17 @@ export default function BuklodMainHealthAgent() {
   const lastScopeRecoveryRef = useRef(0);
   const lastAuthRecoveryRef = useRef(0);
   const userIdRef = useRef<string | null>(null);
+  const localSyncRunning = useRef(false);
+  const lastFollowup = useRef<{account:string;at:number}|null>(null);
+  const statusRef = useRef(status);
+  statusRef.current = status;
 
   userIdRef.current = user?.id ?? null;
 
   const emitUnresolved = useCallback(
-    async (input: Parameters<typeof enqueueBuklodMainHealthIssue>[1]) => {
+    async (input: Parameters<typeof enqueueBuklodMainHealthIssue>[1], expectedUserId?: string) => {
       const userId = userIdRef.current;
+      if (expectedUserId && expectedUserId !== userId) return;
       if (!userId) return;
       await enqueueBuklodMainHealthIssue(userId, input);
       if (online) {
@@ -91,9 +100,16 @@ export default function BuklodMainHealthAgent() {
     [online],
   );
 
+  const flushReceipts = useCallback(async(account:string)=>{
+    await flushRecoveryReceipts(account,async()=>{
+      const {data,error}=await withBuklodTimeout(supabase.auth.getSession(),1500,'Recovery receipt account');
+      return !error&&userIdRef.current===account&&data.session?.user?.id===account;
+    },input=>verifyBuklodMainRecovery(input,account));
+  },[]);
   const verifyCommand = useCallback(
     async (
       command: RecoveryCommand,
+      expectedAccount: string,
       verificationType: string,
       success: boolean,
       evidenceCode: string,
@@ -104,15 +120,15 @@ export default function BuklodMainHealthAgent() {
       ).trim();
       if (!recoveryRunId) return;
 
-      await verifyBuklodMainRecovery({
-        recoveryRunId,
-        verificationType,
-        success,
-        evidenceCode,
-        safeMetrics,
-      }).catch(() => undefined);
+      const expires = Date.parse(String(command.expires_at ?? ''));
+      if (userIdRef.current!==expectedAccount || !Number.isFinite(expires) || expires<=Date.now()) return;
+      const input = {recoveryRunId,verificationType,success,evidenceCode,safeMetrics};
+      try {
+        await persistRecoveryReceipt(expectedAccount,expires,input);
+        await flushReceipts(expectedAccount);
+      } catch { /* fail closed; no proof persisted means no verified closure */ }
     },
-    [],
+    [flushReceipts],
   );
 
   const executeCommand = useCallback(
@@ -150,11 +166,11 @@ export default function BuklodMainHealthAgent() {
             (await stillSameAccount());
 
           if (success) {
-            await Promise.all([
-              refreshProfile(),
-              refreshRoles(),
-              refreshMembership(),
-            ]);
+            const verified = await withBuklodTimeout(supabase.auth.getUser(), 8_000, 'Authenticated server heartbeat');
+            const scopes = await withBuklodTimeout(getMyBuklodScopes({fresh:true,expectedUserId:initialUserId}), 8_000, 'Protected scope heartbeat');
+            success = !verified.error && verified.data.user?.id === initialUserId && scopes.some(row => row.scope_type === 'PUBLIC') && (await stillSameAccount());
+            if (success) await withBuklodTimeout(Promise.all([refreshProfile(), refreshRoles(), refreshMembership()]), 8_000, 'User context refresh');
+            success = success && (await stillSameAccount());
           }
         } catch {
           success = false;
@@ -162,10 +178,11 @@ export default function BuklodMainHealthAgent() {
 
         await verifyCommand(
           command,
+          initialUserId,
           'AUTH_HEARTBEAT',
           success,
           success
-            ? 'AUTH_VERIFIED'
+            ? 'AUTH_SERVER_HEARTBEAT_V2'
             : 'AUTH_REFRESH_FAILED',
           {
             latency_ms: Date.now() - started,
@@ -183,33 +200,30 @@ export default function BuklodMainHealthAgent() {
         let success = false;
 
         try {
-          before = (await getOfflineQueueSnapshot()).pendingCount;
-          await withBuklodTimeout(
-            syncNow(),
-            12_000,
-            'BUKLOD sync recovery',
-          );
-          after = (await getOfflineQueueSnapshot()).pendingCount;
-          success =
-            (await stillSameAccount()) &&
-            after <= before;
+          const original = await getAccountRecoveryItems(initialUserId);
+          before = original.length;
+          await withBuklodTimeout(syncNow({userId: initialUserId, maxItems: 50}), 12_000, 'BUKLOD sync recovery');
+          after = (await getAccountRecoveryItems(initialUserId)).length;
+          const heartbeat = await withBuklodTimeout(supabase.auth.getUser(), 8_000, 'Sync authenticated heartbeat');
+          success = before > 0 && after === 0 && original.every(hasOfflineRecoveryReceipt) && !heartbeat.error && heartbeat.data.user?.id === initialUserId && (await stillSameAccount());
         } catch {
           success = false;
         }
 
         await verifyCommand(
           command,
+          initialUserId,
           'SYNC_ACK',
           success,
           success
-            ? 'SYNC_ACK_VERIFIED'
+            ? 'SYNC_HANDLER_RECEIPTS_V2'
             : 'SYNC_RECOVERY_FAILED',
           {
             latency_ms: Date.now() - started,
             pending_work_count: before,
             remaining_pending_count: after,
             server_ack: success,
-            duplicate_count: 0,
+            // No invented duplicate count; domain-level receipts still require QA.
           },
         );
         return;
@@ -248,6 +262,7 @@ export default function BuklodMainHealthAgent() {
 
         await verifyCommand(
           command,
+          initialUserId,
           'ORG_CONTEXT',
           success,
           success
@@ -270,6 +285,7 @@ export default function BuklodMainHealthAgent() {
          */
         await verifyCommand(
           command,
+          initialUserId,
           'ROUTE_RENDER',
           false,
           'ROUTE_RECOVERY_REQUIRES_LOCAL_CONTEXT',
@@ -288,6 +304,7 @@ export default function BuklodMainHealthAgent() {
          */
         await verifyCommand(
           command,
+          initialUserId,
           'PUSH_REGISTRATION',
           false,
           'PUSH_REFRESH_EXECUTOR_NOT_READY',
@@ -301,6 +318,7 @@ export default function BuklodMainHealthAgent() {
 
       await verifyCommand(
         command,
+        initialUserId,
         'UNKNOWN',
         false,
         'UNSUPPORTED_RECOVERY_COMMAND',
@@ -331,33 +349,60 @@ export default function BuklodMainHealthAgent() {
     // Independently single-flight; deferred telemetry cannot hold recovery polling.
     void flushDeferredBuklodHealth(userIdRef.current).catch(() => undefined);
     executingRef.current = true;
+    const pollingUserId = userIdRef.current;
     try {
+      if (!pollingUserId) return;
+      await flushReceipts(pollingUserId);
+      if (userIdRef.current!==pollingUserId) return;
+      // Bounded, low-frequency positive retest; never infer health from silence.
+      if(lastFollowup.current?.account!==pollingUserId||Date.now()-lastFollowup.current.at>=15*60_000){
+        lastFollowup.current={account:pollingUserId,at:Date.now()};
+        try{
+          const candidates=await getBuklodRecoveryFollowups(pollingUserId);
+          if(candidates.length&&userIdRef.current===pollingUserId){
+            const verified=await withBuklodTimeout(supabase.auth.getUser(),8000,'Follow-up authenticated heartbeat');
+            const scopes=await withBuklodTimeout(getMyBuklodScopes({fresh:true,expectedUserId:pollingUserId}),8000,'Follow-up protected scope');
+            if(!verified.error&&verified.data.user?.id===pollingUserId&&scopes.some(row=>row.scope_type==='PUBLIC')){
+              for(const candidate of candidates){
+                if(userIdRef.current!==pollingUserId)break;
+                if(!['SYNC_ACK','AUTH_HEARTBEAT'].includes(candidate.verification_type))continue;
+                const healthy=candidate.verification_type==='AUTH_HEARTBEAT'||(await getAccountRecoveryItems(pollingUserId)).length===0;
+                await confirmBuklodRecoveryFollowup(pollingUserId,candidate.recovery_run_id,healthy);
+              }
+            }
+          }
+        }catch{ /* no fresh positive proof, no automatic resolution */ }
+      }
       const commands =
         (await pollBuklodMainRecoveryCommands()) as RecoveryCommand[];
 
       for (const command of commands.slice(0, 5)) {
-        if (!activeRef.current) break;
+        if (!activeRef.current || userIdRef.current !== pollingUserId) break;
 
         const expiresAt = Date.parse(
           String(command.expires_at ?? ''),
         );
         if (
-          Number.isFinite(expiresAt) &&
+          !Number.isFinite(expiresAt) ||
           expiresAt <= Date.now()
         ) {
           continue;
         }
 
+        // Fence before side effects, including after restart or lost verification response.
+        const runId=String(command.recovery_run_id??'').trim();
+        if (!(await claimRecoveryExecution(pollingUserId,runId,expiresAt))) continue;
+        if (!activeRef.current || userIdRef.current!==pollingUserId || expiresAt<=Date.now()) break;
         await executeCommand(command);
 
-        if (!userIdRef.current) break;
+        if (userIdRef.current!==pollingUserId) break;
       }
     } catch {
       // BSOC is optional. Main must continue to operate when it is down.
     } finally {
       executingRef.current = false;
     }
-  }, [executeCommand, online]);
+  }, [executeCommand, online, flushReceipts]);
 
   useEffect(() => {
     activeRef.current = true;
@@ -390,85 +435,50 @@ export default function BuklodMainHealthAgent() {
   }, [online, poll, user?.id]);
 
   useEffect(() => {
-    if (!user?.id || !online) {
-      pendingSinceRef.current = null;
-      return;
-    }
-
-    if (pendingCount <= 0) {
-      pendingSinceRef.current = null;
-      return;
-    }
-
-    if (!pendingSinceRef.current) {
-      pendingSinceRef.current = Date.now();
-      return;
-    }
-
-    const stuckFor =
-      Date.now() - pendingSinceRef.current;
-    if (stuckFor < SYNC_STUCK_MS) return;
-
-    const now = Date.now();
-    if (
-      now - lastSyncRecoveryRef.current <
-      LOCAL_RETRY_COOLDOWN_MS
-    ) {
-      return;
-    }
-    lastSyncRecoveryRef.current = now;
-
-    void (async () => {
-      let after = pendingCount;
-      let healed = false;
-
+    if (!user?.id || !online) { pendingSinceRef.current = null; return; }
+    const account = user.id;
+    pendingSinceRef.current = null;
+    let cancelled = false;
+    let previous = '';
+    const check = async () => {
+      if (cancelled || AppState.currentState !== 'active' || localSyncRunning.current || userIdRef.current !== account) return;
+      localSyncRunning.current = true;
       try {
-        await refreshNetwork();
-        await withBuklodTimeout(
-          syncNow(),
-          12_000,
-          'BUKLOD local sync self-heal',
-        );
-        after = (await getOfflineQueueSnapshot()).pendingCount;
-        healed = after < pendingCount || after === 0;
-      } catch {
-        healed = false;
-      }
-
-      if (healed) {
-        pendingSinceRef.current =
-          after > 0 ? Date.now() : null;
-        return;
-      }
-
-      await emitUnresolved({
-        category: 'SYNC',
-        severity: 'ERROR',
-        safeErrorCode: 'SYNC-408',
-        errorSignature: 'SYNC_QUEUE_STUCK',
-        correlationKey: 'BUKLOD_MAIN_SYNC_QUEUE_STUCK',
-        routeModule: safeRoute(pathname),
-        networkState: online ? 'ONLINE' : 'OFFLINE',
-        authState: session ? 'AUTH_OK' : 'SIGNED_OUT',
-        syncState: 'STUCK',
-        localStorageState: 'AVAILABLE',
-        pendingWorkCount: after,
-        lastSuccessfulAction: 'SYNC_ATTEMPT',
-        localSelfHealAttempted: true,
-        localSelfHealResult: 'FAILED',
-        privacyClassification: 'OPERATIONAL',
-      });
-    })();
-  }, [
-    emitUnresolved,
-    online,
-    pathname,
-    pendingCount,
-    refreshNetwork,
-    session,
-    syncNow,
-    user?.id,
-  ]);
+        const original = await getAccountRecoveryItems(account);
+        if (cancelled || userIdRef.current !== account) return;
+        const fingerprint = original.map(row => row.id + ':' + row.updatedAt).sort().join('|');
+        if (!original.length || fingerprint !== previous) {
+          previous = fingerprint;
+          pendingSinceRef.current = original.length ? Date.now() : null;
+          return;
+        }
+        if (statusRef.current === 'syncing' || pendingSinceRef.current === null || Date.now() - pendingSinceRef.current < SYNC_STUCK_MS ||
+          Date.now() - lastSyncRecoveryRef.current < LOCAL_RETRY_COOLDOWN_MS) return;
+        lastSyncRecoveryRef.current = Date.now();
+        await withBuklodTimeout(refreshNetwork(), 5_000, 'Network check');
+        if (cancelled || userIdRef.current !== account) return;
+        try { await withBuklodTimeout(syncNow({userId: account, maxItems: 50}), 12_000, 'Local sync self-heal'); } catch {}
+        const after = await getAccountRecoveryItems(account);
+        if (cancelled || userIdRef.current !== account) return;
+        if (after.length < original.length && original.some(hasOfflineRecoveryReceipt)) {
+          pendingSinceRef.current = Date.now();
+          return;
+        }
+        await emitUnresolved({
+          category: 'SYNC', severity: 'ERROR', safeErrorCode: 'SYNC-408',
+          errorSignature: 'SYNC_QUEUE_STUCK', correlationKey: 'BUKLOD_MAIN_SYNC_QUEUE_STUCK',
+          routeModule: 'buklod', networkState: 'ONLINE', authState: 'AUTH_OK',
+          syncState: 'STUCK', localStorageState: 'AVAILABLE', pendingWorkCount: after.length,
+          lastSuccessfulAction: null, localSelfHealAttempted: true, localSelfHealResult: 'FAILED',
+          privacyClassification: 'OPERATIONAL',
+        }, account);
+      } catch { /* Unreadable storage cannot be classified as successful sync. */ }
+      finally { localSyncRunning.current = false; }
+    };
+    void check();
+    const timer = setInterval(() => void check(), POLL_MS);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [emitUnresolved, online, refreshNetwork, syncNow, user?.id]);
 
   useEffect(() => {
     if (!user?.id || !online || !scopeError) return;
@@ -523,7 +533,7 @@ export default function BuklodMainHealthAgent() {
         localSelfHealAttempted: true,
         localSelfHealResult: 'FAILED',
         privacyClassification: 'OPERATIONAL',
-      });
+      }, user.id);
     })();
   }, [
     emitUnresolved,
@@ -593,7 +603,7 @@ export default function BuklodMainHealthAgent() {
         localSelfHealAttempted: true,
         localSelfHealResult: 'FAILED',
         privacyClassification: 'OPERATIONAL',
-      });
+      }, user.id);
     })();
   }, [
     emitUnresolved,

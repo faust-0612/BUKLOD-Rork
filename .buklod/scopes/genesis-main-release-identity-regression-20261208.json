@@ -1,0 +1,40 @@
+{
+  "contractVersion": 2,
+  "baseRef": "87bb90cccdf49fd1c25324092fa44a70116b7a60",
+  "objective": "Exercise the historical Season 2 hold and protected MAIN Genesis Android release checks.",
+  "productionBaselineEvidence": "GitHub run 47589073278 verified the signed embedded Android bundle. Play build 32 uses the production native baseline 4c311efb. Current MAIN OTA delivery is unverified.",
+  "chosenApproach": "Run the immutable historical policy against the relevant source and exercise the current publisher with synthetic invalid inputs.",
+  "selectionRationale": "Keeps the owner hold executable and binds current MAIN to its signed production build configuration.",
+  "alternativeApproaches": [
+    "Inferring the signed source from process environment selects the wrong blob in cumulative QA.",
+    "Changing release policy to satisfy old staging assertions would alter production behavior."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/buklod-season2-production-embargo-20261118.test.mjs",
+    "tests/buklod-season2-production-explicit-hold-20261122.test.cjs",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
+    "tests/season2-empire-arena-conso-intake-20261121.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-main-release-identity-regression-20261208.json",
+    "tests/buklod-season2-production-embargo-20261118.test.mjs",
+    "tests/buklod-season2-production-explicit-hold-20261122.test.cjs",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-startup-center-ota-safe-20261120.test.mjs",
+    "tests/season2-empire-arena-conso-intake-20261121.test.mjs",
+    "tests/helpers/season2-historical-checkout.cjs"
+  ],
+  "preserveBehaviors": [
+    "Historical hold, signed native identity and protected backend and rollback requirements",
+    "Legacy runtime and mandatory update cutoff"
+  ],
+  "acceptanceChecks": [
+    "Reject unapproved Season 2 source and mismatched runtime, channel, approval and artifact identities.",
+    "Exercise historical hold across the season boundary and preserve signed APK and provider-receipt checks."
+  ],
+  "lockedFeatureChanges": []
+}

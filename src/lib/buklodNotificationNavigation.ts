@@ -1,3 +1,4 @@
+import {scopeJoinRequestTarget} from '@/lib/buklodScopeActionRoute';
 import type { BuklodScope } from '@/lib/buklodScope';
 import {bsoNotificationCasePath} from '@/lib/bsocCaseTriage';
 import { buklodFormationNotificationTarget } from '@/lib/buklodFormationNotificationTarget';
@@ -130,6 +131,22 @@ export function resolveBuklodNotificationTarget(
     }
   }
 
+  if (['mentoring_session_invited','mentoring_lesson_ready','mentoring_session_verified'].includes(normalizedKind)) {
+    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const scopeId=clean(payload.scope_id), sessionId=clean(payload.session_id ?? payload.sessionId);
+    if(!uuid.test(scopeId)||!uuid.test(sessionId))return {path:'/notifications'};
+    return {path:'/scope/buklod-lesson?scopeId='+encodeURIComponent(scopeId)+'&mentoringSessionId='+encodeURIComponent(sessionId)};
+  }
+
+  // Private integrity case ID is only a focus hint; the server enforces ownership.
+  if(normalizedKind==='mentoring_integrity'){
+    const id=clean(payload.case_id);
+    return {path:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?'/mentoring?integrityCaseId='+encodeURIComponent(id):'/mentoring'};
+  }
+
+  // Fixed route; no externally supplied URL or workspace trust.
+  if(normalizedKind==='follow_up_action_tracker')return {path:'/scope/action-tracker?scopeId=mine'};
+
   // A verified Connect message must never inherit a stale BSOC/support route.
   if (['direct_message','connect_message','scope_message','community_message','cluster_message','ptt_message'].includes(normalizedKind)) {
     const target = buklodNotificationTarget(normalizedKind, {
@@ -155,7 +172,7 @@ export function resolveBuklodNotificationTarget(
   if (normalizedKind === 'admin_new_user') {
     const id = clean(payload.user_id);
     return {
-      path: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+      path: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
         ? '/admin/new-users?user_id=' + encodeURIComponent(id)
         : '/admin/new-users',
     };
@@ -213,6 +230,14 @@ export function resolveBuklodNotificationTarget(
         scopeId: clusterScopeId,
       };
     }
+  }
+
+  if (['organization_join_request','org_join_request','suborganization_join_request','scope_join_request'].includes(normalizedKind)) {
+    const id = clean(payload.scope_id);
+    const knownScope = options?.scopes?.find(item => item.scope_id === id);
+    const type = knownScope?.scope_type ?? (normalizedKind === 'scope_join_request' ? clean(payload.scope_type) : 'ORGANIZATION');
+    const target = scopeJoinRequestTarget(id, type);
+    if (target) return target;
   }
 
   const helpRequestId = clean(payload.help_request_id);

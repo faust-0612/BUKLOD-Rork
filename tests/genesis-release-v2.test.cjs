@@ -1,0 +1,258 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {randomUUID,generateKeyPairSync,sign}=require('node:crypto');
+const {health,route,runtime,verify,legacy,branch,bundle}=require('../scripts/genesis-release-policy.cjs');
+const {backendChecks}=require('../scripts/promote-protected-genesis-android.cjs');
+const now=Date.now();
+test('runtime-only rollout preserves exact default and rejects invalid shares',()=>{
+  const base=randomUUID(),target=randomUUID();
+  for(const p of [1,10,100]){
+    const r=route(base,target,p);
+    assert.equal(r.data[0].branchMappingLogic[1].operand,runtime);
+    assert.equal(r.data[0].branchMappingLogic[2].operand,p/100);
+    assert.deepEqual(r.data[1],route(base,null,0).data[0]);
+  }
+  assert.throws(()=>route(base,base,1));
+  assert.throws(()=>route(base,target,99));
+});
+test('small cohorts need full day, independent native telemetry and repeat launches',()=>{
+  const h={percent:1,population:144,assigned:2,installs:2,starts:5,crashes:0,
+    controlStarts:100,controlCrashes:0,start:now-86400000,transitionAt:now-86400001,end:now,
+    nativeDenominator:true,earlyCrashesCovered:true,retainedRelaunch:true,signedCandidate:true,
+    matchedBaseline:true,noIncident:true,legacyHealthy:true,financialIntegrity:true,authHealthy:true,
+    allObservedRelaunched:true,smallSampleApproved:true};
+  health(h,'ten',now);
+  for(const bad of [{population:0},{installs:1},{crashes:1},{nativeDenominator:false},
+    {end:now-400000},{start:now-3600000},{smallSampleApproved:false},{starts:3},{percent:10}])
+    assert.throws(()=>health({...h,...bad},'ten',now));
+  const wide={...h,population:10000,assigned:100,installs:100,starts:100,start:now-3600000};
+  health(wide,'ten',now);
+  assert.throws(()=>health({...wide,crashes:1},'ten',now));
+});
+function fixture(){
+  const ota={releaseSha:'a'.repeat(40),sourceSha:'b'.repeat(40),archiveSha256:'c'.repeat(64),bundleSha256:bundle,backendReceiptId:'synthetic-approval'};
+  const b={...ota,policy:'genesis32-readiness-v2',receiptId:ota.backendReceiptId,action:'one',
+    runtime,build:32,projectId:'23dad7d0-389a-406e-8dec-08965dab85d8',legacyManifestId:legacy,
+    legacyHash:'dSE4-h-NpNWWrleZwkdFD6x9ul18TqM4RHTZPceCPsw',channelId:randomUUID(),baseId:randomUUID(),
+    embeddedSha256:'3db7c7aabea37f9f2efd53ad592f34f1e2e514c015a57ea3da258ee668d1c89a',
+    stagingGroup:'7ace75a3-eb71-4745-b823-f76b9ec990b3',branch,nonce:randomUUID(),previous:'0'.repeat(64),
+    issuedAt:now,expiresAt:now+60000,evidence:Object.fromEntries(backendChecks.map((k,i)=>
+      [k==='Rollback'?'RollbackReadiness':k,'sha256:'+i.toString(16).repeat(64)])),
+    season1RankingsUnchanged:true,season1PayoutsUnchanged:true,compatible:true,noIncident:true,runtimeExclusive:true,
+    recoveryAuthority:true,protocolVerified:true,writeFenceReady:true,observerReady:true,protectedExecutor:true,
+    evidenceVerified:true,legacyUnchanged:true,cutoffDisabled:true,runtimeRouteRehearsed:true,candidateLocked:true,
+    allAssetsVerified:true,riskAccepted:true,updateId:randomUUID(),group:randomUUID(),candidateId:randomUUID()};
+  return {ota,b};
+}
+test('readiness never supplies actual restoration and every feature stays mandatory',()=>{
+  const {ota,b}=fixture();
+  verify(b,ota,backendChecks,'one',now);
+  for(const name of Object.keys(b.evidence)){
+    const e={...b.evidence};delete e[name];
+    assert.throws(()=>verify({...b,evidence:e},ota,backendChecks,'one',now));
+  }
+  for(const delta of [{rollbackReady:true},{clientBaselineRestored:true},{cutoffDisabled:false},{action:'ten'},
+    {expiresAt:now},{runtimeExclusive:false},{observerReady:false},{season1PayoutsUnchanged:false}])
+    assert.throws(()=>verify({...b,...delta},ota,backendChecks,'one',now));
+  const rec={...b,action:'restore',writesFenced:true,ledgerReconciled:true,directiveObserved:true,cachedClientsSafe:true,cohortsRecovered:true};
+  assert.throws(()=>verify(rec,ota,backendChecks,'restore',now));
+  rec.trace={signatureVerified:true,retainedState:true,stableRelaunch:true,sameInstallation:true,noReinstall:true,
+    traceDigest:'a'.repeat(64),updateId:b.updateId,from:bundle,to:b.embeddedSha256,launched:now-4,directive:now-3,restored:now-2,relaunched:now-1};
+  verify(rec,ota,backendChecks,'restore',now);
+  rec.trace.sameInstallation=false;
+  assert.throws(()=>verify(rec,ota,backendChecks,'restore',now));
+});
+
+test('live Expo insights must corroborate signed time slice, failures, group and platform',()=>{
+  const {expoWindow}=require('../scripts/genesis-release-policy.cjs');
+  const expo={installs:4,failedInstalls:0,uniqueUsers:2};
+  const b={group:randomUUID(),updateId:randomUUID(),health:{start:1,end:2,installs:2,controlCrashes:0,controlStarts:20,expo}};
+  const row={platform:'ANDROID',updateId:b.updateId,totals:expo};
+  const data={groupId:b.group,timespan:{start:new Date(1).toISOString(),end:new Date(2).toISOString()},platforms:[row]};
+  expoWindow(b,data);
+  for(const delta of [{groupId:randomUUID()},{timespan:{start:'old'}},{platforms:[]},
+    {platforms:[row,row]},{platforms:[{...row,platform:'ios'}]},
+    {platforms:[{...row,totals:{...expo,installs:3}}]}])
+    assert.throws(()=>expoWindow(b,{...data,...delta}));
+  expo.installs=0;
+  assert.throws(()=>expoWindow(b,data));
+  expo.installs=1000;
+  expo.failedInstalls=1;
+  assert.throws(()=>expoWindow(b,data));
+});
+
+const fs=require('node:fs');
+const {verifyPacket,enforce,evidence}=require('../scripts/genesis-release-verifier.cjs');
+const {hash}=require('../scripts/genesis-release-policy.cjs');
+function signedFixture(action='one'){
+  const {ota,b}=fixture();
+  const pins=fs.readFileSync('scripts/read-genesis-protected-android-artifact.cjs','utf8');
+  const pin=name=>JSON.parse(pins.split('const '+name+'=Object.freeze(')[1].split(');')[0]);
+  Object.assign(ota,pin('originalPin'),{preservedArchive:pin('preservationPin')});
+  Object.assign(b,{sourceSha:ota.sourceSha,archiveSha256:ota.archiveSha256,action});
+  const owner=generateKeyPairSync('ed25519'),observer=generateKeyPairSync('ed25519');
+  const pem=k=>k.publicKey.export({type:'spki',format:'pem'});
+  const signed=(k,data)=>sign(null,Buffer.from(data),k.privateKey).toString('base64');
+  const raw=JSON.stringify(b);
+  const repo='faust-0612/BUKLOD-Rork';
+  const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_SHA:ota.releaseSha,
+    GITHUB_WORKFLOW_REF:repo+'/.github/workflows/genesis-android-production-promotion.yml@refs/heads/main',
+    GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'faust-0612',GITHUB_TRIGGERING_ACTOR:'faust-0612',
+    GITHUB_REF_PROTECTED:'true',GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',GENESIS_STEP:action,
+    GENESIS_OPERATOR_KEY:pem(owner),GENESIS_OBSERVER_KEY:pem(observer),GENESIS_OPERATOR_SIG:signed(owner,raw)};
+  function packet(delta={},signer=observer){
+    const observation=JSON.stringify({...b,transitionDigest:hash(raw),authenticatedFinance:true,
+      extendedReversal:true,ledgerReconciled:true,historyUnchanged:true,securityVerified:true,
+      eligibleInstallations:true,nativeLaunchAttempts:true,earlyCrashCoverage:true,assignmentCoverage:true,...delta});
+    return {raw,ota,observation,signature:signed(signer,'genesis-observation-v1\n'+observation)};
+  }
+  return {env,packet,raw,ota,owner,b};
+}
+test('owner and automated observer must be distinct and attest the same exact release',()=>{
+  const {env,packet,owner}=signedFixture();
+  const p=packet();
+  assert.match(verifyPacket(env,p),/^[a-f0-9]{64}$/);
+  assert.throws(()=>verifyPacket(env,packet({},owner)));
+  assert.throws(()=>verifyPacket({...env,GENESIS_OBSERVER_KEY:env.GENESIS_OPERATOR_KEY},packet({},owner)));
+  assert.throws(()=>verifyPacket(env,{...p,raw:p.raw+' '}));
+  assert.throws(()=>verifyPacket(env,{...p,observation:p.observation+' '}));
+  for(const delta of [{authenticatedFinance:false},{extendedReversal:false},{historyUnchanged:false},
+    {securityVerified:false},{earlyCrashCoverage:false},{nativeLaunchAttempts:false},{assignmentCoverage:false},
+    {transitionDigest:hash('old')},{evidence:{}},{ledgerReconciled:false}])
+    assert.throws(()=>verifyPacket(env,packet(delta)));
+});
+test('executor rejects missing verdict, changed inputs and cross-attempt replay',()=>{
+  const {env,packet,raw,ota}=signedFixture();
+  const p=packet();
+  const exec={...env,GITHUB_JOB:'promote',GENESIS_VERIFICATION_PACKET:JSON.stringify(p),
+    GENESIS_VERDICT:verifyPacket(env,p)};
+  enforce(exec,raw,ota);
+  for(const delta of [{GENESIS_VERDICT:''},{GITHUB_RUN_ID:'43'},{GITHUB_RUN_ATTEMPT:'2'},
+    {GITHUB_JOB:'verify-owner'},{GITHUB_ACTOR:'other'},{GITHUB_TRIGGERING_ACTOR:'other'},
+    {GITHUB_REF_PROTECTED:'false'},{GITHUB_SHA:'f'.repeat(40)},{GITHUB_EVENT_NAME:'push'},
+    {GITHUB_REF:'refs/heads/dev'},{GENESIS_STEP:'ten'},{GITHUB_WORKFLOW_REF:'other'}])
+    assert.throws(()=>enforce({...exec,...delta},raw,ota));
+  assert.throws(()=>enforce(exec,raw+' ',ota));
+  assert.throws(()=>enforce(exec,raw,{...ota,artifactId:1}));
+});
+test('containment stays available during observer outage but cannot close recovery',()=>{
+  const {env,raw,ota}=signedFixture('contain');
+  assert.match(verifyPacket(env,{raw,ota}),/^[a-f0-9]{64}$/);
+  assert.throws(()=>verifyPacket({...env,GENESIS_OPERATOR_SIG:''},{raw,ota}));
+  assert.throws(()=>evidence({action:'restore'},{raw},env.GENESIS_OBSERVER_KEY));
+});
+test('verifier has read-only access, no production credentials and controls job admission',()=>{
+  const workflow=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+  const [executor,verifier]=workflow.split('\n  promote:')[1].split('\n  verify-owner:');
+  assert.match(executor,/needs: verify-owner/);
+  assert.match(executor,/needs.verify-owner.result == 'success'/);
+  assert.match(executor,/GENESIS_VERDICT: .*needs.verify-owner.outputs.verdict/);
+  assert.match(executor,/environment: production/);
+  assert.match(verifier,/permissions:\s+actions: read\s+deployments: read\s+contents: read\s+runs-on/);
+  assert.match(verifier,/run: node scripts\/genesis-release-verifier.cjs/);
+  assert.doesNotMatch(verifier,/environment:|EXPO_TOKEN|GENESIS_PG|BUKLOD_SEASON2|promote-protected|write-all/);
+  assert.doesNotMatch(workflow,/GENESIS_REVIEWER|continue-on-error/);
+});
+test('production permits exactly the lowercase main branch and no admin bypass',()=>{
+  const {protection}=require('../scripts/genesis-release-verifier.cjs');
+  const config={id:29445705048,can_admins_bypass:false,
+    deployment_branch_policy:{custom_branch_policies:true,protected_branches:false}};
+  const rules={total_count:1,branch_policies:[{type:'branch',name:'main'}]};
+  protection(config,rules);
+  for(const delta of [{can_admins_bypass:true},{deployment_branch_policy:null},{id:1}])
+    assert.throws(()=>protection({...config,...delta},rules));
+  for(const delta of [{total_count:2},{branch_policies:[{type:'tag',name:'main'}]},
+    {branch_policies:[{type:'branch',name:'Main'}]}])
+    assert.throws(()=>protection(config,{...rules,...delta}));
+});
+test('consolidated inventory admits only scoped publisher changes and stays source-only',()=>{
+  const {assertDiff}=require('../scripts/read-genesis-protected-android-artifact.cjs');
+  const file='.buklod/scopes/genesis-main-consolidated-20261207.json';
+  const m=JSON.parse(fs.readFileSync(file));
+  assert.equal(m.productionOtaAuthorized,false);
+  assert.equal(m.signedReleaseReady,false);
+  assert.equal(m.releaseStatus,'SOURCE_REVIEW_ONLY_NO_PUBLICATION');
+  assertDiff([file]);
+  for(const scope of ['genesis-recovery-v2-20261212','genesis-verified-web-operator-20261213','genesis-owner-automation-20261213']){
+    const path='.buklod/scopes/'+scope+'.json';
+    assert(m.componentScopePaths.includes(path));
+    const component=JSON.parse(fs.readFileSync(path));
+    assertDiff(component.allowedPaths);
+    for(const item of component.allowedPaths)assert(m.allowedPaths.includes(item),item);
+  }
+  for(const path of ['src/app/_layout.tsx','app.config.js','.buklod/scopes/other.json'])
+    assert.throws(()=>assertDiff([file,path]));
+});
+
+const collector=require('../scripts/genesis-release-collector.cjs');
+function collectorData(){
+  const {env,ota,owner,b}=signedFixture();
+  const project='yhanxndaqbmuzbdqlblu';
+  const credit={kind:'MentoringFinance',role:'authenticated',isolated:true,project,result:'committed',
+    actorAudit:hash('audit'),transaction:hash('credit'),source:hash('source'),historyBefore:hash('before'),
+    historyAfter:hash('before'),duplicateMutations:0,unauthorizedWrites:0,at:now-300,bp:8,qmp:4,
+    before:{bp:0,qmp:0},after:{bp:8,qmp:4}};
+  const reversal={...credit,kind:'MentoringExtendedReversal',actorAudit:hash('audit2'),transaction:hash('reversal'),original:credit.transaction,
+    at:now-200,bp:-8,qmp:-4,before:credit.after,after:credit.before};
+  const observer=generateKeyPairSync('ed25519');
+  env.GENESIS_OBSERVER_KEY=observer.publicKey.export({type:'spki',format:'pem'});
+  const files={'owner.pub':env.GENESIS_OPERATOR_KEY,'observer.pem':observer.privateKey.export({type:'pkcs8',format:'pem'})};
+  for(const k of Object.keys(b.evidence)){
+    const data=JSON.stringify(k===credit.kind?credit:k===reversal.kind?reversal:{fixture:k});
+    files[k+'.receipt']=data;
+    b.evidence[k]='sha256:'+hash(data);
+  }
+  const raw=JSON.stringify(b);
+  const ownerSignature=sign(null,Buffer.from(raw),owner.privateKey).toString('base64');
+  env.GENESIS_OPERATOR_SIG=ownerSignature;
+  files['main.json']=JSON.stringify({at:now,project,financeHolds:0,pendingReviews:0,pendingTransitions:0,financeEnabled:false});
+  files['security.json']=JSON.stringify({evidence:b.evidence,releaseSha:b.releaseSha,result:'pass',transitionDigest:hash(raw)});
+  const installation=hash('install');
+  const feed={runtime,build:32,channel:'production',platform:'android',package:'org.mzbministry.buklod',
+    signatureVerified:true,capture:'native-pre-js',lostEvents:0,start:now-86400000,end:now,percent:0,eligible:1,assigned:0,
+    assignments:[{installation,arm:'baseline'}],totalAttempts:1,attempts:[{installation,attempt:hash('launch'),
+      at:now-1000,outcome:'ready',bundle:b.embeddedSha256,matched:true}]};
+  files['native.json']=JSON.stringify(feed);
+  return {env,files,input:{raw,ota,ownerSignature},credit,reversal,owner,feed,b};
+}
+test('collector issues a verifier-compatible packet only from matching protected evidence',()=>{
+  const {input,files,env,owner}=collectorData();
+  const collect=(delta={})=>collector.collect(input,k=>({...files,...delta})[k],now);
+  assert.match(verifyPacket(env,collect()),/^[a-f0-9]{64}$/);
+  for(const delta of [{'observer.pem':owner.privateKey.export({type:'pkcs8',format:'pem'})},
+    {'native.json':'{}'},{'security.json':'{}'},{'MentoringFinance.receipt':'tampered'},
+    {'main.json':JSON.stringify({...JSON.parse(files['main.json']),at:now-300001})},
+    {'main.json':JSON.stringify({...JSON.parse(files['main.json']),financeHolds:1})}])
+    assert.throws(()=>collect(delta));
+});
+test('collector refuses unlinked, unauthorized or history-changing reversals',()=>{
+  const {credit,reversal}=collectorData();
+  for(const delta of [{actorAudit:credit.actorAudit},{isolated:false},{role:'service_role'},{original:hash('other')},{qmp:-3},{bp:0},
+    {after:{bp:1,qmp:0}},{duplicateMutations:1},{unauthorizedWrites:1},{historyAfter:hash('different')}])
+    assert.throws(()=>collector.finance(credit,{...reversal,...delta}));
+});
+test('collector reconstructs the cohort and counts native crashes and individual relaunches',()=>{
+  const {feed,b}=collectorData();
+  const h={population:2,assigned:2,installs:2,starts:4,crashes:0,controlStarts:2,controlCrashes:0,percent:1,
+    start:feed.start,end:feed.end,transitionAt:feed.start,nativeDenominator:true,earlyCrashesCovered:true,
+    retainedRelaunch:true,signedCandidate:true,matchedBaseline:true,noIncident:true,legacyHealthy:true,
+    financialIntegrity:true,authHealthy:true,allObservedRelaunched:true,smallSampleApproved:true};
+  Object.assign(b,{action:'ten',health:h});
+  Object.assign(feed,{percent:1,updateId:b.updateId,eligible:2,assigned:2,totalAttempts:6});
+  const template=feed.attempts[0];
+  feed.assignments=[];feed.attempts=[];
+  for(const installation of [hash('a'),hash('b')]){
+    feed.assignments.push({installation,arm:'candidate'});
+    feed.attempts.push({...template,installation,attempt:hash(installation)});
+    for(const i of [1,2])feed.attempts.push({installation,attempt:hash(installation+i),at:now-10+i,
+      outcome:'ready',bundle,updateId:b.updateId});
+  }
+  collector.native(feed,b,now);
+  for(const delta of [{capture:'js'},{lostEvents:1},{eligible:145},{totalAttempts:5},{signatureVerified:false}])
+    assert.throws(()=>collector.native({...feed,...delta},b,now));
+  for(const delta of [{outcome:'early-crash'},{attempt:feed.attempts[1].attempt},{installation:feed.attempts[4].installation}]){
+    const f=structuredClone(feed);Object.assign(f.attempts[2],delta);
+    assert.throws(()=>collector.native(f,b,now));
+  }
+});

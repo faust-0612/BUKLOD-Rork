@@ -35,10 +35,13 @@ for (const file of ['src/components/connect/ConnectQuickContacts.tsx', 'src/comp
   assert.match(source, /alignItems:\s*'flex-end'/, 'Avatar rail must bottom-align variable Notes: ' + file);
 }
 for (const [file, keyword] of [
-  ['src/app/(tabs)/messages.tsx','BuklodFirstViewAd'],
   ['src/app/(tabs)/buklod.tsx','BuklodAdMobBanner'],
   ['src/app/bible/read.tsx','paddingBottom: 50'],
 ]) assert.ok(read(file).includes(keyword), 'Critical ad or scroll clearance was removed: ' + file);
+
+const connectInboxSource = read('src/app/(tabs)/messages.tsx');
+assert.match(connectInboxSource, /if \(isConnectInboxAdRow\(item\)\) \{[\s\S]{0,400}<BuklodAdMobBanner placement="messages" placementId=\{item\.id\} format="inline" maxHeight=\{50\} requireViewport\b/, 'Connect must retain its compact, viewport-gated inbox ads');
+assert.match(read('src/lib/connectInboxAdCadence.ts'), /CONNECT_INBOX_AD_INTERVAL = 5;/, 'Connect ad cadence must remain every five conversations');
 
 const wallHeaderSource = read('src/app/(tabs)/buklod.tsx');
 const wallHeaderStart = wallHeaderSource.indexOf('BUKLOD_WALL_TWO_COLUMN_HEADER_R3_20261117');

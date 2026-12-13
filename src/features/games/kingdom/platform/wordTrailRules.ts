@@ -26,18 +26,22 @@ function rotate(p:WordCell,quadrants:number):WordCell{
  for(let q=0;q<quadrants;q++){const nextRow=col;col=SIZE-1-row;row=nextRow;}
  return {row,col};
 }
-export function createWordRound(gameId:WordGameId,level:number):WordRound{
+export function createWordRound(gameId:WordGameId,level:number,variation=0):WordRound{
  const spec=WORD_LEVELS[gameId]?.[level];
  if(!spec||!Number.isInteger(level))throw Error('Invalid word world or level');
- const letters=spec.words.join('').split('');
+ const words=[...spec.words];
+ const seed=(spec.seed^Math.imul(variation|0,0x9e3779b1))>>>0;
+ if(variation){let x=seed||1;for(let i=words.length-1;i>0;i--){x^=x<<13;x^=x>>>17;x^=x<<5;const j=(x>>>0)%(i+1);[words[i],words[j]]=[words[j],words[i]];}}
+ const letters=words.join('').split('');
  if(letters.length>16||spec.words.some(w=>!/^[A-Z]{3,8}$/.test(w)))throw Error('Invalid word bank');
  const board=Array.from({length:4},()=>['A','E','O','I']);
- const cells=wordSnakePath().map(p=>rotate(p,spec.seed%4));
+ const cells=wordSnakePath().map(p=>rotate(p,variation?seed%4:spec.seed%4));
+ if(variation&&(seed&4))cells.reverse();
  for(let i=0;i<16;i++){
   const filler=['A','E','I','O','U','S','N','R'];
-  board[cells[i].row][cells[i].col]=letters[i]??filler[(spec.seed+i*3)%filler.length];
+  board[cells[i].row][cells[i].col]=letters[i]??filler[(variation?((seed>>>8)+i*3):spec.seed+i*3)%filler.length];
  }
- return {gameId,level,board,words:[...spec.words],path:[],found:[],attempts:0,score:0,status:'playing'};
+ return {gameId,level,board,words:[...words],path:[],found:[],attempts:0,score:0,status:'playing'};
 }
 export function wordPathValid(board:readonly (readonly string[])[],path:readonly WordCell[]):boolean{
  if(!Array.isArray(path)||path.length>16)return false;

@@ -1,0 +1,31 @@
+{
+  "contractVersion": 2,
+  "objective": "Trigger exact consolidated Genesis Android verification on ABAKA readiness changes.",
+  "baseRef": "9482e6b0caa86b50d4523c282814d2765e862db8",
+  "productionBaselineEvidence": "GitHub run 47270326848 verified exact Android export before the standby ABAKA change. GitHub run 47275357656 verified credential only; no backend activation. This scope is QA-only.",
+  "chosenApproach": "Extend existing exact-commit QA triggers and run the existing isolated ABAKA contract.",
+  "selectionRationale": "Reuses the non-publishing workflow and separates app export evidence from real scheduler activation.",
+  "alternativeApproaches": [
+    "Reuse an older Android export for changed source.",
+    "Run the live draft worker to test a read-only QA concern."
+  ],
+  "acceptanceChecks": [
+    "ABAKA source or test changes trigger consolidated QA.",
+    "Nothing is published, deployed or scheduled by the QA workflow."
+  ],
+  "preserveBehaviors": [
+    "Existing consolidated checks, read-only Expo inventory, and production release hold."
+  ],
+  "riskAreas": [
+    "qa-workflow"
+  ],
+  "regressionTests": [
+    "tests/genesis-abaka-standby-auth-security.test.mjs"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-206-final-reconciliation-qa.yml",
+    "tests/genesis-abaka-standby-auth-security.test.mjs",
+    ".buklod/scopes/genesis-abaka-exact-qa-trigger-20261204.json"
+  ],
+  "lockedFeatureChanges": []
+}

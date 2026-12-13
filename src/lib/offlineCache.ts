@@ -76,7 +76,10 @@ async function touchIndex(key: string, storedAt: number): Promise<void> {
 
     const faithRows = next.filter((row) => isSavedFaithContent(row.storageKey));
     const otherRows = next.filter((row) => !isSavedFaithContent(row.storageKey));
-    const keep = [...faithRows.slice(0, MAX_SAVED_FAITH_ENTRIES), ...otherRows.slice(0, MAX_INDEX_ENTRIES)];
+    // Preserve navigation snapshots and Word while large reading warmups run.
+    const priority = faithRows.filter(row => /\/(?:formation-(?:learning-catalog|advanced-catalog|advanced-access|journey)|lesson-track-v1:|word-(?:published|full))/.test(row.storageKey)).slice(0, 48);
+    const priorityKeys = new Set(priority.map(row => row.storageKey));
+    const keep = [...priority, ...faithRows.filter(row => !priorityKeys.has(row.storageKey)).slice(0, MAX_SAVED_FAITH_ENTRIES - priority.length), ...otherRows.slice(0, MAX_INDEX_ENTRIES)];
     const keptKeys = new Set(keep.map((row) => row.storageKey));
     const evicted = next.filter((row) => !keptKeys.has(row.storageKey)).map((row) => row.storageKey);
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AdminGate } from '@/components/AdminGate';
+import { BuklodMentoringIntegrityAdminCard } from '@/components/BuklodMentoringIntegrityCards';
 import { Button, Card, shared } from '@/components/UI';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
@@ -119,6 +120,7 @@ export default function MentorAssignmentsAdmin() {
         </View>
         <Button title={busy?'WORKING...':'ASSIGN MENTOR'} onPress={()=>void assign()}/>
       </Card>
+      <BuklodMentoringIntegrityAdminCard />
     </ScrollView>
   </AdminGate>;
 }

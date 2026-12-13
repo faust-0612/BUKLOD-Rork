@@ -1,0 +1,34 @@
+{
+  "contractVersion": 2,
+  "baseRef": "d49b294fd24b7718f8645bc602d5994597fe5acf",
+  "objective": "Require verified credit receipts for Genesis standby QMP milestone preview",
+  "productionBaselineEvidence": "Standby-only work. Production runtime was outside the scope of this change.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-qmp-verified-preview-20261129.json",
+    "supabase/drafts/buklod_genesis_qmp_v4_verified_preview.sql",
+    "supabase/tests/buklod_genesis_qmp_v4_verified_preview.sql",
+    "tests/fixtures/genesis-qmp-v4-disposable-schema.sql"
+  ],
+  "acceptanceScenarios": [
+    "Unverified and revoked credits contribute zero milestone BP",
+    "Verified credit observes existing milestone thresholds and combined bonus cap",
+    "Anonymous callers and client receipt writes are blocked"
+  ],
+  "regressionTests": [
+    "supabase/tests/buklod_genesis_qmp_v4_verified_preview.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "ads-finance-points",
+      "reason": "Require receipt provenance in held QMP preview",
+      "preservedBehaviors": [
+        "Existing milestones and caps",
+        "Read-only preview",
+        "Existing QMP settlement, payout, AdMob and BP ledgers"
+      ],
+      "tests": [
+        "supabase/tests/buklod_genesis_qmp_v4_verified_preview.sql"
+      ]
+    }
+  ]
+}

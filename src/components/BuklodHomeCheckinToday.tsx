@@ -1,3 +1,4 @@
+import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {useFocusEffect} from 'expo-router';
 import {ActivityIndicator,Pressable,StyleSheet,Text,View} from 'react-native';
@@ -8,6 +9,8 @@ import {showBuklodAdOpportunity,warmBuklodAdOpportunity} from '@/lib/buklodAdOpp
 type LiveEvent={event_id:string;title:string;location:string;scope_name:string;starts_at:string;ends_at:string;
  checkin_id?:string;checkin_status?:'pending'|'approved'|'rejected';checked_in_at?:string};
 export default function BuklodHomeCheckinToday({scopeId}:{scopeId?:string}={}){
+  const gc=useGenesisHomeColor();
+  const styles=React.useMemo(()=>createStyles(gc),[gc]);
  const[events,setEvents]=useState<LiveEvent[]>([]);
  const[loading,setLoading]=useState(true);
  const[busy,setBusy]=useState<string|null>(null);
@@ -75,13 +78,13 @@ export default function BuklodHomeCheckinToday({scopeId}:{scopeId?:string}={}){
  if(!loading&&events.length===0&&!message)return null;
  return <View style={styles.container}>
   <View style={styles.heading}>
-   <MaterialCommunityIcons name="calendar-check" color="#1B7843" size={22}/>
+   <MaterialCommunityIcons name="calendar-check" color={gc('#1B7843', 'accent')} size={22}/>
    <View style={{flex:1}}>
     <Text style={styles.title}>Check In Today</Text>
     <Text style={styles.caption}>Only during a live Cluster event · +10 BP after Cluster Admin verification</Text>
    </View>
   </View>
-  {loading&&<ActivityIndicator color="#167944"/>}
+  {loading&&<ActivityIndicator color={gc('#167944', 'accent')}/>}
   {!!message&&<Text accessibilityRole="alert" style={styles.message}>{message}</Text>}
   {events.map(item=><View key={item.event_id} style={styles.event}>
    <Text style={styles.eventTitle}>{item.title} · {item.scope_name}</Text>
@@ -97,16 +100,16 @@ export default function BuklodHomeCheckinToday({scopeId}:{scopeId?:string}={}){
   </View>)}
  </View>;
 }
-const styles=StyleSheet.create({
+const createStyles=(gc:GenesisHomeColor)=>StyleSheet.create({
  container:{marginHorizontal:12,marginVertical:8,padding:14,borderRadius:17,
-  backgroundColor:'#FFFFFF',borderColor:'#CFE5D1',borderWidth:1,gap:12},
+  backgroundColor:gc('#FFFFFF', 'card'),borderColor:gc('#CFE5D1', 'border'),borderWidth:1,gap:12},
  heading:{flexDirection:'row',gap:10,alignItems:'center'},
- title:{color:'#174E30',fontWeight:'900',fontSize:16},
- caption:{color:'#62816B',fontSize:11,lineHeight:16},
- event:{padding:12,backgroundColor:'#F3FAF4',borderRadius:13,gap:6},
- eventTitle:{fontSize:13,fontWeight:'900',color:'#265437'},
- details:{fontSize:11,color:'#54715B',lineHeight:16},
+ title:{color:gc('#174E30', 'ink'),fontWeight:'900',fontSize:16},
+ caption:{color:gc('#62816B', 'muted'),fontSize:11,lineHeight:16},
+ event:{padding:12,backgroundColor:gc('#F3FAF4', 'inset'),borderRadius:13,gap:6},
+ eventTitle:{fontSize:13,fontWeight:'900',color:gc('#265437', 'ink')},
+ details:{fontSize:11,color:gc('#54715B', 'muted'),lineHeight:16},
  button:{padding:12,borderRadius:10,backgroundColor:'#107840',alignItems:'center',marginTop:4},
  disabled:{opacity:0.62},buttonText:{color:'white',fontSize:12,fontWeight:'900'},
- message:{padding:9,borderRadius:9,backgroundColor:'#FFF5DF',color:'#735219',fontSize:11}
+ message:{padding:9,borderRadius:9,backgroundColor:gc('#FFF5DF', 'inset'),color:gc('#735219', 'warning'),fontSize:11}
 });

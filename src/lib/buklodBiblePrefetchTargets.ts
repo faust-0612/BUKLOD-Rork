@@ -43,3 +43,30 @@ export function nextBibleChapterTargets(
   }
   return result;
 }
+
+/** Include intermediate chapters in a dated assignment, with bounded download.
+ * If catalog metadata is absent or the range is invalid, keep exact endpoints. */
+export function bibleAssignmentChapterTargets(
+  books: BibleBookForPrefetch[], start: BibleChapterTarget, end: BibleChapterTarget,
+): BibleChapterTarget[] {
+  const same = (a: BibleChapterTarget, b: BibleChapterTarget) => a.bookNo === b.bookNo && a.chapterNo === b.chapterNo;
+  if (same(start, end)) return [start];
+  const ordered = books.map(book => ({ bookNo: Number(book.book_no), chapterCount: Number(book.chapter_count) }))
+    .filter(book => Number.isSafeInteger(book.bookNo) && book.bookNo > 0 && Number.isSafeInteger(book.chapterCount) && book.chapterCount > 0)
+    .sort((a, b) => a.bookNo - b.bookNo);
+  const first = ordered.findIndex(book => book.bookNo === start.bookNo);
+  const last = ordered.findIndex(book => book.bookNo === end.bookNo);
+  if (first < 0 || last < first || !Number.isSafeInteger(start.chapterNo) || !Number.isSafeInteger(end.chapterNo) ||
+      start.chapterNo < 1 || end.chapterNo < 1 || start.chapterNo > ordered[first].chapterCount ||
+      end.chapterNo > ordered[last].chapterCount || (first === last && end.chapterNo < start.chapterNo)) return [start, end];
+  const targets: BibleChapterTarget[] = [];
+  for (let i = first; i <= last; i++) {
+    const lo = i === first ? start.chapterNo : 1;
+    const hi = i === last ? end.chapterNo : ordered[i].chapterCount;
+    for (let n = lo; n <= hi; n++) {
+      if (targets.length === 29) return [...targets, end];
+      targets.push({ bookNo: ordered[i].bookNo, chapterNo: n });
+    }
+  }
+  return targets;
+}

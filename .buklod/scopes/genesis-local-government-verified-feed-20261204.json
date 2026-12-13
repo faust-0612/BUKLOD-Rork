@@ -1,0 +1,63 @@
+{
+  "contractVersion": 2,
+  "objective": "Add a verified official locality feed beyond Tanay without claiming all LGUs have feeds.",
+  "baseRef": "31764b43631e65068ada179080f22db740a38b90",
+  "productionBaselineEvidence": "Read-only production Government Updates returned four DOST headlines with partial sources and no locality. The direct Quezon City RSS returned HTTP 200 and recent articles with its own host. Exact scoped PR changes reconciled against current integration baseline.",
+  "chosenApproach": "Add a fixed same-host RSS reader and use the municipal issuer only when a direct item has no dateline.",
+  "selectionRationale": "Allows a real non-Tanay locality without trusting arbitrary URLs or overriding article-specific geography.",
+  "alternativeApproaches": [
+    "Assume all national headlines are relevant to every municipality.",
+    "Use arbitrary user-supplied feed URLs or scrape a provider that denied access."
+  ],
+  "acceptanceChecks": [
+    "Official Quezon City source and unmatched off-host reject tested.",
+    "Bontoc and Odiongan independent locality fixtures tested.",
+    "No production feed changes or retention permission changes."
+  ],
+  "preserveBehaviors": [
+    "Only owned HTTPS direct RSS links are accepted.",
+    "No unapproved full article body or photo retention.",
+    "Distinct locality pairs and explicit datelines still take priority."
+  ],
+  "riskAreas": [
+    "official-local-feed-verification"
+  ],
+  "regressionTests": [
+    "tests/genesis-government-feed-security-release.test.mjs",
+    "supabase/tests/buklod_government_feed_snapshot_acl.sql"
+  ],
+  "allowedPaths": [
+    "supabase/functions/buklod-government-updates/core.mjs",
+    "tests/genesis-government-feed-security-release.test.mjs",
+    ".buklod/scopes/genesis-local-government-verified-feed-20261204.json",
+    "supabase/tests/buklod_government_feed_snapshot_acl.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Only approved-ownership local RSS parsing changes.",
+      "preservedBehaviors": [
+        "Only owned HTTPS direct RSS links are accepted.",
+        "No unapproved full article body or photo retention.",
+        "Distinct locality pairs and explicit datelines still take priority."
+      ],
+      "tests": [
+        "tests/genesis-government-feed-security-release.test.mjs",
+        "supabase/tests/buklod_government_feed_snapshot_acl.sql"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Only approved-ownership local RSS parsing changes.",
+      "preservedBehaviors": [
+        "Only owned HTTPS direct RSS links are accepted.",
+        "No unapproved full article body or photo retention.",
+        "Distinct locality pairs and explicit datelines still take priority."
+      ],
+      "tests": [
+        "tests/genesis-government-feed-security-release.test.mjs",
+        "supabase/tests/buklod_government_feed_snapshot_acl.sql"
+      ]
+    }
+  ]
+}

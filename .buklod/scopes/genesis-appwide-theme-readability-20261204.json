@@ -1,0 +1,88 @@
+{
+  "contractVersion": 2,
+  "objective": "Consolidate Genesis theme readability across scoped workspaces, Action Tracker family, notebook, mentoring portal and shared header; inventory all TSX sources",
+  "baseRef": "23ab2bb23df1f8d05abbb563a57487bbe99a17c0",
+  "productionBaselineEvidence": "Production main inspected at 1ea1b4bceb1195dbe8f683a153072ec645ca5623; live OTA fingerprint not independently confirmed; source only.",
+  "chosenApproach": "Reactive semantic roles, explicit foreground/surface pairs and shared source inventory",
+  "selectionRationale": "Preserves seasonal artwork and behavior; avoids blanket replacement of intentional fixed surfaces",
+  "alternativeApproaches": [
+    "Individual screenshot fixes only",
+    "Global indiscriminate color substitution"
+  ],
+  "riskAreas": [
+    "faith-cluster",
+    "theme-contrast"
+  ],
+  "preserveBehaviors": [
+    "All existing RPC calls, scope authorization, ad placement, navigation, notebook privacy and mentoring behavior"
+  ],
+  "acceptanceChecks": [
+    "Contrast >=4.5:1 for tested normal text pairs in both Genesis modes",
+    "Full source audit inventory",
+    "Exact CI, Android/web visual QA before production"
+  ],
+  "regressionTests": [
+    "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs",
+    "tests/protected-feature-lock.test.mjs",
+    "tests/genesis-global-ad-coverage-recovery-20261129.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/scope/index.tsx",
+    "src/components/BuklodScopedDashboardHeader.tsx",
+    "src/app/scope/action-tracker.tsx",
+    "src/app/scope/action-intake.tsx",
+    "src/app/scope/action-memory.tsx",
+    "src/app/profile/my-journey.tsx",
+    "src/app/scope/buklod-lesson/index.tsx",
+    "src/app/scope/formation-approvals.tsx",
+    ".github/workflows/engineering-accountability.yml",
+    "scripts/buklod-theme-appwide-audit.mjs",
+    "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs",
+    ".buklod/scopes/genesis-appwide-theme-readability-20261204.json",
+    "tests/protected-feature-lock.test.mjs",
+    "tests/genesis-global-ad-coverage-recovery-20261129.test.mjs"
+  ],
+  "productionMutation": false,
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Make scoped contrast respond to selected Genesis theme.",
+      "preservedBehaviors": [
+        "Existing app routes, RPCs, permissions and user data remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Improve readability in scoped Utos, Notebook and lesson surfaces.",
+      "preservedBehaviors": [
+        "The exact Mentoring session, scoped authorization and existing links remain intact."
+      ],
+      "tests": [
+        "tests/genesis-scope-faith-theme-navigation-appwide-20261204.test.mjs"
+      ]
+    },
+    {
+      "id": "governance-lock",
+      "reason": "Run semantic contrast and source inventory in Engineering Accountability.",
+      "preservedBehaviors": [
+        "Existing protected feature and objective gate steps remain required."
+      ],
+      "tests": [
+        "tests/protected-feature-lock.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Audit the redesigned scope header without altering sponsored placement.",
+      "preservedBehaviors": [
+        "The existing scoped sponsored ad stays mounted outside the theme header."
+      ],
+      "tests": [
+        "tests/genesis-global-ad-coverage-recovery-20261129.test.mjs"
+      ]
+    }
+  ]
+}

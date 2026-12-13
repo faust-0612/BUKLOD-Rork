@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "baseRef": "5bdf033212419552f491944d81aba185bd2354e6",
+  "productionBaselineEvidence": "Draft #1291 and checkpoint #1305. Live snapshot and activation unverified.",
+  "objective": "Report exactly the evidence retained by a protected scheduled snapshot.",
+  "chosenApproach": "Return the committed bounded item count, direct locality count and distinct source-check state.",
+  "selectionRationale": "The writer already has the durable payload and direct source outcomes.",
+  "alternativeApproaches": [
+    "A separate upstream check could disagree with the committed snapshot.",
+    "Inferring locality from total item count accepts national-only results."
+  ],
+  "acceptanceChecks": [
+    "Drive protected scheduler requests through isolated storage and member readback for direct, checked-empty and indexed-only ticks."
+  ],
+  "preserveBehaviors": [
+    "Single snapshot, source bounds, status-only receipts, standby and freshness windows."
+  ],
+  "riskAreas": [
+    "Mixed-version receipts fail closed until the edge and runner agree."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "backend-security",
+      "reason": "Protected refresh receipt reflects stored evidence.",
+      "preservedBehaviors": [
+        "Protected writer and private snapshot storage."
+      ],
+      "tests": [
+        "tests/genesis-government-snapshot-refresh-security.test.mjs",
+        "supabase/tests/genesis_government_locality_snapshot_security.sql"
+      ]
+    }
+  ],
+  "regressionTests": [
+    "tests/genesis-government-snapshot-refresh-security.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/government-snapshot-receipts.json",
+    "tests/genesis-government-snapshot-refresh-security.test.mjs",
+    "supabase/tests/genesis_government_locality_snapshot_security.sql",
+    "scripts/run-government-snapshot-refresh.mjs",
+    "supabase/functions/buklod-government-updates/index.ts"
+  ]
+}

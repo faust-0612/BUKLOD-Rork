@@ -94,15 +94,15 @@ export function ExpeditionPuzzleGameV1({onFinish}:Props){
     {cfg.nodes.map(node=>{
      const current=run.position===node.id,visited=run.visited.includes(node.id),required=cfg.required.includes(node.id);
      return <React.Fragment key={node.id}>
-      <Circle cx={node.x} cy={node.y} r={current?19:15}
+      <Circle onPress={neighbors.some(({node:neighbor})=>neighbor.id===node.id)?()=>travel(node.id):undefined} cx={node.x} cy={node.y} r={current?19:15}
        fill={current?'#fff0ba':visited?'#75ad94':required?'#426b7b':'#294d67'} stroke={current?'#e2b766':'#b9ded4'} strokeWidth={2}/>
-      <SvgText x={node.x} y={node.y+4} fontSize={11} fontWeight="bold" textAnchor="middle" fill={current?'#324b49':'#f3eddb'}>{node.id}</SvgText>
-      <SvgText x={node.x} y={node.y-23} fontSize={9} textAnchor="middle" fill="#f4e9ce">{node.name}</SvgText>
+      <SvgText pointerEvents="none" x={node.x} y={node.y+4} fontSize={11} fontWeight="bold" textAnchor="middle" fill={current?'#324b49':'#f3eddb'}>{node.id}</SvgText>
+      <SvgText pointerEvents="none" x={node.x} y={node.y-23} fontSize={9} textAnchor="middle" fill="#f4e9ce">{node.name}</SvgText>
      </React.Fragment>;
     })}
   </Svg></View>
   <Text style={s.current}>{t('CURRENT STOP','KASALUKUYANG LUGAR')}: {x(run.position)}</Text>
-  <Text style={s.nextLabel}>{t('AVAILABLE ROUTES — choose one','MGA MAAARING DAAN — pumili')}</Text>
+  <Text style={s.nextLabel}>{t('TAP A MAP WAYPOINT OR CHOOSE A ROUTE','I-TAP ANG WAYPOINT O PUMILI NG DAAN')}</Text>
   <View style={s.routes}>{neighbors.map(({node,edge})=><Pressable key={node.id} onPress={()=>travel(node.id)}
     accessibilityRole="button" accessibilityLabel={'Travel to '+node.name}
     style={s.route}><Text style={s.routeTitle}>{node.name} <MaterialCommunityIcons name="arrow-right" size={14} color="#f0e1c3"/></Text>

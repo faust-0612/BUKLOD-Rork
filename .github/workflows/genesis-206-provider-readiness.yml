@@ -1,0 +1,42 @@
+name: Genesis 206 Gemini provider readiness
+on:
+  push:
+    branches: [dev/genesis-consolidated-release-evidence-20261203]
+    paths:
+      - '.github/workflows/genesis-206-provider-readiness.yml'
+permissions:
+  contents: read
+concurrency:
+  group: genesis-206-provider-readiness
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact checkout and run fixture suite
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --test scripts/db-reconcile/genesis-gemini-release-smoke.test.mjs
+      - name: Check configured Gemini access without using app data
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SALIKSIK_GEMINI_MODEL: ${{ vars.SALIKSIK_GEMINI_MODEL }}
+          SALIKSIK_GEMINI_FALLBACK_MODEL: ${{ vars.SALIKSIK_GEMINI_FALLBACK_MODEL }}
+          ABAKA_GEMINI_MODEL: ${{ vars.ABAKA_GEMINI_MODEL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo 'Provider verification unavailable: no Gemini credential in this GitHub environment'
+            exit 1
+          fi
+          node scripts/db-reconcile/genesis-gemini-release-smoke.mjs
+          echo 'Credential/provider check only. Edge secret parity, backend flow and release not certified.'
