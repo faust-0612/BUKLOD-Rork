@@ -19,7 +19,8 @@
   ],
   "riskAreas": [
     "production-release",
-    "database-connectivity"
+    "database-connectivity",
+    "release-identity"
   ],
   "regressionTests": [
     "tests/genesis-release-v2.test.cjs"
