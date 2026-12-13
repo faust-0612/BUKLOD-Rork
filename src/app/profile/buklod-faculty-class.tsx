@@ -65,6 +65,7 @@ export default function BuklodFacultyClassScreen() {
   const [snapshotBusy, setSnapshotBusy] = useState(false);
   const [clusterChoices, setClusterChoices] = useState<ClusterSummary[] | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!classroomId) return;
@@ -198,8 +199,24 @@ export default function BuklodFacultyClassScreen() {
       Alert.alert('Link Cluster', (error as any)?.message ?? 'Could not link Cluster.');
     } finally { setLinkBusy(false); }
   };
+  const refreshAcademicSources = async () => {
+    if (syncBusy || snapshotBusy || linkBusy || !classroomId) return;
+    setSyncBusy(true);
+    try {
+      const {data,error}=await supabase.rpc('buklod_classroom_refresh_mapped_records_v1',{p_classroom_id:classroomId});
+      if (error) throw error;
+      await load();
+      if (data?.complete !== true) {
+        Alert.alert('Academic records','Some mapped sources could not synchronize. Review the source records before exporting.');
+      } else {
+        Alert.alert('Academic records',String(data.synced_mappings ?? 0)+' registered sources synchronized.');
+      }
+    } catch (error) {
+      Alert.alert('Academic records',(error as any)?.message ?? 'Synchronization failed.');
+    } finally {setSyncBusy(false);}
+  };
   const prepareArchiveExport = async () => {
-    if (snapshotBusy) return;
+    if (snapshotBusy || syncBusy || linkBusy) return;
     setSnapshotBusy(true);
     try {
       await exportAcademicSnapshot(classroomId, classroomName);
@@ -224,11 +241,15 @@ export default function BuklodFacultyClassScreen() {
             onThemeChange={setThemeId}
           />
 
-          <Pressable disabled={snapshotBusy || !classroomId} onPress={prepareArchiveExport}
+          <Pressable disabled={syncBusy || snapshotBusy || linkBusy || !classroomId} onPress={refreshAcademicSources}
+            style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
+            <Text style={[styles.manageText,{color:theme.ink}]}>{syncBusy ? 'Synchronizing…' : 'Synchronize academic records'}</Text>
+          </Pressable>
+          <Pressable disabled={snapshotBusy || syncBusy || linkBusy || !classroomId} onPress={prepareArchiveExport}
             style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
             <Text style={[styles.manageText, { color: theme.ink }]}>{snapshotBusy ? 'Preparing snapshot…' : 'Export academic snapshot (Excel)'}</Text>
           </Pressable>
-          <Pressable disabled={linkBusy || !classroomId} onPress={chooseCluster}
+          <Pressable disabled={linkBusy || syncBusy || snapshotBusy || !classroomId} onPress={chooseCluster}
             style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
             <Text style={[styles.manageText, { color: theme.ink }]}>{linkBusy ? 'Working…' : 'Link Cluster and enroll students'}</Text>
           </Pressable>
