@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
 import { openBuklodQuizFromMain } from '@/lib/buklodQuizEntry';
@@ -123,9 +123,7 @@ export default function BuklodFacultyScreen() {
     });
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const refresh = async () => {
     setRefreshing(true);
@@ -259,6 +257,12 @@ export default function BuklodFacultyScreen() {
             </Pressable>
           ))
         )}
+
+        {classes.filter(item=>item.status==='ARCHIVED').map(item=>(
+          <Pressable key={item.id} style={styles.classCard} onPress={()=>router.push({
+            pathname:'/profile/buklod-faculty-class' as any,params:{id:item.id,name:item.name}
+          })}><Text style={styles.classTitle}>{item.name} · Read-only archive</Text></Pressable>
+        ))}
 
                 {/* BUKLOD_FACULTY_QUIZ_INTEGRATION_R1 */}
         <Text style={styles.sectionTitle}>BUKLOD Quiz</Text>

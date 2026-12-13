@@ -1,0 +1,85 @@
+{
+  "contractVersion": 2,
+  "objective": "Unify linked Cluster enrollment, attendance, released Quiz grades and Classroom academic records into one Excel export with protected retirement.",
+  "baseRef": "8772c3c3b729ae02c5e8972ee25ce04e13b206ca",
+  "productionBaselineEvidence": "GitHub main 8772c3c3b729ae02c5e8972ee25ce04e13b206ca advances branch base 987710caef202b235de7fcea8afb6d31025a61e6 only in unrelated Genesis release files. Source and schema metadata inspected. Deployed clients and production behavior unverified. No publication.",
+  "chosenApproach": "Reuse existing gradebook, canonical attendance reconciliation and workbook writer with scoped server RPCs and preserved snapshot.",
+  "selectionRationale": "Avoid duplicated grading engines, uncontrolled source mutations and inconsistent multi-query archive export.",
+  "alternativeApproaches": [
+    "Separate gradebook database: rejected due to reconciliation and privacy risks.",
+    "Client-only merging: rejected due to authorization and retirement bypass risks."
+  ],
+  "riskAreas": [
+    "classroom-quiz",
+    "backend-security"
+  ],
+  "preserveBehaviors": [
+    "Existing locked grades and source attempts remain unchanged.",
+    "Existing Classroom export and gradebook remain available.",
+    "No points, financial or production release changes."
+  ],
+  "acceptanceChecks": [
+    "Authorized Cluster link enrolls accepted students without duplicates.",
+    "Mapped attendance and released Quiz grades reconcile without overwriting locked grades.",
+    "One complete workbook preserves inactive students and final grades.",
+    "Retirement remains disabled until complete export and read-only enforcement are verified.",
+    "Focused regression, SQL and integrated runtime tests pass before release."
+  ],
+  "regressionTests": [
+    "tests/classroom-unified-academic.test.mjs",
+    "supabase/tests/classroom_unified_academic_access.sql"
+  ],
+  "allowedPaths": [
+    "src/app/profile/buklod-faculty-class.tsx",
+    "src/app/profile/buklod-faculty-progress.tsx",
+    "src/lib/education/exportAcademicSnapshot.ts",
+    "src/lib/education/exportClassCsv.ts",
+    "supabase/migrations/20261213124500_classroom_cluster_roster_link.sql",
+    "supabase/migrations/20261213124600_classroom_cluster_attendance_sync.sql",
+    "supabase/migrations/20261213124700_classroom_released_quiz_sync.sql",
+    "supabase/migrations/20261213124800_classroom_retirement_snapshot.sql",
+    "supabase/migrations/20261213124900_classroom_snapshot_read.sql",
+    "supabase/tests/classroom_unified_academic_access.sql",
+    "tests/classroom-unified-academic.test.mjs",
+    ".buklod/scopes/classroom-unified-academic-20261213.json",
+    "supabase/migrations/20261213125000_classroom_sync_mappings.sql",
+    "src/app/profile/buklod-faculty.tsx",
+    "supabase/functions/_shared/academicWorkbook.ts",
+    "supabase/functions/buklod-classroom-retire/index.ts",
+    "supabase/migrations/20261213125100_classroom_verified_archive.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add scoped academic records integration to existing Classroom runtime.",
+      "preservedBehaviors": [
+        "Preserve existing Classroom workflow and source records."
+      ],
+      "tests": [
+        "tests/classroom-unified-academic.test.mjs",
+        "supabase/tests/classroom_unified_academic_access.sql"
+      ]
+    },
+    {
+      "id": "quiz-classroom",
+      "reason": "Integrate authorized released Quiz and attendance grades into existing Classroom.",
+      "preservedBehaviors": [
+        "Preserve locked grades and existing gradebook."
+      ],
+      "tests": [
+        "tests/classroom-unified-academic.test.mjs",
+        "supabase/tests/classroom_unified_academic_access.sql"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Add owner-scoped academic RPCs and private snapshot access.",
+      "preservedBehaviors": [
+        "Anonymous access denied and existing source authorization preserved."
+      ],
+      "tests": [
+        "supabase/tests/classroom_unified_academic_access.sql"
+      ]
+    }
+  ]
+}

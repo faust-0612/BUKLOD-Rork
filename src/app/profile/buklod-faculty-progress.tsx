@@ -12,7 +12,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { FacultyClassHeader, FacultyGate } from '@/components/faculty/FacultyGate';
 import { useBuklodPresentation } from '@/hooks/useBuklodPresentation';
-import { exportEducationClassCsv } from '@/lib/education/exportClassCsv';
+import { exportAcademicSnapshot } from '@/lib/education/exportAcademicSnapshot';
 import { supabase } from '@/lib/supabase';
 
 type ReportRow = {
@@ -60,9 +60,9 @@ export default function FacultyProgressScreen() {
     load();
   }, [load]);
 
-  const exportCsv = async () => {
+  const exportWorkbook = async () => {
     try {
-      await exportEducationClassCsv(classroomId, classroomName);
+      await exportAcademicSnapshot(classroomId, classroomName);
     } catch (error) {
       Alert.alert('Export', error instanceof Error ? error.message : 'Export failed.');
     }
@@ -92,15 +92,15 @@ export default function FacultyProgressScreen() {
           classroomName={classroomName}
           eyebrow="PROGRESS & REPORTS"
           title="Class standing"
-          subtitle="Figures come from released/locked grades only. CSV is Excel-ready; xlsx is not installed."
+          subtitle="Figures come from released/locked grades. Export complete academic records in one Excel workbook."
         />
 
         <View style={styles.actions}>
           <Pressable
             style={({ pressed }) => [styles.primary, { backgroundColor: theme.buttonPrimary }, pressed && styles.pressed]}
-            onPress={exportCsv}
+            onPress={exportWorkbook}
           >
-            <Text style={styles.primaryText}>Export CSV</Text>
+            <Text style={styles.primaryText}>Export Excel</Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.secondary, { backgroundColor: theme.accentSoft }, pressed && styles.pressed]}
