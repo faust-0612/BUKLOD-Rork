@@ -135,10 +135,10 @@ function provider(feed,b,now,raw=JSON.stringify(b)){
     policy.expoWindow(b,feed.expoReport);
   }
 }
-function collect({raw,ota,ownerSignature},read=trusted,now=Date.now()){
+function collect({raw,ota},read=trusted,now=Date.now()){
   assert(typeof raw==='string'&&raw.length<=16384&&identity(ota)&&ota.preservedArchive);
-  const owner=read('owner.pub');
-  policy.signature(raw,owner,ownerSignature);
+  // This process attests independently checked evidence, never owner consent.
+  // Consent is bound separately by the protected GitHub dispatch digest.
   const b=JSON.parse(raw);
   policy.verify(b,ota,backendChecks,b.action,now);
   assert(!['contain','recover'].includes(b.action));
@@ -191,7 +191,6 @@ function collect({raw,ota,ownerSignature},read=trusted,now=Date.now()){
   const key=crypto.createPrivateKey(read('observer.pem'));
   const pub=crypto.createPublicKey(key);
   assert.equal(key.asymmetricKeyType,'ed25519');
-  assert(!pub.equals(crypto.createPublicKey(owner)));
   const packet={raw,ota,observation:JSON.stringify(observation)};
   packet.signature=crypto.sign(null,Buffer.from('genesis-observation-v1\n'+packet.observation),key).toString('base64');
   evidence(b,packet,pub.export({type:'spki',format:'pem'}));

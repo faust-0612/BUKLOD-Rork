@@ -8,6 +8,7 @@ const repo='faust-0612/BUKLOD-Rork';
 const workflow=repo+'/.github/workflows/genesis-android-production-promotion.yml@refs/heads/main';
 const fingerprint=key=>policy.hash(crypto.createPublicKey(key).export({type:'spki',format:'der'}));
 
+const approvalDigest=(raw,ota)=>policy.hash(JSON.stringify([raw,ota]));
 function binding(env,raw,ota) {
   assert.equal(env.GITHUB_REPOSITORY,repo);
   assert.equal(env.GITHUB_WORKFLOW_REF,workflow);
@@ -20,12 +21,14 @@ function binding(env,raw,ota) {
   assert.match(env.GITHUB_RUN_ATTEMPT,/^[1-9]\d*$/);
   assert.equal(env.GITHUB_SHA,ota.releaseSha);
   assert(artifact.identity(ota)&&ota.preservedArchive);
-  const owner=fingerprint(env.GENESIS_OPERATOR_KEY);
-  const machine=fingerprint(env.GENESIS_OBSERVER_KEY);
-  assert.notEqual(owner,machine);
-  policy.signature(raw,env.GENESIS_OPERATOR_KEY,env.GENESIS_OPERATOR_SIG);
-  return policy.hash(JSON.stringify(['genesis-owner-automation-v1',workflow,env.GITHUB_SHA,
-    env.GITHUB_RUN_ID,env.GITHUB_RUN_ATTEMPT,env.GENESIS_STEP,owner,machine,policy.hash(raw),ota]));
+  const digest=approvalDigest(raw,ota);
+  assert.equal(env.GENESIS_APPROVAL_DIGEST,digest,'Owner dispatch must authorize exact release bytes');
+  // GitHub authenticates the owner. The read-only observer still authenticates
+  // evidence independently. Emergency containment never needs a live observer.
+  const emergency=['contain','recover'].includes(env.GENESIS_STEP);
+  const machine=emergency?'emergency-no-observer':fingerprint(env.GENESIS_OBSERVER_KEY);
+  return policy.hash(JSON.stringify(['genesis-github-owner-v1',workflow,env.GITHUB_SHA,
+    env.GITHUB_RUN_ID,env.GITHUB_RUN_ATTEMPT,env.GENESIS_STEP,digest,machine]));
 }
 
 function evidence(b,packet,key) {
@@ -93,19 +96,31 @@ async function github(env,path) {
   if(!response.ok)throw Error('GitHub configuration read failed');
   return response.json();
 }
+function runIdentity(env,r){
+  assert.equal(String(r.id),env.GITHUB_RUN_ID);
+  assert.equal(String(r.run_attempt),env.GITHUB_RUN_ATTEMPT);
+  assert.equal(r.event,'workflow_dispatch');
+  assert.equal(r.head_branch,'main');
+  assert.equal(r.head_sha,env.GITHUB_SHA);
+  assert.equal(r.path,'.github/workflows/genesis-android-production-promotion.yml');
+  assert.equal(r.repository?.full_name,repo);
+  assert.equal(r.actor?.login,'faust-0612');
+  assert.equal(r.triggering_actor?.login,'faust-0612');
+}
 async function run(env){
   assert.equal(env.GITHUB_JOB,'verify-owner');
   const packet=JSON.parse(env.GENESIS_VERIFICATION_PACKET);
   const digest=verifyPacket(env,packet);
-  const [main,environment,rules]=await Promise.all(['/branches/main','/environments/production',
-    '/environments/production/deployment-branch-policies'].map(path=>github(env,path)));
+  const [main,environment,rules,execution]=await Promise.all(['/branches/main','/environments/production',
+    '/environments/production/deployment-branch-policies','/actions/runs/'+env.GITHUB_RUN_ID].map(path=>github(env,path)));
+  runIdentity(env,execution);
   assert(main.protected && main.commit.sha===env.GITHUB_SHA);
   protection(environment,rules);
   if(!['contain','recover','restore'].includes(env.GENESIS_STEP))
     artifact.verifySourceTree(packet.ota.sourceSha,env.GITHUB_SHA);
   fs.appendFileSync(env.GITHUB_OUTPUT,'verdict='+digest+'\n');
 }
-module.exports={protection,binding,verifyPacket,enforce,evidence};
+module.exports={protection,binding,verifyPacket,enforce,evidence,approvalDigest,runIdentity};
 if(require.main===module)run(process.env).catch(()=>{
   console.error('Genesis automated verification failed. No execution grant.');
   process.exitCode=1;
