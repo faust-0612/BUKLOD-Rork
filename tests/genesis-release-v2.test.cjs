@@ -289,3 +289,20 @@ test('single cutover packet is authoritative only after exact protected approval
   assert.doesNotMatch(workflow,/BUKLOD_GENESIS_BACKEND_CUTOVER_JSON:/);
   assert.match(publisher,/BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: .*secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON/);
 });
+
+test('protected publisher uses fixed MAIN session pooler with full TLS and isolated credentials',()=>{
+  const {connectionEnv}=require('../scripts/genesis-release-store.cjs');
+  const input={PATH:'/fixture',GENESIS_PGUSER:'release_operator',GENESIS_PGPASSWORD:'fixture-only',
+    GENESIS_CA_FILE:'/fixture/ca.crt',PGHOST:'other.invalid',PGSSLMODE:'disable',PGPORT:'6543'};
+  const env=connectionEnv(input);
+  assert.deepEqual(env,{PATH:'/fixture',PGHOST:'aws-0-ap-northeast-1.pooler.supabase.com',
+    PGPORT:'5432',PGDATABASE:'postgres',PGUSER:'release_operator.yhanxndaqbmuzbdqlblu',
+    PGPASSWORD:'fixture-only',PGSSLMODE:'verify-full',PGSSLROOTCERT:'/fixture/ca.crt',PGCONNECT_TIMEOUT:'10'});
+  for(const delta of [{GENESIS_PGUSER:''},{GENESIS_PGUSER:'postgres.otherproject'},
+    {GENESIS_PGUSER:'postgres.yhanxndaqbmuzbdqlblu'},{GENESIS_PGPASSWORD:''},{GENESIS_CA_FILE:''}])
+    assert.throws(()=>connectionEnv({...input,...delta}));
+  const store=fs.readFileSync('scripts/genesis-release-store.cjs','utf8');
+  assert.match(store,/BEGIN; SET LOCAL lock_timeout/);
+  assert.match(store,/COMMIT;/);
+  assert.match(store,/ON_ERROR_STOP=1/);
+});
