@@ -1,0 +1,53 @@
+{
+  "contractVersion": 2,
+  "objective": "Add opt-in native launch and route evidence for a separately identified future Genesis Play build.",
+  "baseRef": "a10a1b14ebf6741fad8160cd98181ff8fc288652",
+  "productionBaselineEvidence": "Build 32 lacks durable native attempt coverage. No app publication or build is claimed. MAIN receiver installed and rejects unsigned requests.",
+  "chosenApproach": "Instrument the pinned Expo launcher and verify Android Play Integrity before ingesting pseudonymous sequence records.",
+  "selectionRationale": "Keep the old binary and approvals intact and reject unsupported or incomplete evidence.",
+  "preserveBehaviors": [
+    "Preserve owner consent, protected execution, finance, security, ledger history, legacy compatibility, emergency containment, client restoration and controlled rollout."
+  ],
+  "alternativeApproaches": [
+    "OTA JavaScript starts too late to capture native launch failures.",
+    "Inferring assignment from downloads omits failed and unassigned devices."
+  ],
+  "acceptanceChecks": [
+    "Reject wrong build, project, certificate and stale Play proof.",
+    "Keep 32 unchanged and distinguish ambiguous assignment or incomplete launches."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-native-release.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-native-observer-20261213.json",
+    "app.config.js",
+    "eas.json",
+    "tests/genesis-native-release.test.mjs",
+    "tools/genesis-native/GenesisJournal.java",
+    "tools/genesis-native/GenesisUpload.java",
+    "tools/genesis-native/README.md",
+    "tools/genesis-native/index.ts",
+    "tools/genesis-native/instrument.cjs",
+    "tools/genesis-native/plugin.cjs",
+    "tools/genesis-native/receive-test.sql",
+    "tools/genesis-native/receive.sql",
+    "tools/genesis-native/verify.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Add opt-in native launch and route evidence for a separately identified future Genesis Play build.",
+      "preservedBehaviors": [
+        "Preserve owner consent, protected execution, finance, security, ledger history, legacy compatibility, emergency containment, client restoration and controlled rollout."
+      ],
+      "tests": [
+        "tests/genesis-native-release.test.mjs"
+      ]
+    }
+  ]
+}

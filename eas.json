@@ -255,6 +255,13 @@
         "EXPO_PUBLIC_BUKLOD_GENESIS_SHARED_BACKEND_REVIEW": "true"
       }
     },
+    "genesis-observer-33": {
+      "extends": "season2-genesis-production-aab",
+      "autoIncrement": false,
+      "env": {
+        "GENESIS_NATIVE_OBSERVER": "1"
+      }
+    },
     "season2-genesis-production-aab": {
       "extends": "production",
       "channel": "production",

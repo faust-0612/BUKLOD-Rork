@@ -29,6 +29,9 @@ module.exports = ({ config }) => {
   const genesisProductionRc = !isClassroom && appTarget === 'main' &&
     variant === 'production' && process.env.EXPO_PUBLIC_APP_ENV === 'production' &&
     process.env.EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC === 'true';
+  const observerBuild=process.env.GENESIS_NATIVE_OBSERVER==='1';
+  if(observerBuild && (!genesisProductionRc || projectId!=='23dad7d0-389a-406e-8dec-08965dab85d8'))
+    throw new Error('Observer requires the dedicated MAIN Android build');
   const genesisNativePreview =
     !isClassroom && ((isStaging &&
     process.env.EXPO_PUBLIC_BUKLOD_SEASON2_GENESIS_PREVIEW === 'true') || genesisProductionRc);
@@ -124,7 +127,7 @@ module.exports = ({ config }) => {
     android: {
       package: packageId,
 
-      versionCode: genesisProductionRc ? 32 : (isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30)),
+      versionCode: observerBuild ? 33 : genesisProductionRc ? 32 : (isStaging ? (godotOtaNativePreview ? 18 : godotLaunchRecoveryPreview ? 17 : undefined) : (isClassroom ? 28 : 30)),
 
       // Never silently reuse Main Firebase credentials for the standalone Classroom package.
       googleServicesFile: isClassroom
@@ -172,6 +175,7 @@ module.exports = ({ config }) => {
 
 
     plugins: [
+      ...(observerBuild ? ['./tools/genesis-native/plugin.cjs'] : []),
       'expo-background-task',
       [
         'react-native-google-mobile-ads',
@@ -448,6 +452,7 @@ module.exports = ({ config }) => {
     ...(godotLaunchRecoveryPreview ? { runtimeVersion: '2.0.5-genesis-godot-launch' } : {}),
     ...(godotOtaNativePreview ? { runtimeVersion: '2.0.6-genesis-godot-ota' } : {}),
     ...(genesisProductionRc ? { runtimeVersion: '2.0.6-genesis-production-rc' } : {}),
+    ...(observerBuild ? { runtimeVersion: '2.0.6-genesis-observer-33' } : {}),
   };
 };
 
