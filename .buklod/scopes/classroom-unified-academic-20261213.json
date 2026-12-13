@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
   "objective": "Unify linked Cluster enrollment, attendance, released Quiz grades and Classroom academic records into one Excel export with protected retirement.",
-  "baseRef": "aa01dc2f4ab4a38451682304f8f85a635062d5d8",
-  "productionBaselineEvidence": "GitHub main aa01dc2f4ab4a38451682304f8f85a635062d5d8 advances branch base 987710caef202b235de7fcea8afb6d31025a61e6 only in unrelated Genesis release files. Source and schema metadata inspected. Deployed clients and production behavior unverified. No publication.",
+  "baseRef": "8772c3c3b729ae02c5e8972ee25ce04e13b206ca",
+  "productionBaselineEvidence": "GitHub main 8772c3c3b729ae02c5e8972ee25ce04e13b206ca advances branch base 987710caef202b235de7fcea8afb6d31025a61e6 only in unrelated Genesis release files. Source and schema metadata inspected. Deployed clients and production behavior unverified. No publication.",
   "chosenApproach": "Reuse existing gradebook, canonical attendance reconciliation and workbook writer with scoped server RPCs and preserved snapshot.",
   "selectionRationale": "Avoid duplicated grading engines, uncontrolled source mutations and inconsistent multi-query archive export.",
   "alternativeApproaches": [
