@@ -306,3 +306,19 @@ test('protected publisher uses fixed MAIN session pooler with full TLS and isola
   assert.match(store,/COMMIT;/);
   assert.match(store,/ON_ERROR_STOP=1/);
 });
+
+test('owner-only database preflight cannot publish or change production records',()=>{
+  const w=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+  const pre=w.split('\n  db-preflight:')[1].split('\n  verify-owner:')[0];
+  assert.match(pre,/inputs.transition == 'db-preflight'/);
+  assert.match(pre,/inputs.approval_digest == 'READ_ONLY'/);
+  assert.match(pre,/github.ref_protected/);
+  assert.match(pre,/github.triggering_actor == 'faust-0612'/);
+  assert.match(pre,/environment: production/);
+  assert.doesNotMatch(pre,/EXPO_TOKEN|GENESIS_VERIFICATION_PACKET|promote-protected/);
+  assert.match(w.split('\n  verify-owner:')[1],/inputs.transition != 'db-preflight'/);
+  const store=fs.readFileSync('scripts/genesis-release-store.cjs','utf8').split('function preflight()')[1];
+  assert.match(store,/BEGIN READ ONLY/);
+  assert.match(store,/ROLLBACK/);
+  assert.doesNotMatch(store,/genesis32_claim|genesis32_finish/);
+});

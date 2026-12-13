@@ -59,4 +59,16 @@ async function verifyPendingWeb(b,raw) {
     effects('web',true)
   ].join('\n'));
 }
-module.exports={claim,verifyPendingWeb,connectionEnv};
+function preflight() {
+  const env=connectionEnv(process.env);
+  let result;
+  try {
+    result=execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1'],{
+      env,input:"BEGIN READ ONLY; SET LOCAL statement_timeout='10s';\n"+
+      "SELECT CASE WHEN current_database()='postgres' AND count(*) >= 0 THEN 'ready' ELSE 'wrong-database' END FROM private.genesis32_steps;\nROLLBACK;",
+      encoding:'utf8',timeout:30000,stdio:'pipe'}).trim();
+  } catch { throw Error('Protected read-only database preflight failed'); }
+  assert(result==='ready','Unexpected preflight response');
+  console.log('GENESIS_PROTECTED_DB_PREFLIGHT_PASS: TLS, authentication and journal read access');
+}
+module.exports={claim,verifyPendingWeb,connectionEnv,preflight};
