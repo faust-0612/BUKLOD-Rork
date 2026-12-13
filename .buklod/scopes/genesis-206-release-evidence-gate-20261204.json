@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-206-release-evidence-gate-20261204.json",
+  "objective": "Validate the Genesis MAIN controlled QA evidence packet for the exact reviewed bundle, without granting publication authority.",
+  "baseRef": "integration/genesis-206-final-activation-20261203",
+  "productionBaselineEvidence": "Exact prior integrated export 8b5a0ae verified byte-for-byte, current production inventory distinct and legacy release hold remains.",
+  "chosenApproach": "Fail closed on missing, stale or wrong evidence and do not accept real-user tests as a requirement.",
+  "selectionRationale": "Build identity can pass without backend readiness; keep these gates separate.",
+  "riskAreas": [
+    "release-identity",
+    "production-release"
+  ],
+  "allowedPaths": [
+    "scripts/genesis-206-release-evidence-gate.mjs",
+    "tests/genesis-206-release-evidence-gate.test.mjs",
+    "docs/genesis-206-controlled-qa-release-gates-20261204.md",
+    ".buklod/scopes/genesis-206-release-evidence-gate-20261204.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-206-release-evidence-gate.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Require scoped complete review evidence without publishing or modifying legacy gates.",
+      "preservedBehaviors": [
+        "Legacy publisher and its release hold remain unchanged."
+      ],
+      "tests": [
+        "tests/genesis-206-release-evidence-gate.test.mjs"
+      ]
+    }
+  ],
+  "preserveBehaviors": [
+    "No production data, member points, mandatory update or announcement writes."
+  ],
+  "acceptanceChecks": [
+    "Exercise missing, standby, stale, duplicate, wrong target and forged authorization inputs."
+  ],
+  "alternativeApproaches": [
+    "Do not equate QA bundle pass with production readiness.",
+    "Do not use actual accounts or point edits for release proof."
+  ],
+  "publicationStatus": "DEV_ONLY_NO_OTA"
+}
