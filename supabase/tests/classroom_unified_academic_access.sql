@@ -39,4 +39,35 @@ begin
  if sqlerrm <> 'Active classroom ownership required' then raise; end if;
  end;
 end $$;
+reset role;
+do $$
+declare sig text;
+begin
+ foreach sig in array array[
+ 'private.buklod_classroom_tick_v1()',
+ 'private.buklod_academic_records(uuid)',
+ 'private.buklod_classroom_refresh_mapped_records_v1(uuid,uuid)',
+ 'public.buklod_classroom_commit_archive_v1(uuid,uuid,text)'] loop
+ if has_function_privilege('anon',sig,'execute') or has_function_privilege('authenticated',sig,'execute')
+ then raise exception 'Privileged operation exposed %',sig; end if;
+ end loop;
+ if not has_function_privilege('service_role','public.buklod_classroom_commit_archive_v1(uuid,uuid,text)','execute')
+ or has_table_privilege('authenticated','private.buklod_classroom_archives','SELECT')
+ then raise exception 'Archive privilege boundary invalid'; end if;
+ if exists(select from pg_class c join pg_attribute a on a.attrelid=c.oid
+ where c.relnamespace='public'::regnamespace and c.relkind='r' and c.relname ~ '^buklod_education_'
+ and a.attname='classroom_id' and not exists(select from pg_trigger where tgrelid=c.oid
+ and tgname='classroom_read_only' and tgenabled='O')) then raise exception 'Missing archive guard'; end if;
+end $$;
+-- Exercise the real guard without touching any deployed classroom.
+create temporary table archive_test (like public.buklod_education_classrooms);
+create trigger archive_test_guard before insert or update or delete on archive_test
+for each row execute function private.buklod_guard_classroom();
+do $$
+begin
+ begin
+ insert into archive_test(id,status) values(gen_random_uuid(),'ARCHIVED');
+ raise exception 'Direct archive accepted';
+ exception when insufficient_privilege then null; end;
+end $$;
 rollback;

@@ -16,7 +16,7 @@ import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomH
 import { FacultyGate } from '@/components/faculty/FacultyGate';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
 import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
-import { exportAcademicSnapshot } from '@/lib/education/exportAcademicSnapshot';
+import { downloadAcademicArchive, exportAcademicSnapshot } from '@/lib/education/exportAcademicSnapshot';
 import { getMyClusters, type ClusterSummary } from '@/lib/buklodClusters';
 import { FACULTY_AUTOPILOT_MODULES, openFacultyAutopilotModule } from '@/lib/education/facultyAutopilot';
 import { supabase } from '@/lib/supabase';
@@ -66,6 +66,8 @@ export default function BuklodFacultyClassScreen() {
   const [gradeReason, setGradeReason] = useState('Manual faculty entry');
   const [showGrade, setShowGrade] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [receipt,setReceipt] = useState<{classroomId:string;snapshotId:string}|null>(null);
+  const [archived,setArchived] = useState('');
   const [snapshotBusy, setSnapshotBusy] = useState(false);
   const [clusterChoices, setClusterChoices] = useState<ClusterSummary[] | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
@@ -84,6 +86,9 @@ export default function BuklodFacultyClassScreen() {
   const load = useCallback(async () => {
     if (!classroomId) return;
 
+    const room = await supabase.from('buklod_education_classrooms').select('status').eq('id',classroomId).single();
+    if (room.error) throw room.error;
+    if (room.data.status==='ARCHIVED') { setArchived(classroomId); return; }
     const [studentRes, categoryRes, gradeItemRes] = await Promise.all([
       supabase.rpc('buklod_education_roster_v1', { p_classroom_id: classroomId }),
       supabase
@@ -243,10 +248,13 @@ export default function BuklodFacultyClassScreen() {
     }
     setSourceBusy(true);
     try {
-      const result=sourceKind==='attendance'
+      const result=sourceSelected.id==='auto'
+        ? await supabase.rpc('buklod_classroom_auto_attendance_v1',{p_classroom_id:classroomId,p_category_id:sourceCategory,p_present:scores[0],p_late:scores[1],p_absent:scores[2],p_excused:excused})
+        : sourceKind==='attendance'
         ? await supabase.rpc('buklod_classroom_register_attendance_mapping_v1',{p_classroom_id:classroomId,p_event_id:sourceSelected.id,p_category_id:sourceCategory,p_present:scores[0],p_late:scores[1],p_absent:scores[2],p_excused:excused})
         : await supabase.rpc('buklod_classroom_register_quiz_mapping_v1',{p_classroom_id:classroomId,p_exam_id:sourceSelected.exam_id,p_section_id:sourceSelected.section_id,p_category_id:sourceCategory});
       if(result.error) throw result.error;
+      if(result.data?.complete===false) throw Error('Mapping saved with unresolved sources. Check permissions and synchronize again.');
       setSourceSelected(null);setSourceCatalog(null);
       await load();
       Alert.alert('Academic sources','Mapping saved and source grades synchronized.');
@@ -273,12 +281,35 @@ export default function BuklodFacultyClassScreen() {
     if (snapshotBusy || syncBusy || linkBusy) return;
     setSnapshotBusy(true);
     try {
-      await exportAcademicSnapshot(classroomId, classroomName);
-      Alert.alert('Academic snapshot', 'Workbook prepared for export. Retirement is not enabled; verify that the file was saved.');
+      setReceipt(null);
+      const {snapshotId}=await exportAcademicSnapshot(classroomId, classroomName);
+      setReceipt({classroomId,snapshotId});
     } catch (error) {
       Alert.alert('Academic snapshot', error instanceof Error ? error.message : 'Snapshot export failed.');
     } finally { setSnapshotBusy(false); }
   };
+
+  const retire = async () => {
+    if (snapshotBusy || receipt?.classroomId!==classroomId) return;
+    setSnapshotBusy(true);
+    try {
+      const {data,error}=await supabase.functions.invoke('buklod-classroom-retire',{body:receipt});
+      if(error || data?.snapshotId!==receipt.snapshotId) throw Error();
+      setArchived(classroomId);
+    } catch {
+      Alert.alert('Retirement unconfirmed','Check classroom status and export again if still active.');
+      await load().catch(()=>undefined);
+    } finally { setSnapshotBusy(false); setReceipt(null); }
+  };
+
+  if (classroomId && archived===classroomId) return (
+    <FacultyGate><View style={[styles.content,{backgroundColor:theme.background}]}>
+      <Text style={{color:theme.ink}}>{classroomName} · Read-only archive</Text>
+      <Pressable onPress={()=>downloadAcademicArchive(classroomId).catch(()=>Alert.alert('Archive','Workbook unavailable.'))}>
+        <Text style={{color:theme.ink}}>Download archived workbook</Text>
+      </Pressable>
+    </View></FacultyGate>
+  );
 
   return (
     <FacultyGate>
@@ -305,6 +336,22 @@ export default function BuklodFacultyClassScreen() {
             <View style={{flexDirection:'row',gap:16}}>
               {(['attendance','quiz'] as const).map(kind=><Pressable key={kind} disabled={sourceBusy} onPress={()=>{setSourceKind(kind);setSourceSelected(null);}}><Text style={{color:theme.ink,fontWeight:sourceKind===kind?'700':'400'}}>{kind==='attendance'?'Attendance':'Quiz'}</Text></Pressable>)}
             </View>
+            {sourceKind==='attendance' && <>
+              <Pressable disabled={sourceBusy} onPress={()=>selectAcademicSource({id:'auto',title:'All eligible past and future Cluster events'})}>
+                <Text style={{color:theme.ink}}>Automatically import all closed Cluster events, including future closures</Text>
+              </Pressable>
+              <Text style={{color:theme.muted}}>The chosen term and scores apply to unmapped events until changed. Existing mappings keep synchronizing every five minutes.</Text>
+              <Pressable disabled={sourceBusy} onPress={async()=>{
+                setSourceBusy(true);
+                try {
+                  const {error}=await supabase.rpc('buklod_classroom_auto_attendance_v1',{p_classroom_id:classroomId,p_category_id:null,p_present:null,p_late:null,p_absent:null,p_excused:null});
+                  if(error) throw error;
+                  setSourceSelected(null);
+                  Alert.alert('Attendance','New events will no longer be added automatically.');
+                } catch { Alert.alert('Attendance','Could not stop automatic mapping.'); }
+                finally { setSourceBusy(false); }
+              }}><Text style={{color:theme.ink}}>Stop adding new events</Text></Pressable>
+            </>}
             {sourceCatalog[sourceKind].length===0 && <Text style={{color:theme.muted}}>No eligible sources found.</Text>}
             {sourceCatalog[sourceKind].map(row=><Pressable key={row.id ?? (row.exam_id+':'+row.section_id)} disabled={sourceBusy} onPress={()=>selectAcademicSource(row)} style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
               <Text style={[styles.manageText,{color:theme.ink}]}>{row.title}{row.section_name?' — '+row.section_name:''}{row.starts_at?' — '+row.starts_at.slice(0,10):''}{row.category_id?' (linked)':''}</Text>
@@ -325,8 +372,15 @@ export default function BuklodFacultyClassScreen() {
           </Pressable>
           <Pressable disabled={sourceBusy || snapshotBusy || syncBusy || linkBusy || !classroomId} onPress={prepareArchiveExport}
             style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
-            <Text style={[styles.manageText, { color: theme.ink }]}>{snapshotBusy ? 'Preparing snapshot…' : 'Export academic snapshot (Excel)'}</Text>
+            <Text style={[styles.manageText, { color: theme.ink }]}>{snapshotBusy ? 'Preparing snapshot…' : 'Export complete academic records (Excel)'}</Text>
           </Pressable>
+          {receipt?.classroomId===classroomId && <View style={{gap:10}}>
+            <Text style={{color:theme.ink}}>Verify the saved Excel file first. Retirement permanently makes this classroom read-only.</Text>
+            <Pressable disabled={snapshotBusy||sourceBusy||syncBusy||linkBusy} onPress={retire}>
+              <Text style={{color:theme.ink}}>I saved the workbook. Retire this classroom permanently</Text>
+            </Pressable>
+            <Pressable disabled={snapshotBusy} onPress={()=>setReceipt(null)}><Text style={{color:theme.ink}}>Keep classroom active</Text></Pressable>
+          </View>}
           <Pressable disabled={sourceBusy || linkBusy || syncBusy || snapshotBusy || !classroomId} onPress={chooseCluster}
             style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
             <Text style={[styles.manageText, { color: theme.ink }]}>{linkBusy ? 'Working…' : 'Link Cluster and enroll students'}</Text>
@@ -554,7 +608,7 @@ export default function BuklodFacultyClassScreen() {
               </Pressable>
               <Pressable style={[styles.gradeActionSmall, { backgroundColor: theme.chip, borderColor: theme.border }]} onPress={exportWorkbook}>
                 <MaterialCommunityIcons name="file-delimited-outline" size={21} color={theme.primary} />
-                <Text style={[styles.gradeSmallTitle, { color: theme.ink }]}>Export Excel</Text>
+                <Text style={[styles.gradeSmallTitle, { color: theme.ink }]}>Classroom summary (Excel)</Text>
               </Pressable>
             </View>
           </View>

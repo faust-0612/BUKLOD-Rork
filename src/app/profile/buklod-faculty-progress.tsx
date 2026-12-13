@@ -12,7 +12,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { FacultyClassHeader, FacultyGate } from '@/components/faculty/FacultyGate';
 import { useBuklodPresentation } from '@/hooks/useBuklodPresentation';
-import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
+import { exportAcademicSnapshot } from '@/lib/education/exportAcademicSnapshot';
 import { supabase } from '@/lib/supabase';
 
 type ReportRow = {
@@ -62,7 +62,7 @@ export default function FacultyProgressScreen() {
 
   const exportWorkbook = async () => {
     try {
-      await exportEducationClassWorkbook(classroomId, classroomName);
+      await exportAcademicSnapshot(classroomId, classroomName);
     } catch (error) {
       Alert.alert('Export', error instanceof Error ? error.message : 'Export failed.');
     }
@@ -92,7 +92,7 @@ export default function FacultyProgressScreen() {
           classroomName={classroomName}
           eyebrow="PROGRESS & REPORTS"
           title="Class standing"
-          subtitle="Figures come from released/locked grades. Export existing Classroom records in one Excel workbook."
+          subtitle="Figures come from released/locked grades. Export complete academic records in one Excel workbook."
         />
 
         <View style={styles.actions}>

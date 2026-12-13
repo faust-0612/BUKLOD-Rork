@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
   "objective": "Unify linked Cluster enrollment, attendance, released Quiz grades and Classroom academic records into one Excel export with protected retirement.",
-  "baseRef": "335f68a411bb8d16b954bc1b062b641bda9a9347",
-  "productionBaselineEvidence": "Source-only comparison: GitHub main 335f68a411bb8d16b954bc1b062b641bda9a9347 advances original branch base 987710caef202b235de7fcea8afb6d31025a61e6 by two commits affecting seven unrelated Genesis release files only. PR compare confirms exactly 12 scoped Classroom files, no overlap. CI merge checkout must compare against updated main. Production runtime and database compatibility remain unverified; no publication.",
+  "baseRef": "aa01dc2f4ab4a38451682304f8f85a635062d5d8",
+  "productionBaselineEvidence": "GitHub main aa01dc2f4ab4a38451682304f8f85a635062d5d8 advances branch base 987710caef202b235de7fcea8afb6d31025a61e6 only in unrelated Genesis release files. Source and schema metadata inspected. Deployed clients and production behavior unverified. No publication.",
   "chosenApproach": "Reuse existing gradebook, canonical attendance reconciliation and workbook writer with scoped server RPCs and preserved snapshot.",
   "selectionRationale": "Avoid duplicated grading engines, uncontrolled source mutations and inconsistent multi-query archive export.",
   "alternativeApproaches": [
@@ -42,7 +42,11 @@
     "supabase/tests/classroom_unified_academic_access.sql",
     "tests/classroom-unified-academic.test.mjs",
     ".buklod/scopes/classroom-unified-academic-20261213.json",
-    "supabase/migrations/20261213125000_classroom_sync_mappings.sql"
+    "supabase/migrations/20261213125000_classroom_sync_mappings.sql",
+    "src/app/profile/buklod-faculty.tsx",
+    "supabase/functions/_shared/academicWorkbook.ts",
+    "supabase/functions/buklod-classroom-retire/index.ts",
+    "supabase/migrations/20261213125100_classroom_verified_archive.sql"
   ],
   "lockedFeatureChanges": [
     {
