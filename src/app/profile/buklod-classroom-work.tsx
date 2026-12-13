@@ -1,5 +1,5 @@
 import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useRef, useEffect } from 'react';
 import {
   Alert,
   Pressable,
@@ -17,6 +17,12 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { uploadClassroomObject } from '@/lib/education/classroomTransfer';
 import { supabase } from '@/lib/supabase';
+import {useAuth} from '@/providers/AuthProvider';
+import {useNetwork} from '@/providers/NetworkProvider';
+import {getOfflineCache,setOfflineCache} from '@/lib/offlineCache';
+import {withBuklodTimeout} from '@/lib/buklodAsyncTimeout';
+import {CLASSWORK_OUTBOX_KIND,queueClassworkText,loadClassworkDraft,clearClassworkDraft} from '@/lib/classworkTextOutbox';
+import {subscribeOfflineQueue,type OfflineQueueItem} from '@/lib/offlineSyncQueue';
 import { playBuklodCue } from '@/lib/buklodSounds';
 
 const CLASSROOM_BUCKET = 'buklod-classroom';
@@ -84,10 +90,21 @@ function normalizePickedFile(file: PickedFile) {
   return file;
 }
 
-export default function BuklodClassroomWorkScreen() {
+function BuklodClassroomWorkContent() {
   const params = useLocalSearchParams<{ id?: string; name?: string }>();
   const classroomId = String(params.id ?? '');
   const classroomName = String(params.name ?? 'Classroom');
+  const {user}=useAuth();
+  const {online}=useNetwork();
+  const owner=user?.id??'';
+  const generation=useRef(0);
+  const submitLock=useRef(false);
+  const [pending,setPending]=useState<Record<string,OfflineQueueItem>>({});
+  const [loadNote,setLoadNote]=useState('');
+  useEffect(()=>{
+    if(!owner)return;
+    return subscribeOfflineQueue(snapshot=>setPending(Object.fromEntries(snapshot.items.filter(x=>x.userId===owner&&x.kind===CLASSWORK_OUTBOX_KIND&&(x.payload as any)?.classroomId===classroomId).map(x=>[x.dedupeKey??'',x]))));
+  },[owner,classroomId]);
 
   const [context, setContext] = useState<Context | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -114,14 +131,37 @@ export default function BuklodClassroomWorkScreen() {
   const isFaculty = context?.role === 'FACULTY';
 
   const load = useCallback(async () => {
-    if (!classroomId) return;
-    const [contextRes, categoryRes, assignmentRes, submissionRes] = await Promise.all([
+    if (!classroomId||!owner) return;
+    const seq=++generation.current;
+    const current=()=>generation.current===seq;
+    const cacheKey='classwork-student-v1:'+classroomId;
+    setLoadNote('');
+    const saved=await getOfflineCache<{context:Context;assignments:Assignment[]}>(cacheKey,{userId:owner,allowStale:true});
+    if(!current())return;
+    if(saved?.data.context.role==='STUDENT'){
+      setContext(saved.data.context);setAssignments(saved.data.assignments);
+    }
+    if(!online){
+      setLoadNote(saved?'Saved activities • grades and deadlines will be checked online.':'No saved activities yet. Open this classroom online once.');
+      if(saved)for(const a of saved.data.assignments){
+        const d=await loadClassworkDraft(owner,a.id).catch(()=>null);
+        if(!current())return;
+        if(d&&d.classroomId===classroomId){
+          setResponseText(prev=>({...prev,[a.id]:prev[a.id]??d.text}));
+          setResponseLink(prev=>({...prev,[a.id]:prev[a.id]??d.link}));
+        }
+      }
+      return;
+    }
+    try{
+    const [contextRes, categoryRes, assignmentRes, submissionRes] = await withBuklodTimeout(Promise.all([
       supabase.rpc('buklod_classroom_context_v1', { p_classroom_id: classroomId }),
       supabase.from('buklod_education_grade_categories').select('id,name,weight_percent').eq('classroom_id', classroomId).order('created_at'),
       supabase.from('buklod_education_classroom_assignments').select('id,title,description,instructions,points_possible,rubric,submission_types,auto_grading_mode,auto_grade_requires_review,grade_category_id,due_at,closes_at,status,created_at').eq('classroom_id', classroomId).order('created_at', { ascending: false }),
       supabase.from('buklod_education_classroom_submissions').select('id,assignment_id,student_user_id,attempt_no,text_response,link_url,status,submitted_at,ai_suggested_score,ai_suggested_feedback,score,faculty_feedback').eq('classroom_id', classroomId).order('created_at', { ascending: false }),
-    ]);
-    if (contextRes.error) return Alert.alert('Activities', contextRes.error.message);
+    ]),10000,'Classroom activities');
+    if(!current())return;
+    if (contextRes.error) {setContext(null);setAssignments([]);setSubmissions([]);return Alert.alert('Activities', contextRes.error.message);}
     if (categoryRes.error) return Alert.alert('Grade Categories', categoryRes.error.message);
     if (assignmentRes.error) return Alert.alert('Activities', assignmentRes.error.message);
     if (submissionRes.error) return Alert.alert('Submissions', submissionRes.error.message);
@@ -135,6 +175,21 @@ export default function BuklodClassroomWorkScreen() {
     setAssignments(nextAssignments);
     setSubmissions(nextSubmissions);
     setCategoryId(current => current || nextCategories[0]?.id || '');
+    if(nextContext.role==='STUDENT'){
+      void setOfflineCache(cacheKey,{context:{role:'STUDENT',allow_student_uploads:nextContext.allow_student_uploads},assignments:nextAssignments.filter(a=>a.status==='PUBLISHED')},{userId:owner}).catch(()=>undefined);
+      for(const a of nextAssignments){
+        const d=await loadClassworkDraft(owner,a.id).catch(()=>null);
+        if(!current())return;
+        if(d&&d.classroomId===classroomId){
+          if(nextSubmissions.some(row=>row.id===d.requestId&&row.student_user_id===owner)){
+            await clearClassworkDraft(owner,a.id).catch(()=>undefined);
+          }else{
+            setResponseText(prev=>({...prev,[a.id]:prev[a.id]??d.text}));
+            setResponseLink(prev=>({...prev,[a.id]:prev[a.id]??d.link}));
+          }
+        }
+      }
+    }
 
     if (nextContext.role === 'FACULTY') {
       const ids = Array.from(new Set(nextSubmissions.map(row => row.student_user_id)));
@@ -145,12 +200,15 @@ export default function BuklodClassroomWorkScreen() {
           const r = row as any;
           map[r.id] = r.full_name || [r.first_name, r.surname].filter(Boolean).join(' ') || r.username || 'BUKLOD Student';
         }
-        setNames(map);
+        if(current())setNames(map);
       }
     }
-  }, [classroomId]);
+    }catch{
+      if(current())setLoadNote('Connection unavailable. Saved activities remain available.');
+    }
+  }, [classroomId,owner,online]);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => { void load(); return()=>{generation.current+=1;}; }, [load]));
 
   const published = useMemo(() => assignments.filter(row => isFaculty || row.status !== 'DRAFT'), [assignments, isFaculty]);
 
@@ -257,11 +315,23 @@ export default function BuklodClassroomWorkScreen() {
   };
 
   const submitAssignment = async (assignment: Assignment) => {
-    if (busy) return;
+    if (busy||submitLock.current||pending[assignment.id]||!owner||context?.role!=='STUDENT') return;
     const text = (responseText[assignment.id] ?? '').trim();
     const link = (responseLink[assignment.id] ?? '').trim();
     const file = files[assignment.id];
     if (!text && !link && !file) return Alert.alert('Submit Activity', 'Add a response, link or attachment first.');
+    if(!online){
+      if(file)return Alert.alert('Attachment pending','Keep this attachment and reconnect to upload. Text/link activities can be queued offline.');
+      submitLock.current=true;setBusy(true);
+      try{
+        const item=await queueClassworkText(owner,classroomId,assignment.id,text,link);
+        setPending(prev=>({...prev,[assignment.id]:item}));
+        Alert.alert('Saved offline','Your activity is saved securely and will be sent when connected. The server determines the official submission time and eligibility.');
+      }catch(e){Alert.alert('Not yet queued',e instanceof Error?e.message:'Keep your answers open.');}
+      finally{submitLock.current=false;setBusy(false);}
+      return;
+    }
+    submitLock.current=true;
     setBusy(true);
     setUploadProgress(prev => ({ ...prev, [assignment.id]: 0 }));
     let submissionId = '';
@@ -269,7 +339,7 @@ export default function BuklodClassroomWorkScreen() {
     try {
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id;
-      if (!uid) throw new Error('Please sign in again.');
+      if (!uid||uid!==owner) throw new Error('Original account required.');
       const mine = submissions.filter(row => row.assignment_id === assignment.id && row.student_user_id === uid);
       const attemptNo = Math.max(0, ...mine.map(row => Number(row.attempt_no || 0))) + 1;
       const { data: submission, error } = await supabase.from('buklod_education_classroom_submissions').insert({
@@ -307,6 +377,7 @@ export default function BuklodClassroomWorkScreen() {
       void playBuklodCue('error');
       Alert.alert('Submit Activity', error instanceof Error ? error.message : 'Submission failed. Retry the same attachment to safely resume when applicable.');
     } finally {
+      submitLock.current=false;
       setBusy(false);
     }
   };
@@ -343,6 +414,7 @@ export default function BuklodClassroomWorkScreen() {
       <Text style={styles.eyebrow}>ACTIVITIES & SUBMISSIONS</Text>
       <Text style={styles.title}>{isFaculty ? 'Class Work' : 'My Class Work'}</Text>
       <Text style={styles.subtitle}>Rubrics, resumable attachments, captured evidence, feedback and grades connect to the same Faculty gradebook.</Text>
+      {!!loadNote&&<Text style={styles.uploadNote}>{loadNote}</Text>}
 
       {isFaculty && (
         <View style={styles.createCard}>
@@ -394,8 +466,9 @@ export default function BuklodClassroomWorkScreen() {
 
             {!isFaculty ? (
               <>
-                <TextInput value={responseText[assignment.id] ?? ''} onChangeText={value => setResponseText(prev => ({ ...prev, [assignment.id]: value }))} placeholder="Write your response…" multiline style={[styles.input, styles.multiline]} />
-                <TextInput value={responseLink[assignment.id] ?? ''} onChangeText={value => setResponseLink(prev => ({ ...prev, [assignment.id]: value }))} placeholder="Optional link / URL" autoCapitalize="none" style={styles.input} />
+                {!!pending[assignment.id]&&<Text style={styles.uploadNote}>{pending[assignment.id].lastError?'Saved • delivery needs review':'Saved offline • awaiting server confirmation'}</Text>}
+                <TextInput editable={!pending[assignment.id]} value={responseText[assignment.id] ?? ''} onChangeText={value => setResponseText(prev => ({ ...prev, [assignment.id]: value }))} placeholder="Write your response…" multiline style={[styles.input, styles.multiline]} />
+                <TextInput editable={!pending[assignment.id]} value={responseLink[assignment.id] ?? ''} onChangeText={value => setResponseLink(prev => ({ ...prev, [assignment.id]: value }))} placeholder="Optional link / URL" autoCapitalize="none" style={styles.input} />
                 <View style={styles.evidenceRow}>
                   <Pressable style={styles.evidenceAction} onPress={() => chooseFile(assignment.id)}><MaterialCommunityIcons name="paperclip" size={18} color="#1f7a3f" /><Text style={styles.evidenceActionText}>File</Text></Pressable>
                   <Pressable style={styles.evidenceAction} onPress={() => chooseMedia(assignment.id)}><MaterialCommunityIcons name="image-multiple-outline" size={18} color="#1f7a3f" /><Text style={styles.evidenceActionText}>Media</Text></Pressable>
@@ -403,8 +476,8 @@ export default function BuklodClassroomWorkScreen() {
                   <Pressable style={styles.evidenceAction} onPress={() => captureEvidence(assignment.id, true)}><MaterialCommunityIcons name="video-outline" size={18} color="#1f7a3f" /><Text style={styles.evidenceActionText}>Video</Text></Pressable>
                 </View>
                 {!!files[assignment.id] && <View style={styles.attach}><MaterialCommunityIcons name="check-circle-outline" size={19} color="#1f7a3f" /><Text style={styles.attachText}>{files[assignment.id]?.name}</Text></View>}
-                <Pressable disabled={busy} style={[styles.primary, busy && styles.disabled]} onPress={() => submitAssignment(assignment)}>
-                  <Text style={styles.primaryText}>{busy && progress > 0 ? `Uploading ${progress}%` : 'Submit Activity'}</Text>
+                <Pressable disabled={busy||!!pending[assignment.id]||!context} style={[styles.primary, (busy||!!pending[assignment.id]) && styles.disabled]} onPress={() => submitAssignment(assignment)}>
+                  <Text style={styles.primaryText}>{busy && progress > 0 ? `Uploading ${progress}%` : pending[assignment.id]?'Saved / Pending':online?'Submit Activity':'Save Offline / Auto-submit'}</Text>
                 </Pressable>
                 <Text style={styles.uploadNote}>Private Classroom storage • up to 1 GB • large attachments resume in chunks after connection interruption.</Text>
                 {rows.map(row => (
@@ -442,6 +515,10 @@ export default function BuklodClassroomWorkScreen() {
   );
 }
 
+export default function BuklodClassroomWorkScreen(){
+ const {user}=useAuth();const params=useLocalSearchParams<{id?:string}>();
+ return <BuklodClassroomWorkContent key={(user?.id??'signed-out')+':'+String(params.id??'')}/>;
+}
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#f3f6f2' },
   content: { padding: 20, paddingTop: 43, paddingBottom: 80 },
