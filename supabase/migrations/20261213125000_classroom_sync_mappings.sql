@@ -54,7 +54,7 @@ begin
  join public.buklod_classroom_cluster_links l using(classroom_id)
  join public.attendance_events e on e.scope_id=l.scope_id
  where d.classroom_id=p_classroom_id and greatest(e.attendance_close_at,e.ends_at)<=now()
- and public.can_manage_buklod_attendance_event(e.id,actor)
+ and private.buklod_classroom_event_allowed_v1(actor,p_classroom_id,e.id)
  on conflict do nothing;
  for a in select * from public.buklod_classroom_attendance_mappings where classroom_id=p_classroom_id order by event_id loop
  begin
@@ -90,7 +90,7 @@ begin
  select e.id,e.title,e.starts_at, m.category_id,m.present_score,m.late_score,m.absent_score,m.excused_score
  from public.attendance_events e join public.buklod_classroom_cluster_links l on l.scope_id=e.scope_id
  left join public.buklod_classroom_attendance_mappings m on m.classroom_id=l.classroom_id and m.event_id=e.id
- where l.classroom_id=p_classroom_id and coalesce(public.can_manage_buklod_attendance_event(e.id,auth.uid()),false)
+ where l.classroom_id=p_classroom_id and private.buklod_classroom_event_allowed_v1(auth.uid(),p_classroom_id,e.id)
  and coalesce(e.attendance_close_at,e.ends_at) is not null and greatest(e.attendance_close_at,e.ends_at)<=now()
  and strpos(lower(coalesce(e.title,'')),lower(needle))>0
  order by e.starts_at desc,e.id limit 100) x;
@@ -123,7 +123,7 @@ begin
  perform 1 from public.buklod_education_classrooms c join public.buklod_classroom_cluster_links l on l.classroom_id=c.id
  join public.buklod_scope_role_assignments r on r.scope_id=l.scope_id and r.user_id=c.faculty_user_id
  where c.id=p_classroom_id and c.status='ACTIVE' and c.faculty_user_id=auth.uid()
- and r.role_key='ADMIN' and r.status='ACTIVE' for update of c;
+ and r.role_key='ADMIN' and r.status='ACTIVE' and r.revoked_at is null for update of c;
  if not found then raise exception 'Active linked classroom and Cluster admin required'; end if;
  if p_category_id is null then
    delete from public.buklod_classroom_attendance_defaults where classroom_id=p_classroom_id;

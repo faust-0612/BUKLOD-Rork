@@ -1,5 +1,35 @@
 -- DEV: explicit event/term mapping; no source mutation or rewards.
 -- Missing evidence is not an absence. Only explicit source absences are scored.
+-- The shared event manager check also consults the caller's JWT. Workers have
+-- no faculty JWT. Resolve the same scoped rights against the verified owner
+-- for every execution path, without changing any Attendance role or policy.
+create function private.buklod_classroom_event_allowed_v1(
+ p_actor uuid, p_classroom_id uuid, p_event_id uuid
+) returns boolean language sql stable security invoker set search_path='' as $$
+ select exists (
+   select 1 from public.buklod_education_classrooms c
+   join public.buklod_classroom_cluster_links l on l.classroom_id=c.id
+   join public.buklod_scopes s on s.id=l.scope_id
+   join public.attendance_events e on e.scope_id=s.id and e.id=p_event_id
+   join public.buklod_scope_memberships m on m.scope_id=s.id and m.user_id=c.faculty_user_id
+   where c.id=p_classroom_id and c.faculty_user_id=p_actor and c.status='ACTIVE'
+     and s.scope_type='CLUSTER' and s.status='ACTIVE'
+     and m.membership_status='ACTIVE' and m.left_at is null
+     and (
+       e.created_by=p_actor
+       or exists (select 1 from public.attendance_scope_operators o
+                  where o.scope_id=s.id and o.user_id=p_actor and o.is_active)
+       or exists (select 1 from public.buklod_scope_role_assignments r
+                  where r.scope_id=s.id and r.user_id=p_actor
+                    and r.status='ACTIVE' and r.revoked_at is null
+                    and (upper(r.role_key) in ('ADMIN','CLUSTER_ADMIN','CHURCH_ADMIN','ORG_ADMIN')
+                         or r.role_key in ('attendance_admin','sub_org_admin')))
+     )
+ );
+$$;
+revoke all on function private.buklod_classroom_event_allowed_v1(uuid,uuid,uuid)
+ from public,anon,authenticated,service_role;
+
 create function private.buklod_classroom_sync_cluster_event_v1(actor uuid,
  p_classroom_id uuid,p_event_id uuid,p_category_id uuid,
  p_present numeric,p_late numeric,p_absent numeric,p_excused numeric default null
@@ -14,7 +44,7 @@ begin
  from public.attendance_events e
  join public.buklod_classroom_cluster_links l on l.scope_id=e.scope_id
  where e.id=p_event_id and l.classroom_id=p_classroom_id;
- if not found or not coalesce(public.can_manage_buklod_attendance_event(p_event_id,actor),false)
+ if not found or not private.buklod_classroom_event_allowed_v1(actor,p_classroom_id,p_event_id)
  then raise exception 'Linked event access required'; end if;
  if coalesce(ev.attendance_close_at,ev.ends_at) is null
  or greatest(ev.attendance_close_at,ev.ends_at)>now()

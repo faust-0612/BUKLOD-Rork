@@ -17,6 +17,42 @@ begin
  has_table_privilege('authenticated','public.buklod_classroom_cluster_links','INSERT') then
  raise exception 'Direct academic snapshot/link access exposed'; end if;
 end $$;
+-- The owner is supplied only by trusted callers, never by a client RPC.
+-- Run without a JWT, just like the scheduler. Existing linked rows are read
+-- only. An isolated fixture with two organizers exercises the positive case.
+do $$
+declare
+ sig constant text:='private.buklod_classroom_event_allowed_v1(uuid,uuid,uuid)';
+ sample record;
+begin
+ if auth.uid() is not null then raise exception 'Expected a background session'; end if;
+ if has_function_privilege('anon',sig,'EXECUTE')
+ or has_function_privilege('authenticated',sig,'EXECUTE')
+ or has_function_privilege('service_role',sig,'EXECUTE') then
+   raise exception 'Owner parameter exposed';
+ end if;
+ if private.buklod_classroom_event_allowed_v1(null,gen_random_uuid(),gen_random_uuid()) then
+   raise exception 'Missing owner accepted';
+ end if;
+ select c.faculty_user_id as owner_id,c.id as classroom_id,e.id as event_id,e.created_by
+ into sample
+ from public.buklod_classroom_cluster_links l
+ join public.buklod_education_classrooms c on c.id=l.classroom_id and c.status='ACTIVE'
+ join public.buklod_scopes s on s.id=l.scope_id and s.scope_type='CLUSTER' and s.status='ACTIVE'
+ join public.buklod_scope_memberships m on m.scope_id=s.id and m.user_id=c.faculty_user_id
+ join public.buklod_scope_role_assignments r on r.scope_id=s.id and r.user_id=m.user_id
+ join public.attendance_events e on e.scope_id=s.id and e.created_by<>c.faculty_user_id
+ where m.membership_status='ACTIVE' and m.left_at is null and r.role_key='ADMIN'
+ and r.status='ACTIVE' and r.revoked_at is null limit 1;
+ if found then
+   if not private.buklod_classroom_event_allowed_v1(sample.owner_id,sample.classroom_id,sample.event_id)
+   or private.buklod_classroom_event_allowed_v1(sample.created_by,sample.classroom_id,sample.event_id) then
+     raise exception 'Cross-organizer owner boundary failed';
+   end if;
+ else
+   raise notice 'No cross-organizer fixture available for positive check';
+ end if;
+end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000099',true);
 do $$
