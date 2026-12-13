@@ -1,0 +1,43 @@
+{
+  "contractVersion": 2,
+  "objective": "Bind Genesis consolidated QA to the verified Classroom merge and retain the original cumulative regression range.",
+  "baseRef": "63d224776d929d68c016ec173e400ced65466ca8",
+  "productionBaselineEvidence": "PR 1320 merge tree c9bf68018b9912a7284cd89fa7eaeb7a5e6df11d. Run 49120015565 stopped before cumulative tests due to historical main equality. No live client attestation.",
+  "chosenApproach": "Separate current merge identity from the original immutable comparison baseline.",
+  "selectionRationale": "Retains every test while denying unrelated runtime changes.",
+  "alternativeApproaches": [
+    "Moving the test range would lose Genesis coverage.",
+    "Rerunning unchanged CI would fail the same main check."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "preserveBehaviors": [
+    "No runtime or publisher changes.",
+    "Keep original immutable test comparison and exact head checks."
+  ],
+  "acceptanceChecks": [
+    "Reject a changed main or unrelated client source.",
+    "Select every changed dependency-free test since the original baseline."
+  ],
+  "regressionTests": [
+    "tests/classroom-genesis-release-baseline.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/classroom-1320-qa-baseline.json",
+    ".github/workflows/genesis-206-coordinated-final-export-qa.yml",
+    "tests/classroom-genesis-release-baseline.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Non-publishing coordinated QA baseline only.",
+      "preservedBehaviors": [
+        "No production publication or changes to protected pins."
+      ],
+      "tests": [
+        "tests/classroom-genesis-release-baseline.test.mjs"
+      ]
+    }
+  ]
+}

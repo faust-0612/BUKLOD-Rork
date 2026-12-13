@@ -153,7 +153,12 @@ jobs:
         run: |
           set -euo pipefail
           main=7660dc1e7a509f8ca1ccf148b81a8e8f14cce190
-          test "$(git rev-parse origin/main)" = "$main"
+          # Keep the cumulative test range anchored before Genesis integration.
+          merged=63d224776d929d68c016ec173e400ced65466ca8
+          test "$(git rev-parse origin/main)" = "$merged"
+          git merge-base --is-ancestor "$main" "$merged"
+          git merge-base --is-ancestor "$merged" "$GITHUB_SHA"
+          git diff --exit-code "$merged" "$GITHUB_SHA" -- src assets android ios supabase app.config.js eas.json package.json package-lock.json
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mapfile -d '' files < <(git diff --name-only --diff-filter=ACMR -z "$main" HEAD -- tests/ __tests__/)
           tests=()
