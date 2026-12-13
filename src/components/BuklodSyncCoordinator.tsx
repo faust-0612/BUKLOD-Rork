@@ -13,6 +13,7 @@ import { useNetwork } from '@/providers/NetworkProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { removeOfflineCache } from '@/lib/offlineCache';
+import { WORD_OUTBOX_KIND, readWordOutboxAnswers } from '@/lib/wordReflectionOutbox';
 import {
   AUTO_SYNC_ACTIONS_PER_QUEUE,
   buklodReconnectDelayMs,
@@ -133,6 +134,26 @@ export default function BuklodSyncCoordinator() {
       return { serverAcknowledged: true as const };
     });
   },[user?.id]);
+
+  useEffect(()=>registerOfflineQueueHandler(WORD_OUTBOX_KIND,async item=>{
+    if(!user?.id||item.userId!==user.id)throw new OfflineQueueDeferredError();
+    const id=(item.payload as {devotionalId?:unknown}|null)?.devotionalId;
+    if(typeof id!=='string'||id!==item.dedupeKey)throw new OfflineQueuePermanentError('Invalid Word reference.');
+    const answers=await readWordOutboxAnswers(user.id,id);
+    if(!answers)throw new OfflineQueueDeferredError('Secure Word answers unavailable.');
+    const {data,error}=await (supabase as any).rpc('complete_my_offline_word_v1',{
+      p_expected_user:user.id,p_devotional_id:id,p_reflection:answers.reflection,
+      p_application:answers.application,p_privacy:answers.privacy
+    });
+    if(error){
+      if(['PGRST202','42883','42501'].includes(error.code))throw new OfflineQueueDeferredError('Waiting for authorized Word sync.');
+      throw new Error('Word verification unavailable; saved answers retained.');
+    }
+    if(data?.conflict===true)throw new OfflineQueuePermanentError('Existing Word record requires online review.');
+    if(data?.ok!==true||!data.submission_id)throw new OfflineQueueDeferredError('Waiting for server confirmation.');
+    // Do not erase encrypted evidence before the durable queue removal succeeds.
+    return {serverAcknowledged:true as const};
+  }),[user?.id]);
 
   const runSync = useCallback(async () => {
     if (!onlineRef.current || !user?.id || runningRef.current) {
