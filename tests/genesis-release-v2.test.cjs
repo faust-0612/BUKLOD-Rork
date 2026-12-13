@@ -272,3 +272,20 @@ test('GitHub API run identity is exact and dispatch digest cannot be replayed or
   assert.match(w,/approval_digest:\s+description:/);
   assert.doesNotMatch(w,/GENESIS_OPERATOR_(?:KEY|PUBLIC_KEY|SIG|SIGNATURE)/);
 });
+
+test('single cutover packet is authoritative only after exact protected approval and verifier binding',()=>{
+  const {env,packet,raw,ota}=signedFixture();
+  const p=packet();
+  const exec={...env,GITHUB_JOB:'promote',GENESIS_VERIFICATION_PACKET:JSON.stringify(p),
+    GENESIS_VERDICT:verifyPacket(env,p)};
+  enforce(exec,JSON.parse(exec.GENESIS_VERIFICATION_PACKET).raw,ota);
+  assert.throws(()=>enforce(exec,raw,{...ota,backendReceiptId:'different-approval'}));
+  const changed={...p,raw:raw+' '};
+  assert.throws(()=>enforce({...exec,GENESIS_VERIFICATION_PACKET:JSON.stringify(changed)},changed.raw,ota));
+  const workflow=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+  const [publisher,verifier]=workflow.split('\n  promote:')[1].split('\n  verify-owner:');
+  for(const job of [publisher,verifier])
+    assert.match(job,/GENESIS_VERIFICATION_PACKET: .*secrets.GENESIS_VERIFICATION_PACKET/);
+  assert.doesNotMatch(workflow,/BUKLOD_GENESIS_BACKEND_CUTOVER_JSON:/);
+  assert.match(publisher,/BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: .*secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON/);
+});

@@ -14,8 +14,8 @@ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const env=process.env;
 const expoEnv=()=>Object.fromEntries(Object.entries(env).filter(([k])=>
   /^(PATH|HOME|TMPDIR|CI|EXPO_TOKEN|EXPO_NO_DOTENV|EXPO_NO_TELEMETRY|APP_VARIANT|BUKLOD_APP_TARGET|BUKLOD_GENESIS_PRIVATE_ASSETS|BUKLOD_GENESIS_PRIVATE_FX|BUKLOD_GENESIS_PREMIUM_3D)$/.test(k)||k.startsWith('EXPO_PUBLIC_')));
-function parse(raw,label) {
-  if(!raw||raw.length>16384)throw Error(label+' missing or oversized');
+function parse(raw,label,max=16384) {
+  if(typeof raw!=='string'||!raw||raw.length>max)throw Error(label+' missing or oversized');
   try{return JSON.parse(raw);}catch{throw Error(label+' is invalid');}
 }
 const strip=x=>x.currentPage??x.updates??x;
@@ -63,17 +63,19 @@ function approved() {
   if(!['contain','restore'].includes(env.GENESIS_STEP)) genericAssert(env.EXPO_TOKEN,'Expo token missing');
   genericAssert(verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'}).season2FileCount>0,'Expected Genesis source');
   const auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
-  const ota=auth.androidOta, backend=parse(env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON,'Protected backend receipt');
+  const packet=parse(env.GENESIS_VERIFICATION_PACKET,'Protected verification packet',131072);
+  const raw=packet.raw;
+  const ota=auth.androidOta, backend=parse(raw,'Protected backend receipt');
   genericAssert(artifactIdentity(ota)&&ota.releaseSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
   policy=require('./genesis-release-policy.cjs');
   assert(ota.preservedArchive,'Only exact preserved artifact allowed');
-  require('./genesis-release-verifier.cjs').enforce(env,env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON,ota);
+  require('./genesis-release-verifier.cjs').enforce(env,raw,ota);
   policy.verify(backend,ota,backendChecks,env.GENESIS_STEP);
   if (auth.genesisAppOnlySeason1Waiver?.authorized===true) {
     genericAssert(backend.season1RankingsUnchanged===true&&backend.season1PayoutsUnchanged===true,
       'App-only exception requires untouched Season 1 rankings and payouts');
   }
-  return {ota,backend};
+  return {ota,backend,raw};
 }
 function productionBranch() {
   const c=strip(cli('channel:view',channel,'--limit','1'));
@@ -206,11 +208,10 @@ async function legacyCheck(backend){
   assert.equal(prior.launchAsset.hash,backend.legacyHash);
 }
 async function run() {
-  const {ota,backend}=approved();
+  const {ota,backend,raw}=approved();
   const step=env.GENESIS_STEP;
   if(!['contain','recover','restore'].includes(step))
     require('./read-genesis-protected-android-artifact.cjs').verifySourceTree(ota.sourceSha,ota.releaseSha);
-  const raw=env.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON;
   const {claim}=require('./genesis-release-store.cjs');
   const check=()=>policy.verify(backend,ota,backendChecks,step);
   const target=policy.branch;
@@ -258,7 +259,7 @@ async function run() {
       assert.equal(live?.id,backend.updateId);
       await verifyBytes(live,ota.bundleSha256);
     }
-    assert.deepEqual(approved(),{ota,backend});
+    assert.deepEqual(approved(),{ota,backend,raw});
     if(step==='web'){
       const {web}=require('./genesis-release-web.cjs');
       const {verifyPendingWeb}=require('./genesis-release-store.cjs');

@@ -198,7 +198,6 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
-          BUKLOD_GENESIS_BACKEND_CUTOVER_JSON: ${{ secrets.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON }}
           GENESIS_WEB_APPROVAL_JSON: ${{ inputs.transition == 'web' && secrets.GENESIS_WEB_APPROVAL_JSON || '' }}
           GENESIS_STEP: ${{ inputs.transition }}
           GENESIS_APPROVAL_DIGEST: ${{ inputs.approval_digest }}
