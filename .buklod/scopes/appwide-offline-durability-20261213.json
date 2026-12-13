@@ -1,0 +1,110 @@
+{
+  "contractVersion": 2,
+  "objective": "Owner-requested offline-first reads and durable eligible submission recovery for BUKLOD MAIN; stage, production and web only after verified release reconciliation.",
+  "baseRef": "335f68a411bb8d16b954bc1b062b641bda9a9347",
+  "productionBaselineEvidence": "DEV branch began at verified main 335f68a. Main now 76d48b4; intervening compare contains nine release-tooling paths, no overlapping offline source paths. Latest production Android and web workflows skipped; no publication proven. Exact DEV regression and backend candidate execution not yet verified.",
+  "chosenApproach": "Reuse AsyncStorage outbox and encrypted native SecureStore with server-confirmed account-bound receipts; do not bypass existing RLS or reward validation.",
+  "selectionRationale": "Small bounded source changes without new packages or paid infrastructure.",
+  "alternativeApproaches": [
+    "Blind replay of ambiguous legacy writes rejected due to duplicate rewards and records.",
+    "Unrestricted private cache rejected due to access and account isolation."
+  ],
+  "preserveBehaviors": [
+    "Server-authoritative grading, membership, deadlines, privacy and points.",
+    "Existing signed runtime and protected release workflow unchanged.",
+    "Existing verified records remain intact."
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "faith-cluster",
+    "auth-privacy",
+    "classroom-quiz",
+    "backend-security"
+  ],
+  "knownLimits": [
+    "SecureStore unavailable on web for offline encrypted submissions; no plaintext fallback.",
+    "Classwork SQL candidate not installed; Word migration not installed or tested.",
+    "Attachments, Wall/Connect coverage, automatic AI replay and device acceptance remain incomplete."
+  ],
+  "acceptanceChecks": [
+    "Offline storage read failure cannot overwrite queued actions.",
+    "Cluster/Word cached reading is account-bound; pending submissions require server acknowledgement.",
+    "Classroom text/link and new Word submission preserve original owner and exact receipt.",
+    "Run focused executable and exact RC QA before any protected staging, production or web publication."
+  ],
+  "allowedPaths": [
+    "scripts/db-reconcile/classwork-offline-submit-candidate.sql",
+    "src/app/devotional/[id].tsx",
+    "src/app/profile/buklod-classroom-work.tsx",
+    "src/app/reflection/[id].tsx",
+    "src/components/BuklodClusterHomeCommandCenterImpl.tsx",
+    "src/components/BuklodFaithRouteBoundary.tsx",
+    "src/components/BuklodSyncCoordinator.tsx",
+    "src/components/LearningQuestionResponse.tsx",
+    "src/lib/buklodOfflineSync.ts",
+    "src/lib/classworkTextOutbox.ts",
+    "src/lib/lessonLocalDraft.ts",
+    "src/lib/offlineSyncQueue.ts",
+    "src/lib/wordReflectionOutbox.ts",
+    "src/providers/BuklodOfflineSyncProvider.tsx",
+    "supabase/migrations/20261213211500_word_offline_submission_v1.sql",
+    "tests/classwork-offline-submission-20261213.test.cjs",
+    "tests/lesson-local-draft-classwork-receipt-20261213.test.cjs",
+    "tests/offline-appwide-cache-wake-20261213.test.cjs",
+    "tests/offline-outbox-storage-integrity-20261213.test.cjs",
+    "tests/word-offline-submission-20261213.test.cjs",
+    "tests/offline-submission-auth-security-20261213.test.cjs",
+    ".buklod/scopes/appwide-offline-durability-20261213.json"
+  ],
+  "regressionTests": [
+    "tests/classwork-offline-submission-20261213.test.cjs",
+    "tests/lesson-local-draft-classwork-receipt-20261213.test.cjs",
+    "tests/offline-appwide-cache-wake-20261213.test.cjs",
+    "tests/offline-outbox-storage-integrity-20261213.test.cjs",
+    "tests/word-offline-submission-20261213.test.cjs",
+    "tests/offline-submission-auth-security-20261213.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Protect local offline reads and pending submission storage.",
+      "preservedBehaviors": [
+        "Preserve existing unsent records and retry safety."
+      ],
+      "tests": [
+        "tests/offline-outbox-storage-integrity-20261213.test.cjs",
+        "tests/offline-appwide-cache-wake-20261213.test.cjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Retain offline Cluster and Faith reading and Word answers.",
+      "preservedBehaviors": [
+        "Existing faith permission and server approval remain authoritative."
+      ],
+      "tests": [
+        "tests/lesson-local-draft-classwork-receipt-20261213.test.cjs"
+      ]
+    },
+    {
+      "id": "quiz-classroom",
+      "reason": "Add student-only cached activities and exact submission receipt.",
+      "preservedBehaviors": [
+        "Preserve enrollment, deadline, grading and RLS."
+      ],
+      "tests": [
+        "tests/classwork-offline-submission-20261213.test.cjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Bind offline delivery to original account and existing server authorization.",
+      "preservedBehaviors": [
+        "No anonymous grants or client reward minting."
+      ],
+      "tests": [
+        "tests/offline-submission-auth-security-20261213.test.cjs"
+      ]
+    }
+  ]
+}
