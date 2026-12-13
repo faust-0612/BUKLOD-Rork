@@ -1,0 +1,33 @@
+{
+  "contractVersion": 2,
+  "objective": "Bind the project-specific public client credential using a single-use GitHub job.",
+  "baseRef": "843de014513a7af3c3050fa0113ed611521e06e1",
+  "productionBaselineEvidence": "Build 32 lacks durable native attempt coverage. No app publication or build is claimed. MAIN receiver installed and rejects unsigned requests.",
+  "chosenApproach": "Transfer through GitHub identity restricted by ref, audience, exact workflow SHA and expiry.",
+  "selectionRationale": "Keep the old binary and approvals intact and reject unsupported or incomplete evidence.",
+  "preserveBehaviors": [
+    "Preserve owner consent, protected execution, finance, security, ledger history, legacy compatibility, emergency containment, client restoration and controlled rollout."
+  ],
+  "alternativeApproaches": [
+    "Committing a gateway token leaves a public copy.",
+    "A manual transfer requires unnecessary mobile credential handling."
+  ],
+  "acceptanceChecks": [
+    "Refuse non-anonymous or wrong-project credentials.",
+    "Do not overwrite existing values or start a build."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-33-binding.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-33-binding-20261213.json",
+    ".github/workflows/genesis-33-binding.yml",
+    "tools/genesis-native/bind.cjs",
+    "tests/genesis-33-binding.test.cjs"
+  ],
+  "lockedFeatureChanges": []
+}

@@ -1,0 +1,37 @@
+name: Bind Genesis 33 client and check included builds
+on:
+  push:
+    branches: [dev/genesis-33-binding-20261213]
+    paths: ['.github/workflows/genesis-33-binding.yml']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  bind:
+    if: github.repository_id == '1337331837' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check included capacity and project binding
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          npx --yes eas-cli@21.1.0 project:info | grep -F 23dad7d0-389a-406e-8dec-08965dab85d8
+          npx --yes eas-cli@21.1.0 account:usage faust_0612 --non-interactive --json > "$RUNNER_TEMP/allowance.json"
+          node -e "const {account,builds}=require(process.argv[1]); if(account.name!=='faust_0612')process.exit(1); console.log('Build allowance',JSON.stringify([account.plan,builds.plan,builds.android]))" "$RUNNER_TEMP/allowance.json"
+      - name: Transfer the public Android gateway key to this project only
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node tools/genesis-native/bind.cjs
