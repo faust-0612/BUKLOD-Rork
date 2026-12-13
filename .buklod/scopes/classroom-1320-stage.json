@@ -1,0 +1,32 @@
+{
+  "contractVersion": 2,
+  "objective": "Stage the exact combined Classroom Android archive and verify delivered bytes.",
+  "baseRef": "b386af7d89e3ec87c26a68d487a1f8b03d20ccba",
+  "productionBaselineEvidence": "Exact QA 49120370171 passed. Runtime 2.0.6-genesis-production-rc. No production delivery inferred.",
+  "chosenApproach": "Bind existing workflow to one verified source, archive and Android bundle.",
+  "selectionRationale": "Keep artifact byte identity and reject drift.",
+  "alternativeApproaches": [
+    "Rebuilding would lose verified artifact identity.",
+    "Reusing old bytes would omit Classroom."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "preserveBehaviors": [
+    "Keep old artifacts and legacy routing.",
+    "Keep all authentication, signature and rollback requirements."
+  ],
+  "acceptanceChecks": [
+    "Reject changed source and bundle hashes.",
+    "No production routing mutation."
+  ],
+  "regressionTests": [
+    "tests/classroom-1320-stage-release.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/classroom-1320-stage.json",
+    "tests/classroom-1320-stage-release.test.mjs",
+    ".github/workflows/genesis-conso-exact-staging-20261212.yml"
+  ],
+  "lockedFeatureChanges": []
+}

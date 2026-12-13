@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7de008fb6b0ca3cda5fcc41e423e17c199a606e2
+          ref: 5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -42,14 +42,14 @@ jobs:
           const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
           const {execFileSync}=require('node:child_process');
           const {downloadArtifact}=require('./scripts/read-genesis-protected-android-artifact.cjs');
-          const {parseToolJson,decodeManifest,manifest}=require('./scripts/promote-protected-genesis-android.cjs');
-          const rc='7de008fb6b0ca3cda5fcc41e423e17c199a606e2',stage='genesis-conso-206-rc-staging-20261212',runtime='2.0.6-genesis-production-rc',project='23dad7d0-389a-406e-8dec-08965dab85d8',pkg='org.mzbministry.buklod';
-          const ota={sourceSha:'9d80398b07fbe988f188bd50eaca7c419c3c4958',releaseSha:rc,workflowRunId:48570123410,artifactId:16417681491,archiveSha256:'c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6',bundleSha256:'8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1',preservedArchive:{workflowRunId:48968345458,artifactId:16614028400,archiveSha256:'1307dd4681d4328281fb567176f3a810f942b2fb5d697f6f16cbd67481b84876',sourceSha:'bede5ae8e455ee1333d967b823be6ef1eb23f82c'}};
+          const {parseToolJson,decodeManifest,manifest,verifyBytes}=require('./scripts/promote-protected-genesis-android.cjs');
+          const rc='5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed',stage='genesis-conso-206-rc-staging-1320-42f5d8c770a6',runtime='2.0.6-genesis-production-rc',project='23dad7d0-389a-406e-8dec-08965dab85d8',pkg='org.mzbministry.buklod';
+          const ota={sourceSha:'5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed',releaseSha:rc,workflowRunId:49120370171,artifactId:16679135715,archiveSha256:'60354234fc408b0f5f9f538215dade6e4948a3fa63175241c6574cbf3c019071',bundleSha256:'42f5d8c770a6276aa6db04cfb5f1a26f5ef4e6e94f20dc452971f8be0d0609f9',preservedArchive:{workflowRunId:48968345458,artifactId:16614028400,archiveSha256:'1307dd4681d4328281fb567176f3a810f942b2fb5d697f6f16cbd67481b84876',sourceSha:'bede5ae8e455ee1333d967b823be6ef1eb23f82c'}};
           const cli=(...args)=>parseToolJson(execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json',...(args[0]==='update:view'?[]:['--non-interactive'])],{encoding:'utf8',timeout:180000,stdio:['ignore','pipe','pipe']}),'EAS '+args[0]);
           const map=name=>{const raw=cli('channel:view',name,'--limit','1'),c=raw.currentPage??raw,m=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;assert.equal(c.name,name);assert.notEqual(c.isPaused,true);assert.equal(m?.data?.length,1);const b=c.updateBranches?.find(x=>x.id===m.data[0].branchId);assert.ok(b?.id&&b?.name);return {channelId:c.id,branchId:b.id,branch:b.name,mapping:m};};
-          const snapshot=async()=>{const p=map('production'),legacy=await manifest('1.3.2'),genesis=await manifest(runtime);assert.ok(legacy?.id);assert.equal(genesis,null,'Production already has Genesis OTA; reconcile first');return {p,legacy:{id:legacy.id,hash:legacy.launchAsset.hash},genesis:null};};
+          const snapshot=async()=>{const p=map('production'),legacy=await manifest('1.3.2'),genesis=await manifest(runtime);assert.equal(legacy?.id,'01a208f7-4b2b-7b77-b1d4-5a7858edabee');assert.equal(genesis,null,'Production already has Genesis OTA; reconcile first');return {p,legacy:{id:legacy.id,hash:legacy.launchAsset.hash},genesis:null};};
           async function readStage(){
-            const r=await fetch('https://u.expo.dev/'+project,{headers:{'expo-channel-name':stage,'expo-runtime-version':runtime,'expo-platform':'android','expo-protocol-version':'1',accept:'application/expo+json, application/json, multipart/mixed'},signal:AbortSignal.timeout(20000)});
+            const r=await fetch('https://u.expo.dev/'+project,{headers:{'expo-channel-name':stage,'expo-runtime-version':runtime,'expo-platform':'android','expo-protocol-version':'1',accept:'multipart/mixed'},signal:AbortSignal.timeout(20000)});
             if(r.status===204)return null;
             assert.equal(r.status,200,'Unexpected staging manifest HTTP status');
             const m=await decodeManifest(r);
@@ -57,16 +57,6 @@ jobs:
             assert.equal(m.extra?.expoClient?.android?.package,pkg);
             assert.equal(m.launchAsset?.hash,Buffer.from(ota.bundleSha256,'hex').toString('base64url'));
             return m;
-          }
-          async function verifyBytes(m){
-            let url=new URL(m.launchAsset.url),r;
-            for(let i=0;i<3;i++){
-              assert.ok(url.protocol==='https:'&&!url.username&&!url.password&&/(^|\.)(expo\.dev|eascdn\.net|expo\.io)$/.test(url.hostname));
-              r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(60000)});
-              if(![301,302,303,307,308].includes(r.status))break;
-              assert.ok(r.headers.get('location'));url=new URL(r.headers.get('location'),url);
-            }
-            assert.ok(r.ok);assert.equal(crypto.createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex'),ota.bundleSha256);
           }
           (async()=>{
             assert.ok(process.env.EXPO_TOKEN);
@@ -92,10 +82,22 @@ jobs:
               let live;
               for(let i=0;i<8&&!live;i++){live=await readStage();if(!live)await new Promise(r=>setTimeout(r,5000));}
               assert.ok(live,'Staging delivery not verified; no retry');
-              await verifyBytes(live);
+              await verifyBytes(live,ota.bundleSha256);
+              const listed=cli('update:list','--branch',stage,'--limit','5');
+              const rows=listed.currentPage??listed.updates??listed;
+              assert.equal(rows.length,1);
+              const group=rows[0].group;
+              assert.ok(group);
+              const view=cli('update:view',group);
+              const updates=view.currentPage??view.updates??view;
+              assert.equal(updates.length,1);
+              assert.equal(updates[0].id,live.id);
+              assert.equal(updates[0].runtimeVersion,runtime);
+              assert.equal(updates[0].branch,stage);
+              assert.equal(String(updates[0].platform).toLowerCase(),'android');
               assert.deepEqual(map(stage),s);
               assert.deepEqual(await snapshot(),prior);
-              const receipt={status:'EXACT_STAGING_MANIFEST_VERIFIED',channel:stage,branch:s.branch,runtime,package:pkg,updateId:live.id,sourceSha:ota.sourceSha,releaseSha:rc,bundleSha256:ota.bundleSha256,writeOk,productionUnchanged:true,deviceAcceptance:false,backendActivated:false};
+              const receipt={group,status:'EXACT_STAGING_MANIFEST_VERIFIED',channel:stage,branch:s.branch,runtime,package:pkg,updateId:live.id,sourceSha:ota.sourceSha,releaseSha:rc,bundleSha256:ota.bundleSha256,writeOk,productionUnchanged:true,deviceAcceptance:false,backendActivated:false};
               console.log(JSON.stringify(receipt));
               await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,'### Exact Genesis staging OTA verified\n\n'+JSON.stringify(receipt)+'\n');
             }finally{await fs.rm(dir,{recursive:true,force:true});}
