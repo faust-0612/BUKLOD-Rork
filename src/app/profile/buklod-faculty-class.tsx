@@ -17,6 +17,7 @@ import { FacultyGate } from '@/components/faculty/FacultyGate';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
 import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
 import { exportAcademicSnapshot } from '@/lib/education/exportAcademicSnapshot';
+import { getMyClusters, type ClusterSummary } from '@/lib/buklodClusters';
 import { FACULTY_AUTOPILOT_MODULES, openFacultyAutopilotModule } from '@/lib/education/facultyAutopilot';
 import { supabase } from '@/lib/supabase';
 
@@ -62,6 +63,8 @@ export default function BuklodFacultyClassScreen() {
   const [showGrade, setShowGrade] = useState(false);
   const [busy, setBusy] = useState(false);
   const [snapshotBusy, setSnapshotBusy] = useState(false);
+  const [clusterChoices, setClusterChoices] = useState<ClusterSummary[] | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!classroomId) return;
@@ -172,6 +175,29 @@ export default function BuklodFacultyClassScreen() {
     }
   };
 
+  const chooseCluster = async () => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    try {
+      const rows = await getMyClusters();
+      setClusterChoices(rows.filter(row => row.is_admin && row.membership_status === 'ACTIVE' && row.scope_status === 'ACTIVE'));
+    } catch (error) {
+      Alert.alert('Link Cluster', (error as any)?.message ?? 'Could not load Clusters.');
+    } finally { setLinkBusy(false); }
+  };
+  const linkCluster = async (scopeId: string) => {
+    if (linkBusy || !classroomId) return;
+    setLinkBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('buklod_classroom_link_cluster_v1', {p_classroom_id: classroomId,p_scope_id:scopeId});
+      if (error) throw error;
+      setClusterChoices(null);
+      await load();
+      Alert.alert('Cluster linked', String(data ?? 0)+' new students enrolled.');
+    } catch (error) {
+      Alert.alert('Link Cluster', (error as any)?.message ?? 'Could not link Cluster.');
+    } finally { setLinkBusy(false); }
+  };
   const prepareArchiveExport = async () => {
     if (snapshotBusy) return;
     setSnapshotBusy(true);
@@ -202,6 +228,20 @@ export default function BuklodFacultyClassScreen() {
             style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
             <Text style={[styles.manageText, { color: theme.ink }]}>{snapshotBusy ? 'Preparing snapshot…' : 'Export academic snapshot (Excel)'}</Text>
           </Pressable>
+          <Pressable disabled={linkBusy || !classroomId} onPress={chooseCluster}
+            style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
+            <Text style={[styles.manageText, { color: theme.ink }]}>{linkBusy ? 'Working…' : 'Link Cluster and enroll students'}</Text>
+          </Pressable>
+          {clusterChoices !== null && <View>
+            <Text style={{color:theme.ink}}>Select an active Cluster you administer. Linking enrolls accepted members.</Text>
+            {clusterChoices.length === 0 && <Text style={{color:theme.muted}}>No eligible Clusters.</Text>}
+            {clusterChoices.map(cluster => <Pressable key={cluster.scope_id} disabled={linkBusy}
+              onPress={() => linkCluster(cluster.scope_id)}
+              style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
+              <Text style={[styles.manageText,{color:theme.ink}]}>{cluster.name}</Text>
+            </Pressable>)}
+            <Pressable disabled={linkBusy} onPress={() => setClusterChoices(null)}><Text style={{color:theme.ink}}>Cancel</Text></Pressable>
+          </View>}
           <View style={styles.metricRail}>
             <View style={[styles.metricPrimary, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}>
               <Text style={[styles.metricKicker, { color: theme.secondary }]}>ENROLLED</Text>
