@@ -150,7 +150,12 @@ function runCli() {
     base === 'main' &&
     process.env.GITHUB_HEAD_REF === 'qa/genesis-206-coordinated-final-20261206' &&
     process.env.BUKLOD_SCOPE_MANIFEST === '.buklod/scopes/genesis-main-consolidated-20261207.json';
-  const cumulativeRc = cumulativeMainRc || stagingSourceHold || nativeGodotSourceHold || genesisMainSourceReview;
+  const genesisProviderRcSourceReview =
+    process.env.BUKLOD_CONSOLIDATED_RC_GATE === 'true' &&
+    base === 'qa/genesis-206-coordinated-final-20261206' &&
+    process.env.GITHUB_HEAD_REF === 'dev/genesis-provider-monitoring-20261213' &&
+    process.env.BUKLOD_SCOPE_MANIFEST === '.buklod/scopes/genesis-provider-monitoring-20261213.json';
+  const cumulativeRc = cumulativeMainRc || stagingSourceHold || nativeGodotSourceHold || genesisMainSourceReview || genesisProviderRcSourceReview;
   const manifestPath = process.env.BUKLOD_SCOPE_MANIFEST;
   if (changedScope.length === 1 || (cumulativeRc && changedScope.includes(manifestPath))) {
     const selected = changedScope.length === 1 ? changedScope[0] : manifestPath;
@@ -176,6 +181,16 @@ function runCli() {
     if(invalidComponents.length){
       for(const p of invalidComponents)console.error('REGRESSION BLOCK: component scope must be v2: '+p);
       process.exitCode=1;return;
+    }
+  }
+  if(genesisProviderRcSourceReview){
+    const baseSha=execFileSync('git',['rev-parse',base],{encoding:'utf8'}).trim();
+    const expected=new Set(manifest?.allowedPaths||[]);
+    if(baseSha!=='b63388ec0a6277a9620d192136e43eb388ac4ccf' ||
+      manifest?.baseRef!==baseSha || manifest?.productionOtaAuthorized!==false ||
+      manifest?.signedReleaseReady!==false || manifest?.releaseStatus!=='SOURCE_REVIEW_ONLY_NO_PUBLICATION' ||
+      expected.size!==paths.length || expected.size!==manifest.allowedPaths.length || paths.some(p=>!expected.has(p))){
+      console.error('REGRESSION BLOCK: provider RC source-only exact inventory mismatch');process.exitCode=1;return;
     }
   }
   if(genesisMainSourceReview){

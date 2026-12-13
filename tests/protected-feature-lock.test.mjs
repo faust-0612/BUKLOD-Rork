@@ -169,3 +169,16 @@ test('Genesis MAIN cumulative scope retains every protected feature declaration'
  assert.match(workflow,/qa\/genesis-206-coordinated-final-20261206\)/);
  assert.ok(workflow.includes('7660dc1e7a509f8ca1ccf148b81a8e8f14cce190'));
 });
+
+
+test('Genesis provider RC integration enumerates exact component scope and preserves locks',()=>{
+ const scope=JSON.parse(readFileSync(new URL('../.buklod/scopes/genesis-provider-monitoring-20261213.json',import.meta.url),'utf8'));
+ const entries=scope.allowedPaths.map(path=>({status:'M',path}));
+ assert.deepEqual(assessProtectedFeatureLock(entries,scope).failures,[]);
+ assert.equal(scope.productionOtaAuthorized,false);
+ assert.equal(scope.signedReleaseReady,false);
+ assert.match(assessProtectedFeatureLock([...entries,{status:'M',path:'src/unreviewed.ts'}],scope).failures.join(' '),/outside work scope/);
+ const workflow=readFileSync(new URL('../.github/workflows/engineering-accountability.yml',import.meta.url),'utf8');
+ assert.ok(workflow.includes('dev/genesis-provider-monitoring-20261213)'));
+ assert.ok(workflow.includes('b63388ec0a6277a9620d192136e43eb388ac4ccf'));
+});

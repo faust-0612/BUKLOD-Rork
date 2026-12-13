@@ -1,34 +1,106 @@
 {
   "contractVersion": 2,
-  "objective": "Owner-approved standard Expo and Play Vitals alternative for frozen Build 32; no new native build or infrastructure",
-  "baseRef": "02e389fa9ed6ee54c7dfd263bd9d95b67b234be1",
-  "allowedPaths": [
-    "scripts/genesis-release-policy.cjs",
-    "scripts/genesis-release-verifier.cjs",
-    "scripts/genesis-release-collector.cjs",
-    "tests/genesis-release-provider-monitoring.test.cjs",
-    ".github/workflows/genesis-provider-monitoring-qa-20261213.yml",
-    "docs/genesis-release-v2.md",
-    ".buklod/scopes/genesis-provider-monitoring-20261213.json"
+  "releaseMode": "consolidated-main-rc",
+  "releaseStatus": "SOURCE_REVIEW_ONLY_NO_PUBLICATION",
+  "productionOtaAuthorized": false,
+  "signedReleaseReady": false,
+  "scopeManifestPath": ".buklod/scopes/genesis-provider-monitoring-20261213.json",
+  "componentScopePaths": [
+    ".buklod/scopes/genesis-collector-20261213.json",
+    ".buklod/scopes/genesis-main-consolidated-20261207.json",
+    ".buklod/scopes/genesis-owner-automation-20261213.json",
+    ".buklod/scopes/genesis-recovery-v2-20261212.json",
+    ".buklod/scopes/genesis-verified-web-operator-20261213.json"
+  ],
+  "objective": "Integrate only existing Genesis Build 32 protected release controls and owner-approved provider monitoring into the frozen RC.",
+  "baseRef": "b63388ec0a6277a9620d192136e43eb388ac4ccf",
+  "productionBaselineEvidence": "Issue #1305: frozen staging group and isolated finance verified; production remains on hold.",
+  "chosenApproach": "Exact cumulative release-only scope on the named RC integration PR, preserving source review and all runtime safeguards.",
+  "selectionRationale": "Multiple previously approved component manifests must be enumerated without disabling any scope or release guard.",
+  "preserveBehaviors": [
+    "Exact frozen artifact, runtime, historical ledger protections, protected dispatch, rollout sequencing and actual restoration.",
+    "All existing engineering scope and protected-feature checks."
+  ],
+  "alternativeApproaches": [
+    "Do not weaken the one-manifest isolation rule for ordinary PRs.",
+    "Do not directly update production or rebuild the frozen candidate."
   ],
   "acceptanceChecks": [
-    "Explicit signed residual-risk acceptance and incomplete coverage",
-    "Reject zero/stale data, finance anomalies, changed provider reports, and false native evidence",
-    "Preserve original native mode, actual restoration, finance proofs, scope and protected execution"
+    "Exact pinned RC base, changed path inventory and every component scope enumerated.",
+    "Owner-approved provider policy checks and existing release guard tests pass.",
+    "No source admission grants production publication."
+  ],
+  "riskAreas": [
+    "release-identity",
+    "production-release",
+    "governance-lock"
   ],
   "regressionTests": [
+    "tests/engineering-regression-gate.test.mjs",
+    "tests/genesis-android-production-promotion.test.cjs",
     "tests/genesis-release-provider-monitoring.test.cjs",
-    "tests/genesis-release-v2.test.cjs"
+    "tests/genesis-release-v2.test.cjs",
+    "tests/genesis-release-web.test.cjs",
+    "tests/protected-feature-lock.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-collector-20261213.json",
+    ".buklod/scopes/genesis-main-consolidated-20261207.json",
+    ".buklod/scopes/genesis-owner-automation-20261213.json",
+    ".buklod/scopes/genesis-provider-monitoring-20261213.json",
+    ".buklod/scopes/genesis-recovery-v2-20261212.json",
+    ".buklod/scopes/genesis-verified-web-operator-20261213.json",
+    ".github/workflows/engineering-accountability.yml",
+    ".github/workflows/genesis-android-production-promotion.yml",
+    ".github/workflows/genesis-provider-monitoring-qa-20261213.yml",
+    "docs/genesis-release-v2.md",
+    "scripts/db-reconcile/compose-genesis-release-v2.mjs",
+    "scripts/db-reconcile/genesis32_collector.sql",
+    "scripts/db-reconcile/genesis_open_discipleship_cutover_candidate.sql",
+    "scripts/db-reconcile/genesis_release_compatibility.sql",
+    "scripts/db-reconcile/genesis_release_fence.sql",
+    "scripts/db-reconcile/genesis_release_v2.sql",
+    "scripts/engineering-regression-gate.mjs",
+    "scripts/genesis-release-collector.cjs",
+    "scripts/genesis-release-policy.cjs",
+    "scripts/genesis-release-store.cjs",
+    "scripts/genesis-release-verifier.cjs",
+    "scripts/genesis-release-web-intake.py",
+    "scripts/genesis-release-web.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "tests/engineering-regression-gate.test.mjs",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-release-database.mjs",
+    "tests/genesis-release-provider-monitoring.test.cjs",
+    "tests/genesis-release-v2.sql",
+    "tests/genesis-release-v2.test.cjs",
+    "tests/genesis-release-web.test.cjs",
+    "tests/protected-feature-lock.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Replace optional bespoke native evidence with owner-approved standard provider observations for exact frozen runtime only",
+      "reason": "Integrate verified release-control source and explicit limited provider monitoring.",
       "preservedBehaviors": [
-        "All 15 feature proofs, finance, signature, main-only release, journal, containment, actual restoration and artifact identity unchanged"
+        "Preserve frozen artifact identity, signed release approval, all finance evidence, actual restoration and legacy isolation."
       ],
       "tests": [
-        "tests/genesis-release-provider-monitoring.test.cjs"
+        "tests/genesis-android-production-promotion.test.cjs",
+        "tests/genesis-release-provider-monitoring.test.cjs",
+        "tests/genesis-release-v2.test.cjs",
+        "tests/genesis-release-web.test.cjs"
+      ]
+    },
+    {
+      "id": "governance-lock",
+      "reason": "Register the exact named multi-scope RC integration without changing ordinary PR isolation.",
+      "preservedBehaviors": [
+        "Keep exact source inventory and all feature-lock checks; never authorize publication."
+      ],
+      "tests": [
+        "tests/protected-feature-lock.test.mjs"
       ]
     }
   ]

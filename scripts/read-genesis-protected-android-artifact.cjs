@@ -10,6 +10,13 @@ const repo='faust-0612/BUKLOD-Rork';
 const sha40=/^[a-f0-9]{40}$/;
 const digest=/^[a-f0-9]{64}$/;
 const acceptDiff=new Set([
+  '.buklod/scopes/genesis-provider-monitoring-20261213.json',
+  '.github/workflows/engineering-accountability.yml',
+  '.github/workflows/genesis-provider-monitoring-qa-20261213.yml',
+  'scripts/engineering-regression-gate.mjs',
+  'tests/engineering-regression-gate.test.mjs',
+  'tests/genesis-release-provider-monitoring.test.cjs',
+  'tests/protected-feature-lock.test.mjs',
   '.buklod/scopes/genesis-collector-20261213.json',
   'scripts/db-reconcile/genesis32_collector.sql',
   'scripts/genesis-release-collector.cjs',

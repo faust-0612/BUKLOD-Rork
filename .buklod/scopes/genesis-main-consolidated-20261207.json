@@ -174,7 +174,8 @@
     ".buklod/scopes/genesis-owner-automation-20261213.json",
     ".buklod/scopes/genesis-recovery-v2-20261212.json",
     ".buklod/scopes/genesis-verified-web-operator-20261213.json",
-    ".buklod/scopes/genesis-collector-20261213.json"
+    ".buklod/scopes/genesis-collector-20261213.json",
+    ".buklod/scopes/genesis-provider-monitoring-20261213.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -363,7 +364,8 @@
     "supabase/tests/genesis_release_abaka_coordinated_rollback.sql",
     "tests/genesis-government-snapshot-refresh-security.test.mjs",
     "tests/genesis-release-v2.test.cjs",
-    "tests/genesis-release-web.test.cjs"
+    "tests/genesis-release-web.test.cjs",
+    "tests/genesis-release-provider-monitoring.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3075,7 +3077,10 @@
     "tests/genesis-release-web.test.cjs",
     ".buklod/scopes/genesis-collector-20261213.json",
     "scripts/db-reconcile/genesis32_collector.sql",
-    "scripts/genesis-release-collector.cjs"
+    "scripts/genesis-release-collector.cjs",
+    ".buklod/scopes/genesis-provider-monitoring-20261213.json",
+    ".github/workflows/genesis-provider-monitoring-qa-20261213.yml",
+    "tests/genesis-release-provider-monitoring.test.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
