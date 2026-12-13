@@ -34,6 +34,7 @@ type Category = {
   term_key: string;
   name: string;
   weight_percent: number;
+  category_type?: string;
 };
 
 type GradeItem = {
@@ -43,6 +44,9 @@ type GradeItem = {
   category_id: string | null;
   term_key: string;
 };
+
+type AcademicSource = { id?: string; exam_id?: string; section_id?: string; title: string; section_name?: string; starts_at?: string; category_id?: string | null; present_score?: number; late_score?: number; absent_score?: number; excused_score?: number | null };
+type SourceCatalog = {attendance: AcademicSource[]; quiz: AcademicSource[]};
 
 const TERM_KEYS = ['PRELIM', 'MIDTERM', 'SEMIFINALS', 'FINALS'];
 
@@ -66,6 +70,16 @@ export default function BuklodFacultyClassScreen() {
   const [clusterChoices, setClusterChoices] = useState<ClusterSummary[] | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
+  const [sourceCatalog, setSourceCatalog] = useState<SourceCatalog | null>(null);
+  const [sourceSearch, setSourceSearch] = useState('');
+  const [sourceKind, setSourceKind] = useState<'attendance' | 'quiz'>('attendance');
+  const [sourceSelected, setSourceSelected] = useState<AcademicSource | null>(null);
+  const [sourceCategory, setSourceCategory] = useState('');
+  const [presentScore, setPresentScore] = useState('');
+  const [lateScore, setLateScore] = useState('');
+  const [absentScore, setAbsentScore] = useState('');
+  const [excusedScore, setExcusedScore] = useState('');
+  const [sourceBusy, setSourceBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!classroomId) return;
@@ -74,7 +88,7 @@ export default function BuklodFacultyClassScreen() {
       supabase.rpc('buklod_education_roster_v1', { p_classroom_id: classroomId }),
       supabase
         .from('buklod_education_grade_categories')
-        .select('id,term_key,name,weight_percent')
+        .select('id,term_key,name,weight_percent,category_type')
         .eq('classroom_id', classroomId)
         .order('created_at', { ascending: true }),
       supabase
@@ -199,6 +213,46 @@ export default function BuklodFacultyClassScreen() {
       Alert.alert('Link Cluster', (error as any)?.message ?? 'Could not link Cluster.');
     } finally { setLinkBusy(false); }
   };
+  const searchAcademicSources = async () => {
+    if (sourceBusy || !classroomId) return;
+    setSourceBusy(true);
+    try {
+      const {data,error}=await supabase.rpc('buklod_classroom_source_catalog_v1',{p_classroom_id:classroomId,p_search:sourceSearch.trim()});
+      if(error) throw error;
+      if(!Array.isArray(data?.attendance)||!Array.isArray(data?.quiz)) throw Error('Invalid source catalog.');
+      setSourceCatalog(data);
+      setSourceSelected(null);
+    } catch(error){Alert.alert('Academic sources',(error as any)?.message ?? 'Could not load sources.');}
+    finally{setSourceBusy(false);}
+  };
+  const selectAcademicSource = (row: AcademicSource) => {
+    setSourceSelected(row);
+    setSourceCategory(row.category_id ?? '');
+    setPresentScore(String(row.present_score ?? ''));
+    setLateScore(String(row.late_score ?? ''));
+    setAbsentScore(String(row.absent_score ?? ''));
+    setExcusedScore(String(row.excused_score ?? ''));
+  };
+  const saveAcademicSource = async () => {
+    if(sourceBusy || !classroomId || !sourceSelected || !sourceCategory) return;
+    const required=[presentScore,lateScore,absentScore];
+    const scores=required.map(Number);
+    const excused=excusedScore.trim()===''?null:Number(excusedScore);
+    if(sourceKind==='attendance' && (required.some(x=>!x.trim()) || scores.some(x=>!Number.isFinite(x)||x<0||x>100) || scores[0]<scores[1] || scores[1]<scores[2] || (excused!==null&&(!Number.isFinite(excused)||excused<0||excused>100)))) {
+      Alert.alert('Attendance scoring','Enter valid scores from 0 to 100: present ≥ late ≥ absent. Excused is optional.'); return;
+    }
+    setSourceBusy(true);
+    try {
+      const result=sourceKind==='attendance'
+        ? await supabase.rpc('buklod_classroom_register_attendance_mapping_v1',{p_classroom_id:classroomId,p_event_id:sourceSelected.id,p_category_id:sourceCategory,p_present:scores[0],p_late:scores[1],p_absent:scores[2],p_excused:excused})
+        : await supabase.rpc('buklod_classroom_register_quiz_mapping_v1',{p_classroom_id:classroomId,p_exam_id:sourceSelected.exam_id,p_section_id:sourceSelected.section_id,p_category_id:sourceCategory});
+      if(result.error) throw result.error;
+      setSourceSelected(null);setSourceCatalog(null);
+      await load();
+      Alert.alert('Academic sources','Mapping saved and source grades synchronized.');
+    } catch(error){Alert.alert('Academic sources',(error as any)?.message ?? 'Could not save mapping.');}
+    finally{setSourceBusy(false);}
+  };
   const refreshAcademicSources = async () => {
     if (syncBusy || snapshotBusy || linkBusy || !classroomId) return;
     setSyncBusy(true);
@@ -241,15 +295,39 @@ export default function BuklodFacultyClassScreen() {
             onThemeChange={setThemeId}
           />
 
-          <Pressable disabled={syncBusy || snapshotBusy || linkBusy || !classroomId} onPress={refreshAcademicSources}
+          <Pressable disabled={sourceBusy || syncBusy || snapshotBusy || linkBusy || !classroomId} onPress={searchAcademicSources}
+            style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
+            <Text style={[styles.manageText,{color:theme.ink}]}>Link Attendance / Quiz source</Text>
+          </Pressable>
+          {sourceCatalog !== null && <View style={{gap:8}}>
+            <TextInput value={sourceSearch} onChangeText={setSourceSearch} placeholder="Search event, exam or section" placeholderTextColor={theme.muted} style={{color:theme.ink,borderWidth:1,borderColor:theme.border,padding:10}}/>
+            <Pressable disabled={sourceBusy} onPress={searchAcademicSources}><Text style={{color:theme.ink}}>Search</Text></Pressable>
+            <View style={{flexDirection:'row',gap:16}}>
+              {(['attendance','quiz'] as const).map(kind=><Pressable key={kind} disabled={sourceBusy} onPress={()=>{setSourceKind(kind);setSourceSelected(null);}}><Text style={{color:theme.ink,fontWeight:sourceKind===kind?'700':'400'}}>{kind==='attendance'?'Attendance':'Quiz'}</Text></Pressable>)}
+            </View>
+            {sourceCatalog[sourceKind].length===0 && <Text style={{color:theme.muted}}>No eligible sources found.</Text>}
+            {sourceCatalog[sourceKind].map(row=><Pressable key={row.id ?? (row.exam_id+':'+row.section_id)} disabled={sourceBusy} onPress={()=>selectAcademicSource(row)} style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
+              <Text style={[styles.manageText,{color:theme.ink}]}>{row.title}{row.section_name?' — '+row.section_name:''}{row.starts_at?' — '+row.starts_at.slice(0,10):''}{row.category_id?' (linked)':''}</Text>
+            </Pressable>)}
+            {sourceSelected && <View style={{gap:8}}>
+              <Text style={{color:theme.ink}}>Selected: {sourceSelected.title}. Choose grading category and term:</Text>
+              {categories.filter(cat=>sourceKind==='quiz'||cat.category_type==='ATTENDANCE').map(cat=><Pressable key={cat.id} disabled={sourceBusy} onPress={()=>setSourceCategory(cat.id)}><Text style={{color:theme.ink,fontWeight:sourceCategory===cat.id?'700':'400'}}>{cat.term_key} — {cat.name}</Text></Pressable>)}
+              {sourceKind==='attendance' && <View style={{gap:8}}>
+                {([{label:'Present score',value:presentScore,set:setPresentScore},{label:'Late score',value:lateScore,set:setLateScore},{label:'Absent score',value:absentScore,set:setAbsentScore},{label:'Excused score (optional)',value:excusedScore,set:setExcusedScore}]).map(field=><View key={field.label}><Text style={{color:theme.ink}}>{field.label}</Text><TextInput keyboardType="decimal-pad" value={field.value} onChangeText={field.set} editable={!sourceBusy} style={{color:theme.ink,borderWidth:1,borderColor:theme.border,padding:8}}/></View>)}
+              </View>}
+              <Pressable disabled={sourceBusy||!sourceCategory} onPress={saveAcademicSource} style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}><Text style={[styles.manageText,{color:theme.ink}]}>{sourceBusy?'Saving…':'Save mapping and synchronize'}</Text></Pressable>
+            </View>}
+            <Pressable disabled={sourceBusy} onPress={()=>{setSourceCatalog(null);setSourceSelected(null);}}><Text style={{color:theme.ink}}>Close sources</Text></Pressable>
+          </View>}
+          <Pressable disabled={sourceBusy || syncBusy || snapshotBusy || linkBusy || !classroomId} onPress={refreshAcademicSources}
             style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
             <Text style={[styles.manageText,{color:theme.ink}]}>{syncBusy ? 'Synchronizing…' : 'Synchronize academic records'}</Text>
           </Pressable>
-          <Pressable disabled={snapshotBusy || syncBusy || linkBusy || !classroomId} onPress={prepareArchiveExport}
+          <Pressable disabled={sourceBusy || snapshotBusy || syncBusy || linkBusy || !classroomId} onPress={prepareArchiveExport}
             style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
             <Text style={[styles.manageText, { color: theme.ink }]}>{snapshotBusy ? 'Preparing snapshot…' : 'Export academic snapshot (Excel)'}</Text>
           </Pressable>
-          <Pressable disabled={linkBusy || syncBusy || snapshotBusy || !classroomId} onPress={chooseCluster}
+          <Pressable disabled={sourceBusy || linkBusy || syncBusy || snapshotBusy || !classroomId} onPress={chooseCluster}
             style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
             <Text style={[styles.manageText, { color: theme.ink }]}>{linkBusy ? 'Working…' : 'Link Cluster and enroll students'}</Text>
           </Pressable>
