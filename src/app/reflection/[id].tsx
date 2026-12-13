@@ -8,7 +8,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 import { getOfflineCache } from '@/lib/offlineCache';
 import { getWordOutbox, readWordOutboxAnswers, saveWordOutbox, clearWordOutboxAnswers, WORD_OUTBOX_KIND } from '@/lib/wordReflectionOutbox';
-import { subscribeOfflineQueue, type OfflineQueueItem } from '@/lib/offlineSyncQueue';
+import { subscribeOfflineQueue, removeOfflineQueueItem, type OfflineQueueItem } from '@/lib/offlineSyncQueue';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import { colors } from '@/lib/theme';
 import BuklodSubmissionAdSlot from '@/components/BuklodSubmissionAdSlot';
@@ -105,6 +105,9 @@ function ReflectionScreenContent() {
 
         const review = submitted.data ?? null;
         setExisting(review);
+        if(local&&review&&saved.data?.reflection_text===local.reflection&&saved.data?.application_text===local.application&&saved.data?.privacy===local.privacy){
+          void clearWordOutboxAnswers(owner,id).catch(()=>undefined);
+        }
         // A securely saved but not queued draft survives a storage failure.
         if(local&&!review){
           setReflection(local.reflection);setApplication(local.application);setPrivacy(local.privacy);
@@ -137,10 +140,11 @@ function ReflectionScreenContent() {
       if(!alive)return;
       const next=snapshot.items.find(item=>item.userId===user.id&&item.kind===WORD_OUTBOX_KIND&&item.dedupeKey===id)??null;
       if(next)setQueued(next);
-      else setQueued(previous=>previous&&online?{...previous,lastError:null,nextAttemptAt:Number.MAX_SAFE_INTEGER}:null);
+      // Keep a previously queued form locked until the explicit status read.
+      // A disappearing queue row alone is not proof of server approval.
     });
     return()=>{alive=false;off();};
-  },[user?.id,id,online]);
+  },[user?.id,id]);
 
   const locked = existing?.status === 'approved' || existing?.status === 'pending_admin';
   const queuedLocked=!!queued;
@@ -191,7 +195,7 @@ function ReflectionScreenContent() {
         throw new Error('Completion was not confirmed by the server. Check your devotional status before trying again.');
       }
 
-      await clearWordOutboxAnswers(user.id,id).catch(()=>undefined);
+      if(!result.already_completed)await clearWordOutboxAnswers(user.id,id).catch(()=>undefined);
       if (!result.already_completed) {
         await showBuklodAdOpportunity('devotional_reflection_success');
       }
@@ -256,6 +260,15 @@ function ReflectionScreenContent() {
         <Text style={styles.lockTitle}>{queued.lastError?'NEEDS ONLINE REVIEW':'SAVED OFFLINE / CHECKING DELIVERY'}</Text>
         <Text style={styles.revisionText}>Your saved answers are not an approved submission yet. Check online status after reconnecting.</Text>
         {online&&<Button title="CHECK DELIVERY" onPress={()=>setReloadToken(n=>n+1)}/>}
+        {online&&queued.lastError&&queued.nextAttemptAt===Number.MAX_SAFE_INTEGER&&
+          <Button title="KEEP DRAFT AND REVIEW ONLINE" onPress={()=>Alert.alert(
+            'Review saved answers','Stop automatic retry? Your encrypted answers will remain on this device.',
+            [{text:'Cancel',style:'cancel'},{text:'Review',onPress:()=>void (async()=>{
+              try{await removeOfflineQueueItem(queued.id);setReloadToken(n=>n+1);}
+              catch{Alert.alert('Saved answers retained','Unable to change retry state.');}
+            })()}]
+          )}/>}
+
       </View>}
       <Text style={shared.muted}>What spoke to you today?</Text>
       <TextInput multiline editable={!locked&&!queuedLocked} value={reflection} onChangeText={setReflection} style={styles.area} placeholder="Write your reflection..." />
@@ -300,5 +313,7 @@ const styles=StyleSheet.create({
 });
 
 export default function ReflectionScreen() {
-  return <BuklodFaithRouteBoundary><ReflectionScreenContent /></BuklodFaithRouteBoundary>;
+  const {user}=useAuth();
+  const {id}=useLocalSearchParams<{id:string}>();
+  return <BuklodFaithRouteBoundary><ReflectionScreenContent key={(user?.id??'signed-out')+':'+id} /></BuklodFaithRouteBoundary>;
 }
