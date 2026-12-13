@@ -256,3 +256,13 @@ test('historical Genesis MAIN component metadata does not convert standby into r
  assert.equal(old.gates.release,'HOLD_NO_OTA_PUBLISHED');
  assert.equal(old.base.artifactDeviceAttestation,'NOT_REVALIDATED_IN_THIS_PREPARATION');
 });
+
+
+test('Genesis provider RC cumulative scope remains exact and source-only',()=>{
+ const scope=JSON.parse(fs.readFileSync(new URL('../.buklod/scopes/genesis-provider-monitoring-20261213.json',import.meta.url),'utf8'));
+ assert.deepEqual(assessChanges(scope.allowedPaths,scope,{consolidatedRc:true,requireScope:true}).failures,[]);
+ assert.match(assessChanges(scope.allowedPaths,scope,{consolidatedRc:false,requireScope:true}).failures.join(' '),/Only one new scope/);
+ assert.match(assessChanges([...scope.allowedPaths,'.buklod/scopes/extra.json'],scope,{consolidatedRc:true,requireScope:true}).failures.join(' '),/enumerate every changed component scope/);
+ assert.equal(scope.productionOtaAuthorized,false);
+ assert.equal(scope.signedReleaseReady,false);
+});

@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "objective": "Collect read-only MAIN signals and validate controlled finance receipts and build 32 launch observations before issuing any packet.",
+  "baseRef": "17f7b05636bfb77d5baa9d27057f4bcba78cc0a4",
+  "productionBaselineEvidence": "Issue #1305. Lowercase main deployment rule confirmed. No confirmed native build 32 denominator or positive controlled finance receipt.",
+  "chosenApproach": "Private security invoker aggregate on MAIN and a separate isolated observer process checking trusted exports.",
+  "selectionRationale": "Use diagnostic aggregates and independent source-specific checks without making any financial writes.",
+  "preserveBehaviors": [
+    "Preserve owner consent, protected execution, finance, security, ledger history, legacy compatibility, emergency containment, client restoration and controlled rollout."
+  ],
+  "alternativeApproaches": [
+    "Account registrations cannot identify early native crashes.",
+    "Signing inside the production executor would defeat independent verification."
+  ],
+  "acceptanceChecks": [
+    "Reject duplicate launches, missing individual relaunches and incomplete native sources.",
+    "Reject changed history, invalid credit linkage, stale state and reused owner keys."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-collector-20261213.json",
+    "docs/genesis-release-v2.md",
+    "scripts/db-reconcile/genesis32_collector.sql",
+    "scripts/genesis-release-collector.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Collect read-only MAIN signals and validate controlled finance receipts and build 32 launch observations before issuing any packet.",
+      "preservedBehaviors": [
+        "Preserve owner consent, protected execution, finance, security, ledger history, legacy compatibility, emergency containment, client restoration and controlled rollout."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

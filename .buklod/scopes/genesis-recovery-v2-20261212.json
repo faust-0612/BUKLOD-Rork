@@ -1,0 +1,59 @@
+{
+  "contractVersion": 2,
+  "objective": "Implement the reviewed Genesis build 32 recovery readiness policy and controlled rollout, including isolated backend controls.",
+  "baseRef": "b63388ec0a6277a9620d192136e43eb388ac4ccf",
+  "productionBaselineEvidence": "Owner readback: legacy 1.3.2 manifest 01a208f7-4b2b-7b77-b1d4-5a7858edabee, Genesis manifest absent; frozen source 9d80398, exact QA 48570123410, preserved archive and bundle intake QA 48968568533 successful. No production permission.",
+  "chosenApproach": "Use dual signed transitions, a private nonce journal, runtime-constrained rollout, delayed atomic finance activation and distinct observed recovery.",
+  "selectionRationale": "The signed build has a fixed production channel. Limit exposure while preserving the exact verified bytes and all financial gates.",
+  "preserveBehaviors": [
+    "Legacy runtime delivery and shared floor remain unchanged. Preserve existing publisher approvals, ledger history, scoped ACLs and retained archive."
+  ],
+  "alternativeApproaches": [
+    "Direct full publication exposes all installations before measuring health.",
+    "Rebuilding a channel selector invalidates the approved artifact."
+  ],
+  "acceptanceChecks": [
+    "Reject stale, replayed, wrong-runtime or incomplete approvals.",
+    "Isolate pending writes and require observed client restoration before rollback.",
+    "Verify activation atomicity and emergency finance fences in disposable PostgreSQL."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-recovery-v2-20261212.json",
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "docs/genesis-release-v2.md",
+    "scripts/db-reconcile/compose-genesis-release-v2.mjs",
+    "scripts/db-reconcile/genesis_open_discipleship_cutover_candidate.sql",
+    "scripts/db-reconcile/genesis_release_compatibility.sql",
+    "scripts/db-reconcile/genesis_release_fence.sql",
+    "scripts/db-reconcile/genesis_release_v2.sql",
+    "scripts/genesis-release-policy.cjs",
+    "scripts/genesis-release-store.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-release-database.mjs",
+    "tests/genesis-release-v2.sql",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Implement the reviewed Genesis build 32 recovery readiness policy and controlled rollout, including isolated backend controls.",
+      "preservedBehaviors": [
+        "Legacy runtime delivery and shared floor remain unchanged. Preserve existing publisher approvals, ledger history, scoped ACLs and retained archive."
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs",
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

@@ -10,6 +10,37 @@ const repo='faust-0612/BUKLOD-Rork';
 const sha40=/^[a-f0-9]{40}$/;
 const digest=/^[a-f0-9]{64}$/;
 const acceptDiff=new Set([
+  '.buklod/scopes/genesis-provider-monitoring-20261213.json',
+  '.github/workflows/engineering-accountability.yml',
+  '.github/workflows/genesis-provider-monitoring-qa-20261213.yml',
+  'scripts/engineering-regression-gate.mjs',
+  'tests/engineering-regression-gate.test.mjs',
+  'tests/genesis-release-provider-monitoring.test.cjs',
+  'tests/protected-feature-lock.test.mjs',
+  '.buklod/scopes/genesis-collector-20261213.json',
+  'scripts/db-reconcile/genesis32_collector.sql',
+  'scripts/genesis-release-collector.cjs',
+  '.buklod/scopes/genesis-main-consolidated-20261207.json',
+  '.buklod/scopes/genesis-owner-automation-20261213.json',
+  'scripts/genesis-release-verifier.cjs',
+  '.buklod/scopes/genesis-verified-web-operator-20261213.json',
+  'scripts/genesis-release-web-intake.py',
+  'scripts/genesis-release-web.cjs',
+  'scripts/verify-genesis-frozen-web-artifact.py',
+  'tests/genesis-release-web.test.cjs',
+  '.buklod/scopes/genesis-recovery-v2-20261212.json',
+  'docs/genesis-release-v2.md',
+  'scripts/db-reconcile/compose-genesis-release-v2.mjs',
+  'scripts/db-reconcile/genesis_open_discipleship_cutover_candidate.sql',
+  'scripts/db-reconcile/genesis_release_compatibility.sql',
+  'scripts/db-reconcile/genesis_release_fence.sql',
+  'scripts/db-reconcile/genesis_release_v2.sql',
+  'scripts/genesis-release-policy.cjs',
+  'scripts/genesis-release-store.cjs',
+  'tests/genesis-release-database.mjs',
+  'tests/genesis-release-v2.sql',
+  'tests/genesis-release-v2.test.cjs',
+
   '.github/workflows/genesis-android-production-promotion.yml',
   'scripts/promote-protected-genesis-android.cjs',
   'scripts/read-genesis-protected-android-artifact.cjs',
@@ -162,4 +193,4 @@ async function downloadArtifact(ota,dir,token){
   });
   return out;
 }
-module.exports={identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};
+module.exports={verifySourceTree,identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};

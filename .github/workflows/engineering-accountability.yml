@@ -33,6 +33,13 @@ jobs:
           PR_BASE: ${{ github.base_ref || 'main' }}
         run: |
           case "$PR_HEAD" in
+            dev/genesis-provider-monitoring-20261213)
+              # Exact multi-scope source integration only; no production authorization.
+              if [ "$PR_BASE" = "qa/genesis-206-coordinated-final-20261206" ]; then
+                test "$(git rev-parse "$PR_BASE")" = "b63388ec0a6277a9620d192136e43eb388ac4ccf"
+                echo "BUKLOD_SCOPE_MANIFEST=.buklod/scopes/genesis-provider-monitoring-20261213.json" >> "$GITHUB_ENV"
+                echo "BUKLOD_CONSOLIDATED_RC_GATE=true" >> "$GITHUB_ENV"
+              fi;;
             qa/genesis-206-coordinated-final-20261206)
               # Exact cumulative MAIN source review only. No publisher permission.
               if [ "$PR_BASE" = "main" ]; then
