@@ -15,7 +15,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomHeader';
 import { FacultyGate } from '@/components/faculty/FacultyGate';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
-import { exportEducationClassCsv } from '@/lib/education/exportClassCsv';
+import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
 import { FACULTY_AUTOPILOT_MODULES, openFacultyAutopilotModule } from '@/lib/education/facultyAutopilot';
 import { supabase } from '@/lib/supabase';
 
@@ -162,9 +162,9 @@ export default function BuklodFacultyClassScreen() {
     Alert.alert('Grade Released', 'The released item can now contribute to the term/final grade engine.');
   };
 
-  const exportCsv = async () => {
+  const exportWorkbook = async () => {
     try {
-      await exportEducationClassCsv(classroomId, classroomName);
+      await exportEducationClassWorkbook(classroomId, classroomName);
     } catch (error) {
       Alert.alert('Export', error instanceof Error ? error.message : 'Export failed.');
     }
@@ -396,9 +396,9 @@ export default function BuklodFacultyClassScreen() {
                 <MaterialCommunityIcons name="lock-open-check-outline" size={21} color={theme.success} />
                 <Text style={[styles.gradeSmallTitle, { color: theme.ink }]}>Release item</Text>
               </Pressable>
-              <Pressable style={[styles.gradeActionSmall, { backgroundColor: theme.chip, borderColor: theme.border }]} onPress={exportCsv}>
+              <Pressable style={[styles.gradeActionSmall, { backgroundColor: theme.chip, borderColor: theme.border }]} onPress={exportWorkbook}>
                 <MaterialCommunityIcons name="file-delimited-outline" size={21} color={theme.primary} />
-                <Text style={[styles.gradeSmallTitle, { color: theme.ink }]}>Export CSV</Text>
+                <Text style={[styles.gradeSmallTitle, { color: theme.ink }]}>Export Excel</Text>
               </Pressable>
             </View>
           </View>
