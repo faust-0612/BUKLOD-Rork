@@ -12,6 +12,8 @@ on:
     paths:
       - '.github/workflows/genesis-android-production-promotion.yml'
       - 'scripts/genesis-release-*.cjs'
+      - 'scripts/genesis-release-web-intake.py'
+      - 'scripts/verify-genesis-frozen-web-artifact.py'
       - 'scripts/db-reconcile/*genesis*release*'
       - 'scripts/promote-protected-genesis-android.cjs'
       - 'tests/genesis-release-*'
@@ -44,7 +46,7 @@ jobs:
           node-version: '22'
       - name: Exercise recovery gates and disposable PostgreSQL without production credentials
         run: |
-          node --test tests/genesis-android-production-promotion.test.cjs tests/genesis-release-v2.test.cjs
+          node --test tests/genesis-android-production-promotion.test.cjs tests/genesis-release-v2.test.cjs tests/genesis-release-web.test.cjs
           npm install --ignore-scripts --prefix "$RUNNER_TEMP/genesis-fixture" --no-audit --no-fund @electric-sql/pglite@0.3.15
           export PGLITE_ENTRY="$RUNNER_TEMP/genesis-fixture/node_modules/@electric-sql/pglite/dist/index.js"
           node tests/genesis-release-database.mjs
@@ -192,6 +194,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
           BUKLOD_GENESIS_BACKEND_CUTOVER_JSON: ${{ secrets.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON }}
+          GENESIS_WEB_APPROVAL_JSON: ${{ inputs.transition == 'web' && secrets.GENESIS_WEB_APPROVAL_JSON || '' }}
           GENESIS_STEP: ${{ inputs.transition }}
           GENESIS_OPERATOR_KEY: ${{ secrets.GENESIS_OPERATOR_PUBLIC_KEY }}
           GENESIS_REVIEWER_KEY: ${{ secrets.GENESIS_REVIEWER_PUBLIC_KEY }}
