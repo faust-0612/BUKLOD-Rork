@@ -147,7 +147,7 @@ jobs:
           (async()=>{
             const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genesis-preserved-qa-'));
             try{
-              await downloadArtifact({...{"sourceSha":"9d80398b07fbe988f188bd50eaca7c419c3c4958","workflowRunId":48570123410,"artifactId":16417681491,"archiveSha256":"c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6","bundleSha256":"8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1"},releaseSha:process.env.GITHUB_SHA,preservedArchive:{"workflowRunId":48968345458,"artifactId":16614028400,"archiveSha256":"1307dd4681d4328281fb567176f3a810f942b2fb5d697f6f16cbd67481b84876","sourceSha":"bede5ae8e455ee1333d967b823be6ef1eb23f82c"}},dir,process.env.GITHUB_TOKEN);
+              await downloadArtifact({...{"sourceSha":"5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed","workflowRunId":49120370171,"artifactId":16679135715,"archiveSha256":"60354234fc408b0f5f9f538215dade6e4948a3fa63175241c6574cbf3c019071","bundleSha256":"42f5d8c770a6276aa6db04cfb5f1a26f5ef4e6e94f20dc452971f8be0d0609f9"},releaseSha:process.env.GITHUB_SHA,preservedArchive:{"workflowRunId":49120881333,"artifactId":16679041613,"archiveSha256":"21e61e7fcc3a9fd49e1d538937d67827aa1f2058643d86f4f654b858c53b7919","sourceSha":"3550dd3654aac7fb2c1db86604d803326a5bad45"}},dir,process.env.GITHUB_TOKEN);
               console.log('PRESERVED_EXACT_ARCHIVE_AND_BUNDLE_VERIFIED; NO PUBLICATION');
             }finally{await fs.rm(dir,{recursive:true,force:true});}
           })().catch(e=>{console.error(String(e.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1;});

@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "objective": "Bind protected Genesis Android delivery to the verified consolidated Classroom QA source, preservation and staging receipts.",
+  "baseRef": "5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed",
+  "productionBaselineEvidence": "QA 49120370171 and preservation 49120881333 passed. No production client delivery inferred.",
+  "chosenApproach": "Advance the exact approved pins together while retaining all signature, rollback, finance and delivery checks.",
+  "selectionRationale": "The prior binary lacks Classroom and cannot satisfy this delivery.",
+  "preserveBehaviors": [
+    "Preserve immutable Android source and wrapper verification, independent signed evidence, legacy route and financial gates."
+  ],
+  "alternativeApproaches": [
+    "Reject rebuilding an already verified bundle.",
+    "Reject using the prior staging receipt for new bytes."
+  ],
+  "acceptanceChecks": [
+    "Reject mixed prior and current receipt identities.",
+    "Require the verified Classroom bundle on the isolated staging branch."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "allowedPaths": [
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "tests/genesis-android-production-promotion.test.cjs",
+    ".buklod/scopes/classroom-1320-genesis-delivery.json",
+    "scripts/genesis-release-policy.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Bind protected Genesis Android delivery to the verified consolidated Classroom QA source, preservation and staging receipts.",
+      "preservedBehaviors": [
+        "Preserve immutable Android source and wrapper verification, independent signed evidence, legacy route and financial gates."
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs",
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}
