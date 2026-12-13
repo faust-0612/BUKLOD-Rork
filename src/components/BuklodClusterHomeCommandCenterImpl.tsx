@@ -16,6 +16,7 @@ import { GENESIS_GALAXY_IMAGES } from '@/features/season2/genesis/genesisGallery
 const GENESIS_CLUSTER = isGenesisPreviewBuild();
 
 import { clusterHomeResources, createClusterReadCache } from '@/lib/clusterHomeLoading';
+import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
 import{useBuklodCharacterEventsOptional}from'@/components/character/BuklodCharacterEventProvider';
 import{CharacterEventType}from'@/lib/buklodCharacterEvents';
 import{useAuth}from'@/providers/AuthProvider';
@@ -184,13 +185,26 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
    const cacheKey=key+':'+resource;
    const version=(resourceVersions.current[cacheKey]??0)+1;resourceVersions.current[cacheKey]=version;
    const latest=()=>valid()&&resourceVersions.current[cacheKey]===version;
-   const cached=clusterReads.peek(cacheKey);
-   if(cached!==undefined&&latest())setters[resource](cached);
+   // Persist member-visible presentation data, not privileged rosters, live
+   // attendance, votes, or signed media. Account + scope + mode stay isolated.
+   const persistable=['notices','settings','events','tasks','recognitions','description','posts'].includes(resource);
+   const diskKey='cluster-home-v3:'+scope.scope_id+':'+(manageMode?'manage':'member')+':'+resource;
+   let cached=clusterReads.peek(cacheKey);
+   if(cached===undefined&&persistable){
+    const saved=await getOfflineCache<any>(diskKey,{userId:user.id,allowStale:true});
+    if(!latest())return;
+    if(saved)cached=saved.data;
+   }
+   if(cached!==undefined&&latest()){
+    setters[resource](cached);
+    setLoading(false);
+   }
    if(!online){if(latest()&&cached===undefined)setLoadError('Offline — no saved data for this feature yet.');return;}
    try{
     const data=await clusterReads.read(cacheKey,loaders[resource],Boolean(options?.background));
     if(!latest())return;
     setters[resource](data??(resource==='settings'||resource==='attendance'?null:[]));
+    if(persistable)void setOfflineCache(diskKey,data??null,{userId:user.id}).catch(()=>undefined);
     if(resource==='notices'||resource==='events'||resource==='resources'){
      const field=resource==='resources'?'asset_url':'media_url';
      const pathField=resource==='resources'?'storage_path':'media_path';

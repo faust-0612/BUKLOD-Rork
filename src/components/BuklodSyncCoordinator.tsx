@@ -21,6 +21,7 @@ import {
   OfflineQueueDeferredError,
   OfflineQueuePermanentError,
   registerOfflineQueueHandler,
+  subscribeOfflineQueue,
 } from '@/lib/offlineSyncQueue';
 
 const MIN_SYNC_GAP_MS = 5_000;
@@ -173,7 +174,7 @@ export default function BuklodSyncCoordinator() {
     scheduledSyncTimerRef.current = setTimeout(() => {
       scheduledSyncTimerRef.current = null;
       void runSync();
-    }, buklodReconnectDelayMs());
+    }, Math.max(buklodReconnectDelayMs(), MIN_SYNC_GAP_MS - (Date.now() - lastRunRef.current)));
   }, [runSync]);
 
   useEffect(() => {
@@ -194,6 +195,23 @@ export default function BuklodSyncCoordinator() {
       }
     };
   }, [online, scheduleSync]);
+
+  // A newly saved action while already connected (including recovery from
+  // a momentary connection loss) should not wait for the two-minute poll.
+  // Ignore retry/removal notifications to avoid a sync feedback loop.
+  useEffect(() => {
+    if (!online || !user?.id) return;
+    let previous = new Map<string, number>();
+    return subscribeOfflineQueue(snapshot => {
+      const next = new Map(snapshot.items.filter(item =>
+        item.userId === user.id && item.attempts === 0 &&
+        item.nextAttemptAt <= Date.now()
+      ).map(item => [item.id,item.updatedAt]));
+      const added = [...next].some(([id,version]) => previous.get(id) !== version);
+      previous = next;
+      if (added && !runningRef.current) scheduleSync();
+    });
+  }, [online, user?.id, scheduleSync]);
 
   useEffect(() => {
     if (!online) {

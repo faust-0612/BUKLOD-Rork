@@ -134,7 +134,9 @@ export function subscribeOfflineQueue(
   listener: (snapshot: OfflineQueueSnapshot) => void,
 ): () => void {
   listeners.add(listener);
-  void getOfflineQueueSnapshot().then(listener).catch(() => undefined);
+  void getOfflineQueueSnapshot().then(snapshot => {
+    if (listeners.has(listener)) listener(snapshot);
+  }).catch(() => undefined);
   return () => listeners.delete(listener);
 }
 

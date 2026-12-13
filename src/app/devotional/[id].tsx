@@ -25,8 +25,8 @@ function DevotionalScreenContent() {
 
   useEffect(() => {
     let active = true;
-    setItem(null);
-    setItemOwner('');
+    // A network transition must not blank the already displayed Word.
+    // Render below still checks both account and devotional identity.
     setErrorText('');
     setLoading(true);
     if (!id || !accountId) {
@@ -78,7 +78,7 @@ function DevotionalScreenContent() {
     return () => { active = false; };
   }, [id, accountId, online]);
 
-  if (!item || itemOwner !== accountId) return <View style={[shared.screen,{justifyContent:'center',alignItems:'center',padding:18}]}>
+  if (!item || item.id !== id || itemOwner !== accountId) return <View style={[shared.screen,{justifyContent:'center',alignItems:'center',padding:18}]}>
     {loading ? <ActivityIndicator color={colors.green}/> :
       <Text style={shared.muted}>{errorText || 'No saved Word available.'}</Text>}
   </View>;
