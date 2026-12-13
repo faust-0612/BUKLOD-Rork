@@ -173,7 +173,8 @@
     ".buklod/scopes/genesis-academy-qr-deferred-20261210.json",
     ".buklod/scopes/genesis-owner-automation-20261213.json",
     ".buklod/scopes/genesis-recovery-v2-20261212.json",
-    ".buklod/scopes/genesis-verified-web-operator-20261213.json"
+    ".buklod/scopes/genesis-verified-web-operator-20261213.json",
+    ".buklod/scopes/genesis-collector-20261213.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
@@ -3071,7 +3072,10 @@
     "tests/genesis-release-database.mjs",
     "tests/genesis-release-v2.sql",
     "tests/genesis-release-v2.test.cjs",
-    "tests/genesis-release-web.test.cjs"
+    "tests/genesis-release-web.test.cjs",
+    ".buklod/scopes/genesis-collector-20261213.json",
+    "scripts/db-reconcile/genesis32_collector.sql",
+    "scripts/genesis-release-collector.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3084,7 +3088,8 @@
     "Reconciled latest verified Wall V8 snapshot safety and Quezon City official RSS into consolidated MAIN source; retain PIA regional/city-only locality matching and newer Coordinator milestone workflow; rerun exact candidate CI and build, no prior artifact reuse.",
     "After bringing in the latest MAIN-only Coordinator Office and private Finance/QMP and Connect candidate sources, retain account-switch, isolated database and release-gate QA for the exact cumulative SHA.",
     "BSOC #1299 exact dfacba90 passed Engineering, MAIN and isolated PostgreSQL QA; merged integration 110d6c01 and RC intake 510e46bf; reverify combined scope, receipt and device/account isolation before any backend activation.",
-    "Require the exact frozen source diff, owner authorization and a separate automated verdict before protected execution."
+    "Require the exact frozen source diff, owner authorization and a separate automated verdict before protected execution.",
+    "Withhold observer output on unverified finance receipts, unreconciled history or incomplete native attempts."
   ],
   "lockedFeatureChanges": [
     {
