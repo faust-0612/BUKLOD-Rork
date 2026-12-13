@@ -3,13 +3,21 @@ const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 const {hash}=require('./genesis-release-policy.cjs');
 
+// Fixed project-bound IPv4 session pooler; never accept a caller-supplied host.
+function connectionEnv(source) {
+  const project='yhanxndaqbmuzbdqlblu';
+  const user=source.GENESIS_PGUSER;
+  assert(typeof user==='string' && /^[a-z_][a-z0-9_]{0,62}$/.test(user),
+    'Protected MAIN database role required (unqualified role name)');
+  assert(source.GENESIS_PGPASSWORD && source.GENESIS_CA_FILE,'Protected MAIN connection required');
+  return {PATH:source.PATH,PGHOST:'aws-0-ap-northeast-1.pooler.supabase.com',
+    PGPORT:'5432',PGDATABASE:'postgres',PGUSER:user+'.'+project,
+    PGPASSWORD:source.GENESIS_PGPASSWORD,PGSSLMODE:'verify-full',
+    PGSSLROOTCERT:source.GENESIS_CA_FILE,PGCONNECT_TIMEOUT:'10'};
+}
 // Feed SQL through stdin, never through command-line arguments or an API role.
 function transaction(sql) {
-  const env={PATH:process.env.PATH,PGHOST:'db.yhanxndaqbmuzbdqlblu.supabase.co',
-    PGPORT:'5432',PGDATABASE:'postgres',PGUSER:process.env.GENESIS_PGUSER,
-    PGPASSWORD:process.env.GENESIS_PGPASSWORD,PGSSLMODE:'verify-full',
-    PGSSLROOTCERT:process.env.GENESIS_CA_FILE,PGCONNECT_TIMEOUT:'10'};
-  assert(env.PGUSER && env.PGPASSWORD && env.PGSSLROOTCERT,'Protected MAIN connection required');
+  const env=connectionEnv(process.env);
   try {
     return execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1'],{
       env,input:"BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='25s';\n"+
@@ -51,4 +59,4 @@ async function verifyPendingWeb(b,raw) {
     effects('web',true)
   ].join('\n'));
 }
-module.exports={claim,verifyPendingWeb};
+module.exports={claim,verifyPendingWeb,connectionEnv};

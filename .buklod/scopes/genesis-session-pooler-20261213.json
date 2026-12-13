@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "objective": "Use existing verified IPv4 session pooler endpoint for Genesis protected publisher",
+  "baseRef": "aa01dc2f4ab4a38451682304f8f85a635062d5d8",
+  "productionBaselineEvidence": "MAIN aa01dc2; owner TCP test succeeded for fixed session pooler 5432; direct endpoint failed locally; authentication and TLS not yet verified",
+  "chosenApproach": "Fixed project-bound session pooler with verify-full TLS and unchanged psql transactions",
+  "selectionRationale": "Reuse existing Supabase endpoint and avoid paid IPv4 add-on or new infrastructure",
+  "preserveBehaviors": [
+    "Exact artifact and owner verification, independent observer, transaction journal, finance and recovery safeguards unchanged"
+  ],
+  "alternativeApproaches": [
+    "Paid IPv4 add-on unnecessary for session pooler",
+    "Insecure TLS or arbitrary endpoint rejected"
+  ],
+  "acceptanceChecks": [
+    "Fixed project suffix and host, port 5432, verify-full",
+    "Reject missing or invalid credentials; retain atomic transaction",
+    "No automatic publication or native build"
+  ],
+  "riskAreas": [
+    "production-release",
+    "database-connectivity"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "allowedPaths": [
+    "scripts/genesis-release-store.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "docs/genesis-release-v2.md",
+    ".buklod/scopes/genesis-session-pooler-20261213.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Replace direct IPv6 endpoint with project-bound session pooler",
+      "preservedBehaviors": [
+        "Keep exact authorization, transaction semantics and fail-closed TLS"
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}
