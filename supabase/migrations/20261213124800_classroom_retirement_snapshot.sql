@@ -13,12 +13,16 @@ revoke all on public.buklod_classroom_retirement_snapshots from public,anon,auth
 
 create function public.buklod_classroom_prepare_academic_snapshot_v1(p_classroom_id uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare v_id uuid; v_records jsonb; v_at timestamptz;
+declare v_id uuid; v_records jsonb; v_at timestamptz; v_sync jsonb;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  perform 1 from public.buklod_education_classrooms c
  where c.id=p_classroom_id and c.faculty_user_id=auth.uid() and c.status='ACTIVE' for update;
  if not found then raise exception 'Active classroom ownership required'; end if;
+ -- Resolve the later migration's refresh function at invocation, after all DEV migrations.
+ v_sync:=public.buklod_classroom_refresh_mapped_records_v1(p_classroom_id);
+ if (v_sync->>'complete') is distinct from 'true' then
+ raise exception 'Academic sources have unresolved synchronization errors'; end if;
  -- One SQL statement ensures a single MVCC snapshot for the included records.
  select jsonb_build_object(
  'coverage','academic_snapshot_candidate_not_retirement_certificate',
