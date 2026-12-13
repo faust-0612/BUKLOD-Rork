@@ -259,7 +259,9 @@
       "extends": "season2-genesis-production-aab",
       "autoIncrement": false,
       "env": {
-        "GENESIS_NATIVE_OBSERVER": "1"
+        "GENESIS_NATIVE_OBSERVER": "1",
+        "EXPO_PUBLIC_BUKLOD_ACADEMY_ENABLED": "true",
+        "EXPO_PUBLIC_SALIKSIK_ENABLED": "true"
       }
     },
     "season2-genesis-production-aab": {

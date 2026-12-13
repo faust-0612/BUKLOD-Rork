@@ -1,0 +1,56 @@
+name: Genesis 33 native inputs
+on:
+  push:
+    branches: [dev/genesis-33-rc-20261213]
+    paths: ['.github/workflows/genesis-33-rc.yml','tools/genesis-native/rc.cjs']
+permissions:
+  contents: read
+jobs:
+  profile:
+    if: github.repository == 'faust-0612/BUKLOD-Rork'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    env:
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_APP_ENV: production
+      APP_VARIANT: production
+      BUKLOD_APP_TARGET: main
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check EAS account and prevent duplicate version 33 builds
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$EXPO_TOKEN"
+          npx --yes eas-cli@21.1.0 project:info | tee "$RUNNER_TEMP/project.txt"
+          grep -Fq 23dad7d0-389a-406e-8dec-08965dab85d8 "$RUNNER_TEMP/project.txt"
+          npx --yes eas-cli@21.1.0 build:list -p android --app-build-version 33 --limit 10 --json --non-interactive > "$RUNNER_TEMP/builds.json"
+          node -e "const rows=require(process.argv[1]); console.log('Existing 33 builds',rows.map(r=>r.status)); if(!Array.isArray(rows)||rows.length)process.exit(1)" "$RUNNER_TEMP/builds.json"
+      - name: Verify production binding without exporting environment values
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          npx --yes eas-cli@21.1.0 env:exec production 'node tools/genesis-native/rc.cjs'
+      - name: Validate the installed plugin and manifest generation in an isolated prebuild
+        run: |
+          set -euo pipefail
+          node <<'JS'
+          const p=require('./tools/genesis-native/rc.cjs').resolveProfile('genesis-observer-33');
+          const jwt='e30.'+Buffer.from(JSON.stringify({role:'anon',ref:'yhanxndaqbmuzbdqlblu',exp:3000000000})).toString('base64url')+'.fixture';
+          require('node:child_process').execFileSync('npx',['--no-install','expo','prebuild','--platform','android','--no-install'],{
+            env:{...process.env,...p.env,GENESIS_PUBLIC_ANON_JWT:jwt,ADMOB_ANDROID_APP_ID:'ca-app-pub-1111111111111111~1111111111'},stdio:'inherit'});
+          JS
+          grep -q GenesisJournal.start node_modules/expo-updates/android/src/main/java/expo/modules/updates/UpdatesController.kt
+          grep -q 'versionCode 33' android/app/build.gradle
+          grep -q '2.0.6-genesis-observer-33' android/app/src/main/res/values/strings.xml

@@ -1,0 +1,45 @@
+{
+  "contractVersion": 2,
+  "objective": "Consolidate verified Genesis Android flags on the build 33 native candidate, preserving the frozen Web release.",
+  "baseRef": "ca68de6e6c9a861a300987f2ad571c52ec09eaab",
+  "productionBaselineEvidence": "Build 32 lacks durable native attempt coverage. No app publication or build is claimed. MAIN receiver installed and rejects unsigned requests.",
+  "chosenApproach": "Bind the observer profile to the original client source and verify the Expo environment and version uniqueness.",
+  "selectionRationale": "Keep the old binary and approvals intact and reject unsupported or incomplete evidence.",
+  "preserveBehaviors": [
+    "Preserve owner consent, protected execution, finance, security, ledger history, legacy compatibility, emergency containment, client restoration and controlled rollout."
+  ],
+  "alternativeApproaches": [
+    "OTA JavaScript starts too late to capture native launch failures.",
+    "Inferring assignment from downloads omits failed and unassigned devices."
+  ],
+  "acceptanceChecks": [
+    "Keep native instrumentation separate and both approved consolidated flags enabled.",
+    "Reject wrong signing profiles, unsafe runtime settings or unrelated gateway keys."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-33-release.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-33-rc-20261213.json",
+    ".github/workflows/genesis-33-rc.yml",
+    "eas.json",
+    "tools/genesis-native/rc.cjs",
+    "tests/genesis-33-release.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Consolidate verified Genesis Android flags on the build 33 native candidate, preserving the frozen Web release.",
+      "preservedBehaviors": [
+        "Preserve owner consent, protected execution, finance, security, ledger history, legacy compatibility, emergency containment, client restoration and controlled rollout."
+      ],
+      "tests": [
+        "tests/genesis-33-release.test.cjs"
+      ]
+    }
+  ]
+}
