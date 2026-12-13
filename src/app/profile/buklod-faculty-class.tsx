@@ -16,6 +16,7 @@ import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomH
 import { FacultyGate } from '@/components/faculty/FacultyGate';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
 import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
+import { exportAcademicSnapshot } from '@/lib/education/exportAcademicSnapshot';
 import { FACULTY_AUTOPILOT_MODULES, openFacultyAutopilotModule } from '@/lib/education/facultyAutopilot';
 import { supabase } from '@/lib/supabase';
 
@@ -60,6 +61,7 @@ export default function BuklodFacultyClassScreen() {
   const [gradeReason, setGradeReason] = useState('Manual faculty entry');
   const [showGrade, setShowGrade] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [snapshotBusy, setSnapshotBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!classroomId) return;
@@ -170,6 +172,17 @@ export default function BuklodFacultyClassScreen() {
     }
   };
 
+  const prepareArchiveExport = async () => {
+    if (snapshotBusy) return;
+    setSnapshotBusy(true);
+    try {
+      await exportAcademicSnapshot(classroomId, classroomName);
+      Alert.alert('Academic snapshot', 'Workbook prepared for export. Retirement is not enabled; verify that the file was saved.');
+    } catch (error) {
+      Alert.alert('Academic snapshot', error instanceof Error ? error.message : 'Snapshot export failed.');
+    } finally { setSnapshotBusy(false); }
+  };
+
   return (
     <FacultyGate>
       <View style={[styles.root, { backgroundColor: theme.background }]}>
@@ -185,6 +198,10 @@ export default function BuklodFacultyClassScreen() {
             onThemeChange={setThemeId}
           />
 
+          <Pressable disabled={snapshotBusy || !classroomId} onPress={prepareArchiveExport}
+            style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
+            <Text style={[styles.manageText, { color: theme.ink }]}>{snapshotBusy ? 'Preparing snapshot…' : 'Export academic snapshot (Excel)'}</Text>
+          </Pressable>
           <View style={styles.metricRail}>
             <View style={[styles.metricPrimary, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}>
               <Text style={[styles.metricKicker, { color: theme.secondary }]}>ENROLLED</Text>
