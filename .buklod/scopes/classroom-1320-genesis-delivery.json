@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
   "objective": "Bind protected Genesis Android delivery to the verified consolidated Classroom QA source, preservation and staging receipts.",
-  "baseRef": "5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed",
-  "productionBaselineEvidence": "QA 49120370171 and preservation 49120881333 passed. No production client delivery inferred.",
+  "baseRef": "de11ff52b37f15aa4f412369473c917c17554eec",
+  "productionBaselineEvidence": "QA 49120370171 and preservation 49120881333 passed. No production client delivery inferred. Staging 49121100728 verified group f69dbb6e-d216-4fb8-9739-a466f7ad6de8, update 01a26fcb-01c5-7720-a1ed-d30492d1e7f5, bundle 42f5d8c770a6276aa6db04cfb5f1a26f5ef4e6e94f20dc452971f8be0d0609f9 and unchanged production routing.",
   "chosenApproach": "Advance the exact approved pins together while retaining all signature, rollback, finance and delivery checks.",
   "selectionRationale": "The prior binary lacks Classroom and cannot satisfy this delivery.",
   "preserveBehaviors": [
