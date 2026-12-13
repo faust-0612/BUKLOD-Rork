@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID,generateKeyPairSync,sign}=require('node:crypto');
-const {health,route,runtime,signatures,verify,legacy,branch,bundle}=require('../scripts/genesis-release-policy.cjs');
+const {health,route,runtime,verify,legacy,branch,bundle}=require('../scripts/genesis-release-policy.cjs');
 const {backendChecks}=require('../scripts/promote-protected-genesis-android.cjs');
 const now=Date.now();
 test('runtime-only rollout preserves exact default and rejects invalid shares',()=>{
@@ -30,18 +30,7 @@ test('small cohorts need full day, independent native telemetry and repeat launc
   health(wide,'ten',now);
   assert.throws(()=>health({...wide,crashes:1},'ten',now));
 });
-test('review and operation require separate keys and exact message',()=>{
-  const keys={},sigs={};
-  for(const role of ['operator','reviewer']){
-    const k=generateKeyPairSync('ed25519');
-    keys[role]=k.publicKey.export({type:'spki',format:'pem'});
-    sigs[role]=sign(null,Buffer.from('one'),k.privateKey).toString('base64');
-  }
-  signatures('one',keys,sigs);
-  assert.throws(()=>signatures('ten',keys,sigs));
-  assert.throws(()=>signatures('one',{...keys,reviewer:keys.operator},{...sigs,reviewer:sigs.operator}));
-});
-test('readiness never supplies actual restoration and every feature stays mandatory',()=>{
+function fixture(){
   const ota={releaseSha:'a'.repeat(40),sourceSha:'b'.repeat(40),archiveSha256:'c'.repeat(64),bundleSha256:bundle,backendReceiptId:'synthetic-approval'};
   const b={...ota,policy:'genesis32-readiness-v2',receiptId:ota.backendReceiptId,action:'one',
     runtime,build:32,projectId:'23dad7d0-389a-406e-8dec-08965dab85d8',legacyManifestId:legacy,
@@ -54,6 +43,10 @@ test('readiness never supplies actual restoration and every feature stays mandat
     recoveryAuthority:true,protocolVerified:true,writeFenceReady:true,observerReady:true,protectedExecutor:true,
     evidenceVerified:true,legacyUnchanged:true,cutoffDisabled:true,runtimeRouteRehearsed:true,candidateLocked:true,
     allAssetsVerified:true,riskAccepted:true,updateId:randomUUID(),group:randomUUID(),candidateId:randomUUID()};
+  return {ota,b};
+}
+test('readiness never supplies actual restoration and every feature stays mandatory',()=>{
+  const {ota,b}=fixture();
   verify(b,ota,backendChecks,'one',now);
   for(const name of Object.keys(b.evidence)){
     const e={...b.evidence};delete e[name];
@@ -87,4 +80,89 @@ test('live Expo insights must corroborate signed time slice, failures, group and
   expo.installs=1000;
   expo.failedInstalls=1;
   assert.throws(()=>expoWindow(b,data));
+});
+
+const fs=require('node:fs');
+const {verifyPacket,enforce,evidence}=require('../scripts/genesis-release-verifier.cjs');
+const {hash}=require('../scripts/genesis-release-policy.cjs');
+function signedFixture(action='one'){
+  const {ota,b}=fixture();
+  const pins=fs.readFileSync('scripts/read-genesis-protected-android-artifact.cjs','utf8');
+  const pin=name=>JSON.parse(pins.split('const '+name+'=Object.freeze(')[1].split(');')[0]);
+  Object.assign(ota,pin('originalPin'),{preservedArchive:pin('preservationPin')});
+  Object.assign(b,{sourceSha:ota.sourceSha,archiveSha256:ota.archiveSha256,action});
+  const owner=generateKeyPairSync('ed25519'),observer=generateKeyPairSync('ed25519');
+  const pem=k=>k.publicKey.export({type:'spki',format:'pem'});
+  const signed=(k,data)=>sign(null,Buffer.from(data),k.privateKey).toString('base64');
+  const raw=JSON.stringify(b);
+  const repo='faust-0612/BUKLOD-Rork';
+  const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_SHA:ota.releaseSha,
+    GITHUB_WORKFLOW_REF:repo+'/.github/workflows/genesis-android-production-promotion.yml@refs/heads/main',
+    GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'faust-0612',GITHUB_TRIGGERING_ACTOR:'faust-0612',
+    GITHUB_REF_PROTECTED:'true',GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',GENESIS_STEP:action,
+    GENESIS_OPERATOR_KEY:pem(owner),GENESIS_OBSERVER_KEY:pem(observer),GENESIS_OPERATOR_SIG:signed(owner,raw)};
+  function packet(delta={},signer=observer){
+    const observation=JSON.stringify({...b,transitionDigest:hash(raw),authenticatedFinance:true,
+      extendedReversal:true,ledgerReconciled:true,historyUnchanged:true,securityVerified:true,
+      eligibleInstallations:true,nativeLaunchAttempts:true,earlyCrashCoverage:true,assignmentCoverage:true,...delta});
+    return {raw,ota,observation,signature:signed(signer,'genesis-observation-v1\n'+observation)};
+  }
+  return {env,packet,raw,ota,owner,b};
+}
+test('owner and automated observer must be distinct and attest the same exact release',()=>{
+  const {env,packet,owner}=signedFixture();
+  const p=packet();
+  assert.match(verifyPacket(env,p),/^[a-f0-9]{64}$/);
+  assert.throws(()=>verifyPacket(env,packet({},owner)));
+  assert.throws(()=>verifyPacket({...env,GENESIS_OBSERVER_KEY:env.GENESIS_OPERATOR_KEY},packet({},owner)));
+  assert.throws(()=>verifyPacket(env,{...p,raw:p.raw+' '}));
+  assert.throws(()=>verifyPacket(env,{...p,observation:p.observation+' '}));
+  for(const delta of [{authenticatedFinance:false},{extendedReversal:false},{historyUnchanged:false},
+    {securityVerified:false},{earlyCrashCoverage:false},{nativeLaunchAttempts:false},{assignmentCoverage:false},
+    {transitionDigest:hash('old')},{evidence:{}},{ledgerReconciled:false}])
+    assert.throws(()=>verifyPacket(env,packet(delta)));
+});
+test('executor rejects missing verdict, changed inputs and cross-attempt replay',()=>{
+  const {env,packet,raw,ota}=signedFixture();
+  const p=packet();
+  const exec={...env,GITHUB_JOB:'promote',GENESIS_VERIFICATION_PACKET:JSON.stringify(p),
+    GENESIS_VERDICT:verifyPacket(env,p)};
+  enforce(exec,raw,ota);
+  for(const delta of [{GENESIS_VERDICT:''},{GITHUB_RUN_ID:'43'},{GITHUB_RUN_ATTEMPT:'2'},
+    {GITHUB_JOB:'verify-owner'},{GITHUB_ACTOR:'other'},{GITHUB_TRIGGERING_ACTOR:'other'},
+    {GITHUB_REF_PROTECTED:'false'},{GITHUB_SHA:'f'.repeat(40)},{GITHUB_EVENT_NAME:'push'},
+    {GITHUB_REF:'refs/heads/dev'},{GENESIS_STEP:'ten'},{GITHUB_WORKFLOW_REF:'other'}])
+    assert.throws(()=>enforce({...exec,...delta},raw,ota));
+  assert.throws(()=>enforce(exec,raw+' ',ota));
+  assert.throws(()=>enforce(exec,raw,{...ota,artifactId:1}));
+});
+test('containment stays available during observer outage but cannot close recovery',()=>{
+  const {env,raw,ota}=signedFixture('contain');
+  assert.match(verifyPacket(env,{raw,ota}),/^[a-f0-9]{64}$/);
+  assert.throws(()=>verifyPacket({...env,GENESIS_OPERATOR_SIG:''},{raw,ota}));
+  assert.throws(()=>evidence({action:'restore'},{raw},env.GENESIS_OBSERVER_KEY));
+});
+test('verifier has read-only access, no production credentials and controls job admission',()=>{
+  const workflow=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+  const [executor,verifier]=workflow.split('\n  promote:')[1].split('\n  verify-owner:');
+  assert.match(executor,/needs: verify-owner/);
+  assert.match(executor,/needs.verify-owner.result == 'success'/);
+  assert.match(executor,/GENESIS_VERDICT: .*needs.verify-owner.outputs.verdict/);
+  assert.match(executor,/environment: production/);
+  assert.match(verifier,/permissions:\s+actions: read\s+deployments: read\s+contents: read\s+runs-on/);
+  assert.match(verifier,/run: node scripts\/genesis-release-verifier.cjs/);
+  assert.doesNotMatch(verifier,/environment:|EXPO_TOKEN|GENESIS_PG|BUKLOD_SEASON2|promote-protected|write-all/);
+  assert.doesNotMatch(workflow,/GENESIS_REVIEWER|continue-on-error/);
+});
+test('production permits exactly the lowercase main branch and no admin bypass',()=>{
+  const {protection}=require('../scripts/genesis-release-verifier.cjs');
+  const config={id:29445705048,can_admins_bypass:false,
+    deployment_branch_policy:{custom_branch_policies:true,protected_branches:false}};
+  const rules={total_count:1,branch_policies:[{type:'branch',name:'main'}]};
+  protection(config,rules);
+  for(const delta of [{can_admins_bypass:true},{deployment_branch_policy:null},{id:1}])
+    assert.throws(()=>protection({...config,...delta},rules));
+  for(const delta of [{total_count:2},{branch_policies:[{type:'tag',name:'main'}]},
+    {branch_policies:[{type:'branch',name:'Main'}]}])
+    assert.throws(()=>protection(config,{...rules,...delta}));
 });

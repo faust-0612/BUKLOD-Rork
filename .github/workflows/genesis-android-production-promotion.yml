@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       transition:
-        description: Single independently signed Genesis 32 transition
+        description: Owner-signed and automatically verified Genesis 32 transition
         type: choice
         required: true
         default: reserve
@@ -162,7 +162,8 @@ jobs:
       - name: Verify protected Expo CDN protocol and existing release guards without credentials
         run: node --test tests/genesis-android-production-promotion.test.cjs
   promote:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.verify-owner.result == 'success' && needs.verify-owner.outputs.verdict != ''
+    needs: verify-owner
     permissions:
       actions: read
       contents: read
@@ -197,9 +198,10 @@ jobs:
           GENESIS_WEB_APPROVAL_JSON: ${{ inputs.transition == 'web' && secrets.GENESIS_WEB_APPROVAL_JSON || '' }}
           GENESIS_STEP: ${{ inputs.transition }}
           GENESIS_OPERATOR_KEY: ${{ secrets.GENESIS_OPERATOR_PUBLIC_KEY }}
-          GENESIS_REVIEWER_KEY: ${{ secrets.GENESIS_REVIEWER_PUBLIC_KEY }}
+          GENESIS_OBSERVER_KEY: ${{ secrets.GENESIS_OBSERVER_PUBLIC_KEY }}
           GENESIS_OPERATOR_SIG: ${{ secrets.GENESIS_OPERATOR_SIGNATURE }}
-          GENESIS_REVIEWER_SIG: ${{ secrets.GENESIS_REVIEWER_SIGNATURE }}
+          GENESIS_VERIFICATION_PACKET: ${{ secrets.GENESIS_VERIFICATION_PACKET }}
+          GENESIS_VERDICT: ${{ needs.verify-owner.outputs.verdict }}
           GENESIS_PGUSER: ${{ secrets.GENESIS_PGUSER }}
           GENESIS_PGPASSWORD: ${{ secrets.GENESIS_PGPASSWORD }}
           GENESIS_PG_CA: ${{ secrets.GENESIS_PG_CA }}
@@ -210,5 +212,31 @@ jobs:
           printf '%s\n' "$GENESIS_PG_CA" > "$GENESIS_CA_FILE"
           unset GENESIS_PG_CA
           node scripts/promote-protected-genesis-android.cjs
-
-
+  verify-owner:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
+    permissions:
+      actions: read
+      deployments: read
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      verdict: ${{ steps.check.outputs.verdict }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GENESIS_STEP: ${{ inputs.transition }}
+          GENESIS_OPERATOR_KEY: ${{ vars.GENESIS_OPERATOR_PUBLIC_KEY }}
+          GENESIS_OBSERVER_KEY: ${{ vars.GENESIS_OBSERVER_PUBLIC_KEY }}
+          GENESIS_OPERATOR_SIG: ${{ secrets.GENESIS_OPERATOR_SIGNATURE }}
+          GENESIS_VERIFICATION_PACKET: ${{ secrets.GENESIS_VERIFICATION_PACKET }}
+        run: node scripts/genesis-release-verifier.cjs
