@@ -41,7 +41,8 @@
     "supabase/migrations/20261213124900_classroom_snapshot_read.sql",
     "supabase/tests/classroom_unified_academic_access.sql",
     "tests/classroom-unified-academic.test.mjs",
-    ".buklod/scopes/classroom-unified-academic-20261213.json"
+    ".buklod/scopes/classroom-unified-academic-20261213.json",
+    "supabase/migrations/20261213125000_classroom_sync_mappings.sql"
   ],
   "lockedFeatureChanges": [
     {
