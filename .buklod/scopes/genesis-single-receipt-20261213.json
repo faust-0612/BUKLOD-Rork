@@ -31,7 +31,8 @@
     "tests/genesis-android-production-promotion.test.cjs",
     "docs/genesis-release-v2.md",
     "scripts/read-genesis-protected-android-artifact.cjs",
-    ".buklod/scopes/genesis-single-receipt-20261213.json"
+    ".buklod/scopes/genesis-single-receipt-20261213.json",
+    "tests/genesis-release-v2.test.cjs"
   ],
   "lockedFeatureChanges": [
     {
