@@ -164,20 +164,32 @@ function collect({raw,ota},read=trusted,now=Date.now()){
       assert(content.length>0);
       assert.equal('sha256:'+policy.hash(content),digest);
     }
-    const pair=['MentoringFinance','MentoringExtendedReversal'].map(name=>{
-      const bytes=read(name+'.receipt');
-      assert.equal('sha256:'+policy.hash(bytes),b.evidence[name]);
-      return JSON.parse(bytes);
-    });
-    finance(...pair);
+    if(policy.deferredFinance(b)){
+      assert.equal(db.financeEnabled,false);
+      // No finance mutation or actual lifecycle assertion on standby delivery.
+      // Publisher independently rechecks all disabled flags, grants and jobs.
+      Object.assign(observation,{financeVerificationDeferred:true,financeStandbyVerified:true,
+        authenticatedFinance:false,extendedReversal:false,ledgerReconciled:false});
+    }else{
+      const pair=['MentoringFinance','MentoringExtendedReversal'].map(name=>{
+        const bytes=read(name+(b.actualFinanceProofs?'-actual':'')+'.receipt');
+        assert.equal('sha256:'+policy.hash(bytes),(b.actualFinanceProofs||b.evidence)[name]);
+        return JSON.parse(bytes);
+      });
+      finance(...pair);
+      Object.assign(observation,{authenticatedFinance:true,extendedReversal:true,ledgerReconciled:true});
+      if(b.actualFinanceProofs)observation.actualFinanceProofs=b.actualFinanceProofs;
+    }
     const review=load('security');
     assert.deepEqual(review.evidence,b.evidence);
     assert.equal(review.releaseSha,b.releaseSha);
     assert.equal(review.result,'pass');
     assert.equal(review.transitionDigest,observation.transitionDigest);
-    Object.assign(observation,{authenticatedFinance:true,extendedReversal:true,ledgerReconciled:true,
-      historyUnchanged:true,securityVerified:true});
-    if(b.monitoring?.mode===policy.providerMode){
+    Object.assign(observation,{historyUnchanged:true,securityVerified:true});
+    if(policy.deferredActual(b)){
+      Object.assign(observation,{actualVerificationDeferred:true,providerReportsVerified:false,
+        eligibleInstallations:false,nativeLaunchAttempts:false,earlyCrashCoverage:false,assignmentCoverage:false});
+    }else if(b.monitoring?.mode===policy.providerMode){
       provider(load('provider'),b,now,raw);
       Object.assign(observation,{monitoring:b.monitoring,providerReportsVerified:true,
         eligibleInstallations:false,nativeLaunchAttempts:false,earlyCrashCoverage:false,assignmentCoverage:false});

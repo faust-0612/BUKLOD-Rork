@@ -10,6 +10,7 @@ const repo='faust-0612/BUKLOD-Rork';
 const sha40=/^[a-f0-9]{40}$/;
 const digest=/^[a-f0-9]{64}$/;
 const acceptDiff=new Set([
+  '.buklod/scopes/genesis-defer-actual-verification-20261213.json',
   '.buklod/scopes/genesis-db-preflight-20261213.json',
   '.buklod/scopes/genesis-session-pooler-20261213.json',
   '.buklod/scopes/genesis-single-receipt-20261213.json',
