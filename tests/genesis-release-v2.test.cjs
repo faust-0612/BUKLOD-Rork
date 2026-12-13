@@ -83,7 +83,7 @@ test('live Expo insights must corroborate signed time slice, failures, group and
 });
 
 const fs=require('node:fs');
-const {verifyPacket,enforce,evidence}=require('../scripts/genesis-release-verifier.cjs');
+const {verifyPacket,enforce,evidence,approvalDigest,runIdentity}=require('../scripts/genesis-release-verifier.cjs');
 const {hash}=require('../scripts/genesis-release-policy.cjs');
 function signedFixture(action='one'){
   const {ota,b}=fixture();
@@ -100,7 +100,7 @@ function signedFixture(action='one'){
     GITHUB_WORKFLOW_REF:repo+'/.github/workflows/genesis-android-production-promotion.yml@refs/heads/main',
     GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'faust-0612',GITHUB_TRIGGERING_ACTOR:'faust-0612',
     GITHUB_REF_PROTECTED:'true',GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',GENESIS_STEP:action,
-    GENESIS_OPERATOR_KEY:pem(owner),GENESIS_OBSERVER_KEY:pem(observer),GENESIS_OPERATOR_SIG:signed(owner,raw)};
+    GENESIS_APPROVAL_DIGEST:approvalDigest(raw,ota),GENESIS_OBSERVER_KEY:pem(observer)};
   function packet(delta={},signer=observer){
     const observation=JSON.stringify({...b,transitionDigest:hash(raw),authenticatedFinance:true,
       extendedReversal:true,ledgerReconciled:true,historyUnchanged:true,securityVerified:true,
@@ -109,12 +109,12 @@ function signedFixture(action='one'){
   }
   return {env,packet,raw,ota,owner,b};
 }
-test('owner and automated observer must be distinct and attest the same exact release',()=>{
+test('GitHub owner dispatch and independent observer must attest the same exact release',()=>{
   const {env,packet,owner}=signedFixture();
   const p=packet();
   assert.match(verifyPacket(env,p),/^[a-f0-9]{64}$/);
   assert.throws(()=>verifyPacket(env,packet({},owner)));
-  assert.throws(()=>verifyPacket({...env,GENESIS_OBSERVER_KEY:env.GENESIS_OPERATOR_KEY},packet({},owner)));
+  assert.throws(()=>verifyPacket({...env,GENESIS_APPROVAL_DIGEST:''},p));
   assert.throws(()=>verifyPacket(env,{...p,raw:p.raw+' '}));
   assert.throws(()=>verifyPacket(env,{...p,observation:p.observation+' '}));
   for(const delta of [{authenticatedFinance:false},{extendedReversal:false},{historyUnchanged:false},
@@ -139,7 +139,8 @@ test('executor rejects missing verdict, changed inputs and cross-attempt replay'
 test('containment stays available during observer outage but cannot close recovery',()=>{
   const {env,raw,ota}=signedFixture('contain');
   assert.match(verifyPacket(env,{raw,ota}),/^[a-f0-9]{64}$/);
-  assert.throws(()=>verifyPacket({...env,GENESIS_OPERATOR_SIG:''},{raw,ota}));
+  assert.throws(()=>verifyPacket({...env,GENESIS_APPROVAL_DIGEST:''},{raw,ota}));
+  assert.match(verifyPacket({...env,GENESIS_OBSERVER_KEY:''},{raw,ota}),/^[a-f0-9]{64}$/);
   assert.throws(()=>evidence({action:'restore'},{raw},env.GENESIS_OBSERVER_KEY));
 });
 test('verifier has read-only access, no production credentials and controls job admission',()=>{
@@ -197,15 +198,14 @@ function collectorData(){
     at:now-200,bp:-8,qmp:-4,before:credit.after,after:credit.before};
   const observer=generateKeyPairSync('ed25519');
   env.GENESIS_OBSERVER_KEY=observer.publicKey.export({type:'spki',format:'pem'});
-  const files={'owner.pub':env.GENESIS_OPERATOR_KEY,'observer.pem':observer.privateKey.export({type:'pkcs8',format:'pem'})};
+  const files={'observer.pem':observer.privateKey.export({type:'pkcs8',format:'pem'})};
   for(const k of Object.keys(b.evidence)){
     const data=JSON.stringify(k===credit.kind?credit:k===reversal.kind?reversal:{fixture:k});
     files[k+'.receipt']=data;
     b.evidence[k]='sha256:'+hash(data);
   }
   const raw=JSON.stringify(b);
-  const ownerSignature=sign(null,Buffer.from(raw),owner.privateKey).toString('base64');
-  env.GENESIS_OPERATOR_SIG=ownerSignature;
+  env.GENESIS_APPROVAL_DIGEST=approvalDigest(raw,ota);
   files['main.json']=JSON.stringify({at:now,project,financeHolds:0,pendingReviews:0,pendingTransitions:0,financeEnabled:false});
   files['security.json']=JSON.stringify({evidence:b.evidence,releaseSha:b.releaseSha,result:'pass',transitionDigest:hash(raw)});
   const installation=hash('install');
@@ -214,14 +214,14 @@ function collectorData(){
     assignments:[{installation,arm:'baseline'}],totalAttempts:1,attempts:[{installation,attempt:hash('launch'),
       at:now-1000,outcome:'ready',bundle:b.embeddedSha256,matched:true}]};
   files['native.json']=JSON.stringify(feed);
-  return {env,files,input:{raw,ota,ownerSignature},credit,reversal,owner,feed,b};
+  return {env,files,input:{raw,ota},credit,reversal,owner,feed,b};
 }
 test('collector issues a verifier-compatible packet only from matching protected evidence',()=>{
   const {input,files,env,owner}=collectorData();
   const collect=(delta={})=>collector.collect(input,k=>({...files,...delta})[k],now);
   assert.match(verifyPacket(env,collect()),/^[a-f0-9]{64}$/);
-  for(const delta of [{'observer.pem':owner.privateKey.export({type:'pkcs8',format:'pem'})},
-    {'native.json':'{}'},{'security.json':'{}'},{'MentoringFinance.receipt':'tampered'},
+  assert.throws(()=>verifyPacket(env,collect({'observer.pem':owner.privateKey.export({type:'pkcs8',format:'pem'})})));
+  for(const delta of [{'native.json':'{}'},{'security.json':'{}'},{'MentoringFinance.receipt':'tampered'},
     {'main.json':JSON.stringify({...JSON.parse(files['main.json']),at:now-300001})},
     {'main.json':JSON.stringify({...JSON.parse(files['main.json']),financeHolds:1})}])
     assert.throws(()=>collect(delta));
@@ -255,4 +255,20 @@ test('collector reconstructs the cohort and counts native crashes and individual
     const f=structuredClone(feed);Object.assign(f.attempts[2],delta);
     assert.throws(()=>collector.native(f,b,now));
   }
+});
+
+
+test('GitHub API run identity is exact and dispatch digest cannot be replayed or substituted',()=>{
+  const {env,packet,raw,ota}=signedFixture();
+  const record={id:42,run_attempt:1,event:'workflow_dispatch',head_branch:'main',head_sha:ota.releaseSha,
+    path:'.github/workflows/genesis-android-production-promotion.yml',repository:{full_name:env.GITHUB_REPOSITORY},
+    actor:{login:'faust-0612'},triggering_actor:{login:'faust-0612'}};
+  runIdentity(env,record);
+  for(const delta of [{id:43},{run_attempt:2},{event:'push'},{head_branch:'dev'},{head_sha:'f'.repeat(40)},
+    {path:'other.yml'},{repository:{full_name:'other/repo'}},{actor:{login:'other'}},{triggering_actor:{login:'other'}}])
+    assert.throws(()=>runIdentity(env,{...record,...delta}));
+  assert.throws(()=>verifyPacket({...env,GENESIS_APPROVAL_DIGEST:approvalDigest(raw+' ',ota)},packet()));
+  const w=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+  assert.match(w,/approval_digest:\s+description:/);
+  assert.doesNotMatch(w,/GENESIS_OPERATOR_(?:KEY|PUBLIC_KEY|SIG|SIGNATURE)/);
 });

@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "objective": "Use GitHub-authenticated owner dispatch in place of external owner signing for frozen Genesis Build 32.",
+  "baseRef": "987710caef202b235de7fcea8afb6d31025a61e6",
+  "productionBaselineEvidence": "MAIN 987710cae, all 24 checks passed, reserve dispatch 49109341642 stopped before production on absent authorization config.",
+  "chosenApproach": "Bind owner-dispatched digest and API-verified run identity to the exact packet; keep separate observer verification and protected execution.",
+  "selectionRationale": "Avoid provisioning a redundant owner signing key without weakening evidence, release identity or finance controls.",
+  "preserveBehaviors": [
+    "Independent evidence signature, exact artifact, protected environment, journal, runtime-specific rollout and actual recovery remain enforced.",
+    "Missing or substituted approval or evidence fails before production."
+  ],
+  "alternativeApproaches": [
+    "External owner key duplicates existing authenticated GitHub identity.",
+    "Removing evidence checks or manufacturing receipts is not acceptable."
+  ],
+  "acceptanceChecks": [
+    "Reject incorrect owner, run, branch, workflow, digest, attempt or observer report.",
+    "No owner signing keys required; emergency containment remains available without observer.",
+    "No app or native source changes and no automatic deployment."
+  ],
+  "riskAreas": [
+    "release-identity",
+    "production-release"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "scripts/genesis-release-verifier.cjs",
+    "scripts/genesis-release-collector.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    "docs/genesis-release-v2.md",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    ".buklod/scopes/genesis-github-owner-authorization-20261213.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Replace redundant owner signature with authenticated GitHub dispatch bound to exact release bytes.",
+      "preservedBehaviors": [
+        "Keep independent observer signature, protected environment, financial safeguards, actual recovery and exact artifact."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

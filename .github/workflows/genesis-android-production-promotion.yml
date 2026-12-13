@@ -3,11 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       transition:
-        description: Owner-signed and automatically verified Genesis 32 transition
+        description: Owner-authorized and automatically verified Genesis 32 transition
         type: choice
         required: true
         default: reserve
         options: [reserve, publish, one, ten, full, activate, contain, recover, restore, cutoff, web]
+      approval_digest:
+        description: SHA256 of the exact reviewed release request (raw and OTA metadata)
+        type: string
+        required: true
   pull_request:
     paths:
       - '.github/workflows/genesis-android-production-promotion.yml'
@@ -197,9 +201,8 @@ jobs:
           BUKLOD_GENESIS_BACKEND_CUTOVER_JSON: ${{ secrets.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON }}
           GENESIS_WEB_APPROVAL_JSON: ${{ inputs.transition == 'web' && secrets.GENESIS_WEB_APPROVAL_JSON || '' }}
           GENESIS_STEP: ${{ inputs.transition }}
-          GENESIS_OPERATOR_KEY: ${{ secrets.GENESIS_OPERATOR_PUBLIC_KEY }}
+          GENESIS_APPROVAL_DIGEST: ${{ inputs.approval_digest }}
           GENESIS_OBSERVER_KEY: ${{ secrets.GENESIS_OBSERVER_PUBLIC_KEY }}
-          GENESIS_OPERATOR_SIG: ${{ secrets.GENESIS_OPERATOR_SIGNATURE }}
           GENESIS_VERIFICATION_PACKET: ${{ secrets.GENESIS_VERIFICATION_PACKET }}
           GENESIS_VERDICT: ${{ needs.verify-owner.outputs.verdict }}
           GENESIS_PGUSER: ${{ secrets.GENESIS_PGUSER }}
@@ -235,8 +238,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GENESIS_STEP: ${{ inputs.transition }}
-          GENESIS_OPERATOR_KEY: ${{ vars.GENESIS_OPERATOR_PUBLIC_KEY }}
+          GENESIS_APPROVAL_DIGEST: ${{ inputs.approval_digest }}
           GENESIS_OBSERVER_KEY: ${{ vars.GENESIS_OBSERVER_PUBLIC_KEY }}
-          GENESIS_OPERATOR_SIG: ${{ secrets.GENESIS_OPERATOR_SIGNATURE }}
           GENESIS_VERIFICATION_PACKET: ${{ secrets.GENESIS_VERIFICATION_PACKET }}
         run: node scripts/genesis-release-verifier.cjs
