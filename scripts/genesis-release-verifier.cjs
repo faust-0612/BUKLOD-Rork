@@ -43,9 +43,17 @@ function evidence(b,packet,key) {
     assert.equal(o.ledgerReconciled,true);
     return;
   }
-  for(const field of ['authenticatedFinance','extendedReversal','ledgerReconciled','historyUnchanged',
-    'securityVerified','eligibleInstallations','nativeLaunchAttempts','earlyCrashCoverage','assignmentCoverage'])
+  for(const field of ['authenticatedFinance','extendedReversal','ledgerReconciled','historyUnchanged','securityVerified'])
     assert.equal(o[field],true,'Missing automated observation '+field);
+  if(b.monitoring?.mode===policy.providerMode){
+    assert.deepEqual(o.monitoring,b.monitoring);
+    assert.equal(o.providerReportsVerified,true);
+    for(const field of ['nativeLaunchAttempts','earlyCrashCoverage','assignmentCoverage','eligibleInstallations'])
+      assert.equal(o[field],false,'Unsupported native coverage assertion');
+  }else{
+    for(const field of ['eligibleInstallations','nativeLaunchAttempts','earlyCrashCoverage','assignmentCoverage'])
+      assert.equal(o[field],true,'Missing automated observation '+field);
+  }
   if(['ten','full','activate','cutoff','web'].includes(b.action)){
     assert.equal(o.group,b.group);
     assert.equal(o.updateId,b.updateId);

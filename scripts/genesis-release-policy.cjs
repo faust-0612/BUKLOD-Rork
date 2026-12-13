@@ -41,6 +41,52 @@ function health(h,step,now) {
   }
   assert(h.crashes/h.starts<=0.01 && h.crashes/h.starts-h.controlCrashes/h.controlStarts<=0.005,'crash budget exceeded');
 }
+// Explicit, owner-approved limited provider monitoring. Never claims pre-JS,
+// assignment or same-installation recovery coverage. Native mode is unchanged.
+const providerMode='expo-play-vitals-v1';
+const DAY=86400000;
+function playWindow(x,now,after=0) {
+  assert(x && x.package==='org.mzbministry.buklod' && x.versionCode===32);
+  assert.equal(x.source,'google-play-android-vitals');
+  assert.equal(x.metric,'crashRate');
+  assert.equal(x.aggregation,'DAILY');
+  assert([x.start,x.end,x.retrievedAt,x.distinctUsers].every(Number.isSafeInteger));
+  assert(x.start>=after && x.end-x.start>=23*3600000 && x.end<=x.retrievedAt &&
+    x.retrievedAt<=now && now-x.retrievedAt<=300000 && now-x.end<=3*DAY &&
+    x.distinctUsers>0,'Missing, stale or incomplete Play Vitals window');
+  assert(Number.isFinite(x.crashRate)&&x.crashRate>=0&&x.crashRate<=1);
+}
+function providerMonitoring(b,now) {
+  const m=b.monitoring;
+  assert(m && m.mode===providerMode);
+  requireAll(m,['ownerAcceptedLimitedCoverage','providerAccessVerified']);
+  assert.equal(m.completeNativeCoverage,false);
+  assert.equal(m.assignmentCoverage,false);
+  playWindow(m.baseline,now);
+  assert(m.baseline.crashRate<=0.01,'Unhealthy Play baseline');
+}
+function providerHealth(b,step,now) {
+  const h=b.health;
+  assert.equal(h.mode,providerMode);
+  assert.equal(h.percent,{ten:1,full:10,activate:100,cutoff:100,web:100}[step]);
+  requireAll(h,['noIncident','legacyHealthy','financialIntegrity','authHealthy','signedCandidate']);
+  assert([h.start,h.end,h.transitionAt].every(Number.isSafeInteger));
+  age(h.end,now,300000);
+  assert(h.start>=h.transitionAt && h.end-h.start>=DAY,'Incomplete provider observation window');
+  const x=h.expo;
+  assert(x && [x.installs,x.failedInstalls,x.uniqueUsers].every(n=>Number.isSafeInteger(n)&&n>=0));
+  assert(x.installs>0&&x.uniqueUsers>0,'No observed Expo users');
+  assert(x.failedInstalls/(x.installs+x.failedInstalls)<=0.01,'Expo failure budget exceeded');
+  if(x.uniqueUsers<100){assert.equal(x.failedInstalls,0);requireAll(h,['smallSampleApproved']);}
+  playWindow(h.playVitals,now,h.transitionAt);
+  assert(h.playVitals.start>=h.start && h.playVitals.end<=h.end,'Play interval outside observation window');
+  assert(h.playVitals.crashRate<=0.01 && h.playVitals.crashRate-b.monitoring.baseline.crashRate<=0.005,
+    'Play build-level crash budget exceeded');
+  assert.equal(h.completeNativeCoverage,false);
+  assert.equal(h.assignmentCoverage,false);
+  // Play metrics are build-wide and may contain embedded and OTA launches.
+  // No inference of an exact rollout cohort or recovered local state.
+}
 function route(base, candidate, percent) {
   assert(id.test(base));
   const data=[{branchId:base,branchMappingLogic:'true'}];
@@ -106,6 +152,7 @@ function verify(b,ota,checks,step,now=Date.now()) {
   }
   requireAll(b,['compatible','noIncident','runtimeExclusive','recoveryAuthority','protocolVerified',
     'writeFenceReady','observerReady','protectedExecutor','evidenceVerified','legacyUnchanged']);
+  if(Object.hasOwn(b,'monitoring')) providerMonitoring(b,now);
   if(step!=='web') requireAll(b,['cutoffDisabled']);
   if(step==='publish') requireAll(b,['unlinked','branchAbsent']);
   if(stages.indexOf(step)>=2) {
@@ -116,7 +163,8 @@ function verify(b,ota,checks,step,now=Date.now()) {
   }
   if(stages.indexOf(step)>=3) {
     assert.equal(b.health.updateId,b.updateId);
-    health(b.health,step,now);
+    if(b.monitoring?.mode===providerMode) providerHealth(b,step,now);
+    else health(b.health,step,now);
   }
   if(['cutoff','web'].includes(step)) requireAll(b,['activatedReadback','reversibleCutoff','fullDelivery','legacyScopedProviderVerified','legacyCoverageVerified','playDeliveryVerified']);
   if(step==='web'){
@@ -125,7 +173,7 @@ function verify(b,ota,checks,step,now=Date.now()) {
     assert.equal(b.webDigest,'6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb');
   }
 }
-module.exports={runtime,branch,bundle,legacy,hash,health,verify,signature,route,stages};
+module.exports={runtime,branch,bundle,legacy,hash,health,verify,signature,route,stages,providerMode,providerMonitoring,providerHealth};
 
 // Independent Expo observation, separate from the operator's native denominator.
 // Unique Expo users and eligible installations are different populations.
@@ -143,7 +191,13 @@ function expoWindow(b,report) {
   assert(installs>0 && uniqueUsers>0,'Missing independent Expo launches');
   assert.deepEqual({installs,failedInstalls,uniqueUsers},h.expo,'Expo evidence changed');
   const rate=failedInstalls/(installs+failedInstalls);
-  assert(rate<=0.01 && rate-h.controlCrashes/h.controlStarts<=0.005,'Expo failure budget exceeded');
-  if(h.installs<100) assert.equal(failedInstalls,0,'Failed launch in sparse cohort');
+  if(b.monitoring?.mode===providerMode){
+    assert.equal(h.mode,providerMode);
+    assert(rate<=0.01,'Expo failure budget exceeded');
+    if(uniqueUsers<100) assert.equal(failedInstalls,0,'Failed launch in sparse cohort');
+  }else{
+    assert(rate<=0.01 && rate-h.controlCrashes/h.controlStarts<=0.005,'Expo failure budget exceeded');
+    if(h.installs<100) assert.equal(failedInstalls,0,'Failed launch in sparse cohort');
+  }
 }
 module.exports.expoWindow=expoWindow;

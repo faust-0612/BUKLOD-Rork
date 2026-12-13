@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "objective": "Owner-approved standard Expo and Play Vitals alternative for frozen Build 32; no new native build or infrastructure",
+  "baseRef": "02e389fa9ed6ee54c7dfd263bd9d95b67b234be1",
+  "allowedPaths": [
+    "scripts/genesis-release-policy.cjs",
+    "scripts/genesis-release-verifier.cjs",
+    "scripts/genesis-release-collector.cjs",
+    "tests/genesis-release-provider-monitoring.test.cjs",
+    ".github/workflows/genesis-provider-monitoring-qa-20261213.yml",
+    "docs/genesis-release-v2.md",
+    ".buklod/scopes/genesis-provider-monitoring-20261213.json"
+  ],
+  "acceptanceChecks": [
+    "Explicit signed residual-risk acceptance and incomplete coverage",
+    "Reject zero/stale data, finance anomalies, changed provider reports, and false native evidence",
+    "Preserve original native mode, actual restoration, finance proofs, scope and protected execution"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-provider-monitoring.test.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Replace optional bespoke native evidence with owner-approved standard provider observations for exact frozen runtime only",
+      "preservedBehaviors": [
+        "All 15 feature proofs, finance, signature, main-only release, journal, containment, actual restoration and artifact identity unchanged"
+      ],
+      "tests": [
+        "tests/genesis-release-provider-monitoring.test.cjs"
+      ]
+    }
+  ]
+}

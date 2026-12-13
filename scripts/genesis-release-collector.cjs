@@ -118,6 +118,23 @@ function native(feed,b,now){
   if(seen.size<100)for(const id of seen)assert(success.get(id)?.size>=2,'Missing individual relaunch');
   policy.health(h,b.action,now);
 }
+function provider(feed,b,now,raw=JSON.stringify(b)){
+  // Trusted existing collector inputs only; provider reports must be obtained
+  // through authenticated read-only exports, not fabricated approval fields.
+  policy.providerMonitoring(b,now);
+  assert.equal(feed.source,'authenticated-provider-export');
+  assert.equal(feed.releaseSha,b.releaseSha);
+  assert.equal(feed.transitionDigest,policy.hash(raw));
+  assert.deepEqual(feed.baseline,b.monitoring.baseline);
+  assert.match(feed.baselineReportDigest,hex);
+  assert.equal(feed.providerAccessVerified,true);
+  if(['ten','full','activate','cutoff','web'].includes(b.action)){
+    policy.providerHealth(b,b.action,now);
+    assert.deepEqual(feed.playVitals,b.health.playVitals);
+    assert.match(feed.playReportDigest,hex);
+    policy.expoWindow(b,feed.expoReport);
+  }
+}
 function collect({raw,ota,ownerSignature},read=trusted,now=Date.now()){
   assert(typeof raw==='string'&&raw.length<=16384&&identity(ota)&&ota.preservedArchive);
   const owner=read('owner.pub');
@@ -158,10 +175,17 @@ function collect({raw,ota,ownerSignature},read=trusted,now=Date.now()){
     assert.equal(review.releaseSha,b.releaseSha);
     assert.equal(review.result,'pass');
     assert.equal(review.transitionDigest,observation.transitionDigest);
-    native(load('native'),b,now);
     Object.assign(observation,{authenticatedFinance:true,extendedReversal:true,ledgerReconciled:true,
-      historyUnchanged:true,securityVerified:true,eligibleInstallations:true,nativeLaunchAttempts:true,
-      earlyCrashCoverage:true,assignmentCoverage:true});
+      historyUnchanged:true,securityVerified:true});
+    if(b.monitoring?.mode===policy.providerMode){
+      provider(load('provider'),b,now,raw);
+      Object.assign(observation,{monitoring:b.monitoring,providerReportsVerified:true,
+        eligibleInstallations:false,nativeLaunchAttempts:false,earlyCrashCoverage:false,assignmentCoverage:false});
+    }else{
+      native(load('native'),b,now);
+      Object.assign(observation,{eligibleInstallations:true,nativeLaunchAttempts:true,
+        earlyCrashCoverage:true,assignmentCoverage:true});
+    }
     if(b.health)Object.assign(observation,{health:b.health,group:b.group,updateId:b.updateId});
   }
   const key=crypto.createPrivateKey(read('observer.pem'));
@@ -173,7 +197,7 @@ function collect({raw,ota,ownerSignature},read=trusted,now=Date.now()){
   evidence(b,packet,pub.export({type:'spki',format:'pem'}));
   return packet;
 }
-module.exports={native,finance,collect};
+module.exports={native,finance,collect,provider};
 if(require.main===module){
   try{
     assert(!process.env.GITHUB_ACTIONS&&!process.env.EXPO_TOKEN&&!process.env.GENESIS_PGPASSWORD);
