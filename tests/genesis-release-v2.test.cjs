@@ -272,3 +272,53 @@ test('GitHub API run identity is exact and dispatch digest cannot be replayed or
   assert.match(w,/approval_digest:\s+description:/);
   assert.doesNotMatch(w,/GENESIS_OPERATOR_(?:KEY|PUBLIC_KEY|SIG|SIGNATURE)/);
 });
+
+test('single cutover packet is authoritative only after exact protected approval and verifier binding',()=>{
+  const {env,packet,raw,ota}=signedFixture();
+  const p=packet();
+  const exec={...env,GITHUB_JOB:'promote',GENESIS_VERIFICATION_PACKET:JSON.stringify(p),
+    GENESIS_VERDICT:verifyPacket(env,p)};
+  enforce(exec,JSON.parse(exec.GENESIS_VERIFICATION_PACKET).raw,ota);
+  assert.throws(()=>enforce(exec,raw,{...ota,backendReceiptId:'different-approval'}));
+  const changed={...p,raw:raw+' '};
+  assert.throws(()=>enforce({...exec,GENESIS_VERIFICATION_PACKET:JSON.stringify(changed)},changed.raw,ota));
+  const workflow=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+  const [publisher,verifier]=workflow.split('\n  promote:')[1].split('\n  verify-owner:');
+  for(const job of [publisher,verifier])
+    assert.match(job,/GENESIS_VERIFICATION_PACKET: .*secrets.GENESIS_VERIFICATION_PACKET/);
+  assert.doesNotMatch(workflow,/BUKLOD_GENESIS_BACKEND_CUTOVER_JSON:/);
+  assert.match(publisher,/BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: .*secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON/);
+});
+
+test('protected publisher uses fixed MAIN session pooler with full TLS and isolated credentials',()=>{
+  const {connectionEnv}=require('../scripts/genesis-release-store.cjs');
+  const input={PATH:'/fixture',GENESIS_PGUSER:'release_operator',GENESIS_PGPASSWORD:'fixture-only',
+    GENESIS_CA_FILE:'/fixture/ca.crt',PGHOST:'other.invalid',PGSSLMODE:'disable',PGPORT:'6543'};
+  const env=connectionEnv(input);
+  assert.deepEqual(env,{PATH:'/fixture',PGHOST:'aws-0-ap-northeast-1.pooler.supabase.com',
+    PGPORT:'5432',PGDATABASE:'postgres',PGUSER:'release_operator.yhanxndaqbmuzbdqlblu',
+    PGPASSWORD:'fixture-only',PGSSLMODE:'verify-full',PGSSLROOTCERT:'/fixture/ca.crt',PGCONNECT_TIMEOUT:'10'});
+  for(const delta of [{GENESIS_PGUSER:''},{GENESIS_PGUSER:'postgres.otherproject'},
+    {GENESIS_PGUSER:'postgres.yhanxndaqbmuzbdqlblu'},{GENESIS_PGPASSWORD:''},{GENESIS_CA_FILE:''}])
+    assert.throws(()=>connectionEnv({...input,...delta}));
+  const store=fs.readFileSync('scripts/genesis-release-store.cjs','utf8');
+  assert.match(store,/BEGIN; SET LOCAL lock_timeout/);
+  assert.match(store,/COMMIT;/);
+  assert.match(store,/ON_ERROR_STOP=1/);
+});
+
+test('owner-only database preflight cannot publish or change production records',()=>{
+  const w=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+  const pre=w.split('\n  db-preflight:')[1].split('\n  verify-owner:')[0];
+  assert.match(pre,/inputs.transition == 'db-preflight'/);
+  assert.match(pre,/inputs.approval_digest == 'READ_ONLY'/);
+  assert.match(pre,/github.ref_protected/);
+  assert.match(pre,/github.triggering_actor == 'faust-0612'/);
+  assert.match(pre,/environment: production/);
+  assert.doesNotMatch(pre,/EXPO_TOKEN|GENESIS_VERIFICATION_PACKET|promote-protected/);
+  assert.match(w.split('\n  verify-owner:')[1],/inputs.transition != 'db-preflight'/);
+  const store=fs.readFileSync('scripts/genesis-release-store.cjs','utf8').split('function preflight()')[1];
+  assert.match(store,/BEGIN READ ONLY/);
+  assert.match(store,/ROLLBACK/);
+  assert.doesNotMatch(store,/genesis32_claim|genesis32_finish/);
+});

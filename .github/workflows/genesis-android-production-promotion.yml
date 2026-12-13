@@ -7,9 +7,9 @@ on:
         type: choice
         required: true
         default: reserve
-        options: [reserve, publish, one, ten, full, activate, contain, recover, restore, cutoff, web]
+        options: [reserve, publish, one, ten, full, activate, contain, recover, restore, cutoff, web, db-preflight]
       approval_digest:
-        description: SHA256 of the exact reviewed release request (raw and OTA metadata)
+        description: SHA256 of the exact reviewed release request; use READ_ONLY for db-preflight
         type: string
         required: true
   pull_request:
@@ -198,7 +198,6 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
-          BUKLOD_GENESIS_BACKEND_CUTOVER_JSON: ${{ secrets.BUKLOD_GENESIS_BACKEND_CUTOVER_JSON }}
           GENESIS_WEB_APPROVAL_JSON: ${{ inputs.transition == 'web' && secrets.GENESIS_WEB_APPROVAL_JSON || '' }}
           GENESIS_STEP: ${{ inputs.transition }}
           GENESIS_APPROVAL_DIGEST: ${{ inputs.approval_digest }}
@@ -215,8 +214,37 @@ jobs:
           printf '%s\n' "$GENESIS_PG_CA" > "$GENESIS_CA_FILE"
           unset GENESIS_PG_CA
           node scripts/promote-protected-genesis-android.cjs
+  db-preflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.transition == 'db-preflight' && inputs.approval_digest == 'READ_ONLY' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify protected database TLS, authentication and journal access (read only)
+        shell: bash
+        env:
+          GENESIS_PGUSER: ${{ secrets.GENESIS_PGUSER }}
+          GENESIS_PGPASSWORD: ${{ secrets.GENESIS_PGPASSWORD }}
+          GENESIS_PG_CA: ${{ secrets.GENESIS_PG_CA }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export GENESIS_CA_FILE="$RUNNER_TEMP/genesis-main-ca.crt"
+          trap 'rm -f "$GENESIS_CA_FILE"' EXIT
+          printf '%s\n' "$GENESIS_PG_CA" > "$GENESIS_CA_FILE"
+          unset GENESIS_PG_CA
+          node -e "require('./scripts/genesis-release-store.cjs').preflight()"
   verify-owner:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
+    if: inputs.transition != 'db-preflight' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
     permissions:
       actions: read
       deployments: read

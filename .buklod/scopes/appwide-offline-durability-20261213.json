@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
   "objective": "Owner-requested offline-first reads and durable eligible submission recovery for BUKLOD MAIN; stage, production and web only after verified release reconciliation.",
-  "baseRef": "335f68a411bb8d16b954bc1b062b641bda9a9347",
-  "productionBaselineEvidence": "DEV branch began at verified main 335f68a. Main now 76d48b4; intervening compare contains nine release-tooling paths, no overlapping offline source paths. Latest production Android and web workflows skipped; no publication proven. Exact DEV regression and backend candidate execution not yet verified.",
+  "baseRef": "6ae4b98433ce97c982c88d546a904389086dbf41",
+  "productionBaselineEvidence": "MAIN 6ae4b984 includes ten release-tooling paths since original DEV base, none overlapping the 24 offline paths. Protected database TLS/auth/journal preflight 49116029260 PASS. Existing Genesis artifact does not contain this DEV. No publication or backend activation proven.",
   "chosenApproach": "Reuse AsyncStorage outbox and encrypted native SecureStore with server-confirmed account-bound receipts; do not bypass existing RLS or reward validation.",
   "selectionRationale": "Small bounded source changes without new packages or paid infrastructure.",
   "alternativeApproaches": [
