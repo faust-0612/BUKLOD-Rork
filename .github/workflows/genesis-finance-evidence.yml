@@ -1,0 +1,106 @@
+name: Genesis isolated financial evidence
+on:
+  push:
+    branches: [dev/genesis-evidence-generation-20261213]
+    paths:
+      - '.github/workflows/genesis-finance-evidence.yml'
+      - 'tools/genesis-lab/**'
+permissions: {}
+jobs:
+  transactions:
+    if: github.repository == 'faust-0612/BUKLOD-Rork'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.run.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: run
+        run: |
+          set -euo pipefail
+          sh tools/genesis-lab/bootstrap.sh
+          export SOURCE_DIGEST=$(git ls-tree -r HEAD -- scripts/db-reconcile tests/fixtures tools/genesis-lab | sha256sum | cut -d' ' -f1)
+          node <<'JS'
+          const fs=require('node:fs'), env=process.env;
+          const read=p=>fs.readFileSync('tools/genesis-lab/'+p,'utf8').trim();
+          const doc={scope:'isolated-authenticated-finance-v1',production:false,commit:env.GITHUB_SHA,
+            run:env.GITHUB_RUN_ID,attempt:env.GITHUB_RUN_ATTEMPT,authentication:'scram-sha-256',
+            denials:read('denials.txt').split('\n'),actions:read('actions.txt').split('\n'),
+            ledger:JSON.parse(read('ledger.json')),sourceDigest:env.SOURCE_DIGEST};
+          require('./tools/genesis-lab/validate.cjs')(doc,env);
+          fs.writeFileSync('finance.json',JSON.stringify(doc));
+          JS
+          echo "digest=$(sha256sum finance.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: finance-${{ github.run_attempt }}
+          path: finance.json
+          if-no-files-found: error
+  attest:
+    needs: transactions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: finance-${{ github.run_attempt }}
+      - env:
+          DIGEST: ${{ needs.transactions.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          echo "$DIGEST  finance.json" | sha256sum -c -
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        id: proof
+        with:
+          subject-path: finance.json
+      - run: cp "$BUNDLE" proof.jsonl
+        env:
+          BUNDLE: ${{ steps.proof.outputs.bundle-path }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: proof-${{ github.run_attempt }}
+          path: proof.jsonl
+          if-no-files-found: error
+  verify:
+    needs: [transactions, attest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: finance-${{ github.run_attempt }}
+          path: evidence
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: proof-${{ github.run_attempt }}
+          path: evidence
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.transactions.outputs.digest }}
+        run: |
+          set -euo pipefail
+          gh attestation verify evidence/finance.json --bundle evidence/proof.jsonl --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/genesis-finance-evidence.yml" \
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+          echo "$DIGEST  evidence/finance.json" | sha256sum -c -
+          test "$(git ls-tree -r HEAD -- scripts/db-reconcile tests/fixtures tools/genesis-lab | sha256sum | cut -d' ' -f1)" = "$(jq -r .sourceDigest evidence/finance.json)"
+          node tools/genesis-lab/validate.cjs evidence/finance.json
+          echo "Isolated transaction evidence only. SHA256 $DIGEST" >> "$GITHUB_STEP_SUMMARY"

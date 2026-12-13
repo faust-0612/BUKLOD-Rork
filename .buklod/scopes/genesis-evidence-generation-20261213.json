@@ -1,0 +1,40 @@
+{
+  "contractVersion": 2,
+  "objective": "Generate isolated authenticated financial and extended reversal evidence with GitHub keyless attestation.",
+  "baseRef": "02e389fa9ed6ee54c7dfd263bd9d95b67b234be1",
+  "productionBaselineEvidence": "Issue #1305. Lowercase main deployment rule confirmed. No confirmed native build 32 denominator or positive controlled finance receipt.",
+  "chosenApproach": "Use disposable SCRAM actor sessions and separate hosted transaction, signing and verification jobs.",
+  "selectionRationale": "Separate credentials and validate accounting independently without invoking production jobs.",
+  "preserveBehaviors": [
+    "Preserve owner consent, protected execution, finance, security, ledger history, legacy compatibility, emergency containment, client restoration and controlled rollout."
+  ],
+  "alternativeApproaches": [
+    "Production ledger tests could change real balances.",
+    "Signing in the transaction job would give the test process credential access."
+  ],
+  "acceptanceChecks": [
+    "Deny unauthorized actors and duplicate debits.",
+    "Reject tampered ledger history, signatures and cross-run replay."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-finance-evidence.test.cjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-evidence-generation-20261213.json",
+    ".github/workflows/genesis-finance-evidence.yml",
+    "tests/genesis-finance-evidence.test.cjs",
+    "tools/genesis-lab/actors.sql",
+    "tools/genesis-lab/bootstrap.sh",
+    "tools/genesis-lab/isolated-readback.json",
+    "tools/genesis-lab/observer.pub",
+    "tools/genesis-lab/provision-observer.sh",
+    "tools/genesis-lab/readback.sql",
+    "tools/genesis-lab/run.sh",
+    "tools/genesis-lab/validate.cjs"
+  ],
+  "lockedFeatureChanges": []
+}

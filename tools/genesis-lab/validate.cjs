@@ -1,0 +1,30 @@
+'use strict';
+const assert=require('node:assert/strict');
+function validate(doc,env){
+  assert.equal(doc.scope,'isolated-authenticated-finance-v1');
+  assert.equal(doc.production,false);
+  assert.equal(doc.commit,env.GITHUB_SHA);
+  assert.equal(doc.run,env.GITHUB_RUN_ID);
+  assert.equal(doc.attempt,env.GITHUB_RUN_ATTEMPT);
+  assert.match(doc.commit,/^[a-f0-9]{40}$/);
+  assert.match(doc.sourceDigest,/^[a-f0-9]{64}$/);
+  assert.equal(doc.authentication,'scram-sha-256');
+  assert.deepEqual(doc.denials,['wrong-password','member']);
+  assert.deepEqual(doc.actions,['case:REVERSED','case:ALREADY_REVERSED','extended:REVERSED','extended:ALREADY_REVERSED']);
+  const r=doc.ledger;
+  assert.equal(r.scope,'offline-postgresql17-scram-fixture');
+  assert.equal(r.production,false);
+  assert.deepEqual(r.case,[50,12,'PENDING_VOIDED']);
+  assert.deepEqual(r.extended,[2,2,'PENDING_VOIDED']);
+  assert.equal(r.untouchedLedgerRows,11);
+  assert.match(r.historySha256,/^[a-f0-9]{64}$/);
+  assert(Date.parse(r.caseAt)<=Date.parse(r.extendedAt)&&Date.parse(r.extendedAt)<=Date.parse(r.readAt));
+  assert.equal(r.qmpBefore-r.case[1]-r.extended[1],r.qmpAfter);
+  assert.equal(r.qmpAfter,36);
+  assert.equal(r.reversedAfter-r.reversedBefore,14);
+  assert.deepEqual(r.available,[100,100]);
+  assert.deepEqual(r.lifetime,[400,400]);
+  assert.equal(r.historySha256,r.historyAfter);
+}
+module.exports=validate;
+if(require.main===module)validate(JSON.parse(require('node:fs').readFileSync(process.argv[2])),process.env);
