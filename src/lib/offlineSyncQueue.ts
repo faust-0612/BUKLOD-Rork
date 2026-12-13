@@ -95,14 +95,15 @@ function cleanError(error: unknown): string {
 }
 
 async function readQueue(): Promise<OfflineQueueItem[]> {
-  try {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  // A missing key is an empty queue; a read failure or corrupt payload is not.
+  // Fail closed so enqueue/remove/replay cannot overwrite unsent work.
+  const raw = await AsyncStorage.getItem(QUEUE_KEY);
+  if (raw == null) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || parsed.some(row =>
+    !row || typeof row.id !== 'string' || typeof row.kind !== 'string'
+  )) throw new Error('Offline queue storage is invalid; pending actions preserved.');
+  return parsed as OfflineQueueItem[];
 }
 
 async function writeQueue(items: OfflineQueueItem[]): Promise<void> {
@@ -177,7 +178,8 @@ export async function enqueueOfflineAction(args: {
         const updated: OfflineQueueItem = {
           ...items[existingIndex],
           payload: args.payload,
-          updatedAt: now,
+          updatedAt: Math.max(now, items[existingIndex].updatedAt + 1),
+          attempts: 0,
           nextAttemptAt: now,
           lastError: null,
         };
@@ -255,6 +257,8 @@ async function processOne(item: OfflineQueueItem): Promise<void> {
       if (index < 0) return;
 
       const current = items[index];
+      // A failed older in-flight action must not poison a newer saved edit.
+      if (current.updatedAt !== item.updatedAt) return;
       const attempts = current.attempts + 1;
       const permanent = error instanceof OfflineQueuePermanentError;
       const exhausted = attempts >= current.maxAttempts;
