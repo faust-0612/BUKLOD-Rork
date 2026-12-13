@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "objective": "Remove redundant Genesis cutover secret without weakening protected authorization",
+  "baseRef": "335f68a411bb8d16b954bc1b062b641bda9a9347",
+  "productionBaselineEvidence": "MAIN 335f68a; PR 1321 admitted; no production publication",
+  "chosenApproach": "Reuse exact independently verified packet raw in protected executor",
+  "selectionRationale": "Existing verifier already binds exact raw bytes to owner digest and independent evidence; duplicate configuration is unnecessary",
+  "preserveBehaviors": [
+    "Protected Season 2 approval, independent signature, exact artifact, owner identity, journal, financial and rollback gates unchanged"
+  ],
+  "alternativeApproaches": [
+    "Keep duplicate secret (configuration drift)",
+    "Remove evidence verification (rejected)"
+  ],
+  "acceptanceChecks": [
+    "No duplicate cutover secret in protected workflow",
+    "Missing packet, mismatched OTA, tampered raw and verdict fail closed",
+    "No native build or automatic publication"
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "allowedPaths": [
+    "scripts/promote-protected-genesis-android.cjs",
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "tests/genesis-android-production-promotion.test.cjs",
+    "docs/genesis-release-v2.md",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    ".buklod/scopes/genesis-single-receipt-20261213.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Remove duplicate cutover input only",
+      "preservedBehaviors": [
+        "Existing independent evidence, protected approval, financial and rollback safeguards"
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs",
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}
