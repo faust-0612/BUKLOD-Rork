@@ -22,7 +22,7 @@ import {useNetwork} from '@/providers/NetworkProvider';
 import {getOfflineCache,setOfflineCache} from '@/lib/offlineCache';
 import {withBuklodTimeout} from '@/lib/buklodAsyncTimeout';
 import {CLASSWORK_OUTBOX_KIND,queueClassworkText,loadClassworkDraft,clearClassworkDraft} from '@/lib/classworkTextOutbox';
-import {subscribeOfflineQueue,type OfflineQueueItem} from '@/lib/offlineSyncQueue';
+import {subscribeOfflineQueue,getOfflineQueueSnapshot,type OfflineQueueItem} from '@/lib/offlineSyncQueue';
 import { playBuklodCue } from '@/lib/buklodSounds';
 
 const CLASSROOM_BUCKET = 'buklod-classroom';
@@ -100,10 +100,17 @@ function BuklodClassroomWorkContent() {
   const generation=useRef(0);
   const submitLock=useRef(false);
   const [pending,setPending]=useState<Record<string,OfflineQueueItem>>({});
+  const pendingRef=useRef<Record<string,OfflineQueueItem>>({});
   const [loadNote,setLoadNote]=useState('');
   useEffect(()=>{
     if(!owner)return;
-    return subscribeOfflineQueue(snapshot=>setPending(Object.fromEntries(snapshot.items.filter(x=>x.userId===owner&&x.kind===CLASSWORK_OUTBOX_KIND&&(x.payload as any)?.classroomId===classroomId).map(x=>[x.dedupeKey??'',x]))));
+    return subscribeOfflineQueue(snapshot=>{
+      const next=Object.fromEntries(snapshot.items.filter(x=>x.userId===owner&&x.kind===CLASSWORK_OUTBOX_KIND&&(x.payload as any)?.classroomId===classroomId).map(x=>[x.dedupeKey??'',x]));
+      // A removed queue row alone is not a delivery receipt. Keep locked until
+      // the exact request ID is read back from the server.
+      pendingRef.current={...pendingRef.current,...next};
+      setPending(pendingRef.current);
+    });
   },[owner,classroomId]);
 
   const [context, setContext] = useState<Context | null>(null);
@@ -182,7 +189,14 @@ function BuklodClassroomWorkContent() {
         if(!current())return;
         if(d&&d.classroomId===classroomId){
           if(nextSubmissions.some(row=>row.id===d.requestId&&row.student_user_id===owner)){
+            if((await getOfflineQueueSnapshot()).items.some(item=>item.userId===owner&&item.kind===CLASSWORK_OUTBOX_KIND&&item.dedupeKey===a.id))continue;
+            if(!current())return;
+            if(pendingRef.current[a.id]){
+              // Confirmed request, never submit the same text a second time.
+              const next={...pendingRef.current};delete next[a.id];pendingRef.current=next;setPending(next);
+            }
             await clearClassworkDraft(owner,a.id).catch(()=>undefined);
+            setResponseText(prev=>({...prev,[a.id]:''}));setResponseLink(prev=>({...prev,[a.id]:''}));
           }else{
             setResponseText(prev=>({...prev,[a.id]:prev[a.id]??d.text}));
             setResponseLink(prev=>({...prev,[a.id]:prev[a.id]??d.link}));
@@ -325,7 +339,7 @@ function BuklodClassroomWorkContent() {
       submitLock.current=true;setBusy(true);
       try{
         const item=await queueClassworkText(owner,classroomId,assignment.id,text,link);
-        setPending(prev=>({...prev,[assignment.id]:item}));
+        pendingRef.current={...pendingRef.current,[assignment.id]:item};setPending(pendingRef.current);
         Alert.alert('Saved offline','Your activity is saved securely and will be sent when connected. The server determines the official submission time and eligibility.');
       }catch(e){Alert.alert('Not yet queued',e instanceof Error?e.message:'Keep your answers open.');}
       finally{submitLock.current=false;setBusy(false);}
@@ -340,6 +354,8 @@ function BuklodClassroomWorkContent() {
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id;
       if (!uid||uid!==owner) throw new Error('Original account required.');
+      const retained=await loadClassworkDraft(owner,assignment.id);
+      if(retained)throw new Error('Saved offline answers exist. Refresh to reconcile delivery before submitting another attempt.');
       const mine = submissions.filter(row => row.assignment_id === assignment.id && row.student_user_id === uid);
       const attemptNo = Math.max(0, ...mine.map(row => Number(row.attempt_no || 0))) + 1;
       const { data: submission, error } = await supabase.from('buklod_education_classroom_submissions').insert({
@@ -467,6 +483,7 @@ function BuklodClassroomWorkContent() {
             {!isFaculty ? (
               <>
                 {!!pending[assignment.id]&&<Text style={styles.uploadNote}>{pending[assignment.id].lastError?'Saved • delivery needs review':'Saved offline • awaiting server confirmation'}</Text>}
+                {!!pending[assignment.id]&&online&&<Pressable onPress={()=>void load()}><Text style={styles.uploadNote}>CHECK DELIVERY</Text></Pressable>}
                 <TextInput editable={!pending[assignment.id]} value={responseText[assignment.id] ?? ''} onChangeText={value => setResponseText(prev => ({ ...prev, [assignment.id]: value }))} placeholder="Write your response…" multiline style={[styles.input, styles.multiline]} />
                 <TextInput editable={!pending[assignment.id]} value={responseLink[assignment.id] ?? ''} onChangeText={value => setResponseLink(prev => ({ ...prev, [assignment.id]: value }))} placeholder="Optional link / URL" autoCapitalize="none" style={styles.input} />
                 <View style={styles.evidenceRow}>
