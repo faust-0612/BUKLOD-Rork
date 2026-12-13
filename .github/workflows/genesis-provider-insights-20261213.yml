@@ -1,0 +1,45 @@
+name: Genesis existing Expo insights (READ ONLY)
+on:
+  push:
+    branches: [dev/genesis-provider-insights-20261213]
+    paths: ['.github/workflows/genesis-provider-insights-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  provider-read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_VCS: '1'
+      EXPO_NO_DOTENV: '1'
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read existing staging group metrics without publishing
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          mkdir "$RUNNER_TEMP/expo-insights"
+          cd "$RUNNER_TEMP/expo-insights"
+          printf '%s\n' '{"name":"buklod-insights-readonly","version":"1.0.0","private":true}' > package.json
+          printf '%s\n' '{"expo":{"name":"BUKLOD","slug":"buklod","extra":{"eas":{"projectId":"23dad7d0-389a-406e-8dec-08965dab85d8"}},"android":{"package":"org.mzbministry.buklod"},"runtimeVersion":"2.0.6-genesis-production-rc"}}' > app.json
+          npx --yes eas-cli@21.1.0 update:view 7ace75a3-eb71-4745-b823-f76b9ec990b3 --insights --start 2026-12-12T00:00:00.000Z --end 2026-12-13T00:00:00.000Z --json > "$RUNNER_TEMP/insights.json"
+          node - "$RUNNER_TEMP/insights.json" <<'NODE'
+          const assert=require('node:assert/strict'),fs=require('node:fs');
+          const s=fs.readFileSync(process.argv[2],'utf8').trim().split(/\r?\n/);
+          const i=s.findIndex(x=>/^[\[{]/.test(x));
+          assert(i>=0);
+          const data=JSON.parse(s.slice(i).join('\n'));
+          const r=data.insights;
+          assert(r&&r.groupId==='7ace75a3-eb71-4745-b823-f76b9ec990b3');
+          const p=r.platforms.find(x=>x.platform.toLowerCase()==='android');
+          assert(p&&p.updateId==='01a26a4e-d9ce-79bc-be9b-85d5f2f14024');
+          const {installs,failedInstalls,uniqueUsers}=p.totals;
+          assert([installs,failedInstalls,uniqueUsers].every(n=>Number.isSafeInteger(n)&&n>=0));
+          console.log(JSON.stringify({readOnly:true,groupId:r.groupId,updateId:p.updateId,window:r.timespan,installs,failedInstalls,uniqueUsers,completeNativeCoverage:false,productionAuthorized:false}));
+          NODE
