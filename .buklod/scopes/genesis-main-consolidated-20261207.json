@@ -170,11 +170,14 @@
     ".buklod/scopes/genesis-abaka-rollback-rehearsal.json",
     ".buklod/scopes/government-snapshot-receipts.json",
     ".buklod/scopes/genesis-academy-qr-synthetic-proof-20261209.json",
-    ".buklod/scopes/genesis-academy-qr-deferred-20261210.json"
+    ".buklod/scopes/genesis-academy-qr-deferred-20261210.json",
+    ".buklod/scopes/genesis-owner-automation-20261213.json",
+    ".buklod/scopes/genesis-recovery-v2-20261212.json",
+    ".buklod/scopes/genesis-verified-web-operator-20261213.json"
   ],
   "objective": "Reconcile cumulative Genesis MAIN source into one exact protected integration review; no publication or backend activation by this PR.",
   "baseRef": "7660dc1e7a509f8ca1ccf148b81a8e8f14cce190",
-  "productionBaselineEvidence": "Read-only main ref and PR #1291 base verified as 7660dc1e7a509f8ca1ccf148b81a8e8f14cce190; previous coordinated candidate 90c8a14a exact Android QA run 47729202911 PASS; #1293 all four CI PASS; final source differs and requires a new exact artifact. Main ancestry is not a proof of live deployment. Inventory sourced from all paginated changed filenames of #1291 at 3d338ac1c71743e02f90c46b580fe4fca7be95cf. Historical component V1 and schemaVersion1 identified by exact main CI/read-only inventory, normalized as archival V2 metadata without claiming actual verification. Six historical pre-V2 component metadata records identified by CI 47738543118 have been normalized, retaining original source, holds, pending checks and no-production status. No independent approval inferred.",
+  "productionBaselineEvidence": "MAIN 7660dc1e, #1291. Frozen source 9d80398b and preserved artifact 16614028400. #1316, #1317 and #1318 change release controls only. No production delivery claimed. See #1305.",
   "chosenApproach": "Use the existing named cumulative RC mechanism for this exact main-target branch with all component scopes and exact path inventory, keep the full regression gate and protected publisher intact.",
   "selectionRationale": "Avoid replay of individually merged work or unreviewed main changes; verify all cumulative components and rerun the exact artifact. This manifest is a scope inventory, not independent review or permission.",
   "preserveBehaviors": [
@@ -357,7 +360,9 @@
     "tests/genesis-mentoring-verification-readback.test.cjs",
     "tests/genesis-coordinator-office-freshness.test.cjs",
     "supabase/tests/genesis_release_abaka_coordinated_rollback.sql",
-    "tests/genesis-government-snapshot-refresh-security.test.mjs"
+    "tests/genesis-government-snapshot-refresh-security.test.mjs",
+    "tests/genesis-release-v2.test.cjs",
+    "tests/genesis-release-web.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/releases/genesis-206-premium-arena-kingdom-house-conso-staging-ota-20261123.json",
@@ -3047,7 +3052,26 @@
     ".buklod/scopes/government-snapshot-receipts.json",
     ".buklod/scopes/genesis-academy-qr-synthetic-proof-20261209.json",
     "tests/academy-qr-pdf-relay.fixture.mjs",
-    ".buklod/scopes/genesis-academy-qr-deferred-20261210.json"
+    ".buklod/scopes/genesis-academy-qr-deferred-20261210.json",
+    ".buklod/scopes/genesis-owner-automation-20261213.json",
+    ".buklod/scopes/genesis-recovery-v2-20261212.json",
+    ".buklod/scopes/genesis-verified-web-operator-20261213.json",
+    "docs/genesis-release-v2.md",
+    "scripts/db-reconcile/compose-genesis-release-v2.mjs",
+    "scripts/db-reconcile/genesis_open_discipleship_cutover_candidate.sql",
+    "scripts/db-reconcile/genesis_release_compatibility.sql",
+    "scripts/db-reconcile/genesis_release_fence.sql",
+    "scripts/db-reconcile/genesis_release_v2.sql",
+    "scripts/genesis-release-policy.cjs",
+    "scripts/genesis-release-store.cjs",
+    "scripts/genesis-release-verifier.cjs",
+    "scripts/genesis-release-web-intake.py",
+    "scripts/genesis-release-web.cjs",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "tests/genesis-release-database.mjs",
+    "tests/genesis-release-v2.sql",
+    "tests/genesis-release-v2.test.cjs",
+    "tests/genesis-release-web.test.cjs"
   ],
   "acceptanceChecks": [
     "Require exact named head and main baseline, every changed component manifest V2 and complete exact path inventory; no extra or omitted paths.",
@@ -3059,7 +3083,8 @@
     "Voluntary personal CCS milestone reminders: own active open milestone, server Manila date, mute/resume/seven-day pause; no push or penalty. Exact cumulative MAIN Node regression suite installs locked dependencies instead of failing missing TypeScript. All prior tests still run; remaining historical assertions need explicit reconciliation.",
     "Reconciled latest verified Wall V8 snapshot safety and Quezon City official RSS into consolidated MAIN source; retain PIA regional/city-only locality matching and newer Coordinator milestone workflow; rerun exact candidate CI and build, no prior artifact reuse.",
     "After bringing in the latest MAIN-only Coordinator Office and private Finance/QMP and Connect candidate sources, retain account-switch, isolated database and release-gate QA for the exact cumulative SHA.",
-    "BSOC #1299 exact dfacba90 passed Engineering, MAIN and isolated PostgreSQL QA; merged integration 110d6c01 and RC intake 510e46bf; reverify combined scope, receipt and device/account isolation before any backend activation."
+    "BSOC #1299 exact dfacba90 passed Engineering, MAIN and isolated PostgreSQL QA; merged integration 110d6c01 and RC intake 510e46bf; reverify combined scope, receipt and device/account isolation before any backend activation.",
+    "Require the exact frozen source diff, owner authorization and a separate automated verdict before protected execution."
   ],
   "lockedFeatureChanges": [
     {

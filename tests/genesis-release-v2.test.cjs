@@ -166,3 +166,21 @@ test('production permits exactly the lowercase main branch and no admin bypass',
     {branch_policies:[{type:'branch',name:'Main'}]}])
     assert.throws(()=>protection(config,{...rules,...delta}));
 });
+test('consolidated inventory admits only scoped publisher changes and stays source-only',()=>{
+  const {assertDiff}=require('../scripts/read-genesis-protected-android-artifact.cjs');
+  const file='.buklod/scopes/genesis-main-consolidated-20261207.json';
+  const m=JSON.parse(fs.readFileSync(file));
+  assert.equal(m.productionOtaAuthorized,false);
+  assert.equal(m.signedReleaseReady,false);
+  assert.equal(m.releaseStatus,'SOURCE_REVIEW_ONLY_NO_PUBLICATION');
+  assertDiff([file]);
+  for(const scope of ['genesis-recovery-v2-20261212','genesis-verified-web-operator-20261213','genesis-owner-automation-20261213']){
+    const path='.buklod/scopes/'+scope+'.json';
+    assert(m.componentScopePaths.includes(path));
+    const component=JSON.parse(fs.readFileSync(path));
+    assertDiff(component.allowedPaths);
+    for(const item of component.allowedPaths)assert(m.allowedPaths.includes(item),item);
+  }
+  for(const path of ['src/app/_layout.tsx','app.config.js','.buklod/scopes/other.json'])
+    assert.throws(()=>assertDiff([file,path]));
+});
