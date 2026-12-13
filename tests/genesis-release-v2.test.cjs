@@ -184,3 +184,75 @@ test('consolidated inventory admits only scoped publisher changes and stays sour
   for(const path of ['src/app/_layout.tsx','app.config.js','.buklod/scopes/other.json'])
     assert.throws(()=>assertDiff([file,path]));
 });
+
+const collector=require('../scripts/genesis-release-collector.cjs');
+function collectorData(){
+  const {env,ota,owner,b}=signedFixture();
+  const project='yhanxndaqbmuzbdqlblu';
+  const credit={kind:'MentoringFinance',role:'authenticated',isolated:true,project,result:'committed',
+    actorAudit:hash('audit'),transaction:hash('credit'),source:hash('source'),historyBefore:hash('before'),
+    historyAfter:hash('before'),duplicateMutations:0,unauthorizedWrites:0,at:now-300,bp:8,qmp:4,
+    before:{bp:0,qmp:0},after:{bp:8,qmp:4}};
+  const reversal={...credit,kind:'MentoringExtendedReversal',actorAudit:hash('audit2'),transaction:hash('reversal'),original:credit.transaction,
+    at:now-200,bp:-8,qmp:-4,before:credit.after,after:credit.before};
+  const observer=generateKeyPairSync('ed25519');
+  env.GENESIS_OBSERVER_KEY=observer.publicKey.export({type:'spki',format:'pem'});
+  const files={'owner.pub':env.GENESIS_OPERATOR_KEY,'observer.pem':observer.privateKey.export({type:'pkcs8',format:'pem'})};
+  for(const k of Object.keys(b.evidence)){
+    const data=JSON.stringify(k===credit.kind?credit:k===reversal.kind?reversal:{fixture:k});
+    files[k+'.receipt']=data;
+    b.evidence[k]='sha256:'+hash(data);
+  }
+  const raw=JSON.stringify(b);
+  const ownerSignature=sign(null,Buffer.from(raw),owner.privateKey).toString('base64');
+  env.GENESIS_OPERATOR_SIG=ownerSignature;
+  files['main.json']=JSON.stringify({at:now,project,financeHolds:0,pendingReviews:0,pendingTransitions:0,financeEnabled:false});
+  files['security.json']=JSON.stringify({evidence:b.evidence,releaseSha:b.releaseSha,result:'pass',transitionDigest:hash(raw)});
+  const installation=hash('install');
+  const feed={runtime,build:32,channel:'production',platform:'android',package:'org.mzbministry.buklod',
+    signatureVerified:true,capture:'native-pre-js',lostEvents:0,start:now-86400000,end:now,percent:0,eligible:1,assigned:0,
+    assignments:[{installation,arm:'baseline'}],totalAttempts:1,attempts:[{installation,attempt:hash('launch'),
+      at:now-1000,outcome:'ready',bundle:b.embeddedSha256,matched:true}]};
+  files['native.json']=JSON.stringify(feed);
+  return {env,files,input:{raw,ota,ownerSignature},credit,reversal,owner,feed,b};
+}
+test('collector issues a verifier-compatible packet only from matching protected evidence',()=>{
+  const {input,files,env,owner}=collectorData();
+  const collect=(delta={})=>collector.collect(input,k=>({...files,...delta})[k],now);
+  assert.match(verifyPacket(env,collect()),/^[a-f0-9]{64}$/);
+  for(const delta of [{'observer.pem':owner.privateKey.export({type:'pkcs8',format:'pem'})},
+    {'native.json':'{}'},{'security.json':'{}'},{'MentoringFinance.receipt':'tampered'},
+    {'main.json':JSON.stringify({...JSON.parse(files['main.json']),at:now-300001})},
+    {'main.json':JSON.stringify({...JSON.parse(files['main.json']),financeHolds:1})}])
+    assert.throws(()=>collect(delta));
+});
+test('collector refuses unlinked, unauthorized or history-changing reversals',()=>{
+  const {credit,reversal}=collectorData();
+  for(const delta of [{actorAudit:credit.actorAudit},{isolated:false},{role:'service_role'},{original:hash('other')},{qmp:-3},{bp:0},
+    {after:{bp:1,qmp:0}},{duplicateMutations:1},{unauthorizedWrites:1},{historyAfter:hash('different')}])
+    assert.throws(()=>collector.finance(credit,{...reversal,...delta}));
+});
+test('collector reconstructs the cohort and counts native crashes and individual relaunches',()=>{
+  const {feed,b}=collectorData();
+  const h={population:2,assigned:2,installs:2,starts:4,crashes:0,controlStarts:2,controlCrashes:0,percent:1,
+    start:feed.start,end:feed.end,transitionAt:feed.start,nativeDenominator:true,earlyCrashesCovered:true,
+    retainedRelaunch:true,signedCandidate:true,matchedBaseline:true,noIncident:true,legacyHealthy:true,
+    financialIntegrity:true,authHealthy:true,allObservedRelaunched:true,smallSampleApproved:true};
+  Object.assign(b,{action:'ten',health:h});
+  Object.assign(feed,{percent:1,updateId:b.updateId,eligible:2,assigned:2,totalAttempts:6});
+  const template=feed.attempts[0];
+  feed.assignments=[];feed.attempts=[];
+  for(const installation of [hash('a'),hash('b')]){
+    feed.assignments.push({installation,arm:'candidate'});
+    feed.attempts.push({...template,installation,attempt:hash(installation)});
+    for(const i of [1,2])feed.attempts.push({installation,attempt:hash(installation+i),at:now-10+i,
+      outcome:'ready',bundle,updateId:b.updateId});
+  }
+  collector.native(feed,b,now);
+  for(const delta of [{capture:'js'},{lostEvents:1},{eligible:145},{totalAttempts:5},{signatureVerified:false}])
+    assert.throws(()=>collector.native({...feed,...delta},b,now));
+  for(const delta of [{outcome:'early-crash'},{attempt:feed.attempts[1].attempt},{installation:feed.attempts[4].installation}]){
+    const f=structuredClone(feed);Object.assign(f.attempts[2],delta);
+    assert.throws(()=>collector.native(f,b,now));
+  }
+});
