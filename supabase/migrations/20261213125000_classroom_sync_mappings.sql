@@ -62,3 +62,30 @@ begin
 end; $$;
 revoke all on function public.buklod_classroom_register_attendance_mapping_v1(uuid,uuid,uuid,numeric,numeric,numeric,numeric),public.buklod_classroom_register_quiz_mapping_v1(uuid,uuid,uuid,uuid),public.buklod_classroom_refresh_mapped_records_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_classroom_register_attendance_mapping_v1(uuid,uuid,uuid,numeric,numeric,numeric,numeric),public.buklod_classroom_register_quiz_mapping_v1(uuid,uuid,uuid,uuid),public.buklod_classroom_refresh_mapped_records_v1(uuid) to authenticated;
+
+-- Faculty-visible source catalog, bounded and scoped; no student data returned.
+create function public.buklod_classroom_source_catalog_v1(p_classroom_id uuid,p_search text default '')
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare a jsonb; q jsonb; needle text:=left(coalesce(p_search,''),100);
+begin
+ if auth.uid() is null or not exists(select 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=auth.uid() and c.status='ACTIVE') then
+ raise exception 'Active classroom ownership required'; end if;
+ select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) into a from (
+ select e.id,e.title,e.starts_at, m.category_id,m.present_score,m.late_score,m.absent_score,m.excused_score
+ from public.attendance_events e join public.buklod_classroom_cluster_links l on l.scope_id=e.scope_id
+ left join public.buklod_classroom_attendance_mappings m on m.classroom_id=l.classroom_id and m.event_id=e.id
+ where l.classroom_id=p_classroom_id and coalesce(public.can_manage_buklod_attendance_event(e.id,auth.uid()),false)
+ and coalesce(e.attendance_close_at,e.ends_at) is not null and greatest(e.attendance_close_at,e.ends_at)<=now()
+ and strpos(lower(coalesce(e.title,'')),lower(needle))>0
+ order by e.starts_at desc,e.id limit 100) x;
+ select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) into q from (
+ select e.id as exam_id,e.title,s.id as section_id,s.name as section_name,m.category_id
+ from public.buklod_quiz_exams e join public.buklod_quiz_sections s on s.exam_id=e.id
+ left join public.buklod_classroom_quiz_mappings m on m.classroom_id=p_classroom_id and m.exam_id=e.id and m.section_id=s.id
+ where e.owner_user_id=auth.uid() and coalesce(public.buklod_quiz_is_examiner(auth.uid()),false)
+ and strpos(lower(coalesce(e.title,'')||' '||coalesce(s.name,'')),lower(needle))>0
+ order by e.title,s.name,s.id limit 100) x;
+ return jsonb_build_object('attendance',a,'quiz',q);
+end; $$;
+revoke all on function public.buklod_classroom_source_catalog_v1(uuid,text) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_source_catalog_v1(uuid,text) to authenticated;
