@@ -261,10 +261,23 @@ async function run() {
       await verifyBytes(live,ota.bundleSha256);
     }
     assert.deepEqual(approved(),{ota,backend});
+    if(step==='web'){
+      const {web}=require('./genesis-release-web.cjs');
+      const {verifyPendingWeb}=require('./genesis-release-store.cjs');
+      return await web({b:backend,cli,claim:()=>claim(backend,raw,true),check:async pending=>{
+        check();
+        if(pending){
+          await verifyPendingWeb(backend,raw);
+          routing(backend,100);
+          await legacyCheck(backend);
+          assert.equal((await manifest(runtime,target))?.id,backend.updateId);
+        }
+      }});
+    }
     const external=step==='publish'||Object.hasOwn(after,step);
     const finish=await claim(backend,raw,external);
     if(!external){
-      console.log('Protected transition completed',step,{cutoffActivated:step==='cutoff',webAuthorized:step==='web',webDeployed:false});
+      console.log('Protected transition completed',step,{cutoffActivated:step==='cutoff'});
       return;
     }
     // A durable pending entry blocks every retry, including uncertain writes.

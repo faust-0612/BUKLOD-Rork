@@ -38,4 +38,17 @@ async function claim(b,raw,external) {
   console.log('Genesis transition digest',digest);
   return ()=>transaction(finish);
 }
-module.exports={claim};
+async function verifyPendingWeb(b,raw) {
+  assert.equal(b.action,'web');
+  const {effects}=await import('./db-reconcile/compose-genesis-release-v2.mjs');
+  const release={releaseSha:b.releaseSha,artifactSourceSha:b.sourceSha,bundleSha256:b.bundleSha256,
+    runtime:b.runtime,legacyManifestId:b.legacyManifestId,legacyCutoffDisabled:true,proofs:b.evidence};
+  transaction([
+    "select set_config('buklod.release',"+json(release)+",true) is not null;",
+    "do $$ begin if not exists(select from private.genesis32_steps where action='web' "+
+    "and digest='"+hash(raw)+"' and completed_at is null) or exists("+
+    "select from private.genesis32_steps where action='contain') then raise exception 'Web claim lost'; end if; end $$;",
+    effects('web',true)
+  ].join('\n'));
+}
+module.exports={claim,verifyPendingWeb};
