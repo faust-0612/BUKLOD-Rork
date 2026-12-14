@@ -1,3 +1,5 @@
+import { wallPhotoCapacity, WALL_STORAGE_NOTICE } from '@/lib/communityWallLean';
+import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import BuklodSubmissionAdSlot from '@/components/BuklodSubmissionAdSlot';
 import { warmBuklodAdOpportunity, showBuklodAdOpportunity } from '@/lib/buklodAdOpportunities';
 import React,{useEffect,useMemo,useState}from'react';
@@ -24,6 +26,7 @@ type ResourceDraft={uri:string;name:string;mimeType:string;size:number};
 type Pot=0|5|10;
 
 export default function CommunityCreateScreen(){
+ const photoCapacity=wallPhotoCapacity(useRuntimeConfig().config?.features);
  const{user}=useAuth();const{theme}=useBuklodTheme();
  const[kind,setKind]=useState<BuklodCommunityKind>('open_discussion');const[showTypes,setShowTypes]=useState(false);const[showSettings,setShowSettings]=useState(false);
  const[privacy,setPrivacy]=useState<BuklodCommunityPrivacy>('public');const[momentMode,setMomentMode]=useState<BuklodMomentMode>('add_yours');const[rewardPot,setRewardPot]=useState<Pot>(0);
@@ -34,10 +37,16 @@ export default function CommunityCreateScreen(){
  const needsTitle=kind==='resource'||kind==='challenge';const canPot=supportsCommunityRewardPot(kind);const canHideIdentity=kind!=='resource';
 
  function chooseKind(value:BuklodCommunityKind){setKind(value);setShowTypes(false);if(value!=='moment')setPhoto(null);if(value!=='resource')setResource(null);if(value==='resource')setPrivacy('public');if(!supportsCommunityRewardPot(value))setRewardPot(0);}
- async function choosePhoto(){const picked=await pickCommunityPhotos({remaining:1,maxPhotos:1});if(picked[0]){setPhoto({uri:picked[0].uri});setResource(null);}}
+ async function choosePhoto(){
+  if(!photoCapacity)return Alert.alert('Community',WALL_STORAGE_NOTICE);
+  const picked=await pickCommunityPhotos({remaining:1,maxPhotos:1});if(picked[0]){setPhoto({uri:picked[0].uri});setResource(null);}}
  async function chooseResource(){const result=await DocumentPicker.getDocumentAsync({multiple:false,copyToCacheDirectory:true});if(result.canceled||!result.assets?.[0])return;const file=result.assets[0];const draft:ResourceDraft={uri:file.uri,name:file.name||'resource',mimeType:String(file.mimeType||'application/octet-stream').toLowerCase(),size:Number(file.size??0)};const invalid=validateBuklodResource(draft);if(invalid)return Alert.alert('Resource',invalid);setPrivacy('public');setResource(draft);setPhoto(null);if(!title.trim())setTitle(draft.name.replace(/\.[^.]+$/,''));}
  async function publish(){
-  if(!user?.id||busy)return;const text=body.trim();if(!text&&!photo&&!resource)return Alert.alert('Community','Write something, add a photo, or attach a helpful Resource.');if(needsTitle&&!title.trim())return Alert.alert('Community','Add a short title.');
+  if(!user?.id||busy)return;
+  if(photo&&!photoCapacity)return Alert.alert('Community',WALL_STORAGE_NOTICE,[
+   {text:'Keep draft',style:'cancel'},{text:'Remove photo',onPress:()=>setPhoto(null)}
+  ]);
+  const text=body.trim();if(!text&&!photo&&!resource)return Alert.alert('Community','Write something, add a photo, or attach a helpful Resource.');if(needsTitle&&!title.trim())return Alert.alert('Community','Add a short title.');
   const shield=scanBuklodCommunityPrivacy(`${title}\n${text}`);if(shield.hardBlock)return Alert.alert('Cannot post',shield.warnings.join('\n'));if(shield.warnings.some(v=>/phone|email|address/i.test(v)))return Alert.alert('Privacy Shield',privacy==='anonymous'?'Remove identifying details first. Your name is hidden from the community, but details inside the post can still identify you.':'Remove identifying contact/address details before publishing.');
   const options=kind==='poll'?pollText.split('\n').map(v=>v.trim()).filter(Boolean).slice(0,8):[];if(kind==='poll'&&options.length<2)return Alert.alert('Poll','Add at least two choices, one per line.');if(kind==='moment'&&!photo)return Alert.alert('Moment','Add a photo first.');if(kind==='resource'&&!resource)return Alert.alert('Resource','Choose a helpful file first.');if(kind==='resource'&&privacy==='anonymous')return Alert.alert('Resource','Helpful files show the sharer name so file ownership stays clear.');
   setBusy(true);let uploadedMomentPath:string|null=null;
@@ -62,7 +71,7 @@ export default function CommunityCreateScreen(){
   <TextInput multiline value={body} onChangeText={setBody} placeholder={prompt} placeholderTextColor={theme.textMuted} style={[s.body,{color:theme.textPrimary}]}/>
   {['resource','challenge','question'].includes(kind)?<TextInput value={topic} onChangeText={setTopic} placeholder="Topic (optional)" placeholderTextColor={theme.textMuted} style={[s.topic,{color:theme.textPrimary,borderColor:theme.border}]}/>:null}
   {kind==='poll'?<View style={[s.panel,{backgroundColor:theme.surfaceMuted}]}><Text style={[s.label,{color:theme.textMuted}]}>CHOICES · ONE PER LINE</Text><TextInput multiline value={pollText} onChangeText={setPollText} style={[s.poll,{color:theme.textPrimary}]}/></View>:null}
-  {kind==='moment'?<Pressable onPress={()=>void choosePhoto()} style={[s.pick,{borderColor:theme.border,backgroundColor:theme.surface}]}>{photo?<Image source={{uri:photo.uri}} style={s.photo}/>:<><MaterialCommunityIcons name="image-plus" size={30} color={theme.accent}/><Text style={[s.pickTitle,{color:theme.textPrimary}]}>Add a photo</Text><Text style={[s.hint,{color:theme.textMuted}]}>This can grow into a shared Moment.</Text></>}</Pressable>:null}
+  {kind==='moment'&&!photoCapacity&&!photo?<Text style={{color:theme.textMuted}}>{WALL_STORAGE_NOTICE}</Text>:kind==='moment'?<Pressable onPress={()=>void choosePhoto()} style={[s.pick,{borderColor:theme.border,backgroundColor:theme.surface}]}>{photo?<Image source={{uri:photo.uri}} style={s.photo}/>:<><MaterialCommunityIcons name="image-plus" size={30} color={theme.accent}/><Text style={[s.pickTitle,{color:theme.textPrimary}]}>Add a photo</Text><Text style={[s.hint,{color:theme.textMuted}]}>This can grow into a shared Moment.</Text></>}</Pressable>:null}
   {kind==='resource'?<Pressable onPress={()=>void chooseResource()} style={[s.pick,{borderColor:theme.border,backgroundColor:theme.surface}]}><MaterialCommunityIcons name={resource?'file-check-outline':'file-plus-outline'} size={30} color={theme.accent}/><Text style={[s.pickTitle,{color:theme.textPrimary}]}>{resource?.name||'Choose a helpful file'}</Text><Text style={[s.hint,{color:theme.textMuted}]}>{resource?`${Math.max(.01,resource.size/1024/1024).toFixed(2)} MB`:'PDF, Office, text, CSV, or image · max 20 MB'}</Text></Pressable>:null}
   <Pressable onPress={()=>setShowSettings(v=>!v)} style={[s.settingsRow,{borderColor:theme.border}]}><MaterialCommunityIcons name={privacy==='anonymous'?'incognito':'earth'} size={18} color={theme.textMuted}/><Text style={[s.settingsText,{color:theme.textMuted}]}>{BUKLOD_COMMUNITY_PRIVACY_LABELS[privacy]}{kind==='moment'?` · ${BUKLOD_MOMENT_MODE_LABELS[momentMode]}`:''}{canPot&&rewardPot?` · ${rewardPot} Point help pool`:''}</Text><MaterialCommunityIcons name={showSettings?'chevron-up':'chevron-down'} size={18} color={theme.textMuted}/></Pressable>
   {showSettings?<View style={[s.settingsPanel,{backgroundColor:theme.surfaceMuted}]}>{canHideIdentity?<><Text style={[s.label,{color:theme.textMuted}]}>IDENTITY</Text><View style={s.row}>{(['public','anonymous']as BuklodCommunityPrivacy[]).map(value=><Pressable key={value} onPress={()=>setPrivacy(value)} style={[s.choice,{borderColor:privacy===value?theme.accent:theme.border,backgroundColor:privacy===value?theme.accentSoft:theme.surface}]}><MaterialCommunityIcons name={value==='anonymous'?'incognito':'account-outline'} size={17} color={privacy===value?theme.accent:theme.textMuted}/><Text style={[s.choiceText,{color:privacy===value?theme.accent:theme.textMuted}]}>{BUKLOD_COMMUNITY_PRIVACY_LABELS[value]}</Text></Pressable>)}</View>{privacy==='anonymous'?<Text style={[s.note,{color:theme.textMuted}]}>Your name and media storage identity are hidden from the community. BUKLOD still keeps your account identity privately for safety.</Text>:null}</>:<Text style={[s.note,{color:theme.textMuted}]}>Resource posts show the sharer so people know who provided the file.</Text>}
