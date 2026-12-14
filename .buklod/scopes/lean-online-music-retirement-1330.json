@@ -25,11 +25,11 @@
     "navigation-scroll"
   ],
   "regressionTests": [
-    "tests/lean-online-music-retirement-1330.test.mjs"
+    "tests/lean-wall-online-music-retirement-1330.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/scopes/lean-online-music-retirement-1330.json",
-    "tests/lean-online-music-retirement-1330.test.mjs",
+    "tests/lean-wall-online-music-retirement-1330.test.mjs",
     "src/lib/buklodPostCreatives.ts",
     "src/lib/buklodMusicAdmin.ts",
     "src/components/BuklodPremiumMusicDeck.tsx",
@@ -45,7 +45,7 @@
         "No deletion of stored music until verified private archive and restore; no new paid service."
       ],
       "tests": [
-        "tests/lean-online-music-retirement-1330.test.mjs"
+        "tests/lean-wall-online-music-retirement-1330.test.mjs"
       ]
     },
     {
@@ -57,7 +57,7 @@
         "No deletion of stored music until verified private archive and restore; no new paid service."
       ],
       "tests": [
-        "tests/lean-online-music-retirement-1330.test.mjs"
+        "tests/lean-wall-online-music-retirement-1330.test.mjs"
       ]
     }
   ]
