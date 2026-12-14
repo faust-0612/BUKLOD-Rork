@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "objective": "Remove only the verified duplicate group feed index to reduce Wall write overhead and space.",
+  "baseRef": "3ef7499e94adfcb1f3b4f6a96613588add1a0df8",
+  "productionBaselineEvidence": "Live pg_index and pg_depend confirmed two valid identical nonunique btrees without dependents. No OTA parity claim.",
+  "chosenApproach": "Match both definitions under a nonwaiting lock and restrict removal to the redundant index.",
+  "selectionRationale": "The remaining valid index covers the same sort and columns without dual write overhead.",
+  "alternativeApproaches": [
+    "Retain duplicate writes and reclaim no space.",
+    "Rebuild both indexes, adding temporary disk use and write load."
+  ],
+  "acceptanceChecks": [
+    "Reapply safely after removal.",
+    "Keep all fixture rows and the canonical group index.",
+    "Refuse mismatched indexes before any drop."
+  ],
+  "preserveBehaviors": [
+    "Retain all Wall rows and the identical group feed access path.",
+    "Preserve ownership, RLS, ads and financial writes."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "Wall feed query performance"
+  ],
+  "regressionTests": [
+    "supabase/tests/lean_wall_index_database.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-wall-index.json",
+    "supabase/tests/lean_wall_index_database.sql",
+    "supabase/migrations/20261214171000_lean_wall_duplicate_index.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Remove only the verified duplicate group feed index to reduce Wall write overhead and space.",
+      "preservedBehaviors": [
+        "Retain all Wall rows and the identical group feed access path.",
+        "Preserve ownership, RLS, ads and financial writes."
+      ],
+      "tests": [
+        "supabase/tests/lean_wall_index_database.sql"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Remove only the verified duplicate group feed index to reduce Wall write overhead and space.",
+      "preservedBehaviors": [
+        "Retain all Wall rows and the identical group feed access path.",
+        "Preserve ownership, RLS, ads and financial writes."
+      ],
+      "tests": [
+        "supabase/tests/lean_wall_index_database.sql"
+      ]
+    }
+  ]
+}
