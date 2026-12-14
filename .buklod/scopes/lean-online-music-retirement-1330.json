@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
   "objective": "Retire hosted BUKLOD Music per owner direction and eliminate unnecessary catalog reads, player polling, soundtrack signing and new hosted uploads.",
-  "baseRef": "main",
+  "baseRef": "534f938d0d62e03a019dd11382adedc55a9f9787",
   "productionBaselineEvidence": "Verified live catalog: 253 tracks, all deactivated on owner instruction; 253 private objects totaling 685392467 bytes remain; 25 post creative references preserved. Actual bytes and previous signed URLs require separate verification.",
   "chosenApproach": "Use one disabled online-music policy in existing shared helper, gate hosted deck/picker and uploads, preserve existing Wall motion and offline Hymns.",
   "selectionRationale": "Reduce egress and unnecessary queries now while preserving the owner's original media for offline replacement.",
