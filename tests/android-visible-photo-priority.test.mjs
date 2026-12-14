@@ -9,11 +9,12 @@ test('Android visible media always wins over speculative media prefetch', () => 
   }
 });
 
-test('Existing website/iOS prefetch remains available when online', () => {
-  assert.equal(allow('web','normal'), true);
-  assert.equal(allow('ios','normal'), true);
-  assert.equal(allow('web','degraded'), true);
-  assert.equal(allow('ios','offline'), false);
+test('Free-first web and iOS also skip speculative photo downloads', () => {
+  for (const platform of ['web','ios']) {
+    for (const quality of ['normal','degraded','offline']) {
+      assert.equal(allow(platform, quality), false);
+    }
+  }
 });
 
 test('Wall does not sign a burst of background Android photo URLs', () => {
@@ -21,7 +22,7 @@ test('Wall does not sign a burst of background Android photo URLs', () => {
   const start = wall.indexOf('if (allowBackgroundCommunityPhotoPrefetch(Platform.OS, classifyNetworkQuality())) {');
   const sign = wall.indexOf('firstVisibleMedia.map(', start);
   const prefetch = wall.indexOf('prefetchCommunityMedia(urls)', sign);
-  const after = wall.indexOf('// COMMUNITY_AUTHOR_CIRCLE_RANK', prefetch);
+  const after = wall.indexOf('const [rankResult, clusterMap] = await rankAndClusterPromise;', prefetch);
   assert.ok(start >= 0 && sign > start && prefetch > sign && after > prefetch);
   assert.ok(wall.slice(prefetch, after).includes('      .catch(()=>undefined);\n    }'));
 });
