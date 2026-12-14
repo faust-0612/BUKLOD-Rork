@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
   "objective": "Restrict legacy Wall media paths at Storage policy checks.",
-  "baseRef": "3ef7499e94adfcb1f3b4f6a96613588add1a0df8",
+  "baseRef": "d2d60f6c7571161fd7a097053677493749f524cb",
   "productionBaselineEvidence": "Live storage.objects has owner, group and exact scope INSERT policies. No OTA parity claim.",
   "chosenApproach": "Intersect existing RLS using restrictive policies for new writes.",
   "selectionRationale": "Known moving media paths can be blocked even without metadata during preflight.",
