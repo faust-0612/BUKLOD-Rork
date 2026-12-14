@@ -25,12 +25,14 @@
     "wall-media"
   ],
   "regressionTests": [
-    "tests/lean-anonymous-wall-capacity-security-1330.test.mjs"
+    "tests/lean-anonymous-wall-capacity-security-1330.test.mjs",
+    "supabase/tests/lean_anonymous_wall_capacity_security.sql"
   ],
   "allowedPaths": [
     ".buklod/scopes/lean-anonymous-wall-capacity-1330.json",
     "tests/lean-anonymous-wall-capacity-security-1330.test.mjs",
-    "supabase/functions/buklod-community-ai/index.ts"
+    "supabase/functions/buklod-community-ai/index.ts",
+    "supabase/tests/lean_anonymous_wall_capacity_security.sql"
   ],
   "lockedFeatureChanges": [
     {
@@ -42,7 +44,8 @@
         "No new public endpoint, service, credentials or paid infrastructure."
       ],
       "tests": [
-        "tests/lean-anonymous-wall-capacity-security-1330.test.mjs"
+        "tests/lean-anonymous-wall-capacity-security-1330.test.mjs",
+        "supabase/tests/lean_anonymous_wall_capacity_security.sql"
       ]
     },
     {
@@ -54,7 +57,8 @@
         "No new public endpoint, service, credentials or paid infrastructure."
       ],
       "tests": [
-        "tests/lean-anonymous-wall-capacity-security-1330.test.mjs"
+        "tests/lean-anonymous-wall-capacity-security-1330.test.mjs",
+        "supabase/tests/lean_anonymous_wall_capacity_security.sql"
       ]
     }
   ]
