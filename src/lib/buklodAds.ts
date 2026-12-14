@@ -112,6 +112,7 @@ async function prepareInterstitial(
   );
   listenerCleanup.push(
     interstitial.addAdEventListener(AdEventType.CLOSED, () => {
+      if (interstitial !== ad) return;
       recordBuklodAdEvent(
         'interstitial',
         'ad_dismissed',
@@ -183,6 +184,43 @@ export function warmBuklodInterstitial(
 
 type EntryBreakGuard = { canStart: () => boolean; onStart: () => void };
 
+// Android resolves show() on dispatch. Wait for the creative to close
+// before navigating, without trapping a user when the SDK loses a callback.
+function showEntryBreak(ad: InterstitialAd): Promise<boolean> {
+  return new Promise(resolve => {
+    let done = false;
+    let opened = false;
+    const off: Array<() => void> = [];
+    let timer: ReturnType<typeof setTimeout>;
+    const finish = (shown: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      for (const unsubscribe of off) { try { unsubscribe(); } catch {} }
+      if (interstitial === ad) {
+        cleanupInterstitialListeners();
+        interstitial = null;
+        if (!shown) nextLoadAt = Date.now() + INTERSTITIAL_FAILURE_BACKOFF_MS;
+      }
+      resolve(shown);
+    };
+    timer = setTimeout(() => finish(false), 2500);
+    try {
+      off.push(ad.addAdEventListener(AdEventType.OPENED, () => {
+        if (done || opened) return;
+        opened = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(true), 120000);
+      }));
+      off.push(ad.addAdEventListener(AdEventType.CLOSED, () => finish(opened)));
+      off.push(ad.addAdEventListener(AdEventType.ERROR, () => finish(opened)));
+      void ad.show().catch(() => finish(opened));
+    } catch {
+      finish(opened);
+    }
+  });
+}
+
 export async function maybeShowBuklodInterstitial(
   reason: BuklodNaturalInterstitialReason,
   placementId = `interstitial_${reason}`,
@@ -234,6 +272,12 @@ export async function maybeShowBuklodInterstitial(
     // Mark the creative consumed before calling the native bridge.
     interstitialLoaded = false;
     entry?.onStart();
+    if (entry) {
+      const shown = await showEntryBreak(interstitial);
+      // Cadence remains locked until persistence finishes. Navigation need not wait.
+      void finishBuklodFullScreenAd(shown);
+      return shown;
+    }
     await interstitial.show();
     await finishBuklodFullScreenAd(true);
     return true;

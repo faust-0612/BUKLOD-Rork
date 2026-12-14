@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
   "objective": "Increase Android ad coverage at explicit Home content-entry natural breaks using previously loaded interstitials without blocking essential tasks.",
-  "baseRef": "main",
+  "baseRef": "534f938d0d62e03a019dd11382adedc55a9f9787",
   "productionBaselineEvidence": "Owner reports some Android users see no ads; existing controller prewarms interstitials but Home Bible/KL/Hymn shortcut buttons previously opened directly. Actual device fill and revenue not yet established.",
   "chosenApproach": "Allowlist three content entries; reuse existing global cadence, consent/preloaded SDK instance, safety checks and ad-light pass. Bound local pre-show decision and reject late eligibility.",
   "selectionRationale": "Increase eligible ad opportunities without per-click ads, app-open ads or new infrastructure.",

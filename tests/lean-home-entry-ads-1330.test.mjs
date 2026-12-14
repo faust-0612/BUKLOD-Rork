@@ -7,7 +7,9 @@ import vm from 'node:vm';
 const read = p => readFileSync(new URL('../'+p, import.meta.url), 'utf8');
 const native = read('src/lib/buklodAds.ts');
 
-function fixture() {
+function fixture(manual=false) {
+  const listeners=new Map();
+  const emit=event=>listeners.get(event)?.();
   let state={pathname:'/hub',remoteFeatures:{ads_all:true}};
   let allowed=true, pass=false, reserve=true, loaded=true, shown=0, finished=[], requests=0;
   let pendingCheck=null;
@@ -25,13 +27,17 @@ function fixture() {
     warmBuklodInterstitial:()=>{requests++},
     recordBuklodAdEvent:()=>{}, cleanupInterstitialListeners:()=>{},
     INTERSTITIAL_FAILURE_BACKOFF_MS:60000,nextLoadAt:0,
-    interstitial:{show:async()=>{shown++}},
+    AdEventType:{OPENED:'opened', CLOSED:'closed', ERROR:'error'},
+    interstitial:{
+      addAdEventListener:(event,fn)=>{listeners.set(event,fn);return ()=>listeners.delete(event)},
+      show:async()=>{shown++;if(!manual){emit('opened');emit('closed');}}
+    },
     get interstitialLoaded(){return loaded},set interstitialLoaded(v){loaded=v},
     setTimeout:fn=>{timers.set(++id,fn);return id},
     clearTimeout:key=>timers.delete(key),
   };
   const api=vm.runInNewContext(stripTypeScriptTypes(source)+'\n({maybeShowBuklodEntryInterstitial,maybeShowBuklodInterstitial})',env);
-  return {...api, state, setAllowed:v=>allowed=v,setPass:v=>pass=v,setReserve:v=>reserve=v,
+  return {...api, state, emit, listeners, setAllowed:v=>allowed=v,setPass:v=>pass=v,setReserve:v=>reserve=v,
     setLoaded:v=>loaded=v,setPending:v=>pendingCheck=v, stats:()=>({shown,finished,requests}),
     expire:()=>{for(const fn of [...timers.values()])fn()}};
 }
@@ -72,4 +78,31 @@ test('Home taps are single-flight and Quiz/web remain direct; no route-effect di
   assert.match(home,/if \(sameScreen\(\)\) router\.push\(item\.route/);
   assert.match(read('src/lib/buklodAds.web.ts'),/maybeShowBuklodEntryInterstitial/);
   assert.doesNotMatch(read('src/components/BuklodAdSafetyRouteBridge.tsx'),/maybeShowBuklodEntryInterstitial/);
+});
+
+test('native dispatch and open do not complete navigation before dismissal',async()=>{
+  const f=fixture(true);
+  const result=f.maybeShowBuklodEntryInterstitial('/bible',()=>true);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(f.stats().shown,1);
+  assert.deepEqual(f.stats().finished,[]);
+  f.emit('opened');
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(f.stats().finished,[]);
+  f.emit('closed');
+  assert.equal(await result,true);
+  assert.deepEqual(f.stats().finished,[true]);
+  assert.equal(f.listeners.size,0);
+});
+test('failed or missing callbacks release the reservation exactly once',async()=>{
+  for(const error of [true,false]){
+    const f=fixture(true);
+    const result=f.maybeShowBuklodEntryInterstitial('/faith/hymns',()=>true);
+    await new Promise(r=>setImmediate(r));
+    if(error) f.emit('error'); else f.expire();
+    assert.equal(await result,false);
+    f.emit('closed');
+    assert.deepEqual(f.stats().finished,[false]);
+    assert.equal(f.listeners.size,0);
+  }
 });
