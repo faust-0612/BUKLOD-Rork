@@ -1,6 +1,6 @@
 {
   "contractVersion": 2,
-  "objective": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+  "objective": "Bound new Wall attachments and reduce initial Wall and Connect reads and stagger unread badge queries on simultaneous login.",
   "baseRef": "de11ff52b37f15aa4f412369473c917c17554eec",
   "productionBaselineEvidence": "Issue 1330 reports 118 videos totaling 3570.48 MiB. OTA parity and a production-equivalent load environment remain unverified.",
   "chosenApproach": "Separate read and write limits. Encode one JPEG with bounded attempts and check storage metadata in a pending database guard.",
@@ -27,7 +27,7 @@
     "backend-security"
   ],
   "regressionTests": [
-    "tests/lean-wall-navigation-connect-media.test.mjs",
+    "tests/lean-wall-scope-navigation-connect-media.test.mjs",
     "supabase/tests/lean_wall_1330.sql"
   ],
   "allowedPaths": [
@@ -42,63 +42,64 @@
     "src/lib/communityWallLean.ts",
     "src/lib/performanceScale.ts",
     "src/lib/uploadCommunityVideoFile.ts",
+    "src/providers/NotificationProvider.tsx",
     "supabase/functions/buklod-community-ai/index.ts",
     "supabase/pending/lean_wall_1330.sql",
     "supabase/tests/lean_wall_1330.sql",
-    "tests/lean-wall-navigation-connect-media.test.mjs"
+    "tests/lean-wall-scope-navigation-connect-media.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
       "id": "app-runtime",
-      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads and stagger unread badge queries on simultaneous login.",
       "preservedBehaviors": [
         "Keep historical media readable and caption changes independent of upload limits.",
         "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
         "Retain paginated Connect history and existing offline and scope boundaries."
       ],
       "tests": [
-        "tests/lean-wall-navigation-connect-media.test.mjs"
+        "tests/lean-wall-scope-navigation-connect-media.test.mjs"
       ]
     },
     {
       "id": "wall-media",
-      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads and stagger unread badge queries on simultaneous login.",
       "preservedBehaviors": [
         "Keep historical media readable and caption changes independent of upload limits.",
         "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
         "Retain paginated Connect history and existing offline and scope boundaries."
       ],
       "tests": [
-        "tests/lean-wall-navigation-connect-media.test.mjs"
+        "tests/lean-wall-scope-navigation-connect-media.test.mjs"
       ]
     },
     {
       "id": "navigation-auth",
-      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads and stagger unread badge queries on simultaneous login.",
       "preservedBehaviors": [
         "Keep historical media readable and caption changes independent of upload limits.",
         "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
         "Retain paginated Connect history and existing offline and scope boundaries."
       ],
       "tests": [
-        "tests/lean-wall-navigation-connect-media.test.mjs"
+        "tests/lean-wall-scope-navigation-connect-media.test.mjs"
       ]
     },
     {
-      "id": "connect-ptt-calls",
-      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "id": "cluster-faith",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads and stagger unread badge queries on simultaneous login.",
       "preservedBehaviors": [
         "Keep historical media readable and caption changes independent of upload limits.",
         "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
         "Retain paginated Connect history and existing offline and scope boundaries."
       ],
       "tests": [
-        "tests/lean-wall-navigation-connect-media.test.mjs"
+        "tests/lean-wall-scope-navigation-connect-media.test.mjs"
       ]
     },
     {
       "id": "backend-security",
-      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads and stagger unread badge queries on simultaneous login.",
       "preservedBehaviors": [
         "Keep historical media readable and caption changes independent of upload limits.",
         "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",

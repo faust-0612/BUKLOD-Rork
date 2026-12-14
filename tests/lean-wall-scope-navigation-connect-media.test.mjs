@@ -50,3 +50,32 @@ test('Connect bounds opening and older reads with cursor and probe intact',()=>{
   assert.equal(older.pageSize,32);
   assert.equal(older.before,cursor);
 });
+
+test('cold start and foreground badge reads coalesce without delaying writes or crossing accounts',()=>{
+  const src=readFileSync('src/providers/NotificationProvider.tsx','utf8');
+  const part=src.slice(src.indexOf('  let timer:',src.indexOf('BUKLOD_5K_SCALE')),src.indexOf('  const receivedSub='));
+  let foreground, startup;
+  const timers=[];
+  let reads=0;
+  const accountKeyRef={current:'a'};
+  const env={
+    accountKeyRef,accountKey:'a',countSequence:{current:0},
+    refreshUnread:()=>reads++,
+    InteractionManager:{runAfterInteractions:fn=>{startup=fn;}},
+    subscribeConnectRead:()=>{},
+    AppState:{addEventListener:(_,fn)=>{foreground=fn;}},
+    setTimeout:(fn,delay)=>timers.push({fn,delay}),
+  };
+  vm.runInNewContext(stripTypeScriptTypes(part),env);
+  foreground('active');
+  startup();
+  foreground('active');
+  assert.equal(timers.length,1);
+  assert.ok(timers[0].delay>=150 && timers[0].delay<1000);
+  timers.shift().fn();
+  assert.equal(reads,1);
+  accountKeyRef.current='b';
+  foreground('active');
+  assert.equal(timers.length,0);
+  assert.match(src,/if\(error\)throw error;await refreshUnread\(\)/);
+});

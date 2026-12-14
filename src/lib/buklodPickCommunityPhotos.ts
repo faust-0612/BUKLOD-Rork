@@ -44,7 +44,7 @@ async function recoverAndroidCommunityLibrary(
 
     const documents = await DocumentPicker.getDocumentAsync({
       type: 'image/*',
-      multiple: true,
+      multiple: remainingPhotos > 1,
       copyToCacheDirectory: true,
     });
 
