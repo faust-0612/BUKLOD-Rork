@@ -1,3 +1,5 @@
+import { wallPhotoCapacity, WALL_STORAGE_NOTICE, checkWallPhotoCapacity } from '@/lib/communityWallLean';
+import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { WallPostStyleEditor } from '@/components/BuklodWallPostDesignPicker';
 import { useWallPostStyles, authorizeWallPostStyle, DEFAULT_WALL_POST_STYLE, persistWallPostStyle, isDefaultWallPostStyle, type WallPostStyle } from '@/lib/buklodWallPostStylePersistence';
@@ -559,6 +561,7 @@ function ScopedCommunitySession({
     isConnected,
     isInternetReachable,
   } = useNetwork();
+  const photoCapacity = wallPhotoCapacity(useRuntimeConfig().config?.features);
   const scopedOnline =
     isConnected &&
     isInternetReachable !== false;
@@ -1402,6 +1405,7 @@ function ScopedCommunitySession({
   /* PATCH_186B_PHOTO_EDITOR_SCOPE_FLOW */
   const choosePhoto =
     async () => {
+      if (!photoCapacity) return Alert.alert('Community', WALL_STORAGE_NOTICE);
       try {
         const picked =
           await pickCommunityPhotos({
@@ -1652,6 +1656,7 @@ function ScopedCommunitySession({
 
   const chooseGallery =
     async () => {
+      if (!photoCapacity) return Alert.alert('Community', WALL_STORAGE_NOTICE);
       if (busy || wallVideoBusy) {
         return;
       }
@@ -1828,6 +1833,7 @@ function ScopedCommunitySession({
         return;
       }
 
+      if (photos.length && !photoCapacity) return Alert.alert('Community', WALL_STORAGE_NOTICE);
       try { checkWallDraft(photos, !!wallVideo || !!communityGif || !!reel); }
       catch { return Alert.alert('Community', WALL_NOTICE); }
       if (
@@ -3095,6 +3101,7 @@ function ScopedCommunitySession({
         onEdit={
           item.is_owner
             ? async (nextBody, nextPhotos) => {
+       checkWallPhotoCapacity(photoCapacity, nextPhotos);
                 const saved =
                   await saveCommunityPostEdit({
                     postId: item.id,

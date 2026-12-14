@@ -1,0 +1,89 @@
+{
+  "contractVersion": 2,
+  "objective": "Pause optional new Wall photo uploads while Free storage capacity is exhausted.",
+  "baseRef": "cf4c52cfc8707dc8cc11d87bc9cd741d41da6096",
+  "productionBaselineEvidence": "Storage metadata totaled 7766704229 bytes against 800 MB budget. Android production OTA parity unverified.",
+  "chosenApproach": "Require explicit wall_photo_capacity_available=true in the existing runtime features for new optional Wall photos only. No extra network reads.",
+  "selectionRationale": "Fail closed for optional uploads during quota exhaustion without hiding historical posts or blocking essential writes.",
+  "alternativeApproaches": [
+    "Continue accepting a compressed photo every day despite insufficient space.",
+    "Block the shared bucket and risk blocking retained evidence."
+  ],
+  "acceptanceChecks": [
+    "Absent or false capacity rejects new photos.",
+    "Caption changes, attachment removal and text posts require no capacity.",
+    "Preserve queued drafts and require explicit user action to remove media."
+  ],
+  "preserveBehaviors": [
+    "Keep Wall text, past media, caption edits and attachment removal accessible.",
+    "Keep saved drafts intact and avoid silently dropping attachments.",
+    "Retain ads, educational resources, automatic submissions and all financial flows."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "faith-cluster"
+  ],
+  "regressionTests": [
+    "tests/lean-wall-scope-navigation-capacity.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-wall-capacity.json",
+    "tests/lean-wall-scope-navigation-capacity.test.mjs",
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/community/create.tsx",
+    "src/app/post/[id].tsx",
+    "src/components/BuklodExclusiveScopeCommunity.tsx",
+    "src/lib/communityWallLean.ts"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Pause optional new Wall photo uploads while Free storage capacity is exhausted.",
+      "preservedBehaviors": [
+        "Keep Wall text, past media, caption edits and attachment removal accessible.",
+        "Keep saved drafts intact and avoid silently dropping attachments.",
+        "Retain ads, educational resources, automatic submissions and all financial flows."
+      ],
+      "tests": [
+        "tests/lean-wall-scope-navigation-capacity.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Pause optional new Wall photo uploads while Free storage capacity is exhausted.",
+      "preservedBehaviors": [
+        "Keep Wall text, past media, caption edits and attachment removal accessible.",
+        "Keep saved drafts intact and avoid silently dropping attachments.",
+        "Retain ads, educational resources, automatic submissions and all financial flows."
+      ],
+      "tests": [
+        "tests/lean-wall-scope-navigation-capacity.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Pause optional new Wall photo uploads while Free storage capacity is exhausted.",
+      "preservedBehaviors": [
+        "Keep Wall text, past media, caption edits and attachment removal accessible.",
+        "Keep saved drafts intact and avoid silently dropping attachments.",
+        "Retain ads, educational resources, automatic submissions and all financial flows."
+      ],
+      "tests": [
+        "tests/lean-wall-scope-navigation-capacity.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Pause optional new Wall photo uploads while Free storage capacity is exhausted.",
+      "preservedBehaviors": [
+        "Keep Wall text, past media, caption edits and attachment removal accessible.",
+        "Keep saved drafts intact and avoid silently dropping attachments.",
+        "Retain ads, educational resources, automatic submissions and all financial flows."
+      ],
+      "tests": [
+        "tests/lean-wall-scope-navigation-capacity.test.mjs"
+      ]
+    }
+  ]
+}

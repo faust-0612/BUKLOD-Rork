@@ -19,3 +19,14 @@ export async function encodeWallPhoto<T extends {width:number; height:number; si
   }
   throw new Error('Could not fit this photo within 100 KiB. Choose another photo or post text only.');
 }
+
+// Only reopen optional Wall uploads after measured headroom is available.
+// RuntimeConfig's general featureEnabled() defaults missing keys to true.
+export function wallPhotoCapacity(features?: Record<string, boolean> | null) {
+  return features?.wall_photo_capacity_available === true;
+}
+export const WALL_STORAGE_NOTICE = 'New Wall photos are paused to save storage. You can still post text.';
+
+export function checkWallPhotoCapacity(available: boolean, photos?: readonly {mediaPath?: string | null}[]) {
+  if (!available && photos?.some(photo => !photo.mediaPath?.trim())) throw new Error(WALL_STORAGE_NOTICE);
+}
