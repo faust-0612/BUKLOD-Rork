@@ -2,9 +2,10 @@ import React,{useEffect,useRef} from 'react';
 import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import {useGenesisMotionAllowed} from '@/features/season2/genesis/GenesisVisuals';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import {Animated,Easing,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native';
+import { router, usePathname } from 'expo-router';
+import {Animated,Easing,Platform,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
+import { maybeShowBuklodEntryInterstitial } from '@/lib/buklodAds';
 
 const shortcuts = [
   {label:'Bible', icon:'book-open-page-variant-outline', route:'/bible'},
@@ -21,6 +22,14 @@ export default function BuklodExecutiveQuickAccess({active=true}:{active?:boolea
   const genesis=isGenesisPreviewBuild();
   const pulse=useRef(new Animated.Value(0)).current;
   const shouldAnimate=useGenesisMotionAllowed(active);
+  const entryBusy=useRef(false);
+  const pathname=usePathname();
+  const currentPath=useRef(pathname);
+  currentPath.current=pathname;
+  const entryActive=useRef(active);
+  entryActive.current=active;
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   useEffect(()=>{
     if(!genesis||!shouldAnimate){pulse.stopAnimation();pulse.setValue(0);return;}
     const animation=Animated.loop(Animated.timing(pulse,{toValue:1,duration:3200,
@@ -33,7 +42,24 @@ export default function BuklodExecutiveQuickAccess({active=true}:{active?:boolea
         contentContainerStyle={{ flexDirection:'row', gap:7, paddingVertical:1 }}>
         {shortcuts.map((item,index) => (
           <Pressable key={item.route} accessibilityRole="button" accessibilityLabel={'Open ' + item.label}
-            onPress={() => router.push(item.route as any)}
+            onPress={() => {
+              if (entryBusy.current || !entryActive.current) return;
+              if (Platform.OS !== 'android' || item.route === '/faith/bible-quiz' || item.route === '/feature-search') {
+                router.push(item.route as any);
+                return;
+              }
+              entryBusy.current=true;
+              const sourcePath=currentPath.current;
+              const sameScreen=()=>mounted.current && currentPath.current===sourcePath;
+              void (async()=>{
+                try { await maybeShowBuklodEntryInterstitial(item.route,()=>sameScreen() && entryActive.current); }
+                catch { /* Ads cannot prevent opening content. */ }
+                finally {
+                  entryBusy.current=false;
+                  if (sameScreen()) router.push(item.route as any);
+                }
+              })();
+            }}
             style={({pressed}) => ({
               minWidth: fontScale >= 1.4 ? 84 : 75, minHeight: 64,
               borderWidth:1, borderColor:theme.border,
