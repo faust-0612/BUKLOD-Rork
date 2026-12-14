@@ -20,16 +20,16 @@
     "Keep Explore search available on demand."
   ],
   "riskAreas": [
-    "Cluster membership cache",
-    "Explore search races"
+    "navigation-scroll",
+    "faith-cluster"
   ],
   "regressionTests": [
-    "tests/lean-cluster-discovery.test.mjs"
+    "tests/lean-cluster-navigation-discovery.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/scopes/lean-cluster-discovery.json",
     "src/app/clusters/index.tsx",
-    "tests/lean-cluster-discovery.test.mjs"
+    "tests/lean-cluster-navigation-discovery.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -41,7 +41,7 @@
         "Keep Explore search available on demand."
       ],
       "tests": [
-        "tests/lean-cluster-discovery.test.mjs"
+        "tests/lean-cluster-navigation-discovery.test.mjs"
       ]
     },
     {
@@ -53,7 +53,7 @@
         "Keep Explore search available on demand."
       ],
       "tests": [
-        "tests/lean-cluster-discovery.test.mjs"
+        "tests/lean-cluster-navigation-discovery.test.mjs"
       ]
     }
   ]
