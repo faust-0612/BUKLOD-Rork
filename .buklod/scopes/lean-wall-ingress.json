@@ -41,17 +41,6 @@
       "tests": [
         "supabase/tests/lean_wall_ingress_security.sql"
       ]
-    },
-    {
-      "id": "backend-security",
-      "reason": "Restrict legacy Wall media paths at Storage policy checks.",
-      "preservedBehaviors": [
-        "Keep historic media readable and other buckets unaffected.",
-        "Preserve ownership, RLS, ads and financial writes."
-      ],
-      "tests": [
-        "supabase/tests/lean_wall_ingress_security.sql"
-      ]
     }
   ]
 }
