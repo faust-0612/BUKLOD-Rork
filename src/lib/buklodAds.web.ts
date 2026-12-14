@@ -26,3 +26,11 @@ export async function maybeShowBuklodInterstitial(
 ): Promise<boolean> {
   return false;
 }
+
+// Web remains free of AdMob; never block an entry transition.
+export async function maybeShowBuklodEntryInterstitial(
+  _targetPath: string,
+  _stillCurrent: () => boolean,
+): Promise<boolean> {
+  return false;
+}
