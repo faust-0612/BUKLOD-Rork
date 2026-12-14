@@ -34,6 +34,7 @@ import {
   supabase,
 } from '@/lib/supabase';
 import { requestBuklodAudioFocus, subscribeBuklodAudioFocus } from '@/lib/buklodAudioFocus';
+import { onlineBuklodMusicEnabled } from '@/lib/buklodPostCreatives';
 
 
 type MusicTrack = {
@@ -59,6 +60,10 @@ function cleanText(
 
 
 export default function BuklodPremiumMusicDeck() {
+  return onlineBuklodMusicEnabled() ? <HostedMusicDeck /> : null;
+}
+
+function HostedMusicDeck() {
   const [
     tracks,
     setTracks,

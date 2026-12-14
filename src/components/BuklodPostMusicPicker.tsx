@@ -4,7 +4,7 @@ import BuklodMusicVideoMixPreview from '@/components/BuklodMusicVideoMixPreview'
 import {ActivityIndicator,FlatList,Modal,PanResponder,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {listBuklodPostMusic,type BuklodPostMusicTrack} from '@/lib/buklodPostCreatives';
+import {onlineBuklodMusicEnabled,listBuklodPostMusic,type BuklodPostMusicTrack} from '@/lib/buklodPostCreatives';
 import {BUKLOD_MUSIC_CATEGORIES,BUKLOD_MUSIC_PAGE_SIZE,type BuklodMusicFolder} from '@/lib/buklodMusicCategories';
 
 type Props={
@@ -53,7 +53,20 @@ function AudioMixSlider({label,value,onChange}:{label:string;value:number;onChan
    </View>
  </View>;
 }
-export default function BuklodPostMusicPicker({
+export default function BuklodPostMusicPicker(props:Props){
+ if(onlineBuklodMusicEnabled()) return <HostedMusicPicker {...props}/>;
+ return <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onClose}>
+  <View style={{flex:1,justifyContent:'center',padding:24,backgroundColor:'rgba(0,0,0,0.5)'}}>
+   <View style={{backgroundColor:'#fff',borderRadius:14,padding:20,gap:12}}>
+    <Text style={{fontWeight:'800',fontSize:16,color:'#183c31'}}>Online music retired</Text>
+    <Text style={{color:'#405d50'}}>Offline music will be available in a future update. You can still publish without music.</Text>
+    <Pressable accessibilityRole="button" onPress={()=>{props.onSelect(null,0,30);props.onClose();}}><Text style={{fontWeight:'800',color:'#195d47'}}>Continue without music</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={props.onClose}><Text style={{color:'#405d50'}}>Close</Text></Pressable>
+   </View>
+  </View>
+ </Modal>;
+}
+function HostedMusicPicker({
  visible,selectedId,selectedTrack,previewId,previewPlaying,previewDurationSeconds,
  clipStartSeconds,clipDurationSeconds,onClipChange,onSelect,onPreview,onScrub,
  musicVolume=1,videoVolume=1,videoPreviewUri,onVolumeChange,onClose,
