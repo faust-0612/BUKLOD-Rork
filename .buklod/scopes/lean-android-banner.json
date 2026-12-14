@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
   "objective": "Keep the original Android fallback banner deadline during list visibility and reservation updates.",
-  "baseRef": "d2d60f6c7571161fd7a097053677493749f524cb",
+  "baseRef": "118466cc24ff374d6ff654364b24c7a449acdc9a",
   "productionBaselineEvidence": "Android production manifest 01a208f7-4b2b-7b77-b1d4-5a7858edabee runtime 1.3.2. Reproduced missing pending deadline in main effects. Device delivery not verified.",
   "chosenApproach": "Tie deadline setup and disposal to pending SDK state separately from reservation eligibility.",
   "selectionRationale": "A changed viewport can rerun the gate while a reservation is still pending. The started flag prevents another timer from being set.",
