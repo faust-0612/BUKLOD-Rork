@@ -1,0 +1,63 @@
+{
+  "contractVersion": 2,
+  "objective": "Increase Android ad coverage at explicit Home content-entry natural breaks using previously loaded interstitials without blocking essential tasks.",
+  "baseRef": "main",
+  "productionBaselineEvidence": "Owner reports some Android users see no ads; existing controller prewarms interstitials but Home Bible/KL/Hymn shortcut buttons previously opened directly. Actual device fill and revenue not yet established.",
+  "chosenApproach": "Allowlist three content entries; reuse existing global cadence, consent/preloaded SDK instance, safety checks and ad-light pass. Bound local pre-show decision and reject late eligibility.",
+  "selectionRationale": "Increase eligible ad opportunities without per-click ads, app-open ads or new infrastructure.",
+  "alternativeApproaches": [
+    "Show on all taps, which violates AdMob guidance.",
+    "Wait for a network ad after navigation, which risks unexpected interruption."
+  ],
+  "acceptanceChecks": [
+    "Only selected Home Android content entries can show an already-loaded ad.",
+    "No-fill and timeout proceed without requesting or showing a late ad.",
+    "Global cadence and protected workflows remain unchanged.",
+    "Verify native SDK display/dismissal and navigation on RC before OTA."
+  ],
+  "preserveBehaviors": [
+    "Existing completion ads, global cadence, consent, kill switches, ad-light benefits and protected routes remain authoritative.",
+    "Quiz, emergency, forms, auto-submissions, records, rewards and web navigation remain independent of ads.",
+    "No new SDK, paid infrastructure, ad unit or database requests."
+  ],
+  "riskAreas": [
+    "ads-monetization",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/lean-home-entry-ads-1330.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-home-entry-ads-1330.json",
+    "tests/lean-home-entry-ads-1330.test.mjs",
+    "src/lib/buklodAds.ts",
+    "src/lib/buklodAds.web.ts",
+    "src/components/home/BuklodExecutiveQuickAccess.tsx"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Use existing interstitial inventory at explicit content-entry breaks with bounded pre-show eligibility.",
+      "preservedBehaviors": [
+        "Existing completion ads, global cadence, consent, kill switches, ad-light benefits and protected routes remain authoritative.",
+        "Quiz, emergency, forms, auto-submissions, records, rewards and web navigation remain independent of ads.",
+        "No new SDK, paid infrastructure, ad unit or database requests."
+      ],
+      "tests": [
+        "tests/lean-home-entry-ads-1330.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Use existing interstitial inventory at explicit content-entry breaks with bounded pre-show eligibility.",
+      "preservedBehaviors": [
+        "Existing completion ads, global cadence, consent, kill switches, ad-light benefits and protected routes remain authoritative.",
+        "Quiz, emergency, forms, auto-submissions, records, rewards and web navigation remain independent of ads.",
+        "No new SDK, paid infrastructure, ad unit or database requests."
+      ],
+      "tests": [
+        "tests/lean-home-entry-ads-1330.test.mjs"
+      ]
+    }
+  ]
+}
