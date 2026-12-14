@@ -89,6 +89,15 @@ Deno.serve(async (req: Request) => {
     const action = String(body?.action ?? '').trim();
 
     if (action === 'anonymous_upload_url') {
+      // Fail closed on optional Wall media while storage is over budget.
+      // This service-role signer bypasses Storage RLS; use only the explicit
+      // system-wide capacity flag, never a caller-provided value or scope override.
+      const { data: capacity, error: capacityError } = await admin.from('feature_flags')
+        .select('enabled').eq('feature_key', 'wall_photo_capacity_available')
+        .eq('scope', 'system').limit(2);
+      if (capacityError || capacity?.length !== 1 || capacity[0].enabled !== true) {
+        return json({ error: 'New Wall photos are paused to save storage. You can still post text.' }, 409);
+      }
       const mime = String(body?.mime_type ?? '').toLowerCase();
       const size = Number(body?.size_bytes ?? 0);
       if (mime !== 'image/jpeg') return json({ error: 'Anonymous Community media must be JPEG.' }, 400);
