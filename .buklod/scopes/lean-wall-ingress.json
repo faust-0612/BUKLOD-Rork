@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "objective": "Restrict legacy Wall media paths at Storage policy checks.",
+  "baseRef": "d2d60f6c7571161fd7a097053677493749f524cb",
+  "productionBaselineEvidence": "Live storage.objects has owner, group and exact scope INSERT policies. No OTA parity claim.",
+  "chosenApproach": "Intersect existing RLS using restrictive policies for new writes.",
+  "selectionRationale": "Known moving media paths can be blocked even without metadata during preflight.",
+  "alternativeApproaches": [
+    "Bucket-wide restrictions would affect unrelated uploads.",
+    "Client-only validation leaves old clients unguarded."
+  ],
+  "acceptanceChecks": [
+    "Reject known video paths before signing.",
+    "Allow historical reads, unrelated buckets and authorized photos.",
+    "Reject oversized replacement metadata and foreign paths."
+  ],
+  "preserveBehaviors": [
+    "Keep historic media readable and other buckets unaffected.",
+    "Preserve ownership, RLS, ads and financial writes."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "Storage preflight and signed uploads"
+  ],
+  "regressionTests": [
+    "supabase/tests/lean_wall_ingress_security.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-wall-ingress.json",
+    "supabase/tests/lean_wall_ingress_security.sql",
+    "supabase/pending/lean_wall_ingress_1330.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Restrict legacy Wall media paths at Storage policy checks.",
+      "preservedBehaviors": [
+        "Keep historic media readable and other buckets unaffected.",
+        "Preserve ownership, RLS, ads and financial writes."
+      ],
+      "tests": [
+        "supabase/tests/lean_wall_ingress_security.sql"
+      ]
+    }
+  ]
+}
