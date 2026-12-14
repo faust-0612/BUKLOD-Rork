@@ -75,7 +75,7 @@ export function classifyNetworkQuality(now = Date.now()): BuklodNetworkQuality {
 }
 
 export function communityFirstPageLimit(quality: BuklodNetworkQuality) {
-  return quality === 'degraded' ? 8 : 40;
+  return quality === 'normal' ? 12 : 8;
 }
 
 export function communityPhotoPrefetchBudget(quality: BuklodNetworkQuality) {
@@ -87,7 +87,7 @@ export function communityPhotoPrefetchBudget(quality: BuklodNetworkQuality) {
     return { concurrency: 1, burst: 2 };
   }
 
-  return { concurrency: 2, burst: 8 };
+  return { concurrency: 1, burst: 3 };
 }
 
 export function communityMediaResignDelayMs(

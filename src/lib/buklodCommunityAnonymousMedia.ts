@@ -3,15 +3,12 @@ import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
-import { prepareCommunityJpegUri } from '@/lib/uploadCommunityVideoFile';
+import { prepareWallPhoto } from '@/lib/uploadCommunityVideoFile';
 
 export async function uploadBuklodAnonymousCommunityPhoto(
   uri: string,
 ): Promise<{ storagePath: string; sizeBytes: number }> {
-  const prepared = await prepareCommunityJpegUri(uri);
-  if (prepared.sizeBytes > 5 * 1024 * 1024) {
-    throw new Error('Anonymous Community photos are limited to 5 MB.');
-  }
+  const prepared = await prepareWallPhoto(uri);
 
   const { data, error } = await withBuklodTimeout<any>(
     supabase.functions.invoke(
@@ -36,9 +33,8 @@ export async function uploadBuklodAnonymousCommunityPhoto(
   }
 
   if (Platform.OS === 'web') {
-    const source = await fetch(prepared.uri);
-    if (!source.ok) throw new Error('Could not read the prepared photo.');
-    const blob = await source.blob();
+    const blob = prepared.webBlob;
+    if (!blob || blob.size !== prepared.sizeBytes) throw new Error("Missing prepared JPEG.");
     const upload = await fetch(signedUrl, {
       method: 'PUT',
       headers: {

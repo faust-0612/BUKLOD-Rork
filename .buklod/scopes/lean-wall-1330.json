@@ -1,0 +1,112 @@
+{
+  "contractVersion": 2,
+  "objective": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+  "baseRef": "de11ff52b37f15aa4f412369473c917c17554eec",
+  "productionBaselineEvidence": "Issue 1330 reports 118 videos totaling 3570.48 MiB. OTA parity and a production-equivalent load environment remain unverified.",
+  "chosenApproach": "Separate read and write limits. Encode one JPEG with bounded attempts and check storage metadata in a pending database guard.",
+  "selectionRationale": "Removing modules or applying a global bucket limit would disrupt retained features and unrelated evidence uploads.",
+  "alternativeApproaches": [
+    "Retire the Public Wall entirely, contrary to the owner hold.",
+    "Cap every object in the shared bucket, including other workflows."
+  ],
+  "acceptanceChecks": [
+    "Reject video, GIF and second photos before publication.",
+    "Limit resized photos to 960 pixels and 102400 bytes.",
+    "Preserve Connect cursor and probe, and disable speculative offline downloads.",
+    "Verify ownership and reject mismatched metadata in isolated PostgreSQL."
+  ],
+  "preserveBehaviors": [
+    "Keep historical media readable and caption changes independent of upload limits.",
+    "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
+    "Retain paginated Connect history and existing offline and scope boundaries."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "connect",
+    "backend-security"
+  ],
+  "regressionTests": [
+    "tests/lean-wall-navigation-connect-media.test.mjs",
+    "supabase/tests/lean_wall_1330.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-wall-1330.json",
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/community/create.tsx",
+    "src/components/BuklodExclusiveScopeCommunity.tsx",
+    "src/lib/buklodCommunityAnonymousMedia.ts",
+    "src/lib/buklodCommunityPostOwnerActions.ts",
+    "src/lib/buklodNetworkQuality.ts",
+    "src/lib/buklodPickCommunityPhotos.ts",
+    "src/lib/communityWallLean.ts",
+    "src/lib/performanceScale.ts",
+    "src/lib/uploadCommunityVideoFile.ts",
+    "supabase/functions/buklod-community-ai/index.ts",
+    "supabase/pending/lean_wall_1330.sql",
+    "supabase/tests/lean_wall_1330.sql",
+    "tests/lean-wall-navigation-connect-media.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "preservedBehaviors": [
+        "Keep historical media readable and caption changes independent of upload limits.",
+        "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
+        "Retain paginated Connect history and existing offline and scope boundaries."
+      ],
+      "tests": [
+        "tests/lean-wall-navigation-connect-media.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "preservedBehaviors": [
+        "Keep historical media readable and caption changes independent of upload limits.",
+        "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
+        "Retain paginated Connect history and existing offline and scope boundaries."
+      ],
+      "tests": [
+        "tests/lean-wall-navigation-connect-media.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "preservedBehaviors": [
+        "Keep historical media readable and caption changes independent of upload limits.",
+        "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
+        "Retain paginated Connect history and existing offline and scope boundaries."
+      ],
+      "tests": [
+        "tests/lean-wall-navigation-connect-media.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "preservedBehaviors": [
+        "Keep historical media readable and caption changes independent of upload limits.",
+        "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
+        "Retain paginated Connect history and existing offline and scope boundaries."
+      ],
+      "tests": [
+        "tests/lean-wall-navigation-connect-media.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Bound new Wall attachments and reduce initial Wall and Connect reads on simultaneous login.",
+      "preservedBehaviors": [
+        "Keep historical media readable and caption changes independent of upload limits.",
+        "Keep membership, discipleship, ad events and BL, BP and QMP writes unchanged.",
+        "Retain paginated Connect history and existing offline and scope boundaries."
+      ],
+      "tests": [
+        "supabase/tests/lean_wall_1330.sql"
+      ]
+    }
+  ]
+}

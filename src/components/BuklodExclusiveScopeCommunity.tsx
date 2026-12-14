@@ -197,7 +197,7 @@ import {
   mapWithConcurrency,
   persistCommunityVideoPoster,
 } from '@/lib/uploadCommunityVideoFile';
-import { COMMUNITY_MAX_PHOTOS } from '@/lib/buklodCommunityMediaLimits';
+import { WALL_NEW_PHOTOS as COMMUNITY_MAX_PHOTOS, checkWallDraft, WALL_NOTICE } from '@/lib/communityWallLean';
 import { pickCommunityPhotos, pickCommunityGallery } from '@/lib/buklodPickCommunityPhotos';
 import {
   attachCommunityPostMedia,
@@ -985,7 +985,7 @@ function ScopedCommunitySession({
     user?.id,
   ]);
   const scopeMediaLoadSeqRef = useRef(0);
-  const feedLimitRef = useRef(20);
+  const feedLimitRef = useRef(12);
   const feedFlightRef = useRef<number | null>(null);
   const feedQueuedRef = useRef(false);
   const feedRetryUsedRef = useRef(false);
@@ -1197,7 +1197,7 @@ function ScopedCommunitySession({
 
   useEffect(
     () => {
-      feedLimitRef.current = 20;
+      feedLimitRef.current = 12;
       feedQueuedRef.current = false;
       feedRetryUsedRef.current = false;
       feedUserScrolledRef.current = false;
@@ -1828,6 +1828,8 @@ function ScopedCommunitySession({
         return;
       }
 
+      try { checkWallDraft(photos, !!wallVideo || !!communityGif || !!reel); }
+      catch { return Alert.alert('Community', WALL_NOTICE); }
       if (
         mode === 'reels' ||
         !!reel ||
@@ -1881,7 +1883,7 @@ function ScopedCommunitySession({
       ) {
         Alert.alert(
           'BUKLOD',
-          'A GIF stays on its own. Gallery can hold 1 video and up to 10 photos.'
+          WALL_NOTICE
         );
 
         return;
@@ -4152,7 +4154,7 @@ return (
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Add photos or video to scoped community post"
+                accessibilityLabel="Add one photo to scoped community post"
                 disabled={busy || wallVideoBusy}
                 onPress={() => {
                   setWallComposerOpen(true);
