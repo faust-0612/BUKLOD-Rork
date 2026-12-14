@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
   "objective": "Retire hosted BUKLOD Music per owner direction and eliminate unnecessary catalog reads, player polling, soundtrack signing and new hosted uploads.",
-  "baseRef": "534f938d0d62e03a019dd11382adedc55a9f9787",
+  "baseRef": "e701dd8be1758dbf7dabc3af4c17773cdccb66df",
   "productionBaselineEvidence": "Verified live catalog: 253 tracks, all deactivated on owner instruction; 253 private objects totaling 685392467 bytes remain; 25 post creative references preserved. Actual bytes and previous signed URLs require separate verification.",
   "chosenApproach": "Use one disabled online-music policy in existing shared helper, gate hosted deck/picker and uploads, preserve existing Wall motion and offline Hymns.",
   "selectionRationale": "Reduce egress and unnecessary queries now while preserving the owner's original media for offline replacement.",
@@ -13,7 +13,8 @@
     "No hosted music catalog requests, signing or player polling through changed entry points.",
     "No new hosted soundtrack associations from old drafts or admin uploads from updated clients.",
     "Existing offline Hymn text and Wall motion preserved.",
-    "Verify focused checks and actual release before claiming device behavior."
+    "Verify focused checks and actual release before claiming device behavior.",
+    "Restrict legacy library writes while preserving historical reads and unrelated buckets."
   ],
   "preserveBehaviors": [
     "Retain Wall motion, text, existing post associations and the catalog records for later offline music work.",
@@ -22,10 +23,12 @@
   ],
   "riskAreas": [
     "wall-media",
-    "navigation-scroll"
+    "navigation-scroll",
+    "backend-security"
   ],
   "regressionTests": [
-    "tests/lean-wall-online-music-retirement-1330.test.mjs"
+    "tests/lean-wall-online-music-retirement-1330.test.mjs",
+    "supabase/tests/lean_music_storage_security.sql"
   ],
   "allowedPaths": [
     ".buklod/scopes/lean-online-music-retirement-1330.json",
@@ -33,7 +36,9 @@
     "src/lib/buklodPostCreatives.ts",
     "src/lib/buklodMusicAdmin.ts",
     "src/components/BuklodPremiumMusicDeck.tsx",
-    "src/components/BuklodPostMusicPicker.tsx"
+    "src/components/BuklodPostMusicPicker.tsx",
+    "supabase/tests/lean_music_storage_security.sql",
+    "supabase/migrations/20261214173500_retire_hosted_music_uploads.sql"
   ],
   "lockedFeatureChanges": [
     {
@@ -58,6 +63,18 @@
       ],
       "tests": [
         "tests/lean-wall-online-music-retirement-1330.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Restrict old client uploads into the retired private music bucket only.",
+      "preservedBehaviors": [
+        "Retain Wall motion, text, existing post associations and the catalog records for later offline music work.",
+        "Do not touch PTT, radio, notification sounds, game audio, hymn text, AdMob or other buckets.",
+        "No deletion of stored music until verified private archive and restore; no new paid service."
+      ],
+      "tests": [
+        "supabase/tests/lean_music_storage_security.sql"
       ]
     }
   ]
