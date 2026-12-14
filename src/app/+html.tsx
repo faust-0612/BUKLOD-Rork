@@ -5,8 +5,8 @@ import { ScrollViewStyleReset } from 'expo-router/html';
 /*
  * BUKLOD_ADSENSE_SITE_VERIFICATION_R1
  *
- * Static Expo Router HTML shell for buklod.expo.app. AdSense requires the
- * publisher loader to be present inside <head> for site ownership verification.
+ * Static Expo Router HTML shell for buklod.expo.app. Keep ownership metadata
+ * separate from the approval-gated runtime loader.
  * The publisher id is public configuration, not a credential or secret.
  */
 
@@ -143,12 +143,6 @@ export default function Root({
         <link rel="apple-touch-icon" href="/buklod-brand-r2-192.png" />
         <ScrollViewStyleReset />
         <style>{WEB_LIVE_ATMOSPHERE_CSS}</style>
-        <script
-          id="buklod-google-adsense-script"
-          async
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
-          crossOrigin="anonymous"
-        />
       </head>
       <body>{children}</body>
     </html>

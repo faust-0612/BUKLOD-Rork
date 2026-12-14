@@ -27,7 +27,6 @@ const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 const client = 'ca-pub-6260135521836249';
 const marker = 'BUKLOD_ADSENSE_EXPORT_INJECTION_R2';
-const scriptSrc = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
 
 function webBundleFiles() {
   const dir = path.join(distDir, '_expo', 'static', 'js', 'web');
@@ -204,7 +203,6 @@ let html = fs.readFileSync(target, 'utf8');
 const block = [
   `<!-- ${marker} -->`,
   `<meta name="google-adsense-account" content="${client}">`,
-  `<script async src="${scriptSrc}" crossorigin="anonymous"></script>`,
 ].join('');
 
 if (!html.includes(client)) {
@@ -222,8 +220,8 @@ if (!verified.includes(client)) {
 if (!verified.includes('google-adsense-account')) {
   throw new Error('AdSense account meta tag is missing from dist/index.html.');
 }
-if (!verified.includes('pagead2.googlesyndication.com/pagead/js/adsbygoogle.js')) {
-  throw new Error('AdSense loader script is missing from dist/index.html.');
+if (verified.includes('pagead2.googlesyndication.com/pagead/js/adsbygoogle.js')) {
+  throw new Error('Static AdSense loader bypasses the runtime approval gate.');
 }
 
 console.log(`AdSense web-head verification READY for ${client}.`);
