@@ -149,13 +149,6 @@ export function NotificationProvider({children}:{children:ReactNode}){
   });
   return()=>{cancelled=true;task.cancel()};
  },[]);
- useEffect(()=>{
-  const task=InteractionManager.runAfterInteractions(()=>{
-   void refreshUnread();
-  });
-  return()=>{task.cancel()};
- },[refreshUnread]);
-
  /* BUKLOD_5K_SCALE_R1_NOTIFICATION_NO_CDC
   * Remote push is already the user-visible notification source, so keeping
   * one Postgres Changes subscription open for every signed-in member was
@@ -163,21 +156,27 @@ export function NotificationProvider({children}:{children:ReactNode}){
   * on foreground, and coalesce confirmed reads and pushes into authoritative counts.
   */
  useEffect(()=>{
-  if(!user?.id)return;
+  if(!user?.id){void refreshUnread();return;}
 
   let timer:ReturnType<typeof setTimeout>|undefined;
-  const scheduleUnread=()=>{
+  const scheduleUnread=(delay=150)=>{
    if(accountKeyRef.current!==accountKey)return;
    ++countSequence.current;
    if(timer)return;
-   timer=setTimeout(()=>{timer=undefined;void refreshUnread();},150);
+   timer=setTimeout(()=>{timer=undefined;void refreshUnread();},delay);
   };
+  // Spread noncritical counts across devices. Do not postpone push handling
+  // or explicit mark-read writes. A foreground event can satisfy startup.
+  const startupSequence=countSequence.current;
+  const startup=InteractionManager.runAfterInteractions(()=>{
+   if(startupSequence===countSequence.current)scheduleUnread(150+Math.floor(Math.random()*850));
+  });
   const offRead=subscribeConnectRead(id=>{
    if(id!==user.id)return;
    scheduleUnread();
   });
   const appStateSub=AppState.addEventListener('change',state=>{
-   if(state==='active')void refreshUnread();
+   if(state==='active')scheduleUnread(150+Math.floor(Math.random()*850));
   });
 
   const receivedSub=Notifications.addNotificationReceivedListener(notification=>{
@@ -201,6 +200,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
   });
 
   return()=>{
+   startup.cancel();
    offRead();
    if(timer)clearTimeout(timer);
    appStateSub.remove();

@@ -411,6 +411,27 @@ export async function prepareCommunityPreviewJpegUri(
   return null;
 }
 
+import { checkWallDraft, encodeWallPhoto } from './communityWallLean';
+
+export async function prepareWallPhoto(uri: string, mimeType?: string) {
+  checkWallDraft([{uri, mimeType}], false);
+  const M = await import('expo-image-manipulator');
+  const dimensions = await readCommunityPhotoDimensions(uri);
+  if (!dimensions) throw new Error('Cannot read photo dimensions.');
+  return encodeWallPhoto(async (edge, compress) => {
+    const context = M.ImageManipulator.manipulate(uri);
+    if (Math.max(dimensions.width, dimensions.height) > edge) {
+      context.resize(dimensions.width >= dimensions.height ? {width:edge} : {height:edge});
+    }
+    const rendered = await context.renderAsync();
+    const image = await rendered.saveAsync({format:M.SaveFormat.JPEG, compress});
+    const webBlob = Platform.OS === 'web' ? await readWebBlob(image.uri) : undefined;
+    if (Platform.OS === 'web' && webBlob?.type !== 'image/jpeg') throw new Error('Invalid JPEG.');
+    const sizeBytes = webBlob ? webBlob.size : await readBinarySizeBytes(image.uri);
+    return {uri:image.uri, width:image.width, height:image.height, sizeBytes, webBlob:webBlob ?? undefined};
+  });
+}
+
 export async function uploadCommunityPhotoFile({
   path,
   uri,
@@ -435,7 +456,9 @@ export async function uploadCommunityPhotoFile({
   /** Optional Marites-specific bounded size profile; the regular Wall keeps its existing output. */
   profile?: 'story';
 }): Promise<{ sizeBytes: number; path: string }> {
-  const preparing = prepareCommunityJpegUri(uri, webFile, {mimeType,width,height,profile});
+  const preparing = wallPreview
+    ? prepareWallPhoto(uri, mimeType || webFile?.type)
+    : prepareCommunityJpegUri(uri, webFile, {mimeType,width,height,profile});
   const prepared = profile === 'story'
     ? await withStoryPhotoDeadline(preparing, 25000, 'Photo preparation')
     : await preparing;
