@@ -25,13 +25,19 @@ begin
     ('community-media','a/post-ok.jpg',photo),
     ('community-media','scope/c/a/post-ok.jpg',photo),
     ('community-media','a/moment-1.jpg',null),
+    ('community-media','11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/post-ok.jpg',photo),
+    ('community-media','a/marites-ok.jpg',photo),
+    ('community-media','a/resources/post-document.pdf','{}'),
+    ('community-media','a/wall-previews/post-preview.jpg',photo||'{"size":102401}'),
+    ('community-media','a/profile-photo-1.jpg',photo||'{"size":102401}'),
     ('community-media','a/comment-1.mp4',video),
     ('paid-ad-media','a/post-video-ad.mp4',video),
     ('connect-files','a/post-clip.mp4',video),
     ('buklod-grade-scans','a/post-scan.pdf','{}'),
     ('buklod-music-library','a/post-hymn.mp3','{}');
   foreach n in array array['a/post-video-1.mp4','a/post-gif-1.gif','a/igpat-1.webm',
-    'scope/c/a/reel-1.mp4','scope/c/a/post-video-1.jpg','foreign/post-1.jpg'] loop
+    'scope/c/a/reel-1.mp4','scope/c/a/post-video-1.jpg','foreign/post-1.jpg',
+    '11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/post-video-1.mp4','11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/reel-1.webm','a/marites-1.mp4'] loop
     begin
       insert into storage.objects values ('community-media',n,null);
       raise exception 'Unexpected preflight allow %',n;
@@ -42,6 +48,14 @@ begin
     begin
       insert into storage.objects values ('community-media','a/post-new.jpg',m);
       raise exception 'Invalid upload accepted';
+    exception when insufficient_privilege then null; end;
+    begin
+      insert into storage.objects values ('community-media','11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/post-new.jpg',m);
+      raise exception 'Invalid legacy group upload accepted';
+    exception when insufficient_privilege then null; end;
+    begin
+      insert into storage.objects values ('community-media','a/marites-new.jpg',m);
+      raise exception 'Invalid Marites upload accepted';
     exception when insufficient_privilege then null; end;
     begin
       update storage.objects set metadata=m where name='a/post-ok.jpg';

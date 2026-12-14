@@ -7,7 +7,9 @@ create or replace function public.buklod_wall_upload_allowed_1330(bucket text, o
 returns boolean language sql immutable set search_path='' as $$
   select case
     when bucket is distinct from 'community-media' then true
-    when object_name !~* '^(scope/[^/]+/)?[^/]+/(post-|moment-|igpat-|reel-)[^/]*$'
+    -- Legacy group/member UUID folders plus public and scoped owner paths.
+    -- Do not match unrelated resource and preview subfolders.
+    when object_name !~* '^((scope/[^/]+/)?[^/]+/|[0-9a-f-]{36}/[0-9a-f-]{36}/)(post-|moment-|marites-|igpat-|reel-)[^/]*$'
       and object_name !~* '^anonymous-media/[^/]+$' then true
     when object_name ~* '/(igpat-|reel-|post-video-|post-gif-)' then false
     when object_name !~ '[.]jpg$' then false

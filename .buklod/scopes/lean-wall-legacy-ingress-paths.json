@@ -1,0 +1,48 @@
+{
+  "contractVersion": 2,
+  "objective": "Close known path omissions in existing pending Wall ingress size/type validation.",
+  "baseRef": "3449301afd70aec1423444cc6bf1fd852bab5fb2",
+  "productionBaselineEvidence": "Live inventory includes legacy group/member paths; repository source uses public marites photo/video paths; pending #1334 pattern excludes both. No policy activated.",
+  "chosenApproach": "Extend only the existing pending predicate to legacy two UUID folders and marites basenames; preserve the existing size/type and RLS intersections.",
+  "selectionRationale": "Bound new optional media without affecting unrelated buckets or historical reads.",
+  "alternativeApproaches": [
+    "Apply shared bucket-wide media limits, which could block learning and evidence.",
+    "Deploy untested signed-upload policies, risking live regressions."
+  ],
+  "acceptanceChecks": [
+    "14 read-only SQL expression fixtures passed against live PostgreSQL, without changing production data.",
+    "Regression fixture covers newly matched and preserved paths.",
+    "Real Storage signed-upload and privileged bypass tests remain required before activation."
+  ],
+  "preserveBehaviors": [
+    "Existing historic media SELECT and deletion protections unchanged.",
+    "Profile photos, learning resources, wall-previews, Connect, ads, grading evidence and all other buckets unaffected by these path additions.",
+    "No deployment until existing signed-upload RC and ownership verification pass."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media"
+  ],
+  "regressionTests": [
+    "supabase/tests/lean_wall_ingress_security.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-wall-legacy-ingress-paths.json",
+    "supabase/tests/lean_wall_ingress_security.sql",
+    "supabase/pending/lean_wall_ingress_1330.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Bound pending optional Wall media predicate only.",
+      "preservedBehaviors": [
+        "Existing historic media SELECT and deletion protections unchanged.",
+        "Profile photos, learning resources, wall-previews, Connect, ads, grading evidence and all other buckets unaffected by these path additions.",
+        "No deployment until existing signed-upload RC and ownership verification pass."
+      ],
+      "tests": [
+        "supabase/tests/lean_wall_ingress_security.sql"
+      ]
+    }
+  ]
+}
