@@ -1,0 +1,73 @@
+{
+  "contractVersion": 2,
+  "objective": "Prevent unapproved and duplicate AdSense scripts across the web shell, provider and slots.",
+  "baseRef": "d2d60f6c7571161fd7a097053677493749f524cb",
+  "productionBaselineEvidence": "Public HTML probe showed no static AdSense script. Repository shell loaded unconditionally. Provider approval and consent remain unverified.",
+  "chosenApproach": "Share one approval-aware loader and reject static injection in exported HTML.",
+  "selectionRationale": "Keep verification metadata available without initiating a live ad request before approval.",
+  "alternativeApproaches": [
+    "Only change the slot, leaving the HTML shell able to bypass approval.",
+    "Remove the publisher metadata and disrupt site verification."
+  ],
+  "acceptanceChecks": [
+    "No script before live IDs and approval.",
+    "Repeated mounts load one script.",
+    "Reject stale static script injection after export."
+  ],
+  "preserveBehaviors": [
+    "Keep verification metadata and existing live ID, placement and viewport requirements.",
+    "Preserve AdMob, rewards, payouts and full web access."
+  ],
+  "riskAreas": [
+    "ads-monetization",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/lean-ads-web-release.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-web-ads.json",
+    ".github/workflows/production_web_deploy.yml",
+    "scripts/inject-adsense-web-head.cjs",
+    "src/app/+html.tsx",
+    "src/components/BuklodWebAdSenseProvider.web.tsx",
+    "src/components/BuklodWebAdSlot.web.tsx",
+    "src/lib/buklodAdSenseWeb.ts",
+    "tests/lean-ads-web-release.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Prevent unapproved and duplicate AdSense scripts across the web shell, provider and slots.",
+      "preservedBehaviors": [
+        "Keep verification metadata and existing live ID, placement and viewport requirements.",
+        "Preserve AdMob, rewards, payouts and full web access."
+      ],
+      "tests": [
+        "tests/lean-ads-web-release.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Prevent unapproved and duplicate AdSense scripts across the web shell, provider and slots.",
+      "preservedBehaviors": [
+        "Keep verification metadata and existing live ID, placement and viewport requirements.",
+        "Preserve AdMob, rewards, payouts and full web access."
+      ],
+      "tests": [
+        "tests/lean-ads-web-release.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Prevent unapproved and duplicate AdSense scripts across the web shell, provider and slots.",
+      "preservedBehaviors": [
+        "Keep verification metadata and existing live ID, placement and viewport requirements.",
+        "Preserve AdMob, rewards, payouts and full web access."
+      ],
+      "tests": [
+        "tests/lean-ads-web-release.test.mjs"
+      ]
+    }
+  ]
+}

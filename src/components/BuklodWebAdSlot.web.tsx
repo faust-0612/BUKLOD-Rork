@@ -1,3 +1,4 @@
+import { buklodAdSenseTechnicalState, ensureWebAdSense } from '@/lib/buklodAdSenseWeb';
 import { usePathname } from 'expo-router';
 import React, {
   createElement,
@@ -58,9 +59,6 @@ type Props = {
   maxHeight?: number;
 };
 
-const ADSENSE_SCRIPT_ID =
-  'buklod-google-adsense-script';
-
 function clean(value: string | undefined) {
   return String(value ?? '').trim();
 }
@@ -72,10 +70,6 @@ const ADSENSE_CLIENT = clean(
 const GENERIC_SLOT = clean(
   process.env.EXPO_PUBLIC_ADSENSE_SLOT_ID
 );
-
-function isValidClient(value: string) {
-  return /^ca-pub-\d+$/.test(value);
-}
 
 function isValidSlot(value: string) {
   return /^\d+$/.test(value);
@@ -167,28 +161,6 @@ function sponsorPlacementFor(
   return 'home';
 }
 
-function ensureAdSenseScript(client: string) {
-  if (
-    typeof document === 'undefined' ||
-    !isValidClient(client)
-  ) {
-    return;
-  }
-
-  if (document.getElementById(ADSENSE_SCRIPT_ID)) {
-    return;
-  }
-
-  const script = document.createElement('script');
-  script.id = ADSENSE_SCRIPT_ID;
-  script.async = true;
-  script.crossOrigin = 'anonymous';
-  script.src =
-    `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(client)}`;
-
-  document.head.appendChild(script);
-}
-
 export default function BuklodWebAdSlot({
   placement,
   compact = false,
@@ -215,7 +187,7 @@ export default function BuklodWebAdSlot({
 
   const canServeGoogle =
     buklodAdsLiveIdsEnabled &&
-    isValidClient(ADSENSE_CLIENT) &&
+    buklodAdSenseTechnicalState().canLoadLiveScript &&
     isValidSlot(slot);
 
   useEffect(() => {
@@ -243,7 +215,7 @@ export default function BuklodWebAdSlot({
       { route: pathname, provider: 'ADSENSE_WEB', placementId: stablePlacementId },
     );
 
-    ensureAdSenseScript(ADSENSE_CLIENT);
+    if (!ensureWebAdSense()) return;
 
     const timer = window.setTimeout(() => {
       try {
@@ -271,7 +243,7 @@ export default function BuklodWebAdSlot({
   ]);
 
   useEffect(() => {
-    if (!eligible || !canServeGoogle || rendered.current) return;
+    if (!routeSafe || !eligible || !canServeGoogle || rendered.current) return;
     rendered.current = true;
     recordBuklodAdEvent(
       diagnosticPlacementFor(placement),
@@ -288,6 +260,7 @@ export default function BuklodWebAdSlot({
     eligible,
     pathname,
     placement,
+    routeSafe,
     stablePlacementId,
   ]);
 
