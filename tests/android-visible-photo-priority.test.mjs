@@ -9,11 +9,12 @@ test('Android visible media always wins over speculative media prefetch', () => 
   }
 });
 
-test('Existing website/iOS prefetch remains available when online', () => {
-  assert.equal(allow('web','normal'), true);
-  assert.equal(allow('ios','normal'), true);
-  assert.equal(allow('web','degraded'), true);
-  assert.equal(allow('ios','offline'), false);
+test('Free-first web and iOS also skip speculative photo downloads', () => {
+  for (const platform of ['web','ios']) {
+    for (const quality of ['normal','degraded','offline']) {
+      assert.equal(allow(platform, quality), false);
+    }
+  }
 });
 
 test('Wall does not sign a burst of background Android photo URLs', () => {
