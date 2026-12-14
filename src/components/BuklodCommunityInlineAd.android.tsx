@@ -520,7 +520,24 @@ export default function BuklodCommunityInlineAd({
       undefined,
       { route: pathname, placementId, adFormat: 'banner' },
     );
+  }, [
+    bannerFailed,
+    bannerUnitId,
+    canAttempt,
+    currentlyVisible,
+    diagnosticPlacement,
+    nativeFailed,
+    pathname,
+    placementId,
+    requestKey,
+    reservationTick,
+  ]);
 
+
+  // A visibility or reservation update can rerun the request gate while
+  // the same SDK request is pending. Keep its original deadline intact.
+  useEffect(() => {
+    if (!bannerRequestReady || bannerLoaded || bannerFailed) return;
     bannerTimeoutRef.current = setTimeout(() => {
       recordBuklodAdEvent(
         diagnosticPlacement,
@@ -539,18 +556,9 @@ export default function BuklodCommunityInlineAd({
       }
     };
   }, [
-    bannerFailed,
-    bannerUnitId,
-    canAttempt,
-    currentlyVisible,
-    diagnosticPlacement,
-    nativeFailed,
-    pathname,
-    placementId,
-    requestKey,
-    reservationTick,
+    bannerRequestReady, bannerLoaded, bannerFailed, bannerFallbackTimeoutMs,
+    diagnosticPlacement, pathname, placementId, requestKey, bannerUnitId,
   ]);
-
 
   const recoverFailedSlot = useCallback(() => {
     if (!screenFocused || !bannerFailed || !adNetworkAvailable || !currentlyVisible) return;
