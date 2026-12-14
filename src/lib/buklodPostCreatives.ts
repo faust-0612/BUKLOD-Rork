@@ -2,6 +2,9 @@ import { wallAudioMixEnabled } from '@/lib/buklodWallAudioReleaseFlags';
 import { supabase } from '@/lib/supabase';
 import {BUKLOD_MUSIC_PAGE_SIZE,type BuklodMusicFolder,type BuklodMusicCategory} from '@/lib/buklodMusicCategories';
 
+// Owner retired the hosted music library. Future music must use offline assets.
+export function onlineBuklodMusicEnabled(): boolean { return false; }
+
 export const BUKLOD_POST_MOTION_PRESETS = [
   'none', 'zoom', 'pan', 'float', 'fade',
   'rain', 'storm', 'snow', 'mist', 'sparkles', 'fireflies', 'petals',
@@ -42,6 +45,7 @@ export function normalizeBuklodMotion(v: unknown): BuklodPostMotionPreset {
 export async function listBuklodPostMusic(
  search='',folder:BuklodMusicFolder='all',offset=0,pageSize=BUKLOD_MUSIC_PAGE_SIZE,
 ):Promise<BuklodPostMusicTrack[]>{
+ if (!onlineBuklodMusicEnabled()) return [];
  const limit=Math.max(1,Math.min(60,Math.floor(pageSize)||BUKLOD_MUSIC_PAGE_SIZE));
  const from=Math.max(0,Math.floor(offset)||0);
  let q=(supabase as any).from('buklod_music_library')
@@ -67,7 +71,7 @@ export async function loadBuklodPostCreatives(ids: string[]): Promise<Record<str
   }
   const musicIds = [...new Set(rows.map(r => String(r.music_track_id ?? '')).filter(id => UUID.test(id)))];
   const tracks = new Map<string, BuklodPostMusicTrack>();
-  for (let offset=0; offset<musicIds.length; offset+=80) {
+  for (let offset=0; onlineBuklodMusicEnabled() && offset<musicIds.length; offset+=80) {
     const { data, error } = await (supabase as any).from('buklod_music_library')
       .select('id,title,artist,audio_path,mime_type').eq('is_active', true)
       .in('id', musicIds.slice(offset, offset+80));
@@ -92,6 +96,8 @@ export async function saveBuklodPostCreative(input: {
   clipStartSeconds?:number|null; clipDurationSeconds?:number|null;
   musicVolume?:number|null; videoVolume?:number|null;
 }) {
+  // Retired soundtrack selections in old drafts must not block posting.
+  if (!onlineBuklodMusicEnabled()) input = { ...input, musicTrackId: null, clipStartSeconds: null, clipDurationSeconds: null };
   const motion = normalizeBuklodMotion(input.motionPreset);
   if (motion === 'none' && !input.musicTrackId) return;
   if (!UUID.test(input.postId) || !UUID.test(input.userId)) throw new Error('Invalid post/account ID.');
@@ -121,6 +127,7 @@ export async function saveBuklodPostCreative(input: {
 const musicUrlCache = new Map<string, { url: string; until: number }>();
 /** Only resolves a music URL on demand for a visible post or user preview. */
 export async function resolveBuklodPostMusicUrl(track: BuklodPostMusicTrack): Promise<string> {
+  if (!onlineBuklodMusicEnabled()) throw new Error('Online BUKLOD Music is retired.');
   const original = String(track.audio_path ?? '').trim();
   if (!original) throw new Error('Music file unavailable.');
   if (/^https:\/\//i.test(original)) return original;
