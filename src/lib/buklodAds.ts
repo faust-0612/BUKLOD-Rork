@@ -302,7 +302,7 @@ export async function maybeShowBuklodInterstitial(
 
 // Explicit Home content-to-content break. Never attach to route effects,
 // startup, examinations, forms, calls, or arbitrary button taps.
-const HOME_ENTRY_CONTENT = new Set(['/bible', '/kabihasnang-ligaw', '/faith/hymns']);
+const HOME_ENTRY_CONTENT = new Set(['/bible', '/kabihasnang-ligaw', '/faith/hymns', '/personal-home/music']);
 const ENTRY_PLACEMENT = 'interstitial_home_content_entry';
 const ENTRY_DECISION_MS = 250;
 
