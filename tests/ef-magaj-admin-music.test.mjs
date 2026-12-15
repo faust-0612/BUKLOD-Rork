@@ -27,6 +27,6 @@ test('export rejects traversal, duplicates and unsupported audio formats',()=>{
  const b=new Uint8Array([1]);assert.throws(()=>zip.createMusicReleaseZip([{name:'../test',bytes:b}]));assert.throws(()=>zip.createMusicReleaseZip([{name:'x',bytes:b},{name:'x',bytes:b}]));assert.throws(()=>zip.releaseAudioExtension('run.exe'));assert.equal(zip.releaseAudioExtension('song.M4A'),'m4a');
 });
 test('shared settings have RLS, explicit admin authorization and optimistic locking; no hosted audio uploads',()=>{
- const sql=read('supabase/migrations/20261215224300_ef_magaj_music_presentation_v1.sql'), service=read('src/lib/efMagajPresentation.ts'),drafts=read('src/lib/efMagajReleaseDrafts.ts'),page=read('src/app/admin/offline-music.tsx');
+ const sql=read('supabase/migrations/20261215231838_ef_magaj_music_presentation_v1.sql'), service=read('src/lib/efMagajPresentation.ts'),drafts=read('src/lib/efMagajReleaseDrafts.ts'),page=read('src/app/admin/offline-music.tsx');
  assert.match(sql,/enable row level security/);assert.match(sql,/auth\.uid\(\)/);assert.match(sql,/public\.is_system_admin\(\)/);assert.match(sql,/where singleton and revision=p_expected_revision/);assert.match(sql,/grant execute.*to authenticated/);assert.doesNotMatch(sql,/grant (?:update|insert|delete).*authenticated/i);assert.match(service,/AsyncStorage\.setItem/);assert.match(page,/<AdminGate><MusicEditor/);assert.match(drafts,/await assertMusicSystemAdmin\(\)/);assert.doesNotMatch(drafts,/\.storage\.|\.upload\(|createSignedUrl/);assert.match(page,/not published yet/);
 });

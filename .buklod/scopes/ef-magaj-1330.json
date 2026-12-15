@@ -55,7 +55,7 @@
     "src/lib/efMagajPresentationModel.ts",
     "src/lib/efMagajReleaseBundle.ts",
     "src/lib/efMagajReleaseDrafts.ts",
-    "supabase/migrations/20261215224300_ef_magaj_music_presentation_v1.sql",
+    "supabase/migrations/20261215231838_ef_magaj_music_presentation_v1.sql",
     "supabase/tests/ef_magaj_permissions.sql",
     "tests/ef-magaj-admin-music.test.mjs",
     "tests/ef-magaj-ads-release.test.mjs",
