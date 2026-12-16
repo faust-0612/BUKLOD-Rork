@@ -36,7 +36,7 @@ function fixture(){
     runtime,build:32,projectId:'23dad7d0-389a-406e-8dec-08965dab85d8',legacyManifestId:legacy,
     legacyHash:'dSE4-h-NpNWWrleZwkdFD6x9ul18TqM4RHTZPceCPsw',channelId:randomUUID(),baseId:randomUUID(),
     embeddedSha256:'3db7c7aabea37f9f2efd53ad592f34f1e2e514c015a57ea3da258ee668d1c89a',
-    stagingGroup:'7ace75a3-eb71-4745-b823-f76b9ec990b3',branch,nonce:randomUUID(),previous:'0'.repeat(64),
+    stagingGroup:'dcc0f007-2a41-4e26-9f28-75e8958e02db',branch,nonce:randomUUID(),previous:'0'.repeat(64),
     issuedAt:now,expiresAt:now+60000,evidence:Object.fromEntries(backendChecks.map((k,i)=>
       [k==='Rollback'?'RollbackReadiness':k,'sha256:'+i.toString(16).repeat(64)])),
     season1RankingsUnchanged:true,season1PayoutsUnchanged:true,compatible:true,noIncident:true,runtimeExclusive:true,
