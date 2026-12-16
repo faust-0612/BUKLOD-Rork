@@ -41,14 +41,22 @@ const mockSupabase={
   }
 };
 
-function load(path){
-  if(modules.has(path))return modules.get(path).exports;
+function load(path, legacyFixture=false){
+  if(!legacyFixture && modules.has(path))return modules.get(path).exports;
 
   const mod={exports:{}};
-  modules.set(path,mod);
+  if(!legacyFixture) modules.set(path,mod);
+  let source=fs.readFileSync(path,'utf8');
+  // Exercise the archived mix format in isolation. Current policy is tested separately below.
+  if(legacyFixture){
+    a.equal(path,'src/lib/buklodPostCreatives.ts');
+    const policy='function onlineBuklodMusicEnabled(): boolean { return false; }';
+    a.ok(source.includes(policy));
+    source=source.replace(policy,policy.replace('false','true'));
+  }
 
   const compiled=ts.transpileModule(
-    fs.readFileSync(path,'utf8'),{
+    source,{
       compilerOptions:{
         module:ts.ModuleKind.CommonJS,
         target:ts.ScriptTarget.ES2022,
@@ -78,7 +86,8 @@ const ranks=load('src/lib/buklodCircleRankArt.ts');
 const designs=load('src/lib/buklodWallPostDesigns.ts');
 const styles=load('src/lib/buklodWallPostStylePersistence.ts');
 const flags=load('src/lib/buklodWallAudioReleaseFlags.ts');
-const audio=load('src/lib/buklodPostCreatives.ts');
+const currentAudio=load('src/lib/buklodPostCreatives.ts');
+const audio=load('src/lib/buklodPostCreatives.ts',true);
 
 const sql=fs.readFileSync(
   'supabase/drafts/wall-audio-independent/wall-styles.sql',
@@ -227,6 +236,26 @@ const input={
   musicVolume:0,
   videoVolume:0.8
 };
+
+test('retired soundtrack drafts never write music or discard motion',async()=>{
+  for(const enabled of ['false','true']){
+    configure('staging',enabled);
+    calls.length=0;
+    a.equal(currentAudio.onlineBuklodMusicEnabled(),false);
+    await currentAudio.saveBuklodPostCreative({...input,musicVolume:-1});
+    a.equal(calls.length,0);
+    await currentAudio.saveBuklodPostCreative({...input,motionPreset:'zoom'});
+    const row=calls.find(x=>x.insert).insert;
+    a.equal(row.motion_preset,'zoom');
+    for(const key of ['music_track_id','music_clip_start_seconds','music_clip_duration_seconds'])
+      a.equal(row[key],null);
+    if(enabled==='true'){
+      a.equal(row.music_volume,null);
+      a.equal(row.video_volume,null);
+    }else a.ok(!Object.hasOwn(row,'music_volume'));
+    a.ok(!calls.some(x=>x.table==='buklod_music_library'));
+  }
+});
 
 test('legacy music reads and writes omit undeployed columns',async()=>{
   configure('staging','false');

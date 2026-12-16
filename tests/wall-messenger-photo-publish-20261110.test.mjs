@@ -56,7 +56,12 @@ test('web photo and gallery pickers open on the active user gesture', () => {
   assert.doesNotMatch(picker, /await import\('expo-image-picker'\)/);
   const pickers = [picker.indexOf('export async function pickCommunityPhotos('),
     picker.indexOf('export async function pickCommunityGallery(')];
-  for (const start of pickers) {
+  const gallery = picker.slice(pickers[1]);
+  assert.ok(pickers[1] > pickers[0]);
+  assert.match(gallery, /await pickCommunityPhotos\(\{remaining:1, maxPhotos:1\}\)/);
+  assert.doesNotMatch(gallery.slice(0, gallery.indexOf('await pickCommunityPhotos')), /\bawait\b/);
+  assert.equal(picker.split('const result = await ImagePicker.launchImageLibraryAsync').length, 2);
+  { const start = pickers[0];
     const section = picker.slice(start, picker.indexOf('const result = await ImagePicker.launchImageLibraryAsync', start));
     assert.ok(start > 0);
     assert.match(section, /if \(Platform\.OS !== 'web'\)/);

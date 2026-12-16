@@ -154,7 +154,7 @@ jobs:
           set -euo pipefail
           main=7660dc1e7a509f8ca1ccf148b81a8e8f14cce190
           # Keep the cumulative test range anchored before Genesis integration.
-          merged=63d224776d929d68c016ec173e400ced65466ca8
+          merged=5ceb145cbfd2487a4938bed5cea2f4877ad161d9
           test "$(git rev-parse origin/main)" = "$merged"
           git merge-base --is-ancestor "$main" "$merged"
           git merge-base --is-ancestor "$merged" "$GITHUB_SHA"

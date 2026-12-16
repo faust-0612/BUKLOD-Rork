@@ -1,0 +1,59 @@
+{
+  "contractVersion": 2,
+  "objective": "Bind the coordinated Android export to merged Free-First and Music Manager code through PR 1344.",
+  "baseRef": "5ceb145cbfd2487a4938bed5cea2f4877ad161d9",
+  "productionBaselineEvidence": "PR 1344 merged at 5ceb145cbfd2487a4938bed5cea2f4877ad161d9. Previous 5a98dd67 export predates Free-First. Owner skipped physical device verification. No live client attestation.",
+  "chosenApproach": "Separate current merge identity from the original immutable comparison baseline.",
+  "selectionRationale": "Retains every test while denying unrelated runtime changes.",
+  "alternativeApproaches": [
+    "Moving the test range would lose Genesis coverage.",
+    "Rerunning unchanged CI would fail the same main check."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "preserveBehaviors": [
+    "No runtime or publisher changes.",
+    "Keep original immutable test comparison and exact head checks."
+  ],
+  "acceptanceChecks": [
+    "Reject a changed main or unrelated client source.",
+    "Select every changed dependency-free test since the original baseline.",
+    "Enforce single-image Wall picker, direct web gesture, no speculative signing, 12-row scoped initial load and retired soundtrack behavior while retaining isolated legacy mix coverage."
+  ],
+  "regressionTests": [
+    "tests/classroom-genesis-release-baseline.test.mjs",
+    "tests/community-contribution-home-placement-wall-lock-20261107.test.mjs",
+    "tests/community-wall-performance-media.test.mjs",
+    "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+    "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs",
+    "tests/wall-messenger-photo-publish-20261110.test.mjs",
+    "tests/wall-audio-independent-contract-20261127.test.cjs",
+    "tests/protected-feature-lock.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/music-1344-qa-baseline.json",
+    ".github/workflows/genesis-206-coordinated-final-export-qa.yml",
+    "tests/classroom-genesis-release-baseline.test.mjs",
+    "tests/community-contribution-home-placement-wall-lock-20261107.test.mjs",
+    "tests/community-wall-performance-media.test.mjs",
+    "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+    "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs",
+    "tests/wall-messenger-photo-publish-20261110.test.mjs",
+    "tests/wall-audio-independent-contract-20261127.test.cjs",
+    ".github/workflows/engineering-accountability.yml",
+    "tests/protected-feature-lock.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "governance-lock",
+      "reason": "Install locked React and TypeScript dependencies for scoped audio regressions before executing the required gates.",
+      "preservedBehaviors": [
+        "Keep all focused tests and mandatory scope and feature checks active."
+      ],
+      "tests": [
+        "tests/protected-feature-lock.test.mjs"
+      ]
+    }
+  ]
+}

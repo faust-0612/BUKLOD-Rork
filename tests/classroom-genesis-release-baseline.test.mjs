@@ -8,7 +8,7 @@ test('consolidated identity checks reject main drift and source drift before ful
   const guard=job.slice(job.indexOf('main=7660'),job.indexOf('mapfile'));
   assert.ok(guard.includes('main=7660dc1e7a509f8ca1ccf148b81a8e8f14cce190'));
   assert.ok(job.includes('git diff --name-only --diff-filter=ACMR -z "$main" HEAD -- tests/ __tests__/'));
-  const main='63d224776d929d68c016ec173e400ced65466ca8';
+  const main='5ceb145cbfd2487a4938bed5cea2f4877ad161d9';
   const check=(remote,drift,head='candidate')=>spawnSync('bash',['-ec',`
     git() {
       case "$1 $2" in

@@ -26,6 +26,9 @@ jobs:
       - name: Install locked dependencies for exact cumulative MAIN Node regressions
         if: github.head_ref == 'qa/genesis-206-coordinated-final-20261206' && github.base_ref == 'main'
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install locked dependencies for the consolidated Wall audio regression
+        if: github.head_ref == 'dev/music-1344-qa-baseline' && github.base_ref == 'main'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Select isolated workstream scope manifest
         shell: bash
         env:
