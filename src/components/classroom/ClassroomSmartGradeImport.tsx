@@ -7,15 +7,15 @@ import { useClassroomTheme } from '@/hooks/useClassroomTheme';
 import { supabase } from '@/lib/supabase';
 import { previewGradeRows, type ImportRecord, type ImportIssue, type ImportStudent, type ImportItem } from '@/lib/education/smartGradeImport.mjs';
 
-type Decision = {student_id:string;item_id:string;decision:string};
+type Decision = {student_id:string|null;roster_member_id:string|null;item_id:string;decision:string};
 type Preview = {file:string;owner:string;classroomId:string;records:ImportRecord[];issues:ImportIssue[];decisions:Decision[]};
 const terms=['AUTO','PRELIM','MIDTERM','SEMIFINALS','FINALS','RLE'];
-const key=(r:{student_id:string;item_id:string})=>r.student_id+':'+r.item_id;
+const key=(r:{student_id:string|null;roster_member_id:string|null;item_id:string})=>(r.roster_member_id||r.student_id)+':'+r.item_id;
 const message=(e:unknown)=>typeof e==='object'&&e!==null&&'message' in e?String(e.message):String(e);
 async function decide(classroomId:string,file:string,records:ImportRecord[],commit:boolean):Promise<Decision[]>{
   if(!records.length)return [];
   const {data,error}=await (supabase as any).rpc('buklod_classroom_import_grade_rows_v1',{
-    p_classroom_id:classroomId,p_file:file.slice(0,200),p_rows:records.map(({student_id,item_id,score,sheet,row})=>({student_id,item_id,score,sheet,row})),p_commit:commit
+    p_classroom_id:classroomId,p_file:file.slice(0,200),p_rows:records.map(({student_id,roster_member_id,item_id,score,sheet,row})=>({student_id,roster_member_id,item_id,score,sheet,row})),p_commit:commit
   });
   if(error)throw error;
   if(!Array.isArray(data)||data.length!==records.length)throw new Error('Incomplete import decision response.');
@@ -79,7 +79,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
         if(sheet[cell]?.f){delete sheet[cell];skippedFormulas++;continue;}
         const value=sheet[cell];
         if(value?.t==='n'&&typeof value.z==='string'&&value.z.includes('%')){
-          sheet[cell]={t:'s',v:String(Number(value.v)*100)+'%'};
+          sheet[cell]={t:'s',v:String(Number((Number(value.v)*100).toFixed(6)))+'%'};
         }
       }
       const rows=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,raw:true,defval:null,blankrows:true,range:{s:{r:0,c:0},e:range.e}});
@@ -88,7 +88,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
     }
     await requireOwner();
     const [rosterRes,itemRes,categoryRes,classRes]=await Promise.all([
-      supabase.rpc('buklod_education_roster_v1',{p_classroom_id:classroomId}),
+      (supabase as any).rpc('buklod_classroom_grade_import_roster_v1',{p_classroom_id:classroomId}),
       supabase.from('buklod_education_grade_items').select('id,title,points_possible,term_key,category_id,source_ref').eq('classroom_id',classroomId).limit(1000),
       supabase.from('buklod_education_grade_categories').select('id,category_type,name,weight_percent,term_key').eq('classroom_id',classroomId).limit(1000),
       (supabase as any).from('buklod_education_classrooms').select('rle_weight_percent').eq('id',classroomId).single()
@@ -116,7 +116,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
   const button=(label:string,action:()=>void,disabled:boolean=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={{padding:10,borderRadius:8,borderWidth:1,borderColor:theme.border,backgroundColor:theme.chip,opacity:(busy||disabled)?0.5:1}}><Text style={{color:theme.ink,fontWeight:'700'}}>{label}</Text></Pressable>;
   return <View style={{backgroundColor:theme.surfaceRaised,borderColor:theme.border,borderWidth:1,borderRadius:12,padding:12,gap:8}}>
     <Text style={{color:theme.ink,fontSize:16,fontWeight:'800'}}>Import Excel / Word grade records</Text>
-    <Text style={{color:theme.muted}}>Auto detects Prelim, Midterm, Semi and Finals from worksheet, Word table headings and assessment names. Period exams use configured Major Exam categories and their existing weights. Choose a fallback term only when a sheet has no term. Select RLE for a separate final clinical grade (already equivalent, 0–100). Existing source-owned scores remain unchanged.</Text>
+    <Text style={{color:theme.muted}}>Auto detects Prelim, Midterm, Semi and Finals from worksheet, Word table headings and assessment names. Period exams use configured Major Exam categories and their existing weights. Choose a fallback term only when a sheet has no term. Select RLE for a separate final clinical grade (already equivalent, 0–100). Existing source-owned scores remain unchanged. Pending student accounts retain draft grades on the official roster identity.</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{terms.map(t=><View key={t}>{button((term===t?'✓ ':'')+t,()=>{setTerm(t);setPreview(null)})}</View>)}</View>
     {button(busy?'Working…':'Choose Excel / CSV / Word',choose)}
     {!!notice&&<Text accessibilityLiveRegion="polite" style={{color:theme.ink}}>{notice}</Text>}
