@@ -13,6 +13,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomHeader';
+import { ClassroomFacultyGradeEditor } from '@/components/classroom/ClassroomFacultyGradeEditor';
 import { ClassroomSmartGradeImport } from '@/components/classroom/ClassroomSmartGradeImport';
 import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
 import { FacultyGate } from '@/components/faculty/FacultyGate';
@@ -75,6 +76,7 @@ export default function BuklodFacultyFinalGradesScreen() {
   const [savingRle,setSavingRle]=useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingStudent,setEditingStudent]=useState<string|null>(null);
 
   const load = useCallback(async () => {
     if (!classroomId) return;
@@ -374,6 +376,11 @@ export default function BuklodFacultyFinalGradesScreen() {
                   )}
                 </View>
 
+                <Pressable style={[styles.toolbarButton,{backgroundColor:theme.background,borderColor:theme.border}]} onPress={()=>setEditingStudent(current=>current===student.student_user_id?null:student.student_user_id)}>
+                  <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.primary}/>
+                  <Text style={[styles.toolbarText,{color:theme.ink}]}>{editingStudent===student.student_user_id?'Close individual grade editor':'View / edit individual grades'}</Text>
+                </Pressable>
+                {editingStudent===student.student_user_id&&<ClassroomFacultyGradeEditor key={classroomId+':'+student.student_user_id} classroomId={classroomId} studentId={student.student_user_id} finalStatus={status} terms={terms} categories={categories} rleWeight={rleWeight} onSaved={load}/>}
                 <View style={styles.actions}>
                   <Pressable
                     disabled={busy || !setupReady || !student.ready_for_final || status === 'RELEASED' || status === 'LOCKED'}
