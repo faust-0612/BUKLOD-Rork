@@ -30,11 +30,12 @@ test('approved Community Wall composer, Marites, location tabs and media path st
     '<BuklodMaritesBoard',
     '<BuklodPublicLocationChips',
     'accessibilityLabel="Write a Community post"',
-    'accessibilityLabel="Add photos or video to Community post"',
+    'accessibilityLabel="Add one photo to Community post"',
     'accessibilityLabel="Add music to Community post"',
     'Share with your Community...',
     'wallComposerTone.surface',
   ]) assert.ok(wall.includes(anchor), 'Missing locked Wall anchor: ' + anchor);
+  assert.doesNotMatch(wall, /accessibilityLabel="Add photos or video to Community post"/);
   assert.match(wall, /BuklodCommunityPhotoCollage/);
   assert.match(wall, /CommunityVideo/);
 });

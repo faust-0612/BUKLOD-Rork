@@ -48,7 +48,11 @@ test('offline downloads nothing, failures are not reported as cache hits, and th
 });
 test('Android visible-only photo priority is not weakened', () => {
   const policy = readFileSync('src/lib/communityMediaPrefetchPolicy.ts', 'utf8');
-  assert.match(policy, /if \(platform === 'android'\) return false/);
+  const allow = vm.runInNewContext(stripTypeScriptTypes(policy).replace('export ', '') +
+    '\nallowBackgroundCommunityPhotoPrefetch');
+  for (const platform of ['android','ios','web']) {
+    for (const quality of ['normal','degraded','offline']) assert.equal(allow(platform,quality),false);
+  }
 });
 
 test('fair feed uses existing authorized media hydration and retains cached rows on failed rotation',()=>{

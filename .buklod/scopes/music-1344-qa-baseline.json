@@ -18,15 +18,28 @@
   ],
   "acceptanceChecks": [
     "Reject a changed main or unrelated client source.",
-    "Select every changed dependency-free test since the original baseline."
+    "Select every changed dependency-free test since the original baseline.",
+    "Enforce single-image Wall picker, direct web gesture, no speculative signing, 12-row scoped initial load and retired soundtrack behavior while retaining isolated legacy mix coverage."
   ],
   "regressionTests": [
-    "tests/classroom-genesis-release-baseline.test.mjs"
+    "tests/classroom-genesis-release-baseline.test.mjs",
+    "tests/community-contribution-home-placement-wall-lock-20261107.test.mjs",
+    "tests/community-wall-performance-media.test.mjs",
+    "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+    "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs",
+    "tests/wall-messenger-photo-publish-20261110.test.mjs",
+    "tests/wall-audio-independent-contract-20261127.test.cjs"
   ],
   "allowedPaths": [
     ".buklod/scopes/music-1344-qa-baseline.json",
     ".github/workflows/genesis-206-coordinated-final-export-qa.yml",
-    "tests/classroom-genesis-release-baseline.test.mjs"
+    "tests/classroom-genesis-release-baseline.test.mjs",
+    "tests/community-contribution-home-placement-wall-lock-20261107.test.mjs",
+    "tests/community-wall-performance-media.test.mjs",
+    "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
+    "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs",
+    "tests/wall-messenger-photo-publish-20261110.test.mjs",
+    "tests/wall-audio-independent-contract-20261127.test.cjs"
   ],
   "lockedFeatureChanges": []
 }
