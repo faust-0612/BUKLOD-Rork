@@ -278,3 +278,129 @@ begin
  end loop;
  return jsonb_build_object('synced_mappings',n,'failures',failures,'complete',jsonb_array_length(failures)=0);
 end; $$;
+
+
+-- Dated recitation sessions use the existing grade item and canonical score, not a second gradebook.
+alter table public.buklod_education_grade_items add column if not exists occurred_at timestamptz;
+create table public.buklod_classroom_recitation_queue (
+ classroom_id uuid not null references public.buklod_education_classrooms(id) on delete restrict,
+ item_id uuid not null references public.buklod_education_grade_items(id) on delete restrict,
+ student_user_id uuid not null references public.profiles(id) on delete restrict,
+ joined_at timestamptz not null default now(),
+ graded_at timestamptz,
+ primary key(item_id,student_user_id)
+);
+create index on public.buklod_classroom_recitation_queue(classroom_id,joined_at);
+alter table public.buklod_classroom_recitation_queue enable row level security;
+revoke all on public.buklod_classroom_recitation_queue from public,anon,authenticated;
+grant select on public.buklod_classroom_recitation_queue to authenticated;
+create policy recitation_queue_read on public.buklod_classroom_recitation_queue for select to authenticated
+ using (exists(select 1 from public.buklod_education_classrooms c where c.id=classroom_id
+  and (c.faculty_user_id=auth.uid() or (student_user_id=auth.uid() and exists(
+    select 1 from public.buklod_education_enrollments e where e.classroom_id=c.id and e.student_user_id=auth.uid() and e.status='ACTIVE')))));
+-- Publish only the small queue, not private grades or profile data.
+do $$ begin
+ if exists(select 1 from pg_publication where pubname='supabase_realtime')
+ and not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='buklod_classroom_recitation_queue') then
+  alter publication supabase_realtime add table public.buklod_classroom_recitation_queue;
+ end if;
+end $$;
+
+create function public.buklod_classroom_recitation_open_v1(p_classroom_id uuid,p_title text,p_max numeric,p_category_id uuid)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); category record; item uuid; t text;
+begin
+ perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=actor and c.status='ACTIVE' for update;
+ if not found then raise exception 'Active classroom ownership required'; end if;
+ t:=private.buklod_classroom_term_at_v1(p_classroom_id,now());
+ if t is null then raise exception 'Configure academic dates or open within the semester'; end if;
+ select c.id,c.name,c.term_key into category from public.buklod_education_grade_categories c
+  where c.id=p_category_id and c.classroom_id=p_classroom_id and c.category_type='PARTICIPATION' and c.term_key=t;
+ if not found then raise exception 'Select the Participation category for the current period'; end if;
+ if p_max is null or not (p_max>0 and p_max<=10000) or nullif(trim(p_title),'') is null or length(p_title)>120 then raise exception 'Invalid recitation title or maximum'; end if;
+ if exists(select 1 from public.buklod_education_grade_items i where i.classroom_id=p_classroom_id and i.source_system='BUKLOD_RECITATION' and i.rubric->>'session_status'='OPEN') then raise exception 'Close the existing recitation session first'; end if;
+ insert into public.buklod_education_grade_items(classroom_id,title,category,category_id,points_possible,item_type,source_system,source_ref,created_by,term_key,occurred_at,rubric)
+ values(p_classroom_id,trim(p_title),category.name,category.id,p_max,'CLASSROOM_RECITATION','BUKLOD_RECITATION','recitation:'||gen_random_uuid()::text,actor,t,now(),jsonb_build_object('session_status','OPEN'))
+ returning id into item;
+ return item;
+end $$;
+
+create function public.buklod_classroom_recitation_state_v1(p_classroom_id uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); owner boolean; item record; result jsonb;
+begin
+ select c.faculty_user_id=actor into owner from public.buklod_education_classrooms c where c.id=p_classroom_id and c.status='ACTIVE';
+ if not found or actor is null or (not owner and not exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=p_classroom_id and e.student_user_id=actor and e.status='ACTIVE')) then raise exception 'Active classroom access required'; end if;
+ select i.id,i.title,i.points_possible,i.term_key,i.occurred_at into item from public.buklod_education_grade_items i where i.classroom_id=p_classroom_id and i.source_system='BUKLOD_RECITATION' and i.rubric->>'session_status'='OPEN' order by i.occurred_at desc limit 1;
+ if not found then return jsonb_build_object('session',null,'queue','[]'::jsonb); end if;
+ select coalesce(jsonb_agg(jsonb_build_object('student_id',q.student_user_id,'name',r.official_name,'joined_at',q.joined_at,'graded_at',q.graded_at,'score',case when g.status in ('RELEASED','LOCKED') then g.score else null end) order by q.joined_at,q.student_user_id),'[]'::jsonb) into result
+ from public.buklod_classroom_recitation_queue q
+ join public.buklod_education_roster_members r on r.classroom_id=q.classroom_id and r.student_user_id=q.student_user_id and r.roster_status='ACTIVE'
+ left join public.buklod_education_grades g on g.grade_item_id=q.item_id and g.student_user_id=q.student_user_id
+ where q.item_id=item.id and (owner or q.student_user_id=actor);
+ return jsonb_build_object('session',to_jsonb(item),'queue',result);
+end $$;
+
+create function public.buklod_classroom_recitation_join_v1(p_classroom_id uuid,p_item_id uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();
+begin
+ if actor is null or not exists(select 1 from public.buklod_education_classrooms c join public.buklod_education_enrollments e on e.classroom_id=c.id
+ join public.buklod_education_roster_members r on r.classroom_id=c.id and r.student_user_id=e.student_user_id
+ where c.id=p_classroom_id and c.status='ACTIVE' and e.student_user_id=actor and e.status='ACTIVE' and r.roster_status='ACTIVE' and r.link_status='LINKED')
+ then raise exception 'Active linked enrollment required'; end if;
+ perform 1 from public.buklod_education_grade_items i where i.id=p_item_id and i.classroom_id=p_classroom_id and i.source_system='BUKLOD_RECITATION' and i.rubric->>'session_status'='OPEN' for update;
+ if not found then raise exception 'Recitation session is closed'; end if;
+ insert into public.buklod_classroom_recitation_queue(classroom_id,item_id,student_user_id) values(p_classroom_id,p_item_id,actor) on conflict do nothing;
+ return true;
+end $$;
+
+create function public.buklod_classroom_recitation_grade_v1(p_classroom_id uuid,p_item_id uuid,p_student_id uuid,p_score numeric)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); item record; q record; grade_id uuid;
+begin
+ perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=actor and c.status='ACTIVE' for update;
+ if not found then raise exception 'Active classroom ownership required'; end if;
+ select i.id,i.title,i.points_possible into item from public.buklod_education_grade_items i where i.id=p_item_id and i.classroom_id=p_classroom_id and i.source_system='BUKLOD_RECITATION' and i.rubric->>'session_status'='OPEN' for update;
+ if not found or p_score is null or not (p_score>=0 and p_score<=item.points_possible) then raise exception 'Invalid score or closed session'; end if;
+ select * into q from public.buklod_classroom_recitation_queue where classroom_id=p_classroom_id and item_id=p_item_id and student_user_id=p_student_id for update;
+ if not found then raise exception 'Student has not joined'; end if;
+ if not exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=p_classroom_id and e.student_user_id=p_student_id and e.status='ACTIVE') then raise exception 'Active student required'; end if;
+ if exists(select 1 from public.buklod_education_final_grades f where f.classroom_id=p_classroom_id and f.student_user_id=p_student_id and f.status in ('RELEASED','LOCKED')) then raise exception 'Official final grade is protected'; end if;
+ if q.graded_at is not null then
+  select g.id into grade_id from public.buklod_education_grades g where g.grade_item_id=p_item_id and g.student_user_id=p_student_id and g.score=p_score;
+  if grade_id is null then raise exception 'Recitation already graded; use audited correction'; end if;
+  return grade_id;
+ end if;
+ insert into public.buklod_education_grades(classroom_id,grade_item_id,student_user_id,score,status,updated_by)
+ values(p_classroom_id,p_item_id,p_student_id,p_score,'DRAFT',actor) returning id into grade_id;
+ perform public.buklod_education_release_grade_v1(p_item_id,p_student_id,'Faculty released live recitation');
+ update public.buklod_classroom_recitation_queue set graded_at=now() where item_id=p_item_id and student_user_id=p_student_id;
+ insert into public.notifications(user_id,title,body,kind,data)
+ values(p_student_id,'Recitation grade released',item.title||': '||p_score::text||' / '||item.points_possible::text,'classroom_grade',jsonb_build_object('classroom_id',p_classroom_id,'grade_item_id',p_item_id));
+ return grade_id;
+end $$;
+
+create function public.buklod_classroom_recitation_close_v1(p_classroom_id uuid,p_item_id uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=auth.uid() and c.status='ACTIVE' for update;
+ if not found then raise exception 'Active classroom ownership required'; end if;
+ update public.buklod_education_grade_items i set rubric=jsonb_set(i.rubric,'{session_status}','"CLOSED"'::jsonb) where i.id=p_item_id and i.classroom_id=p_classroom_id and i.source_system='BUKLOD_RECITATION';
+ if not found then raise exception 'Session not found'; end if;
+ return true;
+end $$;
+
+-- Individual student item-level viewer; drafts, peer grades and source-internal data are never returned.
+create function public.buklod_classroom_my_released_items_v1(p_classroom_id uuid)
+returns table(item_id uuid,title text,term_key text,category text,score numeric,points_possible numeric,occurred_at timestamptz,status text)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=p_classroom_id and e.student_user_id=auth.uid() and e.status='ACTIVE') then raise exception 'Active classroom enrollment required'; end if;
+ return query select i.id,i.title,i.term_key,i.category,coalesce(g.faculty_override_score,g.score),i.points_possible,i.occurred_at,g.status
+ from public.buklod_education_grades g join public.buklod_education_grade_items i on i.id=g.grade_item_id and i.classroom_id=g.classroom_id
+ where g.classroom_id=p_classroom_id and g.student_user_id=auth.uid() and g.status in ('RELEASED','LOCKED') order by i.occurred_at desc nulls last,i.title,i.id;
+end $$;
+
+revoke all on function public.buklod_classroom_recitation_open_v1(uuid,text,numeric,uuid),public.buklod_classroom_recitation_state_v1(uuid),public.buklod_classroom_recitation_join_v1(uuid,uuid),public.buklod_classroom_recitation_grade_v1(uuid,uuid,uuid,numeric),public.buklod_classroom_recitation_close_v1(uuid,uuid),public.buklod_classroom_my_released_items_v1(uuid) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_recitation_open_v1(uuid,text,numeric,uuid),public.buklod_classroom_recitation_state_v1(uuid),public.buklod_classroom_recitation_join_v1(uuid,uuid),public.buklod_classroom_recitation_grade_v1(uuid,uuid,uuid,numeric),public.buklod_classroom_recitation_close_v1(uuid,uuid),public.buklod_classroom_my_released_items_v1(uuid) to authenticated;
