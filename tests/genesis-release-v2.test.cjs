@@ -468,7 +468,7 @@ test('app-only GitHub standby identity is exact and never authorizes expansion o
     assert.throws(()=>standbyReleaseIdentity(env,{...ota,...patch}));
   const audit=fs.readFileSync('scripts/genesis-release-github.cjs','utf8').split('async function audit(env){')[1];
   assert.doesNotMatch(audit,/BUKLOD_SEASON2_RELEASE_APPROVAL_JSON/);
-  assert.match(audit,/const db=await snapshot\(\)/);
+  assert.match(audit,/const db=await snapshot\(env\.GENESIS_STEP\)/);
   assert.match(audit,/observe\(env,packet,db\)/);
   const publisher=fs.readFileSync('scripts/promote-protected-genesis-android.cjs','utf8').split('function approved() {')[1].split('function productionBranch()')[0];
   assert.match(publisher,/if\(githubStandby\)[\s\S]*\.request\(env\)[\s\S]*else\{[\s\S]*verifyProductionCheckout/);
@@ -483,4 +483,38 @@ test('pinned EAS production channel envelope preserves exact mapping and rejects
   for(const input of [c,{currentPage:c}])assert.equal(productionChannel(input),c);
   for(const patch of [{name:'staging'},{isPaused:true},{id:'wrong'},{updateBranches:null}])
     assert.throws(()=>productionChannel({currentPage:{...c,...patch}}));
+});
+
+test('published first cohort keeps journal identity while the protected executor advances',()=>{
+  const qa=require('../scripts/genesis-release-github.cjs');
+  const v=require('../scripts/genesis-release-verifier.cjs');
+  for(const step of ['one','contain','recover']){
+    const {env,b,ota}=signedFixture(step);
+    Object.assign(b,qa.published,{percent:1,previous:'cb8883dd4dd6113f1cc11967ddc3dfb9364272f7743929041cd4fbfb5cb4e0cd'});
+    Object.assign(ota,{releaseSha:b.releaseSha,backendReceiptId:b.receiptId,packageName:'org.mzbministry.buklod',
+      channel:'production',platform:'android',projectId:b.projectId,runtime});
+    const raw=JSON.stringify(b);
+    env.GENESIS_APPROVAL_DIGEST=v.approvalDigest(raw,ota);
+    qa.standbyReleaseIdentity(env,ota);
+    const verdict=v.binding(env,raw,ota,true);
+    assert.notEqual(verdict,v.binding({...env,GITHUB_SHA:'c'.repeat(40)},raw,ota,true));
+    for(const key of Object.keys(qa.published))assert.throws(()=>qa.publishedIdentity({...b,[key]:randomUUID()}));
+    assert.throws(()=>qa.publishedIdentity({...b,previous:'0'.repeat(64),percent:10}));
+    for(const patch of [{GITHUB_ACTOR:'other'},{GENESIS_APPROVAL_DIGEST:'bad'},{GENESIS_STEP:'ten'}])
+      assert.throws(()=>v.binding({...env,...patch},raw,ota,true));
+    assert.throws(()=>v.binding(env,raw,ota,false));
+  }
+});
+test('only a pending first assignment can survive the emergency journal sequence',()=>{
+  const {checkSnapshot}=require('../scripts/genesis-release-github.cjs');
+  const db={at:now,project:'yhanxndaqbmuzbdqlblu',financeEnabled:false,cutoff:false,
+    history:'9c49a9d8030a946af36775c5139b40e7303c8f5340e8c94a219980a687a1318d',
+    pendingTransitions:1,pendingOne:1,financeHolds:0,pendingReviews:0};
+  for(const [step,prior] of [['contain','one'],['recover','contain']]){
+    checkSnapshot({...db,prior},now,step);
+    for(const patch of [{pendingOne:0},{pendingTransitions:2},{prior:'publish'},{financeEnabled:true},
+      {financeHolds:1},{pendingReviews:1},{cutoff:true},{history:'changed'},{at:now-300001}])
+      assert.throws(()=>checkSnapshot({...db,prior,...patch},now,step));
+    assert.throws(()=>checkSnapshot({...db,prior},now,'one'));
+  }
 });
