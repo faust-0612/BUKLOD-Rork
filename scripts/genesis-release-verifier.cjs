@@ -19,7 +19,14 @@ function binding(env,raw,ota,githubEvidence=false) {
   assert.equal(env.GITHUB_TRIGGERING_ACTOR,'faust-0612');
   assert.match(env.GITHUB_RUN_ID,/^[1-9]\d*$/);
   assert.match(env.GITHUB_RUN_ATTEMPT,/^[1-9]\d*$/);
-  assert.equal(env.GITHUB_SHA,ota.releaseSha);
+  if(githubEvidence&&ota.releaseSha!==env.GITHUB_SHA){
+    const qa=require('./genesis-release-github.cjs');
+    const b=JSON.parse(raw);
+    assert(['one','contain','recover'].includes(env.GENESIS_STEP));
+    assert.equal(b.action,env.GENESIS_STEP);
+    assert.equal(ota.releaseSha,b.releaseSha);
+    qa.publishedIdentity(b);
+  }else assert.equal(env.GITHUB_SHA,ota.releaseSha);
   assert(artifact.identity(ota)&&ota.preservedArchive);
   const digest=approvalDigest(raw,ota);
   assert.equal(env.GENESIS_APPROVAL_DIGEST,digest,'Owner dispatch must authorize exact release bytes');

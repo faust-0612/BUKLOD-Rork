@@ -63,15 +63,34 @@ async function authenticate(get,sha){
  artifact.verifyPreservedIdentity({...source,preservedArchive:archive},records[0],records[1],
    await get('/actions/artifacts/'+archive.artifactId));
  artifact.verifySourceTree(source.sourceSha,sha);
+ execFileSync('git',['merge-base','--is-ancestor',published.releaseSha,sha]);
  execFileSync('git',['merge-base','--is-ancestor',runs[3][1],sha]);
  return receipts();
 }
 // Owner dispatch already binds the exact retained archive to the independent
 // GitHub verdict. Initial app-only delivery must not depend on economic-season
 // activation or a second detached owner approval secret.
+// Protected publish 49792005611, job 153402216895. The journal retains
+// this release identity across reviewed changes to the executor on main.
+const published=Object.freeze({
+ releaseSha:'0afd6f7e86d2c974a4daf2529630fd3fe3198ddb',
+ receiptId:'genesis32-github-49788988489-16946767543',
+ channelId:'019feb59-2686-7665-89da-3c3f662ff782',baseId:'019feb59-24e5-7213-a649-c43191b3b790',
+ group:'c398c0f4-160a-4377-a8aa-f48af5372986',updateId:'01a27ebe-3cb4-7d89-9af5-c20b6f10ac96',
+ candidateId:'01a27ebe-2c78-7f12-bdca-725c585fe7a9'
+});
+const emergency=step=>['contain','recover'].includes(step);
+function publishedIdentity(b){
+ for(const [key,value] of Object.entries(published))assert.equal(b[key],value);
+ if(b.action==='one')assert.equal(b.previous,'cb8883dd4dd6113f1cc11967ddc3dfb9364272f7743929041cd4fbfb5cb4e0cd');
+ if(emergency(b.action))assert.equal(b.percent,1);
+}
 function standbyReleaseIdentity(env,ota){
- assert(['reserve','publish','one'].includes(env.GENESIS_STEP));
- assert.equal(ota.releaseSha,env.GITHUB_SHA);
+ const step=env.GENESIS_STEP;
+ assert(['reserve','publish','one'].includes(step)||emergency(step));
+ if(emergency(step)||step==='one'&&ota.releaseSha!==env.GITHUB_SHA)
+   assert.equal(ota.releaseSha,published.releaseSha);
+ else assert.equal(ota.releaseSha,env.GITHUB_SHA);
  assert(artifact.identity(ota)&&ota.preservedArchive);
  assert.equal(ota.packageName,'org.mzbministry.buklod');
  assert.equal(ota.projectId,'23dad7d0-389a-406e-8dec-08965dab85d8');
@@ -87,14 +106,16 @@ function request(env){
  assert(typeof raw==='string'&&Buffer.byteLength(raw)<=16384);
  const b=JSON.parse(raw);
  assert.equal(raw,JSON.stringify(b));
- assert(['reserve','publish','one'].includes(env.GENESIS_STEP));
- assert.equal(b.deferActualVerification,true); assert.equal(b.deferFinanceVerification,true);
+ if(emergency(b.action)||b.action==='one')publishedIdentity(b);
+ if(!emergency(b.action)){
+   assert.equal(b.deferActualVerification,true); assert.equal(b.deferFinanceVerification,true);
+ }
  standbyReleaseIdentity(env,ota);
  assert.deepEqual(b.evidence,digestMap(receipts()));
  verify(b,ota,require('./promote-protected-genesis-android.cjs').backendChecks,env.GENESIS_STEP);
  return packet;
 }
-module.exports={authenticate,checkRun,runs,receipts,digestMap,request,standbyReleaseIdentity};
+module.exports={published,publishedIdentity,authenticate,checkRun,runs,receipts,digestMap,request,standbyReleaseIdentity};
 
 // Historical rows are hashed in the database. Never export identities or individual balances.
 const history='9c49a9d8030a946af36775c5139b40e7303c8f5340e8c94a219980a687a1318d';
@@ -116,26 +137,33 @@ function snapshotSQL(compatibility){
   "'financeHolds',(select count(*) from private.buklod_mentoring_reversal_finance_holds_v1),",
   "'pendingReviews',(select count(*) from private.buklod_mentoring_reward_review_v1),",
   "'cutoff',(select enabled from private.buklod_package_runtime_policy_v1 where package_name='org.mzbministry.buklod' and minimum_supported_version='2.0.6' and recommended_version='2.0.6'),",
+  "'pendingOne',(select count(*) from private.genesis32_steps where completed_at is null and action='one' and previous='cb8883dd4dd6113f1cc11967ddc3dfb9364272f7743929041cd4fbfb5cb4e0cd'),",
   "'pendingTransitions',(select count(*) from private.genesis32_steps where completed_at is null),",
   "'previous',(select digest from private.genesis32_steps s where not exists(select from private.genesis32_steps n where n.previous=s.digest)),",
   "'prior',(select action from private.genesis32_steps s where not exists(select from private.genesis32_steps n where n.previous=s.digest)));",
   "ROLLBACK;"
  ].join('\n');
 }
-function checkSnapshot(db,now=Date.now()){
+function checkSnapshot(db,now=Date.now(),step){
  assert.equal(db.project,'yhanxndaqbmuzbdqlblu');
  assert(Number.isSafeInteger(db.at)&&db.at<=now&&now-db.at<=300000);
  assert.equal(db.history,history,'Financial history mismatch');
- for(const key of ['pendingTransitions','financeHolds','pendingReviews'])assert.equal(db[key],0);
+ // Only containment can supersede an uncertain first assignment. Its
+ // pending row remains immutable when recovery follows containment.
+ if(emergency(step)&&db.pendingTransitions===1){
+   assert.equal(db.pendingOne,1);
+   assert.equal(db.prior,step==='contain'?'one':'contain');
+ }else assert.equal(db.pendingTransitions,0);
+ for(const key of ['financeHolds','pendingReviews'])assert.equal(db[key],0);
  assert.equal(db.financeEnabled,false); assert.equal(db.cutoff,false);
 }
-async function snapshot(){
+async function snapshot(step){
  const {compatibility}=await import('./db-reconcile/compose-genesis-release-v2.mjs');
  const {connectionEnv}=require('./genesis-release-store.cjs');
  const data=execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1'],{
     env:connectionEnv(process.env),input:snapshotSQL(compatibility),stdio:'pipe',encoding:'utf8',timeout:60000});
  const db=JSON.parse(data);
- checkSnapshot(db);
+ checkSnapshot(db,Date.now(),step);
  return db;
 }
 function proof(env,db,verdict){
@@ -143,15 +171,20 @@ function proof(env,db,verdict){
    env.GITHUB_RUN_ATTEMPT,env.GENESIS_STEP,verdict,db]));
 }
 function observe(env,packet,db){
- checkSnapshot(db);
+ checkSnapshot(db,Date.now(),env.GENESIS_STEP);
  const b=JSON.parse(packet.raw);
- assert.equal(db.prior,({reserve:null,publish:'reserve',one:'publish'})[b.action]);
+ assert.equal(db.prior,({reserve:null,publish:'reserve',one:'publish',contain:'one',recover:'contain'})[b.action]);
  assert.equal(b.previous,db.previous??'0'.repeat(64));
  const files=receipts();
  // A security review is specific to this owner request, pinned jobs and checked history.
  assert.deepEqual(digestMap(files),b.evidence);
- assert.equal(env.GITHUB_SHA,b.releaseSha);
- const security={result:'pass',releaseSha:env.GITHUB_SHA,evidence:digestMap(files),transitionDigest:hash(packet.raw)};
+ assert.equal(b.action,env.GENESIS_STEP);
+ if(emergency(b.action)||b.action==='one')publishedIdentity(b);
+ else assert.equal(env.GITHUB_SHA,b.releaseSha);
+ // The independent snapshot ran standby compatibility, including disabled
+ // writers and cutoff. No claim of client restoration or financial reversal.
+ if(emergency(b.action))return;
+ const security={result:'pass',releaseSha:b.releaseSha,evidence:digestMap(files),transitionDigest:hash(packet.raw)};
  const read=name=>{
    if(name==='main.json')return JSON.stringify(db);
    if(name==='security.json')return JSON.stringify(security);
@@ -163,7 +196,7 @@ function observe(env,packet,db){
 async function audit(env){
  assert.equal(env.GITHUB_JOB,'standby-audit');
  assert.match(env.GENESIS_VERDICT,/^[a-f0-9]{64}$/);
- const db=await snapshot();
+ const db=await snapshot(env.GENESIS_STEP);
  console.log('Protected read-only history, finance, security, cutoff and journal checks passed');
  if(env.GENESIS_STEP==='github-preflight'){
    console.log('GitHub app-only standby preflight passed. No economic season activation or publication.');

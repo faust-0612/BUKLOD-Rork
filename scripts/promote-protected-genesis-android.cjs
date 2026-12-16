@@ -76,7 +76,7 @@ function approved() {
   }
   const raw=packet.raw;
   const ota=githubStandby?packet.ota:auth.androidOta, backend=parse(raw,'Protected backend receipt');
-  genericAssert(artifactIdentity(ota)&&ota.releaseSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
+  genericAssert(artifactIdentity(ota)&&(githubStandby||ota.releaseSha===env.GITHUB_SHA)&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
   policy=require('./genesis-release-policy.cjs');
   assert(ota.preservedArchive,'Only exact preserved artifact allowed');
   require('./genesis-release-verifier.cjs').enforce(env,raw,ota);
@@ -233,6 +233,7 @@ async function run() {
   if(step==='recover'){
     assert([1,10,100].includes(backend.percent));
     routing(backend,backend.percent);
+    if(env.GENESIS_GITHUB_REQUEST)await candidate(backend);
     const head=cli('branch:view',target,'--limit','1');
     assert(head.id===backend.candidateId&&head.currentPage[0]?.group===backend.group);
     check();
