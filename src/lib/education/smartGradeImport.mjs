@@ -140,3 +140,73 @@ function previewEditedGrade(rows,terms,categories,rleWeight,edits={}){
  return {details,covered:round(covered),current:covered>0?round(points/covered*100):null,final:Math.abs(total-100)<0.0001&&Math.abs(covered-100)<0.0001?round(points):null};
 }
 export {standardGradeName,previewEditedGrade};
+
+// Only explicit, readable grading rules are extracted. No student rows or workbook formulas are stored.
+function readSemesterGradeTemplate(sheets){
+ const periods=['PRELIM','MIDTERM','SEMIFINALS','FINALS'];
+ const termLabel=t=>({PRELIM:'Prelim',MIDTERM:'Midterm',SEMIFINALS:'Semifinals',FINALS:'Finals'})[t];
+ const head=v=>normalize(v).replace(/[_-]/g,' ').replace(/\s+/g,' ');
+ const termKeys=new Set(['term','term key','grading period','period']);
+ const categoryKeys=new Set(['category','category name','name','component','grading component','assessment category']);
+ const weightKeys=new Set(['weight','weight percent','weight %','percentage','percent','category weight','category weight percent']);
+ const termWeightKeys=new Set(['term weight','term weight percent','term weight %','period weight','period weight percent']);
+ const byCategory=new Map(),byTerm=new Map(),warnings=[];
+ const percent=v=>{const raw=String(v??'').trim();if(!/^\d+(?:\.\d+)?\s*%?$/.test(raw))throw Error('Invalid or missing grading percentage: '+raw);const n=Number(raw.replace('%','').trim());if(!Number.isFinite(n)||n<0||n>100)throw Error('Grading percentage must be 0–100');return n};
+ const addTerm=(t,w)=>{if(!t)throw Error('Unknown grading period');const old=byTerm.get(t);if(old!==undefined&&Math.abs(old-w)>0.0001)throw Error('Conflicting term weights: '+t);byTerm.set(t,w);};
+ const addCategory=(t,name,w)=>{const n=String(name??'').trim();if(!n||n.length>100)throw Error('Invalid category name');const k=t+'\u0000'+head(n);const old=byCategory.get(k);if(old&&Math.abs(old.weight_percent-w)>0.0001)throw Error('Conflicting category weights: '+t+' / '+n);if(!old)byCategory.set(k,{term_key:t,name:n,weight_percent:w});};
+ for(const sh of sheets){
+  const sheetTerm=detectTerm(sh.name),name=head(sh.name);
+  for(let ri=0;ri<sh.rows.length;ri++){
+   const row=sh.rows[ri],h=row.map(head);
+   const ti=h.findIndex(x=>termKeys.has(x)),ci=h.findIndex(x=>categoryKeys.has(x)),wi=h.findIndex(x=>weightKeys.has(x)),twi=h.findIndex(x=>termWeightKeys.has(x));
+   if(ci>=0&&wi>=0&&(ti>=0||sheetTerm||/^(?:semester|grading|grade settings|grading template|template|categories)/.test(name))){
+    for(let j=ri+1;j<sh.rows.length;j++){
+     const r=sh.rows[j];if(!String(r[ci]??'').trim()&&!String(r[wi]??'').trim())break;
+     const marker=ti<0?'':head(r[ti]);const t=ti<0?sheetTerm:detectTerm(r[ti]);
+     const all=!t&&(marker==='all'||marker==='all terms'||marker==='semester'||marker==='all periods'||(ti<0&&!sheetTerm));
+     if(!t&&!all)throw Error('Unknown category period in '+sh.name+' row '+(j+1));
+     const w=percent(r[wi]);for(const k of all?periods:[t])addCategory(k,r[ci],w);
+     if(twi>=0&&r[twi]!==''&&r[twi]!=null){if(all)throw Error('Term weights need a specific period');addTerm(t,percent(r[twi]));}
+    }
+    break;
+   }
+   if(ti>=0&&ci<0&&(twi>=0||(wi>=0&&/term|period/.test(name)))){
+    for(let j=ri+1;j<sh.rows.length;j++){
+     const r=sh.rows[j];if(!String(r[ti]??'').trim())break;
+     addTerm(detectTerm(r[ti]),percent(r[twi>=0?twi:wi]));
+    }
+    break;
+   }
+   // Round-trip the existing canonical Class Info export: JSON is data, never executable.
+   const gt=h.indexOf('grading terms');
+   if(gt>=0&&sh.rows[ri+1]?.[gt]!=null&&name==='class info'){
+    let data;try{data=JSON.parse(String(sh.rows[ri+1][gt]))}catch{throw Error('Invalid exported grading terms');}
+    if(!Array.isArray(data))throw Error('Invalid exported grading terms');
+    for(const t of data)addTerm(periods.includes(t?.key)?t.key:null,percent(t?.weight_percent));
+    break;
+   }
+  }
+ }
+ if(!byCategory.size)throw Error('No explicit grading category/weight table detected. Use the existing Grade Settings layout or a Term, Category, Weight table.');
+ const categories=[...byCategory.values()];
+ for(const t of periods){
+  const total=categories.filter(c=>c.term_key===t).reduce((n,c)=>n+c.weight_percent,0);
+  if(Math.abs(total-100)>0.0001)throw Error(termLabel(t)+' categories total '+total+'%; each term must equal 100%.');
+ }
+ let terms=null;
+ if(byTerm.size){if(byTerm.size!==4||Math.abs([...byTerm.values()].reduce((n,x)=>n+x,0)-100)>0.0001)throw Error('All four term weights must total 100%.');terms=periods.map(key=>({key,label:termLabel(key),weight_percent:byTerm.get(key)}));}
+ else warnings.push('No explicit term weights found; retain the current saved term weights.');
+ return {categories,terms,warnings};
+}
+function reconcileSemesterTemplate(template,currentTerms,currentCategories){
+ const old=new Map(currentCategories.map(c=>[c.term_key+'\u0000'+normalize(c.name),c]));
+ const proposed=template.categories.map((c,i)=>{
+  const existing=old.get(c.term_key+'\u0000'+normalize(c.name));
+  return {...c,id:existing?.id??null,client_key:existing?.client_key??'template-'+i};
+ });
+ const terms=template.terms??currentTerms;
+ const same=terms.length===currentTerms.length&&terms.every(t=>currentTerms.some(o=>o.key===t.key&&Math.abs(Number(o.weight_percent)-Number(t.weight_percent))<0.0001))&&proposed.length===currentCategories.length&&proposed.every(c=>currentCategories.some(o=>o.term_key===c.term_key&&normalize(o.name)===normalize(c.name)&&Math.abs(Number(o.weight_percent)-Number(c.weight_percent))<0.0001));
+ const retained=new Set(proposed.map(x=>x.id).filter(Boolean));
+ return {terms,categories:proposed,same,omittedExisting:currentCategories.filter(c=>c.id&&!retained.has(c.id)).map(c=>c.term_key+' / '+c.name)};
+}
+export {readSemesterGradeTemplate,reconcileSemesterTemplate};
