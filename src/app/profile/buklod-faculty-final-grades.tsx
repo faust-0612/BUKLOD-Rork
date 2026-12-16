@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -69,6 +70,9 @@ export default function BuklodFacultyFinalGradesScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [students, setStudents] = useState<StudentSummary[]>([]);
   const [passingPercent, setPassingPercent] = useState(75);
+  const [rleWeight,setRleWeight]=useState(0);
+  const [rleInput,setRleInput]=useState('0');
+  const [savingRle,setSavingRle]=useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -78,7 +82,7 @@ export default function BuklodFacultyFinalGradesScreen() {
     const [classRes, categoryRes, summaryRes] = await Promise.all([
       supabase
         .from('buklod_education_classrooms')
-        .select('grading_terms,passing_percent')
+        .select('grading_terms,passing_percent,rle_weight_percent')
         .eq('id', classroomId)
         .single(),
       supabase
@@ -119,6 +123,8 @@ export default function BuklodFacultyFinalGradesScreen() {
     );
     setStudents((summaryRes.data ?? []) as StudentSummary[]);
     setPassingPercent(n(classRes.data?.passing_percent || 75));
+    setRleWeight(n((classRes.data as any)?.rle_weight_percent));
+    setRleInput(String(n((classRes.data as any)?.rle_weight_percent)));
   }, [classroomId]);
 
   useEffect(() => {
@@ -151,6 +157,22 @@ export default function BuklodFacultyFinalGradesScreen() {
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const saveRle=async()=>{
+    if(savingRle)return;
+    const weight=Number(rleInput);
+    if(rleInput.trim()===''||!Number.isFinite(weight)||weight<0||weight>=100||Math.abs(weight*100-Math.round(weight*100))>0.000001){
+      Alert.alert('RLE weight','Enter 0–99.99%. Zero means academic-only.');return;
+    }
+    setSavingRle(true);
+    try{
+      const {error}=await (supabase as any).rpc('buklod_classroom_set_rle_weight_v1',{p_classroom_id:classroomId,p_rle_weight:weight});
+      if(error)throw error;
+      await load();
+      Alert.alert('Grading components','Academic '+(100-weight)+'% · RLE '+weight+'%. Import the final clinical equivalent as a separate grade.');
+    }catch(e:any){Alert.alert('Grading components',e?.message??'Could not save RLE settings.')}
+    finally{setSavingRle(false)}
   };
 
   const runAction = async (
@@ -253,6 +275,16 @@ export default function BuklodFacultyFinalGradesScreen() {
           </View>
         </View>
 
+        <View style={{padding:12,borderRadius:12,borderWidth:1,borderColor:theme.border,backgroundColor:theme.surfaceRaised,gap:8}}>
+          <Text style={{color:theme.ink,fontWeight:'800',fontSize:16}}>Subject components</Text>
+          <Text style={{color:theme.muted}}>Saved: Academic {100-rleWeight}% · RLE {rleWeight}%. Set 0 for subjects without RLE. Required clinical grades must be released before finalization.</Text>
+          <View style={{flexDirection:'row',gap:8}}>
+            <Pressable disabled={savingRle} onPress={()=>setRleInput('0')} style={{padding:8,backgroundColor:theme.chip,borderRadius:8}}><Text style={{color:theme.ink}}>Academic only</Text></Pressable>
+            <Pressable disabled={savingRle} onPress={()=>setRleInput('40')} style={{padding:8,backgroundColor:theme.chip,borderRadius:8}}><Text style={{color:theme.ink}}>Academic 60 / RLE 40</Text></Pressable>
+          </View>
+          <TextInput value={rleInput} onChangeText={setRleInput} keyboardType="decimal-pad" editable={!savingRle} placeholder="RLE %" placeholderTextColor={theme.muted} style={{borderColor:theme.border,borderWidth:1,borderRadius:8,padding:10,color:theme.ink}}/>
+          <Pressable disabled={savingRle} onPress={()=>void saveRle()} style={{padding:10,backgroundColor:theme.chip,borderRadius:8}}><Text style={{color:theme.ink,fontWeight:'700'}}>{savingRle?'Saving…':'Save component weights'}</Text></Pressable>
+        </View>
         <ClassroomSmartGradeImport classroomId={classroomId} onImported={load} />
         <Pressable style={[styles.setupButton,{backgroundColor:theme.chip}]} onPress={()=>void exportEducationClassWorkbook(classroomId,className).catch(error=>Alert.alert('Export',error?.message??'Export failed.'))}>
           <MaterialCommunityIcons name="file-excel-outline" size={18} color={theme.ink}/>
