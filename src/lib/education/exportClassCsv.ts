@@ -79,6 +79,15 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
     }));
     XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([headers,...values]),name);
   };
+  const official = summary.filter(r => ['RELEASED','LOCKED'].includes(String(r.Final_status)) && r.Final_grade != null);
+  append('Official Final Grades', official, ['Student_ID','Student','Enrollment','Final_grade','Final_status']);
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([
+    ['Field',...official.map(r=>String(r.Student_ID))],
+    ['Student',...official.map(r=>String(r.Student))],
+    ['Final grade',...official.map(r=>Number(r.Final_grade))],
+    ['Release status',...official.map(r=>String(r.Final_status))]
+  ]),'Final Grades Transposed');
+  append('Grade Conversion', [{Formula:'50 + (Raw / Highest Possible * 50)',Application:'Existing category equivalent formula; category and term weights follow Grade Settings and Class Info.',Official_only:'Official Final Grades excludes unapproved or incomplete final grades.'}],['Formula','Application','Official_only']);
   append('Summary', summary, ['Student_ID','Student','Enrollment','Current_grade','Final_grade','Final_status']);
   append('Attendance', attendance, ['Session_ID','Student_ID','Student','Term','Opened_at','Closed_at','Grace_minutes','Time_in','Time_out','Status']);
   append('Attendance Sessions', sessions, ['id','term_key','opened_at','closed_at','late_after_minutes']);
