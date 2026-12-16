@@ -28,7 +28,8 @@
     "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
     "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs",
     "tests/wall-messenger-photo-publish-20261110.test.mjs",
-    "tests/wall-audio-independent-contract-20261127.test.cjs"
+    "tests/wall-audio-independent-contract-20261127.test.cjs",
+    "tests/protected-feature-lock.test.mjs"
   ],
   "allowedPaths": [
     ".buklod/scopes/music-1344-qa-baseline.json",
@@ -39,7 +40,20 @@
     "tests/genesis-shared-scope-read-budget-20261203.test.mjs",
     "tests/wall-connect-scope-media-picker-recovery-20261206.test.mjs",
     "tests/wall-messenger-photo-publish-20261110.test.mjs",
-    "tests/wall-audio-independent-contract-20261127.test.cjs"
+    "tests/wall-audio-independent-contract-20261127.test.cjs",
+    ".github/workflows/engineering-accountability.yml",
+    "tests/protected-feature-lock.test.mjs"
   ],
-  "lockedFeatureChanges": []
+  "lockedFeatureChanges": [
+    {
+      "id": "governance-lock",
+      "reason": "Install locked React and TypeScript dependencies for scoped audio regressions before executing the required gates.",
+      "preservedBehaviors": [
+        "Keep all focused tests and mandatory scope and feature checks active."
+      ],
+      "tests": [
+        "tests/protected-feature-lock.test.mjs"
+      ]
+    }
+  ]
 }
