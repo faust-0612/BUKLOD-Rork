@@ -95,3 +95,48 @@ function previewGradeRows(sheets,roster,items,term='AUTO'){
 
 function combineComponents(academic,rle,academicWeight,rleRequired){if(!Number.isFinite(academicWeight)||academicWeight<=0||academicWeight>100||(!rleRequired&&academicWeight!==100)||(rleRequired&&academicWeight===100))throw Error('Invalid component weights');const valid=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=100;if(!valid(academic)||rleRequired&&!valid(rle))return null;return academic*academicWeight/100+(rleRequired?rle*(100-academicWeight)/100:0);}
 export {normalize,nameKey,detectTerm,isMajorExamLabel,scoreValue,resolveGradeColumn,previewGradeRows,combineComponents};
+
+// Structured identity fields are authoritative. Do not guess compound surnames or middle names.
+function standardGradeName(row){
+ const clean=v=>String(v??'').trim().replace(/\s+/g,' ');
+ const surname=clean(row.surname),given=clean(row.first_name),middle=clean(row.middle_name);
+ const suffix=clean(row.suffix),initial=middle?Array.from(middle)[0].toUpperCase()+'.':'';
+ const original=clean(row.official_name??row.display_name);
+ if(surname&&given)return {Surname:surname,Given_name:given,Middle_initial:initial,Suffix:suffix,Name_status:'STRUCTURED',Original_name:original};
+ const comma=original.match(/^([^,]+),\s*([^,]+)$/);
+ if(comma){
+  const tail=comma[2].trim().match(/^(.+?)\s+(\p{L})\.$/u);
+  return {Surname:comma[1].trim(),Given_name:tail?tail[1].trim():comma[2].trim(),Middle_initial:tail?tail[2].toUpperCase()+'.':'',Suffix:'',Name_status:tail?'ROSTER_FORMAT':'REVIEW_MIDDLE_NAME',Original_name:original};
+ }
+ return {Surname:'',Given_name:'',Middle_initial:'',Suffix:'',Name_status:'REVIEW_NAME',Original_name:original};
+}
+// Preview only: the canonical SQL remains the source of persisted/released computation.
+function previewEditedGrade(rows,terms,categories,rleWeight,edits={}){
+ const weight=Number(rleWeight),scale=(100-weight)/100,details=[];
+ const round=(v,p=4)=>Math.round((v+Number.EPSILON)*10**p)/10**p;
+ const scoreFor=row=>{
+   if(Object.prototype.hasOwnProperty.call(edits,row.item_id)){
+     const raw=String(edits[row.item_id]).trim();
+     return raw!==''&&/^\d+(?:\.\d+)?$/.test(raw)&&Number(raw)<=Number(row.points_possible)?Number(raw):null;
+   }
+   return ['RELEASED','LOCKED'].includes(row.status)&&row.score!=null?Number(row.score):null;
+ };
+ for(const term of terms)for(const cat of categories.filter(c=>c.term_key===term.key)){
+  let earned=0,possible=0;
+  for(const row of rows.filter(r=>r.category_id===cat.id)){
+    const score=scoreFor(row),max=Number(row.points_possible);
+    if(score!==null&&Number.isFinite(score)&&Number.isFinite(max)&&max>0&&score>=0&&score<=max){earned+=score;possible+=max;}
+  }
+  const w=round(Number(term.weight_percent)*Number(cat.weight_percent)/100*scale,6);
+  const equiv=possible>0?round(Math.min(100,Math.max(50,50+earned/possible*50))):null;
+  details.push({term:term.key,category:cat.name,weight:w,equivalent:equiv,contribution:equiv===null?0:round(equiv*w/100)});
+ }
+ if(weight>0){
+  const r=rows.find(x=>x.source_ref==='classroom:rle:final:v1'),score=r?scoreFor(r):null;
+  details.push({term:'RLE',category:'RLE Final Grade',weight,equivalent:score,contribution:score===null?0:round(score*weight/100)});
+ }
+ const covered=details.reduce((n,d)=>n+(d.equivalent===null?0:d.weight),0),points=details.reduce((n,d)=>n+d.contribution,0);
+ const total=details.reduce((n,d)=>n+d.weight,0);
+ return {details,covered:round(covered),current:covered>0?round(points/covered*100):null,final:Math.abs(total-100)<0.0001&&Math.abs(covered-100)<0.0001?round(points):null};
+}
+export {standardGradeName,previewEditedGrade};
