@@ -47,11 +47,12 @@ export function ClassroomFacultyGradeEditor({classroomId,studentId,finalStatus,t
    {rows.map(r=><View key={r.item_id} style={{borderBottomWidth:1,borderColor:theme.border,paddingVertical:8,gap:6}}>
     <Text style={{color:theme.ink,fontWeight:'700'}}>{r.source_ref==='classroom:rle:final:v1'?'RLE':r.term_key} · {r.title}</Text>
     <Text style={{color:theme.muted}}>{r.score==null?'—':String(r.score)} / {r.points_possible} · {r.status??'NOT GRADED'} · {r.source_system}</Text>
+    {r.override_score!=null&&<Text style={{color:theme.muted}}>Original source: {r.original_score} · Faculty adjustment: {r.override_score} · {r.override_reason}</Text>}
     {selected===r.item_id?<View style={{gap:6}}>
       <TextInput accessibilityLabel="Score" value={value} onChangeText={setValue} keyboardType="decimal-pad" editable={!busy} style={{color:theme.ink,borderColor:theme.border,borderWidth:1,borderRadius:8,padding:8}}/>
       <TextInput accessibilityLabel="Correction reason" placeholder="Correction reason" placeholderTextColor={theme.muted} value={reason} onChangeText={setReason} editable={!busy} style={{color:theme.ink,borderColor:theme.border,borderWidth:1,borderRadius:8,padding:8}}/>
       <Text style={{color:theme.ink}}>Projected current grade: {preview.current==null?'—':preview.current.toFixed(2)} · Projected final: {preview.final==null?'Incomplete':preview.final.toFixed(2)}</Text>
-      <Text style={{color:theme.muted}}>Preview only until saved. Saving releases the corrected item; the final grade is recomputed as a draft when complete.</Text>
+      <Text style={{color:theme.muted}}>Preview only until saved. Saving applies the approved correction; the final grade is recomputed as a draft when complete. For synchronized Quiz/Attendance, the original source score remains intact.</Text>
       {button('Save score & recompute',()=>void save(),!valid||blocked)}
       {button('Cancel edit',()=>{setSelected(null);setValue('');setReason('')})}
     </View>:r.editable?button('Edit score',()=>{setSelected(r.item_id);setValue(r.score==null?'':String(r.score));setReason('')},blocked):<Text style={{color:theme.muted}}>Read-only: locked or managed by its original source.</Text>}
