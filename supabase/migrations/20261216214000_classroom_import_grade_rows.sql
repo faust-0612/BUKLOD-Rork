@@ -17,13 +17,14 @@ revoke all on function public.buklod_classroom_grade_import_roster_v1(uuid) from
 grant execute on function public.buklod_classroom_grade_import_roster_v1(uuid) to authenticated;
 
 create function public.buklod_classroom_import_grade_rows_v1(
- p_classroom_id uuid,p_rows jsonb,p_file text,p_commit boolean default false
+ p_classroom_id uuid,p_rows jsonb,p_file text,p_commit boolean default false,p_release boolean default false
 ) returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); r jsonb; item record; member record; old_grade record;
  student_id uuid; roster_id uuid; claimed_student uuid; item_id uuid; v_score numeric; decision text; decisions jsonb:='[]'::jsonb;
  inserted integer; existing_found boolean; new_grade_id uuid; reason text;
 begin
  if actor is null then raise exception 'Sign in required'; end if;
+ if p_release and not p_commit then raise exception 'Release requires an explicit commit'; end if;
  perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id
  and c.faculty_user_id=actor and c.status='ACTIVE' for update;
  if not found then raise exception 'Active classroom ownership required'; end if;
@@ -73,10 +74,14 @@ begin
         values(new_grade_id,actor,null,v_score,null,'DRAFT',reason);
       end if;
       decision:=case when inserted=1 then 'IMPORTED_DRAFT' else 'CONCURRENT_CONFLICT' end;
+      if inserted=1 and p_release and student_id is not null then
+        perform public.buklod_education_release_grade_v1(item_id,student_id,'Faculty approved workbook import: '||p_file);
+        decision:='IMPORTED_RELEASED';
+      end if;
    end if;
    decisions:=decisions||jsonb_build_array(jsonb_build_object('student_id',student_id,'roster_member_id',roster_id,'item_id',item_id,'decision',decision));
  end loop;
  return decisions;
 end; $$;
-revoke all on function public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean) from public,anon,authenticated;
-grant execute on function public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean) to authenticated;
+revoke all on function public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean,boolean) to authenticated;
