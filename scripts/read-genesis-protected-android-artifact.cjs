@@ -10,6 +10,8 @@ const repo='faust-0612/BUKLOD-Rork';
 const sha40=/^[a-f0-9]{40}$/;
 const digest=/^[a-f0-9]{64}$/;
 const acceptDiff=new Set([
+  ".buklod/scopes/genesis-github-verifier-20261213.json",
+  "scripts/genesis-release-github.cjs",
   '.buklod/scopes/music-1344-genesis-delivery.json',
   '.buklod/scopes/music-1344-qa-baseline.json',
   '.buklod/scopes/genesis-defer-actual-verification-20261213.json',
@@ -200,4 +202,4 @@ async function downloadArtifact(ota,dir,token){
   });
   return out;
 }
-module.exports={verifySourceTree,identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};
+module.exports={originalPin,preservationPin,verifySourceTree,identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};

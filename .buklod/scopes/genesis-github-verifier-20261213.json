@@ -1,36 +1,40 @@
 {
   "contractVersion": 2,
-  "objective": "Owner-approved simplification: separate evidence semantics from signing transport for existing GitHub verifier without weakening protected release",
-  "baseRef": "8772c3c3b729ae02c5e8972ee25ce04e13b206ca",
-  "productionBaselineEvidence": "MAIN 8772c3c integrates standby deferrals. Protected DB preflight 49116029260 PASS; original preserved Android artifact 16614028400 available. No authenticated GitHub evidence producer for complete security/history/receipt inventory established; no publication.",
-  "chosenApproach": "Extract common observation derivation and validation, retain original signature and protected release checks until replacement has authentic inputs.",
+  "objective": "Authenticate Genesis standby evidence through protected GitHub Actions without an external signing key.",
+  "baseRef": "76552abd3e9f52dfba9de9b93519cd0252e96931",
+  "productionBaselineEvidence": "QA 49682091675, preservation 49682773169, staging 49683106575, recovery 49683463632. Production delivery unverified.",
+  "chosenApproach": "Bind independent GitHub run verification and an isolated read-only production audit to the owner dispatch.",
   "selectionRationale": "Reuses existing tests and release architecture without new service, key, dependency or production write.",
   "alternativeApproaches": [
     "Accepting unsigned or owner-invented evidence would bypass independent proof.",
     "Moving privileged production credentials to read-only runner would weaken separation."
   ],
   "preserveBehaviors": [
-    "Existing signed verification, protected owner-only dispatch, exact artifact and rollback checks remain unchanged.",
-    "No claims of actual financial or device verification from standby deferrals."
+    "Keep existing signed workflows, detached production authorization, rollback, journal and rollout gates.",
+    "No activation or mandatory update from standby evidence."
   ],
   "riskAreas": [
     "production-release",
     "release-identity"
   ],
   "knownLimits": [
-    "Foundation only; GitHub provenance transport not enabled because trusted evidence source unavailable."
+    "Use native standby verification only for reserve, publish and one. Expansion requires independent live health evidence."
   ],
   "acceptanceChecks": [
-    "Shared semantic checks do not need private signing key.",
-    "Missing, tampered or unsigned proof cannot pass existing publication gate.",
-    "Existing regression tests remain unchanged except additive focused tests."
+    "Reject missing, tampered, skipped, replayed and forked job evidence.",
+    "Reject stale or mismatched financial state and isolate production credentials from GitHub verification.",
+    "Keep the Android export unchanged and require the exact protected approval."
   ],
   "allowedPaths": [
     "scripts/genesis-release-collector.cjs",
     "scripts/genesis-release-verifier.cjs",
     "tests/genesis-release-v2.test.cjs",
     "docs/genesis-release-v2.md",
-    ".buklod/scopes/genesis-github-verifier-20261213.json"
+    ".buklod/scopes/genesis-github-verifier-20261213.json",
+    "scripts/genesis-release-github.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    ".github/workflows/genesis-android-production-promotion.yml"
   ],
   "regressionTests": [
     "tests/genesis-release-v2.test.cjs"
@@ -38,9 +42,10 @@
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Separate trusted proof semantics from signing transport without changing live publisher authorization.",
+      "reason": "Authenticate Genesis standby evidence through protected GitHub Actions without an external signing key.",
       "preservedBehaviors": [
-        "Existing observer signature and protected production authorization remain mandatory."
+        "Keep existing signed workflows, detached production authorization, rollback, journal and rollout gates.",
+        "No activation or mandatory update from standby evidence."
       ],
       "tests": [
         "tests/genesis-release-v2.test.cjs"

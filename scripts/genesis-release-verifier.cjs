@@ -9,7 +9,7 @@ const workflow=repo+'/.github/workflows/genesis-android-production-promotion.yml
 const fingerprint=key=>policy.hash(crypto.createPublicKey(key).export({type:'spki',format:'der'}));
 
 const approvalDigest=(raw,ota)=>policy.hash(JSON.stringify([raw,ota]));
-function binding(env,raw,ota) {
+function binding(env,raw,ota,githubEvidence=false) {
   assert.equal(env.GITHUB_REPOSITORY,repo);
   assert.equal(env.GITHUB_WORKFLOW_REF,workflow);
   assert.equal(env.GITHUB_EVENT_NAME,'workflow_dispatch');
@@ -26,7 +26,7 @@ function binding(env,raw,ota) {
   // GitHub authenticates the owner. The read-only observer still authenticates
   // evidence independently. Emergency containment never needs a live observer.
   const emergency=['contain','recover'].includes(env.GENESIS_STEP);
-  const machine=emergency?'emergency-no-observer':fingerprint(env.GENESIS_OBSERVER_KEY);
+  const machine=githubEvidence?'github-actions-standby-v1':emergency?'emergency-no-observer':fingerprint(env.GENESIS_OBSERVER_KEY);
   return policy.hash(JSON.stringify(['genesis-github-owner-v1',workflow,env.GITHUB_SHA,
     env.GITHUB_RUN_ID,env.GITHUB_RUN_ATTEMPT,env.GENESIS_STEP,digest,machine]));
 }
@@ -37,7 +37,7 @@ function evidence(b,packet,key) {
   policy.signature('genesis-observation-v1\n'+packet.observation,key,packet.signature);
   validateObservation(b,packet.raw,JSON.parse(packet.observation));
 }
-// Semantic validation is shared with a future independently authenticated
+// Semantic validation is shared with the independently authenticated
 // GitHub verifier. Calling it is NOT a substitute for provenance verification.
 function validateObservation(b,raw,o){
   assert.equal(o.transitionDigest,policy.hash(raw));
@@ -92,6 +92,18 @@ function verifyPacket(env,packet) {
 }
 function enforce(env,raw,ota){
   assert.equal(env.GITHUB_JOB,'promote');
+  if(env.GENESIS_GITHUB_REQUEST){
+    const qa=require('./genesis-release-github.cjs');
+    const packet=qa.request(env);
+    assert.equal(packet.raw,raw);
+    assert.deepEqual(packet.ota,ota);
+    const verdict=binding(env,raw,ota,true);
+    assert.equal(env.GENESIS_VERDICT,verdict);
+    const db=JSON.parse(Buffer.from(env.GENESIS_SNAPSHOT,'base64').toString());
+    assert.equal(env.GENESIS_AUDIT,qa.proof(env,db,verdict));
+    qa.observe(env,packet,db);
+    return;
+  }
   const packet=JSON.parse(env.GENESIS_VERIFICATION_PACKET);
   assert.equal(packet.raw,raw,'Approval changed after verification');
   assert.deepEqual(packet.ota,ota);
@@ -127,15 +139,31 @@ function runIdentity(env,r){
 }
 async function run(env){
   assert.equal(env.GITHUB_JOB,'verify-owner');
-  const packet=JSON.parse(env.GENESIS_VERIFICATION_PACKET);
-  const digest=verifyPacket(env,packet);
+
   const [main,environment,rules,execution]=await Promise.all(['/branches/main','/environments/production',
     '/environments/production/deployment-branch-policies','/actions/runs/'+env.GITHUB_RUN_ID].map(path=>github(env,path)));
   runIdentity(env,execution);
   assert(main.protected && main.commit.sha===env.GITHUB_SHA);
   protection(environment,rules);
-  if(!['contain','recover','restore'].includes(env.GENESIS_STEP))
-    artifact.verifySourceTree(packet.ota.sourceSha,env.GITHUB_SHA);
+  console.log('GitHub owner, run, protected main and production rules verified');
+  let digest;
+  if(env.GENESIS_GITHUB_REQUEST||env.GENESIS_STEP==='github-preflight'){
+    const qa=require('./genesis-release-github.cjs');
+    const files=await qa.authenticate(path=>github(env,path),env.GITHUB_SHA);
+    console.log('GitHub verified the pinned jobs, archive, staging, recovery and '+Object.keys(files).length+' QA receipts');
+    if(env.GENESIS_STEP==='github-preflight'){
+      assert.equal(env.GENESIS_APPROVAL_DIGEST,'READ_ONLY');
+      digest=policy.hash(JSON.stringify(['read-only',env.GITHUB_RUN_ID,env.GITHUB_RUN_ATTEMPT,env.GITHUB_SHA,files]));
+    }else{
+      const packet=qa.request(env);
+      digest=binding(env,packet.raw,packet.ota,true);
+    }
+  }else{
+    const packet=JSON.parse(env.GENESIS_VERIFICATION_PACKET);
+    digest=verifyPacket(env,packet);
+    if(!['contain','recover','restore'].includes(env.GENESIS_STEP))
+      artifact.verifySourceTree(packet.ota.sourceSha,env.GITHUB_SHA);
+  }
   fs.appendFileSync(env.GITHUB_OUTPUT,'verdict='+digest+'\n');
 }
 module.exports={protection,binding,verifyPacket,enforce,evidence,validateObservation,approvalDigest,runIdentity};
