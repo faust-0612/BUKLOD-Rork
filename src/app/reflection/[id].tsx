@@ -1,10 +1,15 @@
 import { BuklodFaithRouteBoundary } from '@/components/BuklodFaithRouteBoundary';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { Button, shared } from '@/components/UI';
 import { useAuth } from '@/providers/AuthProvider';
+import { useNetwork } from '@/providers/NetworkProvider';
+import { getOfflineCache } from '@/lib/offlineCache';
+import { getWordOutbox, readWordOutboxAnswers, saveWordOutbox, clearWordOutboxAnswers, WORD_OUTBOX_KIND } from '@/lib/wordReflectionOutbox';
+import { subscribeOfflineQueue, removeOfflineQueueItem, type OfflineQueueItem } from '@/lib/offlineSyncQueue';
+import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import { colors } from '@/lib/theme';
 import BuklodSubmissionAdSlot from '@/components/BuklodSubmissionAdSlot';
 import { warmBuklodAdOpportunity, showBuklodAdOpportunity } from '@/lib/buklodAdOpportunities';
@@ -22,6 +27,10 @@ type DevotionalCompletionResult = {
 function ReflectionScreenContent() {
   const { id, submissionId } = useLocalSearchParams<{id:string;submissionId?:string}>();
   const { user } = useAuth();
+  const { online } = useNetwork();
+  const saving = useRef(false);
+  const [queued,setQueued] = useState<OfflineQueueItem|null>(null);
+  const [offlineReady,setOfflineReady] = useState(false);
   const [reflection, setReflection] = useState('');
   const [application, setApplication] = useState('');
   const [privacy, setPrivacy] = useState<Privacy>('private');
@@ -44,6 +53,8 @@ function ReflectionScreenContent() {
     setLoading(true);
     setLoadError('');
     setExisting(null);
+    setQueued(null);
+    setOfflineReady(false);
     setReflection('');
     setApplication('');
     setPrivacy('private');
@@ -56,14 +67,32 @@ function ReflectionScreenContent() {
 
     void (async () => {
       try {
-        const [submitted, saved] = await Promise.all([
+        const owner=user.id;
+        const pending=await getWordOutbox(owner,id);
+        const local=await readWordOutboxAnswers(owner,id);
+        if(!alive)return;
+        if(pending){
+          if(local){setReflection(local.reflection);setApplication(local.application);setPrivacy(local.privacy);}
+          setQueued(pending);
+          return;
+        }
+        if(!online){
+          const cached=await getOfflineCache<any>('word-full:'+id,{userId:owner,allowStale:true});
+          if(!alive)return;
+          if(!submissionId&&cached?.data?.id===id){
+            if(local){setReflection(local.reflection);setApplication(local.application);setPrivacy(local.privacy);}
+            setOfflineReady(true);
+          }else setLoadError('This exact Word or revision must be opened online first.');
+          return;
+        }
+        const [submitted, saved] = await withBuklodTimeout(Promise.all([
           supabase.from('devotional_reward_submissions')
             .select('id,status,devotional_title_snapshot,reflection_snapshot,application_snapshot,admin_note,reviewed_at')
             .eq('user_id', user.id).eq('devotional_id', id).maybeSingle(),
           supabase.from('reflections')
             .select('reflection_text,application_text,privacy')
             .eq('user_id', user.id).eq('devotional_id', id).maybeSingle(),
-        ]);
+        ]),8000,'Word submission status');
         if (submitted.error) throw submitted.error;
         if (saved.error) throw saved.error;
         if (!alive) return;
@@ -76,10 +105,20 @@ function ReflectionScreenContent() {
 
         const review = submitted.data ?? null;
         setExisting(review);
+        if(local&&review&&saved.data?.reflection_text===local.reflection&&saved.data?.application_text===local.application&&saved.data?.privacy===local.privacy){
+          void clearWordOutboxAnswers(owner,id).catch(()=>undefined);
+        }
+        // A securely saved but not queued draft survives a storage failure.
+        if(local&&!review){
+          setReflection(local.reflection);setApplication(local.application);setPrivacy(local.privacy);
+          setOfflineReady(true);
+          return;
+        }
         // Restore the existing answers from this devotional ONLY. Never copy
         // a reflection from the other devotional with a similar title/date.
         setReflection(review?.reflection_snapshot ?? saved.data?.reflection_text ?? '');
         setApplication(review?.application_snapshot ?? saved.data?.application_text ?? '');
+        setOfflineReady(!review);
         const originalPrivacy = String(saved.data?.privacy ?? 'private');
         if (['private', 'leader', 'group', 'church'].includes(originalPrivacy)) {
           setPrivacy(originalPrivacy as Privacy);
@@ -94,14 +133,28 @@ function ReflectionScreenContent() {
     return () => { alive = false; };
   }, [user?.id, id, submissionId, reloadToken]);
 
+  useEffect(()=>{
+    if(!user?.id||!id)return;
+    let alive=true;
+    const off=subscribeOfflineQueue(snapshot=>{
+      if(!alive)return;
+      const next=snapshot.items.find(item=>item.userId===user.id&&item.kind===WORD_OUTBOX_KIND&&item.dedupeKey===id)??null;
+      if(next)setQueued(next);
+      // Keep a previously queued form locked until the explicit status read.
+      // A disappearing queue row alone is not proof of server approval.
+    });
+    return()=>{alive=false;off();};
+  },[user?.id,id]);
+
   const locked = existing?.status === 'approved' || existing?.status === 'pending_admin';
+  const queuedLocked=!!queued;
 
   useEffect(() => {
     warmBuklodAdOpportunity('devotional_reflection_success');
   }, []);
 
   const complete = async () => {
-    if (!user || !id || busy || loading || !!loadError || locked) return;
+    if (!user || !id || busy || saving.current || loading || !!loadError || locked || queuedLocked) return;
 
     const reflectionText = reflection.trim();
     const applicationText = application.trim();
@@ -114,9 +167,17 @@ function ReflectionScreenContent() {
       return Alert.alert('Application', 'Write one practical application with at least 20 characters.');
     }
 
+    saving.current=true;
     setBusy(true);
 
     try {
+      if(!online){
+        if(!offlineReady||existing)throw new Error('Existing revisions must be verified online before resubmission.');
+        const item=await saveWordOutbox(user.id,id,{reflection:reflectionText,application:applicationText,privacy});
+        setQueued(item);
+        Alert.alert('Saved offline','Your Word is saved securely. It will be submitted when connected; approval and points require server confirmation.');
+        return;
+      }
       const { data, error } = await (supabase as any).rpc(
         'complete_my_devotional_v2',
         {
@@ -134,6 +195,7 @@ function ReflectionScreenContent() {
         throw new Error('Completion was not confirmed by the server. Check your devotional status before trying again.');
       }
 
+      if(!result.already_completed)await clearWordOutboxAnswers(user.id,id).catch(()=>undefined);
       if (!result.already_completed) {
         await showBuklodAdOpportunity('devotional_reflection_success');
       }
@@ -155,6 +217,7 @@ function ReflectionScreenContent() {
         error?.message ?? 'The connection may have interrupted the confirmation. Check your devotional status before trying again.'
       );
     } finally {
+      saving.current=false;
       setBusy(false);
     }
   };
@@ -193,15 +256,29 @@ function ReflectionScreenContent() {
             : 'Naisumite na ang devotional na ito at sinusuri pa. Hintayin muna ang resulta bago baguhin.'}
         </Text>
       </View>}
+      {queued && <View style={styles.lockBox}>
+        <Text style={styles.lockTitle}>{queued.lastError?'NEEDS ONLINE REVIEW':'SAVED OFFLINE / CHECKING DELIVERY'}</Text>
+        <Text style={styles.revisionText}>Your saved answers are not an approved submission yet. Check online status after reconnecting.</Text>
+        {online&&<Button title="CHECK DELIVERY" onPress={()=>setReloadToken(n=>n+1)}/>}
+        {online&&queued.lastError&&queued.nextAttemptAt===Number.MAX_SAFE_INTEGER&&
+          <Button title="KEEP DRAFT AND REVIEW ONLINE" onPress={()=>Alert.alert(
+            'Review saved answers','Stop automatic retry? Your encrypted answers will remain on this device.',
+            [{text:'Cancel',style:'cancel'},{text:'Review',onPress:()=>void (async()=>{
+              try{await removeOfflineQueueItem(queued.id);setReloadToken(n=>n+1);}
+              catch{Alert.alert('Saved answers retained','Unable to change retry state.');}
+            })()}]
+          )}/>}
+
+      </View>}
       <Text style={shared.muted}>What spoke to you today?</Text>
-      <TextInput multiline editable={!locked} value={reflection} onChangeText={setReflection} style={styles.area} placeholder="Write your reflection..." />
+      <TextInput multiline editable={!locked&&!queuedLocked} value={reflection} onChangeText={setReflection} style={styles.area} placeholder="Write your reflection..." />
       <Text style={shared.muted}>What will you do today?</Text>
-      <TextInput multiline editable={!locked} value={application} onChangeText={setApplication} style={[styles.area,{minHeight:90}]} placeholder="One practical step..." />
+      <TextInput multiline editable={!locked&&!queuedLocked} value={application} onChangeText={setApplication} style={[styles.area,{minHeight:90}]} placeholder="One practical step..." />
 
       <Text style={shared.h2}>Privacy</Text>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>
         {(['private','leader','group','church'] as Privacy[]).map(p=>(
-          <Pressable key={p} disabled={locked} onPress={()=>setPrivacy(p)} style={[styles.chip,privacy===p&&styles.chipOn]}>
+          <Pressable key={p} disabled={locked||queuedLocked} onPress={()=>setPrivacy(p)} style={[styles.chip,privacy===p&&styles.chipOn]}>
             <Text style={{fontWeight:'700'}}>{p}</Text>
           </Pressable>
         ))}
@@ -210,10 +287,10 @@ function ReflectionScreenContent() {
       <Text style={shared.muted}>
         Completing this devotional saves it before any optional sponsored break. An unavailable ad will never prevent submission.
       </Text>
-      {!locked && <>
+      {!locked && !queuedLocked && <>
         <BuklodSubmissionAdSlot placementId="devotional_reflection_before_submit" />
         <Button title={busy ? 'SAVING...' : existing?.status === 'rejected'
-          ? '✓ RESUBMIT REVISED DEVOTIONAL' : '✓ COMPLETE DEVOTIONAL'} onPress={complete} />
+          ? '✓ RESUBMIT REVISED DEVOTIONAL' : online?'✓ COMPLETE DEVOTIONAL':'✓ SAVE OFFLINE / AUTO-SUBMIT'} onPress={complete} />
       </>}
       <Button title="MY DEVOTIONAL SUBMISSIONS" onPress={() => router.push('/devotional/submissions' as any)} />
     </ScrollView>
@@ -236,5 +313,7 @@ const styles=StyleSheet.create({
 });
 
 export default function ReflectionScreen() {
-  return <BuklodFaithRouteBoundary><ReflectionScreenContent /></BuklodFaithRouteBoundary>;
+  const {user}=useAuth();
+  const {id}=useLocalSearchParams<{id:string}>();
+  return <BuklodFaithRouteBoundary><ReflectionScreenContent key={(user?.id??'signed-out')+':'+id} /></BuklodFaithRouteBoundary>;
 }
