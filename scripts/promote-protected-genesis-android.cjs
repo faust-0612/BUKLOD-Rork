@@ -225,7 +225,7 @@ async function run() {
   const {claim}=require('./genesis-release-store.cjs');
   const check=()=>policy.verify(backend,ota,backendChecks,step);
   const target=policy.branch;
-  const before={reserve:0,publish:0,one:0,ten:1,full:10,activate:100,cutoff:100,web:100};
+  const before={[step]:policy.priorPercent(step,backend.directFull===true)};
   const after={one:1,ten:10,full:100};
   // Containment and restoration must not depend on a healthy Expo API.
   if(step==='contain'||step==='restore') { await claim(backend,raw,false); return; }

@@ -18,8 +18,15 @@ function age(time,now,ttl) {
 }
 // The registry identifies accounts, not launch attempts. Require an independent
 // denominator, crash-before-JS coverage and cohort observations from both sources.
-function health(h,step,now) {
-  const fraction = {ten:1,full:10,activate:100,cutoff:100,web:100}[step];
+// A signed direct-full request may use a verified first-cohort observation.
+// The publisher and journal must independently agree on the actual prior route.
+function priorPercent(step,directFull=false) {
+  assert(typeof directFull==='boolean');
+  assert(!directFull||step==='full','Direct full is limited to the full transition');
+  return {reserve:0,publish:0,one:0,ten:1,full:directFull?1:10,activate:100,cutoff:100,web:100}[step];
+}
+function health(h,step,now,directFull=false) {
+  const fraction = priorPercent(step,directFull);
   assert(fraction && h.percent===fraction);
   requireAll(h,['nativeDenominator','earlyCrashesCovered','retainedRelaunch','signedCandidate',
     'matchedBaseline','noIncident','legacyHealthy','financialIntegrity','authHealthy']);
@@ -68,7 +75,7 @@ function providerMonitoring(b,now) {
 function providerHealth(b,step,now) {
   const h=b.health;
   assert.equal(h.mode,providerMode);
-  assert.equal(h.percent,{ten:1,full:10,activate:100,cutoff:100,web:100}[step]);
+  assert.equal(h.percent,priorPercent(step,b.directFull===true));
   requireAll(h,['noIncident','legacyHealthy','financialIntegrity','authHealthy','signedCandidate']);
   assert([h.start,h.end,h.transitionAt].every(Number.isSafeInteger));
   age(h.end,now,300000);
@@ -136,6 +143,7 @@ function deferredFinance(b) {
 function verify(b,ota,checks,step,now=Date.now()) {
   assert.equal(b.policy,'genesis32-readiness-v2');
   assert.equal(b.action,step);
+  if(Object.hasOwn(b,'directFull'))assert(step==='full'&&b.directFull===true,'Invalid direct full request');
   deferredActual(b);
   deferredFinance(b);
   assert(stages.includes(step)||['contain','recover','restore'].includes(step));
@@ -194,7 +202,7 @@ function verify(b,ota,checks,step,now=Date.now()) {
   if(stages.indexOf(step)>=3) {
     assert.equal(b.health.updateId,b.updateId);
     if(b.monitoring?.mode===providerMode) providerHealth(b,step,now);
-    else health(b.health,step,now);
+    else health(b.health,step,now,b.directFull===true);
   }
   if(['cutoff','web'].includes(step)) requireAll(b,['activatedReadback','reversibleCutoff','fullDelivery','legacyScopedProviderVerified','legacyCoverageVerified','playDeliveryVerified']);
   if(step==='web'){
@@ -203,7 +211,7 @@ function verify(b,ota,checks,step,now=Date.now()) {
     assert.equal(b.webDigest,'6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb');
   }
 }
-module.exports={runtime,branch,bundle,legacy,hash,health,verify,signature,route,stages,providerMode,providerMonitoring,providerHealth,deferredActual,deferredFinance};
+module.exports={runtime,branch,bundle,legacy,hash,health,verify,signature,route,stages,providerMode,providerMonitoring,providerHealth,deferredActual,deferredFinance,priorPercent};
 
 // Independent Expo observation, separate from the operator's native denominator.
 // Unique Expo users and eligible installations are different populations.
