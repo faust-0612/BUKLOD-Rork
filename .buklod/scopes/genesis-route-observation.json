@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "baseRef": "43f96a886db46dd48de16096eb7abee8e56e4726",
+  "objective": "Read production channel and base branch identifiers for the existing Genesis authenticated release path.",
+  "productionBaselineEvidence": "Preflight 49788988489 passed. Runtime request returned 204. No Genesis delivery verified.",
+  "chosenApproach": "Use channel:view with existing EAS configuration. Verify production identity and mapping and print only the two route identifiers.",
+  "selectionRationale": "The staging receipt omitted routing identifiers. Do not guess them or use a production write for discovery.",
+  "alternativeApproaches": [
+    "Avoid relying on stale mappings.",
+    "Avoid changing MAIN for a diagnostic."
+  ],
+  "preserveBehaviors": [
+    "No routing, financial, backend or release state changes."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "Point in time snapshot. Publisher must recheck."
+  ],
+  "acceptanceChecks": [
+    "Verify the default mapping and exact channel name.",
+    "Reject paused, invalid or redirected routes."
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-route-observation.json",
+    "tests/genesis-route-observation.test.cjs",
+    "scripts/genesis-route-observation.cjs",
+    ".github/workflows/genesis-route-observation.yml"
+  ],
+  "regressionTests": [
+    "tests/genesis-route-observation.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Use channel:view with existing EAS configuration. Verify production identity and mapping and print only the two route identifiers.",
+      "preservedBehaviors": [
+        "No routing, financial, backend or release state changes."
+      ],
+      "tests": [
+        "tests/genesis-route-observation.test.cjs"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+name: Genesis read-only production route
+on:
+  push:
+    branches: [dev/genesis-route-observation-20261216]
+permissions:
+  contents: read
+jobs:
+  observe:
+    if: github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      APP_VARIANT: production
+      BUKLOD_APP_TARGET: main
+      EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_BUKLOD_GENESIS_PRODUCTION_RC: 'true'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/genesis-route-observation.test.cjs && npm ci --ignore-scripts
+      - run: node scripts/genesis-route-observation.cjs
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
