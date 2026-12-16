@@ -9,7 +9,7 @@ import { previewGradeRows, type ImportRecord, type ImportIssue, type ImportStude
 
 type Decision = {student_id:string;item_id:string;decision:string};
 type Preview = {file:string;owner:string;classroomId:string;records:ImportRecord[];issues:ImportIssue[];decisions:Decision[]};
-const terms=['AUTO','PRELIM','MIDTERM','SEMIFINALS','FINALS'];
+const terms=['AUTO','PRELIM','MIDTERM','SEMIFINALS','FINALS','RLE'];
 const key=(r:{student_id:string;item_id:string})=>r.student_id+':'+r.item_id;
 const message=(e:unknown)=>typeof e==='object'&&e!==null&&'message' in e?String(e.message):String(e);
 async function decide(classroomId:string,file:string,records:ImportRecord[],commit:boolean):Promise<Decision[]>{
@@ -66,7 +66,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
       sheets=data.sheets;
     }else{
     const XLSX=await import('xlsx');
-    const wb=XLSX.read(buffer,{type:'array',sheetRows:501,cellFormula:true,cellHTML:false});
+    const wb=XLSX.read(buffer,{type:'array',sheetRows:501,cellFormula:true,cellHTML:false,cellNF:true});
     if(wb.SheetNames.length>10)throw Error('Split workbooks with more than 10 sheets.');
     sheets=wb.SheetNames.map(name=>{
       const sheet=wb.Sheets[name];
@@ -74,21 +74,29 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
       const range=XLSX.utils.decode_range(fullRef);
       if(range.e.r>=500||range.e.c>=100)throw Error('Split sheet '+name+' to at most 500 rows and 100 columns.');
       // Never consume cached formula values as raw grades.
-      for(const cell of Object.keys(sheet)){if(!cell.startsWith('!')&&sheet[cell]?.f){delete sheet[cell];skippedFormulas++}}
+      for(const cell of Object.keys(sheet)){
+        if(cell.startsWith('!'))continue;
+        if(sheet[cell]?.f){delete sheet[cell];skippedFormulas++;continue;}
+        const value=sheet[cell];
+        if(value?.t==='n'&&typeof value.z==='string'&&value.z.includes('%')){
+          sheet[cell]={t:'s',v:String(Number(value.v)*100)+'%'};
+        }
+      }
       const rows=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,raw:true,defval:null,blankrows:true,range:{s:{r:0,c:0},e:range.e}});
       return {name,rows};
     });
     }
     await requireOwner();
-    const [rosterRes,itemRes,categoryRes]=await Promise.all([
+    const [rosterRes,itemRes,categoryRes,classRes]=await Promise.all([
       supabase.rpc('buklod_education_roster_v1',{p_classroom_id:classroomId}),
-      supabase.from('buklod_education_grade_items').select('id,title,points_possible,term_key,category_id').eq('classroom_id',classroomId).limit(1000),
-      supabase.from('buklod_education_grade_categories').select('id,category_type,name,weight_percent,term_key').eq('classroom_id',classroomId).limit(1000)
+      supabase.from('buklod_education_grade_items').select('id,title,points_possible,term_key,category_id,source_ref').eq('classroom_id',classroomId).limit(1000),
+      supabase.from('buklod_education_grade_categories').select('id,category_type,name,weight_percent,term_key').eq('classroom_id',classroomId).limit(1000),
+      (supabase as any).from('buklod_education_classrooms').select('rle_weight_percent').eq('id',classroomId).single()
     ]);
-    if(rosterRes.error)throw rosterRes.error;if(itemRes.error)throw itemRes.error;if(categoryRes.error)throw categoryRes.error;
+    if(rosterRes.error)throw rosterRes.error;if(itemRes.error)throw itemRes.error;if(categoryRes.error)throw categoryRes.error;if(classRes.error)throw classRes.error;
     if(!Array.isArray(rosterRes.data)||!Array.isArray(itemRes.data)||rosterRes.data.length>=1000||itemRes.data.length>=1000)throw Error('Roster or grade items exceed safe preview limits.');
     const categories=new Map((categoryRes.data??[]).map(c=>[c.id,c]));
-    const items=(itemRes.data??[]).map(i=>({...i,category_type:i.category_id?categories.get(i.category_id)?.category_type:null,category_weight:i.category_id?categories.get(i.category_id)?.weight_percent:null}));
+    const items=(itemRes.data??[]).map(i=>({...i,category_type:i.category_id?categories.get(i.category_id)?.category_type:null,category_weight:i.source_ref==='classroom:rle:final:v1'?Number(classRes.data?.rle_weight_percent):i.category_id?categories.get(i.category_id)?.weight_percent:null}));
     const parsed=previewGradeRows(sheets,rosterRes.data as ImportStudent[],items as ImportItem[],term);
     if(skippedFormulas)parsed.issues.push({sheet:'Workbook',row:0,reason:skippedFormulas+' formula cells ignored; use verified raw values.'});
     const decisions=await decide(classroomId,a.name,parsed.records,false);
@@ -108,7 +116,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
   const button=(label:string,action:()=>void,disabled:boolean=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={{padding:10,borderRadius:8,borderWidth:1,borderColor:theme.border,backgroundColor:theme.chip,opacity:(busy||disabled)?0.5:1}}><Text style={{color:theme.ink,fontWeight:'700'}}>{label}</Text></Pressable>;
   return <View style={{backgroundColor:theme.surfaceRaised,borderColor:theme.border,borderWidth:1,borderRadius:12,padding:12,gap:8}}>
     <Text style={{color:theme.ink,fontSize:16,fontWeight:'800'}}>Import Excel / Word grade records</Text>
-    <Text style={{color:theme.muted}}>Auto detects Prelim, Midterm, Semi and Finals from worksheet, Word table headings and assessment names. Period exams use configured Major Exam categories and their existing weights. Choose a fallback term only when a sheet has no term. Existing source-owned scores remain unchanged.</Text>
+    <Text style={{color:theme.muted}}>Auto detects Prelim, Midterm, Semi and Finals from worksheet, Word table headings and assessment names. Period exams use configured Major Exam categories and their existing weights. Choose a fallback term only when a sheet has no term. Select RLE for a separate final clinical grade (already equivalent, 0–100). Existing source-owned scores remain unchanged.</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{terms.map(t=><View key={t}>{button((term===t?'✓ ':'')+t,()=>{setTerm(t);setPreview(null)})}</View>)}</View>
     {button(busy?'Working…':'Choose Excel / CSV / Word',choose)}
     {!!notice&&<Text accessibilityLiveRegion="polite" style={{color:theme.ink}}>{notice}</Text>}
