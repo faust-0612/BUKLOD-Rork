@@ -442,3 +442,97 @@ begin
   where c.id = p_classroom_id;
 end;
 $function$;
+
+
+-- Standard export identity: use the roster and structured profile fields, never guess a surname.
+create function public.buklod_classroom_export_names_v1(p_classroom_id uuid)
+returns table(roster_id uuid,student_user_id uuid,official_name text,surname text,first_name text,middle_name text,suffix text)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from public.buklod_education_classrooms c
+   where c.id=p_classroom_id and c.faculty_user_id=auth.uid())
+ then raise exception 'Classroom ownership required'; end if;
+ return query select r.id,r.student_user_id,r.official_name,p.surname,p.first_name,p.middle_name,p.suffix
+ from public.buklod_education_roster_members r
+ left join public.profiles p on p.id=r.student_user_id and r.link_status='LINKED'
+ where r.classroom_id=p_classroom_id order by r.id;
+end; $$;
+revoke all on function public.buklod_classroom_export_names_v1(uuid) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_export_names_v1(uuid) to authenticated;
+
+-- Item-level faculty viewer. Only the selected active student is loaded.
+create function public.buklod_classroom_faculty_grade_fields_v1(p_classroom_id uuid,p_student_id uuid)
+returns table(item_id uuid,title text,term_key text,category_id uuid,points_possible numeric,source_ref text,
+ score numeric,status text,updated_at timestamptz,editable boolean,source_system text)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from public.buklod_education_classrooms c
+   where c.id=p_classroom_id and c.faculty_user_id=auth.uid() and c.status='ACTIVE')
+ then raise exception 'Active classroom ownership required'; end if;
+ if not exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=p_classroom_id
+   and e.student_user_id=p_student_id and e.status='ACTIVE') then raise exception 'Active student required'; end if;
+ return query select i.id,i.title,i.term_key,i.category_id,i.points_possible,i.source_ref,g.score,g.status,g.updated_at,
+   (coalesce(upper(i.source_system),'MANUAL')='MANUAL' and i.assessment_id is null and coalesce(g.status,'DRAFT')<>'LOCKED'),
+   coalesce(i.source_system,'MANUAL')
+ from public.buklod_education_grade_items i left join public.buklod_education_grades g
+  on g.grade_item_id=i.id and g.classroom_id=p_classroom_id and g.student_user_id=p_student_id
+ where i.classroom_id=p_classroom_id
+ order by i.term_key,i.title,i.id;
+end; $$;
+revoke all on function public.buklod_classroom_faculty_grade_fields_v1(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_faculty_grade_fields_v1(uuid,uuid) to authenticated;
+
+-- Atomic approved correction + canonical final recomputation. Preserve source records and locked finals.
+create function public.buklod_classroom_save_grade_field_v1(
+ p_classroom_id uuid,p_student_id uuid,p_item_id uuid,p_score numeric,p_expected_updated_at timestamptz,p_reason text
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); item record; old_grade record; existing boolean; grade_id uuid; final_row record;
+ breakdown jsonb; covered numeric; total_weight numeric; positive integer; represented integer; result_id uuid;
+begin
+ if actor is null then raise exception 'Sign in required'; end if;
+ perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=actor
+ and c.status='ACTIVE' for update;
+ if not found then raise exception 'Active classroom ownership required'; end if;
+ if p_score is null or p_reason is null or length(trim(p_reason)) not between 5 and 500 then
+  raise exception 'A valid score and correction reason are required'; end if;
+ if not exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=p_classroom_id
+  and e.student_user_id=p_student_id and e.status='ACTIVE') then raise exception 'Active student required'; end if;
+ select i.id,i.points_possible,i.source_system,i.assessment_id into item
+ from public.buklod_education_grade_items i where i.id=p_item_id and i.classroom_id=p_classroom_id for update;
+ if not found or item.points_possible<=0 or not (p_score>=0 and p_score<=item.points_possible)
+ then raise exception 'Grade item or score outside allowed range'; end if;
+ if coalesce(upper(item.source_system),'MANUAL')<>'MANUAL' or item.assessment_id is not null then
+  raise exception 'Source-managed record: correct the original assessment or attendance source'; end if;
+ select f.id,f.status into final_row from public.buklod_education_final_grades f
+ where f.classroom_id=p_classroom_id and f.student_user_id=p_student_id for update;
+ if final_row.status in ('RELEASED','LOCKED') then raise exception 'Reopen the final grade before correcting scores'; end if;
+ select g.id,g.score,g.status,g.updated_at into old_grade from public.buklod_education_grades g
+ where g.classroom_id=p_classroom_id and g.grade_item_id=p_item_id and g.student_user_id=p_student_id for update;
+ existing:=found;
+ if existing and old_grade.status='LOCKED' then raise exception 'Unlock the item grade before correcting it'; end if;
+ if (existing and old_grade.updated_at is distinct from p_expected_updated_at)
+ or (not existing and p_expected_updated_at is not null) then raise exception 'Score changed; refresh before editing'; end if;
+ if existing then
+  grade_id:=old_grade.id;
+  update public.buklod_education_grades set score=p_score,status='RELEASED',updated_at=now(),updated_by=actor where id=grade_id;
+ else
+  insert into public.buklod_education_grades(classroom_id,grade_item_id,student_user_id,score,status,updated_at,updated_by)
+  values(p_classroom_id,p_item_id,p_student_id,p_score,'RELEASED',now(),actor) returning id into grade_id;
+ end if;
+ insert into public.buklod_education_grade_audit(grade_id,changed_by,old_score,new_score,old_status,new_status,reason)
+ values(grade_id,actor,old_grade.score,p_score,old_grade.status,'RELEASED',trim(p_reason));
+ breakdown:=public.buklod_education_build_grade_breakdown_v1(p_classroom_id,p_student_id);
+ select coalesce(sum((b->>'weight_percent')::numeric),0),
+ coalesce(sum((b->>'weight_percent')::numeric) filter(where (b->>'represented')::boolean),0),
+ count(*) filter(where (b->>'weight_percent')::numeric>0),
+ count(*) filter(where (b->>'weight_percent')::numeric>0 and (b->>'represented')::boolean)
+ into total_weight,covered,positive,represented from jsonb_array_elements(breakdown) b;
+ if positive>0 and positive=represented and abs(total_weight-100)<0.0001 and abs(covered-100)<0.0001 then
+  result_id:=public.buklod_education_compute_final_grade_v1(p_classroom_id,p_student_id);
+ elsif final_row.id is not null then
+  raise exception 'Existing final draft cannot be recomputed with incomplete grading setup';
+ end if;
+ return jsonb_build_object('grade_id',grade_id,'final_grade_id',result_id,'covered_weight',covered,'final_ready',result_id is not null);
+end; $$;
+revoke all on function public.buklod_classroom_save_grade_field_v1(uuid,uuid,uuid,numeric,timestamptz,text) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_save_grade_field_v1(uuid,uuid,uuid,numeric,timestamptz,text) to authenticated;
