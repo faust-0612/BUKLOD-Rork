@@ -14,6 +14,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomHeader';
 import { ClassroomFacultyGradeEditor } from '@/components/classroom/ClassroomFacultyGradeEditor';
+import { ClassroomQuickCheckReconcile } from '@/components/classroom/ClassroomQuickCheckReconcile';
 import { ClassroomSmartGradeImport } from '@/components/classroom/ClassroomSmartGradeImport';
 import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
 import { FacultyGate } from '@/components/faculty/FacultyGate';
@@ -288,6 +289,7 @@ export default function BuklodFacultyFinalGradesScreen() {
           <Pressable disabled={savingRle} onPress={()=>void saveRle()} style={{padding:10,backgroundColor:theme.chip,borderRadius:8}}><Text style={{color:theme.ink,fontWeight:'700'}}>{savingRle?'Saving…':'Save component weights'}</Text></Pressable>
         </View>
         <ClassroomSmartGradeImport classroomId={classroomId} onImported={load} />
+        <ClassroomQuickCheckReconcile key={classroomId} classroomId={classroomId} categories={categories} onSaved={load}/>
         <Pressable style={[styles.setupButton,{backgroundColor:theme.chip}]} onPress={()=>void exportEducationClassWorkbook(classroomId,className).catch(error=>Alert.alert('Export',error?.message??'Export failed.'))}>
           <MaterialCommunityIcons name="file-excel-outline" size={18} color={theme.ink}/>
           <Text style={[styles.setupText,{color:theme.ink}]}>Export consolidated grades</Text>
