@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { encode } from 'base64-arraybuffer';
 import { useAuth } from '@/providers/AuthProvider';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
 import { supabase } from '@/lib/supabase';
@@ -44,10 +45,10 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
   };
   const choose=()=>void run(async()=>{
     setPreview(null);
-    const picked=await DocumentPicker.getDocumentAsync({type:['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','text/csv'],copyToCacheDirectory:true,multiple:false});
+    const picked=await DocumentPicker.getDocumentAsync({type:['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','text/csv','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],copyToCacheDirectory:true,multiple:false});
     if(picked.canceled||!picked.assets?.[0])return;
     const a=picked.assets[0];
-    if(!/\.(xlsx|xls|csv)$/i.test(a.name))throw Error('Choose an Excel or CSV grade record.');
+    if(!/\.(xlsx|xls|csv|docx)$/i.test(a.name))throw Error('Choose an Excel, CSV or DOCX grade record.');
     if(a.size&&a.size>2*1024*1024)throw Error('Split workbooks larger than 2 MB.');
     let buffer:ArrayBuffer;
     try{
@@ -55,11 +56,19 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
       else{const response=await fetch(a.uri);if(!response.ok)throw Error('Could not read workbook.');buffer=await response.arrayBuffer()}
     }finally{if(Platform.OS==='web'&&a.uri.startsWith('blob:'))URL.revokeObjectURL(a.uri)}
     if(buffer.byteLength>2*1024*1024)throw Error('Split workbooks larger than 2 MB.');
+    let skippedFormulas=0;
+    let sheets:{name:string;rows:unknown[][]}[];
+    if(/\.docx$/i.test(a.name)){
+      await requireOwner();
+      const {data,error}=await supabase.functions.invoke('buklod-classroom-roster-import',{body:{mode:'grade_tables',classroom_id:classroomId,name:a.name,base64:encode(buffer)}});
+      if(error)throw error;
+      if(data?.error||!Array.isArray(data?.sheets))throw Error(data?.error||'Word preview unavailable.');
+      sheets=data.sheets;
+    }else{
     const XLSX=await import('xlsx');
     const wb=XLSX.read(buffer,{type:'array',sheetRows:501,cellFormula:true,cellHTML:false});
     if(wb.SheetNames.length>10)throw Error('Split workbooks with more than 10 sheets.');
-    let skippedFormulas=0;
-    const sheets=wb.SheetNames.map(name=>{
+    sheets=wb.SheetNames.map(name=>{
       const sheet=wb.Sheets[name];
       const fullRef=String(sheet['!fullref']||sheet['!ref']||'A1');
       const range=XLSX.utils.decode_range(fullRef);
@@ -69,6 +78,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
       const rows=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,raw:true,defval:null,blankrows:true,range:{s:{r:0,c:0},e:range.e}});
       return {name,rows};
     });
+    }
     await requireOwner();
     const [rosterRes,itemRes,categoryRes]=await Promise.all([
       supabase.rpc('buklod_education_roster_v1',{p_classroom_id:classroomId}),
@@ -97,10 +107,10 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
   const count=preview?.decisions.filter(r=>r.decision==='NEW_DRAFT').length??0;
   const button=(label:string,action:()=>void,disabled:boolean=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={{padding:10,borderRadius:8,borderWidth:1,borderColor:theme.border,backgroundColor:theme.chip,opacity:(busy||disabled)?0.5:1}}><Text style={{color:theme.ink,fontWeight:'700'}}>{label}</Text></Pressable>;
   return <View style={{backgroundColor:theme.surfaceRaised,borderColor:theme.border,borderWidth:1,borderRadius:12,padding:12,gap:8}}>
-    <Text style={{color:theme.ink,fontSize:16,fontWeight:'800'}}>Import Excel grade records</Text>
-    <Text style={{color:theme.muted}}>Auto detects Prelim, Midterm, Semi and Finals from worksheet and assessment names. Period exams use configured Major Exam categories and their existing weights. Choose a fallback term only when a sheet has no term. Existing source-owned scores remain unchanged.</Text>
+    <Text style={{color:theme.ink,fontSize:16,fontWeight:'800'}}>Import Excel / Word grade records</Text>
+    <Text style={{color:theme.muted}}>Auto detects Prelim, Midterm, Semi and Finals from worksheet, Word table headings and assessment names. Period exams use configured Major Exam categories and their existing weights. Choose a fallback term only when a sheet has no term. Existing source-owned scores remain unchanged.</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{terms.map(t=><View key={t}>{button((term===t?'✓ ':'')+t,()=>{setTerm(t);setPreview(null)})}</View>)}</View>
-    {button(busy?'Working…':'Choose Excel / CSV',choose)}
+    {button(busy?'Working…':'Choose Excel / CSV / Word',choose)}
     {!!notice&&<Text accessibilityLiveRegion="polite" style={{color:theme.ink}}>{notice}</Text>}
     {preview&&<View style={{gap:6}}>
       <Text style={{color:theme.ink,fontWeight:'800'}}>{preview.file}</Text>
