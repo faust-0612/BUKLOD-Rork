@@ -23,7 +23,8 @@
   ],
   "acceptanceChecks": [
     "Reject missing directFull flag, wrong predecessor, mismatched health percent, stale health, finance or telemetry deferral and standby full requests.",
-    "Require actual signed health and independently checked route before full exposure; journal and post-route readback agree."
+    "Require actual signed health and independently checked route before full exposure; journal and post-route readback agree.",
+    "Execute tests/genesis-release-database.mjs through existing disposable PostgreSQL recovery-policy CI; it is a database integration runner rather than a .test.mjs lock manifest entry."
   ],
   "allowedPaths": [
     "scripts/genesis-release-policy.cjs",
@@ -36,8 +37,7 @@
     ".buklod/scopes/genesis-github-verifier-20261213.json"
   ],
   "regressionTests": [
-    "tests/genesis-release-v2.test.cjs",
-    "tests/genesis-release-database.mjs"
+    "tests/genesis-release-v2.test.cjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -48,8 +48,7 @@
         "No activation or mandatory update from standby evidence."
       ],
       "tests": [
-        "tests/genesis-release-v2.test.cjs",
-        "tests/genesis-release-database.mjs"
+        "tests/genesis-release-v2.test.cjs"
       ]
     }
   ]
