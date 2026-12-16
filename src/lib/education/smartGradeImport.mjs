@@ -210,3 +210,24 @@ function reconcileSemesterTemplate(template,currentTerms,currentCategories){
  return {terms,categories:proposed,same,omittedExisting:currentCategories.filter(c=>c.id&&!retained.has(c.id)).map(c=>c.term_key+' / '+c.name)};
 }
 export {readSemesterGradeTemplate,reconcileSemesterTemplate};
+
+const academicTerms=['PRELIM','MIDTERM','SEMIFINALS','FINALS'];
+function academicDate(value){
+ const s=String(value??'').trim();
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;
+ const d=new Date(s+'T00:00:00Z');
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s?s:null;
+}
+function suggestAcademicCutoffs(start,end){
+ const a=academicDate(start),b=academicDate(end);
+ if(!a||!b||a>b)return [];
+ const days=Math.round((Date.parse(b)-Date.parse(a))/86400000)+1;
+ if(days<4||days>550)return [];
+ return [1,2,3].map(i=>new Date(Date.parse(a)+(Math.ceil(days*i/4)-1)*86400000).toISOString().slice(0,10));
+}
+function semesterDateTerm(start,end,cutoffs,date){
+ if(!academicDate(start)||!academicDate(end)||!academicDate(date)||date<start||date>end)return null;
+ if(!Array.isArray(cutoffs)||cutoffs.length!==3||cutoffs.some((d,i)=>!academicDate(d)||d<start||d>=end||(i>0&&d<=cutoffs[i-1])))return null;
+ return academicTerms[cutoffs.findIndex(d=>date<=d)===-1?3:cutoffs.findIndex(d=>date<=d)];
+}
+export {academicDate,suggestAcademicCutoffs,semesterDateTerm};
