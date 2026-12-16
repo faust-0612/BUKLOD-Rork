@@ -489,7 +489,7 @@ create trigger classroom_submission_deadline_guard before insert or update of as
 -- Faculty uses canonical v2 grading. Preserve raw and applied deduction; never double subtract on regrade.
 create function public.buklod_classroom_grade_submission_extended_v1(p_submission_id uuid,p_raw_score numeric,p_feedback text,p_release boolean)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare s record; a record; ext record; result jsonb; actor uuid:=auth.uid(); deducted numeric:=0; effective numeric; grade_id uuid; old_grade record;
+declare s record; a record; ext record; result jsonb; actor uuid:=auth.uid(); deducted numeric:=0; effective numeric; grade_id uuid; old_grade public.buklod_education_grades%rowtype;
 begin
  select x.* into s from public.buklod_education_classroom_submissions x
  join public.buklod_education_classrooms c on c.id=x.classroom_id where x.id=p_submission_id and c.faculty_user_id=actor and c.status='ACTIVE' for update of x;
@@ -520,3 +520,93 @@ begin
 end $$;
 revoke all on function public.buklod_classroom_grade_submission_extended_v1(uuid,numeric,text,boolean) from public,anon,authenticated;
 grant execute on function public.buklod_classroom_grade_submission_extended_v1(uuid,numeric,text,boolean) to authenticated;
+
+
+-- Quick Check: reconcile only released, faculty-owned batches bound to this immutable Classroom ID.
+create function public.buklod_classroom_quickcheck_catalog_v1(p_classroom_id uuid)
+returns table(batch_id uuid,assessment_key text,title text,question_set_id uuid,approved_rows bigint,released_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=auth.uid() and c.status='ACTIVE') then raise exception 'Active classroom ownership required'; end if;
+ return query select b.id,g.assessment_key,coalesce(max(q.canonical_title),'Quick Check assessment'),(array_agg(distinct g.question_set_id) filter(where g.question_set_id is not null))[1],count(*),b.released_at
+ from public.quickcheck_batches b join public.quickcheck_grades g on g.batch_id=b.id and g.owner_user_id=b.owner_user_id
+ left join public.quickcheck_question_sets q on q.id=g.question_set_id and q.owner_user_id=b.owner_user_id
+ where b.classroom_id=p_classroom_id and b.owner_user_id=auth.uid() and b.status='released' and b.released_at is not null and g.approval_status='approved'
+ group by b.id,g.assessment_key,b.released_at order by b.released_at desc,b.id,g.assessment_key limit 200;
+end $$;
+
+create function public.buklod_classroom_quickcheck_reconcile_v1(p_classroom_id uuid,p_batch_id uuid,p_assessment_key text,p_category_id uuid,p_occurred_on date,p_commit boolean default false)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); batch record; cat record; grade record; member record; source_item uuid; source_key text; question_sets uuid[]; question_id uuid;
+ matched integer:=0; imported integer:=0; unchanged integer:=0; issues jsonb:='[]'::jsonb; item_title text; identity_count integer; t text; grade_id uuid; old_grade public.buklod_education_grades%rowtype; effective numeric;
+begin
+ perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=actor and c.status='ACTIVE' for update;
+ if not found then raise exception 'Active classroom ownership required'; end if;
+ select b.* into batch from public.quickcheck_batches b where b.id=p_batch_id and b.classroom_id=p_classroom_id and b.owner_user_id=actor and b.status='released' and b.released_at is not null;
+ if not found then raise exception 'Released Quick Check batch for this Classroom required'; end if;
+ if p_occurred_on is null or p_occurred_on>(now() at time zone 'Asia/Manila')::date then raise exception 'Confirm the actual assessment date'; end if;
+ t:=private.buklod_classroom_term_at_v1(p_classroom_id,(p_occurred_on::timestamp at time zone 'Asia/Manila'));
+ select c.id,c.name,c.term_key into cat from public.buklod_education_grade_categories c where c.id=p_category_id and c.classroom_id=p_classroom_id and c.term_key=t;
+ if not found or t is null then raise exception 'Assessment date does not match selected grading period'; end if;
+ select array_agg(distinct g.question_set_id) filter(where g.question_set_id is not null) into question_sets
+ from public.quickcheck_grades g where g.batch_id=p_batch_id and g.owner_user_id=actor and g.assessment_key=p_assessment_key and g.approval_status='approved';
+ if coalesce(cardinality(question_sets),0)<>1 then raise exception 'A unique canonical Quick Check question set is required to avoid duplicate assessments'; end if;
+ question_id:=question_sets[1];
+ if exists(select 1 from public.quickcheck_grades g where g.batch_id=p_batch_id and g.assessment_key=p_assessment_key and (g.owner_user_id<>actor or g.approval_status<>'approved' or g.question_set_id is distinct from question_id)) then raise exception 'Assessment has unapproved or inconsistent source rows'; end if;
+ select q.canonical_title into item_title from public.quickcheck_question_sets q where q.id=question_id and q.owner_user_id=actor and q.classroom_id=p_classroom_id;
+ if not found then raise exception 'Quick Check question set does not belong to this Classroom'; end if;
+ source_key:='quickcheck:'||question_id::text||':'||p_occurred_on::text;
+ select i.id into source_item from public.buklod_education_grade_items i where i.classroom_id=p_classroom_id and i.source_system='QUICK_CHECK' and i.source_ref=source_key and i.category_id=cat.id and i.points_possible=100;
+ if not found and exists(select 1 from public.buklod_education_grade_items i where i.classroom_id=p_classroom_id and i.source_system='QUICK_CHECK' and i.source_ref=source_key) then raise exception 'Existing Quick Check mapping differs'; end if;
+ -- Validate all source scores and identity matches before inserting any grade.
+ for grade in select g.* from public.quickcheck_grades g where g.batch_id=p_batch_id and g.owner_user_id=actor and g.assessment_key=p_assessment_key order by g.id loop
+  if grade.max_score is null or grade.max_score<=0 or grade.score is null or not (grade.score between 0 and grade.max_score) then
+   issues:=issues||jsonb_build_array(jsonb_build_object('source_grade_id',grade.id,'reason','Invalid score'));continue;
+  end if;
+  select count(*) into identity_count from public.buklod_education_roster_members r where r.classroom_id=p_classroom_id and r.roster_status='ACTIVE'
+  and nullif(trim(grade.student_id),'') is not null
+  and (lower(trim(r.official_student_no))=lower(trim(grade.student_id)) or r.student_user_id::text=lower(trim(grade.student_id)));
+  if identity_count<>1 then issues:=issues||jsonb_build_array(jsonb_build_object('source_grade_id',grade.id,'reason','Missing or ambiguous verified student identifier'));continue;end if;
+  select r.* into member from public.buklod_education_roster_members r where r.classroom_id=p_classroom_id and r.roster_status='ACTIVE'
+  and (lower(trim(r.official_student_no))=lower(trim(grade.student_id)) or r.student_user_id::text=lower(trim(grade.student_id)));
+  if exists(select 1 from public.quickcheck_grades other where other.batch_id=p_batch_id and other.assessment_key=p_assessment_key and other.id<>grade.id and
+       (lower(trim(other.student_id))=lower(trim(grade.student_id)) or lower(trim(other.student_id))=lower(trim(member.official_student_no)) or lower(trim(other.student_id))=member.student_user_id::text)) then
+   issues:=issues||jsonb_build_array(jsonb_build_object('source_grade_id',grade.id,'reason','Multiple source grades for same student'));continue;
+  end if;
+  matched:=matched+1;
+ end loop;
+ if matched=0 or jsonb_array_length(issues)>0 or not p_commit then
+  return jsonb_build_object('matched',matched,'imported',0,'unchanged',0,'issues',issues,'ready',matched>0 and jsonb_array_length(issues)=0,'committed',false);
+ end if;
+ if source_item is null then
+  insert into public.buklod_education_grade_items(classroom_id,title,category,category_id,points_possible,item_type,source_system,source_ref,created_by,term_key,occurred_at)
+  values(p_classroom_id,coalesce(nullif(item_title,''),'Quick Check'),cat.name,cat.id,100,'QUIZ','QUICK_CHECK',source_key,actor,t,p_occurred_on::timestamp at time zone 'Asia/Manila')
+  returning id into source_item;
+ end if;
+ for grade in select g.* from public.quickcheck_grades g where g.batch_id=p_batch_id and g.owner_user_id=actor and g.assessment_key=p_assessment_key order by g.id loop
+  select r.* into member from public.buklod_education_roster_members r where r.classroom_id=p_classroom_id and r.roster_status='ACTIVE'
+   and (lower(trim(r.official_student_no))=lower(trim(grade.student_id)) or r.student_user_id::text=lower(trim(grade.student_id))) for update;
+  if not found then raise exception 'Roster changed; preview again'; end if;
+  effective:=round(grade.score*100/grade.max_score,2);
+  select g.* into old_grade from public.buklod_education_grades g where g.grade_item_id=source_item and (g.roster_member_id=member.id or (member.student_user_id is not null and g.student_user_id=member.student_user_id)) for update;
+  if found then
+   if old_grade.score=effective then unchanged:=unchanged+1;else issues:=issues||jsonb_build_array(jsonb_build_object('source_grade_id',grade.id,'reason','Existing grade differs; faculty review required'));end if;continue;
+  end if;
+  if exists(select 1 from public.buklod_education_final_grades f where f.classroom_id=p_classroom_id and (f.roster_member_id=member.id or (member.student_user_id is not null and f.student_user_id=member.student_user_id)) and f.status in ('RELEASED','LOCKED')) then
+   issues:=issues||jsonb_build_array(jsonb_build_object('source_grade_id',grade.id,'reason','Official final protected'));continue;
+  end if;
+  grade_id:=null;
+  insert into public.buklod_education_grades(classroom_id,grade_item_id,roster_member_id,student_user_id,score,status,feedback,updated_by)
+  values(p_classroom_id,source_item,member.id,case when member.link_status='LINKED' then member.student_user_id else null end,effective,'DRAFT','Approved Quick Check source grade: '||grade.id::text||'; raw: '||grade.score::text||'/'||grade.max_score::text,actor)
+  on conflict do nothing returning id into grade_id;
+  if grade_id is null then issues:=issues||jsonb_build_array(jsonb_build_object('source_grade_id',grade.id,'reason','Concurrent grade exists'));continue;end if;
+  insert into public.buklod_education_grade_audit(grade_id,changed_by,new_score,new_status,reason) values(grade_id,actor,effective,'DRAFT','Quick Check source reconciliation');
+  if member.link_status='LINKED' and member.student_user_id is not null and exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=p_classroom_id and e.student_user_id=member.student_user_id and e.status='ACTIVE') then
+   perform public.buklod_education_release_grade_v1(source_item,member.student_user_id,'Released Quick Check source record');
+  end if;
+  imported:=imported+1;
+ end loop;
+ return jsonb_build_object('matched',matched,'imported',imported,'unchanged',unchanged,'issues',issues,'ready',true,'committed',true,'grade_item_id',source_item);
+end $$;
+revoke all on function public.buklod_classroom_quickcheck_catalog_v1(uuid),public.buklod_classroom_quickcheck_reconcile_v1(uuid,uuid,text,uuid,date,boolean) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_quickcheck_catalog_v1(uuid),public.buklod_classroom_quickcheck_reconcile_v1(uuid,uuid,text,uuid,date,boolean) to authenticated;
