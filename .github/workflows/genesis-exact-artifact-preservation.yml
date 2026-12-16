@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed
+          ref: c83d6149e610a45cd2ff8a5580c7855b5c79cff8
           persist-credentials: false
       - name: Verify source metadata and exact existing archive bytes
         env:
@@ -26,20 +26,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed
+          test "$(git rev-parse HEAD)" = c83d6149e610a45cd2ff8a5580c7855b5c79cff8
           dir="$RUNNER_TEMP/genesis-preserved"
           mkdir -m 700 "$dir"
-          gh api repos/faust-0612/BUKLOD-Rork/actions/runs/49120370171 --jq '[.id,.head_sha,.head_branch,.conclusion] | @tsv' | grep -Fx $'49120370171\t5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed\tqa/genesis-206-coordinated-final-20261206\tsuccess'
-          gh api repos/faust-0612/BUKLOD-Rork/actions/artifacts/16679135715 | jq -e '.id == 16679135715 and .workflow_run.id == 49120370171 and .workflow_run.head_sha == "5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed" and .name == "genesis-206-exact-android-rc-5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed" and .expired == false and .digest == "sha256:60354234fc408b0f5f9f538215dade6e4948a3fa63175241c6574cbf3c019071"' >/dev/null
-          gh api repos/faust-0612/BUKLOD-Rork/actions/artifacts/16679135715/zip > "$dir/original-16679135715.zip"
-          echo "60354234fc408b0f5f9f538215dade6e4948a3fa63175241c6574cbf3c019071  $dir/original-16679135715.zip" | sha256sum -c -
-          python3 scripts/verify-genesis-protected-android-archive.py "$dir/original-16679135715.zip" "$RUNNER_TEMP/genesis-verified-input" 5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed 42f5d8c770a6276aa6db04cfb5f1a26f5ef4e6e94f20dc452971f8be0d0609f9
+          gh api repos/faust-0612/BUKLOD-Rork/actions/runs/49682091675 --jq '[.id,.head_sha,.head_branch,.conclusion] | @tsv' | grep -Fx $'49682091675\tc83d6149e610a45cd2ff8a5580c7855b5c79cff8\tqa/genesis-206-coordinated-final-20261206\tsuccess'
+          gh api repos/faust-0612/BUKLOD-Rork/actions/artifacts/16946647178 | jq -e '.id == 16946647178 and .workflow_run.id == 49682091675 and .workflow_run.head_sha == "c83d6149e610a45cd2ff8a5580c7855b5c79cff8" and .name == "genesis-206-exact-android-rc-c83d6149e610a45cd2ff8a5580c7855b5c79cff8" and .expired == false and .digest == "sha256:e8c561eb7634e2f826144732f83ac3fc48038e51ff5e2504970d1abd20634be0"' >/dev/null
+          gh api repos/faust-0612/BUKLOD-Rork/actions/artifacts/16946647178/zip > "$dir/original-16946647178.zip"
+          echo "e8c561eb7634e2f826144732f83ac3fc48038e51ff5e2504970d1abd20634be0  $dir/original-16946647178.zip" | sha256sum -c -
+          # Read the export receipt only after authenticating the entire archive above.
+          bundle="$(unzip -p "$dir/original-16946647178.zip" genesis-consolidated-export.json | jq -er '.bundleSha256 | select(test("^[a-f0-9]{64}$"))')"
+          python3 scripts/verify-genesis-protected-android-archive.py "$dir/original-16946647178.zip" "$RUNNER_TEMP/genesis-verified-input" c83d6149e610a45cd2ff8a5580c7855b5c79cff8 "$bundle"
+          echo "VERIFIED_BUNDLE=$bundle"
           echo 'EXACT_ARCHIVE_AND_BUNDLE_PRESERVED; NO RELEASE AUTHORIZATION'
       - name: Retain original ZIP only, without rebuilding
         uses: actions/upload-artifact@v4
         with:
-          name: genesis-original-16679135715-preservation
-          path: ${{ runner.temp }}/genesis-preserved/original-16679135715.zip
+          name: genesis-original-16946647178-preservation
+          path: ${{ runner.temp }}/genesis-preserved/original-16946647178.zip
           retention-days: 30
           compression-level: 0
           if-no-files-found: error
