@@ -139,3 +139,40 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
 
 // Retain the legacy symbol for callers until they migrate.
 export const exportEducationClassCsv = exportEducationClassWorkbook;
+
+/** Shareable roster only: allowlisted name columns; no grades, IDs, account/link details or private contact information. */
+export async function exportStudentVerificationList(classroomId:string,classroomName:string){
+  const {data:auth,error:authError}=await supabase.auth.getUser();
+  if(authError||!auth.user)throw new Error('Sign in as the classroom owner.');
+  const {data:classroom,error:classError}=await supabase.from('buklod_education_classrooms')
+    .select('id,name,subject_code,section_name,school_year,term').eq('id',classroomId)
+    .eq('faculty_user_id',auth.user.id).single();
+  if(classError||!classroom)throw new Error('Classroom not found or not authorized.');
+  const [activeRes,namesRes]=await Promise.all([
+    (supabase as any).rpc('buklod_classroom_grade_import_roster_v1',{p_classroom_id:classroomId}),
+    (supabase as any).rpc('buklod_classroom_export_names_v1',{p_classroom_id:classroomId}),
+  ]);
+  const active=checked(activeRes),names=checked(namesRes);
+  if(active.length>=1000||names.length>=1000)throw new Error('Roster may be incomplete; contact the classroom administrator before export.');
+  const nameByRoster=new Map(names.map(r=>[r.roster_id,r]));
+  const rows=active.map(r=>standardGradeName(nameByRoster.get(r.roster_member_id)??{official_name:r.display_name}))
+    .sort((a,b)=>String(a.Surname||a.Original_name).localeCompare(String(b.Surname||b.Original_name),undefined,{sensitivity:'base'})||a.Given_name.localeCompare(b.Given_name));
+  const XLSX=await loadXlsxModule();
+  const workbook=XLSX.utils.book_new();
+  const data=[
+    ['Student List for Verification'],
+    ['Class',classroom.name],['Subject',classroom.subject_code??''],['Section',classroom.section_name??''],
+    ['School year',classroom.school_year??''],['Semester',classroom.term??''],
+    ['Please check your own name and report corrections or missing names privately to your faculty. Do not add other students’ personal details.'],
+    [],
+    ['No.','Surname','Given Name','Middle Initial','Suffix','Name as listed (if review needed)','Correction / Missing Name'],
+    ...rows.map((r,i)=>[i+1,r.Surname,r.Given_name,r.Middle_initial,r.Suffix,r.Name_status.startsWith('REVIEW')?r.Original_name:'',''])
+  ];
+  const sheet=XLSX.utils.aoa_to_sheet(data);
+  sheet['!cols']=[{wch:7},{wch:24},{wch:28},{wch:15},{wch:10},{wch:36},{wch:35}];
+  XLSX.utils.book_append_sheet(workbook,sheet,'Student List');
+  const safe=classroomName.replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,50)||'class';
+  const {data:again,error:againError}=await supabase.auth.getUser();
+  if(againError||again.user?.id!==auth.user.id)throw new Error('Account changed; reopen the classroom.');
+  await shareWorkbook('BUKLOD_'+safe+'_Student_List_Verification.xlsx',workbook);
+}
