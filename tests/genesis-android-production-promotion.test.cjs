@@ -170,12 +170,14 @@ test('protected production entry rejects missing or mismatched approvals before 
 
 test('preserved artifact requires exact original and wrapper identities, and rejects drift',()=>{
  const {identity,verifyPreservedIdentity}=require('../scripts/read-genesis-protected-android-artifact.cjs');
- const ota={...{"sourceSha":"9d80398b07fbe988f188bd50eaca7c419c3c4958","workflowRunId":48570123410,"artifactId":16417681491,"archiveSha256":"c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6","bundleSha256":"8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1"},releaseSha:'b'.repeat(40),preservedArchive:{"workflowRunId":48968345458,"artifactId":16614028400,"archiveSha256":"1307dd4681d4328281fb567176f3a810f942b2fb5d697f6f16cbd67481b84876","sourceSha":"bede5ae8e455ee1333d967b823be6ef1eb23f82c"}};
+ const ota={...{"sourceSha":"c83d6149e610a45cd2ff8a5580c7855b5c79cff8","workflowRunId":49682091675,"artifactId":16946647178,"archiveSha256":"e8c561eb7634e2f826144732f83ac3fc48038e51ff5e2504970d1abd20634be0","bundleSha256":"2452ec5ef238ce59bca0929f1b0cd3b260f4f3e93f2594666918f9ca611428b2"},releaseSha:'b'.repeat(40),preservedArchive:{"workflowRunId":49682773169,"artifactId":16946767543,"archiveSha256":"ef42619643997fe51cf5035761ea3a450e8081bd19001f64b0b26dc8ede964c6","sourceSha":"7161cfb64a0a2ff1d35f1dd4ae97366a11b6115c"}};
  const p=ota.preservedArchive, repo={full_name:'faust-0612/BUKLOD-Rork'};
  const original={id:ota.workflowRunId,repository:repo,head_repository:repo,head_sha:ota.sourceSha,head_branch:'qa/genesis-206-coordinated-final-20261206',path:'.github/workflows/genesis-206-coordinated-final-export-qa.yml',conclusion:'success'};
  const run={id:p.workflowRunId,repository:repo,head_repository:repo,head_sha:p.sourceSha,head_branch:'dev/genesis-artifact-preservation-20261212',event:'push',path:'.github/workflows/genesis-exact-artifact-preservation.yml',conclusion:'success'};
- const artifact={id:p.artifactId,workflow_run:{id:p.workflowRunId,head_sha:p.sourceSha},name:'genesis-original-16417681491-preservation',digest:'sha256:'+p.archiveSha256,expired:false};
+ const artifact={id:p.artifactId,workflow_run:{id:p.workflowRunId,head_sha:p.sourceSha},name:'genesis-original-16946647178-preservation',digest:'sha256:'+p.archiveSha256,expired:false};
  assert.ok(identity(ota));
+ assert.equal(identity({...ota,preservedArchive:{...p,artifactId:16614028400}}),false);
+ assert.equal(identity({...ota,artifactId:16417681491}),false);
  verifyPreservedIdentity(ota,original,run,artifact);
  for(const k of Object.keys(p)) assert.equal(identity({...ota,preservedArchive:{...p,[k]:null}}),false);
  assert.equal(identity({...ota,bundleSha256:'e'.repeat(64)}),false);
@@ -197,12 +199,12 @@ test('wrapper extraction refuses extra entries, wrong member and modified origin
    execFileSync('python3',['-c','import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1],"w"); [z.writestr(k,v) for k,v in json.loads(sys.argv[2]).items()]; z.close()',file,JSON.stringify(entries)]);
    return file;
  };
- const valid=build('valid',{'original-16417681491.zip':'fixture'});
+ const valid=build('valid',{'original-16946647178.zip':'fixture'});
  unwrapPreserved(valid,path.join(dir,'out'),digest);
  assert.equal(fs.readFileSync(path.join(dir,'out'),'utf8'),'fixture');
  assert.throws(()=>unwrapPreserved(valid,path.join(dir,'wronghash'),'a'.repeat(64)));
- assert.throws(()=>unwrapPreserved(build('extra',{'original-16417681491.zip':'fixture','extra':'x'}),path.join(dir,'extra'),digest));
- assert.throws(()=>unwrapPreserved(build('wrong',{'../original-16417681491.zip':'fixture'}),path.join(dir,'wrong'),digest));
+ assert.throws(()=>unwrapPreserved(build('extra',{'original-16946647178.zip':'fixture','extra':'x'}),path.join(dir,'extra'),digest));
+ assert.throws(()=>unwrapPreserved(build('wrong',{'../original-16946647178.zip':'fixture'}),path.join(dir,'wrong'),digest));
 });
 
 test('protected CDN verification carries protocol asset headers only to initial trusted URL',async()=>{
