@@ -7,24 +7,33 @@ function detectTerm(value){const s=normalize(value).replace(/[_–—-]/g,' ');c
 
 function isAmbiguousTerm(value){const s=normalize(value).replace(/[_–—-]/g,' ');let count=0;if(/\bpre\s*lims?(?:inary)?\b/.test(s))count++;if(/\bmid\s*terms?\b/.test(s))count++;if(/\bsemi(?:\s*finals?)?\b|\bpre\s*finals?\b/.test(s))count++;if(/\bfinals?\b/.test(s.replace(/\b(?:semi|pre)\s*finals?\b/g,'')))count++;return count>1;}
 
-function isMajorExamLabel(value){const s=normalize(value).replace(/[_–—-]/g,' ');if(/\b(?:practice|review|mock|sample|retake|makeup|make up|quiz\s+\d+)\b/.test(s))return false;if(/\b(?:major\s+exam(?:ination)?s?|periodic\s+exam(?:ination)?s?|term\s+exam(?:ination)?s?)\b/.test(s))return true;return /^(?:pre\s*lims?|mid\s*terms?|semi(?:\s*finals?)?|pre\s*finals?|finals?)(?:\s+(?:exam(?:ination)?|test))?$/.test(s)||/^(?:exam(?:ination)?|test)\s+(?:pre\s*lims?|mid\s*terms?|semi(?:\s*finals?)?|pre\s*finals?|finals?)$/.test(s);}
+function isMajorExamLabel(value){const s=normalize(value).replace(/[_–—-]/g,' ');if(/\b(?:practice|review|mock|sample|retake|makeup|make up|quiz\s+\d+)\b/.test(s))return false;if(/\b(?:major\s+exam(?:ination)?s?|periodic\s+exam(?:ination)?s?|term\s+exam(?:ination)?s?)\b/.test(s))return true;if(detectTerm(s)&&/\bexam(?:ination)?s?\b/.test(s))return true;return /^(?:pre\s*lims?|mid\s*terms?|semi(?:\s*finals?)?|pre\s*finals?|finals?)(?:\s+(?:exam(?:ination)?|test))?$/.test(s)||/^(?:exam(?:ination)?|test)\s+(?:pre\s*lims?|mid\s*terms?|semi(?:\s*finals?)?|pre\s*finals?|finals?)$/.test(s);}
 
 function scoreValue(value,maximum){if(value===null||value===undefined||String(value).trim()==='')return {kind:'missing'};const s=String(value).trim();if(!/^\d+(?:\.\d+)?$/.test(s)||!Number.isFinite(maximum)||maximum<=0||Number(s)>maximum)return {kind:'invalid'};return {kind:'score',score:Number(s)};}
 
 function resolveGradeColumn(header,sheet,items,fallback='AUTO'){
- const h=normalize(header),st=detectTerm(sheet),ht=detectTerm(header);
+ const raw=normalize(header),st=detectTerm(sheet),ht=detectTerm(header);
+ // A percent annotation is a proposed category weight, never a score maximum.
+ const weightMatch=raw.match(/(?:\(\s*)?(\d+(?:\.\d+)?)\s*%\s*\)?$/);
+ const declaredWeight=weightMatch?Number(weightMatch[1]):null;
+ const h=weightMatch?raw.slice(0,weightMatch.index).trim():raw;
+ const withWeight=item=>{
+   if(declaredWeight!==null && (!Number.isFinite(declaredWeight)||declaredWeight<0||declaredWeight>100||item.category_weight==null||Math.abs(Number(item.category_weight)-declaredWeight)>0.0001))
+     return {reason:'Workbook weight '+declaredWeight+'% differs from or lacks approved category weight'};
+   return {item};
+ };
  if(isAmbiguousTerm(header)||(!ht&&isAmbiguousTerm(sheet))||(st&&ht&&st!==ht))return {reason:'Conflicting or ambiguous term'};
  const term=ht||st||(fallback==='AUTO'?null:fallback);
  const scoped=term?items.filter(i=>i.term_key===term):items;
  const exact=scoped.filter(i=>normalize(i.id)===h||normalize(i.title)===h);
  if(exact.length===1){
    if(isMajorExamLabel(h)&&String(exact[0].category_type??'').toUpperCase()!=='EXAM')return {reason:'Period exam must map to configured Major Exam category'};
-   return {item:exact[0]};
+   return withWeight(exact[0]);
  }
  if(exact.length>1)return {reason:'Ambiguous grade item'};
  if(isMajorExamLabel(h)&&term){
    const exams=scoped.filter(i=>String(i.category_type??'').toUpperCase()==='EXAM'&&normalize(i.title)!=='');
-   if(exams.length===1)return {item:exams[0]};
+   if(exams.length===1)return withWeight(exams[0]);
    return {reason:exams.length?'Multiple Major Exam items: choose exact title/ID':'No configured Major Exam grade item for '+term};
  }
  return {reason:'No exact grade item'};
