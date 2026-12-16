@@ -11,7 +11,7 @@ export function detectTerm(value:unknown):string|null;
 export function isMajorExamLabel(value:unknown):boolean;
 export function resolveGradeColumn(header:unknown,sheet:unknown,items:ImportItem[],fallback?:string):{item?:ImportItem;reason?:string};
 
-export type GradeField={item_id:string;title:string;term_key:string;category_id:string|null;points_possible:number;source_ref:string|null;score:number|null;status:string|null;updated_at:string|null;editable:boolean;source_system:string};
+export type GradeField={item_id:string;title:string;term_key:string;category_id:string|null;points_possible:number;source_ref:string|null;score:number|null;status:string|null;updated_at:string|null;editable:boolean;source_system:string;original_score:number|null;override_score:number|null;override_reason:string|null};
 export type GradeTerm={key:string;weight_percent:number};
 export type GradeCategory={id:string;term_key:string;name:string;weight_percent:number};
 export function standardGradeName(row:Record<string,unknown>):{Surname:string;Given_name:string;Middle_initial:string;Suffix:string;Name_status:string;Original_name:string};
