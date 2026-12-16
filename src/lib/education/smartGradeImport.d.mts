@@ -16,3 +16,7 @@ export type GradeTerm={key:string;weight_percent:number};
 export type GradeCategory={id:string;term_key:string;name:string;weight_percent:number};
 export function standardGradeName(row:Record<string,unknown>):{Surname:string;Given_name:string;Middle_initial:string;Suffix:string;Name_status:string;Original_name:string};
 export function previewEditedGrade(rows:GradeField[],terms:GradeTerm[],categories:GradeCategory[],rleWeight:number,edits?:Record<string,string>):{details:{term:string;category:string;weight:number;equivalent:number|null;contribution:number}[];covered:number;current:number|null;final:number|null};
+
+export type SemesterTemplate={categories:{term_key:string;name:string;weight_percent:number}[];terms:{key:string;label:string;weight_percent:number}[]|null;warnings:string[]};
+export function readSemesterGradeTemplate(sheets:{name:string;rows:unknown[][]}[]):SemesterTemplate;
+export function reconcileSemesterTemplate(template:SemesterTemplate,currentTerms:{key:string;label:string;weight_percent:number}[],currentCategories:{id:string|null;client_key:string;term_key:string;name:string;weight_percent:number}[]):{terms:{key:string;label:string;weight_percent:number}[];categories:{id:string|null;client_key:string;term_key:string;name:string;weight_percent:number}[];same:boolean;omittedExisting:string[]};
