@@ -6,7 +6,10 @@ begin
  foreach sig in array array[
   'public.buklod_classroom_grade_import_roster_v1(uuid)',
   'public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean,boolean)',
-  'public.buklod_classroom_set_rle_weight_v1(uuid,numeric)'
+  'public.buklod_classroom_set_rle_weight_v1(uuid,numeric)',
+  'public.buklod_classroom_export_names_v1(uuid)',
+  'public.buklod_classroom_faculty_grade_fields_v1(uuid,uuid)',
+  'public.buklod_classroom_save_grade_field_v1(uuid,uuid,uuid,numeric,timestamptz,text)'
  ] loop
   if has_function_privilege('anon',sig,'EXECUTE') or not has_function_privilege('authenticated',sig,'EXECUTE') then
    raise exception 'Incorrect grade-import RPC privilege: %',sig;
@@ -14,7 +17,8 @@ begin
  end loop;
  foreach sig in array array[
   'private.buklod_classroom_rle_weight_guard_v1()',
-  'private.buklod_classroom_rle_release_guard_v1()'
+  'private.buklod_classroom_rle_release_guard_v1()',
+  'private.buklod_classroom_override_write_guard_v1()'
  ] loop
   if has_function_privilege('anon',sig,'EXECUTE') or has_function_privilege('authenticated',sig,'EXECUTE') then
    raise exception 'Private RLE guard exposed: %',sig;
@@ -45,6 +49,24 @@ begin
  begin
   perform public.buklod_classroom_set_rle_weight_v1(room,40);
   raise exception 'Unauthorized RLE settings unexpectedly succeeded';
+ exception when raise_exception then
+  if sqlerrm<>'Active classroom ownership required' then raise; end if;
+ end;
+ begin
+  perform public.buklod_classroom_export_names_v1(room);
+  raise exception 'Foreign names unexpectedly visible';
+ exception when raise_exception then
+  if sqlerrm<>'Classroom ownership required' then raise; end if;
+ end;
+ begin
+  perform public.buklod_classroom_faculty_grade_fields_v1(room,'00000000-0000-4000-8000-000000000097');
+  raise exception 'Foreign grade editor unexpectedly visible';
+ exception when raise_exception then
+  if sqlerrm<>'Active classroom ownership required' then raise; end if;
+ end;
+ begin
+  perform public.buklod_classroom_save_grade_field_v1(room,'00000000-0000-4000-8000-000000000097','00000000-0000-4000-8000-000000000096',90,null,'Fixture correction');
+  raise exception 'Foreign grade edit unexpectedly succeeded';
  exception when raise_exception then
   if sqlerrm<>'Active classroom ownership required' then raise; end if;
  end;
