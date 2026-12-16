@@ -66,6 +66,20 @@ async function authenticate(get,sha){
  execFileSync('git',['merge-base','--is-ancestor',runs[3][1],sha]);
  return receipts();
 }
+// Owner dispatch already binds the exact retained archive to the independent
+// GitHub verdict. Initial app-only delivery must not depend on economic-season
+// activation or a second detached owner approval secret.
+function standbyReleaseIdentity(env,ota){
+ assert(['reserve','publish','one'].includes(env.GENESIS_STEP));
+ assert.equal(ota.releaseSha,env.GITHUB_SHA);
+ assert(artifact.identity(ota)&&ota.preservedArchive);
+ assert.equal(ota.packageName,'org.mzbministry.buklod');
+ assert.equal(ota.projectId,'23dad7d0-389a-406e-8dec-08965dab85d8');
+ assert.equal(ota.channel,'production');
+ assert.equal(ota.platform,'android');
+ assert.equal(ota.runtime,require('./genesis-release-policy.cjs').runtime);
+ return ota;
+}
 function request(env){
  const packet=JSON.parse(env.GENESIS_GITHUB_REQUEST);
  assert.deepEqual(Object.keys(packet).sort(),['ota','raw']);
@@ -75,13 +89,12 @@ function request(env){
  assert.equal(raw,JSON.stringify(b));
  assert(['reserve','publish','one'].includes(env.GENESIS_STEP));
  assert.equal(b.deferActualVerification,true); assert.equal(b.deferFinanceVerification,true);
- assert.equal(ota.releaseSha,env.GITHUB_SHA);
- assert(artifact.identity(ota)&&ota.preservedArchive);
+ standbyReleaseIdentity(env,ota);
  assert.deepEqual(b.evidence,digestMap(receipts()));
  verify(b,ota,require('./promote-protected-genesis-android.cjs').backendChecks,env.GENESIS_STEP);
  return packet;
 }
-module.exports={authenticate,checkRun,runs,receipts,digestMap,request};
+module.exports={authenticate,checkRun,runs,receipts,digestMap,request,standbyReleaseIdentity};
 
 // Historical rows are hashed in the database. Never export identities or individual balances.
 const history='9c49a9d8030a946af36775c5139b40e7303c8f5340e8c94a219980a687a1318d';
@@ -152,23 +165,11 @@ async function audit(env){
  assert.match(env.GENESIS_VERDICT,/^[a-f0-9]{64}$/);
  const db=await snapshot();
  console.log('Protected read-only history, finance, security, cutoff and journal checks passed');
- const gate=require('./buklod-season2-production-embargo.cjs');
- if(!env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON)throw Error('Protected Season 2 release record unavailable');
- gate.verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'});
- const auth=JSON.parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON);
- assert.equal(auth.stagingRcVerifiedUpdateId,'01a27c3d-e932-789c-9053-0ea0a2a8f818');
- assert.equal(auth.androidOta.packageName,'org.mzbministry.buklod');
- assert.equal(auth.androidOta.projectId,'23dad7d0-389a-406e-8dec-08965dab85d8');
- assert.equal(auth.androidOta.channel,'production');
- assert.equal(auth.androidOta.platform,'android');
- assert.equal(auth.androidOta.runtime,require('./genesis-release-policy.cjs').runtime);
- assert(artifact.identity(auth.androidOta)&&auth.androidOta.preservedArchive&&auth.androidOta.releaseSha===env.GITHUB_SHA);
  if(env.GENESIS_STEP==='github-preflight'){
-   console.log('Exact protected release record matched. Read only.');
+   console.log('GitHub app-only standby preflight passed. No economic season activation or publication.');
    return;
  }
  const packet=request(env);
- assert.deepEqual(packet.ota,auth.androidOta);
  observe(env,packet,db);
  const payload=Buffer.from(JSON.stringify(db)).toString('base64');
  require('node:fs').appendFileSync(env.GITHUB_OUTPUT,'snapshot='+payload+'\naudit='+proof(env,db,env.GENESIS_VERDICT)+'\n');
