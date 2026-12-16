@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {wordGradeTables} from '../supabase/functions/_shared/classroomGradeWord.mjs';
-import {previewGradeRows,combineComponents,detectTerm,isMajorExamLabel,resolveGradeColumn,standardGradeName,previewEditedGrade} from '../src/lib/education/smartGradeImport.mjs';
+import {previewGradeRows,combineComponents,detectTerm,isMajorExamLabel,resolveGradeColumn,standardGradeName,previewEditedGrade,readSemesterGradeTemplate,reconcileSemesterTemplate} from '../src/lib/education/smartGradeImport.mjs';
 const roster=[{student_user_id:'a',display_name:'Juan Dela Cruz',status:'ACTIVE'},{student_user_id:'b',display_name:'Ana Santos',status:'ACTIVE'},{student_user_id:'c',display_name:'Ana Santos',status:'ACTIVE'}];
 const items=[{id:'q1',title:'Quiz 1',points_possible:20,term_key:'PRELIM'},{id:'q2',title:'Quiz 2',points_possible:10,term_key:'FINALS'}];
 const preview=rows=>previewGradeRows([{name:'Grades',rows}],roster,items,'PRELIM');
@@ -78,4 +78,28 @@ test('academic-only preview uses released grades, explicit zero and approved cat
  assert.equal(previewEditedGrade(rows,terms,categories,0).final,96);
  assert.equal(previewEditedGrade(rows,terms,categories,0,{q:'0'}).final,66);
  assert.equal(previewEditedGrade([{...rows[0],status:'DRAFT'},rows[1]],terms,categories,0).final,null);
+});
+
+test('semester-wide grading pattern applies explicit category weights to all four periods',()=>{
+ const x=readSemesterGradeTemplate([{name:'Grading Template',rows:[['Category','Weight %'],['Quizzes','60%'],['Major Exam','40%']]}]);
+ assert.equal(x.categories.length,8);assert.equal(x.terms,null);
+ assert.equal(x.categories.find(c=>c.term_key==='MIDTERM'&&c.name==='Major Exam').weight_percent,40);
+ assert.throws(()=>readSemesterGradeTemplate([{name:'Template',rows:[['Category','Weight'],['Quizzes',30],['Major Exam',40]]}]));
+});
+test('existing exported Grade Settings and Class Info reproduce the saved semester rules without duplicate categories',()=>{
+ const terms=['PRELIM','MIDTERM','SEMIFINALS','FINALS'].map((key,i)=>({key,label:key,weight_percent:[20,25,25,30][i]}));
+ const categories=terms.flatMap(t=>[{term_key:t.key,name:'Quizzes',weight_percent:60},{term_key:t.key,name:'Major Exam',weight_percent:40}]).map((x,i)=>({...x,id:'c'+i,client_key:'c'+i}));
+ const x=readSemesterGradeTemplate([{name:'Grade Settings',rows:[['id','term_key','name','weight_percent'],...categories.map(c=>[c.id,c.term_key,c.name,c.weight_percent])]},{name:'Class Info',rows:[['grading_terms'],[JSON.stringify(terms)]]}]);
+ const preview=reconcileSemesterTemplate(x,terms,categories);
+ assert.equal(preview.same,true);assert.equal(preview.categories[0].id,'c0');assert.deepEqual(preview.omittedExisting,[]);
+});
+test('changed rules preserve category IDs and flag omissions instead of deleting existing data',()=>{
+ const periods=['PRELIM','MIDTERM','SEMIFINALS','FINALS'];
+ const terms=periods.map(key=>({key,label:key,weight_percent:25}));
+ const current=periods.flatMap((key,i)=>[{id:'q'+i,client_key:'q'+i,term_key:key,name:'Quizzes',weight_percent:60},{id:'e'+i,client_key:'e'+i,term_key:key,name:'Major Exam',weight_percent:40}]);
+ const x=readSemesterGradeTemplate([{name:'Template',rows:[['Category','Weight'],['Quizzes',50],['Major Exam',50]]}]);
+ const preview=reconcileSemesterTemplate(x,terms,current);
+ assert.equal(preview.same,false);assert.equal(preview.categories[0].id,'q0');assert.equal(preview.categories[0].weight_percent,50);
+ const other=readSemesterGradeTemplate([{name:'Template',rows:[['Category','Weight'],['Major Exam',100]]}]);
+ assert.equal(reconcileSemesterTemplate(other,terms,current).omittedExisting.length,4);
 });
