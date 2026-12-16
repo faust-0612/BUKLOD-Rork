@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a6142f951c9753d6e9a651f12b8870e01f7bf19b
+          ref: 1ca813716492532346f12abdebc20a016cd36f21
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -43,8 +43,8 @@ jobs:
           const {execFileSync}=require('node:child_process');
           const {downloadArtifact}=require('./scripts/read-genesis-protected-android-artifact.cjs');
           const {parseToolJson,decodeManifest,manifest,verifyBytes}=require('./scripts/promote-protected-genesis-android.cjs');
-          const rc='a6142f951c9753d6e9a651f12b8870e01f7bf19b',stage='genesis-conso-206-rc-staging-1320-42f5d8c770a6',runtime='2.0.6-genesis-production-rc',project='23dad7d0-389a-406e-8dec-08965dab85d8',pkg='org.mzbministry.buklod';
-          const ota={sourceSha:'5a98dd67c5a90c44999e8c7dd46f72084bf7a0ed',releaseSha:rc,workflowRunId:49120370171,artifactId:16679135715,archiveSha256:'60354234fc408b0f5f9f538215dade6e4948a3fa63175241c6574cbf3c019071',bundleSha256:'42f5d8c770a6276aa6db04cfb5f1a26f5ef4e6e94f20dc452971f8be0d0609f9',preservedArchive:{workflowRunId:49120881333,artifactId:16679041613,archiveSha256:'21e61e7fcc3a9fd49e1d538937d67827aa1f2058643d86f4f654b858c53b7919',sourceSha:'3550dd3654aac7fb2c1db86604d803326a5bad45'}};
+          const rc='1ca813716492532346f12abdebc20a016cd36f21',stage='genesis-conso-206-rc-staging-1344-2452ec5ef238',runtime='2.0.6-genesis-production-rc',project='23dad7d0-389a-406e-8dec-08965dab85d8',pkg='org.mzbministry.buklod';
+          const ota={sourceSha:'c83d6149e610a45cd2ff8a5580c7855b5c79cff8',releaseSha:rc,workflowRunId:49682091675,artifactId:16946647178,archiveSha256:'e8c561eb7634e2f826144732f83ac3fc48038e51ff5e2504970d1abd20634be0',bundleSha256:'2452ec5ef238ce59bca0929f1b0cd3b260f4f3e93f2594666918f9ca611428b2',preservedArchive:{workflowRunId:49682773169,artifactId:16946767543,archiveSha256:'ef42619643997fe51cf5035761ea3a450e8081bd19001f64b0b26dc8ede964c6',sourceSha:'7161cfb64a0a2ff1d35f1dd4ae97366a11b6115c'}};
           const cli=(...args)=>parseToolJson(execFileSync('npx',['--yes','eas-cli@21.1.0',...args,'--json',...(args[0]==='update:view'?[]:['--non-interactive'])],{encoding:'utf8',timeout:180000,stdio:['ignore','pipe','pipe']}),'EAS '+args[0]);
           const map=name=>{const raw=cli('channel:view',name,'--limit','1'),c=raw.currentPage??raw,m=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;assert.equal(c.name,name);assert.notEqual(c.isPaused,true);assert.equal(m?.data?.length,1);const b=c.updateBranches?.find(x=>x.id===m.data[0].branchId);assert.ok(b?.id&&b?.name);return {channelId:c.id,branchId:b.id,branch:b.name,mapping:m};};
           const snapshot=async()=>{const p=map('production'),legacy=await manifest('1.3.2'),genesis=await manifest(runtime);assert.equal(legacy?.id,'01a208f7-4b2b-7b77-b1d4-5a7858edabee');assert.equal(genesis,null,'Production already has Genesis OTA; reconcile first');return {p,legacy:{id:legacy.id,hash:legacy.launchAsset.hash},genesis:null};};
