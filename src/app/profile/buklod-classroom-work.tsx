@@ -23,7 +23,7 @@ const CLASSROOM_BUCKET = 'buklod-classroom';
 const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;
 
 type Context = { role: 'FACULTY' | 'STUDENT'; allow_student_uploads: boolean };
-type Category = { id: string; name: string; weight_percent: number };
+type Category = { id: string; name: string; weight_percent: number; term_key?:string };
 type Assignment = {
   id: string;
   title: string;
@@ -52,9 +52,12 @@ type Submission = {
   ai_suggested_score: number | null;
   ai_suggested_feedback: string | null;
   score: number | null;
+  original_score?:number|null;
+  deduction_points?:number;
   faculty_feedback: string | null;
 };
 type NameMap = Record<string, string>;
+type Extension={id:string;assignment_id:string;student_user_id:string|null;extended_until:string;deduction_points:number;created_at:string};
 type PickedFile = { uri: string; name: string; mimeType?: string | null; size?: number | null };
 
 function parseRubric(raw: string) {
@@ -108,6 +111,13 @@ export default function BuklodClassroomWorkScreen() {
   const [responseText, setResponseText] = useState<Record<string, string>>({});
   const [responseLink, setResponseLink] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<Record<string, PickedFile | null>>({});
+  const [extensions,setExtensions]=useState<Extension[]>([]);
+  const [roster,setRoster]=useState<{student_user_id:string;display_name:string}[]>([]);
+  const [deadline,setDeadline]=useState('');
+  const [extensionTarget,setExtensionTarget]=useState<{assignmentId:string;studentId:string|null}|null>(null);
+  const [extensionUntil,setExtensionUntil]=useState('');
+  const [extensionDeduction,setExtensionDeduction]=useState('0');
+  const [extensionReason,setExtensionReason]=useState('');
   const [gradeScore, setGradeScore] = useState<Record<string, string>>({});
   const [gradeFeedback, setGradeFeedback] = useState<Record<string, string>>({});
 
@@ -115,11 +125,12 @@ export default function BuklodClassroomWorkScreen() {
 
   const load = useCallback(async () => {
     if (!classroomId) return;
-    const [contextRes, categoryRes, assignmentRes, submissionRes] = await Promise.all([
+    const [contextRes, categoryRes, assignmentRes, submissionRes, extensionRes] = await Promise.all([
       supabase.rpc('buklod_classroom_context_v1', { p_classroom_id: classroomId }),
-      supabase.from('buklod_education_grade_categories').select('id,name,weight_percent').eq('classroom_id', classroomId).order('created_at'),
+      supabase.from('buklod_education_grade_categories').select('id,name,weight_percent,term_key').eq('classroom_id', classroomId).order('created_at'),
       supabase.from('buklod_education_classroom_assignments').select('id,title,description,instructions,points_possible,rubric,submission_types,auto_grading_mode,auto_grade_requires_review,grade_category_id,due_at,closes_at,status,created_at').eq('classroom_id', classroomId).order('created_at', { ascending: false }),
-      supabase.from('buklod_education_classroom_submissions').select('id,assignment_id,student_user_id,attempt_no,text_response,link_url,status,submitted_at,ai_suggested_score,ai_suggested_feedback,score,faculty_feedback').eq('classroom_id', classroomId).order('created_at', { ascending: false }),
+      supabase.from('buklod_education_classroom_submissions').select('id,assignment_id,student_user_id,attempt_no,text_response,link_url,status,submitted_at,ai_suggested_score,ai_suggested_feedback,score,original_score,deduction_points,faculty_feedback').eq('classroom_id', classroomId).order('created_at', { ascending: false }),
+      (supabase as any).from('buklod_classroom_submission_extensions').select('id,assignment_id,student_user_id,extended_until,deduction_points,created_at').eq('classroom_id',classroomId).order('created_at',{ascending:false}).limit(500),
     ]);
     if (contextRes.error) return Alert.alert('Activities', contextRes.error.message);
     if (categoryRes.error) return Alert.alert('Grade Categories', categoryRes.error.message);
@@ -134,9 +145,12 @@ export default function BuklodClassroomWorkScreen() {
     setCategories(nextCategories);
     setAssignments(nextAssignments);
     setSubmissions(nextSubmissions);
+    if(extensionRes.error)Alert.alert('Extensions',extensionRes.error.message);else setExtensions(extensionRes.data??[]);
     setCategoryId(current => current || nextCategories[0]?.id || '');
 
     if (nextContext.role === 'FACULTY') {
+      const list=await supabase.rpc('buklod_education_roster_v1',{p_classroom_id:classroomId});
+      if(!list.error)setRoster((list.data??[]).filter((x:any)=>x.status==='ACTIVE'&&x.student_user_id));
       const ids = Array.from(new Set(nextSubmissions.map(row => row.student_user_id)));
       if (ids.length) {
         const { data } = await supabase.from('profiles').select('id,full_name,first_name,surname,username').in('id', ids);
@@ -159,6 +173,8 @@ export default function BuklodClassroomWorkScreen() {
     if (!title.trim()) return Alert.alert('Activity', 'Enter an activity title.');
     if (!Number.isFinite(maxPoints) || maxPoints <= 0) return Alert.alert('Activity', 'Enter valid points possible.');
     if (!categoryId) return Alert.alert('Activity', 'Create/select a grade category in BUKLOD Faculty first.');
+    if(!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(deadline.trim())||!Number.isFinite(Date.parse(deadline.trim().replace(' ','T')+':00+08:00')))return Alert.alert('Activity','Enter deadline in YYYY-MM-DD HH:mm format (Philippine time).');
+    const due=new Date(deadline.trim().replace(' ','T')+':00+08:00').toISOString();
     setBusy(true);
     try {
       const { data: auth } = await supabase.auth.getUser();
@@ -174,12 +190,14 @@ export default function BuklodClassroomWorkScreen() {
         auto_grading_mode: autoMode,
         auto_grade_requires_review: autoMode !== 'OBJECTIVE',
         grade_category_id: categoryId,
+        due_at:due,closes_at:due,
+        term_key:categories.find(c=>c.id===categoryId)?.term_key??null,
         status: 'PUBLISHED',
         created_by: uid,
       });
       if (error) throw error;
       setTitle('');
-      setInstructions('');
+      setInstructions('');setDeadline('');
       await load();
     } catch (error) {
       Alert.alert('Create Activity', error instanceof Error ? error.message : 'Could not create activity.');
@@ -312,13 +330,14 @@ export default function BuklodClassroomWorkScreen() {
   };
 
   const gradeSubmission = async (submission: Submission, assignment: Assignment, release: boolean) => {
-    const score = Number(gradeScore[submission.id]);
+    const raw=gradeScore[submission.id]??(submission.original_score==null?(submission.score==null?'':String(submission.score)):String(submission.original_score));
+    const score = raw.trim()===''?NaN:Number(raw);
     if (!Number.isFinite(score) || score < 0 || score > Number(assignment.points_possible)) {
       return Alert.alert('Grade', `Enter a score from 0 to ${assignment.points_possible}.`);
     }
-    const { error } = await supabase.rpc('buklod_classroom_grade_submission_v1', {
+    const { error } = await (supabase as any).rpc('buklod_classroom_grade_submission_extended_v1', {
       p_submission_id: submission.id,
-      p_score: score,
+      p_raw_score: score,
       p_feedback: (gradeFeedback[submission.id] ?? '').trim() || null,
       p_release: release,
     });
@@ -328,6 +347,12 @@ export default function BuklodClassroomWorkScreen() {
     Alert.alert('Grade Saved', release ? 'Grade was saved and released to the student.' : 'Grade was saved as faculty draft.');
   };
 
+  const saveExtension=async()=>{
+    if(!extensionTarget||busy)return;
+    const raw=extensionUntil.trim(),deduction=Number(extensionDeduction);
+    if(!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(raw)||!Number.isFinite(Date.parse(raw.replace(' ','T')+':00+08:00'))||!extensionDeduction.trim()||!Number.isFinite(deduction)||deduction<0||extensionReason.trim().length<5)return Alert.alert('Extension','Enter a valid date/time, deduction (zero allowed) and reason.');
+    setBusy(true);try{const {error}=await (supabase as any).rpc('buklod_classroom_extend_submission_v1',{p_assignment_id:extensionTarget.assignmentId,p_student_id:extensionTarget.studentId,p_until:new Date(raw.replace(' ','T')+':00+08:00').toISOString(),p_deduction:deduction,p_reason:extensionReason.trim()});if(error)throw error;setExtensionTarget(null);await load();}catch(e:any){Alert.alert('Extension',e?.message??'Could not extend deadline.');}finally{setBusy(false);}
+  };
   const submissionsFor = (assignmentId: string) => submissions.filter(row => row.assignment_id === assignmentId);
 
   return (
@@ -348,6 +373,7 @@ export default function BuklodClassroomWorkScreen() {
         <View style={styles.createCard}>
           <Text style={styles.cardTitle}>Create Activity</Text>
           <TextInput value={title} onChangeText={setTitle} placeholder="Activity title" style={styles.input} />
+          <TextInput value={deadline} onChangeText={setDeadline} placeholder="Deadline YYYY-MM-DD HH:mm (PHT)" style={styles.input}/>
           <TextInput value={instructions} onChangeText={setInstructions} placeholder="Instructions" multiline style={[styles.input, styles.multiline]} />
           <TextInput value={points} onChangeText={setPoints} placeholder="Points" keyboardType="decimal-pad" style={styles.input} />
           <Text style={styles.label}>Grade category</Text>
@@ -391,6 +417,10 @@ export default function BuklodClassroomWorkScreen() {
             </View>
             {!!assignment.instructions && <Text style={styles.instructions}>{assignment.instructions}</Text>}
             <Text style={styles.rubricLabel}>Rubric: {rubricLabel(assignment.rubric)}</Text>
+            <Text style={styles.assignmentMeta}>Original deadline: {assignment.due_at?new Date(assignment.due_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'}):'Not set'}</Text>
+            {extensions.filter(x=>x.assignment_id===assignment.id).slice(0,5).map(x=><Text key={x.id} style={styles.assignmentMeta}>Extension: {new Date(x.extended_until).toLocaleString('en-PH',{timeZone:'Asia/Manila'})} · {x.deduction_points} point deduction{isFaculty?(x.student_user_id?' · Individual':' · Whole class'):''}</Text>)}
+            {isFaculty&&assignment.due_at&&<View style={{gap:6}}><Pressable style={styles.secondary} onPress={()=>{setExtensionTarget({assignmentId:assignment.id,studentId:null});setExtensionUntil('');setExtensionDeduction('0');setExtensionReason('');}}><Text style={styles.secondaryText}>Extend submission deadline</Text></Pressable>
+            {extensionTarget?.assignmentId===assignment.id&&<View><Text style={styles.assignmentMeta}>Choose class or individual student</Text><Pressable style={styles.secondary} onPress={()=>setExtensionTarget({assignmentId:assignment.id,studentId:null})}><Text style={styles.secondaryText}>{extensionTarget.studentId===null?'✓ ':''}Entire class</Text></Pressable>{roster.map(r=><Pressable key={r.student_user_id} style={styles.secondary} onPress={()=>setExtensionTarget({assignmentId:assignment.id,studentId:r.student_user_id})}><Text style={styles.secondaryText}>{extensionTarget.studentId===r.student_user_id?'✓ ':''}{r.display_name}</Text></Pressable>)}<TextInput value={extensionUntil} onChangeText={setExtensionUntil} placeholder="New deadline YYYY-MM-DD HH:mm (PHT)" style={styles.input}/><TextInput value={extensionDeduction} onChangeText={setExtensionDeduction} placeholder="Point deduction (0 = none)" keyboardType="decimal-pad" style={styles.input}/><TextInput value={extensionReason} onChangeText={setExtensionReason} placeholder="Reason" style={styles.input}/><Pressable style={styles.primarySmall} disabled={busy} onPress={()=>void saveExtension()}><Text style={styles.primaryText}>Save extension</Text></Pressable><Pressable style={styles.secondary} onPress={()=>setExtensionTarget(null)}><Text style={styles.secondaryText}>Cancel</Text></Pressable></View>}</View>}
 
             {!isFaculty ? (
               <>
@@ -422,10 +452,11 @@ export default function BuklodClassroomWorkScreen() {
                 {rows.length === 0 ? <Text style={styles.noSub}>No submission yet.</Text> : rows.map(row => (
                   <View key={row.id} style={styles.submissionCard}>
                     <Text style={styles.submissionName}>{names[row.student_user_id] || 'BUKLOD Student'} • Attempt {row.attempt_no}</Text>
+                    {row.original_score!=null&&<Text style={styles.assignmentMeta}>Raw {row.original_score} · deduction {row.deduction_points??0} · recorded {row.score}</Text>}
                     {!!row.text_response && <Text style={styles.response}>{row.text_response}</Text>}
                     {!!row.link_url && <Text style={styles.link}>{row.link_url}</Text>}
                     {row.ai_suggested_score != null && <Text style={styles.aiText}>AI suggested {Number(row.ai_suggested_score).toFixed(2)} — verify before applying.</Text>}
-                    <TextInput value={gradeScore[row.id] ?? (row.score == null ? '' : String(row.score))} onChangeText={value => setGradeScore(prev => ({ ...prev, [row.id]: value }))} placeholder={`Score / ${assignment.points_possible}`} keyboardType="decimal-pad" style={styles.input} />
+                    <TextInput value={gradeScore[row.id] ?? (row.original_score == null ? (row.score == null ? '' : String(row.score)) : String(row.original_score))} onChangeText={value => setGradeScore(prev => ({ ...prev, [row.id]: value }))} placeholder={`Raw score / ${assignment.points_possible}`} keyboardType="decimal-pad" style={styles.input} />
                     <TextInput value={gradeFeedback[row.id] ?? row.faculty_feedback ?? ''} onChangeText={value => setGradeFeedback(prev => ({ ...prev, [row.id]: value }))} placeholder="Faculty feedback" style={styles.input} />
                     <View style={styles.gradeActions}>
                       <Pressable style={styles.secondary} onPress={() => gradeSubmission(row, assignment, false)}><Text style={styles.secondaryText}>Save Draft</Text></Pressable>
