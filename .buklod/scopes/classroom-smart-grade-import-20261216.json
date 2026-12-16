@@ -1,6 +1,6 @@
 {
   "contractVersion": 2,
-  "objective": "Extend existing Classroom gradebook with private Excel/DOCX import, verified roster matching, term-aware exam classification, configurable RLE final component and unified final grade export. Standardized surname/given/middle-initial export and individual field-level faculty corrections with automatic grade recomputation.",
+  "objective": "Extend existing Classroom gradebook with private Excel/DOCX import, verified roster matching, term-aware exam classification, configurable RLE final component and unified final grade export. Standardized surname/given/middle-initial export and individual field-level faculty corrections with automatic grade recomputation. Separate privacy-limited student verification workbook and semester Excel grading rule import into existing saved setup.",
   "baseRef": "e1e866ceafd6d462c45248cdd92e1811bb1806f2",
   "productionBaselineEvidence": "Main e1e866ce verified via GitHub before DEV. Existing Supabase schema and individual gradebook definition inspected read-only. Existing publication remains untouched. No new backend applied.",
   "chosenApproach": "Reuse existing Classroom roster identities, grade items, grade audit, release RPCs, gradebook and workbook. Add bounded DOCX extraction to existing authenticated roster function and an optional RLE equivalent component.",
@@ -25,7 +25,8 @@
     "Verify new RPC authorization, audit, concurrent idempotence, locked grades and optional RLE in isolated database.",
     "Confirm actual Excel/Word formats, unknown/ambiguous columns, configured weights and transmutation against institution examples.",
     "Confirm exact-source TypeScript, app/edge integration, final viewer and workbook snapshot parity before RC/production.",
-    "Standardized names sorted by surname; ambiguous roster-only identities flagged; immediate grade preview and transactional canonical recomputation after approved edits; Quiz/Attendance source raw scores retained in overrides and exported audit."
+    "Standardized names sorted by surname; ambiguous roster-only identities flagged; immediate grade preview and transactional canonical recomputation after approved edits; Quiz/Attendance source raw scores retained in overrides and exported audit.",
+    "Roster-only verification workbook contains explicit names-only allowlist, includes pending roster students, and is shared by faculty with authorized class recipients. Semester Excel rules preview, validate, reuse matching category IDs and retain existing setup when identical; save via canonical grading setup."
   ],
   "regressionTests": [
     "tests/classroom-smart-grade-import-20261216.test.mjs",
@@ -36,6 +37,8 @@
     "src/app/profile/buklod-classroom-grades.tsx",
     "src/app/profile/buklod-faculty-class.tsx",
     "src/app/profile/buklod-faculty-final-grades.tsx",
+    "src/app/profile/buklod-faculty-grading-setup.tsx",
+    "src/app/profile/buklod-faculty-roster.tsx",
     "src/components/classroom/ClassroomFacultyGradeEditor.tsx",
     "src/components/classroom/ClassroomSmartGradeImport.tsx",
     "src/lib/education/exportClassCsv.ts",
@@ -87,6 +90,7 @@
     "DOCX flat tables only; legacy DOC, scanned or merged/complex Word tables require conversion or review.",
     "No production or isolated database execution, TypeScript/edge build, representative school file import, or RC verification yet. Current evidence is source-level only.",
     "Existing academic 50-base conversion remains in use. Additional institutional transmutation tables are not yet implemented.",
-    "Faculty correction for active linked students only in this editor; released/locked finals require explicit reopening, locked items remain protected, other source-managed grades require correction at their source. Source-level checks only; database integration/runtime and offline exported workbook recalculation not verified/implemented."
+    "Faculty correction for active linked students only in this editor; released/locked finals require explicit reopening, locked items remain protected, other source-managed grades require correction at their source. Source-level checks only; database integration/runtime and offline exported workbook recalculation not verified/implemented.",
+    "Roster workbook uses faculty-initiated share; no automatic direct student notification or recorded student confirmation workflow. Template importer supports explicit grading-rule tables and existing BUKLOD Grade Settings/Class Info exports; no arbitrary formula execution or unrecognized school template layout inference."
   ]
 }
