@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {wordGradeTables} from '../supabase/functions/_shared/classroomGradeWord.mjs';
-import {previewGradeRows,combineComponents,detectTerm,isMajorExamLabel,resolveGradeColumn,standardGradeName,previewEditedGrade,readSemesterGradeTemplate,reconcileSemesterTemplate} from '../src/lib/education/smartGradeImport.mjs';
+import {previewGradeRows,combineComponents,detectTerm,isMajorExamLabel,resolveGradeColumn,standardGradeName,previewEditedGrade,readSemesterGradeTemplate,reconcileSemesterTemplate,academicDate,suggestAcademicCutoffs,semesterDateTerm} from '../src/lib/education/smartGradeImport.mjs';
 const roster=[{student_user_id:'a',display_name:'Juan Dela Cruz',status:'ACTIVE'},{student_user_id:'b',display_name:'Ana Santos',status:'ACTIVE'},{student_user_id:'c',display_name:'Ana Santos',status:'ACTIVE'}];
 const items=[{id:'q1',title:'Quiz 1',points_possible:20,term_key:'PRELIM'},{id:'q2',title:'Quiz 2',points_possible:10,term_key:'FINALS'}];
 const preview=rows=>previewGradeRows([{name:'Grades',rows}],roster,items,'PRELIM');
@@ -102,4 +102,19 @@ test('changed rules preserve category IDs and flag omissions instead of deleting
  assert.equal(preview.same,false);assert.equal(preview.categories[0].id,'q0');assert.equal(preview.categories[0].weight_percent,50);
  const other=readSemesterGradeTemplate([{name:'Template',rows:[['Category','Weight'],['Major Exam',100]]}]);
  assert.equal(reconcileSemesterTemplate(other,terms,current).omittedExisting.length,4);
+});
+
+test('dated academic coverage maps boundary dates and never guesses outside the semester',()=>{
+ const start='2027-01-01',end='2027-05-31',cuts=['2027-02-10','2027-03-20','2027-04-30'];
+ assert.equal(academicDate('2027-02-29'),null);
+ assert.equal(academicDate('2028-02-29'),'2028-02-29');
+ assert.equal(semesterDateTerm(start,end,cuts,'2027-02-10'),'PRELIM');
+ assert.equal(semesterDateTerm(start,end,cuts,'2027-02-11'),'MIDTERM');
+ assert.equal(semesterDateTerm(start,end,cuts,'2027-03-21'),'SEMIFINALS');
+ assert.equal(semesterDateTerm(start,end,cuts,'2027-05-01'),'FINALS');
+ assert.equal(semesterDateTerm(start,end,cuts,'2026-12-31'),null);
+ assert.equal(semesterDateTerm(start,end,cuts,'2027-06-01'),null);
+ assert.equal(semesterDateTerm(start,end,[cuts[1],cuts[0],cuts[2]],'2027-01-01'),null);
+ const proposed=suggestAcademicCutoffs(start,end);assert.equal(proposed.length,3);
+ assert.equal(semesterDateTerm(start,end,proposed,end),'FINALS');
 });
