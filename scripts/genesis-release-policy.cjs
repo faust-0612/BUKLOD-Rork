@@ -231,3 +231,13 @@ function expoWindow(b,report) {
   }
 }
 module.exports.expoWindow=expoWindow;
+
+/** Validate the EAS 21.1 channel envelope before checking the exact routing map. */
+module.exports.productionChannel=function productionChannel(response){
+  const c=response.currentPage??response;
+  assert.equal(c.name,'production');
+  assert.match(c.id,id);
+  assert(Array.isArray(c.updateBranches));
+  assert(!c.isPaused);
+  return c;
+};

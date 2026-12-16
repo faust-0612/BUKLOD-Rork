@@ -1,16 +1,17 @@
 {
   "contractVersion": 2,
-  "objective": "Handle the pinned Expo channel envelope and use existing independent protected packet for later Android transitions.",
+  "objective": "Validate pinned EAS channel envelope in the protected Genesis release policy.",
   "baseRef": "43f96a886db46dd48de16096eb7abee8e56e4726",
-  "productionBaselineEvidence": "MAIN 43f96a88 preflight 49788988489 passed, live legacy manifest and bundle hash match, Genesis HTTP 204. Route observed in 49790013481. No delivery.",
-  "chosenApproach": "Validate the exact production channel returned under currentPage. Use the existing independently verified packet OTA instead of a second seasonal record for Android transitions.",
+  "productionBaselineEvidence": "MAIN 43f96a88 preflight 49788988489 passed, live legacy manifest and bundle hash match, Genesis HTTP 204. Route and absent branch verified in 49790356384.",
+  "chosenApproach": "Validate the active production channel under currentPage before matching the exact mapping. Preserve all existing authorization checks.",
   "selectionRationale": "Owner supersedes obsolete policy, without creating fake evidence or requiring a new secret, service, credential or build.",
   "alternativeApproaches": [
     "Do not fabricate economic season schedule/reconciliation IDs or change historical records to satisfy an unrelated gate.",
     "Do not authorize expansion, activation, mandatory update or web with standby-only evidence."
   ],
   "preserveBehaviors": [
-    "Retain standby limits, signed health and finance observations, history, recovery and owner digest. No automatic activation or cutoff."
+    "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
+    "No activation or mandatory update from standby evidence."
   ],
   "riskAreas": [
     "production-release",
@@ -20,14 +21,14 @@
     "Use native standby verification only for reserve, publish and one. Expansion requires independent live health evidence."
   ],
   "acceptanceChecks": [
-    "Accept only a valid active production route, retaining exact mapping verification.",
-    "Keep staged health, journal, owner verdict and protected packet checks for expansion. Keep web approval separate."
+    "Accept a valid production channel envelope under currentPage.",
+    "Reject paused, malformed and nonproduction responses. Keep all existing mapping and approval checks."
   ],
   "allowedPaths": [
     ".buklod/scopes/genesis-github-verifier-20261213.json",
     "tests/genesis-release-v2.test.cjs",
     "scripts/promote-protected-genesis-android.cjs",
-    "docs/genesis-release-v2.md"
+    "scripts/genesis-release-policy.cjs"
   ],
   "regressionTests": [
     "tests/genesis-release-v2.test.cjs"
@@ -35,9 +36,10 @@
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Validate the exact production channel returned under currentPage. Use the existing independently verified packet OTA instead of a second seasonal record for Android transitions.",
+      "reason": "Validate the active production channel under currentPage before matching the exact mapping. Preserve all existing authorization checks.",
       "preservedBehaviors": [
-        "Retain standby limits, signed health and finance observations, history, recovery and owner digest. No automatic activation or cutoff."
+        "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
+        "No activation or mandatory update from standby evidence."
       ],
       "tests": [
         "tests/genesis-release-v2.test.cjs"

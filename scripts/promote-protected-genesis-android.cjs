@@ -55,17 +55,6 @@ function validateBackendReceipt(ota,backend,releaseSha,now=Date.now()) {
   genericAssert(Number.isFinite(age)&&age>=0&&age<=3600000,'Backend receipt expired');
 }
 let policy;
-function protectedAndroidStep(step){
-  return ['ten','full','activate','cutoff','contain','recover','restore'].includes(step);
-}
-function productionChannel(response){
-  const c=response.currentPage??response;
-  assert.equal(c.name,channel);
-  assert(uuid.test(c.id));
-  assert(Array.isArray(c.updateBranches));
-  assert(!c.isPaused);
-  return c;
-}
 function approved() {
   assert.equal(env.GITHUB_EVENT_NAME,'workflow_dispatch');
   assert.equal(env.GITHUB_REF,'refs/heads/main');
@@ -77,28 +66,22 @@ function approved() {
   // unrelated economic-season launch record for these limited transitions.
   const githubStandby=Boolean(env.GENESIS_GITHUB_REQUEST);
   let auth=null,packet;
-  const protectedAndroid=protectedAndroidStep(env.GENESIS_STEP);
   if(githubStandby){
     genericAssert(require('./buklod-season2-production-embargo.cjs').runtimeEvidence().length>0,'Expected Genesis source');
     packet=require('./genesis-release-github.cjs').request(env);
-  }else if(protectedAndroid){
-    // The protected packet still requires the exact dispatch verdict, pinned
-    // archive, journal continuity and independent observation under enforce().
-    genericAssert(require('./buklod-season2-production-embargo.cjs').runtimeEvidence().length>0,'Expected Genesis source');
-    packet=parse(env.GENESIS_VERIFICATION_PACKET,'Protected verification packet',131072);
   }else{
     genericAssert(verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'}).season2FileCount>0,'Expected Genesis source');
     auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
     packet=parse(env.GENESIS_VERIFICATION_PACKET,'Protected verification packet',131072);
   }
   const raw=packet.raw;
-  const ota=(githubStandby||protectedAndroid)?packet.ota:auth.androidOta, backend=parse(raw,'Protected backend receipt');
+  const ota=githubStandby?packet.ota:auth.androidOta, backend=parse(raw,'Protected backend receipt');
   genericAssert(artifactIdentity(ota)&&ota.releaseSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
   policy=require('./genesis-release-policy.cjs');
   assert(ota.preservedArchive,'Only exact preserved artifact allowed');
   require('./genesis-release-verifier.cjs').enforce(env,raw,ota);
   policy.verify(backend,ota,backendChecks,env.GENESIS_STEP);
-  if (githubStandby || protectedAndroid || auth?.genesisAppOnlySeason1Waiver?.authorized===true) {
+  if (githubStandby || auth?.genesisAppOnlySeason1Waiver?.authorized===true) {
     genericAssert(backend.season1RankingsUnchanged===true&&backend.season1PayoutsUnchanged===true,
       'App-only exception requires untouched Season 1 rankings and payouts');
   }
@@ -208,7 +191,7 @@ async function readExistingReceipt() {
   console.log('VERIFIED_EXISTING_GENESIS_ARTIFACT',JSON.stringify({group,updateId,runtime,branch,bundleSha256,artifactSourceSha,legacyId:old.id,publicationAuthorized:false}));
 }
 function routing(b,percent) {
-  const c=productionChannel(cli('channel:view',channel,'--limit','10'));
+  const c=policy.productionChannel(cli('channel:view',channel,'--limit','10'));
   assert.equal(c.id,b.channelId);
   assert(!c.isPaused);
   const map=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
@@ -329,7 +312,7 @@ async function run() {
     console.log('Verified branch mapping',JSON.stringify({step,mandatoryUpdateChanged:false}));
   } finally {await fs.rm(scratch,{recursive:true,force:true});}
 }
-module.exports={protectedAndroidStep,productionChannel,parseToolJson,decodeManifest,manifest,verifySource,verifyBytes,validateBackendReceipt,backendChecks};
+module.exports={parseToolJson,decodeManifest,manifest,verifySource,verifyBytes,validateBackendReceipt,backendChecks};
 if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
 
 
