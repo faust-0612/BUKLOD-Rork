@@ -1,17 +1,16 @@
 {
   "contractVersion": 2,
-  "objective": "Apply the latest owner policy: use authenticated GitHub owner authorization and independent protected standby evidence for the initial app-only OTA, without redundant economic-season approval.",
-  "baseRef": "a2ffa4431dcc8fff7a9a6ec18b81b068c499486f",
-  "productionBaselineEvidence": "MAIN a2ffa44; QA 49682091675, preservation 49682773169, staging 49683106575, recovery 49683463632; preflight 49732590970 verified owner, exact artifact and 16 receipts, live financial/security standby checks passed; detached record absent. No production delivery.",
-  "chosenApproach": "Reuse exact owner dispatch digest, independently authenticated pinned GitHub jobs, source allowlist, and protected read-only audit; remove detached economic-season record only for the existing reserve/publish/one standby route.",
+  "objective": "Handle the pinned Expo channel envelope and use existing independent protected packet for later Android transitions.",
+  "baseRef": "43f96a886db46dd48de16096eb7abee8e56e4726",
+  "productionBaselineEvidence": "MAIN 43f96a88 preflight 49788988489 passed, live legacy manifest and bundle hash match, Genesis HTTP 204. Route observed in 49790013481. No delivery.",
+  "chosenApproach": "Validate the exact production channel returned under currentPage. Use the existing independently verified packet OTA instead of a second seasonal record for Android transitions.",
   "selectionRationale": "Owner supersedes obsolete policy, without creating fake evidence or requiring a new secret, service, credential or build.",
   "alternativeApproaches": [
     "Do not fabricate economic season schedule/reconciliation IDs or change historical records to satisfy an unrelated gate.",
     "Do not authorize expansion, activation, mandatory update or web with standby-only evidence."
   ],
   "preserveBehaviors": [
-    "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
-    "No activation or mandatory update from standby evidence."
+    "Retain standby limits, signed health and finance observations, history, recovery and owner digest. No automatic activation or cutoff."
   ],
   "riskAreas": [
     "production-release",
@@ -21,20 +20,14 @@
     "Use native standby verification only for reserve, publish and one. Expansion requires independent live health evidence."
   ],
   "acceptanceChecks": [
-    "Initial GitHub app-only route accepts only exact pinned Android identity and reserve/publish/one; preflight read-only.",
-    "Reject mismatched identity, stale audit, missing evidence, unverified expansion or bypass of the existing protected job binding.",
-    "No application source change or rebuild; do not require economic-season secret on initial GitHub standby route."
+    "Accept only a valid active production route, retaining exact mapping verification.",
+    "Keep staged health, journal, owner verdict and protected packet checks for expansion. Keep web approval separate."
   ],
   "allowedPaths": [
-    "scripts/genesis-release-collector.cjs",
-    "scripts/genesis-release-verifier.cjs",
-    "tests/genesis-release-v2.test.cjs",
-    "docs/genesis-release-v2.md",
     ".buklod/scopes/genesis-github-verifier-20261213.json",
-    "scripts/genesis-release-github.cjs",
-    "scripts/read-genesis-protected-android-artifact.cjs",
+    "tests/genesis-release-v2.test.cjs",
     "scripts/promote-protected-genesis-android.cjs",
-    ".github/workflows/genesis-android-production-promotion.yml"
+    "docs/genesis-release-v2.md"
   ],
   "regressionTests": [
     "tests/genesis-release-v2.test.cjs"
@@ -42,10 +35,9 @@
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Reuse exact owner dispatch digest, independently authenticated pinned GitHub jobs, source allowlist, and protected read-only audit; remove detached economic-season record only for the existing reserve/publish/one standby route.",
+      "reason": "Validate the exact production channel returned under currentPage. Use the existing independently verified packet OTA instead of a second seasonal record for Android transitions.",
       "preservedBehaviors": [
-        "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
-        "No activation or mandatory update from standby evidence."
+        "Retain standby limits, signed health and finance observations, history, recovery and owner digest. No automatic activation or cutoff."
       ],
       "tests": [
         "tests/genesis-release-v2.test.cjs"

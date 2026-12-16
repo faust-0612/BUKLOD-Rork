@@ -475,3 +475,14 @@ test('app-only GitHub standby identity is exact and never authorizes expansion o
   assert.match(publisher,/\.enforce\(env,raw,ota\)/);
   assert.match(publisher,/policy\.verify\(backend,ota,backendChecks,env\.GENESIS_STEP\)/);
 });
+
+test('pinned EAS production channel envelope preserves exact mapping and rejects unrelated channels',()=>{
+  const {productionChannel,protectedAndroidStep}=require('../scripts/promote-protected-genesis-android.cjs');
+  const id=randomUUID(),base=randomUUID();
+  const c={id,name:'production',isPaused:false,branchMapping:route(base,null,0),updateBranches:[{name:'production',id:base}]};
+  for(const input of [c,{currentPage:c}])assert.equal(productionChannel(input),c);
+  for(const patch of [{name:'staging'},{isPaused:true},{id:'wrong'},{updateBranches:null}])
+    assert.throws(()=>productionChannel({currentPage:{...c,...patch}}));
+  for(const step of ['ten','full','activate','cutoff','contain','recover','restore'])assert(protectedAndroidStep(step));
+  for(const step of ['reserve','publish','one','web','invalid',undefined])assert(!protectedAndroidStep(step));
+});
