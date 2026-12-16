@@ -1,0 +1,32 @@
+{
+  "contractVersion": 2,
+  "objective": "Bind the coordinated Android export to merged Free-First and Music Manager code through PR 1344.",
+  "baseRef": "5ceb145cbfd2487a4938bed5cea2f4877ad161d9",
+  "productionBaselineEvidence": "PR 1344 merged at 5ceb145cbfd2487a4938bed5cea2f4877ad161d9. Previous 5a98dd67 export predates Free-First. Owner skipped physical device verification. No live client attestation.",
+  "chosenApproach": "Separate current merge identity from the original immutable comparison baseline.",
+  "selectionRationale": "Retains every test while denying unrelated runtime changes.",
+  "alternativeApproaches": [
+    "Moving the test range would lose Genesis coverage.",
+    "Rerunning unchanged CI would fail the same main check."
+  ],
+  "riskAreas": [
+    "release-identity"
+  ],
+  "preserveBehaviors": [
+    "No runtime or publisher changes.",
+    "Keep original immutable test comparison and exact head checks."
+  ],
+  "acceptanceChecks": [
+    "Reject a changed main or unrelated client source.",
+    "Select every changed dependency-free test since the original baseline."
+  ],
+  "regressionTests": [
+    "tests/classroom-genesis-release-baseline.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/music-1344-qa-baseline.json",
+    ".github/workflows/genesis-206-coordinated-final-export-qa.yml",
+    "tests/classroom-genesis-release-baseline.test.mjs"
+  ],
+  "lockedFeatureChanges": []
+}
