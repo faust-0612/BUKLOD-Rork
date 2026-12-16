@@ -12,10 +12,10 @@ type Preview = {file:string;owner:string;classroomId:string;records:ImportRecord
 const terms=['AUTO','PRELIM','MIDTERM','SEMIFINALS','FINALS','RLE'];
 const key=(r:{student_id:string|null;roster_member_id:string|null;item_id:string})=>(r.roster_member_id||r.student_id)+':'+r.item_id;
 const message=(e:unknown)=>typeof e==='object'&&e!==null&&'message' in e?String(e.message):String(e);
-async function decide(classroomId:string,file:string,records:ImportRecord[],commit:boolean):Promise<Decision[]>{
+async function decide(classroomId:string,file:string,records:ImportRecord[],commit:boolean,release=false):Promise<Decision[]>{
   if(!records.length)return [];
   const {data,error}=await (supabase as any).rpc('buklod_classroom_import_grade_rows_v1',{
-    p_classroom_id:classroomId,p_file:file.slice(0,200),p_rows:records.map(({student_id,roster_member_id,item_id,score,sheet,row})=>({student_id,roster_member_id,item_id,score,sheet,row})),p_commit:commit
+    p_classroom_id:classroomId,p_file:file.slice(0,200),p_rows:records.map(({student_id,roster_member_id,item_id,score,sheet,row})=>({student_id,roster_member_id,item_id,score,sheet,row})),p_commit:commit,p_release:release
   });
   if(error)throw error;
   if(!Array.isArray(data)||data.length!==records.length)throw new Error('Incomplete import decision response.');
@@ -102,14 +102,14 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
     const decisions=await decide(classroomId,a.name,parsed.records,false);
     if(active.current)setPreview({file:a.name,owner,classroomId,...parsed,decisions});
   });
-  const commit=()=>void run(async()=>{
+  const commit=(release=false)=>void run(async()=>{
     if(!preview||preview.owner!==owner||preview.classroomId!==classroomId)throw Error('Preview expired.');
     const allowed=new Set(preview.decisions.filter(r=>r.decision==='NEW_DRAFT').map(key));
     const records=preview.records.filter(r=>allowed.has(key(r)));
     if(!records.length)throw Error('No new draft scores.');
     await requireOwner();
-    const decisions=await decide(classroomId,preview.file,records,true);
-    if(active.current){setPreview(null);setNotice(decisions.filter(d=>d.decision==='IMPORTED_DRAFT').length+' draft scores saved. '+decisions.filter(d=>d.decision!=='IMPORTED_DRAFT').length+' skipped at commit. Release remains a faculty action.');}
+    const decisions=await decide(classroomId,preview.file,records,true,release);
+    if(active.current){setPreview(null);setNotice(decisions.filter(d=>d.decision==='IMPORTED_DRAFT').length+' drafts saved · '+decisions.filter(d=>d.decision==='IMPORTED_RELEASED').length+' released · '+decisions.filter(d=>!['IMPORTED_DRAFT','IMPORTED_RELEASED'].includes(d.decision)).length+' skipped. Pending accounts retain drafts.');}
     await onImported();
   });
   const count=preview?.decisions.filter(r=>r.decision==='NEW_DRAFT').length??0;
@@ -127,7 +127,8 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
       {preview.issues.length>20&&<Text style={{color:theme.muted}}>Showing first 20 parse issues; other issue rows are excluded.</Text>}
       {preview.records.slice(0,30).map(r=><Text key={key(r)} style={{color:theme.ink}}>{r.student_name} · {r.term_key} · {r.item_title}: {r.score} · {preview.decisions.find(d=>key(d)===key(r))?.decision}</Text>)}
       {preview.records.length>30&&<Text style={{color:theme.muted}}>Showing first 30 matched scores. All blocked scores are skipped.</Text>}
-      {button('Save '+count+' new scores as drafts',()=>Alert.alert('Import reviewed scores','Save only new draft scores? Existing records will not be modified.',[{text:'Cancel',style:'cancel'},{text:'Save drafts',onPress:commit}]),count===0)}
+      {button('Save '+count+' new scores as drafts',()=>Alert.alert('Import reviewed scores','Save only new draft scores? Existing records will not be modified.',[{text:'Cancel',style:'cancel'},{text:'Save drafts',onPress:()=>commit(false)}]),count===0)}
+      {button('Save and release '+count+' reviewed scores',()=>Alert.alert('Release reviewed scores','Release only newly imported scores for verified linked students. Pending accounts remain drafts; existing scores and final grades stay unchanged.',[{text:'Cancel',style:'cancel'},{text:'Save and release',onPress:()=>commit(true)}]),count===0)}
       {button('Clear preview',()=>setPreview(null))}
     </View>}
   </View>;
