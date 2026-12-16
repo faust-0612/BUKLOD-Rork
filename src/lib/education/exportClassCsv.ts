@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { loadXlsxModule, shareWorkbook } from '@/lib/reports/export';
+import { standardGradeName } from '@/lib/education/smartGradeImport.mjs';
 
 type Row = Record<string, unknown>;
 const PAGE = 500;
@@ -31,7 +32,7 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
     .select('id,name,subject_code,section_name,school_year,term,status,grading_terms,grading_policy,passing_percent,rle_weight_percent')
     .eq('id', classroomId).eq('faculty_user_id', auth.user.id).single();
   if (classError || !classroom) throw new Error('Classroom not found or not authorized.');
-  const [rosterRes, finalRes, enrollments, sessions, items, grades, categories, finalSnapshots] = await Promise.all([
+  const [rosterRes, finalRes, enrollments, sessions, items, grades, categories, finalSnapshots, nameRes] = await Promise.all([
     supabase.rpc('buklod_education_roster_v1', { p_classroom_id: classroomId }),
     supabase.rpc('buklod_education_faculty_final_grade_summary_v1', { p_classroom_id: classroomId }),
     allRows('buklod_education_enrollments','id,student_user_id,roster_member_id,status','classroom_id',classroomId,'id'),
@@ -40,9 +41,16 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
     allRows('buklod_education_grades','grade_item_id,student_user_id,roster_member_id,score,status,feedback,updated_at','classroom_id',classroomId,'grade_item_id','student_user_id'),
     allRows('buklod_education_grade_categories','id,term_key,name,weight_percent','classroom_id',classroomId,'id'),
     allRows('buklod_education_final_grades','id,student_user_id,computed_grade,covered_weight,breakdown,status,released_at','classroom_id',classroomId,'id'),
+    (supabase as any).rpc('buklod_classroom_export_names_v1',{p_classroom_id:classroomId}),
   ]);
   const roster = checked(rosterRes);
   const finals = checked(finalRes);
+  const officialNames=checked(nameRes);
+  const nameByRoster=new Map(officialNames.map(r=>[r.roster_id,r]));
+  const nameByStudent=new Map(officialNames.filter(r=>r.student_user_id!=null).map(r=>[r.student_user_id,r]));
+  const structured=(rosterId:unknown,userId:unknown,fallback:unknown)=>standardGradeName(nameByRoster.get(rosterId)??nameByStudent.get(userId)??{official_name:fallback});
+  const compare=(a:Row,b:Row)=>String(a.Surname||a.Original_name).localeCompare(String(b.Surname||b.Original_name),undefined,{sensitivity:'base'})||String(a.Given_name).localeCompare(String(b.Given_name),undefined,{sensitivity:'base'})||String(a.Middle_initial).localeCompare(String(b.Middle_initial));
+  const identityHeaders=['Surname','Given_name','Middle_initial','Suffix','Name_status','Original_name'];
   const logs: Row[] = [];
   for (let i = 0; i < sessions.length; i += 8) {
     const batch = await Promise.all(sessions.slice(i,i+8).map(s =>
@@ -59,22 +67,24 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
     const f = finalById.get(e.student_user_id);
     const snap = snapshots.get(e.student_user_id);
     const released = snap && ['RELEASED','LOCKED'].includes(String(snap.status));
-    const breakdown = released&&Array.isArray(snap.breakdown)?snap.breakdown as Row[]:[];
+    const breakdown = snap&&Array.isArray(snap.breakdown)?snap.breakdown as Row[]:[];
+    const termGrade=(term:string)=>{const list=breakdown.filter(b=>b.term_key===term&&b.represented===true);const w=list.reduce((n,b)=>n+Number(b.category_weight_percent??0),0);return w>0?list.reduce((n,b)=>n+Number(b.equivalent_percent??0)*Number(b.category_weight_percent??0),0)/w:null;};
     const clinical=breakdown.find(b=>b.component==='RLE'||b.term_key==='RLE');
     const clinicalWeight=clinical?Number(clinical.weight_percent):0;
-    const academicWeight=released?100-clinicalWeight:null;
-    const academicGrade=released?(clinical?breakdown.filter(b=>b.term_key!=='RLE').reduce((sum,b)=>sum+Number(b.weighted_points??0),0)/(100-clinicalWeight)*100:Number(snap.computed_grade)):null;
-    return { Student_ID:e.student_user_id, Roster_ID:e.roster_member_id, Student:rosterNames.get(e.roster_member_id)??names.get(e.student_user_id)??f?.display_name??'', Enrollment:e.status,
-      Current_grade:f?.current_percent ?? null, Academic_grade:academicGrade, Academic_weight:academicWeight, RLE_grade:clinical?.equivalent_percent??null,RLE_weight:released?clinicalWeight:null, Final_grade:released?snap.computed_grade:(f?.final_grade??null), Final_status:snap?.status??f?.final_status??null, Released_at:released?snap.released_at:null };
-  });
+    const academicWeight=snap?100-clinicalWeight:null;
+    const academicGrade=snap?(clinical?breakdown.filter(b=>b.term_key!=='RLE').reduce((sum,b)=>sum+Number(b.weighted_points??0),0)/(100-clinicalWeight)*100:Number(snap.computed_grade)):null;
+    return { ...structured(e.roster_member_id,e.student_user_id,rosterNames.get(e.roster_member_id)??names.get(e.student_user_id)??f?.display_name), Student_ID:e.student_user_id, Roster_ID:e.roster_member_id, Student:rosterNames.get(e.roster_member_id)??names.get(e.student_user_id)??f?.display_name??'', Enrollment:e.status,
+      Prelim:termGrade('PRELIM'),Midterm:termGrade('MIDTERM'),Semifinals:termGrade('SEMIFINALS'),Finals:termGrade('FINALS'),
+      Current_grade:f?.current_percent ?? null, Academic_grade:academicGrade, Academic_weight:academicWeight, RLE_grade:clinical?.equivalent_percent??null,RLE_weight:snap?clinicalWeight:null, Final_grade:released?snap.computed_grade:(f?.final_grade??null), Final_status:snap?.status??f?.final_status??null, Released_at:released?snap.released_at:null };
+  }).sort(compare);
   const attendance = logs.map(l => {
     const s = sessionById.get(l.session_id);
-    return { Session_ID:l.session_id, Student_ID:l.student_user_id, Student:names.get(l.student_user_id) ?? '', Term:s?.term_key,
+    return { ...structured(null,l.student_user_id,names.get(l.student_user_id)), Session_ID:l.session_id, Student_ID:l.student_user_id, Student:names.get(l.student_user_id) ?? '', Term:s?.term_key,
       Opened_at:s?.opened_at, Closed_at:s?.closed_at, Grace_minutes:s?.late_after_minutes, Time_in:l.time_in, Time_out:l.time_out, Status:l.status };
   });
   const gradeRows = grades.map(g => {
     const item = itemById.get(g.grade_item_id);
-    return { Student_ID:g.student_user_id,Roster_ID:g.roster_member_id, Student:rosterNames.get(g.roster_member_id)??names.get(g.student_user_id)??'', Item_ID:g.grade_item_id,
+    return { ...structured(g.roster_member_id,g.student_user_id,rosterNames.get(g.roster_member_id)??names.get(g.student_user_id)), Student_ID:g.student_user_id,Roster_ID:g.roster_member_id, Student:rosterNames.get(g.roster_member_id)??names.get(g.student_user_id)??'', Item_ID:g.grade_item_id,
       Title:item?.title, Term:item?.term_key, Category:item?.category, Type:item?.item_type, Source:item?.source_system, Source_ref:item?.source_ref,
       Score:g.score, Maximum:item?.points_possible, Status:g.status, Source_note:g.feedback, Updated_at:g.updated_at };
   });
@@ -90,10 +100,21 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
     XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([headers,...values]),name);
   };
   const official = summary.filter(r => ['RELEASED','LOCKED'].includes(String(r.Final_status)) && r.Final_grade != null);
-  append('Official Final Grades', official, ['Student_ID','Student','Enrollment','Academic_grade','Academic_weight','RLE_grade','RLE_weight','Final_grade','Final_status','Released_at']);
+  const gradeHeaders=[...identityHeaders,'Student_ID','Roster_ID','Enrollment','Prelim','Midterm','Semifinals','Finals','Academic_grade','Academic_weight','RLE_grade','RLE_weight','Current_grade','Final_grade','Final_status','Released_at'];
+  append('Official Final Grades',official,gradeHeaders);
+  append('Working Final Grades',summary,gradeHeaders);
+  append('Names To Review',summary.filter(r=>r.Name_status.startsWith('REVIEW')),[...identityHeaders,'Student_ID','Roster_ID']);
   XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([
     ['Field',...official.map(r=>String(r.Student_ID))],
-    ['Student',...official.map(r=>String(r.Student))],
+    ['Surname',...official.map(r=>r.Surname)],
+    ['Given name',...official.map(r=>r.Given_name)],
+    ['Middle initial',...official.map(r=>r.Middle_initial)],
+    ['Suffix',...official.map(r=>r.Suffix)],
+    ['Name review status',...official.map(r=>r.Name_status)],
+    ['Prelim',...official.map(r=>r.Prelim??'')],
+    ['Midterm',...official.map(r=>r.Midterm??'')],
+    ['Semifinals',...official.map(r=>r.Semifinals??'')],
+    ['Finals',...official.map(r=>r.Finals??'')],
     ['Academic grade',...official.map(r=>r.Academic_grade??'')],
     ['Academic weight %',...official.map(r=>r.Academic_weight??'')],
     ['RLE grade',...official.map(r=>r.RLE_grade==null?'':Number(r.RLE_grade))],
@@ -101,14 +122,14 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
     ['Final grade',...official.map(r=>Number(r.Final_grade))],
     ['Release status',...official.map(r=>String(r.Final_status))]
   ]),'Final Grades Transposed');
-  const releasedBreakdown = finalSnapshots.filter(r=>['RELEASED','LOCKED'].includes(String(r.status))&&Array.isArray(r.breakdown)).flatMap(r=>(r.breakdown as Row[]).map(b=>({Student_ID:r.student_user_id,Student:names.get(r.student_user_id)??'',Term:b.term_key,Category:b.category_name,Raw:b.raw_percent,Equivalent:b.equivalent_percent,Weight:b.weight_percent,Contribution:b.weighted_points,Conversion:b.conversion??'ACADEMIC_50_BASE'})));
-  append('Final Grade Computation',releasedBreakdown,['Student_ID','Student','Term','Category','Raw','Equivalent','Weight','Contribution','Conversion']);
+  const releasedBreakdown = finalSnapshots.filter(r=>['RELEASED','LOCKED'].includes(String(r.status))&&Array.isArray(r.breakdown)).flatMap(r=>(r.breakdown as Row[]).map(b=>({...structured(null,r.student_user_id,names.get(r.student_user_id)),Student_ID:r.student_user_id,Student:names.get(r.student_user_id)??'',Term:b.term_key,Category:b.category_name,Raw:b.raw_percent,Equivalent:b.equivalent_percent,Weight:b.weight_percent,Contribution:b.weighted_points,Conversion:b.conversion??'ACADEMIC_50_BASE'})));
+  append('Final Grade Computation',releasedBreakdown,[...identityHeaders,'Student_ID','Student','Term','Category','Raw','Equivalent','Weight','Contribution','Conversion']);
   append('Grade Conversion', [{Formula:'50 + (Raw / Highest Possible * 50)',Application:'Academic categories follow configured term and category weights. Approved RLE equivalent is not transmuted again; combine with the saved component weights.',Official_only:'Official Final Grades excludes unapproved or incomplete final grades.'}],['Formula','Application','Official_only']);
-  append('Summary', summary, ['Student_ID','Roster_ID','Student','Enrollment','Current_grade','Academic_grade','Academic_weight','RLE_grade','RLE_weight','Final_grade','Final_status','Released_at']);
-  append('Attendance', attendance, ['Session_ID','Student_ID','Student','Term','Opened_at','Closed_at','Grace_minutes','Time_in','Time_out','Status']);
+  append('Summary', summary, gradeHeaders);
+  append('Attendance', attendance, [...identityHeaders,'Session_ID','Student_ID','Student','Term','Opened_at','Closed_at','Grace_minutes','Time_in','Time_out','Status']);
   append('Attendance Sessions', sessions, ['id','term_key','opened_at','closed_at','late_after_minutes']);
   append('Grade Items', items, ['id','title','term_key','category','category_id','item_type','source_system','source_ref','points_possible']);
-  append('Grade Records', gradeRows, ['Student_ID','Roster_ID','Student','Item_ID','Title','Term','Category','Type','Source','Source_ref','Score','Maximum','Status','Source_note','Updated_at']);
+  append('Grade Records', gradeRows, [...identityHeaders,'Student_ID','Roster_ID','Student','Item_ID','Title','Term','Category','Type','Source','Source_ref','Score','Maximum','Status','Source_note','Updated_at']);
   append('Grade Settings', categories, ['id','term_key','name','weight_percent']);
   append('Class Info', [{...classroom, Exported_at:new Date().toISOString(), Coverage:'Existing Classroom data only; not a retirement certification.'}],
     ['id','name','subject_code','section_name','school_year','term','status','grading_terms','grading_policy','passing_percent','rle_weight_percent','Exported_at','Coverage']);
