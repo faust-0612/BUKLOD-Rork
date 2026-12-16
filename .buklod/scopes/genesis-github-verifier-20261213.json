@@ -1,0 +1,55 @@
+{
+  "contractVersion": 2,
+  "objective": "Authenticate Genesis standby evidence through protected GitHub Actions without an external signing key.",
+  "baseRef": "76552abd3e9f52dfba9de9b93519cd0252e96931",
+  "productionBaselineEvidence": "QA 49682091675, preservation 49682773169, staging 49683106575, recovery 49683463632. Production delivery unverified.",
+  "chosenApproach": "Bind independent GitHub run verification and an isolated read-only production audit to the owner dispatch.",
+  "selectionRationale": "Reuses existing tests and release architecture without new service, key, dependency or production write.",
+  "alternativeApproaches": [
+    "Accepting unsigned or owner-invented evidence would bypass independent proof.",
+    "Moving privileged production credentials to read-only runner would weaken separation."
+  ],
+  "preserveBehaviors": [
+    "Keep existing signed workflows, detached production authorization, rollback, journal and rollout gates.",
+    "No activation or mandatory update from standby evidence."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "Use native standby verification only for reserve, publish and one. Expansion requires independent live health evidence."
+  ],
+  "acceptanceChecks": [
+    "Reject missing, tampered, skipped, replayed and forked job evidence.",
+    "Reject stale or mismatched financial state and isolate production credentials from GitHub verification.",
+    "Keep the Android export unchanged and require the exact protected approval."
+  ],
+  "allowedPaths": [
+    "scripts/genesis-release-collector.cjs",
+    "scripts/genesis-release-verifier.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    "docs/genesis-release-v2.md",
+    ".buklod/scopes/genesis-github-verifier-20261213.json",
+    "scripts/genesis-release-github.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    ".github/workflows/genesis-android-production-promotion.yml"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Authenticate Genesis standby evidence through protected GitHub Actions without an external signing key.",
+      "preservedBehaviors": [
+        "Keep existing signed workflows, detached production authorization, rollback, journal and rollout gates.",
+        "No activation or mandatory update from standby evidence."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

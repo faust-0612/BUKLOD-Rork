@@ -148,7 +148,7 @@ test('containment stays available during observer outage but cannot close recove
 test('verifier has read-only access, no production credentials and controls job admission',()=>{
   const workflow=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
   const [executor,verifier]=workflow.split('\n  promote:')[1].split('\n  verify-owner:');
-  assert.match(executor,/needs: verify-owner/);
+  assert.match(executor,/needs: \[verify-owner, standby-audit\]/);
   assert.match(executor,/needs.verify-owner.result == 'success'/);
   assert.match(executor,/GENESIS_VERDICT: .*needs.verify-owner.outputs.verdict/);
   assert.match(executor,/environment: production/);
@@ -378,4 +378,74 @@ test('standby finance deferral is explicit and cannot authorize expansion or act
   assert.match(sql,/Standby schedule drift/);
   const compose=fs.readFileSync('scripts/db-reconcile/compose-genesis-release-v2.mjs','utf8');
   assert.match(compose,/\['reserve','publish','one','ten','full'\].*compatibility/);
+});
+
+// The verifier's semantic core can be reused without an external signing key.
+ // The existing publisher must never accept unsigned observations.
+test('GitHub verifier preparation: evidence validation independent of signing; unsigned publication still fails closed',()=>{
+  const {input,files,env}=collectorData(true,true);
+  const read=k=>{
+    assert.notEqual(k,'observer.pem','semantic checks must not read a signing key');
+    return files[k];
+  };
+  const observation=collector.collectObservation(input,read,now);
+  assert.equal(observation.financeStandbyVerified,true);
+  assert.equal(observation.authenticatedFinance,false);
+  assert.equal(observation.actualVerificationDeferred,true);
+  assert.equal(observation.providerReportsVerified,false);
+  assert.equal(observation.historyUnchanged,true);
+  assert.equal(observation.securityVerified,true);
+  const v=require('../scripts/genesis-release-verifier.cjs');
+  v.validateObservation(JSON.parse(input.raw),input.raw,observation);
+  assert.throws(()=>v.validateObservation(JSON.parse(input.raw),input.raw,{...observation,historyUnchanged:false}));
+  assert.throws(()=>v.validateObservation(JSON.parse(input.raw),input.raw,{...observation,authenticatedFinance:true}));
+  assert.throws(()=>verifyPacket(env,{...input,observation:JSON.stringify(observation)}));
+  assert.throws(()=>collector.collectObservation(input,k=>k==='security.json'?'{}':read(k),now));
+  assert.throws(()=>collector.collectObservation(input,k=>k==='RollbackReadiness.receipt'?'tampered':read(k),now));
+});
+
+test('GitHub receipts require the pinned attempt, repository, job, steps and actor',()=>{
+  const {runs,checkRun}=require('../scripts/genesis-release-github.cjs');
+  for(const pin of runs){
+    const [id,sha,branch,file,event,expected]=pin;
+    const repository={full_name:'faust-0612/BUKLOD-Rork'},actor={login:'faust-0612'};
+    const r={id,repository,head_repository:repository,head_sha:sha,head_branch:branch,
+      path:'.github/workflows/'+file+'.yml',event,run_attempt:1,actor,triggering_actor:actor,
+      status:'completed',conclusion:'success'};
+    const jobs=expected.map(([job,name])=>({id:job,name,run_id:id,head_sha:sha,
+      conclusion:'success',steps:[{conclusion:'success'}]}));
+    checkRun(pin,r,jobs);
+    for(const patch of [{run_attempt:2},{head_sha:'other'},{head_repository:{full_name:'fork'}},
+      {triggering_actor:{login:'other'}},{path:'copied'},{conclusion:'failure'}])
+      assert.throws(()=>checkRun(pin,{...r,...patch},jobs));
+    for(const patch of [{run_id:0},{id:0},{steps:[]},{steps:[{conclusion:'skipped'}]}])
+      assert.throws(()=>checkRun(pin,r,[{...jobs[0],...patch},...jobs.slice(1)]));
+  }
+});
+test('GitHub standby refuses drift, stale data, missing fields and unverified expansion',()=>{
+  const {checkSnapshot,request,snapshotSQL,proof}=require('../scripts/genesis-release-github.cjs');
+  const db={at:500000,project:'yhanxndaqbmuzbdqlblu',financeEnabled:false,cutoff:false,
+    history:'9c49a9d8030a946af36775c5139b40e7303c8f5340e8c94a219980a687a1318d',
+    pendingTransitions:0,financeHolds:0,pendingReviews:0};
+  checkSnapshot(db,500000);
+  for(const patch of [{at:1},{at:500001},{project:'other'},{history:'changed'},{cutoff:true},
+    {financeEnabled:true},{pendingReviews:1},{financeHolds:1},{pendingTransitions:null}])
+    assert.throws(()=>checkSnapshot({...db,...patch},500000));
+  assert.match(snapshotSQL(''),/^BEGIN .*READ ONLY;[\s\S]*ROLLBACK;$/);
+  const {env,raw,ota}=signedFixture('one',true,true);
+  const req={...env,GENESIS_GITHUB_REQUEST:JSON.stringify({raw,ota})};
+  assert.throws(()=>request({...req,GENESIS_STEP:'full'}));
+  assert.throws(()=>request({...req,GENESIS_GITHUB_REQUEST:JSON.stringify({raw,ota,observation:{}})}));
+  for(const patch of [{GITHUB_RUN_ID:'100'},{GITHUB_RUN_ATTEMPT:'9'},{GITHUB_SHA:'other'},{GENESIS_STEP:'ten'}])
+    assert.notEqual(proof(env,db,'a'),proof({...env,...patch},db,'a'));
+  assert.notEqual(proof(env,db,'a'),proof(env,{...db,at:0},'a'));
+});
+test('preflight cannot publish and the read-only audit gets no Expo credentials',()=>{
+  const w=fs.readFileSync('.github/workflows/genesis-android-production-promotion.yml','utf8');
+  const [promote,audit]=w.split('\n  promote:')[1].split('\n  db-preflight:')[0].split('\n  standby-audit:');
+  assert.match(promote,/inputs.transition != 'github-preflight'/);
+  assert.match(promote,/needs.standby-audit.result == 'success'/);
+  assert.match(promote,/GENESIS_AUDIT: .*needs.standby-audit.outputs.audit/);
+  assert.match(audit,/needs.verify-owner.result == 'success'/);
+  assert.doesNotMatch(audit,/EXPO_TOKEN|promote-protected|npm ci/);
 });

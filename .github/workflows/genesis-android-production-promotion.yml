@@ -7,7 +7,11 @@ on:
         type: choice
         required: true
         default: reserve
-        options: [reserve, publish, one, ten, full, activate, contain, recover, restore, cutoff, web, db-preflight]
+        options: [reserve, publish, one, ten, full, activate, contain, recover, restore, cutoff, web, db-preflight, github-preflight]
+      github_request:
+        description: Optional public proposal JSON containing only raw and ota for GitHub standby verification. No secrets.
+        type: string
+        required: false
       approval_digest:
         description: SHA256 of the exact reviewed release request; use READ_ONLY for db-preflight
         type: string
@@ -166,8 +170,8 @@ jobs:
       - name: Verify protected Expo CDN protocol and existing release guards without credentials
         run: node --test tests/genesis-android-production-promotion.test.cjs
   promote:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.verify-owner.result == 'success' && needs.verify-owner.outputs.verdict != ''
-    needs: verify-owner
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !cancelled() && inputs.transition != 'github-preflight' && needs.verify-owner.result == 'success' && needs.verify-owner.outputs.verdict != '' && ((inputs.github_request == '' && needs.standby-audit.result == 'skipped') || (inputs.github_request != '' && needs.standby-audit.result == 'success' && needs.standby-audit.outputs.audit != ''))
+    needs: [verify-owner, standby-audit]
     permissions:
       actions: read
       contents: read
@@ -198,8 +202,11 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
+          GENESIS_AUDIT: ${{ needs.standby-audit.outputs.audit }}
+          GENESIS_SNAPSHOT: ${{ needs.standby-audit.outputs.snapshot }}
           GENESIS_WEB_APPROVAL_JSON: ${{ inputs.transition == 'web' && secrets.GENESIS_WEB_APPROVAL_JSON || '' }}
           GENESIS_STEP: ${{ inputs.transition }}
+          GENESIS_GITHUB_REQUEST: ${{ inputs.github_request }}
           GENESIS_APPROVAL_DIGEST: ${{ inputs.approval_digest }}
           GENESIS_OBSERVER_KEY: ${{ secrets.GENESIS_OBSERVER_PUBLIC_KEY }}
           GENESIS_VERIFICATION_PACKET: ${{ secrets.GENESIS_VERIFICATION_PACKET }}
@@ -214,6 +221,43 @@ jobs:
           printf '%s\n' "$GENESIS_PG_CA" > "$GENESIS_CA_FILE"
           unset GENESIS_PG_CA
           node scripts/promote-protected-genesis-android.cjs
+  standby-audit:
+    needs: verify-owner
+    if: needs.verify-owner.result == 'success' && needs.verify-owner.outputs.verdict != '' && (inputs.transition == 'github-preflight' || inputs.github_request != '')
+    permissions:
+      contents: read
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      snapshot: ${{ steps.observe.outputs.snapshot }}
+      audit: ${{ steps.observe.outputs.audit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: observe
+        env:
+          GENESIS_STEP: ${{ inputs.transition }}
+          GENESIS_VERDICT: ${{ needs.verify-owner.outputs.verdict }}
+          GENESIS_GITHUB_REQUEST: ${{ inputs.github_request }}
+          BUKLOD_SEASON2_RELEASE_APPROVAL_JSON: ${{ secrets.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON }}
+          GENESIS_PGUSER: ${{ secrets.GENESIS_PGUSER }}
+          GENESIS_PGPASSWORD: ${{ secrets.GENESIS_PGPASSWORD }}
+          GENESIS_PG_CA: ${{ secrets.GENESIS_PG_CA }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export GENESIS_CA_FILE="$RUNNER_TEMP/genesis-main-ca.crt"
+          trap 'rm -f "$GENESIS_CA_FILE"' EXIT
+          printf '%s\n' "$GENESIS_PG_CA" > "$GENESIS_CA_FILE"
+          unset GENESIS_PG_CA
+          node scripts/genesis-release-github.cjs
   db-preflight:
     if: github.event_name == 'workflow_dispatch' && inputs.transition == 'db-preflight' && inputs.approval_digest == 'READ_ONLY' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
     permissions:
@@ -266,6 +310,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GENESIS_STEP: ${{ inputs.transition }}
+          GENESIS_GITHUB_REQUEST: ${{ inputs.github_request }}
           GENESIS_APPROVAL_DIGEST: ${{ inputs.approval_digest }}
           GENESIS_OBSERVER_KEY: ${{ vars.GENESIS_OBSERVER_PUBLIC_KEY }}
           GENESIS_VERIFICATION_PACKET: ${{ secrets.GENESIS_VERIFICATION_PACKET }}

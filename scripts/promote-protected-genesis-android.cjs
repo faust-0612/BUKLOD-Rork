@@ -63,7 +63,7 @@ function approved() {
   if(!['contain','restore'].includes(env.GENESIS_STEP)) genericAssert(env.EXPO_TOKEN,'Expo token missing');
   genericAssert(verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'}).season2FileCount>0,'Expected Genesis source');
   const auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
-  const packet=parse(env.GENESIS_VERIFICATION_PACKET,'Protected verification packet',131072);
+  const packet=parse(env.GENESIS_GITHUB_REQUEST||env.GENESIS_VERIFICATION_PACKET,'Protected verification packet',131072);
   const raw=packet.raw;
   const ota=auth.androidOta, backend=parse(raw,'Protected backend receipt');
   genericAssert(artifactIdentity(ota)&&ota.releaseSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
