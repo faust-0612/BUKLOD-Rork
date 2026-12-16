@@ -38,7 +38,7 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
     allRows('buklod_education_enrollments','id,student_user_id,roster_member_id,status','classroom_id',classroomId,'id'),
     allRows('buklod_education_attendance_sessions','id,opened_at,closed_at,late_after_minutes,term_key','classroom_id',classroomId,'id'),
     allRows('buklod_education_grade_items','id,title,category,points_possible,category_id,term_key,item_type,source_system,source_ref','classroom_id',classroomId,'id'),
-    allRows('buklod_education_grades','grade_item_id,student_user_id,roster_member_id,score,status,feedback,updated_at','classroom_id',classroomId,'grade_item_id','student_user_id'),
+    allRows('buklod_education_grades','grade_item_id,student_user_id,roster_member_id,score,faculty_override_score,faculty_override_reason,faculty_override_at,status,feedback,updated_at','classroom_id',classroomId,'grade_item_id','student_user_id'),
     allRows('buklod_education_grade_categories','id,term_key,name,weight_percent','classroom_id',classroomId,'id'),
     allRows('buklod_education_final_grades','id,student_user_id,computed_grade,covered_weight,breakdown,status,released_at','classroom_id',classroomId,'id'),
     (supabase as any).rpc('buklod_classroom_export_names_v1',{p_classroom_id:classroomId}),
@@ -86,7 +86,7 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
     const item = itemById.get(g.grade_item_id);
     return { ...structured(g.roster_member_id,g.student_user_id,rosterNames.get(g.roster_member_id)??names.get(g.student_user_id)), Student_ID:g.student_user_id,Roster_ID:g.roster_member_id, Student:rosterNames.get(g.roster_member_id)??names.get(g.student_user_id)??'', Item_ID:g.grade_item_id,
       Title:item?.title, Term:item?.term_key, Category:item?.category, Type:item?.item_type, Source:item?.source_system, Source_ref:item?.source_ref,
-      Score:g.score, Maximum:item?.points_possible, Status:g.status, Source_note:g.feedback, Updated_at:g.updated_at };
+      Score:g.faculty_override_score??g.score, Original_score:g.score, Faculty_adjustment:g.faculty_override_score, Adjustment_reason:g.faculty_override_reason, Adjustment_at:g.faculty_override_at, Maximum:item?.points_possible, Status:g.status, Source_note:g.feedback, Updated_at:g.updated_at };
   });
   const XLSX = await loadXlsxModule();
   const workbook = XLSX.utils.book_new();
@@ -129,7 +129,7 @@ export async function exportEducationClassWorkbook(classroomId: string, classroo
   append('Attendance', attendance, [...identityHeaders,'Session_ID','Student_ID','Student','Term','Opened_at','Closed_at','Grace_minutes','Time_in','Time_out','Status']);
   append('Attendance Sessions', sessions, ['id','term_key','opened_at','closed_at','late_after_minutes']);
   append('Grade Items', items, ['id','title','term_key','category','category_id','item_type','source_system','source_ref','points_possible']);
-  append('Grade Records', gradeRows, [...identityHeaders,'Student_ID','Roster_ID','Student','Item_ID','Title','Term','Category','Type','Source','Source_ref','Score','Maximum','Status','Source_note','Updated_at']);
+  append('Grade Records', gradeRows, [...identityHeaders,'Student_ID','Roster_ID','Student','Item_ID','Title','Term','Category','Type','Source','Source_ref','Score','Original_score','Faculty_adjustment','Adjustment_reason','Adjustment_at','Maximum','Status','Source_note','Updated_at']);
   append('Grade Settings', categories, ['id','term_key','name','weight_percent']);
   append('Class Info', [{...classroom, Exported_at:new Date().toISOString(), Coverage:'Existing Classroom data only; not a retirement certification.'}],
     ['id','name','subject_code','section_name','school_year','term','status','grading_terms','grading_policy','passing_percent','rle_weight_percent','Exported_at','Coverage']);
