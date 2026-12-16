@@ -1,9 +1,9 @@
 {
   "contractVersion": 2,
-  "objective": "Apply the latest owner policy: use authenticated GitHub owner authorization and independent protected standby evidence for the initial app-only OTA, without redundant economic-season approval.",
-  "baseRef": "a2ffa4431dcc8fff7a9a6ec18b81b068c499486f",
-  "productionBaselineEvidence": "MAIN a2ffa44; QA 49682091675, preservation 49682773169, staging 49683106575, recovery 49683463632; preflight 49732590970 verified owner, exact artifact and 16 receipts, live financial/security standby checks passed; detached record absent. No production delivery.",
-  "chosenApproach": "Reuse exact owner dispatch digest, independently authenticated pinned GitHub jobs, source allowlist, and protected read-only audit; remove detached economic-season record only for the existing reserve/publish/one standby route.",
+  "objective": "Validate pinned EAS channel envelope in the protected Genesis release policy.",
+  "baseRef": "43f96a886db46dd48de16096eb7abee8e56e4726",
+  "productionBaselineEvidence": "MAIN 43f96a88 preflight 49788988489 passed, live legacy manifest and bundle hash match, Genesis HTTP 204. Route and absent branch verified in 49790356384.",
+  "chosenApproach": "Validate the active production channel under currentPage before matching the exact mapping. Preserve all existing authorization checks.",
   "selectionRationale": "Owner supersedes obsolete policy, without creating fake evidence or requiring a new secret, service, credential or build.",
   "alternativeApproaches": [
     "Do not fabricate economic season schedule/reconciliation IDs or change historical records to satisfy an unrelated gate.",
@@ -21,20 +21,14 @@
     "Use native standby verification only for reserve, publish and one. Expansion requires independent live health evidence."
   ],
   "acceptanceChecks": [
-    "Initial GitHub app-only route accepts only exact pinned Android identity and reserve/publish/one; preflight read-only.",
-    "Reject mismatched identity, stale audit, missing evidence, unverified expansion or bypass of the existing protected job binding.",
-    "No application source change or rebuild; do not require economic-season secret on initial GitHub standby route."
+    "Accept a valid production channel envelope under currentPage.",
+    "Reject paused, malformed and nonproduction responses. Keep all existing mapping and approval checks."
   ],
   "allowedPaths": [
-    "scripts/genesis-release-collector.cjs",
-    "scripts/genesis-release-verifier.cjs",
-    "tests/genesis-release-v2.test.cjs",
-    "docs/genesis-release-v2.md",
     ".buklod/scopes/genesis-github-verifier-20261213.json",
-    "scripts/genesis-release-github.cjs",
-    "scripts/read-genesis-protected-android-artifact.cjs",
+    "tests/genesis-release-v2.test.cjs",
     "scripts/promote-protected-genesis-android.cjs",
-    ".github/workflows/genesis-android-production-promotion.yml"
+    "scripts/genesis-release-policy.cjs"
   ],
   "regressionTests": [
     "tests/genesis-release-v2.test.cjs"
@@ -42,7 +36,7 @@
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Reuse exact owner dispatch digest, independently authenticated pinned GitHub jobs, source allowlist, and protected read-only audit; remove detached economic-season record only for the existing reserve/publish/one standby route.",
+      "reason": "Validate the active production channel under currentPage before matching the exact mapping. Preserve all existing authorization checks.",
       "preservedBehaviors": [
         "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
         "No activation or mandatory update from standby evidence."

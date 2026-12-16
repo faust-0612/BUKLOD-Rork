@@ -191,7 +191,7 @@ async function readExistingReceipt() {
   console.log('VERIFIED_EXISTING_GENESIS_ARTIFACT',JSON.stringify({group,updateId,runtime,branch,bundleSha256,artifactSourceSha,legacyId:old.id,publicationAuthorized:false}));
 }
 function routing(b,percent) {
-  const c=cli('channel:view',channel,'--limit','10');
+  const c=policy.productionChannel(cli('channel:view',channel,'--limit','10'));
   assert.equal(c.id,b.channelId);
   assert(!c.isPaused);
   const map=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
