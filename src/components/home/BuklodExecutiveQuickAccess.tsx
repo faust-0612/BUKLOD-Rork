@@ -11,7 +11,7 @@ const shortcuts = [
   {label:'Bible', icon:'book-open-page-variant-outline', route:'/bible'},
   {label:'KL', icon:'school-outline', route:'/kabihasnang-ligaw'},
   {label:'Quiz', icon:'trophy-outline', route:'/faith/bible-quiz'},
-  {label:'Music', icon:'headphones', route:'/faith/hymns'},
+  {label:'Music', icon:'headphones', route:'/personal-home/music'},
   {label:'More', icon:'view-grid-outline', route:'/feature-search'},
 ] as const;
 

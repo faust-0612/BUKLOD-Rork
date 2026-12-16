@@ -587,6 +587,12 @@ export default function AdminDashboard() {
               />
 
               <AdminRow
+                icon="music-note-outline"
+                title="Music Manager"
+                subtitle="Edit offline music titles, covers, song order and prepare new songs"
+                path="/admin/offline-music"
+              />
+              <AdminRow
                 icon="music-box-multiple-outline"
                 title="Music Library"
                 subtitle="System Admin: upload, publish and delete songs for Wall posts"

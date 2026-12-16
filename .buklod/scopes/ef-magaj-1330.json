@@ -1,0 +1,116 @@
+{
+  "contractVersion": 2,
+  "objective": "Integrate offline EF MAGAJ music and administrator presentation management for #1330.",
+  "baseRef": "8340f717ea1f5c840e32716eda319e2cf2039809",
+  "productionBaselineEvidence": "Canonical source lacks the player. Installed runtime, RC and production fingerprint unverified. DEV only.",
+  "chosenApproach": "Bundle ten tracks and cache versioned display metadata with optimistic saves.",
+  "selectionRationale": "Local playback avoids recurring audio egress and preserves offline use.",
+  "alternativeApproaches": [
+    "Hosted streaming would restore storage costs.",
+    "Replacing Hymns would remove a separate feature."
+  ],
+  "acceptanceChecks": [
+    "Open Music offline and play the bundled catalog on device.",
+    "Reject member and stale writes, accept administrator metadata changes.",
+    "Verify audio focus, picker, preview and export on device before RC."
+  ],
+  "preserveBehaviors": [
+    "Keep Hymns and existing entry-ad eligibility and limits.",
+    "Keep hosted music disabled, respect PTT focus, and preserve balances and rewards.",
+    "Keep admin-only edits and leave staged audio unpublished until release."
+  ],
+  "riskAreas": [
+    "ads-monetization",
+    "backend-security",
+    "release-identity",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "supabase/tests/ef_magaj_permissions.sql",
+    "tests/ef-magaj-admin-music.test.mjs",
+    "tests/ef-magaj-ads-release.test.mjs",
+    "tests/ef-magaj-offline-music.test.mjs"
+  ],
+  "allowedPaths": [
+    "assets/music/ef-magaj/01.m4a",
+    "assets/music/ef-magaj/02.m4a",
+    "assets/music/ef-magaj/03.m4a",
+    "assets/music/ef-magaj/04.m4a",
+    "assets/music/ef-magaj/05.m4a",
+    "assets/music/ef-magaj/06.m4a",
+    "assets/music/ef-magaj/07.m4a",
+    "assets/music/ef-magaj/08.m4a",
+    "assets/music/ef-magaj/09.m4a",
+    "assets/music/ef-magaj/10.m4a",
+    "assets/music/ef-magaj/manifest.json",
+    "scripts/apply-ef-magaj-music-home.mjs",
+    "scripts/import-ef-magaj-release.mjs",
+    "src/app/admin/index.tsx",
+    "src/app/admin/offline-music.tsx",
+    "src/app/personal-home/music.tsx",
+    "src/components/home/BuklodExecutiveQuickAccess.tsx",
+    "src/data/efMagajMusic.ts",
+    "src/lib/buklodAds.ts",
+    "src/lib/efMagajPresentation.ts",
+    "src/lib/efMagajPresentationModel.ts",
+    "src/lib/efMagajReleaseBundle.ts",
+    "src/lib/efMagajReleaseDrafts.ts",
+    "supabase/migrations/20261215231838_ef_magaj_music_presentation_v1.sql",
+    "supabase/tests/ef_magaj_permissions.sql",
+    "tests/ef-magaj-admin-music.test.mjs",
+    "tests/ef-magaj-ads-release.test.mjs",
+    "tests/ef-magaj-offline-music.test.mjs",
+    ".buklod/scopes/ef-magaj-1330.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Enable the EF MAGAJ bundled player and System Admin editor from existing menus.",
+      "preservedBehaviors": [
+        "Keep Hymns and existing entry-ad eligibility and limits.",
+        "Keep hosted music disabled, respect PTT focus, and preserve balances and rewards.",
+        "Keep admin-only edits and leave staged audio unpublished until release."
+      ],
+      "tests": [
+        "tests/ef-magaj-admin-music.test.mjs",
+        "tests/ef-magaj-offline-music.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Allow only system admins to publish versioned public presentation metadata.",
+      "preservedBehaviors": [
+        "Keep Hymns and existing entry-ad eligibility and limits.",
+        "Keep hosted music disabled, respect PTT focus, and preserve balances and rewards.",
+        "Keep admin-only edits and leave staged audio unpublished until release."
+      ],
+      "tests": [
+        "supabase/tests/ef_magaj_permissions.sql"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Use the existing Home entry ad policy for the new Music route.",
+      "preservedBehaviors": [
+        "Keep Hymns and existing entry-ad eligibility and limits.",
+        "Keep hosted music disabled, respect PTT focus, and preserve balances and rewards.",
+        "Keep admin-only edits and leave staged audio unpublished until release."
+      ],
+      "tests": [
+        "tests/ef-magaj-ads-release.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Validate locally exported tracks before adding static audio to future releases.",
+      "preservedBehaviors": [
+        "Keep Hymns and existing entry-ad eligibility and limits.",
+        "Keep hosted music disabled, respect PTT focus, and preserve balances and rewards.",
+        "Keep admin-only edits and leave staged audio unpublished until release."
+      ],
+      "tests": [
+        "tests/ef-magaj-ads-release.test.mjs"
+      ]
+    }
+  ]
+}
