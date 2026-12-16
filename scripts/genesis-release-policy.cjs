@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
 const runtime = '2.0.6-genesis-production-rc';
-const branch = 'genesis-32-8cea1f9323dc';
+const branch = 'genesis-32-2452ec5ef238';
 const legacy = '01a208f7-4b2b-7b77-b1d4-5a7858edabee';
 const embedded = '3db7c7aabea37f9f2efd53ad592f34f1e2e514c015a57ea3da258ee668d1c89a';
-const bundle = '8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1';
+const bundle = '2452ec5ef238ce59bca0929f1b0cd3b260f4f3e93f2594666918f9ca611428b2';
 const stages = ['reserve','publish','one','ten','full','activate','cutoff','web'];
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 const id = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -152,7 +152,7 @@ function verify(b,ota,checks,step,now=Date.now()) {
   assert.match(b.channelId,id);
   assert.match(b.baseId,id);
   assert.equal(b.embeddedSha256,embedded);
-  assert.equal(b.stagingGroup,'7ace75a3-eb71-4745-b823-f76b9ec990b3');
+  assert.equal(b.stagingGroup,'dcc0f007-2a41-4e26-9f28-75e8958e02db');
   assert.equal(b.branch,branch);
   assert.equal(b.receiptId,ota.backendReceiptId);
   assert.match(b.receiptId,/^[a-zA-Z0-9_.:/-]{12,160}$/);
