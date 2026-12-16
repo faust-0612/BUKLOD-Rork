@@ -1,6 +1,6 @@
 {
   "contractVersion": 2,
-  "objective": "Extend existing Classroom gradebook with private Excel/DOCX import, verified roster matching, term-aware exam classification, configurable RLE final component and unified final grade export.",
+  "objective": "Extend existing Classroom gradebook with private Excel/DOCX import, verified roster matching, term-aware exam classification, configurable RLE final component and unified final grade export. Standardized surname/given/middle-initial export and individual field-level faculty corrections with automatic grade recomputation.",
   "baseRef": "e1e866ceafd6d462c45248cdd92e1811bb1806f2",
   "productionBaselineEvidence": "Main e1e866ce verified via GitHub before DEV. Existing Supabase schema and individual gradebook definition inspected read-only. Existing publication remains untouched. No new backend applied.",
   "chosenApproach": "Reuse existing Classroom roster identities, grade items, grade audit, release RPCs, gradebook and workbook. Add bounded DOCX extraction to existing authenticated roster function and an optional RLE equivalent component.",
@@ -24,7 +24,8 @@
     "11 focused exact-source JavaScript logic tests including pending student identity, DOCX matrices, term detection and RLE arithmetic.",
     "Verify new RPC authorization, audit, concurrent idempotence, locked grades and optional RLE in isolated database.",
     "Confirm actual Excel/Word formats, unknown/ambiguous columns, configured weights and transmutation against institution examples.",
-    "Confirm exact-source TypeScript, app/edge integration, final viewer and workbook snapshot parity before RC/production."
+    "Confirm exact-source TypeScript, app/edge integration, final viewer and workbook snapshot parity before RC/production.",
+    "Standardized names sorted by surname; ambiguous roster-only identities flagged; immediate grade preview and transactional canonical recomputation after approved edits; Quiz/Attendance source raw scores retained in overrides and exported audit."
   ],
   "regressionTests": [
     "tests/classroom-smart-grade-import-20261216.test.mjs",
@@ -35,6 +36,7 @@
     "src/app/profile/buklod-classroom-grades.tsx",
     "src/app/profile/buklod-faculty-class.tsx",
     "src/app/profile/buklod-faculty-final-grades.tsx",
+    "src/components/classroom/ClassroomFacultyGradeEditor.tsx",
     "src/components/classroom/ClassroomSmartGradeImport.tsx",
     "src/lib/education/exportClassCsv.ts",
     "src/lib/education/smartGradeImport.d.mts",
@@ -84,6 +86,7 @@
     "Unknown grade-item headers or unverified maxima are not guessed. Existing grade items are required in this candidate; unrestricted arbitrary-workbook mapping and automatic creation are not complete.",
     "DOCX flat tables only; legacy DOC, scanned or merged/complex Word tables require conversion or review.",
     "No production or isolated database execution, TypeScript/edge build, representative school file import, or RC verification yet. Current evidence is source-level only.",
-    "Existing academic 50-base conversion remains in use. Additional institutional transmutation tables are not yet implemented."
+    "Existing academic 50-base conversion remains in use. Additional institutional transmutation tables are not yet implemented.",
+    "Faculty correction for active linked students only in this editor; released/locked finals require explicit reopening, locked items remain protected, other source-managed grades require correction at their source. Source-level checks only; database integration/runtime and offline exported workbook recalculation not verified/implemented."
   ]
 }
