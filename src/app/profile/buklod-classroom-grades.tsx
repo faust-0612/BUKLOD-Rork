@@ -61,14 +61,18 @@ export default function BuklodClassroomGradesScreen() {
   const { theme, themeId, setThemeId } = useClassroomTheme();
 
   const [gradebook, setGradebook] = useState<GradebookRow | null>(null);
+  const [releasedItems,setReleasedItems]=useState<{item_id:string;title:string;term_key:string;category:string;score:number;points_possible:number;occurred_at:string|null;status:string}[]>([]);
+  const [itemError,setItemError]=useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!classroomId) return;
-    const { data, error } = await supabase.rpc('buklod_education_my_gradebook_v1', {
-      p_classroom_id: classroomId,
-    });
+    const [{data,error},items]=await Promise.all([
+      supabase.rpc('buklod_education_my_gradebook_v1',{p_classroom_id:classroomId}),
+      (supabase as any).rpc('buklod_classroom_my_released_items_v1',{p_classroom_id:classroomId})
+    ]);
+    setReleasedItems(items.error?[]:items.data??[]);setItemError(items.error?.message??'');
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
     setGradebook((row ?? null) as GradebookRow | null);
@@ -170,6 +174,16 @@ export default function BuklodClassroomGradesScreen() {
           <Text style={{color:theme.ink}}>RLE final equivalent: {rle.represented&&rle.equivalent_percent!=null?num(rle.equivalent_percent).toFixed(2):'Pending release'}</Text>
           <Text style={{color:theme.ink}}>RLE contribution: {rle.represented?num(rle.weighted_points).toFixed(2):'—'}</Text>
         </View>}
+        <View style={{backgroundColor:theme.surfaceRaised,borderColor:theme.border,borderWidth:1,borderRadius:12,padding:12,gap:7}}>
+          <Text style={{fontSize:16,fontWeight:'800',color:theme.ink}}>My released assessment scores</Text>
+          <Text style={{color:theme.muted}}>Only your own released grades are shown. Missing assessment dates are not guessed.</Text>
+          {!!itemError&&<Text style={{color:theme.warning}}>{itemError}</Text>}
+          {!itemError&&!releasedItems.length&&<Text style={{color:theme.muted}}>No released individual scores yet.</Text>}
+          {releasedItems.map(item=><View key={item.item_id} style={{borderBottomWidth:1,borderColor:theme.border,paddingVertical:7}}>
+            <Text style={{color:theme.ink,fontWeight:'700'}}>{item.title} · {item.score} / {item.points_possible}</Text>
+            <Text style={{color:theme.muted}}>{item.term_key} · {item.category||'Grade'} · {item.occurred_at?new Date(item.occurred_at).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'}):'Date not recorded'}</Text>
+          </View>)}
+        </View>
         <View style={styles.sectionHeading}>
           <Text style={[styles.sectionKicker, { color: theme.muted }]}>FOUR GRADING PERIODS</Text>
           <Text style={[styles.sectionCount, { color: theme.ink }]}>4</Text>
