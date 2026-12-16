@@ -20,3 +20,7 @@ export function previewEditedGrade(rows:GradeField[],terms:GradeTerm[],categorie
 export type SemesterTemplate={categories:{term_key:string;name:string;weight_percent:number}[];terms:{key:string;label:string;weight_percent:number}[]|null;warnings:string[]};
 export function readSemesterGradeTemplate(sheets:{name:string;rows:unknown[][]}[]):SemesterTemplate;
 export function reconcileSemesterTemplate(template:SemesterTemplate,currentTerms:{key:string;label:string;weight_percent:number}[],currentCategories:{id:string|null;client_key:string;term_key:string;name:string;weight_percent:number}[]):{terms:{key:string;label:string;weight_percent:number}[];categories:{id:string|null;client_key:string;term_key:string;name:string;weight_percent:number}[];same:boolean;omittedExisting:string[]};
+
+export function academicDate(value:unknown):string|null;
+export function suggestAcademicCutoffs(start:unknown,end:unknown):string[];
+export function semesterDateTerm(start:string,end:string,cutoffs:string[],date:string):string|null;
