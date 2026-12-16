@@ -1,6 +1,6 @@
 {
   "contractVersion": 2,
-  "objective": "Extend existing Classroom gradebook with private Excel/DOCX import, verified roster matching, term-aware exam classification, configurable RLE final component and unified final grade export. Standardized surname/given/middle-initial export and individual field-level faculty corrections with automatic grade recomputation. Separate privacy-limited student verification workbook and semester Excel grading rule import into existing saved setup.",
+  "objective": "Extend existing Classroom gradebook with private Excel/DOCX import, verified roster matching, term-aware exam classification, configurable RLE final component and unified final grade export. Standardized surname/given/middle-initial export and individual field-level faculty corrections with automatic grade recomputation. Separate privacy-limited student verification workbook and semester Excel grading rule import into existing saved setup. Cluster-linked enrollment with distinct semester coverage, dated source reconciliation, real-time graded recitation, submission deadline extensions/deductions, student item-level grade access and Quick Check reconciliation.",
   "baseRef": "e1e866ceafd6d462c45248cdd92e1811bb1806f2",
   "productionBaselineEvidence": "Main e1e866ce verified via GitHub before DEV. Existing Supabase schema and individual gradebook definition inspected read-only. Existing publication remains untouched. No new backend applied.",
   "chosenApproach": "Reuse existing Classroom roster identities, grade items, grade audit, release RPCs, gradebook and workbook. Add bounded DOCX extraction to existing authenticated roster function and an optional RLE equivalent component.",
@@ -26,7 +26,9 @@
     "Confirm actual Excel/Word formats, unknown/ambiguous columns, configured weights and transmutation against institution examples.",
     "Confirm exact-source TypeScript, app/edge integration, final viewer and workbook snapshot parity before RC/production.",
     "Standardized names sorted by surname; ambiguous roster-only identities flagged; immediate grade preview and transactional canonical recomputation after approved edits; Quiz/Attendance source raw scores retained in overrides and exported audit.",
-    "Roster-only verification workbook contains explicit names-only allowlist, includes pending roster students, and is shared by faculty with authorized class recipients. Semester Excel rules preview, validate, reuse matching category IDs and retain existing setup when identical; save via canonical grading setup."
+    "Roster-only verification workbook contains explicit names-only allowlist, includes pending roster students, and is shared by faculty with authorized class recipients. Semester Excel rules preview, validate, reuse matching category IDs and retain existing setup when identical; save via canonical grading setup.",
+    "Dated classroom identity prevents same-section cross-semester imports; actual source dates must match grading-period boundaries.",
+    "Verify student-owned released scores, live queue access and idempotent recitation grading, server submission deadline and deduction audit, and released Quick Check source mapping with isolated fixtures."
   ],
   "regressionTests": [
     "tests/classroom-smart-grade-import-20261216.test.mjs",
@@ -35,11 +37,16 @@
   "allowedPaths": [
     ".buklod/scopes/classroom-smart-grade-import-20261216.json",
     "src/app/profile/buklod-classroom-grades.tsx",
+    "src/app/profile/buklod-classroom-monitor.tsx",
+    "src/app/profile/buklod-classroom-work.tsx",
     "src/app/profile/buklod-faculty-class.tsx",
     "src/app/profile/buklod-faculty-final-grades.tsx",
     "src/app/profile/buklod-faculty-grading-setup.tsx",
     "src/app/profile/buklod-faculty-roster.tsx",
+    "src/app/profile/buklod-faculty.tsx",
     "src/components/classroom/ClassroomFacultyGradeEditor.tsx",
+    "src/components/classroom/ClassroomQuickCheckReconcile.tsx",
+    "src/components/classroom/ClassroomRecitationSession.tsx",
     "src/components/classroom/ClassroomSmartGradeImport.tsx",
     "src/lib/education/exportClassCsv.ts",
     "src/lib/education/smartGradeImport.d.mts",
@@ -48,6 +55,7 @@
     "supabase/functions/buklod-classroom-roster-import/index.ts",
     "supabase/migrations/20261216214000_classroom_import_grade_rows.sql",
     "supabase/migrations/20261216215000_classroom_optional_rle_component.sql",
+    "supabase/migrations/20261216222000_classroom_academic_coverage.sql",
     "supabase/tests/classroom_smart_grade_import_access.sql",
     "tests/classroom-smart-grade-import-20261216.test.mjs"
   ],
@@ -91,6 +99,7 @@
     "No production or isolated database execution, TypeScript/edge build, representative school file import, or RC verification yet. Current evidence is source-level only.",
     "Existing academic 50-base conversion remains in use. Additional institutional transmutation tables are not yet implemented.",
     "Faculty correction for active linked students only in this editor; released/locked finals require explicit reopening, locked items remain protected, other source-managed grades require correction at their source. Source-level checks only; database integration/runtime and offline exported workbook recalculation not verified/implemented.",
-    "Roster workbook uses faculty-initiated share; no automatic direct student notification or recorded student confirmation workflow. Template importer supports explicit grading-rule tables and existing BUKLOD Grade Settings/Class Info exports; no arbitrary formula execution or unrecognized school template layout inference."
+    "Roster workbook uses faculty-initiated share; no automatic direct student notification or recorded student confirmation workflow. Template importer supports explicit grading-rule tables and existing BUKLOD Grade Settings/Class Info exports; no arbitrary formula execution or unrecognized school template layout inference.",
+    "New coverage, recitation, extension and Quick Check code has not passed isolated database or app-runtime tests yet. Quick Check reconciliation requires faculty-confirmed actual date and exact official student number or verified user ID; source data is not mutated. Photo/PDF universal importer remains pending. Release is blocked before RC until integration checks pass."
   ]
 }
