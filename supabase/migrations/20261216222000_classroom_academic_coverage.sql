@@ -404,3 +404,119 @@ end $$;
 
 revoke all on function public.buklod_classroom_recitation_open_v1(uuid,text,numeric,uuid),public.buklod_classroom_recitation_state_v1(uuid),public.buklod_classroom_recitation_join_v1(uuid,uuid),public.buklod_classroom_recitation_grade_v1(uuid,uuid,uuid,numeric),public.buklod_classroom_recitation_close_v1(uuid,uuid),public.buklod_classroom_my_released_items_v1(uuid) from public,anon,authenticated;
 grant execute on function public.buklod_classroom_recitation_open_v1(uuid,text,numeric,uuid),public.buklod_classroom_recitation_state_v1(uuid),public.buklod_classroom_recitation_join_v1(uuid,uuid),public.buklod_classroom_recitation_grade_v1(uuid,uuid,uuid,numeric),public.buklod_classroom_recitation_close_v1(uuid,uuid),public.buklod_classroom_my_released_items_v1(uuid) to authenticated;
+
+
+-- Extension history is append-only, so the original deadline is never rewritten.
+create table public.buklod_classroom_submission_extensions(
+ id uuid primary key default gen_random_uuid(),
+ classroom_id uuid not null references public.buklod_education_classrooms(id) on delete restrict,
+ assignment_id uuid not null references public.buklod_education_classroom_assignments(id) on delete restrict,
+ student_user_id uuid references public.profiles(id) on delete restrict,
+ original_due_at timestamptz not null,
+ original_closes_at timestamptz,
+ extended_until timestamptz not null,
+ deduction_points numeric not null default 0 check(deduction_points>=0),
+ reason text not null check(length(trim(reason)) between 5 and 500),
+ created_by uuid not null references public.profiles(id),
+ created_at timestamptz not null default now(),
+ check(extended_until>original_due_at)
+);
+create index on public.buklod_classroom_submission_extensions(assignment_id,student_user_id,created_at desc);
+alter table public.buklod_classroom_submission_extensions enable row level security;
+revoke all on public.buklod_classroom_submission_extensions from public,anon,authenticated;
+grant select on public.buklod_classroom_submission_extensions to authenticated;
+create policy submission_extension_read on public.buklod_classroom_submission_extensions for select to authenticated using(
+ exists(select 1 from public.buklod_education_classrooms c where c.id=classroom_id and
+ (c.faculty_user_id=auth.uid() or ((student_user_id is null or student_user_id=auth.uid()) and exists(
+ select 1 from public.buklod_education_enrollments e where e.classroom_id=c.id and e.student_user_id=auth.uid() and e.status='ACTIVE'))))
+);
+alter table public.buklod_education_classroom_submissions
+ add column extension_id uuid references public.buklod_classroom_submission_extensions(id),
+ add column original_score numeric,
+ add column deduction_points numeric not null default 0 check(deduction_points>=0);
+
+create function public.buklod_classroom_extend_submission_v1(p_assignment_id uuid,p_student_id uuid,p_until timestamptz,p_deduction numeric,p_reason text)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare a record; actor uuid:=auth.uid(); result uuid; previous timestamptz;
+begin
+ select x.* into a from public.buklod_education_classroom_assignments x
+ join public.buklod_education_classrooms c on c.id=x.classroom_id
+ where x.id=p_assignment_id and c.faculty_user_id=actor and c.status='ACTIVE' and x.status in ('PUBLISHED','CLOSED') for update of x;
+ if not found or a.due_at is null then raise exception 'Active owned assignment with original deadline required'; end if;
+ if p_student_id is not null and not exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=a.classroom_id and e.student_user_id=p_student_id and e.status='ACTIVE') then raise exception 'Active student required'; end if;
+ select max(extended_until) into previous from public.buklod_classroom_submission_extensions where assignment_id=p_assignment_id and student_user_id is not distinct from p_student_id;
+ if p_until is null or p_until<=greatest(a.due_at,coalesce(a.closes_at,a.due_at),coalesce(previous,a.due_at),now()) or p_deduction is null or not (p_deduction between 0 and a.points_possible) or length(trim(coalesce(p_reason,''))) not between 5 and 500 then
+ raise exception 'Extension must be later than original/previous deadline, with valid deduction and reason'; end if;
+ insert into public.buklod_classroom_submission_extensions(classroom_id,assignment_id,student_user_id,original_due_at,original_closes_at,extended_until,deduction_points,reason,created_by)
+ values(a.classroom_id,a.id,p_student_id,a.due_at,a.closes_at,p_until,p_deduction,trim(p_reason),actor) returning id into result;
+ return result;
+end $$;
+revoke all on function public.buklod_classroom_extend_submission_v1(uuid,uuid,timestamptz,numeric,text) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_extend_submission_v1(uuid,uuid,timestamptz,numeric,text) to authenticated;
+
+-- Server timestamps determine lateness. Individual extensions take precedence while preserving class-wide policy.
+create function private.buklod_classroom_submission_deadline_guard_v1()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare a record; ext record; server_time timestamptz:=now(); active_extension boolean;
+begin
+ if tg_op='UPDATE' then
+  if (new.assignment_id,new.classroom_id,new.student_user_id,new.submitted_at,new.extension_id)
+     is distinct from (old.assignment_id,old.classroom_id,old.student_user_id,old.submitted_at,old.extension_id)
+  then raise exception 'Submission identity and original timestamp cannot be changed'; end if;
+  return new;
+ end if;
+ if new.status<>'SUBMITTED' then return new; end if;
+ select x.* into a from public.buklod_education_classroom_assignments x where x.id=new.assignment_id and x.classroom_id=new.classroom_id;
+ if not found or a.status not in ('PUBLISHED','CLOSED') then raise exception 'Assignment unavailable'; end if;
+ if a.available_from is not null and server_time<a.available_from then raise exception 'Assignment not yet available'; end if;
+ select x.* into ext from public.buklod_classroom_submission_extensions x
+ where x.assignment_id=a.id and (x.student_user_id is null or x.student_user_id=new.student_user_id)
+ and x.created_at<=server_time and x.extended_until>=server_time
+ order by (x.student_user_id is not null) desc,x.created_at desc,x.id desc limit 1;
+ active_extension:=found;
+ if a.status='CLOSED' or (coalesce(a.closes_at,a.due_at) is not null and server_time>coalesce(a.closes_at,a.due_at)) then
+  if not active_extension then raise exception 'Submission deadline has passed'; end if;
+ end if;
+ new.submitted_at:=server_time;
+ new.extension_id:=case when active_extension and server_time>ext.original_due_at then ext.id else null end;
+ new.original_score:=null;new.deduction_points:=0;
+ return new;
+end $$;
+revoke all on function private.buklod_classroom_submission_deadline_guard_v1() from public,anon,authenticated;
+create trigger classroom_submission_deadline_guard before insert or update of assignment_id,classroom_id,student_user_id,submitted_at,extension_id
+ on public.buklod_education_classroom_submissions for each row execute function private.buklod_classroom_submission_deadline_guard_v1();
+
+-- Faculty uses canonical v2 grading. Preserve raw and applied deduction; never double subtract on regrade.
+create function public.buklod_classroom_grade_submission_extended_v1(p_submission_id uuid,p_raw_score numeric,p_feedback text,p_release boolean)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare s record; a record; ext record; result jsonb; actor uuid:=auth.uid(); deducted numeric:=0; effective numeric; grade_id uuid; old_grade record;
+begin
+ select x.* into s from public.buklod_education_classroom_submissions x
+ join public.buklod_education_classrooms c on c.id=x.classroom_id where x.id=p_submission_id and c.faculty_user_id=actor and c.status='ACTIVE' for update of x;
+ if not found then raise exception 'Active classroom ownership required'; end if;
+ select x.* into a from public.buklod_education_classroom_assignments x where x.id=s.assignment_id and x.classroom_id=s.classroom_id for update;
+ if not found or a.grade_category_id is null or p_raw_score is null or not (p_raw_score between 0 and a.points_possible) then raise exception 'Valid score and grade category required'; end if;
+ if exists(select 1 from public.buklod_education_final_grades f where f.classroom_id=s.classroom_id and (f.student_user_id=s.student_user_id or (s.roster_member_id is not null and f.roster_member_id=s.roster_member_id)) and f.status in ('RELEASED','LOCKED')) then raise exception 'Official final grade is protected'; end if;
+ if a.grade_item_id is not null then
+  select g.* into old_grade from public.buklod_education_grades g where g.grade_item_id=a.grade_item_id and (g.student_user_id=s.student_user_id or (s.roster_member_id is not null and g.roster_member_id=s.roster_member_id)) for update;
+  if found and old_grade.status='LOCKED' then raise exception 'Locked grade is protected'; end if;
+ end if;
+ if s.extension_id is not null then
+  select * into ext from public.buklod_classroom_submission_extensions where id=s.extension_id and assignment_id=s.assignment_id;
+  if not found then raise exception 'Extension history unavailable'; end if;
+  deducted:=least(p_raw_score,ext.deduction_points);
+ end if;
+ effective:=p_raw_score-deducted;
+ result:=public.buklod_classroom_grade_submission_v2(p_submission_id,effective,p_feedback,p_release);
+ update public.buklod_education_classroom_submissions set original_score=p_raw_score,deduction_points=deducted where id=p_submission_id;
+ grade_id:=(result->>'grade_id')::uuid;
+ if grade_id is null then raise exception 'Gradebook reconciliation failed'; end if;
+ insert into public.buklod_education_grade_audit(grade_id,changed_by,old_score,new_score,old_status,new_status,reason)
+ values(grade_id,actor,old_grade.score,effective,old_grade.status,case when p_release then 'RELEASED' else 'DRAFT' end,'Submission grade; original score '||p_raw_score::text||'; deduction '||deducted::text);
+ if p_release and s.student_user_id is not null then
+  insert into public.notifications(user_id,title,body,kind,data) values(s.student_user_id,'Activity grade released',a.title||': '||effective::text||' / '||a.points_possible::text,'classroom_grade',jsonb_build_object('classroom_id',s.classroom_id,'assignment_id',a.id));
+ end if;
+ return result||jsonb_build_object('original_score',p_raw_score,'deduction_points',deducted,'effective_score',effective);
+end $$;
+revoke all on function public.buklod_classroom_grade_submission_extended_v1(uuid,numeric,text,boolean) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_grade_submission_extended_v1(uuid,numeric,text,boolean) to authenticated;
