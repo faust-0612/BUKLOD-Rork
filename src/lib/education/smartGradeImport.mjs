@@ -17,6 +17,19 @@ function resolveGradeColumn(header,sheet,items,fallback='AUTO'){
  const weightMatch=raw.match(/(?:\(\s*)?(\d+(?:\.\d+)?)\s*%\s*\)?$/);
  const declaredWeight=weightMatch?Number(weightMatch[1]):null;
  const h=weightMatch?raw.slice(0,weightMatch.index).trim():raw;
+ // Whole-course clinical grade is already an approved equivalent; never route it through a term exam.
+ const rleHeading=/\brle\b|\brelated learning experience\b/i.test(String(sheet));
+ const explicitRle=/^(?:rle|related learning experience)(?:\s+(?:final(?:s)?|final grade|grade|equivalent|final equivalent))?$/.test(h);
+ const genericRle=(fallback==='RLE'||rleHeading)&&/^(?:final grade|final equivalent|rle final grade|rle grade)$/.test(h);
+ if(explicitRle||genericRle){
+   if((ht&&ht!=='FINALS')||/\b(?:prelim|midterm|semi)\b/i.test(String(sheet)))return {reason:'RLE final grade cannot be inferred from a non-final clinical term'};
+   const candidates=items.filter(i=>i.source_ref==='classroom:rle:final:v1'&&Number(i.category_weight)>0);
+   if(candidates.length!==1)return {reason:'Configure the optional RLE component before importing the final clinical grade'};
+   const item=candidates[0];
+   if(declaredWeight!==null&&Math.abs(Number(item.category_weight)-declaredWeight)>0.0001)return {reason:'Workbook RLE weight differs from approved component weight'};
+   return {item};
+ }
+ if(fallback==='RLE')return {reason:'Explicit RLE mode accepts only a whole-course final equivalent column'};
  const withWeight=item=>{
    if(declaredWeight!==null && (!Number.isFinite(declaredWeight)||declaredWeight<0||declaredWeight>100||item.category_weight==null||Math.abs(Number(item.category_weight)-declaredWeight)>0.0001))
      return {reason:'Workbook weight '+declaredWeight+'% differs from or lacks approved category weight'};
@@ -49,7 +62,7 @@ function previewGradeRows(sheets,roster,items,term='AUTO'){
   const hi=sheet.rows.findIndex(row=>row.some(c=>headers.has(normalize(c))||idHeaders.has(normalize(c))));
   if(hi<0){issues.push({sheet:sheet.name,row:0,reason:'No recognized student header'});continue;}
   const h=sheet.rows[hi].map(normalize),ni=h.findIndex(c=>headers.has(c)),ii=h.findIndex(c=>idHeaders.has(c)),columns=[];
-  for(let c=0;c<h.length;c++){if(c===ni||c===ii||!h[c]||ignored.has(h[c]))continue;
+  for(let c=0;c<h.length;c++){if(c===ni||c===ii||!h[c]||(ignored.has(h[c])&&!(h[c]==='final grade'&&(term==='RLE'||/\brle\b/i.test(sheet.name)))))continue;
    const mapped=resolveGradeColumn(h[c],sheet.name,items,term);
    if(mapped.item)columns.push({c,item:mapped.item});
    else issues.push({sheet:sheet.name,row:hi+1,reason:mapped.reason+': '+String(sheet.rows[hi][c])});
@@ -61,10 +74,12 @@ function previewGradeRows(sheets,roster,items,term='AUTO'){
    let student=id?ids.get(id):candidates.length===1?candidates[0]:undefined;
    if(id&&name&&(!student||nameKey(student.display_name)!==nameKey(name)))student=undefined;
    if(!student){issues.push({sheet:sheet.name,row:j+1,reason:'Unmatched or ambiguous student: '+(name||id||'(empty)')});continue;}
-   for(const {c,item} of columns){const val=scoreValue(row[c],Number(item.points_possible));if(val.kind==='missing')continue;if(val.kind==='invalid'){issues.push({sheet:sheet.name,row:j+1,reason:'Invalid score: '+item.title});continue;}
+   for(const {c,item} of columns){const isRle=item.source_ref==='classroom:rle:final:v1';
+    const value=isRle&&typeof row[c]==='string'&&/^\d+(?:\.\d+)?\s*%$/.test(row[c].trim())?row[c].replace('%','').trim():row[c];
+    const val=scoreValue(value,Number(item.points_possible));if(val.kind==='missing')continue;if(val.kind==='invalid'){issues.push({sheet:sheet.name,row:j+1,reason:'Invalid score: '+item.title});continue;}
     const key=item.id+':'+student.student_user_id,existing=cells.get(key);
     if(existing){if(existing.score!==val.score){existing.conflict=true;issues.push({sheet:sheet.name,row:j+1,reason:'Conflicting duplicate: '+name+' / '+item.title});}continue;}
-    const rec={student_id:student.student_user_id,student_name:student.display_name||name,item_id:item.id,item_title:item.title,term_key:item.term_key,category_type:item.category_type??null,score:val.score,sheet:sheet.name,row:j+1,conflict:false};cells.set(key,rec);records.push(rec);if(records.length>2000)throw Error('Import exceeds 2,000 scores; split the file.');
+    const rec={student_id:student.student_user_id,student_name:student.display_name||name,item_id:item.id,item_title:item.title,term_key:isRle?'RLE':item.term_key,category_type:isRle?'RLE':item.category_type??null,score:val.score,sheet:sheet.name,row:j+1,conflict:false};cells.set(key,rec);records.push(rec);if(records.length>2000)throw Error('Import exceeds 2,000 scores; split the file.');
    }
   }
  }
