@@ -7,7 +7,7 @@ alter table public.buklod_education_grades
  add column faculty_override_by uuid references public.profiles(id),
  add constraint buklod_grade_override_shape_v1 check (
    (faculty_override_score is null and faculty_override_reason is null and faculty_override_at is null and faculty_override_by is null)
-   or (faculty_override_score between 0 and 100 and faculty_override_reason is not null
+   or (faculty_override_score is not null and faculty_override_score between 0 and 100 and faculty_override_reason is not null
        and length(trim(faculty_override_reason)) between 5 and 500 and faculty_override_at is not null and faculty_override_by is not null)
  );
 
