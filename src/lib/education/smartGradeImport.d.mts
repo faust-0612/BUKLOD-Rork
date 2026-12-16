@@ -1,6 +1,6 @@
-export type ImportStudent={student_user_id:string;display_name?:string|null;status:string};
+export type ImportStudent={student_user_id:string|null;roster_member_id?:string|null;official_student_no?:string|null;display_name?:string|null;status:string};
 export type ImportItem={id:string;title:string;points_possible:number;term_key:string;category_type?:string|null;category_weight?:number|null;source_ref?:string|null};
-export type ImportRecord={student_id:string;student_name:string;item_id:string;item_title:string;term_key:string;category_type:string|null;score:number;sheet:string;row:number;conflict:boolean};
+export type ImportRecord={student_id:string|null;roster_member_id:string|null;student_name:string;item_id:string;item_title:string;term_key:string;category_type:string|null;score:number;sheet:string;row:number;conflict:boolean};
 export type ImportIssue={sheet:string;row:number;reason:string};
 export function normalize(value:unknown):string;
 export function nameKey(value:unknown):string;
