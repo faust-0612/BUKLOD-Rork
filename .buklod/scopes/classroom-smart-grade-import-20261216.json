@@ -1,0 +1,89 @@
+{
+  "contractVersion": 2,
+  "objective": "Extend existing Classroom gradebook with private Excel/DOCX import, verified roster matching, term-aware exam classification, configurable RLE final component and unified final grade export.",
+  "baseRef": "e1e866ceafd6d462c45248cdd92e1811bb1806f2",
+  "productionBaselineEvidence": "Main e1e866ce verified via GitHub before DEV. Existing Supabase schema and individual gradebook definition inspected read-only. Existing publication remains untouched. No new backend applied.",
+  "chosenApproach": "Reuse existing Classroom roster identities, grade items, grade audit, release RPCs, gradebook and workbook. Add bounded DOCX extraction to existing authenticated roster function and an optional RLE equivalent component.",
+  "selectionRationale": "Keep one canonical gradebook, avoid duplicate source scores, preserve released/locked grades, avoid new paid processing/storage services.",
+  "alternativeApproaches": [
+    "Separate RLE database/parallel gradebook rejected: introduces duplicate authority.",
+    "External AI extraction rejected: unnecessary cost and privacy risk.",
+    "Automatically guess missing assessment maximum or overwrite approved weights rejected: grade integrity."
+  ],
+  "riskAreas": [
+    "classroom-quiz",
+    "backend-security"
+  ],
+  "preserveBehaviors": [
+    "Existing source-owned Quiz and Attendance grades and archive/retirement protections.",
+    "Academic-only classes retain the existing academic formula by default.",
+    "Existing released/locked finals and grade audit history are preserved.",
+    "No production release, points or finance changes."
+  ],
+  "acceptanceChecks": [
+    "11 focused exact-source JavaScript logic tests including pending student identity, DOCX matrices, term detection and RLE arithmetic.",
+    "Verify new RPC authorization, audit, concurrent idempotence, locked grades and optional RLE in isolated database.",
+    "Confirm actual Excel/Word formats, unknown/ambiguous columns, configured weights and transmutation against institution examples.",
+    "Confirm exact-source TypeScript, app/edge integration, final viewer and workbook snapshot parity before RC/production."
+  ],
+  "regressionTests": [
+    "tests/classroom-smart-grade-import-20261216.test.mjs",
+    "supabase/tests/classroom_smart_grade_import_access.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/classroom-smart-grade-import-20261216.json",
+    "src/app/profile/buklod-classroom-grades.tsx",
+    "src/app/profile/buklod-faculty-class.tsx",
+    "src/app/profile/buklod-faculty-final-grades.tsx",
+    "src/components/classroom/ClassroomSmartGradeImport.tsx",
+    "src/lib/education/exportClassCsv.ts",
+    "src/lib/education/smartGradeImport.d.mts",
+    "src/lib/education/smartGradeImport.mjs",
+    "supabase/functions/_shared/classroomGradeWord.mjs",
+    "supabase/functions/buklod-classroom-roster-import/index.ts",
+    "supabase/migrations/20261216214000_classroom_import_grade_rows.sql",
+    "supabase/migrations/20261216215000_classroom_optional_rle_component.sql",
+    "supabase/tests/classroom_smart_grade_import_access.sql",
+    "tests/classroom-smart-grade-import-20261216.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Extend existing Classroom screens and deterministic import/export.",
+      "preservedBehaviors": [
+        "Existing Classroom navigation and faculty approval flow."
+      ],
+      "tests": [
+        "tests/classroom-smart-grade-import-20261216.test.mjs",
+        "supabase/tests/classroom_smart_grade_import_access.sql"
+      ]
+    },
+    {
+      "id": "quiz-classroom",
+      "reason": "Reconcile imported grade data and suggest existing Major Exam mapping.",
+      "preservedBehaviors": [
+        "Keep existing source records, category weights, released grades and archived records."
+      ],
+      "tests": [
+        "tests/classroom-smart-grade-import-20261216.test.mjs",
+        "supabase/tests/classroom_smart_grade_import_access.sql"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Add classroom-owner-only import, roster preview and RLE configuration RPCs and release safeguards.",
+      "preservedBehaviors": [
+        "Deny anonymous/foreign access; retain grade audit and faculty release."
+      ],
+      "tests": [
+        "supabase/tests/classroom_smart_grade_import_access.sql"
+      ]
+    }
+  ],
+  "knownLimits": [
+    "Unknown grade-item headers or unverified maxima are not guessed. Existing grade items are required in this candidate; unrestricted arbitrary-workbook mapping and automatic creation are not complete.",
+    "DOCX flat tables only; legacy DOC, scanned or merged/complex Word tables require conversion or review.",
+    "No production or isolated database execution, TypeScript/edge build, representative school file import, or RC verification yet. Current evidence is source-level only.",
+    "Existing academic 50-base conversion remains in use. Additional institutional transmutation tables are not yet implemented."
+  ]
+}
