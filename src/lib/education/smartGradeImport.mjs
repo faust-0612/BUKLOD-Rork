@@ -1,11 +1,66 @@
-// DEV foundation: deterministic preview only; no mutations or automatic release.
-function normalize(value){return String(value??"").normalize("NFKC").toLowerCase().trim().replace(/\s+/g," ");}
+// DEV: deterministic grade preview; no automatic mutations or release.
+function normalize(value){return String(value??'').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');}
 
-function nameKey(value){const s=normalize(value).replace(/[.,]/g," ").replace(/\s+/g," ").trim();return s.split(" ").sort().join(" ");}
+function nameKey(value){return normalize(value).replace(/[.,]/g,' ').replace(/\s+/g,' ').trim().split(' ').sort().join(' ');}
 
-function scoreValue(value, maximum){if(value===null||value===undefined||String(value).trim()==="")return {kind:"missing"};const s=String(value).trim();if(!/^\d+(?:\.\d+)?$/.test(s)||!Number.isFinite(maximum)||maximum<=0||Number(s)>maximum)return {kind:"invalid"};return {kind:"score",score:Number(s)};}
+function detectTerm(value){const s=normalize(value).replace(/[_–—-]/g,' ');const found=[];if(/\bpre\s*lims?(?:inary)?\b/.test(s))found.push('PRELIM');if(/\bmid\s*terms?\b/.test(s))found.push('MIDTERM');if(/\bsemi(?:\s*finals?)?\b|\bpre\s*finals?\b/.test(s))found.push('SEMIFINALS');if(/\bfinals?\b/.test(s.replace(/\b(?:semi|pre)\s*finals?\b/g,'')))found.push('FINALS');return found.length===1?found[0]:null;}
 
-function previewGradeRows(sheets, roster, items, term){const records=[],issues=[];const names=new Map();const ids=new Map();for(const r of roster){if(r.status!=="ACTIVE")continue;const k=nameKey(r.display_name);if(k){const a=names.get(k)||[];a.push(r);names.set(k,a);}ids.set(normalize(r.student_user_id),r);}const activeItems=items.filter(i=>i.term_key===term);const headers=new Set(["student","student name","name","full name","student full name","student_name","full_name"]);const idHeaders=new Set(["buklod id","student_user_id","student_id"]);const cells=new Map();for(const sheet of sheets){const hi=sheet.rows.findIndex(row=>row.some(c=>headers.has(normalize(c))||idHeaders.has(normalize(c))));if(hi<0){issues.push({sheet:sheet.name,row:0,reason:"No recognized student header"});continue;}const h=sheet.rows[hi].map(normalize);const ni=h.findIndex(c=>headers.has(c));const ii=h.findIndex(c=>idHeaders.has(c));const columns=[];for(let c=0;c<h.length;c++){if(c===ni||c===ii||!h[c])continue;const matches=activeItems.filter(i=>normalize(i.id)===h[c]||normalize(i.title)===h[c]);if(matches.length===1)columns.push({c,item:matches[0]});else if(matches.length>1)issues.push({sheet:sheet.name,row:hi+1,reason:"Ambiguous grade item: "+String(sheet.rows[hi][c])});}if(!columns.length){issues.push({sheet:sheet.name,row:hi+1,reason:"No exact grade item headers for selected term"});continue;}for(let j=hi+1;j<sheet.rows.length;j++){const row=sheet.rows[j];if(!row.some(v=>v!==null&&v!==undefined&&String(v).trim()!==""))continue;const name=ni<0?"":String(row[ni]??"").trim(),id=ii<0?"":normalize(row[ii]);let candidates=name?names.get(nameKey(name))||[]:[];let student=id?ids.get(id):candidates.length===1?candidates[0]:undefined;if(id&&name&&(!student||nameKey(student.display_name)!==nameKey(name)))student=undefined;if(!student){issues.push({sheet:sheet.name,row:j+1,reason:"Unmatched or ambiguous student: "+(name||id||"(empty)")});continue;}for(const {c,item} of columns){const val=scoreValue(row[c],Number(item.points_possible));if(val.kind==="missing")continue;if(val.kind==="invalid"){issues.push({sheet:sheet.name,row:j+1,reason:"Invalid score: "+item.title});continue;}const key=item.id+":"+student.student_user_id;const existing=cells.get(key);if(existing){if(existing.score!==val.score){existing.conflict=true;issues.push({sheet:sheet.name,row:j+1,reason:"Conflicting duplicate: "+name+" / "+item.title});}continue;}const rec={student_id:student.student_user_id,student_name:student.display_name||name,item_id:item.id,item_title:item.title,score:val.score,sheet:sheet.name,row:j+1,conflict:false};cells.set(key,rec);records.push(rec);if(records.length>2000)throw Error("Import exceeds 2,000 scores; split the file.");}}}return {records:records.filter(r=>!r.conflict),issues};}
+function isAmbiguousTerm(value){const s=normalize(value).replace(/[_–—-]/g,' ');let count=0;if(/\bpre\s*lims?(?:inary)?\b/.test(s))count++;if(/\bmid\s*terms?\b/.test(s))count++;if(/\bsemi(?:\s*finals?)?\b|\bpre\s*finals?\b/.test(s))count++;if(/\bfinals?\b/.test(s.replace(/\b(?:semi|pre)\s*finals?\b/g,'')))count++;return count>1;}
 
-function combineComponents(academic,rle,academicWeight,rleRequired){if(!Number.isFinite(academicWeight)||academicWeight<=0||academicWeight>100||(!rleRequired&&academicWeight!==100)||(rleRequired&&academicWeight===100))throw Error("Invalid component weights");const valid=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=100;if(!valid(academic)||rleRequired&&!valid(rle))return null;return academic*academicWeight/100+(rleRequired?rle*(100-academicWeight)/100:0);}
-export { normalize, nameKey, scoreValue, previewGradeRows, combineComponents };
+function isMajorExamLabel(value){const s=normalize(value).replace(/[_–—-]/g,' ');if(/\b(?:practice|review|mock|sample|retake|makeup|make up|quiz\s+\d+)\b/.test(s))return false;if(/\b(?:major\s+exam(?:ination)?s?|periodic\s+exam(?:ination)?s?|term\s+exam(?:ination)?s?)\b/.test(s))return true;return /^(?:pre\s*lims?|mid\s*terms?|semi(?:\s*finals?)?|pre\s*finals?|finals?)(?:\s+(?:exam(?:ination)?|test))?$/.test(s)||/^(?:exam(?:ination)?|test)\s+(?:pre\s*lims?|mid\s*terms?|semi(?:\s*finals?)?|pre\s*finals?|finals?)$/.test(s);}
+
+function scoreValue(value,maximum){if(value===null||value===undefined||String(value).trim()==='')return {kind:'missing'};const s=String(value).trim();if(!/^\d+(?:\.\d+)?$/.test(s)||!Number.isFinite(maximum)||maximum<=0||Number(s)>maximum)return {kind:'invalid'};return {kind:'score',score:Number(s)};}
+
+function resolveGradeColumn(header,sheet,items,fallback='AUTO'){
+ const h=normalize(header),st=detectTerm(sheet),ht=detectTerm(header);
+ if(isAmbiguousTerm(header)||(!ht&&isAmbiguousTerm(sheet))||(st&&ht&&st!==ht))return {reason:'Conflicting or ambiguous term'};
+ const term=ht||st||(fallback==='AUTO'?null:fallback);
+ const scoped=term?items.filter(i=>i.term_key===term):items;
+ const exact=scoped.filter(i=>normalize(i.id)===h||normalize(i.title)===h);
+ if(exact.length===1){
+   if(isMajorExamLabel(h)&&String(exact[0].category_type??'').toUpperCase()!=='EXAM')return {reason:'Period exam must map to configured Major Exam category'};
+   return {item:exact[0]};
+ }
+ if(exact.length>1)return {reason:'Ambiguous grade item'};
+ if(isMajorExamLabel(h)&&term){
+   const exams=scoped.filter(i=>String(i.category_type??'').toUpperCase()==='EXAM'&&normalize(i.title)!=='');
+   if(exams.length===1)return {item:exams[0]};
+   return {reason:exams.length?'Multiple Major Exam items: choose exact title/ID':'No configured Major Exam grade item for '+term};
+ }
+ return {reason:'No exact grade item'};
+}
+
+function previewGradeRows(sheets,roster,items,term='AUTO'){
+ const records=[],issues=[],names=new Map(),ids=new Map(),cells=new Map();
+ for(const r of roster){if(r.status!=='ACTIVE'||!r.student_user_id)continue;const k=nameKey(r.display_name);if(k){const a=names.get(k)||[];a.push(r);names.set(k,a);}ids.set(normalize(r.student_user_id),r);}
+ const headers=new Set(['student','student name','name','full name','student full name','student_name','full_name','student names','name of student','names']);
+ const idHeaders=new Set(['buklod id','student_user_id','student_id']);
+ const ignored=new Set(['no','no.','#','number','student number','student no','student no.','section','remarks','status','total','average','grade','final grade','percentage','rank','weighted grade','transmuted grade']);
+ for(const sheet of sheets){
+  const hi=sheet.rows.findIndex(row=>row.some(c=>headers.has(normalize(c))||idHeaders.has(normalize(c))));
+  if(hi<0){issues.push({sheet:sheet.name,row:0,reason:'No recognized student header'});continue;}
+  const h=sheet.rows[hi].map(normalize),ni=h.findIndex(c=>headers.has(c)),ii=h.findIndex(c=>idHeaders.has(c)),columns=[];
+  for(let c=0;c<h.length;c++){if(c===ni||c===ii||!h[c]||ignored.has(h[c]))continue;
+   const mapped=resolveGradeColumn(h[c],sheet.name,items,term);
+   if(mapped.item)columns.push({c,item:mapped.item});
+   else issues.push({sheet:sheet.name,row:hi+1,reason:mapped.reason+': '+String(sheet.rows[hi][c])});
+  }
+  if(!columns.length){issues.push({sheet:sheet.name,row:hi+1,reason:'No matched grade columns'});continue;}
+  for(let j=hi+1;j<sheet.rows.length;j++){
+   const row=sheet.rows[j];if(!row.some(v=>v!==null&&v!==undefined&&String(v).trim()!==''))continue;
+   const name=ni<0?'':String(row[ni]??'').trim(),id=ii<0?'':normalize(row[ii]);const candidates=name?names.get(nameKey(name))||[]:[];
+   let student=id?ids.get(id):candidates.length===1?candidates[0]:undefined;
+   if(id&&name&&(!student||nameKey(student.display_name)!==nameKey(name)))student=undefined;
+   if(!student){issues.push({sheet:sheet.name,row:j+1,reason:'Unmatched or ambiguous student: '+(name||id||'(empty)')});continue;}
+   for(const {c,item} of columns){const val=scoreValue(row[c],Number(item.points_possible));if(val.kind==='missing')continue;if(val.kind==='invalid'){issues.push({sheet:sheet.name,row:j+1,reason:'Invalid score: '+item.title});continue;}
+    const key=item.id+':'+student.student_user_id,existing=cells.get(key);
+    if(existing){if(existing.score!==val.score){existing.conflict=true;issues.push({sheet:sheet.name,row:j+1,reason:'Conflicting duplicate: '+name+' / '+item.title});}continue;}
+    const rec={student_id:student.student_user_id,student_name:student.display_name||name,item_id:item.id,item_title:item.title,term_key:item.term_key,category_type:item.category_type??null,score:val.score,sheet:sheet.name,row:j+1,conflict:false};cells.set(key,rec);records.push(rec);if(records.length>2000)throw Error('Import exceeds 2,000 scores; split the file.');
+   }
+  }
+ }
+ return {records:records.filter(r=>!r.conflict),issues};
+}
+
+function combineComponents(academic,rle,academicWeight,rleRequired){if(!Number.isFinite(academicWeight)||academicWeight<=0||academicWeight>100||(!rleRequired&&academicWeight!==100)||(rleRequired&&academicWeight===100))throw Error('Invalid component weights');const valid=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=100;if(!valid(academic)||rleRequired&&!valid(rle))return null;return academic*academicWeight/100+(rleRequired?rle*(100-academicWeight)/100:0);}
+export {normalize,nameKey,detectTerm,isMajorExamLabel,scoreValue,resolveGradeColumn,previewGradeRows,combineComponents};
