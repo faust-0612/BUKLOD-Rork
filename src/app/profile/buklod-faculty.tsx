@@ -14,6 +14,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
+import { getMyClusters,type ClusterSummary } from '@/lib/buklodClusters';
+import { academicDate,suggestAcademicCutoffs,semesterDateTerm } from '@/lib/education/smartGradeImport.mjs';
 import { openBuklodQuizFromMain } from '@/lib/buklodQuizEntry';
 import {
   FACULTY_AUTOPILOT_MODULES,
@@ -32,6 +34,8 @@ type Classroom = {
   section_name: string | null;
   school_year: string | null;
   term: string | null;
+  academic_start_date?: string | null;
+  academic_end_date?: string | null;
   status: string;
 };
 
@@ -59,6 +63,14 @@ export default function BuklodFacultyScreen() {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [section, setSection] = useState('');
+  const [schoolYear,setSchoolYear]=useState('');
+  const [semester,setSemester]=useState('');
+  const [startDate,setStartDate]=useState('');
+  const [endDate,setEndDate]=useState('');
+  const [cutoffs,setCutoffs]=useState<string[]>(['','','']);
+  const [clusterChoices,setClusterChoices]=useState<ClusterSummary[]>([]);
+  const [clusterId,setClusterId]=useState('');
+  const [loadingClusters,setLoadingClusters]=useState(false);
   const [busy, setBusy] = useState(false);
   const { theme } = useBuklodPresentation();
 
@@ -74,7 +86,7 @@ export default function BuklodFacultyScreen() {
 
     const { data: classroomRows, error } = await supabase
       .from('buklod_education_classrooms')
-      .select('id,name,subject_code,section_name,school_year,term,status')
+      .select('id,name,subject_code,section_name,school_year,term,academic_start_date,academic_end_date,status')
       .eq('faculty_user_id', uid)
       .order('created_at', { ascending: false });
 
@@ -155,19 +167,28 @@ export default function BuklodFacultyScreen() {
     setPendingModule(null);
   };
 
+  const beginCreate=async()=>{
+    setShowCreate(true);
+    setLoadingClusters(true);
+    try{
+      const rows=await getMyClusters();
+      setClusterChoices(rows.filter(r=>r.is_admin&&r.membership_status==='ACTIVE'&&r.scope_status==='ACTIVE'));
+    }catch(e:any){Alert.alert('Select Cluster',e?.message??'Could not load your Clusters.');}
+    finally{setLoadingClusters(false);}
+  };
   const createClass = async () => {
-    if (!name.trim()) {
-      return Alert.alert('Create Class', 'Enter a class/subject name.');
+    if(!name.trim()||!section.trim()||!schoolYear.trim()||!semester.trim()||!clusterId||!academicDate(startDate)||!academicDate(endDate)||!semesterDateTerm(startDate,endDate,cutoffs,startDate)){
+      return Alert.alert('Create Class','Enter subject, section, school year, semester, valid coverage dates, three period end dates and select the Cluster. Suggested dates can be adjusted.');
     }
 
     setBusy(true);
     try {
       const { error } = await (supabase as any).rpc(
-        'buklod_education_create_classroom_with_owner_v1',
+        'buklod_classroom_create_dated_v1',
         {
           p_name: name.trim(),
           p_subject_code: code.trim() || null,
-          p_section_name: section.trim() || null,
+          p_section_name:section.trim(),p_school_year:schoolYear.trim(),p_semester:semester.trim(),p_start_date:startDate,p_end_date:endDate,p_cutoffs:cutoffs,p_scope_id:clusterId,
         }
       );
 
@@ -175,7 +196,7 @@ export default function BuklodFacultyScreen() {
 
       setName('');
       setCode('');
-      setSection('');
+      setSection('');setSchoolYear('');setSemester('');setStartDate('');setEndDate('');setCutoffs(['','','']);setClusterId('');
       setShowCreate(false);
       await load();
     } catch (error: any) {
@@ -219,7 +240,7 @@ export default function BuklodFacultyScreen() {
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>My Class</Text>
-          <Pressable style={styles.primarySmall} onPress={() => setShowCreate(true)}>
+          <Pressable style={styles.primarySmall} onPress={()=>void beginCreate()}>
             <MaterialCommunityIcons name="plus" size={19} color="#fff" />
             <Text style={styles.primarySmallText}>Create</Text>
           </Pressable>
@@ -251,7 +272,7 @@ export default function BuklodFacultyScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.classTitle}>{item.name}</Text>
                 <Text style={styles.classMeta}>
-                  {[item.subject_code, item.section_name].filter(Boolean).join(' • ') || 'Active classroom'}
+                  {[item.subject_code,item.section_name,item.school_year,item.term,item.academic_start_date&&item.academic_end_date?item.academic_start_date+' – '+item.academic_end_date:null].filter(Boolean).join(' • ') || 'Active classroom'}
                 </Text>
               </View>
             </Pressable>
@@ -379,7 +400,7 @@ export default function BuklodFacultyScreen() {
 
       <Modal visible={showCreate} transparent animationType="fade" onRequestClose={() => setShowCreate(false)}>
         <View style={styles.modalShade}>
-          <View style={styles.modalCard}>
+          <ScrollView style={[styles.modalCard,{maxHeight:'90%'}]} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>Create Class</Text>
 
             <Text style={styles.label}>Class / Subject Name</Text>
@@ -390,6 +411,18 @@ export default function BuklodFacultyScreen() {
 
             <Text style={styles.label}>Section</Text>
             <TextInput value={section} onChangeText={setSection} placeholder="e.g. BSN 3A" style={styles.input} />
+            <Text style={styles.label}>School year</Text>
+            <TextInput value={schoolYear} onChangeText={setSchoolYear} placeholder="2026–2027" style={styles.input}/>
+            <Text style={styles.label}>Semester / covered months</Text>
+            <TextInput value={semester} onChangeText={setSemester} placeholder="1st Semester or August–December" style={styles.input}/>
+            <Text style={styles.label}>Coverage start / end (YYYY-MM-DD)</Text>
+            <TextInput value={startDate} onChangeText={v=>{setStartDate(v);setCutoffs(['','','']);}} placeholder="YYYY-MM-DD" style={styles.input}/>
+            <TextInput value={endDate} onChangeText={v=>{setEndDate(v);setCutoffs(['','','']);}} placeholder="YYYY-MM-DD" style={styles.input}/>
+            <Pressable onPress={()=>{const dates=suggestAcademicCutoffs(startDate,endDate);if(dates.length!==3)return Alert.alert('Dates','Enter a valid coverage range first.');setCutoffs(dates);}}><Text style={{color:'#1f7a3f',fontWeight:'800',paddingVertical:8}}>Suggest four grading periods</Text></Pressable>
+            {['Prelim ends','Midterm ends','Semifinals ends'].map((label,i)=><View key={label}><Text style={styles.label}>{label}</Text><TextInput value={cutoffs[i]} onChangeText={v=>setCutoffs(old=>old.map((x,j)=>i===j?v:x))} placeholder="YYYY-MM-DD" style={styles.input}/></View>)}
+            <Text style={styles.label}>Enrollment Cluster</Text>
+            {loadingClusters?<Text>Loading your Clusters…</Text>:clusterChoices.length===0?<Text>No eligible Cluster. Create or join an administered Cluster first.</Text>:clusterChoices.map(c=><Pressable key={c.scope_id} onPress={()=>{setClusterId(c.scope_id);if(!section.trim())setSection(c.name);}} style={[styles.classCard,clusterId===c.scope_id&&{borderColor:'#1f7a3f',borderWidth:2}]}><Text style={styles.classTitle}>{clusterId===c.scope_id?'✓ ':''}{c.name}</Text></Pressable>)}
+
 
             <View style={styles.modalActions}>
               <Pressable style={styles.secondary} onPress={() => setShowCreate(false)}>
@@ -399,7 +432,7 @@ export default function BuklodFacultyScreen() {
                 <Text style={styles.primaryText}>{busy ? 'Creating...' : 'Create Class'}</Text>
               </Pressable>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -422,7 +455,7 @@ export default function BuklodFacultyScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.classTitle}>{item.name}</Text>
                   <Text style={styles.classMeta}>
-                    {[item.subject_code, item.section_name].filter(Boolean).join(' • ') || 'Active classroom'}
+                    {[item.subject_code,item.section_name,item.school_year,item.term,item.academic_start_date&&item.academic_end_date?item.academic_start_date+' – '+item.academic_end_date:null].filter(Boolean).join(' • ') || 'Active classroom'}
                   </Text>
                 </View>
               </Pressable>
