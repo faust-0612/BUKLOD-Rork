@@ -1,0 +1,35 @@
+{
+  "contractVersion": 2,
+  "objective": "Create a private read-only export and offline restoration check for the retired hosted music library.",
+  "baseRef": "e701dd8be1758dbf7dabc3af4c17773cdccb66df",
+  "productionBaselineEvidence": "Live aggregate path join confirmed 253 matching library objects, no unmatched objects. 685392467 bytes and 25 linked post creatives required. No live export yet.",
+  "chosenApproach": "Authenticated private API downloads with source size and ETag checks, encrypted AES-GCM files and SHA-256 verification of every restored object.",
+  "selectionRationale": "Verify exact scope and original content before allowing any separate reclamation decision.",
+  "alternativeApproaches": [
+    "Metadata-only backup loses original audio.",
+    "Unencrypted exports risk exposing private media and associations."
+  ],
+  "acceptanceChecks": [
+    "Reject missing associations and mismatched sizes or content.",
+    "Abort on changed source manifest.",
+    "Verify offline reconstruction and reject wrong keys or tampering."
+  ],
+  "preserveBehaviors": [
+    "Keep all catalog, object and post rows intact.",
+    "No public URLs, external uploads, new services or plaintext backup files.",
+    "No user-facing runtime or finance changes."
+  ],
+  "riskAreas": [
+    "archive-security",
+    "offline restoration"
+  ],
+  "regressionTests": [
+    "tests/lean-music-archive-security.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-music-archive.json",
+    "tests/lean-music-archive-security.test.mjs",
+    "scripts/lean-music-archive.mjs"
+  ],
+  "lockedFeatureChanges": []
+}

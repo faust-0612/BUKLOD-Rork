@@ -5,12 +5,12 @@
 
 export const SCALE_LIMITS = {
   /** Newest connect history page fetched when a thread opens. */
-  connectHistory: 120,
+  connectHistory: 48,
   /**
    * Older-page size when the reader reaches the top of a thread.
    * Kept below the opening page so each scroll-up stays bounded.
    */
-  connectOlderPage: 80,
+  connectOlderPage: 32,
   /**
    * FlatList virtualization budget. This is not a history ceiling.
    * Older pages keep loading until the thread itself has no earlier message.

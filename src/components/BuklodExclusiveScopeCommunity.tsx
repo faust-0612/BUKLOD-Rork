@@ -1,3 +1,5 @@
+import { wallPhotoCapacity, WALL_STORAGE_NOTICE, checkWallPhotoCapacity } from '@/lib/communityWallLean';
+import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import { WallPostStyleEditor } from '@/components/BuklodWallPostDesignPicker';
 import { useWallPostStyles, authorizeWallPostStyle, DEFAULT_WALL_POST_STYLE, persistWallPostStyle, isDefaultWallPostStyle, type WallPostStyle } from '@/lib/buklodWallPostStylePersistence';
@@ -197,7 +199,7 @@ import {
   mapWithConcurrency,
   persistCommunityVideoPoster,
 } from '@/lib/uploadCommunityVideoFile';
-import { COMMUNITY_MAX_PHOTOS } from '@/lib/buklodCommunityMediaLimits';
+import { WALL_NEW_PHOTOS as COMMUNITY_MAX_PHOTOS, checkWallDraft, WALL_NOTICE } from '@/lib/communityWallLean';
 import { pickCommunityPhotos, pickCommunityGallery } from '@/lib/buklodPickCommunityPhotos';
 import {
   attachCommunityPostMedia,
@@ -559,6 +561,7 @@ function ScopedCommunitySession({
     isConnected,
     isInternetReachable,
   } = useNetwork();
+  const photoCapacity = wallPhotoCapacity(useRuntimeConfig().config?.features);
   const scopedOnline =
     isConnected &&
     isInternetReachable !== false;
@@ -985,7 +988,7 @@ function ScopedCommunitySession({
     user?.id,
   ]);
   const scopeMediaLoadSeqRef = useRef(0);
-  const feedLimitRef = useRef(20);
+  const feedLimitRef = useRef(12);
   const feedFlightRef = useRef<number | null>(null);
   const feedQueuedRef = useRef(false);
   const feedRetryUsedRef = useRef(false);
@@ -1197,7 +1200,7 @@ function ScopedCommunitySession({
 
   useEffect(
     () => {
-      feedLimitRef.current = 20;
+      feedLimitRef.current = 12;
       feedQueuedRef.current = false;
       feedRetryUsedRef.current = false;
       feedUserScrolledRef.current = false;
@@ -1402,6 +1405,7 @@ function ScopedCommunitySession({
   /* PATCH_186B_PHOTO_EDITOR_SCOPE_FLOW */
   const choosePhoto =
     async () => {
+      if (!photoCapacity) return Alert.alert('Community', WALL_STORAGE_NOTICE);
       try {
         const picked =
           await pickCommunityPhotos({
@@ -1652,6 +1656,7 @@ function ScopedCommunitySession({
 
   const chooseGallery =
     async () => {
+      if (!photoCapacity) return Alert.alert('Community', WALL_STORAGE_NOTICE);
       if (busy || wallVideoBusy) {
         return;
       }
@@ -1828,6 +1833,9 @@ function ScopedCommunitySession({
         return;
       }
 
+      if (photos.length && !photoCapacity) return Alert.alert('Community', WALL_STORAGE_NOTICE);
+      try { checkWallDraft(photos, !!wallVideo || !!communityGif || !!reel); }
+      catch { return Alert.alert('Community', WALL_NOTICE); }
       if (
         mode === 'reels' ||
         !!reel ||
@@ -1881,7 +1889,7 @@ function ScopedCommunitySession({
       ) {
         Alert.alert(
           'BUKLOD',
-          'A GIF stays on its own. Gallery can hold 1 video and up to 10 photos.'
+          WALL_NOTICE
         );
 
         return;
@@ -3093,6 +3101,7 @@ function ScopedCommunitySession({
         onEdit={
           item.is_owner
             ? async (nextBody, nextPhotos) => {
+       checkWallPhotoCapacity(photoCapacity, nextPhotos);
                 const saved =
                   await saveCommunityPostEdit({
                     postId: item.id,
@@ -4152,7 +4161,7 @@ return (
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Add photos or video to scoped community post"
+                accessibilityLabel="Add one photo to scoped community post"
                 disabled={busy || wallVideoBusy}
                 onPress={() => {
                   setWallComposerOpen(true);

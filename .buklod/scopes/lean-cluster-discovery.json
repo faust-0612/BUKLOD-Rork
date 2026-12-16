@@ -1,0 +1,60 @@
+{
+  "contractVersion": 2,
+  "objective": "Reduce initial Cluster directory RPC fan-out for issue 1330.",
+  "baseRef": "de11ff52b37f15aa4f412369473c917c17554eec",
+  "productionBaselineEvidence": "Live database exceeds owner capacity limit. Production OTA and installed client parity remain unverified.",
+  "chosenApproach": "Defer Cluster discovery until Explore opens and cache default results separately from memberships.",
+  "selectionRationale": "Hidden Explore results delay membership rendering. Independent timestamps avoid reusing missing discovery results.",
+  "alternativeApproaches": [
+    "Eagerly read both lists on every visit, retaining the startup cost.",
+    "Remove discovery entirely, breaking membership discovery."
+  ],
+  "acceptanceChecks": [
+    "Open My Clusters with no discovery read.",
+    "Explore fetches results on demand.",
+    "Stale and offline requests do not replace saved results."
+  ],
+  "preserveBehaviors": [
+    "Keep membership reads and mutation refresh scoped to the current owner.",
+    "Preserve saved memberships offline and reject stale replies.",
+    "Keep Explore search available on demand."
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "faith-cluster"
+  ],
+  "regressionTests": [
+    "tests/lean-cluster-navigation-discovery.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-cluster-discovery.json",
+    "src/app/clusters/index.tsx",
+    "tests/lean-cluster-navigation-discovery.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Defer Cluster discovery until Explore opens and cache default results separately from memberships.",
+      "preservedBehaviors": [
+        "Keep membership reads and mutation refresh scoped to the current owner.",
+        "Preserve saved memberships offline and reject stale replies.",
+        "Keep Explore search available on demand."
+      ],
+      "tests": [
+        "tests/lean-cluster-navigation-discovery.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Defer Cluster discovery until Explore opens and cache default results separately from memberships.",
+      "preservedBehaviors": [
+        "Keep membership reads and mutation refresh scoped to the current owner.",
+        "Preserve saved memberships offline and reject stale replies.",
+        "Keep Explore search available on demand."
+      ],
+      "tests": [
+        "tests/lean-cluster-navigation-discovery.test.mjs"
+      ]
+    }
+  ]
+}

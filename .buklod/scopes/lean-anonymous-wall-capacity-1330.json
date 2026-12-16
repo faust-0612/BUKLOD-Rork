@@ -1,0 +1,65 @@
+{
+  "contractVersion": 2,
+  "objective": "Close the old-client service-role anonymous Wall signing gap while optional photo capacity is exhausted.",
+  "baseRef": "3d06d5d9d99c08c527bacde67833b239e3378924",
+  "productionBaselineEvidence": "Live feature_flags query returned no wall_photo_capacity_available rows. Merged #1338 pauses optional client photo uploads, but existing anonymous upload Edge Function signs with service role. Live function v26 is active; production replacement not yet verified.",
+  "chosenApproach": "Require exactly one system-wide enabled capacity flag before issuing anonymous photo URL. Missing, false, ambiguous, or failed lookup returns 409. Keep existing JPEG/100 KiB guard.",
+  "selectionRationale": "Avoid old-client bypass without blocking text posts or applying a shared bucket-wide policy.",
+  "alternativeApproaches": [
+    "Block all community-media objects, which would disrupt retained educational and evidence paths.",
+    "Rely solely on updated clients, which does not cover older clients."
+  ],
+  "acceptanceChecks": [
+    "No signing under missing/false/ambiguous capacity or failed lookup.",
+    "True system capacity preserves bounded JPEG signing.",
+    "Existing authentication and moderation unchanged.",
+    "Verify applicable checks and real signed upload behavior before release."
+  ],
+  "preserveBehaviors": [
+    "Authenticated identity check stays before the signer; only explicit system-wide capacity permits new anonymous optional Wall photos.",
+    "Text posting, existing media reads, moderation, formation, assessment, ads and reward flows are unchanged.",
+    "No new public endpoint, service, credentials or paid infrastructure."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "wall-media"
+  ],
+  "regressionTests": [
+    "tests/lean-anonymous-wall-capacity-security-1330.test.mjs",
+    "supabase/tests/lean_anonymous_wall_capacity_security.sql"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-anonymous-wall-capacity-1330.json",
+    "tests/lean-anonymous-wall-capacity-security-1330.test.mjs",
+    "supabase/functions/buklod-community-ai/index.ts",
+    "supabase/tests/lean_anonymous_wall_capacity_security.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Close privileged anonymous signing bypass of approved optional photo capacity restriction.",
+      "preservedBehaviors": [
+        "Authenticated identity check stays before the signer; only explicit system-wide capacity permits new anonymous optional Wall photos.",
+        "Text posting, existing media reads, moderation, formation, assessment, ads and reward flows are unchanged.",
+        "No new public endpoint, service, credentials or paid infrastructure."
+      ],
+      "tests": [
+        "tests/lean-anonymous-wall-capacity-security-1330.test.mjs",
+        "supabase/tests/lean_anonymous_wall_capacity_security.sql"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Close privileged anonymous signing bypass of approved optional photo capacity restriction.",
+      "preservedBehaviors": [
+        "Authenticated identity check stays before the signer; only explicit system-wide capacity permits new anonymous optional Wall photos.",
+        "Text posting, existing media reads, moderation, formation, assessment, ads and reward flows are unchanged.",
+        "No new public endpoint, service, credentials or paid infrastructure."
+      ],
+      "tests": [
+        "tests/lean-anonymous-wall-capacity-security-1330.test.mjs",
+        "supabase/tests/lean_anonymous_wall_capacity_security.sql"
+      ]
+    }
+  ]
+}

@@ -245,8 +245,8 @@ async function run() {
     await legacyCheck(backend);
     if(before[step]===0) assert.equal(await manifest(runtime),null,'Unexpected production Genesis update');
     if(step==='reserve'||step==='publish'){
-      await verifySource({group:backend.stagingGroup,updateId:'01a26a4e-d9ce-79bc-be9b-85d5f2f14024',
-        branch:'genesis-conso-206-rc-staging-20261212',bundleSha256:policy.bundle});
+      await verifySource({group:backend.stagingGroup,updateId:'01a27c3d-e932-789c-9053-0ea0a2a8f818',
+        branch:'genesis-conso-206-rc-staging-1344-2452ec5ef238',bundleSha256:policy.bundle});
     } else await candidate(backend);
     if(before[step]>0){
       const h=backend.health;

@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "objective": "Bind protected Genesis delivery to the Free-First consolidated Android export including Music Manager.",
+  "baseRef": "df874bc044e304fdf103674aaf776ec2d2f99e07",
+  "productionBaselineEvidence": "Android QA 49682091675 and preservation 49682773169 verified. Device verification skipped by owner. No production promotion. Exact staging 49683106575 verified group dcc0f007-2a41-4e26-9f28-75e8958e02db update 01a27c3d-e932-789c-9053-0ea0a2a8f818 SHA256 2452ec5ef238ce59bca0929f1b0cd3b260f4f3e93f2594666918f9ca611428b2. Production mapping unchanged.",
+  "chosenApproach": "Advance the exact approved pins together while retaining all signature, rollback, finance and delivery checks.",
+  "selectionRationale": "Previous staging predates the merged Wall and Music Manager changes.",
+  "preserveBehaviors": [
+    "Preserve immutable Android source and wrapper verification, independent signed evidence, legacy route and financial gates."
+  ],
+  "alternativeApproaches": [
+    "Reject rebuilding an already verified bundle.",
+    "Reject using the prior staging receipt for new bytes."
+  ],
+  "acceptanceChecks": [
+    "Reject mixed prior and current receipt identities.",
+    "Require the verified Free-First bundle on the isolated staging branch."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-android-production-promotion.test.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "allowedPaths": [
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    ".github/workflows/genesis-android-production-promotion.yml",
+    "tests/genesis-android-production-promotion.test.cjs",
+    ".buklod/scopes/music-1344-genesis-delivery.json",
+    "scripts/genesis-release-policy.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Bind protected Genesis delivery to the Free-First consolidated Android export including Music Manager.",
+      "preservedBehaviors": [
+        "Preserve immutable Android source and wrapper verification, independent signed evidence, legacy route and financial gates."
+      ],
+      "tests": [
+        "tests/genesis-android-production-promotion.test.cjs",
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

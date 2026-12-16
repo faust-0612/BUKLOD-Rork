@@ -1,3 +1,4 @@
+import { wallPhotoCapacity, WALL_STORAGE_NOTICE, checkWallPhotoCapacity } from '@/lib/communityWallLean';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { GenesisFirstLightScene } from '@/features/season2/genesis/GenesisFirstLightScene';
 import { wallAudioMixEnabled } from '@/lib/buklodWallAudioReleaseFlags';
@@ -42,7 +43,7 @@ import { uploadCommunityVideoFile, uploadCommunityPhotoFile, uploadCommunityGifF
 import { stageSharedCommentGif, discardStagedSharedCommentGif } from '@/lib/buklodCommentGifShare';
 import { rememberActiveCommentGifTarget, getActiveCommentGifTarget, forgetActiveCommentGifTarget } from '@/lib/buklodCommentGifTarget';
 import { saveWallCommentTextDraft, loadWallCommentTextDraft, clearWallCommentTextDraft } from '@/lib/buklodNavigationDraftRecovery';
-import { COMMUNITY_MAX_PHOTOS } from '@/lib/buklodCommunityMediaLimits';
+import { WALL_NEW_PHOTOS as COMMUNITY_MAX_PHOTOS, checkWallDraft, WALL_NOTICE } from '@/lib/communityWallLean';
 import { pickCommunityPhotos, pickCommunityGallery } from '@/lib/buklodPickCommunityPhotos';
 import {
   attachCommunityPostMedia,
@@ -648,7 +649,9 @@ function LegacyPublicBuklodScreen(){
  const communityMediaUrlCacheRef=
   useRef<Record<string,{url:string;at:number}>>({});
 
- const {featureEnabled}=useRuntimeConfig(); const {user,profile}=useAuth();
+ const {featureEnabled,config:wallConfig}=useRuntimeConfig();
+ const photoCapacity=wallPhotoCapacity(wallConfig?.features);
+ const {user,profile}=useAuth();
  const communityOnline=
   isConnected && isInternetReachable!==false;
  const communityOnlineRef=useRef(communityOnline);
@@ -2924,6 +2927,7 @@ const load=useCallback(async(options?:{
 
  const pickPhoto=
   async()=>{
+   if(!photoCapacity)return Alert.alert('Community', WALL_STORAGE_NOTICE);
    try{
     setPhotoBusy(true);
 
@@ -3060,6 +3064,7 @@ const load=useCallback(async(options?:{
 
  const pickWallGallery186O=
   async()=>{
+   if(!photoCapacity)return Alert.alert('Community', WALL_STORAGE_NOTICE);
    if(
     busy ||
     videoBusy186O
@@ -3142,6 +3147,9 @@ const load=useCallback(async(options?:{
   if(wallDraftRevisionRef.current!==submittedDraftRevision){
    return Alert.alert('Draft changed','Your current draft was kept. Review it and try again.');
   }
+  if(photos.length && !photoCapacity)return Alert.alert('Community', WALL_STORAGE_NOTICE);
+  try { checkWallDraft(photos, !!wallVideo186O || !!communityGif); }
+  catch { return Alert.alert('Community', WALL_NOTICE); }
   if(recovering&&audience!=='public'){
    return Alert.alert('Saved public post','Select PUBLIC before retrying this saved upload. Nothing has been published.');
   }
@@ -3181,7 +3189,7 @@ const load=useCallback(async(options?:{
    ){
     return Alert.alert(
      'BUKLOD',
-     'Write a message, add a GIF, photos, or a video.'
+     'Write a message or add one photo.'
     );
    }
 
@@ -3191,7 +3199,7 @@ const load=useCallback(async(options?:{
    ){
     return Alert.alert(
      'BUKLOD',
-     'A GIF stays on its own. Gallery can hold 1 video and up to 10 photos.'
+     WALL_NOTICE
     );
    }
 
@@ -3269,6 +3277,8 @@ const load=useCallback(async(options?:{
     await outbox.acquire(submitOwner,existing.operationId);
     stagedOperationId=existing.operationId;stagedActive=true;
     const recovered=await outbox.restore(submitOwner,existing.operationId);
+    if(recovered.assets.length && !photoCapacity)throw Error(WALL_STORAGE_NOTICE);
+    checkWallDraft(recovered.assets, !!recovered.draft.videoDurationSeconds);
     if(recovered.draft.mentionIds.length||!['reflection','testimony','encouragement','discussion'].includes(recovered.draft.category))throw Error('Saved upload needs manual review.');
     // The journal accepts only basic public drafts. Never inherit a scope,
     // mentions or creative options from the currently open composer.
@@ -5941,7 +5951,7 @@ const communityFeedRows =
      </Pressable>
      <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Add photos or video to Community post"
+      accessibilityLabel="Add one photo to Community post"
       disabled={busy || videoBusy186O}
       onPress={() => {
        setCommunityComposerOpen(true);
@@ -6152,7 +6162,7 @@ const communityFeedRows =
      </Text>
     )}
     <Text style={[shared.muted,{marginBottom:8,fontSize:10}]}>
-      1 video and up to {COMMUNITY_MAX_PHOTOS} photos. Tap a photo to open it. Hold a photo to edit or remove it. Video up to 1 GB / 30 min.
+      {photoCapacity ? 'One static photo, compressed to 100 KiB or less. Hold to edit or remove.' : WALL_STORAGE_NOTICE}
     </Text>
     
     {!!wallVideo186O&&(
@@ -6456,6 +6466,7 @@ const communityFeedRows =
       maxPhotos={COMMUNITY_MAX_PHOTOS}
       photos={communityPostEditPhotos(item)}
       onEdit={async (nextBody, nextPhotos) => {
+       checkWallPhotoCapacity(photoCapacity, nextPhotos);
        const saved = await saveCommunityPostEdit({
         postId: item.id,
         userId: String(user?.id ?? ''),

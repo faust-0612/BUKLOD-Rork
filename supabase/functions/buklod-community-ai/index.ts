@@ -89,10 +89,19 @@ Deno.serve(async (req: Request) => {
     const action = String(body?.action ?? '').trim();
 
     if (action === 'anonymous_upload_url') {
+      // Fail closed on optional Wall media while storage is over budget.
+      // This service-role signer bypasses Storage RLS; use only the explicit
+      // system-wide capacity flag, never a caller-provided value or scope override.
+      const { data: capacity, error: capacityError } = await admin.from('feature_flags')
+        .select('enabled').eq('feature_key', 'wall_photo_capacity_available')
+        .eq('scope', 'system').limit(2);
+      if (capacityError || capacity?.length !== 1 || capacity[0].enabled !== true) {
+        return json({ error: 'New Wall photos are paused to save storage. You can still post text.' }, 409);
+      }
       const mime = String(body?.mime_type ?? '').toLowerCase();
       const size = Number(body?.size_bytes ?? 0);
       if (mime !== 'image/jpeg') return json({ error: 'Anonymous Community media must be JPEG.' }, 400);
-      if (!Number.isFinite(size) || size < 1 || size > 5 * 1024 * 1024) return json({ error: 'Anonymous Community photos are limited to 5 MB.' }, 400);
+      if (!Number.isSafeInteger(size) || size < 1 || size > 100 * 1024) return json({ error: 'Anonymous Community photos are limited to 100 KiB.' }, 400);
       const storagePath = `anonymous-media/${crypto.randomUUID()}.jpg`;
       const { data: signed, error: signedError } = await admin.storage.from('community-media').createSignedUploadUrl(storagePath, { upsert: false });
       if (signedError || !signed?.signedUrl) throw signedError ?? new Error('Could not prepare anonymous upload.');

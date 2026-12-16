@@ -1,3 +1,5 @@
+import { wallPhotoCapacity, checkWallPhotoCapacity } from '@/lib/communityWallLean';
+import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import { BuklodExpandableWallCaption } from '@/components/BuklodExpandableWallCaption';
 import { useWallPostStyles } from '@/lib/buklodWallPostStylePersistence';
 /* PATCH_161A_COMMENT_REPLIES */
@@ -76,6 +78,7 @@ export default function PostDetail(){
 
  const {id,focusCommentId,openComments}=useLocalSearchParams<{id:string;focusCommentId?:string;openComments?:string}>();
  const {user}=useAuth();
+ const photoCapacity=wallPhotoCapacity(useRuntimeConfig().config?.features);
  const {theme}=useBuklodTheme();
  const s=useMemo(()=>createPostDetailStyles(theme),[theme]);
  const detailScrollRef=useRef<ScrollView|null>(null);
@@ -457,6 +460,7 @@ export default function PostDetail(){
       maxPhotos={COMMUNITY_MAX_PHOTOS}
       photos={communityPostEditPhotos(post)}
       onEdit={async (nextBody, nextPhotos) => {
+       checkWallPhotoCapacity(photoCapacity, nextPhotos);
        const saved = await saveCommunityPostEdit({
         postId: post.id,
         userId: String(user?.id ?? ''),

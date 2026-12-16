@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 const read = p => readFileSync(new URL('../'+p, import.meta.url),'utf8');
 test('scoped feed starts small and does not show a blocking read error',()=>{
  const s=read('src/components/BuklodExclusiveScopeCommunity.tsx');
- assert.match(s,/feedLimitRef = useRef\(20\)/);
+ assert.match(s,/feedLimitRef = useRef\(12\)/);
+ assert.match(s,/feedLimitRef.current = 12;/);
  assert.match(s,/p_limit:\s*feedLimitRef.current/);
  assert.match(s,/Math.min\(120, feedLimitRef.current \+ 20\)/);
  assert.match(s,/feedFlightRef.current === scopeMediaLoadSeqRef.current/);

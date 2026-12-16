@@ -15,7 +15,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomHeader';
 import { FacultyGate } from '@/components/faculty/FacultyGate';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
-import { exportEducationClassCsv } from '@/lib/education/exportClassCsv';
+import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
+import { downloadAcademicArchive, exportAcademicSnapshot } from '@/lib/education/exportAcademicSnapshot';
+import { getMyClusters, type ClusterSummary } from '@/lib/buklodClusters';
 import { FACULTY_AUTOPILOT_MODULES, openFacultyAutopilotModule } from '@/lib/education/facultyAutopilot';
 import { supabase } from '@/lib/supabase';
 
@@ -32,6 +34,7 @@ type Category = {
   term_key: string;
   name: string;
   weight_percent: number;
+  category_type?: string;
 };
 
 type GradeItem = {
@@ -41,6 +44,9 @@ type GradeItem = {
   category_id: string | null;
   term_key: string;
 };
+
+type AcademicSource = { id?: string; exam_id?: string; section_id?: string; title: string; section_name?: string; starts_at?: string; category_id?: string | null; present_score?: number; late_score?: number; absent_score?: number; excused_score?: number | null };
+type SourceCatalog = {attendance: AcademicSource[]; quiz: AcademicSource[]};
 
 const TERM_KEYS = ['PRELIM', 'MIDTERM', 'SEMIFINALS', 'FINALS'];
 
@@ -60,15 +66,34 @@ export default function BuklodFacultyClassScreen() {
   const [gradeReason, setGradeReason] = useState('Manual faculty entry');
   const [showGrade, setShowGrade] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [receipt,setReceipt] = useState<{classroomId:string;snapshotId:string}|null>(null);
+  const [archived,setArchived] = useState('');
+  const [snapshotBusy, setSnapshotBusy] = useState(false);
+  const [clusterChoices, setClusterChoices] = useState<ClusterSummary[] | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [sourceCatalog, setSourceCatalog] = useState<SourceCatalog | null>(null);
+  const [sourceSearch, setSourceSearch] = useState('');
+  const [sourceKind, setSourceKind] = useState<'attendance' | 'quiz'>('attendance');
+  const [sourceSelected, setSourceSelected] = useState<AcademicSource | null>(null);
+  const [sourceCategory, setSourceCategory] = useState('');
+  const [presentScore, setPresentScore] = useState('');
+  const [lateScore, setLateScore] = useState('');
+  const [absentScore, setAbsentScore] = useState('');
+  const [excusedScore, setExcusedScore] = useState('');
+  const [sourceBusy, setSourceBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!classroomId) return;
 
+    const room = await supabase.from('buklod_education_classrooms').select('status').eq('id',classroomId).single();
+    if (room.error) throw room.error;
+    if (room.data.status==='ARCHIVED') { setArchived(classroomId); return; }
     const [studentRes, categoryRes, gradeItemRes] = await Promise.all([
       supabase.rpc('buklod_education_roster_v1', { p_classroom_id: classroomId }),
       supabase
         .from('buklod_education_grade_categories')
-        .select('id,term_key,name,weight_percent')
+        .select('id,term_key,name,weight_percent,category_type')
         .eq('classroom_id', classroomId)
         .order('created_at', { ascending: true }),
       supabase
@@ -162,13 +187,129 @@ export default function BuklodFacultyClassScreen() {
     Alert.alert('Grade Released', 'The released item can now contribute to the term/final grade engine.');
   };
 
-  const exportCsv = async () => {
+  const exportWorkbook = async () => {
     try {
-      await exportEducationClassCsv(classroomId, classroomName);
+      await exportEducationClassWorkbook(classroomId, classroomName);
     } catch (error) {
       Alert.alert('Export', error instanceof Error ? error.message : 'Export failed.');
     }
   };
+
+  const chooseCluster = async () => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    try {
+      const rows = await getMyClusters();
+      setClusterChoices(rows.filter(row => row.is_admin && row.membership_status === 'ACTIVE' && row.scope_status === 'ACTIVE'));
+    } catch (error) {
+      Alert.alert('Link Cluster', (error as any)?.message ?? 'Could not load Clusters.');
+    } finally { setLinkBusy(false); }
+  };
+  const linkCluster = async (scopeId: string) => {
+    if (linkBusy || !classroomId) return;
+    setLinkBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('buklod_classroom_link_cluster_v1', {p_classroom_id: classroomId,p_scope_id:scopeId});
+      if (error) throw error;
+      setClusterChoices(null);
+      await load();
+      Alert.alert('Cluster linked', String(data ?? 0)+' new students enrolled.');
+    } catch (error) {
+      Alert.alert('Link Cluster', (error as any)?.message ?? 'Could not link Cluster.');
+    } finally { setLinkBusy(false); }
+  };
+  const searchAcademicSources = async () => {
+    if (sourceBusy || !classroomId) return;
+    setSourceBusy(true);
+    try {
+      const {data,error}=await supabase.rpc('buklod_classroom_source_catalog_v1',{p_classroom_id:classroomId,p_search:sourceSearch.trim()});
+      if(error) throw error;
+      if(!Array.isArray(data?.attendance)||!Array.isArray(data?.quiz)) throw Error('Invalid source catalog.');
+      setSourceCatalog(data);
+      setSourceSelected(null);
+    } catch(error){Alert.alert('Academic sources',(error as any)?.message ?? 'Could not load sources.');}
+    finally{setSourceBusy(false);}
+  };
+  const selectAcademicSource = (row: AcademicSource) => {
+    setSourceSelected(row);
+    setSourceCategory(row.category_id ?? '');
+    setPresentScore(String(row.present_score ?? ''));
+    setLateScore(String(row.late_score ?? ''));
+    setAbsentScore(String(row.absent_score ?? ''));
+    setExcusedScore(String(row.excused_score ?? ''));
+  };
+  const saveAcademicSource = async () => {
+    if(sourceBusy || !classroomId || !sourceSelected || !sourceCategory) return;
+    const required=[presentScore,lateScore,absentScore];
+    const scores=required.map(Number);
+    const excused=excusedScore.trim()===''?null:Number(excusedScore);
+    if(sourceKind==='attendance' && (required.some(x=>!x.trim()) || scores.some(x=>!Number.isFinite(x)||x<0||x>100) || scores[0]<scores[1] || scores[1]<scores[2] || (excused!==null&&(!Number.isFinite(excused)||excused<0||excused>100)))) {
+      Alert.alert('Attendance scoring','Enter valid scores from 0 to 100: present ≥ late ≥ absent. Excused is optional.'); return;
+    }
+    setSourceBusy(true);
+    try {
+      const result=sourceSelected.id==='auto'
+        ? await supabase.rpc('buklod_classroom_auto_attendance_v1',{p_classroom_id:classroomId,p_category_id:sourceCategory,p_present:scores[0],p_late:scores[1],p_absent:scores[2],p_excused:excused})
+        : sourceKind==='attendance'
+        ? await supabase.rpc('buklod_classroom_register_attendance_mapping_v1',{p_classroom_id:classroomId,p_event_id:sourceSelected.id,p_category_id:sourceCategory,p_present:scores[0],p_late:scores[1],p_absent:scores[2],p_excused:excused})
+        : await supabase.rpc('buklod_classroom_register_quiz_mapping_v1',{p_classroom_id:classroomId,p_exam_id:sourceSelected.exam_id,p_section_id:sourceSelected.section_id,p_category_id:sourceCategory});
+      if(result.error) throw result.error;
+      if(result.data?.complete===false) throw Error('Mapping saved with unresolved sources. Check permissions and synchronize again.');
+      setSourceSelected(null);setSourceCatalog(null);
+      await load();
+      Alert.alert('Academic sources','Mapping saved and source grades synchronized.');
+    } catch(error){Alert.alert('Academic sources',(error as any)?.message ?? 'Could not save mapping.');}
+    finally{setSourceBusy(false);}
+  };
+  const refreshAcademicSources = async () => {
+    if (syncBusy || snapshotBusy || linkBusy || !classroomId) return;
+    setSyncBusy(true);
+    try {
+      const {data,error}=await supabase.rpc('buklod_classroom_refresh_mapped_records_v1',{p_classroom_id:classroomId});
+      if (error) throw error;
+      await load();
+      if (data?.complete !== true) {
+        Alert.alert('Academic records','Some mapped sources could not synchronize. Review the source records before exporting.');
+      } else {
+        Alert.alert('Academic records',String(data.synced_mappings ?? 0)+' registered sources synchronized.');
+      }
+    } catch (error) {
+      Alert.alert('Academic records',(error as any)?.message ?? 'Synchronization failed.');
+    } finally {setSyncBusy(false);}
+  };
+  const prepareArchiveExport = async () => {
+    if (snapshotBusy || syncBusy || linkBusy) return;
+    setSnapshotBusy(true);
+    try {
+      setReceipt(null);
+      const {snapshotId}=await exportAcademicSnapshot(classroomId, classroomName);
+      setReceipt({classroomId,snapshotId});
+    } catch (error) {
+      Alert.alert('Academic snapshot', error instanceof Error ? error.message : 'Snapshot export failed.');
+    } finally { setSnapshotBusy(false); }
+  };
+
+  const retire = async () => {
+    if (snapshotBusy || receipt?.classroomId!==classroomId) return;
+    setSnapshotBusy(true);
+    try {
+      const {data,error}=await supabase.functions.invoke('buklod-classroom-retire',{body:receipt});
+      if(error || data?.snapshotId!==receipt.snapshotId) throw Error();
+      setArchived(classroomId);
+    } catch {
+      Alert.alert('Retirement unconfirmed','Check classroom status and export again if still active.');
+      await load().catch(()=>undefined);
+    } finally { setSnapshotBusy(false); setReceipt(null); }
+  };
+
+  if (classroomId && archived===classroomId) return (
+    <FacultyGate><View style={[styles.content,{backgroundColor:theme.background}]}>
+      <Text style={{color:theme.ink}}>{classroomName} · Read-only archive</Text>
+      <Pressable onPress={()=>downloadAcademicArchive(classroomId).catch(()=>Alert.alert('Archive','Workbook unavailable.'))}>
+        <Text style={{color:theme.ink}}>Download archived workbook</Text>
+      </Pressable>
+    </View></FacultyGate>
+  );
 
   return (
     <FacultyGate>
@@ -185,6 +326,75 @@ export default function BuklodFacultyClassScreen() {
             onThemeChange={setThemeId}
           />
 
+          <Pressable disabled={sourceBusy || syncBusy || snapshotBusy || linkBusy || !classroomId} onPress={searchAcademicSources}
+            style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
+            <Text style={[styles.manageText,{color:theme.ink}]}>Link Attendance / Quiz source</Text>
+          </Pressable>
+          {sourceCatalog !== null && <View style={{gap:8}}>
+            <TextInput value={sourceSearch} onChangeText={setSourceSearch} placeholder="Search event, exam or section" placeholderTextColor={theme.muted} style={{color:theme.ink,borderWidth:1,borderColor:theme.border,padding:10}}/>
+            <Pressable disabled={sourceBusy} onPress={searchAcademicSources}><Text style={{color:theme.ink}}>Search</Text></Pressable>
+            <View style={{flexDirection:'row',gap:16}}>
+              {(['attendance','quiz'] as const).map(kind=><Pressable key={kind} disabled={sourceBusy} onPress={()=>{setSourceKind(kind);setSourceSelected(null);}}><Text style={{color:theme.ink,fontWeight:sourceKind===kind?'700':'400'}}>{kind==='attendance'?'Attendance':'Quiz'}</Text></Pressable>)}
+            </View>
+            {sourceKind==='attendance' && <>
+              <Pressable disabled={sourceBusy} onPress={()=>selectAcademicSource({id:'auto',title:'All eligible past and future Cluster events'})}>
+                <Text style={{color:theme.ink}}>Automatically import all closed Cluster events, including future closures</Text>
+              </Pressable>
+              <Text style={{color:theme.muted}}>The chosen term and scores apply to unmapped events until changed. Existing mappings keep synchronizing every five minutes.</Text>
+              <Pressable disabled={sourceBusy} onPress={async()=>{
+                setSourceBusy(true);
+                try {
+                  const {error}=await supabase.rpc('buklod_classroom_auto_attendance_v1',{p_classroom_id:classroomId,p_category_id:null,p_present:null,p_late:null,p_absent:null,p_excused:null});
+                  if(error) throw error;
+                  setSourceSelected(null);
+                  Alert.alert('Attendance','New events will no longer be added automatically.');
+                } catch { Alert.alert('Attendance','Could not stop automatic mapping.'); }
+                finally { setSourceBusy(false); }
+              }}><Text style={{color:theme.ink}}>Stop adding new events</Text></Pressable>
+            </>}
+            {sourceCatalog[sourceKind].length===0 && <Text style={{color:theme.muted}}>No eligible sources found.</Text>}
+            {sourceCatalog[sourceKind].map(row=><Pressable key={row.id ?? (row.exam_id+':'+row.section_id)} disabled={sourceBusy} onPress={()=>selectAcademicSource(row)} style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
+              <Text style={[styles.manageText,{color:theme.ink}]}>{row.title}{row.section_name?' — '+row.section_name:''}{row.starts_at?' — '+row.starts_at.slice(0,10):''}{row.category_id?' (linked)':''}</Text>
+            </Pressable>)}
+            {sourceSelected && <View style={{gap:8}}>
+              <Text style={{color:theme.ink}}>Selected: {sourceSelected.title}. Choose grading category and term:</Text>
+              {categories.filter(cat=>sourceKind==='quiz'||cat.category_type==='ATTENDANCE').map(cat=><Pressable key={cat.id} disabled={sourceBusy} onPress={()=>setSourceCategory(cat.id)}><Text style={{color:theme.ink,fontWeight:sourceCategory===cat.id?'700':'400'}}>{cat.term_key} — {cat.name}</Text></Pressable>)}
+              {sourceKind==='attendance' && <View style={{gap:8}}>
+                {([{label:'Present score',value:presentScore,set:setPresentScore},{label:'Late score',value:lateScore,set:setLateScore},{label:'Absent score',value:absentScore,set:setAbsentScore},{label:'Excused score (optional)',value:excusedScore,set:setExcusedScore}]).map(field=><View key={field.label}><Text style={{color:theme.ink}}>{field.label}</Text><TextInput keyboardType="decimal-pad" value={field.value} onChangeText={field.set} editable={!sourceBusy} style={{color:theme.ink,borderWidth:1,borderColor:theme.border,padding:8}}/></View>)}
+              </View>}
+              <Pressable disabled={sourceBusy||!sourceCategory} onPress={saveAcademicSource} style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}><Text style={[styles.manageText,{color:theme.ink}]}>{sourceBusy?'Saving…':'Save mapping and synchronize'}</Text></Pressable>
+            </View>}
+            <Pressable disabled={sourceBusy} onPress={()=>{setSourceCatalog(null);setSourceSelected(null);}}><Text style={{color:theme.ink}}>Close sources</Text></Pressable>
+          </View>}
+          <Pressable disabled={sourceBusy || syncBusy || snapshotBusy || linkBusy || !classroomId} onPress={refreshAcademicSources}
+            style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
+            <Text style={[styles.manageText,{color:theme.ink}]}>{syncBusy ? 'Synchronizing…' : 'Synchronize academic records'}</Text>
+          </Pressable>
+          <Pressable disabled={sourceBusy || snapshotBusy || syncBusy || linkBusy || !classroomId} onPress={prepareArchiveExport}
+            style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
+            <Text style={[styles.manageText, { color: theme.ink }]}>{snapshotBusy ? 'Preparing snapshot…' : 'Export complete academic records (Excel)'}</Text>
+          </Pressable>
+          {receipt?.classroomId===classroomId && <View style={{gap:10}}>
+            <Text style={{color:theme.ink}}>Verify the saved Excel file first. Retirement permanently makes this classroom read-only.</Text>
+            <Pressable disabled={snapshotBusy||sourceBusy||syncBusy||linkBusy} onPress={retire}>
+              <Text style={{color:theme.ink}}>I saved the workbook. Retire this classroom permanently</Text>
+            </Pressable>
+            <Pressable disabled={snapshotBusy} onPress={()=>setReceipt(null)}><Text style={{color:theme.ink}}>Keep classroom active</Text></Pressable>
+          </View>}
+          <Pressable disabled={sourceBusy || linkBusy || syncBusy || snapshotBusy || !classroomId} onPress={chooseCluster}
+            style={[styles.manageButton, { borderColor: theme.border, backgroundColor: theme.surfaceRaised }]}>
+            <Text style={[styles.manageText, { color: theme.ink }]}>{linkBusy ? 'Working…' : 'Link Cluster and enroll students'}</Text>
+          </Pressable>
+          {clusterChoices !== null && <View>
+            <Text style={{color:theme.ink}}>Select an active Cluster you administer. Linking enrolls accepted members.</Text>
+            {clusterChoices.length === 0 && <Text style={{color:theme.muted}}>No eligible Clusters.</Text>}
+            {clusterChoices.map(cluster => <Pressable key={cluster.scope_id} disabled={linkBusy}
+              onPress={() => linkCluster(cluster.scope_id)}
+              style={[styles.manageButton,{borderColor:theme.border,backgroundColor:theme.surfaceRaised}]}>
+              <Text style={[styles.manageText,{color:theme.ink}]}>{cluster.name}</Text>
+            </Pressable>)}
+            <Pressable disabled={linkBusy} onPress={() => setClusterChoices(null)}><Text style={{color:theme.ink}}>Cancel</Text></Pressable>
+          </View>}
           <View style={styles.metricRail}>
             <View style={[styles.metricPrimary, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}>
               <Text style={[styles.metricKicker, { color: theme.secondary }]}>ENROLLED</Text>
@@ -396,9 +606,9 @@ export default function BuklodFacultyClassScreen() {
                 <MaterialCommunityIcons name="lock-open-check-outline" size={21} color={theme.success} />
                 <Text style={[styles.gradeSmallTitle, { color: theme.ink }]}>Release item</Text>
               </Pressable>
-              <Pressable style={[styles.gradeActionSmall, { backgroundColor: theme.chip, borderColor: theme.border }]} onPress={exportCsv}>
+              <Pressable style={[styles.gradeActionSmall, { backgroundColor: theme.chip, borderColor: theme.border }]} onPress={exportWorkbook}>
                 <MaterialCommunityIcons name="file-delimited-outline" size={21} color={theme.primary} />
-                <Text style={[styles.gradeSmallTitle, { color: theme.ink }]}>Export CSV</Text>
+                <Text style={[styles.gradeSmallTitle, { color: theme.ink }]}>Classroom summary (Excel)</Text>
               </Pressable>
             </View>
           </View>

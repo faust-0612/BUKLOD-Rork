@@ -75,11 +75,15 @@ for (const os of ['web','ios']) test(os + ' retains immediate original picker ge
 });
 test('Wall retains photo-only fallback, limits and alternate source before gallery', () => {
   const wall = readFileSync('src/lib/buklodPickCommunityPhotos.ts','utf8');
-  assert.equal((wall.match(/await chooseAndroidMediaSource\(\)/g)||[]).length, 2);
+  assert.equal((wall.match(/await chooseAndroidMediaSource\(\)/g)||[]).length, 1);
   assert.match(wall, /if \(pickerOptions\.legacy\) throw originalError/);
   assert.match(wall, /type: 'image\/\*'/);
   assert.match(wall, /if \(remainingPhotos <= 0\) throw legacyError/);
-  assert.match(wall, /videoMaxDuration: 30 \* 60/);
+  assert.doesNotMatch(wall, /videoMaxDuration/);
+  assert.match(wall, /mediaTypes: \['images'\]/);
+  assert.match(wall, /options.hasVideo \|\| options.photoRemaining < 1/);
+  assert.match(wall, /pickCommunityPhotos\(\{remaining:1, maxPhotos:1\}\)/);
+  assert.match(wall, /photos, videoAsset:null/);
   assert.match(wall, /slice\(0, remainingPhotos\)/);
 });
 test('Connect, scoped Community, Cluster home and Bulletin use shared recovery', () => {

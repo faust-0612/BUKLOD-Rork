@@ -182,3 +182,14 @@ test('Genesis provider RC integration enumerates exact component scope and prese
  assert.ok(workflow.includes('dev/genesis-provider-monitoring-20261213)'));
  assert.ok(workflow.includes('b63388ec0a6277a9620d192136e43eb388ac4ccf'));
 });
+
+test('Music QA loads locked dependencies before the mandatory focused suite', () => {
+  const workflow = readFileSync('.github/workflows/engineering-accountability.yml', 'utf8');
+  const condition = "if: github.head_ref == 'dev/music-1344-qa-baseline' && github.base_ref == 'main'";
+  const index = workflow.indexOf(condition);
+  assert.ok(index > 0);
+  assert.ok(workflow.slice(index).startsWith(condition + '\n        run: npm ci --ignore-scripts --no-audit --no-fund\n'));
+  for (const gate of ['protected-feature-lock.mjs', 'engineering-regression-gate.mjs --run-focused-node-tests', 'engineering-accountability-gate.mjs']) {
+    assert.ok(workflow.indexOf('node scripts/' + gate) > index);
+  }
+});

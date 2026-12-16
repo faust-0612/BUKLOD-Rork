@@ -253,11 +253,12 @@ type ClusterMemory = {
   mine: ClusterSummary[] | null;
   found: ClusterSummary[] | null;
   query: string;
+  foundAt: number;
   at: number;
 };
 
 function emptyClusterMemory(owner: string): ClusterMemory {
-  return { owner, mine: null, found: null, query: '', at: 0 };
+  return { owner, mine: null, found: null, query: '', foundAt: 0, at: 0 };
 }
 
 let clusterMemory = emptyClusterMemory('');
@@ -363,6 +364,7 @@ function ClusterDirectory({ owner }: { owner: string }) {
   const firstLoad = useRef(clusterMemory.mine === null && clusterMemory.found === null);
   const searchRequest = useRef(0);
 
+  const exploring = section === 'discover';
   const load = useCallback(
     async (
       searchValue: string = query,
@@ -387,6 +389,8 @@ function ClusterDirectory({ owner }: { owner: string }) {
       }
       setLoadError('');
       if (refresh) {
+        clusterMemory.at = 0;
+        clusterMemory.foundAt = 0;
         setRefreshing(true);
       } else if (firstLoad.current) {
         setLoading(true);
@@ -398,27 +402,27 @@ function ClusterDirectory({ owner }: { owner: string }) {
         // A slow discovery request must not hide the user's own clusters.
         // Preserve the last successful results for either independent read.
         const [mine, found] = await Promise.allSettled([
-          getMyClusters(),
-          discoverClusters(searchValue),
+          !refresh && clusterMemory.mine && Date.now() - clusterMemory.at < CLUSTER_CACHE_TTL_MS
+            ? null : getMyClusters(),
+          exploring ? discoverClusters(searchValue) : null,
         ]);
 
         if (requestId !== searchRequest.current || clusterMemory.owner !== owner) {
           return;
         }
 
-        if (mine.status === 'fulfilled') {
+        if (mine.status === 'fulfilled' && mine.value !== null) {
+          clusterMemory.at = Date.now();
           setMyClusters(mine.value);
           clusterMemory.mine = mine.value;
         }
-        if (found.status === 'fulfilled') {
+        if (found.status === 'fulfilled' && found.value !== null) {
           setDiscover(found.value);
           if (!searchValue.trim()) {
             clusterMemory.found = found.value;
+            clusterMemory.foundAt = Date.now();
             clusterMemory.query = '';
           }
-        }
-        if (mine.status === 'fulfilled' && found.status === 'fulfilled' && !searchValue.trim()) {
-          clusterMemory.at = Date.now();
         }
         if (mine.status === 'rejected' || found.status === 'rejected') {
           const failed = mine.status === 'rejected' ? mine.reason : found.status === 'rejected' ? found.reason : null;
@@ -439,21 +443,31 @@ function ClusterDirectory({ owner }: { owner: string }) {
         }
       }
     },
-    [query, owner, online]
+    [query, owner, online, exploring]
   );
 
   useEffect(() => {
-    const delay = query.trim() ? 180 : 0;
+    const delay = exploring && query.trim() ? 180 : 0;
     const timer = setTimeout(() => {
       if (!owner || clusterMemory.owner !== owner) return;
-      if (!query.trim() && clusterMemory.at && Date.now() - clusterMemory.at < CLUSTER_CACHE_TTL_MS) return;
+      const now = Date.now();
+      if (clusterMemory.mine && now - clusterMemory.at < CLUSTER_CACHE_TTL_MS) {
+        if (!exploring) return;
+        if (!query.trim() && clusterMemory.found && now - clusterMemory.foundAt < CLUSTER_CACHE_TTL_MS) {
+          setDiscover(clusterMemory.found);
+          return;
+        }
+      }
       void load(query);
     }, delay);
 
     return () => {
       clearTimeout(timer);
+      searchRequest.current++;
+      setSearching(false);
+      setRefreshing(false);
     };
-  }, [load, query, owner]);
+  }, [load, query, owner, exploring]);
 
   const usingSavedClusters = !online || Boolean(loadError) || loading;
   const visibleMyClusters = useMemo(() => usingSavedClusters

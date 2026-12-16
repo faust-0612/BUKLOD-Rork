@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { supabase } from '@/lib/supabase';
-import type { BuklodPostMusicTrack } from '@/lib/buklodPostCreatives';
+import { onlineBuklodMusicEnabled, type BuklodPostMusicTrack } from '@/lib/buklodPostCreatives';
 import {BUKLOD_MUSIC_PAGE_SIZE,normalizeBuklodMusicCategory,type BuklodMusicCategory,type BuklodMusicFolder} from '@/lib/buklodMusicCategories';
 
 export type BuklodMusicAdminTrack = BuklodPostMusicTrack & {
@@ -66,6 +66,7 @@ export async function updateBuklodAdminMusicCategory(id:string,category:BuklodMu
 export async function uploadBuklodAdminMusic(input:{
   asset:DocumentPicker.DocumentPickerAsset;title:string;artist:string;category?:BuklodMusicCategory;
 }):Promise<BuklodMusicAdminTrack>{
+  if (!onlineBuklodMusicEnabled()) throw new Error('Online music uploads are retired.');
   await assertSystemAdmin();
   const title=input.title.trim().slice(0,160);
   const artist=input.artist.trim().slice(0,160);

@@ -10,6 +10,8 @@ const repo='faust-0612/BUKLOD-Rork';
 const sha40=/^[a-f0-9]{40}$/;
 const digest=/^[a-f0-9]{64}$/;
 const acceptDiff=new Set([
+  '.buklod/scopes/music-1344-genesis-delivery.json',
+  '.buklod/scopes/music-1344-qa-baseline.json',
   '.buklod/scopes/genesis-defer-actual-verification-20261213.json',
   '.buklod/scopes/genesis-db-preflight-20261213.json',
   '.buklod/scopes/genesis-session-pooler-20261213.json',
@@ -55,8 +57,8 @@ const acceptDiff=new Set([
   '.buklod/scopes/genesis-protected-direct-android-ota-20261206.json'
 ]);
 // Exact, separately approved preservation receipt. No arbitrary backup sources.
-const originalPin=Object.freeze({"sourceSha":"9d80398b07fbe988f188bd50eaca7c419c3c4958","workflowRunId":48570123410,"artifactId":16417681491,"archiveSha256":"c086a62a15fc0cdc08d760ff7c41cd69da7486640ff397dbe26bc82a258cd6e6","bundleSha256":"8cea1f9323dc42414c27269f6f77f1dcc3f5cc1ab3c8298d84bf199bdb47cec1"});
-const preservationPin=Object.freeze({"workflowRunId":48968345458,"artifactId":16614028400,"archiveSha256":"1307dd4681d4328281fb567176f3a810f942b2fb5d697f6f16cbd67481b84876","sourceSha":"bede5ae8e455ee1333d967b823be6ef1eb23f82c"});
+const originalPin=Object.freeze({"sourceSha":"c83d6149e610a45cd2ff8a5580c7855b5c79cff8","workflowRunId":49682091675,"artifactId":16946647178,"archiveSha256":"e8c561eb7634e2f826144732f83ac3fc48038e51ff5e2504970d1abd20634be0","bundleSha256":"2452ec5ef238ce59bca0929f1b0cd3b260f4f3e93f2594666918f9ca611428b2"});
+const preservationPin=Object.freeze({"workflowRunId":49682773169,"artifactId":16946767543,"archiveSha256":"ef42619643997fe51cf5035761ea3a450e8081bd19001f64b0b26dc8ede964c6","sourceSha":"7161cfb64a0a2ff1d35f1dd4ae97366a11b6115c"});
 function preservedIdentity(ota) {
   const p=ota?.preservedArchive;
   return Boolean(p&&typeof p==='object'&&!Array.isArray(p)&&
@@ -121,7 +123,7 @@ function verifyPreservedIdentity(ota,originalRun,run,artifact){
   assert.equal(artifact.id,p.artifactId);
   assert.equal(artifact.workflow_run?.id,p.workflowRunId);
   assert.equal(artifact.workflow_run?.head_sha,p.sourceSha);
-  assert.equal(artifact.name,'genesis-original-16417681491-preservation');
+  assert.equal(artifact.name,'genesis-original-16946647178-preservation');
   assert.equal(artifact.digest,'sha256:'+p.archiveSha256);
   assert.equal(artifact.expired,false);
 }
@@ -160,7 +162,7 @@ function unwrapPreserved(wrapper,destination,expectedHash) {
     '    entries=z.infolist()',
     '    if len(entries)!=1: raise ValueError("Unexpected preservation entry count")',
     '    item=entries[0]',
-    '    if item.filename!="original-16417681491.zip" or stat.S_ISLNK(item.external_attr >> 16) or not 0<item.file_size<=250*1024*1024: raise ValueError("Invalid preserved archive entry")',
+    '    if item.filename!="original-16946647178.zip" or stat.S_ISLNK(item.external_attr >> 16) or not 0<item.file_size<=250*1024*1024: raise ValueError("Invalid preserved archive entry")',
     '    h=hashlib.sha256()',
     '    with z.open(item) as source, open(sys.argv[2],"xb") as out:',
     '        for chunk in iter(lambda:source.read(1024*1024),b""):',

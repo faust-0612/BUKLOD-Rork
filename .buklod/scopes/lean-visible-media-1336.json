@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "objective": "Reduce speculative Wall photo network traffic for Nano by extending the existing Android no-prefetch policy to web and iOS.",
+  "baseRef": "118466cc24ff374d6ff654364b24c7a449acdc9a",
+  "productionBaselineEvidence": "Main policy inspected: Android disables speculative photo prefetch; web and iOS previously allow it when online. Production bandwidth reduction and device behavior have not yet been measured.",
+  "chosenApproach": "Disable the existing background prefetch policy on all platforms; leave normal mounted photo rendering and signing unchanged.",
+  "selectionRationale": "Avoid unnecessary downloads and signed URL requests without altering visible media, advertisements or permissions.",
+  "alternativeApproaches": [
+    "Remove photos entirely, which would degrade the retained Wall experience.",
+    "Add paid media infrastructure, contrary to the owner's Free plan target."
+  ],
+  "acceptanceChecks": [
+    "All nine platform/network combinations return false for speculative background prefetch.",
+    "Wall retains mounted photo signing and cache/recovery.",
+    "Required focused repository checks pass before integration; measure actual egress after deployment."
+  ],
+  "preserveBehaviors": [
+    "Mounted Wall photo tiles retain authenticated signed URL resolution, cache and recovery.",
+    "Existing historical media, ads, uploads, user data, financial ledgers and automatic submissions are unchanged."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/android-visible-photo-priority.test.mjs"
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/lean-visible-media-1336.json",
+    "src/lib/communityMediaPrefetchPolicy.ts",
+    "tests/android-visible-photo-priority.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Extend the Android no-prefetch policy to web and iOS to remove speculative Wall traffic.",
+      "preservedBehaviors": [
+        "Mounted Wall photo tiles retain authenticated signed URL resolution, cache and recovery.",
+        "Existing historical media, ads, uploads, user data, financial ledgers and automatic submissions are unchanged."
+      ],
+      "tests": [
+        "tests/android-visible-photo-priority.test.mjs"
+      ]
+    }
+  ]
+}

@@ -1,15 +1,11 @@
 /**
- * Background photo fetching must not compete with already-visible Android
- * photo tiles on weak connections. Visible images handle their own secured
- * signing, disk caching and bounded error state.
+ * Free-first: skip speculative Wall photo signing and downloads on every
+ * platform. Mounted photo tiles retain their own authenticated URL recovery
+ * and cache behavior; this policy does not suppress visible media or ads.
  */
 export function allowBackgroundCommunityPhotoPrefetch(
-  platform: string,
-  quality: 'normal' | 'degraded' | 'offline',
+  _platform: string,
+  _quality: 'normal' | 'degraded' | 'offline',
 ): boolean {
-  // Android prioritizes visible photos. Avoid signing and downloading a
-  // potentially redundant set of offscreen photos before first paint.
-  if (platform === 'android') return false;
-  // Offline must not attempt to sign URLs on any platform.
-  return quality !== 'offline';
+  return false;
 }
