@@ -1,0 +1,9 @@
+export type ImportStudent={student_user_id:string;display_name?:string|null;status:string};
+export type ImportItem={id:string;title:string;points_possible:number;term_key:string};
+export type ImportRecord={student_id:string;student_name:string;item_id:string;item_title:string;score:number;sheet:string;row:number;conflict:boolean};
+export type ImportIssue={sheet:string;row:number;reason:string};
+export function normalize(value:unknown):string;
+export function nameKey(value:unknown):string;
+export function scoreValue(value:unknown,maximum:number):{kind:'missing'|'invalid'}|{kind:'score';score:number};
+export function previewGradeRows(sheets:{name:string;rows:unknown[][]}[],roster:ImportStudent[],items:ImportItem[],term:string):{records:ImportRecord[];issues:ImportIssue[]};
+export function combineComponents(academic:number|null,rle:number|null,academicWeight:number,rleRequired:boolean):number|null;
