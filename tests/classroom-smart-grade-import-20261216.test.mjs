@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {wordGradeTables} from '../supabase/functions/_shared/classroomGradeWord.mjs';
-import {previewGradeRows,combineComponents,detectTerm,isMajorExamLabel,resolveGradeColumn} from '../src/lib/education/smartGradeImport.mjs';
+import {previewGradeRows,combineComponents,detectTerm,isMajorExamLabel,resolveGradeColumn,standardGradeName,previewEditedGrade} from '../src/lib/education/smartGradeImport.mjs';
 const roster=[{student_user_id:'a',display_name:'Juan Dela Cruz',status:'ACTIVE'},{student_user_id:'b',display_name:'Ana Santos',status:'ACTIVE'},{student_user_id:'c',display_name:'Ana Santos',status:'ACTIVE'}];
 const items=[{id:'q1',title:'Quiz 1',points_possible:20,term_key:'PRELIM'},{id:'q2',title:'Quiz 2',points_possible:10,term_key:'FINALS'}];
 const preview=rows=>previewGradeRows([{name:'Grades',rows}],roster,items,'PRELIM');
@@ -53,4 +53,29 @@ test('duplicate IDs never guess a student',()=>{
  const bad=[{roster_member_id:'r1',student_user_id:null,official_student_no:'X',display_name:'Ana Santos',status:'PENDING_ACCOUNT'},{roster_member_id:'r2',student_user_id:'b',official_student_no:'X',display_name:'Ana Santos',status:'ACTIVE'}];
  const r=previewGradeRows([{name:'Prelim',rows:[['Student Number','Quiz 1'],['X',17]]}],bad,items);
  assert.equal(r.records.length,0);assert.equal(r.issues.length,1);
+});
+
+test('official name columns preserve compound surname, given names and middle initial',()=>{
+ const x=standardGradeName({surname:'Dela Cruz',first_name:'Juan Miguel',middle_name:'Santos',suffix:'Jr.',official_name:'Dela Cruz, Juan Miguel S.'});
+ assert.deepEqual([x.Surname,x.Given_name,x.Middle_initial,x.Suffix],['Dela Cruz','Juan Miguel','S.','Jr.']);
+ const y=standardGradeName({official_name:'De los Reyes, Ana Maria R.'});
+ assert.deepEqual([y.Surname,y.Given_name,y.Middle_initial],['De los Reyes','Ana Maria','R.']);
+ assert.equal(standardGradeName({official_name:'Juan Miguel Dela Cruz'}).Name_status,'REVIEW_NAME');
+});
+test('editing a score instantly recalculates the academic plus RLE final without mutating original fields',()=>{
+ const rows=[{item_id:'a',category_id:'c',points_possible:100,score:80,status:'RELEASED'},{item_id:'r',source_ref:'classroom:rle:final:v1',points_possible:100,score:85,status:'RELEASED'}];
+ const terms=[{key:'PRELIM',weight_percent:100}],categories=[{id:'c',term_key:'PRELIM',name:'Exam',weight_percent:100}];
+ assert.equal(previewEditedGrade(rows,terms,categories,40).final,88);
+ assert.equal(previewEditedGrade(rows,terms,categories,40,{a:'100'}).final,94);
+ assert.equal(previewEditedGrade(rows,terms,categories,40,{r:'90'}).final,90);
+ assert.equal(previewEditedGrade(rows,terms,categories,40,{a:''}).final,null);
+ assert.equal(previewEditedGrade(rows,terms,categories,40,{a:'101'}).final,null);
+ assert.equal(rows[0].score,80);
+});
+test('academic-only preview uses released grades, explicit zero and approved category weights',()=>{
+ const rows=[{item_id:'q',category_id:'qcat',points_possible:20,score:20,status:'RELEASED'},{item_id:'e',category_id:'ecat',points_possible:100,score:80,status:'RELEASED'}];
+ const terms=[{key:'MIDTERM',weight_percent:100}],categories=[{id:'qcat',term_key:'MIDTERM',name:'Quizzes',weight_percent:60},{id:'ecat',term_key:'MIDTERM',name:'Exam',weight_percent:40}];
+ assert.equal(previewEditedGrade(rows,terms,categories,0).final,96);
+ assert.equal(previewEditedGrade(rows,terms,categories,0,{q:'0'}).final,66);
+ assert.equal(previewEditedGrade([{...rows[0],status:'DRAFT'},rows[1]],terms,categories,0).final,null);
 });
