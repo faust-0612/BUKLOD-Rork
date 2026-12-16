@@ -8,7 +8,7 @@ import { previewGradeRows, type ImportRecord, type ImportIssue, type ImportStude
 
 type Decision = {student_id:string;item_id:string;decision:string};
 type Preview = {file:string;owner:string;classroomId:string;records:ImportRecord[];issues:ImportIssue[];decisions:Decision[]};
-const terms=['PRELIM','MIDTERM','SEMIFINALS','FINALS'];
+const terms=['AUTO','PRELIM','MIDTERM','SEMIFINALS','FINALS'];
 const key=(r:{student_id:string;item_id:string})=>r.student_id+':'+r.item_id;
 const message=(e:unknown)=>typeof e==='object'&&e!==null&&'message' in e?String(e.message):String(e);
 async function decide(classroomId:string,file:string,records:ImportRecord[],commit:boolean):Promise<Decision[]>{
@@ -26,7 +26,7 @@ export function ClassroomSmartGradeImport({classroomId,onImported}:{classroomId:
 }
 function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:string;onImported:()=>Promise<void>}){
   const {theme}=useClassroomTheme();
-  const [term,setTerm]=useState('PRELIM');
+  const [term,setTerm]=useState('AUTO');
   const [preview,setPreview]=useState<Preview|null>(null);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
@@ -70,13 +70,16 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
       return {name,rows};
     });
     await requireOwner();
-    const [rosterRes,itemRes]=await Promise.all([
+    const [rosterRes,itemRes,categoryRes]=await Promise.all([
       supabase.rpc('buklod_education_roster_v1',{p_classroom_id:classroomId}),
-      supabase.from('buklod_education_grade_items').select('id,title,points_possible,term_key').eq('classroom_id',classroomId).eq('term_key',term).limit(1000)
+      supabase.from('buklod_education_grade_items').select('id,title,points_possible,term_key,category_id').eq('classroom_id',classroomId).limit(1000),
+      supabase.from('buklod_education_grade_categories').select('id,category_type,name,weight_percent,term_key').eq('classroom_id',classroomId).limit(1000)
     ]);
-    if(rosterRes.error)throw rosterRes.error;if(itemRes.error)throw itemRes.error;
+    if(rosterRes.error)throw rosterRes.error;if(itemRes.error)throw itemRes.error;if(categoryRes.error)throw categoryRes.error;
     if(!Array.isArray(rosterRes.data)||!Array.isArray(itemRes.data)||rosterRes.data.length>=1000||itemRes.data.length>=1000)throw Error('Roster or grade items exceed safe preview limits.');
-    const parsed=previewGradeRows(sheets,rosterRes.data as ImportStudent[],itemRes.data as ImportItem[],term);
+    const categories=new Map((categoryRes.data??[]).map(c=>[c.id,c]));
+    const items=(itemRes.data??[]).map(i=>({...i,category_type:i.category_id?categories.get(i.category_id)?.category_type:null,category_weight:i.category_id?categories.get(i.category_id)?.weight_percent:null}));
+    const parsed=previewGradeRows(sheets,rosterRes.data as ImportStudent[],items as ImportItem[],term);
     if(skippedFormulas)parsed.issues.push({sheet:'Workbook',row:0,reason:skippedFormulas+' formula cells ignored; use verified raw values.'});
     const decisions=await decide(classroomId,a.name,parsed.records,false);
     if(active.current)setPreview({file:a.name,owner,classroomId,...parsed,decisions});
@@ -95,7 +98,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
   const button=(label:string,action:()=>void,disabled:boolean=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={{padding:10,borderRadius:8,borderWidth:1,borderColor:theme.border,backgroundColor:theme.chip,opacity:(busy||disabled)?0.5:1}}><Text style={{color:theme.ink,fontWeight:'700'}}>{label}</Text></Pressable>;
   return <View style={{backgroundColor:theme.surfaceRaised,borderColor:theme.border,borderWidth:1,borderRadius:12,padding:12,gap:8}}>
     <Text style={{color:theme.ink,fontSize:16,fontWeight:'800'}}>Import Excel grade records</Text>
-    <Text style={{color:theme.muted}}>Choose the term. Match existing grade item titles or IDs and active student names or BUKLOD IDs. Only new manual scores can be saved; existing scores and synced source items stay unchanged.</Text>
+    <Text style={{color:theme.muted}}>Auto detects Prelim, Midterm, Semi and Finals from worksheet and assessment names. Period exams use configured Major Exam categories and their existing weights. Choose a fallback term only when a sheet has no term. Existing source-owned scores remain unchanged.</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{terms.map(t=><View key={t}>{button((term===t?'✓ ':'')+t,()=>{setTerm(t);setPreview(null)})}</View>)}</View>
     {button(busy?'Working…':'Choose Excel / CSV',choose)}
     {!!notice&&<Text accessibilityLiveRegion="polite" style={{color:theme.ink}}>{notice}</Text>}
@@ -104,7 +107,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
       <Text style={{color:theme.ink}}>{count} new drafts · {preview.decisions.filter(d=>d.decision==='UNCHANGED').length} unchanged · {preview.decisions.filter(d=>!['NEW_DRAFT','UNCHANGED'].includes(d.decision)).length} blocked · {preview.issues.length} parse issues</Text>
       {preview.issues.slice(0,20).map((i,n)=><Text key={n} style={{color:theme.warning}}>{i.sheet}:{i.row} — {i.reason}</Text>)}
       {preview.issues.length>20&&<Text style={{color:theme.muted}}>Showing first 20 parse issues; other issue rows are excluded.</Text>}
-      {preview.records.slice(0,30).map(r=><Text key={key(r)} style={{color:theme.ink}}>{r.student_name} · {r.item_title}: {r.score} · {preview.decisions.find(d=>key(d)===key(r))?.decision}</Text>)}
+      {preview.records.slice(0,30).map(r=><Text key={key(r)} style={{color:theme.ink}}>{r.student_name} · {r.term_key} · {r.item_title}: {r.score} · {preview.decisions.find(d=>key(d)===key(r))?.decision}</Text>)}
       {preview.records.length>30&&<Text style={{color:theme.muted}}>Showing first 30 matched scores. All blocked scores are skipped.</Text>}
       {button('Save '+count+' new scores as drafts',()=>Alert.alert('Import reviewed scores','Save only new draft scores? Existing records will not be modified.',[{text:'Cancel',style:'cancel'},{text:'Save drafts',onPress:commit}]),count===0)}
       {button('Clear preview',()=>setPreview(null))}
