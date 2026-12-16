@@ -449,3 +449,29 @@ test('preflight cannot publish and the read-only audit gets no Expo credentials'
   assert.match(audit,/needs.verify-owner.result == 'success'/);
   assert.doesNotMatch(audit,/EXPO_TOKEN|promote-protected|npm ci/);
 });
+
+test('app-only GitHub standby identity is exact and never authorizes expansion or season activation',()=>{
+  const {standbyReleaseIdentity}=require('../scripts/genesis-release-github.cjs');
+  const {originalPin,preservationPin}=require('../scripts/read-genesis-protected-android-artifact.cjs');
+  const releaseSha='a'.repeat(40);
+  const ota={...originalPin,preservedArchive:preservationPin,releaseSha,
+    packageName:'org.mzbministry.buklod',projectId:'23dad7d0-389a-406e-8dec-08965dab85d8',
+    platform:'android',channel:'production',runtime:'2.0.6-genesis-production-rc'};
+  const env={GITHUB_SHA:releaseSha,GENESIS_STEP:'reserve'};
+  for(const step of ['reserve','publish','one'])
+    assert.equal(standbyReleaseIdentity({...env,GENESIS_STEP:step},ota),ota);
+  for(const step of ['ten','full','activate','cutoff','web','restore','github-preflight'])
+    assert.throws(()=>standbyReleaseIdentity({...env,GENESIS_STEP:step},ota));
+  for(const patch of [{releaseSha:'b'.repeat(40)},{bundleSha256:'0'.repeat(64)},
+    {preservedArchive:null},{projectId:'other'},{packageName:'other'},
+    {channel:'preview'},{platform:'ios'},{runtime:'1.3.2'}])
+    assert.throws(()=>standbyReleaseIdentity(env,{...ota,...patch}));
+  const audit=fs.readFileSync('scripts/genesis-release-github.cjs','utf8').split('async function audit(env){')[1];
+  assert.doesNotMatch(audit,/BUKLOD_SEASON2_RELEASE_APPROVAL_JSON/);
+  assert.match(audit,/const db=await snapshot\(\)/);
+  assert.match(audit,/observe\(env,packet,db\)/);
+  const publisher=fs.readFileSync('scripts/promote-protected-genesis-android.cjs','utf8').split('function approved() {')[1].split('function productionBranch()')[0];
+  assert.match(publisher,/if\(githubStandby\)[\s\S]*\.request\(env\)[\s\S]*else\{[\s\S]*verifyProductionCheckout/);
+  assert.match(publisher,/\.enforce\(env,raw,ota\)/);
+  assert.match(publisher,/policy\.verify\(backend,ota,backendChecks,env\.GENESIS_STEP\)/);
+});

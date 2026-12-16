@@ -61,17 +61,27 @@ function approved() {
   assert.equal(git('rev-parse','HEAD'),env.GITHUB_SHA);
   genericAssert(!git('status','--porcelain','--untracked-files=no'),'Tracked release checkout is dirty');
   if(!['contain','restore'].includes(env.GENESIS_STEP)) genericAssert(env.EXPO_TOKEN,'Expo token missing');
-  genericAssert(verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'}).season2FileCount>0,'Expected Genesis source');
-  const auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
-  const packet=parse(env.GENESIS_GITHUB_REQUEST||env.GENESIS_VERIFICATION_PACKET,'Protected verification packet',131072);
+  // The GitHub-native app-only standby path has its own exact owner digest,
+  // independently pinned QA and protected read-only audit. Do not require an
+  // unrelated economic-season launch record for these limited transitions.
+  const githubStandby=Boolean(env.GENESIS_GITHUB_REQUEST);
+  let auth=null,packet;
+  if(githubStandby){
+    genericAssert(require('./buklod-season2-production-embargo.cjs').runtimeEvidence().length>0,'Expected Genesis source');
+    packet=require('./genesis-release-github.cjs').request(env);
+  }else{
+    genericAssert(verifyProductionCheckout({releaseScope:'genesis-main-android-ota-only'}).season2FileCount>0,'Expected Genesis source');
+    auth=parse(env.BUKLOD_SEASON2_RELEASE_APPROVAL_JSON,'Protected release approval');
+    packet=parse(env.GENESIS_VERIFICATION_PACKET,'Protected verification packet',131072);
+  }
   const raw=packet.raw;
-  const ota=auth.androidOta, backend=parse(raw,'Protected backend receipt');
+  const ota=githubStandby?packet.ota:auth.androidOta, backend=parse(raw,'Protected backend receipt');
   genericAssert(artifactIdentity(ota)&&ota.releaseSha===env.GITHUB_SHA&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
   policy=require('./genesis-release-policy.cjs');
   assert(ota.preservedArchive,'Only exact preserved artifact allowed');
   require('./genesis-release-verifier.cjs').enforce(env,raw,ota);
   policy.verify(backend,ota,backendChecks,env.GENESIS_STEP);
-  if (auth.genesisAppOnlySeason1Waiver?.authorized===true) {
+  if (githubStandby || auth?.genesisAppOnlySeason1Waiver?.authorized===true) {
     genericAssert(backend.season1RankingsUnchanged===true&&backend.season1PayoutsUnchanged===true,
       'App-only exception requires untouched Season 1 rankings and payouts');
   }
