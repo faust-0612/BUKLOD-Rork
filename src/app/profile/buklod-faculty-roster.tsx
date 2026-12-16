@@ -19,6 +19,7 @@ import { useBuklodPresentation } from '@/hooks/useBuklodPresentation';
 import { uploadClassroomObject } from '@/lib/education/classroomTransfer';
 import { BUKLOD_HIT_SLOP } from '@/lib/buklodTouch';
 import { supabase } from '@/lib/supabase';
+import { exportStudentVerificationList } from '@/lib/education/exportClassCsv';
 
 const ROSTER_BUCKET = 'buklod-classroom';
 const MAX_ROSTER_BYTES = 20 * 1024 * 1024;
@@ -92,6 +93,7 @@ export default function FacultyRosterScreen() {
 
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [scores, setScores] = useState<GroupScore[]>([]);
+  const [exportingList,setExportingList]=useState(false);
   const [importedNames, setImportedNames] = useState<RosterIntent[]>([]);
   const [search, setSearch] = useState('');
   const [enrollName, setEnrollName] = useState('');
@@ -164,6 +166,13 @@ export default function FacultyRosterScreen() {
     await load();
   };
 
+  const shareVerificationList=async()=>{
+    if(exportingList)return;
+    setExportingList(true);
+    try{await exportStudentVerificationList(classroomId,classroomName);}
+    catch(error:any){Alert.alert('Student List',error?.message??'Could not export student list.');}
+    finally{setExportingList(false);}
+  };
   const importRoster = async () => {
     if (bulkImporting) return;
     const picked = await DocumentPicker.getDocumentAsync({
@@ -312,6 +321,17 @@ export default function FacultyRosterScreen() {
           >
             <MaterialCommunityIcons name="file-account-outline" size={19} color="#fff" />
             <Text style={styles.smallButtonText}>{bulkImporting ? `Importing ${importProgress}%` : 'Import List'}</Text>
+          </Pressable>
+        </View>
+
+        <View style={[styles.importPanel,{backgroundColor:theme.surface}]}>
+          <View style={{flex:1}}>
+            <Text style={[styles.importTitle,{color:theme.textPrimary}]}>Student list for verification</Text>
+            <Text style={[styles.help,{color:theme.textMuted}]}>Share a separate names-only Excel file with this class. Ask students to privately report corrections. No grades or private account information are included.</Text>
+          </View>
+          <Pressable disabled={exportingList} style={[styles.importButton,{backgroundColor:theme.buttonPrimary},exportingList&&styles.disabled]} onPress={()=>Alert.alert('Share student list','Share with authorized members of this class only. The workbook contains student names.',[{text:'Cancel',style:'cancel'},{text:'Export / Share',onPress:()=>void shareVerificationList()}])}>
+            <MaterialCommunityIcons name="file-excel-outline" size={19} color="#fff"/>
+            <Text style={styles.smallButtonText}>{exportingList?'Exporting…':'Export / Share'}</Text>
           </Pressable>
         </View>
 
