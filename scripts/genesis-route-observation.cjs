@@ -27,8 +27,15 @@ if(require.main===module){
   const route=cli('channel:view','production','--limit','10');
   console.log('Envelope',Object.keys(route).filter(k=>['id','currentPage','branchMapping','name'].includes(k)));
   console.log(JSON.stringify(inspect(route)));
-  const branches=cli('branch:list','--limit','100');
-  const rows=branches.currentPage??branches;
-  assert(Array.isArray(rows));
-  console.log('Candidate search',rows.length,rows.some(b=>b.name===policy.branch),Boolean(branches.nextPage));
+  const appId='23dad7d0-389a-406e-8dec-08965dab85d8';
+  const query='query ViewBranch($appId: String!, $name: String!) { app { byId(appId: $appId) { id updateBranchByName(name: $name) { id name } } } }';
+  fetch('https://api.expo.dev/graphql',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+process.env.EXPO_TOKEN,'content-type':'application/json'},body:JSON.stringify({query,variables:{appId,name:policy.branch}}),signal:AbortSignal.timeout(15000)}).then(async res=>{
+    assert(res.ok);
+    const data=await res.json();
+    assert(!data.errors);
+    const app=data.data.app.byId;
+    assert.equal(app.id,appId);
+    assert.equal(app.updateBranchByName,null);
+    console.log('Verified candidate branch absent',policy.branch);
+  });
 }
