@@ -83,6 +83,9 @@ export default function BuklodClassroomGradesScreen() {
   const breakdown = Array.isArray(gradebook?.breakdown) ? gradebook!.breakdown : [];
 
   const rle=breakdown.find(item=>item.term_key==='RLE');
+  const academicRows=breakdown.filter(item=>item.term_key!=='RLE'&&item.represented);
+  const academicCovered=academicRows.reduce((sum,item)=>sum+num(item.weight_percent),0);
+  const academicPoints=academicRows.reduce((sum,item)=>sum+num(item.weighted_points),0);
   const termSummaries = useMemo(() => {
     return TERM_ORDER.map(key => {
       const items = breakdown.filter(item => String(item.term_key).toUpperCase() === key);
@@ -162,6 +165,8 @@ export default function BuklodClassroomGradesScreen() {
         {rle&&<View style={{backgroundColor:theme.surfaceRaised,borderColor:theme.border,borderWidth:1,borderRadius:12,padding:12,gap:6}}>
           <Text style={{color:theme.ink,fontSize:16,fontWeight:'800'}}>Subject components</Text>
           <Text style={{color:theme.muted}}>Academic {100-num(rle.weight_percent)}% · RLE {num(rle.weight_percent)}%</Text>
+          <Text style={{color:theme.ink}}>Academic equivalent: {academicCovered>0?(academicPoints/academicCovered*100).toFixed(2):'—'}{academicCovered<100-num(rle.weight_percent)-0.001?' (partial)':''}</Text>
+          <Text style={{color:theme.ink}}>Academic contribution: {academicCovered>0?academicPoints.toFixed(2):'—'}</Text>
           <Text style={{color:theme.ink}}>RLE final equivalent: {rle.represented&&rle.equivalent_percent!=null?num(rle.equivalent_percent).toFixed(2):'Pending release'}</Text>
           <Text style={{color:theme.ink}}>RLE contribution: {rle.represented?num(rle.weighted_points).toFixed(2):'—'}</Text>
         </View>}
