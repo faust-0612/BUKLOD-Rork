@@ -370,3 +370,75 @@ end; $$;
 revoke all on function private.buklod_classroom_rle_release_guard_v1() from public,anon,authenticated;
 create trigger classroom_rle_release_guard before update of status on public.buklod_education_final_grades
  for each row execute function private.buklod_classroom_rle_release_guard_v1();
+
+-- Student-visible RLE breakdown follows the released canonical snapshot.
+CREATE OR REPLACE FUNCTION public.buklod_education_my_gradebook_v1(p_classroom_id uuid)
+ RETURNS TABLE(classroom_id uuid, class_name text, category_total numeric, weighted_points numeric, covered_weight numeric, current_percent numeric, breakdown jsonb, final_grade numeric, final_status text, final_released_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_uid uuid := auth.uid();
+  v_breakdown jsonb;
+begin
+  if not exists (
+    select 1
+    from public.buklod_education_enrollments e
+    where e.classroom_id = p_classroom_id
+      and e.student_user_id = v_uid
+      and e.status = 'ACTIVE'
+  ) then
+    raise exception 'You are not actively enrolled in this classroom.';
+  end if;
+
+  -- Keep released RLE breakdown and final grade on the same authoritative snapshot.
+  select fg.breakdown into v_breakdown
+  from public.buklod_education_final_grades fg
+  where fg.classroom_id=p_classroom_id and fg.student_user_id=v_uid
+    and fg.status in ('RELEASED','LOCKED')
+    and exists(select 1 from jsonb_array_elements(fg.breakdown) b where b->>'component'='RLE');
+  if not found then
+    v_breakdown := public.buklod_education_build_grade_breakdown_v1(p_classroom_id,v_uid);
+  end if;
+
+  return query
+  with expanded as (
+    select value as item
+    from jsonb_array_elements(v_breakdown)
+  ),
+  totals as (
+    select
+      coalesce(sum((item->>'weight_percent')::numeric),0)::numeric as category_total,
+      coalesce(sum((item->>'weighted_points')::numeric),0)::numeric as weighted_points,
+      coalesce(sum(
+        case when (item->>'represented')::boolean
+          and (item->>'weight_percent')::numeric > 0
+          then (item->>'weight_percent')::numeric
+          else 0
+        end
+      ),0)::numeric as covered_weight
+    from expanded
+  )
+  select
+    c.id,
+    c.name,
+    round(t.category_total,4),
+    round(t.weighted_points,4),
+    round(t.covered_weight,4),
+    case when t.covered_weight > 0
+      then round((t.weighted_points / t.covered_weight) * 100,4)
+      else null
+    end,
+    v_breakdown,
+    case when fg.status in ('RELEASED','LOCKED') then fg.computed_grade else null end,
+    case when fg.status in ('RELEASED','LOCKED') then fg.status else null end,
+    case when fg.status in ('RELEASED','LOCKED') then fg.released_at else null end
+  from public.buklod_education_classrooms c
+  cross join totals t
+  left join public.buklod_education_final_grades fg
+    on fg.classroom_id = c.id
+    and fg.student_user_id = v_uid
+  where c.id = p_classroom_id;
+end;
+$function$;
