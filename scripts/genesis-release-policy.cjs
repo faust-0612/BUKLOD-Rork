@@ -207,8 +207,8 @@ function verify(b,ota,checks,step,now=Date.now()) {
   if(['cutoff','web'].includes(step)) requireAll(b,['activatedReadback','reversibleCutoff','fullDelivery','legacyScopedProviderVerified','legacyCoverageVerified','playDeliveryVerified']);
   if(step==='web'){
     requireAll(b,['cutoffVerified']);
-    assert.equal(b.webArtifact,16622891120);
-    assert.equal(b.webDigest,'6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb');
+    assert.equal(b.webArtifact,17127262099);
+    assert.equal(b.webDigest,'1703b59e8dc29acaa08b9795ed908c58663a3f9a71b03f7b537dbc6da22d532d');
   }
 }
 module.exports={runtime,branch,bundle,legacy,hash,health,verify,signature,route,stages,providerMode,providerMonitoring,providerHealth,deferredActual,deferredFinance,priorPercent};

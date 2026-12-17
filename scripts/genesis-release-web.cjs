@@ -7,8 +7,8 @@ const {execFileSync}=require('node:child_process');
 const {verifyProductionCheckout}=require('./buklod-season2-production-embargo.cjs');
 const {hash}=require('./genesis-release-policy.cjs');
 const alias='https://buklod.expo.app';
-const source='ac535e6532fdfd5240505953fd2e7a179ffbb43f';
-const digest='6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb';
+const source='663b7211d686a47e46075794338ddb03ee2dac67';
+const digest='1703b59e8dc29acaa08b9795ed908c58663a3f9a71b03f7b537dbc6da22d532d';
 const hex=/^[0-9a-f]{64}$/;
 const deployment=/^[a-z0-9-]{4,100}$/;
 function host(raw) {
@@ -18,10 +18,11 @@ function host(raw) {
   return u.origin;
 }
 function webApproval(b,raw) {
-  assert(b.action==='web' && b.webArtifact===16622891120 && b.webDigest===digest && b.webSource===source);
+  assert(b.action==='web' && b.webArtifact===17127262099 && b.webDigest===digest && b.webSource===source);
   assert.equal(hash(raw),b.webApprovalDigest);
   const auth=JSON.parse(raw);
-  assert.equal(auth.sourceSha,b.releaseSha);
+  assert.match(b.executorSha,/^[a-f0-9]{40}$/);
+  assert.equal(auth.sourceSha,b.executorSha);
   assert.equal(auth.webArtifactId,b.webArtifact);
   assert.equal(auth.webArchiveSha256,digest);
   assert.equal(auth.webSourceSha,source);
@@ -89,14 +90,14 @@ async function web({b,cli,check,claim}){
     verifyProductionCheckout({detachedApprovalJson:raw});
     const r=await fetch('https://api.github.com/repos/faust-0612/BUKLOD-Rork/commits/main',{
       redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.GITHUB_TOKEN}});
-    assert(r.ok && (await r.json()).sha===b.releaseSha,'MAIN advanced');
+    assert(r.ok && (await r.json()).sha===b.executorSha,'MAIN advanced');
   };
   await guard();
   const tmp=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
   try{
     const inventory=JSON.parse(execFileSync('python3',['-B','scripts/genesis-release-web-intake.py',tmp],
       {timeout:180000,encoding:'utf8',stdio:'pipe',env:{PATH:env.PATH,GITHUB_TOKEN:env.GITHUB_TOKEN}}));
-    assert.equal(Object.keys(inventory).length,423);
+    assert.equal(Object.keys(inventory).length,433);
     await guard();
     const finish=await claim();
     const result=await promote({b,inventory,dir:path.basename(tmp)+'/dist',cli,check:()=>guard(true)});
