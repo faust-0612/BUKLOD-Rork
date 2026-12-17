@@ -63,6 +63,7 @@
     "Native Classroom, server-issued session permissions, current financial and grading controls."
   ],
   "alternativeApproaches": [
-    "Deploying the frozen export would omit newer main updates."
+    "Deploying the frozen export would omit newer main updates.",
+    "Shipping main unchanged would keep the browser redirect and omit live Classroom controls."
   ]
 }
