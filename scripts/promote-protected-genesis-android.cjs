@@ -248,7 +248,6 @@ async function deliveryAudit(){
   assert([installs,failedInstalls,uniqueUsers].every(n=>Number.isSafeInteger(n)&&n>=0));
   console.log('Expo Android Insights',JSON.stringify({start,end,installs,failedInstalls,uniqueUsers}));
 }
-module.exports.deliveryAudit=deliveryAudit;
 async function run() {
   const {ota,backend,raw}=approved();
   const step=env.GENESIS_STEP;
@@ -345,7 +344,7 @@ async function run() {
     console.log('Verified branch mapping',JSON.stringify({step,mandatoryUpdateChanged:false}));
   } finally {await fs.rm(scratch,{recursive:true,force:true});}
 }
-module.exports={parseToolJson,decodeManifest,manifest,verifySource,verifyBytes,validateBackendReceipt,backendChecks};
+module.exports={deliveryAudit,parseToolJson,decodeManifest,manifest,verifySource,verifyBytes,validateBackendReceipt,backendChecks};
 if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
 
 
