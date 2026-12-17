@@ -14,8 +14,7 @@
     "No activation or mandatory update from standby evidence."
   ],
   "riskAreas": [
-    "production-release",
-    "release-identity"
+    "web-export"
   ],
   "knownLimits": [
     "No production mutation, native release or authenticated media verification."
@@ -30,17 +29,5 @@
   "regressionTests": [
     "tests/genesis-release-v2.test.cjs"
   ],
-  "lockedFeatureChanges": [
-    {
-      "id": "production-release",
-      "reason": "Use the existing web-only export from ac535e65 on protected main with dispatch limited to the owner.",
-      "preservedBehaviors": [
-        "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
-        "No activation or mandatory update from standby evidence."
-      ],
-      "tests": [
-        "tests/genesis-release-v2.test.cjs"
-      ]
-    }
-  ]
+  "lockedFeatureChanges": []
 }
