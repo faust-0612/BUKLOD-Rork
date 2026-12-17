@@ -76,9 +76,10 @@ function approved() {
   }
   const raw=packet.raw;
   const ota=githubStandby?packet.ota:auth.androidOta, backend=parse(raw,'Protected backend receipt');
-  genericAssert(artifactIdentity(ota)&&(githubStandby||ota.releaseSha===env.GITHUB_SHA)&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
+  genericAssert(artifactIdentity(ota)&&(githubStandby||ota.releaseSha===env.GITHUB_SHA||backend.executorSha===env.GITHUB_SHA)&&ota.runtime===runtime&&ota.packageName===app&&ota.projectId===project&&ota.channel===channel&&ota.platform==='android','Approved OTA identity does not match this release');
   policy=require('./genesis-release-policy.cjs');
   assert(ota.preservedArchive,'Only exact preserved artifact allowed');
+  // enforce checks the pinned journal identity again in the protected job.
   require('./genesis-release-verifier.cjs').enforce(env,raw,ota);
   policy.verify(backend,ota,backendChecks,env.GENESIS_STEP);
   if (githubStandby || auth?.genesisAppOnlySeason1Waiver?.authorized===true) {

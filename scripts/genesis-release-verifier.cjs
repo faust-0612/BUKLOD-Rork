@@ -26,6 +26,19 @@ function binding(env,raw,ota,githubEvidence=false) {
     assert.equal(b.action,env.GENESIS_STEP);
     assert.equal(ota.releaseSha,b.releaseSha);
     qa.publishedIdentity(b);
+  }else if(!githubEvidence && ota.releaseSha!==env.GITHUB_SHA){
+    // Bind the current executor in the exact request digest and retain the
+    // immutable release identity recorded at publication.
+    const b=JSON.parse(raw);
+    assert.match(env.GITHUB_SHA,/^[a-f0-9]{40}$/);
+    assert.equal(b.executorSha,env.GITHUB_SHA);
+    assert.equal(b.action,env.GENESIS_STEP);
+    assert(['ten','full','activate','cutoff','web','contain','recover','restore'].includes(b.action));
+    const {published}=require('./genesis-release-github.cjs');
+    for(const [key,value] of Object.entries(published))assert.equal(b[key],value);
+    assert.equal(ota.releaseSha,published.releaseSha);
+    assert.equal(ota.backendReceiptId,published.receiptId);
+    if(['contain','recover'].includes(b.action))assert([1,10,100].includes(b.percent));
   }else assert.equal(env.GITHUB_SHA,ota.releaseSha);
   assert(artifact.identity(ota)&&ota.preservedArchive);
   const digest=approvalDigest(raw,ota);
