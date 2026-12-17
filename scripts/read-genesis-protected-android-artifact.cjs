@@ -77,11 +77,30 @@ function identity(x){
 function assertDiff(paths) {
   assert.ok(paths.every(p=>acceptDiff.has(p)), 'Artifact source differs from release application files');
 }
+// Only the reviewed browser reconciliation and export blobs can differ.
+// Neither native source nor Expo configuration is exempt from assertDiff.
+const webOnly=Object.freeze({
+  "tests/classroom-live-web-authority.test.mjs": "593628011bb6a7753d6aa1fb7297b9650449e69078bc3bb8815637594769af5a",
+  ".buklod/scopes/genesis-web-classroom-live-20261212.json": "e6397e5fc437803f225a9e84f364e6069746a5abc0eebb94c6b79373642c15d3",
+  "src/lib/education/classroomWebAuthority.ts": "66fa0b86e163f05a15df30585d5ac1d45f4161d8b5c31b91448382d0062f8480",
+  "src/components/classroom/ClassroomLiveView.web.tsx": "291c7b94c775cb7fecbe374ef04792b2c562829babc7ef60a6001428a9956d62",
+  "tests/genesis-release-web-export.test.cjs": "102de62dc015505abc3395532f61129cecbe8972f7461c9f725acc69a460ef33",
+  ".buklod/scopes/genesis-web-current-export.json": "45606e937f31ec5c4bc956a06d87eb0e43549adfb2824f5e10d36d4a997ddb0f",
+  ".github/workflows/genesis-web-current-export.yml": "f068a80df5567a764ac52cfc95e61060046aa5523018b0497d1ed5cec92dbc30"
+});
 function verifySourceTree(sourceSha,releaseSha) {
   assert.ok(sha40.test(sourceSha)&&sha40.test(releaseSha));
   const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:45000,stdio:['ignore','pipe','pipe']});
   git('merge-base','--is-ancestor',sourceSha,releaseSha);
-  assertDiff(git('diff','--no-renames','--name-only','-z',sourceSha,releaseSha,'--').split('\0').filter(Boolean));
+  const changed=git('diff','--no-renames','--name-only','-z',sourceSha,releaseSha,'--').split('\0').filter(Boolean);
+  assertDiff(changed.filter(file=>{
+    if(!Object.hasOwn(webOnly,file))return true;
+    const entry=git('ls-tree',releaseSha,'--',file);
+    assert(entry.startsWith('100644 blob '),'Expected a regular web file');
+    const bytes=execFileSync('git',['show',releaseSha+':'+file],{timeout:15000});
+    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),webOnly[file],file);
+    return false;
+  }));
 }
 const api=(sub)=>'https://api.github.com/repos/'+repo+sub;
 function headers(token){

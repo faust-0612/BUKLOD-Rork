@@ -536,3 +536,22 @@ test('direct full stays on the signed evidence path with the real first-cohort r
   const qa=require('../scripts/genesis-release-github.cjs');
   assert.throws(()=>qa.standbyReleaseIdentity({GENESIS_STEP:'full',GITHUB_SHA:ota.releaseSha},ota));
 });
+
+test('signed post-publication requests pin both release and executor, including full recovery',()=>{
+  const {published}=require('../scripts/genesis-release-github.cjs');
+  const {binding}=require('../scripts/genesis-release-verifier.cjs');
+  for(const action of ['ten','full','activate','cutoff','web','contain','recover','restore']){
+    const {env,b,ota}=signedFixture(action);
+    Object.assign(b,published,{executorSha:env.GITHUB_SHA,percent:100});
+    Object.assign(ota,{releaseSha:b.releaseSha,backendReceiptId:b.receiptId,packageName:'org.mzbministry.buklod',
+      channel:'production',platform:'android',projectId:b.projectId,runtime});
+    function check(delta={},github=false){
+      const raw=JSON.stringify({...b,...delta});
+      return binding({...env,GENESIS_APPROVAL_DIGEST:approvalDigest(raw,ota)},raw,ota,github);
+    }
+    assert.match(check(),/^[a-f0-9]{64}$/);
+    for(const key of [...Object.keys(published),'executorSha'])assert.throws(()=>check({[key]:'c'.repeat(40)}));
+    assert.throws(()=>check({},true));
+    if(['contain','recover'].includes(action))assert.throws(()=>check({percent:99}));
+  }
+});
