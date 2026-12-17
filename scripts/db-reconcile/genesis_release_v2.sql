@@ -42,6 +42,15 @@ begin
    when 'one' then 'ten' when 'ten' then 'full' when 'full' then 'activate'
    when 'activate' then 'cutoff' when 'cutoff' then 'web'
    when 'contain' then 'recover' when 'recover' then 'restore' end;
+ -- Skip the optional 10% step only with a completed first assignment and an
+ -- explicit signed full transition whose health evidence matches that cohort.
+ if step='full' and b->'directFull'='true'::jsonb then
+   if prior.action is distinct from 'one' or prior.completed_at is null
+      or b#>>'{health,percent}' is distinct from '1'
+   then raise exception 'Invalid direct full predecessor'; end if;
+   expected:='full';
+ elsif b?'directFull' then raise exception 'Invalid direct full request';
+ end if;
  if step='contain' and prior.action in ('one','ten','full','activate','cutoff','web') then
    expected:='contain';
  end if;

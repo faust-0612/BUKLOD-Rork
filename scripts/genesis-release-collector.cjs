@@ -116,7 +116,7 @@ function native(feed,b,now){
   const counts={population:ids.size,assigned:assigned.size,installs:seen.size,starts,crashes,controlStarts,controlCrashes};
   for(const [k,n] of Object.entries(counts))assert.equal(h[k],n,k);
   if(seen.size<100)for(const id of seen)assert(success.get(id)?.size>=2,'Missing individual relaunch');
-  policy.health(h,b.action,now);
+  policy.health(h,b.action,now,b.directFull===true);
 }
 function provider(feed,b,now,raw=JSON.stringify(b)){
   // Trusted existing collector inputs only; provider reports must be obtained

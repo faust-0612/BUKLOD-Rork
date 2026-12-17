@@ -16,10 +16,10 @@ const receipt={releaseSha:'a'.repeat(40),artifactSourceSha:'b'.repeat(40),bundle
  proofs:Object.fromEntries(backendChecks.map(x=>[x==='Rollback'?'RollbackReadiness':x,'sha256:'+sha(x)]))};
 const live={runtime:receipt.runtime,bundleSha256:receipt.bundleSha256,legacyManifestId:receipt.legacyManifestId,genesisManifestId:randomUUID()};
 let previous='0'.repeat(64);
-async function step(action,observed=live,finish=true){
+async function step(action,observed=live,finish=true,extra={}){
  const payload={policy:'genesis32-readiness-v2',nonce:randomUUID(),releaseSha:receipt.releaseSha,
   expiresAt:Date.now()+60000,previous,action,health:{transitionAt:Date.now()+1000},
-  directiveObserved:action==='restore',trace:{directive:Date.now()+1000,sameInstallation:true}};
+  directiveObserved:action==='restore',trace:{directive:Date.now()+1000,sameInstallation:true},...extra};
  const digest=sha(JSON.stringify(payload));
  await db.transaction(async tx=>{
    await tx.query('select private.genesis32_claim($1,$2)',[payload,digest]);
@@ -61,7 +61,11 @@ try {
  await assert.rejects(step('one'),/Unresolved Expo write/);
  await db.query('select private.genesis32_finish($1)',[previous]);
  await assert.rejects(db.query('select private.genesis32_finish($1)',[previous]),/Genesis claim lost/);
- for(const s of ['one','ten','full']) await step(s);
+ await step('one');
+ await assert.rejects(step('full'),/Invalid Genesis order/);
+ await assert.rejects(step('full',live,true,{directFull:true,health:{transitionAt:Date.now()+1000,percent:10}}),/Invalid direct full predecessor/);
+ await step('full',live,true,{directFull:true,health:{transitionAt:Date.now()+1000,percent:1}});
+ await assert.rejects(step('ten'),/Invalid Genesis order/);
  assert.equal(await one('select count(*)::int n from public.buklod_point_rules where is_active'),0);
  await assert.rejects(step('activate',{...live,genesisManifestId:live.legacyManifestId}),/Verified Android/);
  await db.exec(compatibility);

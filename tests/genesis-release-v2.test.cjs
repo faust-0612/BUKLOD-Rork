@@ -23,6 +23,11 @@ test('small cohorts need full day, independent native telemetry and repeat launc
     matchedBaseline:true,noIncident:true,legacyHealthy:true,financialIntegrity:true,authHealthy:true,
     allObservedRelaunched:true,smallSampleApproved:true};
   health(h,'ten',now);
+  health(h,'full',now,true);
+  assert.throws(()=>health(h,'full',now));
+  assert.throws(()=>health({...h,percent:10},'full',now,true));
+  assert.throws(()=>health({...h,crashes:1},'full',now,true));
+  assert.throws(()=>health(h,'activate',now,true));
   for(const bad of [{population:0},{installs:1},{crashes:1},{nativeDenominator:false},
     {end:now-400000},{start:now-3600000},{smallSampleApproved:false},{starts:3},{percent:10}])
     assert.throws(()=>health({...h,...bad},'ten',now));
@@ -517,4 +522,17 @@ test('only a pending first assignment can survive the emergency journal sequence
       assert.throws(()=>checkSnapshot({...db,prior,...patch},now,step));
     assert.throws(()=>checkSnapshot({...db,prior},now,'one'));
   }
+});
+
+test('direct full stays on the signed evidence path with the real first-cohort route',()=>{
+  const policy=require('../scripts/genesis-release-policy.cjs');
+  assert.equal(policy.priorPercent('full',true),1);
+  assert.equal(policy.priorPercent('full',false),10);
+  assert.throws(()=>policy.priorPercent('one',true));
+  const {ota,b}=fixture();
+  assert.throws(()=>verify({...b,directFull:true},ota,backendChecks,'one',now));
+  assert.throws(()=>verify({...b,action:'full',directFull:true,deferActualVerification:true},ota,backendChecks,'full',now));
+  assert.throws(()=>verify({...b,action:'full',directFull:true,deferFinanceVerification:true},ota,backendChecks,'full',now));
+  const qa=require('../scripts/genesis-release-github.cjs');
+  assert.throws(()=>qa.standbyReleaseIdentity({GENESIS_STEP:'full',GITHUB_SHA:ota.releaseSha},ota));
 });

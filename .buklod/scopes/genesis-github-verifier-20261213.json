@@ -1,10 +1,10 @@
 {
   "contractVersion": 2,
-  "objective": "Enable protected containment and embedded recovery for the exact published Genesis first cohort.",
-  "baseRef": "0afd6f7e86d2c974a4daf2529630fd3fe3198ddb",
-  "productionBaselineEvidence": "Protected publication 49792005611 job 153402216895 recorded group c398c0f4-160a-4377-a8aa-f48af5372986 before traffic assignment.",
-  "chosenApproach": "Bind the current protected executor and owner digest to the original journal release and exact published candidate. Require independent standby evidence and live route checks for rollback.",
-  "selectionRationale": "Owner supersedes obsolete policy, without creating fake evidence or requiring a new secret, service, credential or build.",
+  "objective": "Implement optional direct 1% to 100% signed full transition for the current published Genesis cohort, without relaxing independent proof.",
+  "baseRef": "e1e866ceafd6d462c45248cdd92e1811bb1806f2",
+  "productionBaselineEvidence": "MAIN e1e866ce; protected first assignment 49809164160; group c398c0f4-160a-4377-a8aa-f48af5372986; update 01a27ebe-3cb4-7d89-9af5-c20b6f10ac96.",
+  "chosenApproach": "Signed directFull flag, actual first-cohort health validation, exact protected publisher route and journal predecessor; retain existing signed evidence and recovery requirements.",
+  "selectionRationale": "Owner requests removal of mandatory 10% intermediary; preserve signed evidence, financial safeguards and protected review.",
   "alternativeApproaches": [
     "Do not fabricate economic season schedule/reconciliation IDs or change historical records to satisfy an unrelated gate.",
     "Do not authorize expansion, activation, mandatory update or web with standby-only evidence."
@@ -18,18 +18,23 @@
     "release-identity"
   ],
   "knownLimits": [
-    "Restricted to first assignment and emergency containment and recovery. Restoration and expansion still require independent signed evidence."
+    "Only proposed first-cohort to 100% path; no live migration, independent evidence, full-cohort recovery or protected access established.",
+    "No change to GitHub-native standby authorization or automatic activation."
   ],
   "acceptanceChecks": [
-    "Reject identity drift, wrong journal order, stale audits and financial drift.",
-    "Preserve unresolved first assignment during containment and recovery."
+    "Reject missing directFull flag, wrong predecessor, mismatched health percent, stale health, finance or telemetry deferral and standby full requests.",
+    "Require actual signed health and independently checked route before full exposure; journal and post-route readback agree.",
+    "Execute tests/genesis-release-database.mjs through existing disposable PostgreSQL recovery-policy CI; it is a database integration runner rather than a .test.mjs lock manifest entry."
   ],
   "allowedPaths": [
-    ".buklod/scopes/genesis-github-verifier-20261213.json",
-    "tests/genesis-release-v2.test.cjs",
+    "scripts/genesis-release-policy.cjs",
     "scripts/promote-protected-genesis-android.cjs",
-    "scripts/genesis-release-github.cjs",
-    "scripts/genesis-release-verifier.cjs"
+    "scripts/genesis-release-collector.cjs",
+    "scripts/db-reconcile/genesis_release_v2.sql",
+    "tests/genesis-release-v2.test.cjs",
+    "tests/genesis-release-database.mjs",
+    "docs/genesis-release-v2.md",
+    ".buklod/scopes/genesis-github-verifier-20261213.json"
   ],
   "regressionTests": [
     "tests/genesis-release-v2.test.cjs"
@@ -37,7 +42,7 @@
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Bind the current protected executor and owner digest to the original journal release and exact published candidate. Require independent standby evidence and live route checks for rollback.",
+      "reason": "Signed directFull flag, actual first-cohort health validation, exact protected publisher route and journal predecessor; retain existing signed evidence and recovery requirements.",
       "preservedBehaviors": [
         "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
         "No activation or mandatory update from standby evidence."
