@@ -1,13 +1,13 @@
 {
   "contractVersion": 2,
-  "objective": "Bind protected executor and original published Genesis release in signed post-publication requests.",
-  "baseRef": "c82711ecc1408d95179b66cd2366c99bb7d273ef",
+  "objective": "Read production Android routing, candidate byte integrity and Expo launch counts from the protected preflight.",
+  "baseRef": "a403f65ff81a92fe0745087e115bec27b8bcf613",
   "productionBaselineEvidence": "MAIN e1e866ce; protected first assignment 49809164160; group c398c0f4-160a-4377-a8aa-f48af5372986; update 01a27ebe-3cb4-7d89-9af5-c20b6f10ac96.",
-  "chosenApproach": "Require exact executorSha in the digest and pin every published identity field across the signed and emergency paths.",
-  "selectionRationale": "Owner requests removal of mandatory 10% intermediary; preserve signed evidence, financial safeguards and protected review.",
+  "chosenApproach": "Separate read-only job after protected standby verification. Use pinned Expo source and compare the exact production mapping.",
+  "selectionRationale": "The journal alone cannot establish device receipt or current routing.",
   "alternativeApproaches": [
-    "Do not fabricate economic season schedule/reconciliation IDs or change historical records to satisfy an unrelated gate.",
-    "Do not authorize expansion, activation, mandatory update or web with standby-only evidence."
+    "A single unaffiliated 204 response cannot measure a staged cohort.",
+    "An assignment receipt cannot measure launches."
   ],
   "preserveBehaviors": [
     "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
@@ -18,18 +18,17 @@
     "release-identity"
   ],
   "knownLimits": [
-    "Live signed evidence and provider recovery verification still required."
+    "Provider counts cannot replace independent financial and health evidence."
   ],
   "acceptanceChecks": [
-    "Reject changed executor, candidate, receipt or digest and reject standby expansion.",
-    "Only exact reviewed web blobs from #1354 and #1356 may differ alongside the existing release scripts."
+    "Only read channel and update metadata. Require pinned candidate bytes and verify the live manifest for 100%."
   ],
   "allowedPaths": [
     "tests/genesis-release-v2.test.cjs",
-    "scripts/genesis-release-verifier.cjs",
+    "scripts/verify-genesis-frozen-web-artifact.py",
     "scripts/promote-protected-genesis-android.cjs",
     ".buklod/scopes/genesis-github-verifier-20261213.json",
-    "scripts/read-genesis-protected-android-artifact.cjs"
+    ".github/workflows/genesis-android-production-promotion.yml"
   ],
   "regressionTests": [
     "tests/genesis-release-v2.test.cjs"
@@ -37,7 +36,7 @@
   "lockedFeatureChanges": [
     {
       "id": "production-release",
-      "reason": "Require exact executorSha in the digest and pin every published identity field across the signed and emergency paths.",
+      "reason": "Separate read-only job after protected standby verification. Use pinned Expo source and compare the exact production mapping.",
       "preservedBehaviors": [
         "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
         "No activation or mandatory update from standby evidence."

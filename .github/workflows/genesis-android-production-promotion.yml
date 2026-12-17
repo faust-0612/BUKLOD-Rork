@@ -237,6 +237,33 @@ jobs:
           printf '%s\n' "$GENESIS_PG_CA" > "$GENESIS_CA_FILE"
           unset GENESIS_PG_CA
           node scripts/promote-protected-genesis-android.cjs
+  delivery-audit:
+    needs: standby-audit
+    if: inputs.transition == 'github-preflight' && needs.standby-audit.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
+    permissions:
+      contents: read
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Read production mapping, hosted Android bytes and aggregate launches
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          APP_VARIANT: production
+          EXPO_PUBLIC_APP_ENV: production
+          EXPO_NO_DOTENV: '1'
+          EXPO_NO_TELEMETRY: '1'
+          BUKLOD_APP_TARGET: main
+        run: |
+          node -e "require('./scripts/promote-protected-genesis-android.cjs').deliveryAudit().catch(()=>{console.error('Delivery readback incomplete');process.exitCode=1})"
   standby-audit:
     needs: verify-owner
     if: needs.verify-owner.result == 'success' && needs.verify-owner.outputs.verdict != '' && (inputs.transition == 'github-preflight' || inputs.github_request != '')

@@ -218,6 +218,36 @@ async function legacyCheck(backend){
   genericAssert(prior&&prior.id===backend.legacyManifestId,'Legacy baseline differs from protected receipt');
   assert.equal(prior.launchAsset.hash,backend.legacyHash);
 }
+// Read-only protected job. Never call claim() or a channel/update mutation.
+async function deliveryAudit(){
+  assert.equal(env.GITHUB_JOB,'delivery-audit');
+  assert.equal(env.GITHUB_REF,'refs/heads/main');
+  assert.equal(env.GITHUB_REF_PROTECTED,'true');
+  assert.equal(git('rev-parse','HEAD'),env.GITHUB_SHA);
+  policy=require('./genesis-release-policy.cjs');
+  const {published:b}=require('./genesis-release-github.cjs');
+  selectExactPlayProfile();
+  const c=policy.productionChannel(cli('channel:view',channel,'--limit','10'));
+  const map=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
+  const percent=[1,10,100].find(n=>require('node:util').isDeepStrictEqual(map,policy.route(b.baseId,b.candidateId,n)));
+  assert(percent,'No supported rollout for this candidate');
+  routing(b,percent);
+  await candidate(b);
+  await legacyCheck({legacyManifestId:policy.legacy,legacyHash:'dSE4-h-NpNWWrleZwkdFD6x9ul18TqM4RHTZPceCPsw'});
+  if(percent===100){
+    const live=await manifest(runtime,policy.branch);
+    assert.equal(live?.id,b.updateId);
+    await verifyBytes(live,policy.bundle);
+  }
+  console.log('Verified Expo route and candidate bytes',JSON.stringify({percent,updateId:b.updateId,bundle:policy.bundle,fullReadback:percent===100}));
+  const start='2026-12-16T13:37:44.000Z',end=new Date().toISOString();
+  const {insights}=cli('update:view',b.group,'--insights','--start',start,'--end',end);
+  assert.equal(insights.groupId,b.group);
+  const platform=insights.platforms.find(p=>p.updateId===b.updateId&&p.platform.toLowerCase()==='android');
+  const {installs,failedInstalls,uniqueUsers}=platform.totals;
+  assert([installs,failedInstalls,uniqueUsers].every(n=>Number.isSafeInteger(n)&&n>=0));
+  console.log('Expo Android Insights',JSON.stringify({start,end,installs,failedInstalls,uniqueUsers}));
+}
 async function run() {
   const {ota,backend,raw}=approved();
   const step=env.GENESIS_STEP;
@@ -314,7 +344,7 @@ async function run() {
     console.log('Verified branch mapping',JSON.stringify({step,mandatoryUpdateChanged:false}));
   } finally {await fs.rm(scratch,{recursive:true,force:true});}
 }
-module.exports={parseToolJson,decodeManifest,manifest,verifySource,verifyBytes,validateBackendReceipt,backendChecks};
+module.exports={deliveryAudit,parseToolJson,decodeManifest,manifest,verifySource,verifyBytes,validateBackendReceipt,backendChecks};
 if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
 
 
