@@ -24,10 +24,11 @@
   ],
   "allowedPaths": [
     ".github/workflows/genesis-web-current-export.yml",
-    ".buklod/scopes/genesis-web-current-export.json"
+    ".buklod/scopes/genesis-web-current-export.json",
+    "tests/genesis-release-web-export.test.cjs"
   ],
   "regressionTests": [
-    "tests/genesis-release-v2.test.cjs"
+    "tests/genesis-release-web-export.test.cjs"
   ],
   "lockedFeatureChanges": []
 }
