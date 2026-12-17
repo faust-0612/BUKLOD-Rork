@@ -555,3 +555,12 @@ test('signed post-publication requests pin both release and executor, including 
     if(['contain','recover'].includes(action))assert.throws(()=>check({percent:99}));
   }
 });
+
+test('protected Expo delivery audit reads the pinned bytes and does not claim transitions',()=>{
+  const audit=require('../scripts/promote-protected-genesis-android.cjs').deliveryAudit.toString();
+  assert.match(audit,/await candidate\(b\)/);
+  assert.match(audit,/await verifyBytes\(live,policy.bundle\)/);
+  assert.match(audit,/routing\(b,percent\)/);
+  assert.deepEqual([...audit.matchAll(/cli\('([^']+)'/g)].map(m=>m[1]),['channel:view','update:view']);
+  assert.doesNotMatch(audit,/claim\(|approved\(|process\.env\.GENESIS_PG/);
+});

@@ -8,7 +8,7 @@ ARTIFACT=17127262099
 DIGEST="1703b59e8dc29acaa08b9795ed908c58663a3f9a71b03f7b537dbc6da22d532d"
 MAX_ARCHIVE=128*1024*1024
 MAX_EXPANDED=512*1024*1024
-ALLOWED={'.github/workflows/genesis-android-production-promotion.yml', '.buklod/scopes/genesis-verified-web-operator-20261213.json', 'scripts/genesis-release-web-intake.py', 'scripts/genesis-release-web.cjs', 'scripts/genesis-release-policy.cjs', 'scripts/verify-genesis-frozen-web-artifact.py', 'tests/genesis-release-web.test.cjs', 'docs/genesis-release-v2.md'}
+ALLOWED={'.buklod/scopes/genesis-github-verifier-20261213.json', 'tests/genesis-release-v2.test.cjs', 'scripts/promote-protected-genesis-android.cjs', '.github/workflows/genesis-android-production-promotion.yml', '.buklod/scopes/genesis-verified-web-operator-20261213.json', 'scripts/genesis-release-web-intake.py', 'scripts/genesis-release-web.cjs', 'scripts/genesis-release-policy.cjs', 'scripts/verify-genesis-frozen-web-artifact.py', 'tests/genesis-release-web.test.cjs', 'docs/genesis-release-v2.md'}
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 OPENER=urllib.request.build_opener(NoRedirect())
