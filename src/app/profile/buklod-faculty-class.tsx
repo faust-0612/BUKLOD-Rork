@@ -16,6 +16,7 @@ import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomH
 import { FacultyGate } from '@/components/faculty/FacultyGate';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
 import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
+import { detectTerm, isMajorExamLabel } from '@/lib/education/smartGradeImport.mjs';
 import { downloadAcademicArchive, exportAcademicSnapshot } from '@/lib/education/exportAcademicSnapshot';
 import { getMyClusters, type ClusterSummary } from '@/lib/buklodClusters';
 import { FACULTY_AUTOPILOT_MODULES, openFacultyAutopilotModule } from '@/lib/education/facultyAutopilot';
@@ -232,7 +233,10 @@ export default function BuklodFacultyClassScreen() {
   };
   const selectAcademicSource = (row: AcademicSource) => {
     setSourceSelected(row);
-    setSourceCategory(row.category_id ?? '');
+    const examTerm=sourceKind==='quiz' && isMajorExamLabel(row.title) ? detectTerm(row.title) : null;
+    const suggested=examTerm ? categories.filter(cat=>cat.term_key===examTerm&&String(cat.category_type).toUpperCase()==='EXAM') : [];
+    // Existing mappings remain authoritative; do not silently relocate released records.
+    setSourceCategory(row.category_id ?? (suggested.length===1?suggested[0].id:''));
     setPresentScore(String(row.present_score ?? ''));
     setLateScore(String(row.late_score ?? ''));
     setAbsentScore(String(row.absent_score ?? ''));
@@ -240,6 +244,13 @@ export default function BuklodFacultyClassScreen() {
   };
   const saveAcademicSource = async () => {
     if(sourceBusy || !classroomId || !sourceSelected || !sourceCategory) return;
+    if(sourceKind==='quiz' && !sourceSelected.category_id && isMajorExamLabel(sourceSelected.title)){
+      const detected=detectTerm(sourceSelected.title);
+      const selectedCategory=categories.find(cat=>cat.id===sourceCategory);
+      if(detected && (!selectedCategory || selectedCategory.term_key!==detected || String(selectedCategory.category_type).toUpperCase()!=='EXAM')){
+        Alert.alert('Major Exam','This period examination must use its detected term and Major Exam category.');return;
+      }
+    }
     const required=[presentScore,lateScore,absentScore];
     const scores=required.map(Number);
     const excused=excusedScore.trim()===''?null:Number(excusedScore);
@@ -358,7 +369,8 @@ export default function BuklodFacultyClassScreen() {
             </Pressable>)}
             {sourceSelected && <View style={{gap:8}}>
               <Text style={{color:theme.ink}}>Selected: {sourceSelected.title}. Choose grading category and term:</Text>
-              {categories.filter(cat=>sourceKind==='quiz'||cat.category_type==='ATTENDANCE').map(cat=><Pressable key={cat.id} disabled={sourceBusy} onPress={()=>setSourceCategory(cat.id)}><Text style={{color:theme.ink,fontWeight:sourceCategory===cat.id?'700':'400'}}>{cat.term_key} — {cat.name}</Text></Pressable>)}
+              {sourceKind==='quiz' && isMajorExamLabel(sourceSelected.title) && detectTerm(sourceSelected.title) && <Text style={{color:theme.muted}}>Detected period examination: {detectTerm(sourceSelected.title)}. Use the configured Major Exam category. {sourceSelected.category_id?'Existing mapping is preserved; review it if incorrect.':'A unique matching category is preselected.'}</Text>}
+              {categories.filter(cat=>sourceKind==='quiz'||cat.category_type==='ATTENDANCE').map(cat=><Pressable key={cat.id} disabled={sourceBusy} onPress={()=>setSourceCategory(cat.id)}><Text style={{color:theme.ink,fontWeight:sourceCategory===cat.id?'700':'400'}}>{cat.term_key} — {cat.name} ({Number(cat.weight_percent)}%)</Text></Pressable>)}
               {sourceKind==='attendance' && <View style={{gap:8}}>
                 {([{label:'Present score',value:presentScore,set:setPresentScore},{label:'Late score',value:lateScore,set:setLateScore},{label:'Absent score',value:absentScore,set:setAbsentScore},{label:'Excused score (optional)',value:excusedScore,set:setExcusedScore}]).map(field=><View key={field.label}><Text style={{color:theme.ink}}>{field.label}</Text><TextInput keyboardType="decimal-pad" value={field.value} onChangeText={field.set} editable={!sourceBusy} style={{color:theme.ink,borderWidth:1,borderColor:theme.border,padding:8}}/></View>)}
               </View>}

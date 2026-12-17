@@ -13,10 +13,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
+import { ClassroomRecitationSession } from '@/components/classroom/ClassroomRecitationSession';
 
 type Context = { role: 'FACULTY' | 'STUDENT' };
 type Student = { student_user_id: string; display_name?: string | null; username?: string | null; status: string };
-type Category = { id: string; name: string; weight_percent: number };
+type Category = { id: string; name: string; weight_percent: number; term_key?:string;category_type?:string };
 type EventRow = { id: number; user_id: string; event_type: string; source_type: string | null; created_at: string };
 type LiveRow = { id: string; session_id: string; user_id: string; participant_role: string; joined_at: string; left_at: string | null; total_seconds: number };
 type Performance = {
@@ -74,7 +75,7 @@ export default function BuklodClassroomMonitorScreen() {
     const [contextRes, rosterRes, categoryRes, eventRes, liveRes, performanceRes] = await Promise.all([
       supabase.rpc('buklod_classroom_context_v1', { p_classroom_id: classroomId }),
       supabase.rpc('buklod_education_roster_v1', { p_classroom_id: classroomId }),
-      supabase.from('buklod_education_grade_categories').select('id,name,weight_percent').eq('classroom_id', classroomId).order('created_at'),
+      supabase.from('buklod_education_grade_categories').select('id,name,weight_percent,term_key,category_type').eq('classroom_id', classroomId).order('created_at'),
       supabase.from('buklod_education_classroom_engagement_events').select('id,user_id,event_type,source_type,created_at').eq('classroom_id', classroomId).order('created_at', { ascending: false }).limit(1000),
       supabase.from('buklod_education_classroom_live_participants').select('id,session_id,user_id,participant_role,joined_at,left_at,total_seconds').eq('classroom_id', classroomId).order('joined_at', { ascending: false }).limit(1000),
       supabase.from('buklod_education_classroom_performance').select('id,student_user_id,performance_type,title,score,points_possible,feedback,released_to_student,created_at').eq('classroom_id', classroomId).order('created_at', { ascending: false }).limit(500),
@@ -173,6 +174,7 @@ export default function BuklodClassroomMonitorScreen() {
       <Text style={styles.subtitle}>
         Monitor meaningful class participation across live and asynchronous learning. Activity counts are context—not a hidden automatic grade.
       </Text>
+      {context&&<ClassroomRecitationSession classroomId={classroomId} faculty={context.role==='FACULTY'} categories={categories}/>}
 
       {isFaculty && (
         <View style={styles.recordCard}>
