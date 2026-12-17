@@ -17,7 +17,9 @@
   ],
   "riskAreas": [
     "quiz-classroom",
-    "connect-ptt-calls"
+    "connect-ptt-calls",
+    "app-runtime",
+    "backend-security"
   ],
   "regressionTests": [
     "tests/classroom-live-web-authority.test.mjs"
@@ -26,6 +28,26 @@
     {
       "id": "quiz-classroom",
       "reason": "Replace browser-only Classroom placeholder with authenticated media and attendance lifecycle",
+      "preservedBehaviors": [
+        "Native Classroom unchanged; no grade, payment or reward writes"
+      ],
+      "tests": [
+        "tests/classroom-live-web-authority.test.mjs"
+      ]
+    },
+    {
+      "id": "app-runtime",
+      "reason": "Use authenticated browser media only in the web component and preserve native routing.",
+      "preservedBehaviors": [
+        "Native Classroom unchanged; no grade, payment or reward writes"
+      ],
+      "tests": [
+        "tests/classroom-live-web-authority.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Enforce active membership and verified session state before enabling browser media. No backend or grant changes.",
       "preservedBehaviors": [
         "Native Classroom unchanged; no grade, payment or reward writes"
       ],
