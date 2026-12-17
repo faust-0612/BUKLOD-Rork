@@ -1,0 +1,34 @@
+{
+  "contractVersion": 2,
+  "objective": "Produce a consolidated web archive from protected main without publishing.",
+  "baseRef": "c82711ecc1408d95179b66cd2366c99bb7d273ef",
+  "productionBaselineEvidence": "Web artifact 16622891120 predates 95 main commits and cannot represent current source.",
+  "chosenApproach": "Use the existing web-only export from ac535e65 on protected main with dispatch limited to the owner.",
+  "selectionRationale": "Provides a verifiable current archive without changing the production alias.",
+  "alternativeApproaches": [
+    "The frozen handoff lacks current updates.",
+    "A direct deployment would lose preview and rollback checks."
+  ],
+  "preserveBehaviors": [
+    "Keep signed and detached authorization for other transitions, exact owner digest, independent verification, protected environment, financial history, rollback, journal and rollout controls.",
+    "No activation or mandatory update from standby evidence."
+  ],
+  "riskAreas": [
+    "web-export"
+  ],
+  "knownLimits": [
+    "No production mutation, native release or authenticated media verification."
+  ],
+  "acceptanceChecks": [
+    "Verify current source SHA, browser auth guard, production public configuration and archive checksums."
+  ],
+  "allowedPaths": [
+    ".github/workflows/genesis-web-current-export.yml",
+    ".buklod/scopes/genesis-web-current-export.json",
+    "tests/genesis-release-web-export.test.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-web-export.test.cjs"
+  ],
+  "lockedFeatureChanges": []
+}
