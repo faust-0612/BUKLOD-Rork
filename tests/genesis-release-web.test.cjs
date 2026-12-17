@@ -5,20 +5,20 @@ const {execFileSync}=require('node:child_process');
 const {promote,webApproval}=require('../scripts/genesis-release-web.cjs');
 const {hash}=require('../scripts/genesis-release-policy.cjs');
 const alias='https://buklod.expo.app';
-const b={action:'web',releaseSha:'a'.repeat(40),baselineIndex:hash('old'),baselineId:'previous',
-  baselineUrl:'https://previous.expo.app',webArtifact:16622891120,
-  webDigest:'6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb',
-  webSource:'ac535e6532fdfd5240505953fd2e7a179ffbb43f',cutoffVerified:true,
+const b={action:'web',executorSha:'c'.repeat(40),releaseSha:'a'.repeat(40),baselineIndex:hash('old'),baselineId:'previous',
+  baselineUrl:'https://previous.expo.app',webArtifact:17127262099,
+  webDigest:'1703b59e8dc29acaa08b9795ed908c58663a3f9a71b03f7b537dbc6da22d532d',
+  webSource:'663b7211d686a47e46075794338ddb03ee2dac67',cutoffVerified:true,
   webContractsVerified:true,webSecurityVerified:true};
 test('Separate approval binds the frozen archive and excludes Android-only consent',()=>{
-  const auth={sourceSha:b.releaseSha,webArtifactId:b.webArtifact,webArchiveSha256:b.webDigest,
+  const auth={sourceSha:b.executorSha,webArtifactId:b.webArtifact,webArchiveSha256:b.webDigest,
     webSourceSha:b.webSource,productionScope:'season2',webProductionAuthorized:true};
   function validate(fields,other={}){
     const raw=JSON.stringify({...auth,...fields});
     webApproval({...b,webApprovalDigest:hash(raw),...other},raw);
   }
   validate({});
-  for(const fields of [{genesisAppOnlySeason1Waiver:true},{webArtifactId:1},{webProductionAuthorized:false}])
+  for(const fields of [{sourceSha:b.releaseSha},{genesisAppOnlySeason1Waiver:true},{webArtifactId:1},{webProductionAuthorized:false}])
     assert.throws(()=>validate(fields));
   assert.throws(()=>validate({},{cutoffVerified:false}));
   assert.throws(()=>validate({},{webApprovalDigest:hash('different')}));
@@ -66,22 +66,23 @@ from pathlib import Path
 m=runpy.run_path("scripts/genesis-release-web-intake.py")
 i=m["intake"]
 os.environ["GITHUB_TOKEN"]="fixture"
-files=[dict(filename=f,status="added") for f in i.ALLOWED]
-i.api=lambda *_:io.StringIO(json.dumps(dict(status="ahead",behind_by=0,base_commit=dict(sha=i.SOURCE),files=files)))
+import subprocess
+subprocess.run=lambda *a,**k:None
+subprocess.check_output=lambda *a,**k:delta
 def download(path, token):
     with zipfile.ZipFile(path,"x") as z:
         z.writestr("dist/index.html","ok")
         z.writestr("web-rc-sha256.txt","a"*64+"  dist/index.html")
 i.download=download
-i.verify_archive=lambda _:423
+i.verify_archive=lambda _:433
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
-    files[0]["status"]="removed"
+    delta=b"src/unreviewed.ts"
     try: m["materialize"](root)
     except ValueError: pass
     else: raise AssertionError()
     assert not any(root.iterdir())
-    files[0]["status"]="added"
+    delta="\\0".join(i.ALLOWED).encode()
     m["materialize"](root)
     assert (root/"dist/index.html").read_text()=="ok"
     assert not (root/"web-rc-sha256.txt").exists()

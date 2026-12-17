@@ -1,16 +1,16 @@
 {
   "contractVersion": 2,
   "objective": "Promote the verified frozen Genesis Web archive only after coordinated delivery and cutoff.",
-  "baseRef": "1007a0e5d1f58b9dc082f66408fe91f934638137",
-  "productionBaselineEvidence": "Issue #1305. Web export run 48988684250 preserved artifact 16622891120. No production promotion or activation claimed.",
+  "baseRef": "663b7211d686a47e46075794338ddb03ee2dac67",
+  "productionBaselineEvidence": "Protected main export 50076012804, artifact 17127262099. Production unchanged.",
   "chosenApproach": "Upload exact verified static files and check preview entrypoints before promoting the same deployment.",
   "selectionRationale": "Keep the old alias available until preview and authorization are verified.",
   "preserveBehaviors": [
     "Legacy runtime delivery and shared floor remain unchanged. Preserve existing publisher approvals, ledger history, scoped ACLs and retained archive."
   ],
   "alternativeApproaches": [
-    "A new export loses verified byte identity.",
-    "Direct alias publication forfeits preview checks."
+    "The older export omits current main changes.",
+    "Direct alias assignment omits rollback checks."
   ],
   "acceptanceChecks": [
     "Reject stale cutoff, moved alias and changed entrypoints.",
@@ -25,15 +25,13 @@
   ],
   "allowedPaths": [
     ".buklod/scopes/genesis-verified-web-operator-20261213.json",
-    ".github/workflows/genesis-android-production-promotion.yml",
     "docs/genesis-release-v2.md",
-    "scripts/genesis-release-store.cjs",
     "scripts/genesis-release-web-intake.py",
-    "scripts/genesis-release-web.cjs",
-    "scripts/promote-protected-genesis-android.cjs",
-    "scripts/read-genesis-protected-android-artifact.cjs",
     "scripts/verify-genesis-frozen-web-artifact.py",
-    "tests/genesis-release-web.test.cjs"
+    "scripts/genesis-release-web.cjs",
+    "scripts/genesis-release-policy.cjs",
+    "tests/genesis-release-web.test.cjs",
+    ".github/workflows/genesis-android-production-promotion.yml"
   ],
   "lockedFeatureChanges": [
     {

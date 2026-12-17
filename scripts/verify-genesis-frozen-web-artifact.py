@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Read-only frozen Genesis web candidate intake. Never deploys."""
 import hashlib, json, os, pathlib, re, stat, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
-SOURCE="ac535e6532fdfd5240505953fd2e7a179ffbb43f"
+SOURCE="663b7211d686a47e46075794338ddb03ee2dac67"
 REPO="faust-0612/BUKLOD-Rork"
-RUN=48988684250
-ARTIFACT=16622891120
-DIGEST="6e6b4fc2a27e560566d63d5a0b3155af293702e2d833f42ca6daf9dc04dcdfbb"
+RUN=50076012804
+ARTIFACT=17127262099
+DIGEST="1703b59e8dc29acaa08b9795ed908c58663a3f9a71b03f7b537dbc6da22d532d"
 MAX_ARCHIVE=128*1024*1024
 MAX_EXPANDED=512*1024*1024
-ALLOWED={".buklod/scopes/genesis-web-classroom-live-20261212.json",".github/workflows/production_web_deploy.yml","docs/release/genesis-web-frozen-candidate-20261212.md","tests/genesis-web-classroom-release-contract.test.mjs","scripts/verify-genesis-frozen-web-artifact.py",".github/workflows/genesis-frozen-web-intake-20261213.yml"}
+ALLOWED={'.github/workflows/genesis-android-production-promotion.yml', '.buklod/scopes/genesis-verified-web-operator-20261213.json', 'scripts/genesis-release-web-intake.py', 'scripts/genesis-release-web.cjs', 'scripts/genesis-release-policy.cjs', 'scripts/verify-genesis-frozen-web-artifact.py', 'tests/genesis-release-web.test.cjs', 'docs/genesis-release-v2.md'}
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 OPENER=urllib.request.build_opener(NoRedirect())
@@ -27,7 +27,7 @@ def verify_source():
 def download(destination,token):
     with api("/actions/runs/"+str(RUN),token) as response: run=json.load(response)
     with api("/actions/artifacts/"+str(ARTIFACT),token) as response: artifact=json.load(response)
-    require(run["id"]==RUN and run["head_sha"]==SOURCE and run["repository"]["full_name"]==REPO and run["head_repository"]["full_name"]==REPO and run["head_branch"]=="dev/genesis-web-classroom-live-20261212" and run["conclusion"]=="success" and run["path"].split("@")[0]==".github/workflows/genesis-web-classroom-export-smoke-20261212.yml","Unverified export run")
+    require(run["id"]==RUN and run["head_sha"]==SOURCE and run["repository"]["full_name"]==REPO and run["head_repository"]["full_name"]==REPO and run["event"]=="workflow_dispatch" and run["head_branch"]=="main" and run["conclusion"]=="success" and run["path"].split("@")[0]==".github/workflows/genesis-web-current-export.yml","Unverified export run")
     require(artifact["id"]==ARTIFACT and artifact["workflow_run"]["id"]==RUN and artifact["workflow_run"]["head_sha"]==SOURCE and artifact["name"]=="genesis-web-classroom-candidate-"+SOURCE and artifact["digest"]=="sha256:"+DIGEST and artifact["expired"] is False,"Artifact metadata mismatch")
     try:
         with api("/actions/artifacts/"+str(ARTIFACT)+"/zip",token): raise ValueError("Expected signed archive redirect")
