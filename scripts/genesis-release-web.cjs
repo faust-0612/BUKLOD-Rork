@@ -107,3 +107,4 @@ async function web({b,cli,check,claim}){
   } finally {await fs.rm(tmp,{recursive:true,force:true});}
 }
 module.exports={web,promote,webApproval};
+Object.assign(module.exports,{readHash,readback,host});
