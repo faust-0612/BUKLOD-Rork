@@ -1,0 +1,40 @@
+name: Genesis pinned application delivery
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        required: true
+        type: choice
+        options: [android, web]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: buklod-production-android-ota
+  cancel-in-progress: false
+jobs:
+  deliver:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Deliver pinned candidate and verify public routing
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          APP_VARIANT: production
+          EXPO_PUBLIC_APP_ENV: production
+          EXPO_NO_DOTENV: '1'
+          EXPO_NO_TELEMETRY: '1'
+          BUKLOD_APP_TARGET: main
+          TARGET: ${{ inputs.target }}
+        run: node -e "require('./scripts/promote-protected-genesis-android.cjs').deliverApplication()"
