@@ -348,3 +348,67 @@ module.exports={deliveryAudit,parseToolJson,decodeManifest,manifest,verifySource
 if(require.main===module)(process.argv[2]==='--read-existing-receipt'?readExistingReceipt():run()).catch(err=>{console.error('Genesis promotion stopped:',String(err.message).replace(/https?:\/\/[^\s]+/g,'[URL]'));process.exitCode=1});
 
 
+
+function applicationTarget(e) {
+  assert.equal(e.GITHUB_WORKFLOW_REF,'faust-0612/BUKLOD-Rork/.github/workflows/genesis-app-delivery.yml@refs/heads/main');
+  assert.equal(e.GITHUB_REF_PROTECTED,'true');
+  assert.equal(e.GITHUB_EVENT_NAME,'workflow_dispatch');
+  assert.equal(e.GITHUB_ACTOR,'faust-0612');
+  assert.equal(e.GITHUB_TRIGGERING_ACTOR,e.GITHUB_ACTOR);
+  assert(['android','web'].includes(e.TARGET));
+  return e.TARGET;
+}
+async function deliverApplication(){
+  const target=applicationTarget(env);
+  const guard=async()=>{
+    const response=await fetch('https://api.github.com/repos/faust-0612/BUKLOD-Rork/commits/main',
+      {headers:{Authorization:'Bearer '+env.GITHUB_TOKEN},redirect:'error'});
+    assert(response.ok && (await response.json()).sha===env.GITHUB_SHA);
+    assert.equal(git('rev-parse','HEAD'),env.GITHUB_SHA);
+  };
+  await guard();
+  execFileSync('python3',['-B','-c',"import runpy; runpy.run_path('scripts/verify-genesis-frozen-web-artifact.py')['verify_source']()"]);
+  selectExactPlayProfile();
+  if(target==='web'){
+    const {readHash,readback,host}=require('./genesis-release-web.cjs');
+    const alias='https://buklod.expo.app';
+    const tmp=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
+    try{
+      const inventory=JSON.parse(execFileSync('python3',['-B','scripts/genesis-release-web-intake.py',tmp],
+        {encoding:'utf8',env:{PATH:env.PATH,GITHUB_TOKEN:env.GITHUB_TOKEN}}));
+      const baseline=await readHash(alias+'/');
+      if(baseline!==inventory['dist/index.html']){
+        assert.equal(baseline,'280d70757ca226dca50997845a6f2d584a3ecac8cfcd0275ec0159152a092e23');
+        const preview=cli('deploy','--export-dir',path.basename(tmp)+'/dist','--environment','production');
+        assert.match(preview.identifier,/^[a-z0-9-]{4,100}$/);
+        console.log('Preview',preview.identifier);
+        await readback(host(preview.url),inventory,fetch);
+        await guard();
+        assert.equal(await readHash(alias+'/'),baseline);
+        cli('deploy:alias','--prod','--id',preview.identifier);
+      }
+      await readback(alias,inventory,fetch);
+      console.log('Verified production web',alias,inventory['dist/index.html']);
+    }finally{await fs.rm(tmp,{recursive:true,force:true});}
+    return;
+  }
+  policy=require('./genesis-release-policy.cjs');
+  const {published:b}=require('./genesis-release-github.cjs');
+  const old={legacyManifestId:policy.legacy,legacyHash:'dSE4-h-NpNWWrleZwkdFD6x9ul18TqM4RHTZPceCPsw'};
+  await candidate(b);
+  await legacyCheck(old);
+  const c=policy.productionChannel(cli('channel:view',channel,'--limit','10'));
+  const map=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
+  if(!require('node:util').isDeepStrictEqual(map,policy.route(b.baseId,b.candidateId,100))){
+    await guard();
+    routing(b,1);
+    cli('channel:rollout',channel,'--action','edit','--percent','100');
+  }
+  routing(b,100);
+  await legacyCheck(old);
+  const live=await manifest(runtime,policy.branch);
+  assert.equal(live?.id,b.updateId);
+  await verifyBytes(live,policy.bundle);
+  console.log('Verified production Android',100,b.updateId,policy.bundle);
+}
+Object.assign(module.exports,{applicationTarget,deliverApplication});

@@ -564,3 +564,11 @@ test('protected Expo delivery audit reads the pinned bytes and does not claim tr
   assert.deepEqual([...audit.matchAll(/cli\('([^']+)'/g)].map(m=>m[1]),['channel:view','update:view']);
   assert.doesNotMatch(audit,/claim\(|approved\(|process\.env\.GENESIS_PG/);
 });
+
+test('application delivery rejects activation, other refs and unrelated actors',()=>{
+  const {applicationTarget}=require('../scripts/promote-protected-genesis-android.cjs');
+  const e={GITHUB_WORKFLOW_REF:'faust-0612/BUKLOD-Rork/.github/workflows/genesis-app-delivery.yml@refs/heads/main',
+    GITHUB_REF_PROTECTED:'true',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'faust-0612',GITHUB_TRIGGERING_ACTOR:'faust-0612',TARGET:'android'};
+  for(const TARGET of ['android','web'])assert.equal(applicationTarget({...e,TARGET}),TARGET);
+  for(const key of Object.keys(e))assert.throws(()=>applicationTarget({...e,[key]:'activate'}));
+});

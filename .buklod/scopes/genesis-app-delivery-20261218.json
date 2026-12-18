@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "objective": "Deliver the existing pinned Android update and consolidated web archive without financial activation.",
+  "baseRef": "8ffdc82f3f63243785e1fe437f8836d8fa4c5832",
+  "productionBaselineEvidence": "MAIN e1e866ce; protected first assignment 49809164160; group c398c0f4-160a-4377-a8aa-f48af5372986; update 01a27ebe-3cb4-7d89-9af5-c20b6f10ac96.",
+  "chosenApproach": "Protected main dispatch with fixed update identity, archive hash, provider routing and public file verification.",
+  "selectionRationale": "Existing verified exports can ship independently of database activation.",
+  "alternativeApproaches": [
+    "A single unaffiliated 204 response cannot measure a staged cohort.",
+    "An assignment receipt cannot measure launches."
+  ],
+  "preserveBehaviors": [
+    "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not advance the database activation journal."
+  ],
+  "acceptanceChecks": [
+    "Confirm exact Android bytes at 100 percent and unchanged legacy manifest.",
+    "Compare preview and live entrypoints against the archive."
+  ],
+  "allowedPaths": [
+    "tests/genesis-release-v2.test.cjs",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "scripts/promote-protected-genesis-android.cjs",
+    ".buklod/scopes/genesis-app-delivery-20261218.json",
+    ".github/workflows/genesis-app-delivery.yml",
+    "scripts/genesis-release-web.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Protected main dispatch with fixed update identity, archive hash, provider routing and public file verification.",
+      "preservedBehaviors": [
+        "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}
