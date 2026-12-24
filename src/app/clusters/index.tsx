@@ -53,6 +53,10 @@ import { createClusterOpenHistory, rankOpenedClusters, type ClusterOpenHistory }
 
 const clusterOpenHistory = createClusterOpenHistory(AsyncStorage);
 
+import { createClusterOpenHistory, rankOpenedClusters, type ClusterOpenHistory } from '@/lib/buklodClusterOpenHistory';
+
+const clusterOpenHistory = createClusterOpenHistory(AsyncStorage);
+
 function messageOf(error: unknown) {
   if (error && typeof error === 'object' && 'code' in error &&
       (error as { code?: unknown }).code === 'PGRST303') {
