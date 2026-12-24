@@ -32,3 +32,19 @@ export function subscribeBuklodStartupChromeReady(
     listeners.delete(listener);
   };
 }
+
+// Independent one-shot route handoff. Device chrome readiness is not proof
+// that auth, scope and the initial navigation have resolved.
+let routeReady = false;
+const routeListeners = new Set<Listener>();
+export function markBuklodStartupRouteReady() {
+  if (routeReady) return;
+  routeReady = true;
+  routeListeners.forEach(listener => listener());
+  routeListeners.clear();
+}
+export function subscribeBuklodStartupRouteReady(listener: Listener) {
+  if (routeReady) { listener(); return () => {}; }
+  routeListeners.add(listener);
+  return () => { routeListeners.delete(listener); };
+}
