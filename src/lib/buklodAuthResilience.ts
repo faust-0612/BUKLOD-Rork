@@ -42,6 +42,7 @@ type BuklodAuthRuntimeState = {
   passwordSignInInFlight: Promise<any> | null;
   lastSignedInUserId: string | null;
   lastSignedInAt: number;
+  passwordOverloadUntil?: number;
 };
 
 const AUTH_RUNTIME_STATE_KEY =
@@ -189,6 +190,17 @@ export async function signInWithPasswordResilient(
     } as any;
   }
 
+  // Only a confirmed upstream overload opens this local cooldown. A new
+  // password grant is never queued, cached or automatically replayed.
+  if (Date.now() < (authRuntimeState.passwordOverloadUntil ?? 0)) {
+    return {
+      data: { user: null, session: null },
+      error: Object.assign(new Error('Sign-in temporarily unavailable. Please try again in a few seconds.'), {
+        code: 'auth_temporarily_unavailable', status: 429,
+      }),
+    } as any;
+  }
+
   const task = supabase.auth
     .signInWithPassword(credentials)
     .then((result: any) => {
@@ -202,6 +214,11 @@ export async function signInWithPasswordResilient(
       }
 
       if (result?.error) {
+        // Jitter retries across devices; do not delay corrected credentials
+        // after ordinary validation failures or change server rate limits.
+        if ([429, 500, 502, 503, 504, 522].includes(authErrorStatus(result.error))) {
+          authRuntimeState.passwordOverloadUntil = Date.now() + 3_000 + Math.floor(Math.random() * 3_001);
+        }
         void enqueueDeferredBuklodFailure(
           /timed out|timeout/i.test(authErrorText(result.error))
             ? 'AUTH_REQUEST_TIMEOUT' : 'AUTH_REQUEST_FAILED',

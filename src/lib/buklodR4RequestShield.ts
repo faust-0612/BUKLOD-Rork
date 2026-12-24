@@ -143,6 +143,27 @@ const rpcTtlMs: Record<string, number> = {
  */
 const STORAGE_SIGNED_URL_TTL_MS = 30_000;
 
+// BUKLOD_SURGE_BACKPRESSURE_R1: suppress identical failed, noncritical
+// presentation reads for a brief jittered interval. Never cache Auth,
+// permissions, lifecycle, runtime gates, or mutations as successful results.
+const surgeReadRpcs = new Set([
+  'get_buklod_public_community_feed_v7_page',
+  'get_buklod_post_comment_previews_v1',
+  'get_buklod_post_media_v1',
+  'get_buklod_post_media_v2',
+  'get_my_buklod_points_dashboard',
+  'get_buklod_points_leaderboard',
+  'buklod_connect_suggested_contacts_v1',
+]);
+
+function surgeFailureTtl(rawUrl: string, method: string, status: number): number {
+  const rpc = rpcFromUrl(rawUrl);
+  if (method !== 'POST' || !rpc || !surgeReadRpcs.has(rpc)) return 0;
+  if (![429, 500, 502, 503, 504, 520, 521, 522, 523, 524].includes(status)) return 0;
+  return 2_000 + Math.floor(Math.random() * 2_001);
+}
+
+
 const invalidatedTables = new Set(Object.keys(tableTtlMs));
 
 function state(): ShieldState {
@@ -447,9 +468,10 @@ export function createBuklodR4RequestShield(baseFetch: typeof fetch): typeof fet
     task = (async () => {
       const response = await baseFetch(input, init);
       const snapshot = await snapshotOf(response);
-      if (response.ok && shield.inFlight.get(key) === task) {
+      const effectiveTtl = response.ok ? ttlMs : surgeFailureTtl(rawUrl, method, snapshot.status);
+      if (effectiveTtl > 0 && shield.inFlight.get(key) === task) {
         shield.cache.set(key, {
-          expiresAt: Date.now() + ttlMs,
+          expiresAt: Date.now() + effectiveTtl,
           snapshot,
         });
       }
