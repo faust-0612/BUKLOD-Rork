@@ -21,7 +21,6 @@ export const BUKLOD_FEATURE_LINKS: readonly BuklodFeatureLink[] = [
   { id: 'contribution', title: 'Community Contribution', route: '/community-contribution', aliases: ['kontribusyon', 'bayanihan', 'contribute', 'qmp', 'earnings', 'puntos','monetization','monetize','income','admob','revenue','withdrawal','payout','earnings summary','how to earn','paano kumita', 'monetization', 'monetisation', 'how to earn', 'paano kumita', 'income', 'revenue', 'admob', 'withdrawal', 'payout'] },
   { id: 'security', title: 'Password & Recovery', route: '/account/security', aliases: ['password', 'pass', 'reset', 'recover', 'security', 'palit password', 'how to change password', 'paano palitan ang password'] },
   { id: 'language', title: 'App Language', route: '/preferences/language', aliases: ['wika', 'tagalog', 'english', 'salita'] },
-  { id: 'drawer', title: 'My Drawer', route: '/drawer', aliases: ['files', 'notes', 'scan', 'saved', 'documents', 'dokumento'] },
   { id: 'health', title: 'Health Center', route: '/profile/buklod-health', aliases: ['health', 'consult', 'kalusugan', 'doktor', 'how to consult', 'paano magpakonsulta', 'imci', 'child health'] },
   { id: 'support', title: 'Live Support', route: '/support/live', aliases: ['tulong', 'help', 'problema', 'report issue', 'bsoc', 'how to report a problem', 'paano magreport', 'technical support'] },
   { id: 'guide', title: 'How to use BUKLOD', route: '/settings/navigation-help', aliases: ['paano gamitin', 'navigation', 'tutorial', 'guide', 'how to', 'find features'] },
