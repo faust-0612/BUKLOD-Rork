@@ -20,7 +20,7 @@
     "release-identity"
   ],
   "acceptanceChecks": [
-    "14 focused tests pass with existing browser and native upload fallbacks, private signing and viewport/foreground refresh verified.",
+    "15 focused source/runtime-mock tests, existing upload fallback and private auth/media contracts; SQL idle worker verification.",
     "No existing storage objects or protected records removed.",
     "Full compiled Android/Web QA and production gates before OTA."
   ],
@@ -43,12 +43,16 @@
     "supabase/migrations/20261228120224_buklod_greeting_dispatch_idle_fast_path_20261228.sql",
     "tests/lean-resource-optimization-20261228.test.mjs",
     "docs/lean-resource-optimization-20261228.md",
-    ".buklod/scopes/lean-resource-optimization-20261228.json"
+    ".buklod/scopes/lean-resource-optimization-20261228.json",
+    "tests/lean-resource-auth-security-20261228.test.mjs",
+    "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql"
   ],
   "regressionTests": [
     "tests/lean-resource-optimization-20261228.test.mjs",
     "tests/advertise-browser-file-upload-20261107.test.mjs",
-    "tests/connect-upload-compact-web-20261130.test.mjs"
+    "tests/connect-upload-compact-web-20261130.test.mjs",
+    "tests/lean-resource-auth-security-20261228.test.mjs",
+    "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql"
   ],
   "lockedFeatureChanges": [
     {
@@ -68,7 +72,39 @@
         "Same notification delivery and permissions."
       ],
       "tests": [
+        "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql",
+        "tests/lean-resource-auth-security-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Smaller locally prepared avatars and account-scoped quick-note batching; no route or authorization changes.",
+      "preservedBehaviors": [
+        "Existing owner paths and immediate live avatar update, viewer privacy."
+      ],
+      "tests": [
+        "tests/lean-resource-auth-security-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Compress still attachments and coalesce unread request bursts while preserving chat, documents, GIF, call/PTT and read synchronization.",
+      "preservedBehaviors": [
+        "Original file limits, inbox realtime filters, local read synchronization and foreground fallback."
+      ],
+      "tests": [
+        "tests/connect-upload-compact-web-20261130.test.mjs",
         "tests/lean-resource-optimization-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Compress still advertisement creatives only, leave payment proofs, video and financial approval unchanged.",
+      "preservedBehaviors": [
+        "Paid campaign contract, payment status, upload size hard caps and AdMob placements."
+      ],
+      "tests": [
+        "tests/advertise-browser-file-upload-20261107.test.mjs"
       ]
     }
   ]
