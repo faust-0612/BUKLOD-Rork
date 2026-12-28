@@ -1,0 +1,109 @@
+{
+  "contractVersion": 2,
+  "objective": "Owner-directed removal of standalone My Drawer, Home SOS/nearby Help card, public Community live map and local news from normal Android/Web navigation to reduce UI requests and focus BUKLOD.",
+  "baseRef": "0f2e7a90e5a09229f330d63528223f5b9814e9fd",
+  "productionBaselineEvidence": "Current authoritative main source inspected at 0f2e7a90e5a09229f330d63528223f5b9814e9fd. Prior owner-confirmed Genesis Android/Web production delivery was 2026-12-18; current exact installed runtime not reverified for this DEV-only change. PR #1360 is an independent data-focus change with overlapping hub/menu/feature index; #1361 and #1362 also remain open.",
+  "chosenApproach": "Remove Home lazy factories/mounts and menu/search/help/catalog entries, retire standalone Web Wall map and unused compatibility map mount, remove scoped local news mount. Leave emergency signal host and existing records/recovery routes unchanged.",
+  "selectionRationale": "Removing runtime mounts avoids program initialization and unnecessary fetches, unlike merely hiding visuals. Retaining legacy records and active incident handling avoids irreversible deletion and protects old clients.",
+  "alternativeApproaches": [
+    "Hide cards visually but retain mounts (rejected: network and location work could continue).",
+    "Delete features and backend tables wholesale (rejected: risky data loss and active emergency compatibility)."
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "wall-media",
+    "faith-cluster",
+    "active emergency alerts",
+    "offline search",
+    "responsive Home"
+  ],
+  "regressionTests": [
+    "tests/full-visual-navigation-side-menu-20261113.test.mjs",
+    "tests/todays-best-wall-header-20261120.test.mjs",
+    "tests/home-wall-navigation-scope-retirement-20261228.test.mjs"
+  ],
+  "preserveBehaviors": [
+    "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+    "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+    "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+    "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+  ],
+  "acceptanceChecks": [
+    "Home Android and Web neither load nor show standalone Drawer, map, nearby SOS/Help or legacy news.",
+    "Existing pinned/recent/search/help Drawer entries no longer resolve; no new named menu or catalog door.",
+    "Web Wall keeps Today and Connect without map; scope retains formal announcements/attendance/faith without local news feed.",
+    "No source changes to emergency host, PTT, database or private record recovery routes.",
+    "DEV regression evidence precedes any consolidated RC and production OTA."
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/hub.tsx",
+    "src/components/BuklodNavigationSideMenu.tsx",
+    "src/components/home/BuklodHomeDestinations.tsx",
+    "src/lib/buklodNavigationV2.ts",
+    "src/lib/buklodNavHelp.ts",
+    "src/features/world/worldCatalog.ts",
+    "src/components/BuklodMaritesBoard.web.tsx",
+    "src/components/BuklodCommunityMapNav.tsx",
+    "src/app/scope/index.tsx",
+    "tests/full-visual-navigation-side-menu-20261113.test.mjs",
+    "tests/todays-best-wall-header-20261120.test.mjs",
+    "tests/home-wall-navigation-scope-retirement-20261228.test.mjs",
+    ".buklod/scopes/home-tool-retirement-20261228.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Owner-directed retirement of four normal entry points without deleting historical records.",
+      "preservedBehaviors": [
+        "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+        "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+        "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+        "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+      ],
+      "tests": [
+        "tests/home-wall-navigation-scope-retirement-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Remove only retired Home and navigation entries; normal five-tab and protected routes stay intact.",
+      "preservedBehaviors": [
+        "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+        "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+        "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+        "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+      ],
+      "tests": [
+        "tests/home-wall-navigation-scope-retirement-20261228.test.mjs",
+        "tests/full-visual-navigation-side-menu-20261113.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Remove the Web Wall standalone map without affecting Today's Best or post/media controls.",
+      "preservedBehaviors": [
+        "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+        "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+        "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+        "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+      ],
+      "tests": [
+        "tests/todays-best-wall-header-20261120.test.mjs",
+        "tests/home-wall-navigation-scope-retirement-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Stop scoped local news card loading while retaining formal notices, faith content and attendance.",
+      "preservedBehaviors": [
+        "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+        "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+        "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+        "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+      ],
+      "tests": [
+        "tests/home-wall-navigation-scope-retirement-20261228.test.mjs"
+      ]
+    }
+  ]
+}

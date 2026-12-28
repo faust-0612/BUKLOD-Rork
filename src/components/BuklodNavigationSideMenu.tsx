@@ -15,7 +15,6 @@ const SECTIONS: readonly { title: string; hint: string; links: readonly MenuLink
     { label: 'BUKLOD Kingdom', hint: 'Explore your game progress', icon: 'crown-outline', route: '/games' },
   ] },
   { title: 'YOUR PERSONAL TOOLS', hint: 'Useful features in one place', links: [
-    { label: 'My Drawer', hint: 'Private notes and files', icon: 'folder-outline', route: '/drawer' },
     { label: 'Health Center', hint: 'Consultation and health resources', icon: 'heart-pulse', route: '/profile/buklod-health' },
     { label: 'Settings', hint: 'Appearance, privacy and security', icon: 'cog-outline', route: '/settings' },
   ] },
