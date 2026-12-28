@@ -47,11 +47,13 @@
     "scripts/game-kingdom-release-contract.mjs",
     "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
     ".buklod/scopes/data-focus-20261228.json",
-    ".github/workflows/genesis-data-focus-compiled-qa.yml"
+    ".github/workflows/genesis-data-focus-compiled-qa.yml",
+    "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql"
   ],
   "regressionTests": [
     "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
-    "tests/data-focus-20261228.test.mjs"
+    "tests/data-focus-20261228.test.mjs",
+    "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql"
   ],
   "lockedFeatureChanges": [
     {
@@ -101,7 +103,8 @@
         "Existing protected behavior, credentials, finance, and historic records remain intact."
       ],
       "tests": [
-        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs"
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+        "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql"
       ]
     },
     {
