@@ -27,3 +27,10 @@ test('owner-retired gameplay remains inaccessible while badges remain reachable'
  assert.doesNotMatch(read('src/app/(tabs)/hub.tsx'),/onKingdom=/);
  assert.match(read('scripts/game-kingdom-release-contract.mjs'),/historic route and collectible asset checks/);
 });
+
+test('compiled release contract checks retained gallery and production SPA rather than retired game shells',()=>{
+ const lock=read('scripts/game-kingdom-release-contract.mjs').split('if (distDir)')[1];
+ for(const token of ['Badges & Character','Hall of Legacy','Special Character Collection','The Collection Vault','buklod-circle-ranks-atlas','index.html'])assert.ok(lock.includes(token),token);
+ assert.doesNotMatch(lock,/Special Character Journey|for \(const gameId of GAME_IDS\)/);
+ assert.match(lock,/BUKLOD_WEB_OUTPUT === 'static'/);
+});
