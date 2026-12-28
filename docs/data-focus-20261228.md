@@ -1,0 +1,7 @@
+# BUKLOD Data Focus — DEV
+Owner protected: offline Music Player and assets, decorative/official badges, BP/QMP and financial/academic/security records. Existing Wall composer already limits new media to one static JPEG (100 KiB); no cap on text posting is introduced.
+- Retire public gameplay doors and direct routes while allowing verified badge/Character gallery and decorative collection. Retain historical Shards/game data (exact audit: 88 mastery attempts, 11 wallets, 233 ledger rows); game mutations revoked in candidate.
+- Candidate backend uses the existing retention job; expires obsolete routine reminders and cosmetic/social alerts after seven days, preserves important kinds and dependent notification records; suppresses routine reactions and celebrations and ordinary post fan-out. Scope announcements stay enabled.
+- Old expiry cleared bodies and hid 1399 posts (537215 original characters); new expiry only considers completely empty-body media posts. Previously erased text is not recoverable from hashes. Media on posts with nonempty text is deliberately retained pending a reference-safe unlink/delete path; no SQL deletion from storage.objects.
+- No financial or educational data drops. Assets are not removed merely to reduce app package size. No new scheduled jobs.
+- Source app changes require actual compiled Android/web QA. Historical tests that demand active games must be reconciled against the new owner decision, not bypassed. SQL candidate dry-run against the exact live schema succeeded with rollback.

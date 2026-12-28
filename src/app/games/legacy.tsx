@@ -13,8 +13,6 @@ import BuklodCircleRankBadge from '@/components/points/BuklodCircleRankBadge';
 import BuklodCommunityInlineAd from '@/components/BuklodCommunityInlineAd';
 import { maybeShowBuklodInterstitial, warmBuklodInterstitial } from '@/lib/buklodAds';
 import KingdomRelicEmblem, { kingdomFinishLabel } from '@/features/games/kingdom/KingdomRelicEmblem';
-import KingdomBadgeTrials from '@/features/games/kingdom/KingdomBadgeTrials';
-import { emptyKingdomShards, getMyKingdomShards, hasKingdomPower, type KingdomShardsSnapshot } from '@/lib/buklodKingdomShards';
 import { playBuklodGameFeedback } from '@/features/games/runtime/BuklodGameFeedback';
 import BuklodProgressiveCharacterArt from '@/components/points/BuklodProgressiveCharacterArt';
 import { useAuth } from '@/providers/AuthProvider';
@@ -38,22 +36,6 @@ const C = {
   gold: '#f1d598', muted: '#bfd1d2', white: '#fff3d7', emerald: '#86d7bc',
 };
 const money = (value: number) => Math.max(0, Math.floor(value || 0)).toLocaleString('en-PH');
-/** Existing approved map routes. No new games, unlocks or station mutations. */
-const HERO_GAME: Record<BuklodCharacterId, string> = {
-  phan: '/games/phan-enterprise-builder',
-  quin: '/games/quin-discovery-expedition',
-  van: '/games/van-living-city-dispatch',
-  christian: '/games/christian-civic-leadership',
-  lhen: '/games/lhen-rhythm-journey',
-  jawo: '/games/jawo-forest-trail',
-  vhen: '/games/vhen-farm-to-market',
-  trudice: '/games/trudice-playground-memory',
-  mitch: '/games/mitch-restore-mural',
-  ace: '/games/ace-rescue-grid',
-  niel: '/games/niel-mission-trail',
-  angel: '/games/angel-kingdom-treasury',
-  ellusur: '/games/elesur-village-builder',
-};
 
 export default function KingdomLegacyScreen() {
   const { user } = useAuth();
@@ -64,12 +46,10 @@ export default function KingdomLegacyScreen() {
     getCachedBuklodCharacterSelectionV2(uid),
   );
   const [collection, setCollection] = useState<CharacterCollectibleState | null>(null);
-  const [shards, setShardSnapshot] = useState<KingdomShardsSnapshot>(emptyKingdomShards);
   const [loading, setLoading] = useState(Boolean(uid));
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyKey, setBusyKey] = useState('');
-  const [trialItem, setTrialItem] = useState<CharacterCollectibleItem | null>(null);
   const [visibleCount, setVisibleCount] = useState(8);
   const [reveal, setReveal] = useState<{ name: string; index: number; level: number; kind?: import('@/lib/buklodCharacterCollectibles').CharacterCollectibleRewardKind } | null>(null);
   const pendingClaimAd = useRef<{ owner: string; hero: string; level: number } | null>(null);
@@ -135,17 +115,12 @@ export default function KingdomLegacyScreen() {
     let alive = true;
     setState(uid ? getCachedBuklodCharacterSelectionV2(uid) : null);
     setCollection(null);
-    setShardSnapshot(emptyKingdomShards());
     setReveal(null);
-    setTrialItem(null);
     setVisibleCount(8);
     setError('');
     setNotice('');
     if (!uid) { setLoading(false); return; }
     setLoading(true);
-    void getMyKingdomShards(uid).then(value=>{
-      if(alive && accountRef.current===uid) setShardSnapshot(value);
-    });
     void load(uid, true).then(({ next, items }) => {
       if (!alive) return;
       setState(next); setCollection(items);
@@ -159,7 +134,6 @@ export default function KingdomLegacyScreen() {
       setState(next);
       setCollection(null);
       setReveal(null);
-      setTrialItem(null);
       const hero = next.active_character_id;
       if (CORE_CHARACTER_ORDER.includes(hero as BuklodCoreCharacterId)) {
         void getMyCharacterCollectibles(hero as BuklodCoreCharacterId).then(items => {
@@ -184,9 +158,6 @@ export default function KingdomLegacyScreen() {
       const { next, items } = await load(uid, true);
       if (accountRef.current === uid && activeIdRef.current === next.active_character_id) {
         setState(next); setCollection(items);
-        void getMyKingdomShards(uid).then(value=>{
-          if(accountRef.current===uid)setShardSnapshot(value);
-        });
       }
     } catch (reason) {
       if (accountRef.current === uid) setError(reason instanceof Error ? reason.message : 'Unable to refresh progress.');
@@ -243,11 +214,6 @@ export default function KingdomLegacyScreen() {
             setReveal({ name: collectibleNames(core, targetLevel)[index-1] ?? 'Character collectible', index,
               kind: verified.rewardKind, level: targetLevel });
             void playBuklodGameFeedback('unlock');
-            // Server-authored Shards sync from this verified badge redemption.
-            void getMyKingdomShards(uid).then(value => {
-              if (accountRef.current === uid && activeIdRef.current === core)
-                setShardSnapshot(value);
-            });
           }
         }
       }
@@ -315,23 +281,11 @@ export default function KingdomLegacyScreen() {
           </LinearGradient>
 
           {Platform.OS === 'android' ? <BuklodCommunityInlineAd surface="home" slotId="kingdom_legacy_native" placementIdOverride="kingdom_legacy_native" active /> : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="Open Shard Treasury and game powers"
-            onPress={() => router.push('/games/rewards' as any)} style={s.shardsBar}>
-            <MaterialCommunityIcons name="diamond-stone" size={25} color={C.gold}/>
-            <View style={{flex:1,gap:3}}>
-              <Text style={s.shardsTitle}>KINGDOM SHARD TREASURY</Text>
-              <Text style={s.shardsNote}>{shards.source==='unavailable'
-                ? 'Connect to verify Shards and game power unlocks'
-                : shards.source==='cached'?'Last verified balance (offline)':'Verified game-only balance'}</Text>
-            </View>
-            <Text style={s.shardsValue}>{shards.source==='unavailable'?'—':money(shards.balance)}</Text>
-            <MaterialCommunityIcons name="chevron-right" size={21} color={C.gold}/>
-          </Pressable>
           <View style={s.sectionHead}>
             <Text style={s.sectionTitle}>YOUR ACTIVE HERO</Text>
             <Text style={s.sectionHint}>Character Level {level} / 20</Text>
           </View>
-          <View style={[s.heroCard, hasKingdomPower(shards,'aura_emerald') && s.heroAura]}>
+          <View style={s.heroCard}>
             <View style={[s.artFrame, { width: windowWidth < 390 ? 112 : 140 }]}>
               {core ? <BuklodProgressiveCharacterArt
                 characterId={core} level={level} height={205}
@@ -365,16 +319,6 @@ export default function KingdomLegacyScreen() {
             </View>
           </View>
 
-          {activeId ? <Pressable accessibilityRole="button"
-            accessibilityLabel={'Play ' + CHARACTER_DISPLAY_NAME[activeId] + ' Kingdom games'}
-            onPress={() => router.push(HERO_GAME[activeId] as any)} style={s.questCard}>
-            <MaterialCommunityIcons name="sword-cross" size={25} color={C.gold}/>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={s.questTitle}>CONTINUE {CHARACTER_DISPLAY_NAME[activeId].toUpperCase()}'S ADVENTURE</Text>
-              <Text style={s.questCopy}>Open this hero's existing Kingdom game center. Only server-verified mastery can credit real BP.</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={25} color={C.gold}/>
-          </Pressable> : null}
           <View style={s.sectionHead}>
             <Text style={s.sectionTitle}>YOUR EQUIPMENT & REWARDS</Text>
             <Text style={s.sectionHint}>{collection ? acquired.length + ' claimed' : 'Server-verified items'}</Text>
@@ -413,7 +357,7 @@ export default function KingdomLegacyScreen() {
                 <Text style={s.sectionTitle}>LEGACY COLLECTION</Text>
                 <Text style={s.sectionHint}>Previously claimed • {acquired.length} total</Text>
               </View>
-              <Text style={s.description}>Every claimed badge can be equipped again or used to unlock an extra skill challenge. Trials are non-credit and recorded locally.</Text>
+              <Text style={s.description}>Every claimed badge can be equipped again.</Text>
               <View style={s.armoryGrid}>
                 {treasured.map(item => {
                   const equipped = isCollectibleShown(item, collection);
@@ -429,10 +373,6 @@ export default function KingdomLegacyScreen() {
                         style={[s.trophyButton, busy && s.disabled]}
                         onPress={() => void changeItem(item.level, item.itemIndex, equipped)}>
                         <Text style={s.trophyButtonText}>{equipped ? 'REMOVE' : 'EQUIP'}</Text>
-                      </Pressable>
-                      <Pressable accessibilityRole="button" accessibilityLabel="Start claimed badge trial"
-                        onPress={() => setTrialItem(item)} style={[s.trophyButton, s.trialButton]}>
-                        <Text style={s.trophyButtonText}>TRIAL</Text>
                       </Pressable>
                     </View>
                   </View>;
@@ -454,24 +394,13 @@ export default function KingdomLegacyScreen() {
           {notice ? <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text> : null}
           <View style={s.footerNote}>
             <MaterialCommunityIcons name="information-outline" size={18} color={C.muted}/>
-            <Text style={s.footerText}>Kingdom map clears are local gameplay records, separate from lifetime BP and server-confirmed collectible rewards. New relics and Shards are not yet spendable or claimable.</Text>
+            <Text style={s.footerText}>Badges and Character equipment reflect your server-verified lifetime progress.</Text>
           </View>
         </> : uid && !loading ? <View style={s.emptyPanel}>
           <Text style={s.emptyTitle}>No verified Character data yet.</Text>
           <Pressable accessibilityRole="button" onPress={() => void refresh()} style={s.outlineButton}><Text style={s.outlineText}>RETRY</Text></Pressable>
         </View> : null}
       </ScrollView>
-      <Modal visible={Boolean(trialItem) && Boolean(uid) && Boolean(core)} transparent
-        animationType="slide" onRequestClose={() => setTrialItem(null)}>
-        <View style={s.modalShade}>
-          <ScrollView style={s.trialScroll} contentContainerStyle={{ padding: 12 }}>
-            {trialItem && uid && core && trialItem.characterId === core && trialItem.redeemedAt ?
-              <KingdomBadgeTrials key={uid + ':' + trialItem.collectibleId}
-                userId={uid} item={trialItem} characterName={CHARACTER_DISPLAY_NAME[core]}
-                onClose={() => setTrialItem(null)} /> : null}
-          </ScrollView>
-        </View>
-      </Modal>
       <Modal visible={Boolean(reveal)} transparent animationType="fade"
         onRequestClose={dismissRewardReveal}>
         <View style={s.modalShade}>
