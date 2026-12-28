@@ -17,10 +17,12 @@
     "auth-privacy",
     "wall-media",
     "navigation-scroll",
-    "release-identity"
+    "release-identity",
+    "connect",
+    "story"
   ],
   "acceptanceChecks": [
-    "15 focused source/runtime-mock tests, existing upload fallback and private auth/media contracts; SQL idle worker verification.",
+    "16 focused functional and protected-contract tests, existing upload fallback and private auth/media contracts; SQL idle worker verification.",
     "No existing storage objects or protected records removed.",
     "Full compiled Android/Web QA and production gates before OTA."
   ],
@@ -45,14 +47,16 @@
     "docs/lean-resource-optimization-20261228.md",
     ".buklod/scopes/lean-resource-optimization-20261228.json",
     "tests/lean-resource-auth-security-20261228.test.mjs",
-    "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql"
+    "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql",
+    "tests/kl-lean-media-20261228.test.mjs"
   ],
   "regressionTests": [
     "tests/lean-resource-optimization-20261228.test.mjs",
     "tests/advertise-browser-file-upload-20261107.test.mjs",
     "tests/connect-upload-compact-web-20261130.test.mjs",
     "tests/lean-resource-auth-security-20261228.test.mjs",
-    "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql"
+    "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql",
+    "tests/kl-lean-media-20261228.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -62,7 +66,8 @@
         "Current runtime, app links, native/web functionality."
       ],
       "tests": [
-        "tests/lean-resource-optimization-20261228.test.mjs"
+        "tests/lean-resource-optimization-20261228.test.mjs",
+        "tests/kl-lean-media-20261228.test.mjs"
       ]
     },
     {

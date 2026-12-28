@@ -5,7 +5,6 @@ import {stripTypeScriptTypes} from 'node:module';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const moduleOf=async source=>import('data:text/javascript,'+encodeURIComponent(stripTypeScriptTypes(source)));
 const policy=await moduleOf(read('src/lib/leanMediaPolicy.ts'));
-const {signKlMedia}=await moduleOf(read('src/lib/kabihasnang-ligaw/signKlMedia.ts'));
 
 test('portrait, landscape and small images never upscale; soft limits are purposeful',()=>{
  assert.deepEqual(policy.fitLeanImage(4000,3000,1440),{width:1440,height:1080});
@@ -37,25 +36,6 @@ test('local still compression is bounded, PNG retains alpha format, and no paid 
   assert.deepEqual(calls[0].actions[0].resize,{width:1440,height:960});
   assert.equal(calls[0].options.format,'png');
  } finally {delete globalThis.__leanMock;}
-});
-
-test('chapter signing is one request for unique paths; denial stays denied',async()=>{
- const items=[{kind:'cover',placement:0,path:'a'},{kind:'illustration',placement:1,path:'b'},{kind:'illustration',placement:2,path:'a'}];
- let many=0,one=0;
- const result=await signKlMedia(items,{
-  createSignedUrls:async(paths,seconds)=>{many++;assert.deepEqual(paths,['a','b']);assert.equal(seconds,3600);return {data:[{path:'a',signedUrl:'signed-a'},{path:'b',error:'denied'}],error:null};},
-  createSignedUrl:async()=>{one++;throw Error('Unexpected fallback');},
- });
- assert.equal(many,1);assert.equal(one,0);
- assert.equal(result[0].url,'signed-a');assert.equal(result[1].error,'denied');assert.equal(result[2].url,'signed-a');
-});
-test('batch endpoint failure retains private single-path fallback',async()=>{
- let fallback=0;
- const result=await signKlMedia([{kind:'music',placement:0,path:'track'}],{
-  createSignedUrls:async()=>({data:null,error:{message:'temporary'}}),
-  createSignedUrl:async(path,seconds)=>{fallback++;assert.equal(path,'track');assert.equal(seconds,3600);return {data:{signedUrl:'private-url'},error:null};},
- });
- assert.equal(fallback,1);assert.equal(result[0].url,'private-url');
 });
 
 test('foreground catch-up preserves read sync; animation, proof and existing documents are not transcoded',()=>{
