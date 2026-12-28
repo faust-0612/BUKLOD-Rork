@@ -70,40 +70,75 @@ const rankLookup = createBuklodAvatarBatchLookup(async (_viewerId, userIds) => {
 // is presentation-only, scoped to the viewer, bounded, and refreshed quietly.
 const STATUS_NOTE_TTL_MS = 60_000;
 const STATUS_NOTE_MAX = 320;
-const quickNoteCache = new Map<string, { note: string; at: number }>();
+const quickNoteCache = new Map<string, { note: string; at: number; expiresAt: number }>();
 const quickNoteRequests = new Map<string, Promise<string>>();
+type NoteRow = { user_id: string; quick_note?: string | null; quick_note_expires_at?: string | null };
+type NoteResponse = { data: NoteRow | null; error: boolean };
+const quickNoteBatches = new Map<string, Map<string, (result: NoteResponse) => void>>();
 
+/** Coalesce avatars mounted in the same frame; query only their IDs using
+ * the existing viewer's normal RLS-bound client. Never batch across accounts. */
+function requestQuickNoteRow(viewerId: string, targetId: string): Promise<NoteResponse> {
+  return new Promise(resolve => {
+    let queue = quickNoteBatches.get(viewerId);
+    if (!queue) {
+      queue = new Map();
+      quickNoteBatches.set(viewerId, queue);
+      setTimeout(async () => {
+        const pending = quickNoteBatches.get(viewerId);
+        quickNoteBatches.delete(viewerId);
+        if (!pending) return;
+        const entries = [...pending.entries()];
+        try {
+          const current = (await supabase.auth.getSession()).data.session?.user.id;
+          if (current !== viewerId) throw new Error('Viewer changed');
+          for (let i = 0; i < entries.length; i += 50) {
+            const chunk = entries.slice(i, i + 50);
+            const { data, error } = await (supabase as any)
+              .from('buklod_profile_status')
+              .select('user_id, quick_note, quick_note_expires_at')
+              .in('user_id', chunk.map(([id]) => id));
+            const stillCurrent = (await supabase.auth.getSession()).data.session?.user.id === viewerId;
+            if (!stillCurrent) throw new Error('Viewer changed');
+            const byId = new Map<string, NoteRow>((Array.isArray(data) ? data : []).map((row: NoteRow) => [row.user_id, row] as const));
+            for (const [id, finish] of chunk) finish({ data: byId.get(id) ?? null, error: !!error });
+          }
+        } catch {
+          for (const [, finish] of entries) finish({ data: null, error: true });
+        }
+      }, 25);
+    }
+    queue.set(targetId, resolve);
+  });
+}
 function cachedQuickNote(viewerId: string, targetId: string): string {
-  return quickNoteCache.get(`${viewerId}:${targetId}`)?.note ?? '';
+  const cached = quickNoteCache.get(`${viewerId}:${targetId}`);
+  return cached && cached.expiresAt > Date.now() ? cached.note : '';
 }
 
 async function readQuickNote(viewerId: string, targetId: string): Promise<string> {
   const key = `${viewerId}:${targetId}`;
   const warm = quickNoteCache.get(key);
   if (warm && Date.now() - warm.at < STATUS_NOTE_TTL_MS) {
-    return warm.note;
+    return cachedQuickNote(viewerId, targetId);
   }
 
   const pending = quickNoteRequests.get(key);
   if (pending) return pending;
 
   const task = (async () => {
-    const { data, error } = await (supabase as any)
-      .from('buklod_profile_status')
-      .select('quick_note, quick_note_expires_at')
-      .eq('user_id', targetId)
-      .maybeSingle();
+    const { data, error } = await requestQuickNoteRow(viewerId, targetId);
 
     if (error) {
       // Weak signal is not proof that the note was removed.
-      return warm?.note ?? '';
+      return cachedQuickNote(viewerId, targetId);
     }
 
     const expiresAt = data?.quick_note_expires_at ? Date.parse(String(data.quick_note_expires_at)) : NaN;
     const expired = Number.isFinite(expiresAt) && expiresAt <= Date.now();
     const note = expired ? '' : repairMojibakeText(String(data?.quick_note ?? '')).trim();
     quickNoteCache.delete(key);
-    quickNoteCache.set(key, { note, at: Date.now() });
+    quickNoteCache.set(key, { note, at: Date.now(), expiresAt: Number.isFinite(expiresAt) ? expiresAt : Number.POSITIVE_INFINITY });
     if (quickNoteCache.size > STATUS_NOTE_MAX) {
       const oldest = quickNoteCache.keys().next().value;
       if (oldest) quickNoteCache.delete(oldest);

@@ -13,7 +13,9 @@ test('already prepared photos avoid a second encode and small photos never upsca
  const s=read('src/lib/buklodConnect.ts');
  assert.match(s,/file.prepared \|\|/);
  assert.match(s,/prepared: true/);
- assert.match(s,/file.width != null && file.width > CONNECT_PHOTO_MAX_WIDTH/);
+ assert.match(s,/knownEdge <= CONNECT_PHOTO_POLICY.maxEdge/);
+ assert.match(read('src/lib/leanMediaPolicy.ts'),/Math\.min\(1, maxEdge \/ Math\.max\(width, height\)\)/);
+ assert.match(s,/mime === 'image\/gif'/);
 });
 test('Connect web Google ad is explicitly horizontal without clipping its creative', () => {
  const s=read('src/components/BuklodWebAdSlot.web.tsx');

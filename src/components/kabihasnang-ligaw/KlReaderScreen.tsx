@@ -1,3 +1,4 @@
+import { signKlMedia } from '@/lib/kabihasnang-ligaw/signKlMedia';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
@@ -623,15 +624,7 @@ export default function KlReaderScreen() {
           if (sequence !== openSequence.current) return;
           if (Array.isArray(media)) {
             const items = media as DynamicMedia[];
-            const signed = await Promise.all(items.map(async (item) => {
-              const key = item.kind + ':' + item.placement;
-              try {
-                const result = await supabase.storage.from('kl-publishing').createSignedUrl(item.path, 3600);
-                return { key, url: result.data?.signedUrl, error: result.error?.message };
-              } catch (cause) {
-                return { key, error: cause instanceof Error ? cause.message : 'Media URL unavailable' };
-              }
-            }));
+            const signed = await signKlMedia(items, supabase.storage.from('kl-publishing'));
             if (sequence !== openSequence.current) return;
             const urls: Record<string, string> = {};
             const failures: Record<string, string> = {};

@@ -1,0 +1,75 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/lean-resource-optimization-20261228.json",
+  "objective": "Owner-authorized reduction of BUKLOD recurring upload size and nonessential duplicate request load while preserving full feature and media compatibility.",
+  "baseRef": "0f2e7a90e5a09229f330d63528223f5b9814e9fd",
+  "productionBaselineEvidence": "Verified 2026-12-28 storage inventory and live greeting idle migration 20261228120224; no existing assets removed.",
+  "chosenApproach": "Client-local still image compression, RLS-preserving batch reads, foreground refresh, indexed idle queue check.",
+  "selectionRationale": "No new native package, paid image transform, service, credential, or breaking data migration.",
+  "alternativeApproaches": [
+    "Deleting referenced ad assets or unmatched editorial files rejected.",
+    "Existing audio/video transcoding deferred until authorized object byte access and a verified archive are available."
+  ],
+  "preserveBehaviors": [
+    "Offline Music, KL text and audio, GIFs and Connect documents, payment proof, financial data, security scans, notifications and foreground messages, historic avatars and earned badges, Android/Web parity."
+  ],
+  "riskAreas": [
+    "auth-privacy",
+    "wall-media",
+    "navigation-scroll",
+    "release-identity"
+  ],
+  "acceptanceChecks": [
+    "14 focused tests pass with existing browser and native upload fallbacks, private signing and viewport/foreground refresh verified.",
+    "No existing storage objects or protected records removed.",
+    "Full compiled Android/Web QA and production gates before OTA."
+  ],
+  "allowedPaths": [
+    "src/lib/leanMediaPolicy.ts",
+    "src/lib/prepareLeanStillImage.ts",
+    "src/components/kabihasnang-ligaw/KlAdminMediaUpload.tsx",
+    "src/lib/buklodConnect.ts",
+    "src/app/advertise/index.tsx",
+    "src/app/(tabs)/me.tsx",
+    "src/lib/kabihasnang-ligaw/signKlMedia.ts",
+    "src/components/kabihasnang-ligaw/KlAdminPreview.tsx",
+    "src/components/kabihasnang-ligaw/KlDynamicLibrary.tsx",
+    "src/components/kabihasnang-ligaw/KlReaderScreen.tsx",
+    "src/hooks/useBuklodConnectUnread.ts",
+    "src/hooks/useBuklodOfflineCache.ts",
+    "src/components/ProfileAvatar.tsx",
+    "tests/advertise-browser-file-upload-20261107.test.mjs",
+    "tests/connect-upload-compact-web-20261130.test.mjs",
+    "supabase/migrations/20261228120224_buklod_greeting_dispatch_idle_fast_path_20261228.sql",
+    "tests/lean-resource-optimization-20261228.test.mjs",
+    "docs/lean-resource-optimization-20261228.md",
+    ".buklod/scopes/lean-resource-optimization-20261228.json"
+  ],
+  "regressionTests": [
+    "tests/lean-resource-optimization-20261228.test.mjs",
+    "tests/advertise-browser-file-upload-20261107.test.mjs",
+    "tests/connect-upload-compact-web-20261130.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Local compression and scoped query batching using existing runtime packages.",
+      "preservedBehaviors": [
+        "Current runtime, app links, native/web functionality."
+      ],
+      "tests": [
+        "tests/lean-resource-optimization-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Private greeting idle fast path preserves original worker and auth; batch reads preserve current RLS.",
+      "preservedBehaviors": [
+        "Same notification delivery and permissions."
+      ],
+      "tests": [
+        "tests/lean-resource-optimization-20261228.test.mjs"
+      ]
+    }
+  ]
+}

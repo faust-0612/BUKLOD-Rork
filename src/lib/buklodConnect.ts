@@ -1,6 +1,7 @@
 import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import * as DocumentPicker from 'expo-document-picker';
-import * as ImageManipulator from 'expo-image-manipulator';
+import { LEAN_IMAGE_POLICY } from '@/lib/leanMediaPolicy';
+import { prepareLeanStillImage } from '@/lib/prepareLeanStillImage';
 import { File } from 'expo-file-system';
 import { Linking, Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
@@ -11,14 +12,14 @@ export type ConnectPickedFile = {
   mimeType: string;
   size: number;
   width?: number;
+  height?: number;
   /** Already processed once; do not recompress before every retry. */
   prepared?: boolean;
 };
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const CONNECT_PHOTO_SELECTION_LIMIT = 12;
-const CONNECT_PHOTO_MAX_WIDTH = 1920;
-const CONNECT_PHOTO_JPEG_QUALITY = 0.82;
+const CONNECT_PHOTO_POLICY = LEAN_IMAGE_POLICY.connect;
 
 function pickedFileSize(uri: string, declared?: number | null): number {
   if (typeof declared === 'number' && Number.isFinite(declared) && declared > 0) return declared;
@@ -39,73 +40,23 @@ async function readConnectPickedBytes(uri: string): Promise<Uint8Array> {
 async function optimizeConnectImageFile(
   file: ConnectPickedFile
 ): Promise<ConnectPickedFile> {
-  const mime =
-    file.mimeType.toLowerCase();
-
-  if (
-    file.prepared || !mime.startsWith('image/') ||
-    mime === 'image/gif' || (file.width != null && file.width <= CONNECT_PHOTO_MAX_WIDTH && file.size > 0 && file.size <= 1024 * 1024)
-  ) {
-    return file;
+  const mime = file.mimeType.toLowerCase();
+  if (file.prepared || !mime.startsWith('image/') || mime === 'image/gif' || /\.gif$/i.test(file.name)) return file;
+  const knownEdge = file.width && file.height ? Math.max(file.width, file.height) : undefined;
+  if (knownEdge && knownEdge <= CONNECT_PHOTO_POLICY.maxEdge && file.size > 0 && file.size <= CONNECT_PHOTO_POLICY.targetBytes) return file;
+  try {
+    const rendered = await prepareLeanStillImage(file, CONNECT_PHOTO_POLICY);
+    if (rendered.size > MAX_FILE_BYTES) throw new Error('Maximum attachment size is 25 MB.');
+    if (file.size > 0 && file.size <= rendered.size && (!knownEdge || knownEdge <= CONNECT_PHOTO_POLICY.maxEdge)) return { ...file, prepared: true };
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo';
+    return { uri: rendered.uri, name: safeName(baseName + '.' + rendered.extension),
+      mimeType: rendered.contentType, size: rendered.size, width: rendered.width,
+      height: rendered.height, prepared: true };
+  } catch (error) {
+    // Unsupported image codecs remain sendable under the existing file limit.
+    if (file.size > 0 && file.size <= MAX_FILE_BYTES) return { ...file, prepared: true };
+    throw error;
   }
-
-  const png =
-    mime.includes('png');
-
-  const context =
-    ImageManipulator.ImageManipulator.manipulate(
-      file.uri
-    );
-
-  // Known small images must not be upscaled. Unknown dimensions preserve their size.
-  if (file.width != null && file.width > CONNECT_PHOTO_MAX_WIDTH) {
-    context.resize({ width: CONNECT_PHOTO_MAX_WIDTH, height: null });
-  }
-
-  const rendered =
-    await context.renderAsync();
-
-  const saved =
-    await rendered.saveAsync({
-      compress:
-        png
-          ? 1
-          : CONNECT_PHOTO_JPEG_QUALITY,
-      format:
-        png
-          ? ImageManipulator.SaveFormat.PNG
-          : ImageManipulator.SaveFormat.JPEG,
-    });
-
-  const size = pickedFileSize(saved.uri);
-
-  if (
-    size > MAX_FILE_BYTES
-  ) {
-    throw new Error(
-      'Maximum attachment size is 25 MB.'
-    );
-  }
-
-  const baseName =
-    file.name.replace(
-      /\.[^.]+$/,
-      ''
-    ) || 'photo';
-
-  return {
-    uri: saved.uri,
-    name: safeName(
-      `${baseName}.${png ? 'png' : 'jpg'}`
-    ),
-    mimeType:
-      png
-        ? 'image/png'
-        : 'image/jpeg',
-    size,
-    width: file.width == null ? undefined : Math.min(file.width, CONNECT_PHOTO_MAX_WIDTH),
-    prepared: true,
-  };
 }
 
 function safeName(value: string) {
@@ -167,6 +118,7 @@ function connectPhotoFromAsset(asset: {
   mimeType?: string | null;
   fileSize?: number | null;
   width?: number;
+  height?: number;
 }): ConnectPickedFile {
   const size = pickedFileSize(asset.uri, asset.fileSize);
 
@@ -193,6 +145,7 @@ function connectPhotoFromAsset(asset: {
     mimeType,
     size,
     width: asset.width,
+    height: asset.height,
   };
 }
 
@@ -348,6 +301,7 @@ export async function uploadConnectFile(args: {
     .from('connect-files')
     .upload(path, bytes, {
       contentType: prepared.mimeType,
+      cacheControl: '3600',
       upsert: false,
     });
 

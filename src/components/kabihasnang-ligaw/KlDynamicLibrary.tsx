@@ -1,3 +1,4 @@
+import { signKlMedia } from '@/lib/kabihasnang-ligaw/signKlMedia';
 import BuklodDirectoryAd from '@/components/BuklodDirectoryAd';
 import { splitKlItalics } from '@/lib/kabihasnang-ligaw/italicFormatting';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
@@ -108,13 +109,7 @@ export default function KlDynamicLibrary({series,isAdmin=false,onBack}:{series?:
  setMedia(items);
  const next:Record<string,string>={};
  const failures:Record<string,string>={};
- const signed=await Promise.all(items.map(async m=>{
-  const key=m.kind+':'+m.placement;
-  try{
-   const result=await supabase.storage.from('kl-publishing').createSignedUrl(m.path,3600);
-   return {key,url:result.data?.signedUrl,error:result.error?.message};
-  }catch(cause){return {key,error:cause instanceof Error?cause.message:'Media link unavailable'};}
- }));
+ const signed = await signKlMedia(items, supabase.storage.from('kl-publishing'));
  for(const item of signed){
   if(item.url)next[item.key]=item.url;
   else failures[item.key]=item.error??'No private media URL';
