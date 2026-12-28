@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -42,7 +43,7 @@ jobs:
       - name: Restore existing approved compatible native OTA pack
         run: |
           set -euo pipefail
-          node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
+          bash scripts/restore-genesis-206-approved-ota-pack.sh
           printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
       - name: Exact Android and Web exports without publishing
         run: |
