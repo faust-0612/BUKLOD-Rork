@@ -1,7 +1,7 @@
 import { uploadCommunityPhotoFile } from '@/lib/uploadCommunityVideoFile';
 import { supabase } from '@/lib/supabase';
 import { attachCommunityPostMedia } from '@/lib/buklodCommunityPostMedia';
-import { checkWallDraft } from '@/lib/communityWallLean';
+import { checkWallDraft, WALL_TEXT_MAX_CHARS } from '@/lib/communityWallLean';
 
 export type CommunityEditPhoto = {
   id: string;
@@ -118,8 +118,8 @@ export async function saveCommunityPostEdit(
   input: CommunityPostEditInput
 ): Promise<CommunityPostMediaPatch | Pick<CommunityPostMediaPatch, 'body'>> {
   const body = String(input.body ?? '').trim();
-  if (!body || body.length > 12000) {
-    throw new Error('A post needs 1–12,000 characters of text.');
+  if (!body || body.length > WALL_TEXT_MAX_CHARS) {
+    throw new Error('A post needs 1–24,000 characters of text.');
   }
 
   // A text-only edit MUST NOT touch either the legacy media columns or the

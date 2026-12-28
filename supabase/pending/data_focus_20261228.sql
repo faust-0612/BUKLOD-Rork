@@ -1,6 +1,6 @@
 -- Owner-approved data focus: protect Wall text and retain only needed alerts.
 -- Intentionally leaves financial, academic, security, reward ledgers and music alone.
--- Retain photo-only expiry and all legacy eligibility protections; never clear body text.
+-- Updated: seven-day logical expiry of ordinary Wall posts including shared items; preserve referenced records.
 CREATE OR REPLACE FUNCTION private.buklod_wall_expire_visible_v1(p_limit integer DEFAULT 100)
  RETURNS integer
  LANGUAGE plpgsql
@@ -11,7 +11,7 @@ begin
  if p_limit is null or p_limit<1 or p_limit>250 then raise exception 'invalid expiry batch'; end if;
  with picked as materialized (
  select p.id,p.created_at,encode(sha256(convert_to(p.body,'UTF8')),'hex') digest,char_length(p.body) chars
- from public.community_posts p where p.created_at<now()-interval '7 days' and not p.is_hidden and p.deleted_at is null and p.updated_at<now()-interval '7 days' and p.body = '' and (p.media_path is not null or exists (select 1 from public.community_post_media m where m.post_id=p.id)) and p.category in ('reflection','discussion','encouragement','testimony') and p.devotional_id is null and p.user_id is not null and not private.buklod_is_platform_official_v1(p.user_id)
+ from public.community_posts p where p.created_at<now()-interval '7 days' and not p.is_hidden and p.deleted_at is null and p.category in ('reflection','discussion','encouragement','testimony') and p.devotional_id is null and p.user_id is not null and not private.buklod_is_platform_official_v1(p.user_id)
 and not exists(select 1 from private.buklod_official_wall_audit_v1 a where a.post_id=p.id)
 and not exists(select 1 from public.buklod_education_classroom_comments c where c.post_id=p.id)
 and not exists(select 1 from public.buklod_community_moderation_events m where m.content_id=p.id)
@@ -23,7 +23,6 @@ and not exists(select 1 from public.buklod_community_resource_refs r where r.pos
 and not exists(select 1 from public.buklod_community_dugtongs d where d.root_post_id=p.id)
 and not exists(select 1 from public.buklod_community_challenge_members c where c.post_id=p.id)
 and not exists(select 1 from public.buklod_community_poll_votes c where c.post_id=p.id)
-and not exists(select 1 from public.community_post_internal_shares s where s.source_post_id=p.id or s.target_post_id=p.id)
 and not exists(select 1 from private.buklod_community_qmp_events e where e.content_id=p.id and e.state not in ('QUALIFIED','DISQUALIFIED','REVERSED'))
 and not exists(select 1 from private.buklod_community_qmp_events e join private.buklod_community_qmp_review_requests r on r.event_id=e.id where e.content_id=p.id and r.status in ('REQUESTED','UNDER_REVIEW'))
  and not exists(select 1 from private.buklod_wall_expired_source_v1 e where e.post_id=p.id)
@@ -39,8 +38,7 @@ and not exists(select 1 from private.buklod_community_qmp_events e join private.
  )
  select count(*)::integer into v_count from evidence;
  return v_count;
-end $function$
-;
+end $function$;
 revoke all on function private.buklod_wall_expire_visible_v1(integer) from public, anon, authenticated;
 
 -- Ordinary Wall posts do not fan out push alerts. Official scope announcements still can.

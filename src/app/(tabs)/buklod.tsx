@@ -1,4 +1,4 @@
-import { wallPhotoCapacity, WALL_STORAGE_NOTICE, checkWallPhotoCapacity } from '@/lib/communityWallLean';
+import { wallPhotoCapacity, WALL_STORAGE_NOTICE, checkWallPhotoCapacity, WALL_TEXT_MAX_CHARS, WALL_TEXT_LIMIT_NOTICE } from '@/lib/communityWallLean';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { GenesisFirstLightScene } from '@/features/season2/genesis/GenesisFirstLightScene';
 import { wallAudioMixEnabled } from '@/lib/buklodWallAudioReleaseFlags';
@@ -3181,6 +3181,9 @@ const load=useCallback(async(options?:{
    );
   }
 
+  if (!recovering && body.trim().length > WALL_TEXT_MAX_CHARS) {
+    return Alert.alert('BUKLOD', WALL_TEXT_LIMIT_NOTICE);
+  }
   if(
     !recovering && !body.trim() &&
     !photos.length &&
@@ -5977,6 +5980,7 @@ const communityFeedRows =
  focusRef={composerInputRef}
  value={body}
  onChangeText={setBody}
+ maxLength={WALL_TEXT_MAX_CHARS}
  mentions={mentions}
  onMentionsChange={setMentions}
  audience={audience}
@@ -5996,7 +6000,7 @@ const communityFeedRows =
  />
  {!!body.trim() && (
   <Text style={[shared.muted,{fontSize:12,marginTop:3}]}>
-   {largeComposerText ? 'Large text · this post will appear in big letters' : 'Regular caption'}
+   {largeComposerText ? 'Large text · this post will appear in big letters' : 'Regular caption'} · Ordinary posts expire after 7 days
   </Text>
  )}
  {wallStyles.enabled && !photos.length && !wallVideo186O && !communityGif && body.trim() ? <WallPostStyleEditor rankName={wallStyles.rankName} value={draftWallStyle} onChange={setDraftWallStyle} previewText={body} redeemedBonusKeys={wallStyles.redeemedBonusKeys} disabled={busy} />:null}
@@ -6462,7 +6466,7 @@ const communityFeedRows =
       iconColor={colors.muted}
       style={{minWidth:32,minHeight:30,alignItems:'center',justifyContent:'center'}}
       allowPhotoEdit={!communityPostIsVideo(item)}
-      maxChars={12000}
+      maxChars={WALL_TEXT_MAX_CHARS}
       maxPhotos={COMMUNITY_MAX_PHOTOS}
       photos={communityPostEditPhotos(item)}
       onEdit={async (nextBody, nextPhotos) => {

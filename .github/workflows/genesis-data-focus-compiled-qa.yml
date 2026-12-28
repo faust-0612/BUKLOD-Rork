@@ -1,0 +1,76 @@
+name: Genesis data focus consolidated Android and Web QA (NO PUBLISH)
+on:
+  push:
+    branches: [dev/data-focus-20261228]
+permissions:
+  contents: read
+concurrency:
+  group: genesis-data-focus-compiled-qa
+  cancel-in-progress: true
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      BUKLOD_APP_TARGET: main
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Exact current source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Focused tests and protected release contracts
+        run: |
+          set -euo pipefail
+          node --test tests/data-focus-20261228.test.mjs tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs
+          node scripts/genesis-production-aab-preflight.cjs
+          npm run release:gate
+          npx --no-install tsc --noEmit
+          node --test tests/buklod-ads-appwide-permanent-lock-20261111.test.mjs tests/navigation-v2-ads-preservation.test.mjs
+      - name: Restore existing approved compatible native OTA pack
+        run: |
+          set -euo pipefail
+          node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
+          printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
+      - name: Exact Android and Web exports without publishing
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx --yes eas-cli@21.1.0 env:exec production 'node scripts/genesis-production-aab-preflight.cjs --environment && node scripts/verify-production-ads-env.cjs && node scripts/genesis-206-ci-export.cjs --consolidated-qa'
+          cat > "$RUNNER_TEMP/data-focus-web.cjs" <<'NODE'
+          const path=require('node:path'),assert=require('node:assert/strict');
+          const {resolveExportEnv}=require(path.join(process.cwd(),'scripts/genesis-206-ci-export.cjs'));
+          const env=resolveExportEnv(process.env,true);
+          assert.equal(env.EXPO_PUBLIC_SUPABASE_URL,'https://yhanxndaqbmuzbdqlblu.supabase.co');
+          assert.ok(env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+          delete env.EXPO_TOKEN;
+          const r=require('node:child_process').spawnSync('npx',['--no-install','expo','export','--platform','web','--output-dir','dist'],{env,stdio:'inherit'});
+          if(r.error)throw r.error;
+          process.exit(r.status??1);
+          NODE
+          npx --yes eas-cli@21.1.0 env:exec production "node '$RUNNER_TEMP/data-focus-web.cjs'"
+          test -s dist/index.html
+          node scripts/game-kingdom-release-contract.mjs --dist dist
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > web-rc-sha256.txt
+          sha256sum -c web-rc-sha256.txt >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-data-focus-compiled-${{ github.sha }}
+          path: |
+            rc/
+            dist/
+            web-rc-sha256.txt
+          retention-days: 3
+          if-no-files-found: error

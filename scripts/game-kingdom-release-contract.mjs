@@ -86,15 +86,12 @@ if (homeShortcut.includes('BUKLOD_KINGDOM_HOME_DOOR_R1')) {
 if (homeShortcut.includes('BUKLOD KINGDOM') || homeShortcut.includes("router.push('/games'")) {
   failures.push('Obsolete Kingdom word shortcut returned; use the dedicated Home Hub Kingdom invitation instead.');
 }
-// Owner removed duplicate Profile Kingdom doors. Kingdom is in the hamburger menu; all 13 /games routes stay unchanged.
-requireTokens('src/components/home/BuklodKingdomHubCard.tsx', [
-  'accessibilityLabel="Buksan ang BUKLOD Kingdom"',
-  "router.push('/games' as any)",
-  'Pasukin ang Kingdom',
-]);
+// Owner-approved gameplay retirement; keep all registry, historic route and collectible asset checks.
+requireTokens('src/components/home/BuklodKingdomHubCard.tsx', ['return null']);
+requireTokens('src/app/games/_layout.tsx', ["path.startsWith('/games/')", "path !== '/games/legacy'", "path !== '/games/genesis-collection'", 'Redirect href="/(tabs)/hub"']);
 const homeHub = read('src/app/(tabs)/hub.tsx');
-if (homeHub.includes('BuklodKingdomHubCard')) failures.push('Duplicate Kingdom card returned to Home.');
-requireTokens('src/components/BuklodNavigationSideMenu.tsx', ['BUKLOD Kingdom', "route: '/games'"]);
+if (homeHub.includes('BuklodKingdomHubCard') || homeHub.includes('onKingdom=')) failures.push('Duplicate Kingdom card returned to Home.');
+requireTokens('src/components/BuklodNavigationSideMenu.tsx', ['Badges & Character', "route: '/games/legacy'"]);
 const profileNav = read('src/components/BuklodFoundationWorkspaceNav.tsx');
 if (profileNav.includes('title="BUKLOD Kingdom"')) {
   failures.push('Duplicate Kingdom Profile door resurrected despite owner-approved Home Hub relocation.');

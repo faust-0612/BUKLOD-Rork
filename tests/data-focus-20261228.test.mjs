@@ -12,7 +12,8 @@ test('retired gameplay but retained badges, music and lean wall contract',()=>{
  assert.match(read('src/app/games/legacy.tsx'),/BuklodCircleRankBadge/);
  assert.match(read('src/lib/communityWallLean.ts'),/WALL_NEW_PHOTOS = 1/);
  const sql=read('supabase/pending/data_focus_20261228.sql');
- assert.match(sql,/p\.body = ''/);
+ assert.doesNotMatch(sql,/p\.body = ''/);
+ assert.match(sql,/p\.created_at<now\(\)-interval '7 days'/);
  assert.doesNotMatch(sql,/set is_hidden=true,body=/i);
  assert.match(sql,/buklod_important_notifications_history_v2/);
  assert.match(sql,/new\.category is distinct from 'announcement'/);
