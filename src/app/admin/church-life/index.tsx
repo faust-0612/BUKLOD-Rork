@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { AdminGate } from '@/components/AdminGate';
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 
 export default function ChurchLifeAdmin() {
   return(

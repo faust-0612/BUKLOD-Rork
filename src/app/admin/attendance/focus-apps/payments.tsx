@@ -12,7 +12,7 @@ import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { AdminGate } from '@/components/AdminGate';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { useBuklodOfflineCache } from '@/hooks/useBuklodOfflineCache';
 import {
   listFocusAppPaymentRequests,

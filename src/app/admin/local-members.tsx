@@ -19,7 +19,7 @@ import {
 import { router } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { colors } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
 

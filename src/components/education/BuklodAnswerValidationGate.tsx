@@ -6,7 +6,7 @@ import {
   View,
 } from 'react-native';
 
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { colors } from '@/lib/theme';
 import type { AIAnswerValidationResult } from '@/types/buklodAiValidation';
 

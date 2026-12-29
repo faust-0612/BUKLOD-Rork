@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 
 export default function SupportArticle(){
   const {slug}=useLocalSearchParams<{slug:string}>();

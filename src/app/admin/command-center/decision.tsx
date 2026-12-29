@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { AdminGate } from '@/components/AdminGate';
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { supabase } from '@/lib/supabase';
 import { appEnvironment } from '@/lib/environment';
 import { colors } from '@/lib/theme';

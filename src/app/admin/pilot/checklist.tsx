@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 import { AdminGate } from '@/components/AdminGate';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { supabase } from '@/lib/supabase';
 
 export default function PilotChecklistAdmin(){

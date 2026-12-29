@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { AdminGate } from '@/components/AdminGate';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { supabase } from '@/lib/supabase';
 
 export default function EventsAdmin() {

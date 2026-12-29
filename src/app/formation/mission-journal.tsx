@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Redirect, router } from 'expo-router';
 
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { submitFormationMissionJournal } from '@/lib/buklodFormationProgress';

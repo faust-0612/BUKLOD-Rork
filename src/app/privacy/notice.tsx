@@ -1,6 +1,6 @@
 import { ScrollView, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { privacyNotice } from '@/lib/legal';
 
 export default function PrivacyNoticeScreen(){

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { Card, SectionTitle, shared } from '@/components/UI';
+import { Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function MyMinistries() {

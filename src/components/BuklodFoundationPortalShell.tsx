@@ -8,7 +8,7 @@ import {
 
 import BuklodFocusAppGate from '@/components/BuklodFocusAppGate';
 import BuklodPortalScrollView from '@/components/BuklodPortalScrollView';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import type { BuklodFocusApp } from '@/lib/buklodFoundation';
 import {
   getIntegrationApp,

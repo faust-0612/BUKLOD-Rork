@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import BuklodSubmissionAdSlot from '@/components/BuklodSubmissionAdSlot';
 import { BuklodAnswerValidationFeedback } from '@/components/education/BuklodAnswerValidationGate';
 import {

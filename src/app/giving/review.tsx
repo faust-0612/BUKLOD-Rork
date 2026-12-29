@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
 import { resolvePersonDisplayName } from '@/lib/buklodPersonDisplay';
-import { Card, SectionTitle, shared } from '@/components/UI';
+import { Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { colors } from '@/lib/theme';
 
 type Church = {

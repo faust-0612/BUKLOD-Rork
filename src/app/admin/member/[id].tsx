@@ -27,7 +27,7 @@ import {
   Card,
   SectionTitle,
   shared,
-} from '@/components/UI';
+} from '@/components/LegacyUI';
 
 import { colors } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';

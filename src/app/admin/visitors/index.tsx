@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { Card, Button, SectionTitle, shared } from '@/components/UI';
+import { Card, Button, SectionTitle, shared } from '@/components/LegacyUI';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/lib/theme';
 import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';

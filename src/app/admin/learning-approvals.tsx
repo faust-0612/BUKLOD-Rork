@@ -1,10 +1,11 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, RefreshControl, ScrollView, StyleSheet,
   Text, TextInput, View,
 } from 'react-native';
 import { AdminGate } from '@/components/AdminGate';
-import { Card, SectionTitle, shared } from '@/components/UI';
+import { Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 
@@ -49,6 +50,7 @@ export default function LearningApprovalsScreen() {
 
   return (
     <AdminGate>
+      <SafeAreaView style={shared.screen} edges={['top', 'bottom']}>
       <ScrollView
         style={shared.screen}
         contentContainerStyle={s.content}
@@ -93,6 +95,7 @@ export default function LearningApprovalsScreen() {
           </Card>
         ))}
       </ScrollView>
+      </SafeAreaView>
     </AdminGate>
   );
 }

@@ -30,7 +30,7 @@ import {supabase} from '@/lib/supabase';
 import { acquireSharedRealtimeSubscription } from '@/lib/performance';
 import { resolvePersonDisplayName } from '@/lib/buklodPersonDisplay';
 import {getClusterLabels,formatClusterName} from '@/lib/clusterLabels'; // PATCH_154A_CLUSTER_LABELS
-import {Button,Card,SectionTitle,shared} from '@/components/UI';
+import {Button,Card,SectionTitle,shared} from '@/components/LegacyUI';
 import {colors} from '@/lib/theme';
 import {useAuth} from '@/providers/AuthProvider';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';

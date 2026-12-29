@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import {
   createMyFormationMissionProject,
 } from '@/lib/buklodFormationProgress';

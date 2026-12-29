@@ -1,6 +1,6 @@
 import { ScrollView, Text } from 'react-native';
 import Constants from 'expo-constants';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 
 export default function ReleaseNotes(){

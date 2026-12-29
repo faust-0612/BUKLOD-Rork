@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 
 export function FeatureUnavailable({title}:{title:string}){
   return(

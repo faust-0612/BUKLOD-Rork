@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 /**
  * PATCH 153D-2
  * DEVOTIONAL SERIES MANAGEMENT
@@ -32,7 +33,7 @@ import {
   Card,
   SectionTitle,
   shared,
-} from '@/components/UI';
+} from '@/components/LegacyUI';
 
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
@@ -401,6 +402,7 @@ export default function SeriesManager() {
 
   return (
     <AdminGate>
+      <SafeAreaView style={shared.screen} edges={['top', 'bottom']}>
 
       <FlatList
         style={
@@ -728,6 +730,7 @@ export default function SeriesManager() {
         )}
       />
 
+      </SafeAreaView>
     </AdminGate>
   );
 }

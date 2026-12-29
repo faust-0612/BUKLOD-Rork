@@ -37,12 +37,11 @@ test('new songs publish after successful private upload; cleanup on partial fail
   assert.match(cache,/buklod_music_library: 0/);
   assert.match(library,/\.eq\('is_active', true\)/);
 });
-test('admin can delete with confirmation and retry safely without touching posts',()=>{
-  assert.match(dashboard,/path="\/admin\/music-library"/);
-  assert.match(page,/<AdminGate>/);
-  assert.match(page,/DocumentPicker\.getDocumentAsync/);
-  assert.match(page,/pendingDeleteId===track\.id/);
-  assert.match(page,/deleteBuklodAdminMusic/);
+test('admin offers only offline music without deleting historical post audio',()=>{
+  assert.doesNotMatch(dashboard,/path="\/admin\/music-library"/);
+  assert.match(dashboard,/path="\/admin\/offline-music"/);
+  assert.match(page,/export \{ default \} from '\.\/offline-music'/);
+  assert.doesNotMatch(page,/DocumentPicker|uploadBuklodAdminMusic|deleteBuklodAdminMusic/);
   assert.match(admin,/\.update\(\{is_active:false\}\)/);
   assert.match(admin,/\.delete\(\)\.eq\('id',track\.id\)/);
   assert.match(migration,/alter table public\.buklod_post_creatives/);

@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 /**
  * PATCH 153H-1B2
  * ADMIN BIBLE — AUTOMATIC PLAN VIEWER
@@ -33,7 +34,7 @@ import {
   Card,
   SectionTitle,
   shared,
-} from '@/components/UI';
+} from '@/components/LegacyUI';
 
 
 type Assignment = {
@@ -522,6 +523,7 @@ export default function AdminBibleScreen() {
 
 
   return (
+    <SafeAreaView style={shared.screen} edges={['top', 'bottom']}>
     <ScrollView
       style={shared.screen}
       contentContainerStyle={[
@@ -982,6 +984,7 @@ export default function AdminBibleScreen() {
       </Card>
 
     </ScrollView>
+    </SafeAreaView>
   );
 }
 

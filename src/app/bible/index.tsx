@@ -26,7 +26,7 @@ import {
   mapBibleChapterRows,
   type BibleNarrationVerse,
 } from '@/lib/buklodBibleNarration';
-import { Card, SectionTitle, shared, useThemedShared } from '@/components/UI';
+import { Card, SectionTitle, shared, useThemedShared } from '@/components/LegacyUI';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
 import BuklodClusterMembershipGate from '@/components/BuklodClusterMembershipGate';
 import { ensureImagePickerLibraryAccess } from '@/lib/buklodImagePickerAccess';

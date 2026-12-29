@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function MyFeedback(){

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { Card, Button, SectionTitle, shared } from '@/components/UI';
+import { Card, Button, SectionTitle, shared } from '@/components/LegacyUI';
 import { colors } from '@/lib/theme';
 
 export default function MemberCareProfile() {

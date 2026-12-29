@@ -16,7 +16,7 @@ import { BuklodAttendanceReportCharts } from '@/components/attendance/BuklodAtte
 import { BuklodAttendanceReportNarrative } from '@/components/attendance/BuklodAttendanceReportNarrative';
 import { BuklodSyncStatusBadge } from '@/components/BuklodSyncStatusBadge';
 import BuklodScopedWorkspaceScrollView from '@/components/BuklodScopedWorkspaceScrollView';
-import { Card, SectionTitle, shared } from '@/components/UI';
+import { Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { useAttendancePermissions } from '@/hooks/useAttendancePermissions';
 import { useAttendanceWorkspaceScope } from '@/hooks/useAttendanceWorkspaceScope';
 import { useBuklodOfflineCache } from '@/hooks/useBuklodOfflineCache';
