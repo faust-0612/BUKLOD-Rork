@@ -1,0 +1,104 @@
+{
+  "contractVersion": 2,
+  "objective": "Remove retired Home tools and creative uploads, isolate mentor progress and restore guarded Academy and Saliksik access.",
+  "baseRef": "c72e0f720c015b9a49f0634defb43ba3465af4f5",
+  "productionBaselineEvidence": "Member screenshots show duplicate mentee cards, GIF and audio composer controls and a denied Saliksik catalog RPC. Database ACL inspection confirmed missing grants.",
+  "chosenApproach": "Disable unused entry points and hosts, enforce lean draft checks, verify mentor capability before loading, remove only verified evidence and grant guarded RPCs by signature.",
+  "selectionRationale": "Avoid background work and unnecessary writes while preserving stored progress and server-side access controls.",
+  "alternativeApproaches": [
+    "Deleting stored games would destroy member progress.",
+    "Granting every RPC would expose private service functions."
+  ],
+  "preserveBehaviors": [
+    "Preserve Kingdom progression, historical Wall reads, active membership and admin authorization, evidence fingerprints and reward accounting."
+  ],
+  "acceptanceChecks": [
+    "Check retained Kingdom offline route, no creative writes, separate mentor keys, service-only verification and reversible research permissions."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "faith-cluster"
+  ],
+  "allowedPaths": [
+    "index.js",
+    "scripts/db-reconcile/genesis_research_access_rollback.sql",
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/(tabs)/hub.tsx",
+    "src/app/_layout.tsx",
+    "src/app/drawer/_layout.tsx",
+    "src/app/mentor/index.tsx",
+    "src/app/notifications/index.tsx",
+    "src/app/personal-home/ptt.tsx",
+    "src/app/personal-home/ptt.web.tsx",
+    "src/components/BuklodClusterHomeCommandCenterImpl.tsx",
+    "src/components/BuklodCommunityMapNav.tsx",
+    "src/components/BuklodMaritesBoard.web.tsx",
+    "src/components/BuklodNavigationSideMenu.tsx",
+    "src/components/home/BuklodHomeDestinations.tsx",
+    "src/features/world/worldCatalog.ts",
+    "src/lib/buklodNavHelp.ts",
+    "src/lib/buklodNavigationV2.ts",
+    "src/providers/NotificationProvider.tsx",
+    "supabase/functions/buklod-mentoring-evidence-worker/index.ts",
+    "supabase/migrations/20261229120000_genesis_research_access.sql",
+    "supabase/tests/genesis_research_mentoring.sql",
+    "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs",
+    ".buklod/scopes/lean-home-research.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Reduce idle traffic and enforce owner-requested lean navigation, mentor access and scoped research permissions for app-runtime",
+      "preservedBehaviors": [
+        "Preserve Kingdom progression, historical Wall reads, active membership and admin authorization, evidence fingerprints and reward accounting."
+      ],
+      "tests": [
+        "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Reduce idle traffic and enforce owner-requested lean navigation, mentor access and scoped research permissions for wall-media",
+      "preservedBehaviors": [
+        "Preserve Kingdom progression, historical Wall reads, active membership and admin authorization, evidence fingerprints and reward accounting."
+      ],
+      "tests": [
+        "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Reduce idle traffic and enforce owner-requested lean navigation, mentor access and scoped research permissions for navigation-auth",
+      "preservedBehaviors": [
+        "Preserve Kingdom progression, historical Wall reads, active membership and admin authorization, evidence fingerprints and reward accounting."
+      ],
+      "tests": [
+        "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Reduce idle traffic and enforce owner-requested lean navigation, mentor access and scoped research permissions for cluster-faith",
+      "preservedBehaviors": [
+        "Preserve Kingdom progression, historical Wall reads, active membership and admin authorization, evidence fingerprints and reward accounting."
+      ],
+      "tests": [
+        "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Reduce idle traffic and enforce owner-requested lean navigation, mentor access and scoped research permissions for backend-security",
+      "preservedBehaviors": [
+        "Preserve Kingdom progression, historical Wall reads, active membership and admin authorization, evidence fingerprints and reward accounting."
+      ],
+      "tests": [
+        "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs"
+      ]
+    }
+  ]
+}

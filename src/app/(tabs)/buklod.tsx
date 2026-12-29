@@ -2,16 +2,14 @@ import { wallPhotoCapacity, WALL_STORAGE_NOTICE, checkWallPhotoCapacity } from '
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { GenesisFirstLightScene } from '@/features/season2/genesis/GenesisFirstLightScene';
 import { wallAudioMixEnabled } from '@/lib/buklodWallAudioReleaseFlags';
-import { WallPostStyleEditor } from '@/components/BuklodWallPostDesignPicker';
 import { useWallPostStyles, authorizeWallPostStyle, DEFAULT_WALL_POST_STYLE, persistWallPostStyle, isDefaultWallPostStyle, type WallPostStyle } from '@/lib/buklodWallPostStylePersistence';
 import { buklodVisual } from '@/lib/buklodVisual';
 import { BuklodExpandableWallCaption } from '@/components/BuklodExpandableWallCaption';
 import BuklodCommunityWallPostCard from '@/components/BuklodCommunityWallPostCard';
 import BuklodPostMotion from '@/components/BuklodPostMotion';
 import BuklodWallPostAudioMeter from '@/components/BuklodWallPostAudioMeter';
-import BuklodPostMusicPicker from '@/components/BuklodPostMusicPicker';
 import { BUKLOD_POST_MOTION_PRESETS, BUKLOD_POST_MOTION_LABELS, loadBuklodPostCreatives, resolveBuklodPostMusicUrl,
-  saveBuklodPostCreative, type BuklodPostCreative, type BuklodPostMotionPreset,
+  type BuklodPostCreative, type BuklodPostMotionPreset,
   type BuklodPostMusicTrack } from '@/lib/buklodPostCreatives';
 import { requestBuklodAudioFocus, subscribeBuklodAudioFocus } from '@/lib/buklodAudioFocus';
 import { peekDzasPlaying } from '@/lib/buklodDzasRadio';
@@ -24,10 +22,6 @@ import { createAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync, type Audio
 /* BUKLOD_SHARE_TARGET_187A */
 import { useFocusEffect, useLocalSearchParams, usePathname } from 'expo-router';
 import { loadBuklodNotificationPost } from '@/lib/buklodNotificationPost';
-import {
-  emitBuklodEmergencySignal,
-  isBuklodEmergencyId,
-} from '@/lib/buklodEmergencySignal';
 import { useBuklodConnectUnread } from '@/hooks/useBuklodConnectUnread';
 import { BackHandler } from 'react-native';
 import {
@@ -137,7 +131,7 @@ import {
   type BuklodCommunityComposerIntent,
 } from '@/components/BuklodCommunityWallEngagementLayer';
 import { repairMojibakeText } from '@/lib/repairMojibakeText';
-import { BuklodCommunityGifPicker, BuklodCommunityGifPreview, type BuklodCommunityGifFile } from '@/components/BuklodCommunityGifPicker';
+import { type BuklodCommunityGifFile } from '@/components/BuklodCommunityGifPicker';
 /* PATCH_160_COMMUNITY_AVATARS_TIME */
 import { formatSpecificDateTime, formatCompactWallDateTime } from '@/lib/dateTime';
 import { BuklodTappableAvatar } from '@/components/BuklodTappableAvatar';
@@ -1250,20 +1244,7 @@ function LegacyPublicBuklodScreen(){
  const notificationParams = useLocalSearchParams<{
   focusPostId?:string;
   focusComments?:string;
-  help_request_id?:string;
  }>();
- // R1 Community SOS deep-links remain functional for a cold-start push.
- // Forward only a valid UUID to the R2 host; it performs canonical
- // notification, active-emergency and nearby entitlement checks before
- // disclosing any incident content or allowing a responder action.
- const handedOffEmergency = useRef<string | null>(null);
- useEffect(() => {
-  const requestId = notificationParams.help_request_id;
-  if (!isBuklodEmergencyId(requestId) ||
-      handedOffEmergency.current === requestId) return;
-  handedOffEmergency.current = requestId;
-  emitBuklodEmergencySignal({ incidentId: requestId, origin: 'recipient' });
- }, [notificationParams.help_request_id]);
  const focusPostId = typeof notificationParams.focusPostId==='string'
   ? notificationParams.focusPostId.trim() : '';
  const focusComments = notificationParams.focusComments==='1';
@@ -1334,8 +1315,6 @@ const focusedPostOwnerRef=useRef('');
   return ()=>clearTimeout(timeout);
  },[postFeedback]);
  const [communityGif,setCommunityGif]=useState<BuklodCommunityGifFile|null>(null);
- const [communityGifPickerOpen,setCommunityGifPickerOpen]=useState(false);
- const [composerMusicPickerOpen,setComposerMusicPickerOpen]=useState(false);
  const [composerMusicTrack,setComposerMusicTrack]=useState<BuklodPostMusicTrack|null>(null);
  const [composerClipStartSeconds,setComposerClipStartSeconds]=useState(0);
  const [composerClipDurationSeconds,setComposerClipDurationSeconds]=useState(30);
@@ -3148,7 +3127,7 @@ const load=useCallback(async(options?:{
    return Alert.alert('Draft changed','Your current draft was kept. Review it and try again.');
   }
   if(photos.length && !photoCapacity)return Alert.alert('Community', WALL_STORAGE_NOTICE);
-  try { checkWallDraft(photos, !!wallVideo186O || !!communityGif); }
+  try { checkWallDraft(photos, !!wallVideo186O || !!communityGif || !!composerMusicTrack || composerMotionPreset !== 'none'); }
   catch { return Alert.alert('Community', WALL_NOTICE); }
   if(recovering&&audience!=='public'){
    return Alert.alert('Saved public post','Select PUBLIC before retrying this saved upload. Nothing has been published.');
@@ -3229,18 +3208,18 @@ const load=useCallback(async(options?:{
  let stagedOperationId:string|null=null;
  let stagedActive=false;
  const snapshot={
-   wallStyle:wallStyles.enabled?authorizeWallPostStyle(draftWallStyle,wallStyles.rankName,!!(photos.length||wallVideo186O||communityGif),wallStyles.redeemedBonusKeys):DEFAULT_WALL_POST_STYLE,
+   wallStyle:DEFAULT_WALL_POST_STYLE,
    body:
     body.trim(),
    photos:
     [...photos],
    collageLayout,
-   musicTrack:composerMusicTrack,
+   musicTrack:null as BuklodPostMusicTrack|null,
    clipStartSeconds:composerClipStartSeconds,
    clipDurationSeconds:composerClipDurationSeconds,
    musicVolume:composerMusicVolume,
    videoVolume:composerVideoVolume,
-   motionPreset:wallVideo186O?'none' as BuklodPostMotionPreset:composerMotionPreset,
+   motionPreset:'none' as BuklodPostMotionPreset,
    wallVideo:
     wallVideo186O as {
      uri:string;
@@ -3349,7 +3328,6 @@ const load=useCallback(async(options?:{
  setComposerMotionPreset('none');
  setDraftWallStyle(DEFAULT_WALL_POST_STYLE);
  setComposerMotionDrawerOpen(false);
- setComposerMusicPickerOpen(false);
  if(wallAudioOwnerRef.current==='composer' || wallAudioPendingOwnerRef.current==='composer'){
   wallAudioRequestEpochRef.current++;
   wallAudioPendingOwnerRef.current='';
@@ -3676,43 +3654,6 @@ const load=useCallback(async(options?:{
     catch{checkpointClearFailed=true;}
    }
    assertPublishOwner();
-   if(createdPostId && !isDefaultWallPostStyle(snapshot.wallStyle)){
-    try{await assertLivePublishOwner();await persistWallPostStyle(createdPostId,snapshot.userId,snapshot.wallStyle);assertPublishOwner();wallStyles.remember(createdPostId,snapshot.wallStyle);}
-    catch{optionalCreativeFailed=true;}
-   }
-   if(createdPostId){
-    try{
-     await assertLivePublishOwner();
-     await saveBuklodPostCreative({
-       postId:createdPostId,userId:snapshot.userId,
-       musicTrackId:snapshot.musicTrack?.id??null,
-       clipStartSeconds:snapshot.musicTrack?snapshot.clipStartSeconds:null,
-       clipDurationSeconds:snapshot.musicTrack?snapshot.clipDurationSeconds:null,
-       musicVolume:snapshot.musicTrack?snapshot.musicVolume:null,
-       videoVolume:snapshot.musicTrack?snapshot.videoVolume:null,
-       motionPreset:snapshot.motionPreset,
-     });
-     assertPublishOwner();
-     setPostCreatives(previous=>({
-       ...previous,
-       [createdPostId!]:{
-         post_id:createdPostId!,
-         music_track_id:snapshot.musicTrack?.id??null,
-         motion_preset:snapshot.motionPreset,
-         music_clip_start_seconds:snapshot.musicTrack?snapshot.clipStartSeconds:null,
-         music_clip_duration_seconds:snapshot.musicTrack?snapshot.clipDurationSeconds:null,
-         music_volume:snapshot.musicTrack?snapshot.musicVolume:null,
-         video_volume:snapshot.musicTrack?snapshot.videoVolume:null,
-         music:snapshot.musicTrack,
-       },
-     }));
-    }catch(creativeError:any){
-     // Optional creative failure must never delete an already published post.
-     optionalCreativeFailed=true;
-     console.warn('BUKLOD optional post music/motion save failed.');
-    }
-   }
-
    if(
     createdPostId &&
     snapshot.mentions.length
@@ -5964,12 +5905,6 @@ const communityFeedRows =
      >
       <MaterialCommunityIcons name="image-multiple-outline" size={22} color={wallGalleryTone.ink} />
      </Pressable>
-     <Pressable accessibilityRole="button" accessibilityLabel="Add music to Community post"
-       onPress={()=>{setCommunityComposerOpen(true);setComposerMusicPickerOpen(true);}}
-       style={{width:42,height:42,borderRadius:13,backgroundColor:'#e7f4ef',
-         alignItems:'center',justifyContent:'center'}}>
-       <MaterialCommunityIcons name="music-note-plus" size={21} color="#195d47"/>
-     </Pressable>
     </View>
    ) : (
     <>
@@ -5999,7 +5934,6 @@ const communityFeedRows =
    {largeComposerText ? 'Large text · this post will appear in big letters' : 'Regular caption'}
   </Text>
  )}
- {wallStyles.enabled && !photos.length && !wallVideo186O && !communityGif && body.trim() ? <WallPostStyleEditor rankName={wallStyles.rankName} value={draftWallStyle} onChange={setDraftWallStyle} previewText={body} redeemedBonusKeys={wallStyles.redeemedBonusKeys} disabled={busy} />:null}
     <View
       /* PATCH_154L_COMPOSER_SPACING */
       style={[
@@ -6022,140 +5956,7 @@ const communityFeedRows =
         : 'Gallery'}
       </Text>
      </Pressable>
-     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Browse GIF library for Community post"
-      disabled={busy || videoBusy186O}
-      style={({ pressed }) => [s.tool, pressed && { opacity: 0.8 }]}
-      onPress={() => setCommunityGifPickerOpen(true)}
-     >
-      <MaterialCommunityIcons name="file-gif-box" size={18} color={colors.greenDark}/>
-      <Text style={s.toolText}>GIFs</Text>
-     </Pressable>
 </View>
-    <BuklodPostMusicPicker visible={composerMusicPickerOpen}
-      selectedTrack={composerMusicTrack}
-      clipStartSeconds={composerClipStartSeconds}
-      clipDurationSeconds={composerClipDurationSeconds}
-      musicVolume={composerMusicVolume}
-      videoVolume={composerVideoVolume}
-      videoPreviewUri={wallVideo186O?.uri??null}
-      onVolumeChange={wallAudioMixEnabled()?(music,video)=>{
-        setComposerMusicVolume(music);setComposerVideoVolume(video);
-        if(wallAudioOwnerRef.current==='composer'&&wallAudioPlayerRef.current){
-          try{wallAudioPlayerRef.current.volume=music;}catch{/* released */}
-        }
-      }:undefined}
-      onClipChange={(start,duration)=>{
-         setComposerClipStartSeconds(start);setComposerClipDurationSeconds(30);
-       }}
-      selectedId={composerMusicTrack?.id}
-      previewId={wallAudioOwner==='composer'?wallLoadedTrackId:null}
-      previewPlaying={wallAudioOwner==='composer'&&wallAudioPlaying}
-      previewDurationSeconds={wallAudioOwner==='composer'?Number(wallAudioPlayerRef.current?.duration??0):0}
-      onSelect={(track,start,duration)=>{wallComposerScrubRef.current=null;wallAudioRequestEpochRef.current++;wallAudioPendingOwnerRef.current='';
-        pauseWallAudio();setWallAudioOwner('');setComposerMusicTrack(track);
-        setComposerClipStartSeconds(start);setComposerClipDurationSeconds(duration);}}
-      onPreview={(track,start,duration)=>{wallComposerScrubRef.current=null;void toggleWallMusic(track,'composer',start,duration);}}
-      onScrub={(track,start)=>scrubWallMusic(track,start)}
-      onClose={()=>{wallComposerScrubRef.current=null;if(wallAudioOwner==='composer'||wallAudioPendingOwnerRef.current==='composer'){
-        wallAudioRequestEpochRef.current++;wallAudioPendingOwnerRef.current='';
-        pauseWallAudio();setWallAudioOwner('');
-      }setComposerMusicPickerOpen(false);}}
-    />
-    <View style={{gap:8,marginBottom:12}}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Choose music for post"
-        onPress={()=>setComposerMusicPickerOpen(true)}
-        style={{backgroundColor:'#e7f4ef',borderRadius:12,padding:11,
-          flexDirection:'row',alignItems:'center',gap:8}}>
-        <MaterialCommunityIcons name="music-note" size={19} color="#195d47"/>
-        <Text numberOfLines={1} style={{flex:1,fontWeight:'800',fontSize:12,color:'#195d47'}}>
-          {composerMusicTrack ? composerMusicTrack.title+' · '+composerClipStartSeconds+'s–'+
-             (composerClipStartSeconds+composerClipDurationSeconds)+'s' : 'Add music / audio (optional)'}
-        </Text>
-        <MaterialCommunityIcons name="chevron-right" size={19} color="#195d47"/>
-      </Pressable>
-      {!wallVideo186O&&!communityGif&&(
-        <View style={{gap:7}}>
-          {/* BUKLOD_MOTION_DRAWER_R1: hidden options retain selected state. */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Photo animation and ambiance drawer"
-            accessibilityState={{expanded:composerMotionDrawerOpen}}
-            onPress={()=>setComposerMotionDrawerOpen(current=>!current)}
-            style={{backgroundColor:'#eef7f3',borderRadius:12,padding:12,
-              borderWidth:1,borderColor:composerMotionPreset==='none'?'#cfe1d7':'#4bb88e',
-              flexDirection:'row',alignItems:'center',gap:9}}>
-            <MaterialCommunityIcons name="auto-fix" color="#195d47" size={21}/>
-            <View style={{flex:1,minWidth:0}}>
-              <Text style={{fontWeight:'900',fontSize:12,color:'#195d47'}}>
-                Photo animation & ambiance
-              </Text>
-              <Text numberOfLines={1} style={{fontSize:11,color:'#55776a'}}>
-                {composerMotionPreset==='none'?'Optional · Tap to choose an effect':
-                  'Selected: '+BUKLOD_POST_MOTION_LABELS[composerMotionPreset]}
-              </Text>
-            </View>
-            <MaterialCommunityIcons name={composerMotionDrawerOpen?'chevron-up':'chevron-down'}
-              color="#195d47" size={23}/>
-          </Pressable>
-          {composerMotionDrawerOpen&&(
-            <View style={{padding:11,borderRadius:12,borderWidth:1,borderColor:'#d6e8df',
-              backgroundColor:'#fbfffd',gap:12}}>
-              <Text style={{fontSize:11,color:'#58756a'}}>
-                Swipe across each row to explore effects. Plays automatically on photo posts.
-              </Text>
-              {BUKLOD_MOTION_DRAWER_GROUPS.map(group=>(
-                <View key={group.title} style={{gap:7}}>
-                  <Text style={{fontSize:11,color:'#35634f',fontWeight:'900'}}>{group.title}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}
-                    keyboardShouldPersistTaps="always"
-                    contentContainerStyle={{gap:7,paddingRight:11}}>
-                    {group.items.map(preset=>(
-                      <Pressable key={preset} accessibilityRole="button"
-                        accessibilityLabel={'Select '+BUKLOD_POST_MOTION_LABELS[preset]+' motion'}
-                        accessibilityState={{selected:composerMotionPreset===preset}}
-                        onPress={()=>setComposerMotionPreset(preset)}
-                        style={{borderRadius:15,paddingHorizontal:9,paddingVertical:7,minHeight:34,
-                          borderWidth:1,borderColor:composerMotionPreset===preset?colors.green:colors.line,
-                          backgroundColor:composerMotionPreset===preset?colors.greenSoft:colors.white}}>
-                        <Text style={{color:composerMotionPreset===preset?colors.greenDark:colors.muted,
-                          fontSize:11,fontWeight:'800'}}>{BUKLOD_POST_MOTION_LABELS[preset]}</Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                </View>
-              ))}
-              {composerMotionPreset!=='none'&&!photos.length&&(
-                <BuklodPostMotion preset={composerMotionPreset}>
-                  <View style={{backgroundColor:colors.white,padding:14,borderRadius:12,
-                    borderWidth:1,borderColor:colors.line}}>
-                    <Text numberOfLines={3} style={{color:colors.text,fontSize:13}}>
-                      {body.trim()||'Preview your animated post'}
-                    </Text>
-                  </View>
-                </BuklodPostMotion>
-              )}
-            </View>
-          )}
-        </View>
-      )}
-      {!!wallAudioError&&<Text style={{fontSize:11,color:'#b43a2b'}}>{wallAudioError}</Text>}
-    </View>
-    {!!communityGif&&(
-     <BuklodCommunityGifPreview
-      file={communityGif}
-      onRemove={()=>setCommunityGif(null)}
-     />
-    )}
-    <BuklodCommunityGifPicker
-     visible={communityGifPickerOpen}
-     onClose={()=>setCommunityGifPickerOpen(false)}
-     onPick={file=>{
-      setCommunityGif(file);
-      setPhotos([]);
-      setWallVideo186O(null);
-      setCommunityGifPickerOpen(false);
-     }}
-    />
     {!!publishNotice&&(
      <Text style={[shared.muted,{marginBottom:8,fontSize:12}]}>
       {publishNotice}
@@ -6244,7 +6045,6 @@ const communityFeedRows =
         ))}
        </View>
       )}
-      <BuklodPostMotion preset={composerMotionPreset}>
       <BuklodCommunityPhotoCollage
        items={photos.map(photo=>({
         media_url:photo.uri,
@@ -6265,7 +6065,6 @@ const communityFeedRows =
         }
        }}
       />
-      </BuklodPostMotion>
      </View>
     )}
     <Button

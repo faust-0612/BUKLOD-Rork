@@ -53,7 +53,6 @@ export const WORLD_DESTINATIONS: readonly WorldDestination[] = [
   { id:'music', label:'Music & Audio', description:'Explore music and audio spaces.',icon:'music-note-outline',district:'growth',route:'/personal-home/radio',state:'available' },
   { id:'referral', label:'Invite Friends', description:'Share BUKLOD with people you know.',icon:'account-plus-outline',district:'social',route:'/life/invite',state:'available' },
   { id:'notifications', label:'Notifications', description:'See recent activity and updates.',icon:'bell-outline',district:'social',route:'/notifications',state:'available' },
-  { id:'drawer', label:'My Drawer', description:'Personal notes and saved files.',icon:'folder-outline',district:'services',route:'/drawer',state:'available' },
   { id:'about', label:'About BUKLOD', description:'Alamin ang prinsipyo at layunin ng BUKLOD.',icon:'information-outline',district:'services',route:'/about-buklod',state:'available' },
   { id:'challenges', label:'Community Challenges', description:'Plan verified real-world projects between communities.',icon:'handshake-outline',district:'community',route:null,state:'preview' },
 
@@ -110,7 +109,7 @@ const EXISTING_PUBLIC_FEATURE_DESTINATIONS:readonly WorldDestination[] =
     description:'Existing BUKLOD feature — buksan ang orihinal na serbisyo.',
     icon:'compass-outline',
     district:(
-      ['settings','security','language','drawer','guide','privacy','privacy_settings'].includes(link.id)?'services':
+      ['settings','security','language','guide','privacy','privacy_settings'].includes(link.id)?'services':
       ['rank','music','lesson','stories','bible'].includes(link.id)?'growth':
       ['referral','activity','notifications','notification'].includes(link.id)?'social':
       ['bayanihan','attendance','organization'].includes(link.id)?'community':'services'

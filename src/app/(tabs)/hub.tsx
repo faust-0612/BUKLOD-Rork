@@ -22,12 +22,6 @@ import { isGenesisPreviewBuild } from '@/features/season2/genesis/genesisContrac
 // Factories execute only after the user opens a tool.
 const Today = lazy(() => import('@/components/BuklodTodayCard'));
 const Contribution = lazy(() => import('@/components/BuklodCommunityContributionCard'));
-const DrawerCard = lazy(() => import('@/components/SmartDrawerWallCard'));
-const PttCard = lazy(() => import('@/components/BuklodPttEntryButton'));
-const Help = lazy(() => import('@/components/BuklodCommunityHelp'));
-const Map = lazy(() => Platform.OS === 'web'
-  ? import('@/components/BuklodWebCommunityMapHeader.web')
-  : import('@/components/BuklodNativeCommunityMapHeader'));
 
 class ToolBoundary extends React.Component<{ children: React.ReactNode; onClose: () => void }, { failed: boolean }> {
   state = { failed: false };
@@ -46,7 +40,6 @@ export default function BuklodLightHome() {
   const { theme } = useBuklodTheme();
   const genesisPreview = isGenesisPreviewBuild();
   const [focused, setFocused] = useState(false);
-  const [desktopToolsOpen, setDesktopToolsOpen] = useState(false);
   const { width } = useWindowDimensions();
   const desktopDashboard = Platform.OS === 'web' && width >= BUKLOD_DESKTOP_DASHBOARD_MIN_WIDTH;
   // Desktop header owns its micro-card; phone/tablet Home owns a scrollable card.
@@ -109,25 +102,6 @@ export default function BuklodLightHome() {
             <MaterialCommunityIcons name="arrow-right-circle-outline" color={theme.accent} size={24} />
           </Pressable>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Show home tools"
-          accessibilityState={{ expanded: desktopToolsOpen }}
-          onPress={() => setDesktopToolsOpen(v => !v)}
-          style={{ backgroundColor: theme.accentSoft, borderRadius: buklodVisual.radius.card, padding: 14,
-            flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: theme.textPrimary, fontWeight: '900' }}>
-            {desktopToolsOpen ? 'Hide Home Tools' : 'Open Home Tools: Drawer, PTT, Map & SOS'}
-          </Text>
-          <MaterialCommunityIcons name={desktopToolsOpen ? 'chevron-up' : 'chevron-down'} size={24} color={theme.accent} />
-        </Pressable>
-        {desktopToolsOpen && focused ? (
-          <ToolBoundary onClose={() => setDesktopToolsOpen(false)}>
-            <Suspense fallback={<ActivityIndicator color={theme.accent} />}>
-              {foreground ? <><DrawerCard /><PttCard /></> : null}
-              <Map />
-              {foreground ? <Help /> : null}
-            </Suspense>
-          </ToolBoundary>
-        ) : null}
         <BuklodFirstViewAd placement="home" placementId="new_home_first_view" />
       <BuklodScreenBottomBanner placement="home" variant="large" />
       </ScrollView>
@@ -165,30 +139,12 @@ export default function BuklodLightHome() {
       {foreground ? (
         <ToolBoundary onClose={() => {}}>
           <Suspense fallback={<ActivityIndicator accessibilityLabel="Loading Home cards" color={theme.accent} />}>
-            <DrawerCard />
-            <PttCard />
             <Today />
           </Suspense>
         </ToolBoundary>
       ) : null}
       <BuklodHomeUtilityCards />
       <BuklodNativeSponsoredCard surface="home" slotId="hub_mid_native" />
-      {/* Preserve the map while Android permission dialogs or Google Maps
-          temporarily put this app in the background. */}
-      {focused ? (
-        <ToolBoundary onClose={() => {}}>
-          <Suspense fallback={<ActivityIndicator accessibilityLabel="Loading Home map" color={theme.accent} />}>
-            <Map />
-          </Suspense>
-        </ToolBoundary>
-      ) : null}
-      {foreground ? (
-        <ToolBoundary onClose={() => {}}>
-          <Suspense fallback={<ActivityIndicator accessibilityLabel="Loading Home SOS" color={theme.accent} />}>
-            <Help />
-          </Suspense>
-        </ToolBoundary>
-      ) : null}
       <BuklodScreenBottomBanner placement="home" variant="large" />
     </ScrollView>
   );
