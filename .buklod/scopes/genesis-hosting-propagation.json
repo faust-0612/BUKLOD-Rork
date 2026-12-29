@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "objective": "Allow bounded Expo Hosting alias propagation before full live verification and after rollback.",
+  "baseRef": "20c75fce22214a4ed03160465a3d9922d9699c57",
+  "productionBaselineEvidence": "Run 52440785481 verified the preview. Initial production fetch returned exactly the known prior index 6431b75d, then successfully restored the verified deployment.",
+  "chosenApproach": "Wait up to 24 five-second intervals only for the known previous index, reject any third hash and retain all live JS readbacks.",
+  "selectionRationale": "Existing verified exports can ship independently of database activation.",
+  "alternativeApproaches": [
+    "A single unaffiliated 204 response cannot measure a staged cohort.",
+    "An assignment receipt cannot measure launches."
+  ],
+  "preserveBehaviors": [
+    "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not advance the database activation journal."
+  ],
+  "acceptanceChecks": [
+    "Verify desktop and mobile export, exact archive, rollback identity, preview and live asset hashes."
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-hosting-propagation.json",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "scripts/promote-protected-genesis-android.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    "scripts/genesis-release-web.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Wait up to 24 five-second intervals only for the known previous index, reject any third hash and retain all live JS readbacks.",
+      "preservedBehaviors": [
+        "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

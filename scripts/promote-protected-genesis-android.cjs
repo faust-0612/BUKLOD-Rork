@@ -391,7 +391,7 @@ async function deliverApplication(){
   execFileSync('python3',['-B','-c',"import runpy; runpy.run_path('scripts/verify-genesis-frozen-web-artifact.py')['verify_source']()"]);
   selectExactPlayProfile();
   if(target==='web'){
-    const {readHash,readback,host}=require('./genesis-release-web.cjs');
+    const {readHash,readback,host,waitHosting}=require('./genesis-release-web.cjs');
     const alias='https://buklod.expo.app';
     const tmp=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
     try{
@@ -411,13 +411,14 @@ async function deliverApplication(){
         assert.notEqual(previous,preview.identifier);
         cli('deploy:alias','--prod','--id',preview.identifier);
         try{
+          await waitHosting(()=>readHash(alias+'/'),baseline,inventory['dist/index.html']);
           await readback(alias,inventory,fetch);
         }catch(error){
           await guard();
           const current=await webRollbackTarget(null,readHash,host);
           assert.equal(current,preview.identifier,'Alias changed during verification');
           cli('deploy:alias','--prod','--id',previous);
-          assert.equal(await readHash(alias+'/'),baseline);
+          await waitHosting(()=>readHash(alias+'/'),inventory['dist/index.html'],baseline);
           throw error;
         }
       }else{
