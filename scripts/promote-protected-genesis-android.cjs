@@ -379,15 +379,6 @@ async function webRollbackTarget(baseline,readHash,host,request=fetch){
   if(baseline!==null)assert.equal(await readHash(host(url)+'/'),baseline,'Rollback deployment differs');
   return id;
 }
-async function waitHosting(read,previous,expected,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
-  for(let attempt=0;attempt<=24;attempt++){
-    const actual=await read();
-    if(actual===expected)return;
-    assert.equal(actual,previous,'Unrecognized live entrypoint');
-    if(attempt<24)await pause(5000);
-  }
-  throw Error('Production alias did not converge');
-}
 async function deliverApplication(){
   const target=applicationTarget(env);
   const guard=async()=>{
@@ -400,7 +391,7 @@ async function deliverApplication(){
   execFileSync('python3',['-B','-c',"import runpy; runpy.run_path('scripts/verify-genesis-frozen-web-artifact.py')['verify_source']()"]);
   selectExactPlayProfile();
   if(target==='web'){
-    const {readHash,readback,host}=require('./genesis-release-web.cjs');
+    const {readHash,readback,host,waitHosting}=require('./genesis-release-web.cjs');
     const alias='https://buklod.expo.app';
     const tmp=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
     try{
@@ -456,4 +447,4 @@ async function deliverApplication(){
   await verifyBytes(live,policy.bundle);
   console.log('Verified production Android',100,b.updateId,policy.bundle);
 }
-Object.assign(module.exports,{applicationTarget,deliverApplication,webRollbackTarget,waitHosting});
+Object.assign(module.exports,{applicationTarget,deliverApplication,webRollbackTarget});

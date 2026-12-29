@@ -587,7 +587,7 @@ test('web rollback requires a unique live alias and matching immutable deploymen
 });
 
 test('Expo Hosting accepts only exact convergence with bounded stale reads',async()=>{
-  const {waitHosting}=require('../scripts/promote-protected-genesis-android.cjs');
+  const {waitHosting}=require('../scripts/genesis-release-web.cjs');
   let waits=0;
   const pause=async ms=>{assert.equal(ms,5000);waits++;};
   await waitHosting(async()=>waits===2?'new':'old','old','new',pause);

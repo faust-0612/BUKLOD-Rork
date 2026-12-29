@@ -47,6 +47,15 @@ async function readHash(url,read=fetch) {
   }
   return h.digest('hex');
 }
+async function waitHosting(read,previous,expected,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+  for(let attempt=0;attempt<=24;attempt++){
+    const actual=await read();
+    if(actual===expected)return;
+    assert.equal(actual,previous,'Unrecognized live entrypoint');
+    if(attempt<24)await pause(5000);
+  }
+  throw Error('Production alias did not converge');
+}
 async function readback(origin,inventory,read=fetch){
   const queue=Object.entries(inventory).filter(([name])=>name==='dist/index.html' ||
     (name.startsWith('dist/_expo/static/js/web/') && name.endsWith('.js')));
@@ -107,4 +116,4 @@ async function web({b,cli,check,claim}){
   } finally {await fs.rm(tmp,{recursive:true,force:true});}
 }
 module.exports={web,promote,webApproval};
-Object.assign(module.exports,{readHash,readback,host});
+Object.assign(module.exports,{readHash,readback,host,waitHosting});
