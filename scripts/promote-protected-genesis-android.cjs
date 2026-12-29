@@ -379,6 +379,15 @@ async function webRollbackTarget(baseline,readHash,host,request=fetch){
   if(baseline!==null)assert.equal(await readHash(host(url)+'/'),baseline,'Rollback deployment differs');
   return id;
 }
+async function waitHosting(read,previous,expected,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+  for(let attempt=0;attempt<=24;attempt++){
+    const actual=await read();
+    if(actual===expected)return;
+    assert.equal(actual,previous,'Unrecognized live entrypoint');
+    if(attempt<24)await pause(5000);
+  }
+  throw Error('Production alias did not converge');
+}
 async function deliverApplication(){
   const target=applicationTarget(env);
   const guard=async()=>{
@@ -411,13 +420,14 @@ async function deliverApplication(){
         assert.notEqual(previous,preview.identifier);
         cli('deploy:alias','--prod','--id',preview.identifier);
         try{
+          await waitHosting(()=>readHash(alias+'/'),baseline,inventory['dist/index.html']);
           await readback(alias,inventory,fetch);
         }catch(error){
           await guard();
           const current=await webRollbackTarget(null,readHash,host);
           assert.equal(current,preview.identifier,'Alias changed during verification');
           cli('deploy:alias','--prod','--id',previous);
-          assert.equal(await readHash(alias+'/'),baseline);
+          await waitHosting(()=>readHash(alias+'/'),inventory['dist/index.html'],baseline);
           throw error;
         }
       }else{
@@ -446,4 +456,4 @@ async function deliverApplication(){
   await verifyBytes(live,policy.bundle);
   console.log('Verified production Android',100,b.updateId,policy.bundle);
 }
-Object.assign(module.exports,{applicationTarget,deliverApplication,webRollbackTarget});
+Object.assign(module.exports,{applicationTarget,deliverApplication,webRollbackTarget,waitHosting});
