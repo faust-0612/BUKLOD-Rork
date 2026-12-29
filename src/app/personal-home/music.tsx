@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Asset } from 'expo-asset';
 import { router, useFocusEffect } from 'expo-router';
-import { setAudioModeAsync, setIsAudioActiveAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, setIsAudioActiveAsync, createAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
 import { EF_MAGAJ_TRACKS } from '@/data/efMagajMusic';
 import { cachedMusicPresentation, refreshMusicPresentation } from '@/lib/efMagajPresentation';
@@ -17,27 +17,46 @@ const seconds = (value: number) => {
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
 
+// One app-lifetime session, allocated only when Music is first opened.
+// Audio focus and PTT must still interrupt it after the screen is popped.
+function createMusicSession() {
+  const player = createAudioPlayer(null);
+  const loaded = { current: null as string | null };
+  const generation = { current: 0 };
+  const interrupt = () => {
+    generation.current++;
+    player.pause();
+    if (Platform.OS !== 'web') player.clearLockScreenControls();
+  };
+  subscribeBuklodAudioFocus(owner => { if (owner !== OWNER) interrupt(); });
+  subscribeBuklodPttVoiceActivity(active => { if (active) interrupt(); });
+  return { player, loaded, generation, interrupt };
+}
+let session: ReturnType<typeof createMusicSession> | undefined;
+function getMusicSession() {
+  return session ??= createMusicSession();
+}
+
 export default function OfflineMusicScreen() {
   const { theme } = useBuklodTheme();
-  const player = useAudioPlayer(null);
+  const [{ player, loaded, generation, interrupt }] = useState(getMusicSession);
   const status = useAudioPlayerStatus(player);
-  const [selectedId, setSelectedId] = useState<string | null>(EF_MAGAJ_TRACKS[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(loaded.current ?? EF_MAGAJ_TRACKS[0]?.id ?? null);
   const [presentation, setPresentation] = useState(DEFAULT_MUSIC_PRESENTATION);
   const tracks = useMemo(() => presentedMusicTracks(EF_MAGAJ_TRACKS, presentation), [presentation]);
   const selected = tracks.findIndex(t => t.id === selectedId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [ptt, setPtt] = useState(isBuklodPttVoiceActive);
-  const generation = useRef(0);
   const focused = useRef(false);
-  const loaded = useRef<string | null>(null);
   const pause = useCallback(() => {
-    generation.current += 1;
-    player.pause();
+    interrupt();
     setBusy(false);
-  }, [player]);
+  }, [interrupt]);
   useFocusEffect(useCallback(() => {
     focused.current = true;
+    setBusy(false);
+    if (loaded.current) setSelectedId(loaded.current);
     let cancelled = false;
     void (async () => {
       const cached = await cachedMusicPresentation();
@@ -48,16 +67,16 @@ export default function OfflineMusicScreen() {
       cancelled = true;
       focused.current = false;
       generation.current += 1;
-      try { player.pause(); } catch { /* player released */ }
+      // Invalidate pending starts without stopping an already playing song.
     };
   }, [player]));
   useEffect(() => {
     const unsubFocus = subscribeBuklodAudioFocus(owner => {
-      if (owner !== OWNER) pause();
+      if (owner !== OWNER) setBusy(false);
     });
     const unsubPtt = subscribeBuklodPttVoiceActivity(active => {
       setPtt(active);
-      if (active) pause();
+      if (active) setBusy(false);
     });
     return () => { unsubFocus(); unsubPtt(); };
   }, [pause]);
@@ -78,7 +97,7 @@ export default function OfflineMusicScreen() {
       player.pause();
       await setIsAudioActiveAsync(true);
       if (!current()) return;
-      await setAudioModeAsync({ playsInSilentMode: true, shouldRouteThroughEarpiece: false, interruptionMode: 'mixWithOthers' });
+      await setAudioModeAsync({ playsInSilentMode: true, shouldRouteThroughEarpiece: false, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
       if (!current()) return;
       if (loaded.current !== track.id) {
         loaded.current = null;
@@ -101,6 +120,9 @@ export default function OfflineMusicScreen() {
       if (player.duration > 0 && player.currentTime >= player.duration - 0.2) await player.seekTo(0);
       if (!current()) return;
       requestBuklodAudioFocus(OWNER);
+      if (Platform.OS !== 'web') {
+        player.setActiveForLockScreen(true, { title: track.title, artist: track.artist || 'EF MAGAJ' });
+      }
       player.play();
     } catch (e) {
       if (current()) setError(e instanceof Error ? e.message : 'Unable to play this track.');
