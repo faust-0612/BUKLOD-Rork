@@ -4,7 +4,7 @@ export const colors = {
   greenSoft: '#EAF5ED',
   blue: '#123D73',
   text: '#16202A',
-  muted: '#697784',
+  muted: '#52645D',
   line: '#E5E9ED',
   background: '#F6F8F7',
   white: '#FFFFFF',

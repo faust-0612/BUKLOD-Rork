@@ -25,7 +25,7 @@ test('category browsing paginates instead of truncating at 120 entries',()=>{
  assert.match(music,/\.eq\('category',folder\)/);
  assert.match(picker,/BUKLOD_MUSIC_CATEGORIES\.map/);
  assert.match(picker,/onEndReached/);
- assert.match(admin,/Load more music/);
+ assert.doesNotMatch(admin,/Load more music/);
  assert.match(service,/\.range\(offset,offset\+size-1\)/);
  assert.match(service,/await assertSystemAdmin\(\)/);
 });
@@ -35,7 +35,6 @@ test('additive category migration and role-guarded batch uploads preserve existi
  assert.match(service,/updateBuklodAdminMusicCategory/);
  assert.match(service,/upsert:false/);
  assert.match(service,/BUKLOD_MUSIC_ADMIN_LIMIT_BYTES=25\*1024\*1024/);
- assert.match(admin,/MAX_MUSIC_FILES_PER_BATCH=20/);
- assert.match(admin,/category:item\.category/);
- assert.match(admin,/pendingDeleteId===track\.id/);
+ assert.match(admin,/from '\.\/offline-music'/);
+ assert.doesNotMatch(admin,/updateBuklodAdminMusicCategory|pendingDeleteId|uploadBuklodAdminMusic/);
 });

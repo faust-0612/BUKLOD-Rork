@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { Button, Card, shared } from '@/components/UI';
+import { Button, Card, shared } from '@/components/LegacyUI';
 
 export default function AnnouncementDetail() {
   const {id}=useLocalSearchParams<{id:string}>();

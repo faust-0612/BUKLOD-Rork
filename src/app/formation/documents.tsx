@@ -12,7 +12,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { formationCopy, STAGE_PHASES } from '@/lib/formationCopy';
 import { submitMemberStageRequirement, getFormationDocumentPath } from '@/lib/buklodFormationProgress';
 import { supabase } from '@/lib/supabase';

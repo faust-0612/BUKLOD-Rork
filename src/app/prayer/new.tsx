@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { Button, Card, shared } from '@/components/UI';
+import { Button, Card, shared } from '@/components/LegacyUI';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/lib/theme';
 import BuklodSubmissionAdSlot from '@/components/BuklodSubmissionAdSlot';

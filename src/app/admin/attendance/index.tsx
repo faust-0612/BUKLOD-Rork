@@ -13,7 +13,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { AdminGate } from '@/components/AdminGate';
 import { BuklodSyncStatusBadge } from '@/components/BuklodSyncStatusBadge';
-import { Card, SectionTitle, shared } from '@/components/UI';
+import { Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { useBuklodOfflineCache } from '@/hooks/useBuklodOfflineCache';
 import {
   fetchAttendancePlatformStats,

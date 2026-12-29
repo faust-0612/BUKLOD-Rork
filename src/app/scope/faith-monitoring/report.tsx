@@ -14,7 +14,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import BuklodScopeFaithMonitoringAdminFeedbackCard from '@/components/BuklodScopeFaithMonitoringAdminFeedbackCard';
 import BuklodFaithPeriodReport from '@/components/BuklodFaithPeriodReport';
 import BuklodScopedWorkspaceScrollView from '@/components/BuklodScopedWorkspaceScrollView';
-import { Card, SectionTitle, shared } from '@/components/UI';
+import { Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { useBuklodAccess } from '@/hooks/useBuklodAccess';
 import {
   buildFaithMonitoringAnalysis,

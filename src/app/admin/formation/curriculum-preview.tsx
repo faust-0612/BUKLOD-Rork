@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 
 import { AdminGate } from '@/components/AdminGate';
-import { Card, SectionTitle, shared } from '@/components/UI';
+import { Card, SectionTitle, shared } from '@/components/LegacyUI';
 import {
   isDraftLessonMemberVisible,
   loadAdminFormationCurriculumPreview,

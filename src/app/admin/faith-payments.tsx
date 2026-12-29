@@ -11,7 +11,7 @@ import {
 import { Stack } from 'expo-router';
 
 import { AdminGate } from '@/components/AdminGate';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import {
   listFaithPaymentRequests,
   reviewFaithPayment,

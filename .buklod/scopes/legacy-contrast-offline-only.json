@@ -1,0 +1,211 @@
+{
+  "contractVersion": 2,
+  "objective": "Keep legacy static text on readable surfaces and limit the Music Library to the offline EF MAGAJ manager.",
+  "baseRef": "0f2e7a90e5a09229f330d63528223f5b9814e9fd",
+  "productionBaselineEvidence": "Member screenshots show near-black text on navy cards and pale headings on a light canvas. The obsolete library displays 40 retired tracks.",
+  "chosenApproach": "Pair static shared styles with light cards, reuse the existing readable heading and route old music links to the gated offline editor.",
+  "selectionRationale": "Avoid changing dark mode surfaces on screens already using reactive theme text.",
+  "alternativeApproaches": [
+    "Changing all global cards to white harms dark theme consumers.",
+    "Deleting the old music catalog risks historical post references."
+  ],
+  "preserveBehaviors": [
+    "Retain semantic theming on modern screens and keep existing navigation, role checks, historical media and data writes unchanged."
+  ],
+  "acceptanceChecks": [
+    "Verify 4.5:1 contrast for static text, system bar clearance on reported pages, and no old upload or delete controls."
+  ],
+  "riskAreas": [
+    "faith-cluster",
+    "classroom-quiz",
+    "navigation-scroll",
+    "wall-media"
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/prayer.tsx",
+    "src/app/account/data-rights.tsx",
+    "src/app/account/deactivate.tsx",
+    "src/app/account/delete.tsx",
+    "src/app/admin/approvals.tsx",
+    "src/app/admin/attendance/focus-apps/index.tsx",
+    "src/app/admin/attendance/focus-apps/payments.tsx",
+    "src/app/admin/attendance/index.tsx",
+    "src/app/admin/attendance/scopes.tsx",
+    "src/app/admin/attendance/usage.tsx",
+    "src/app/admin/bible/index.tsx",
+    "src/app/admin/church-life/announcement-editor.tsx",
+    "src/app/admin/church-life/event-editor.tsx",
+    "src/app/admin/church-life/events.tsx",
+    "src/app/admin/church-life/index.tsx",
+    "src/app/admin/church-life/ministries.tsx",
+    "src/app/admin/command-center/decision.tsx",
+    "src/app/admin/command-center/incidents.tsx",
+    "src/app/admin/command-center/index.tsx",
+    "src/app/admin/command-center/readiness.tsx",
+    "src/app/admin/command-center/releases.tsx",
+    "src/app/admin/devotional-editor.tsx",
+    "src/app/admin/faith-payments.tsx",
+    "src/app/admin/formation/config.tsx",
+    "src/app/admin/formation/curriculum-preview.tsx",
+    "src/app/admin/formation/lesson-builder.tsx",
+    "src/app/admin/formation/track-assignment.tsx",
+    "src/app/admin/giving/index.tsx",
+    "src/app/admin/giving/treasurers.tsx",
+    "src/app/admin/group/[id].tsx",
+    "src/app/admin/groups.tsx",
+    "src/app/admin/home-reminder.tsx",
+    "src/app/admin/index.tsx",
+    "src/app/admin/learning-approvals.tsx",
+    "src/app/admin/learning/index.tsx",
+    "src/app/admin/learning/mentors.tsx",
+    "src/app/admin/learning/track-editor.tsx",
+    "src/app/admin/local-devotional-assignments.tsx",
+    "src/app/admin/local-members.tsx",
+    "src/app/admin/member-care/[id].tsx",
+    "src/app/admin/member-care/index.tsx",
+    "src/app/admin/member/[id].tsx",
+    "src/app/admin/mission-bulletins.tsx",
+    "src/app/admin/music-library.tsx",
+    "src/app/admin/pastor-assignments.tsx",
+    "src/app/admin/pilot/checklist.tsx",
+    "src/app/admin/pilot/features.tsx",
+    "src/app/admin/pilot/feedback.tsx",
+    "src/app/admin/security-operations.tsx",
+    "src/app/admin/series.tsx",
+    "src/app/admin/sponsors.tsx",
+    "src/app/admin/visitors/[id].tsx",
+    "src/app/admin/visitors/index.tsx",
+    "src/app/bible/index.tsx",
+    "src/app/bible/report.tsx",
+    "src/app/bible/search.tsx",
+    "src/app/church/announcement/[id].tsx",
+    "src/app/church/attendance/[id].tsx",
+    "src/app/church/directory/index.tsx",
+    "src/app/church/directory/settings.tsx",
+    "src/app/church/event/[id].tsx",
+    "src/app/church/household/index.tsx",
+    "src/app/church/index.tsx",
+    "src/app/church/member/[id].tsx",
+    "src/app/church/ministries.tsx",
+    "src/app/feedback/index.tsx",
+    "src/app/feedback/mine.tsx",
+    "src/app/follow-up/[id].tsx",
+    "src/app/formation/bayanihan-action.tsx",
+    "src/app/formation/documents.tsx",
+    "src/app/formation/mission-journal.tsx",
+    "src/app/formation/mission-project.tsx",
+    "src/app/formation/repeat-review.tsx",
+    "src/app/giving/payment/[id].tsx",
+    "src/app/giving/review.tsx",
+    "src/app/leader/follow-up/[id].tsx",
+    "src/app/leader/formation.tsx",
+    "src/app/leader/index.tsx",
+    "src/app/mentor/disciple.tsx",
+    "src/app/mentor/index.tsx",
+    "src/app/mentoring/index.tsx",
+    "src/app/moderation/report.tsx",
+    "src/app/pilot/checklist.tsx",
+    "src/app/pilot/welcome.tsx",
+    "src/app/post/[id].tsx",
+    "src/app/prayer/[id].tsx",
+    "src/app/prayer/new.tsx",
+    "src/app/privacy/notice.tsx",
+    "src/app/scope/attendance/report.tsx",
+    "src/app/scope/faith-monitoring/daily-reading/[submissionId].tsx",
+    "src/app/scope/faith-monitoring/report.tsx",
+    "src/app/support/[slug].tsx",
+    "src/app/support/index.tsx",
+    "src/app/system/maintenance.tsx",
+    "src/app/system/pilot-access.tsx",
+    "src/app/system/release-notes.tsx",
+    "src/components/BibleReadingMonitor.tsx",
+    "src/components/BuklodFocusAppGate.tsx",
+    "src/components/BuklodFoundationPortalShell.tsx",
+    "src/components/ConfigCenterGate.tsx",
+    "src/components/FeatureUnavailable.tsx",
+    "src/components/LearningQuestionResponse.tsx",
+    "src/components/LegacyUI.tsx",
+    "src/components/PilotLaunchCard.tsx",
+    "src/components/education/BuklodAnswerValidationGate.tsx",
+    "src/components/formation/FormationWeeklySection.tsx",
+    "src/lib/theme.ts",
+    "tests/admin-music-ambience-contract-20261108.test.mjs",
+    "tests/admin-music-multiselect-motion-drawer-20261108.test.mjs",
+    "tests/legacy-navigation-faith-attendance-wall-contrast.test.mjs",
+    "tests/music-library-live-scrub-folders-20261109.test.mjs",
+    ".buklod/scopes/legacy-contrast-offline-only.json"
+  ],
+  "regressionTests": [
+    "tests/admin-music-ambience-contract-20261108.test.mjs",
+    "tests/admin-music-multiselect-motion-drawer-20261108.test.mjs",
+    "tests/legacy-navigation-faith-attendance-wall-contrast.test.mjs",
+    "tests/music-library-live-scrub-folders-20261109.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Pair existing static text with readable surfaces, preserve routes and authorization in app-runtime",
+      "preservedBehaviors": [
+        "Retain semantic theming on modern screens and keep existing navigation, role checks, historical media and data writes unchanged."
+      ],
+      "tests": [
+        "tests/admin-music-ambience-contract-20261108.test.mjs",
+        "tests/admin-music-multiselect-motion-drawer-20261108.test.mjs",
+        "tests/legacy-navigation-faith-attendance-wall-contrast.test.mjs",
+        "tests/music-library-live-scrub-folders-20261109.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Pair existing static text with readable surfaces, preserve routes and authorization in wall-media",
+      "preservedBehaviors": [
+        "Retain semantic theming on modern screens and keep existing navigation, role checks, historical media and data writes unchanged."
+      ],
+      "tests": [
+        "tests/admin-music-ambience-contract-20261108.test.mjs",
+        "tests/admin-music-multiselect-motion-drawer-20261108.test.mjs",
+        "tests/legacy-navigation-faith-attendance-wall-contrast.test.mjs",
+        "tests/music-library-live-scrub-folders-20261109.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Pair existing static text with readable surfaces, preserve routes and authorization in navigation-auth",
+      "preservedBehaviors": [
+        "Retain semantic theming on modern screens and keep existing navigation, role checks, historical media and data writes unchanged."
+      ],
+      "tests": [
+        "tests/admin-music-ambience-contract-20261108.test.mjs",
+        "tests/admin-music-multiselect-motion-drawer-20261108.test.mjs",
+        "tests/legacy-navigation-faith-attendance-wall-contrast.test.mjs",
+        "tests/music-library-live-scrub-folders-20261109.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Pair existing static text with readable surfaces, preserve routes and authorization in cluster-faith",
+      "preservedBehaviors": [
+        "Retain semantic theming on modern screens and keep existing navigation, role checks, historical media and data writes unchanged."
+      ],
+      "tests": [
+        "tests/admin-music-ambience-contract-20261108.test.mjs",
+        "tests/admin-music-multiselect-motion-drawer-20261108.test.mjs",
+        "tests/legacy-navigation-faith-attendance-wall-contrast.test.mjs",
+        "tests/music-library-live-scrub-folders-20261109.test.mjs"
+      ]
+    },
+    {
+      "id": "quiz-classroom",
+      "reason": "Pair existing static text with readable surfaces, preserve routes and authorization in quiz-classroom",
+      "preservedBehaviors": [
+        "Retain semantic theming on modern screens and keep existing navigation, role checks, historical media and data writes unchanged."
+      ],
+      "tests": [
+        "tests/admin-music-ambience-contract-20261108.test.mjs",
+        "tests/admin-music-multiselect-motion-drawer-20261108.test.mjs",
+        "tests/legacy-navigation-faith-attendance-wall-contrast.test.mjs",
+        "tests/music-library-live-scrub-folders-20261109.test.mjs"
+      ]
+    }
+  ]
+}

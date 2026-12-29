@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Button, Card, shared } from '@/components/UI';
+import { Button, Card, shared } from '@/components/LegacyUI';
 import { supabase } from '@/lib/supabase';
 import { appEnvironment } from '@/lib/environment';
 import { useAuth } from '@/providers/AuthProvider';

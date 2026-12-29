@@ -7,33 +7,20 @@ const service=read('src/lib/buklodMusicAdmin.ts');
 const wall=read('src/app/(tabs)/buklod.tsx');
 const creative=read('src/lib/buklodPostCreatives.ts');
 
-test('System Admin music picker accepts multiple files with bounded selection and per-item metadata',()=>{
-  assert.match(admin,/DocumentPicker\.getDocumentAsync\(\{/);
-  assert.match(admin,/multiple:true/);
-  assert.match(admin,/MAX_MUSIC_FILES_PER_BATCH=20/);
-  assert.match(admin,/result\.assets/);
-  assert.match(admin,/for\(const asset of result\.assets\)/);
-  assert.match(admin,/validateBuklodMusicFile\(asset\.name,sizeOf\(asset\)\)/);
-  assert.match(admin,/signatures\.has\(signature\)/);
-  assert.match(admin,/item\.title/);
-  assert.match(admin,/item\.artist/);
-  assert.match(admin,/updateDraft\(item\.key,'title'/);
-  assert.match(admin,/updateDraft\(item\.key,'artist'/);
-  assert.match(admin,/Remove selected/);
-  assert.match(admin,/Upload and publish/);
+test('old bookmarks open the gated bundled EF MAGAJ manager only',()=>{
+  assert.match(admin,/from '\.\/offline-music'/);
+  const offline=read('src/app/admin/offline-music.tsx');
+  assert.match(offline,/<AdminGate><MusicEditor\/><\/AdminGate>/);
+  assert.match(offline,/EF_MAGAJ_TRACKS/);
+  assert.doesNotMatch(offline,/uploadBuklodAdminMusic|deleteBuklodAdminMusic|listBuklodAdminMusic/);
 });
 
-test('Batch publishing is sequential, avoids duplicate submissions, preserves failed files for retry',()=>{
-  assert.match(admin,/if\(!picked\.length\|\|pickerBusy\|\|busy\|\|uploadInFlight\.current\)return/);
-  assert.match(admin,/uploadInFlight\.current=true/);
-  assert.match(admin,/for\(let i=0;i<queue\.length;i\+\+\)/);
-  assert.match(admin,/await uploadBuklodAdminMusic\(\{/);
-  assert.match(admin,/setPicked\(current=>current\.filter\(row=>row\.key!==item\.key\)\)/);
-  assert.match(admin,/error:message/);
-  assert.match(admin,/Failed files remain below for retry/);
-  assert.match(admin,/if\(published\)await refresh\(\)/);
-  assert.match(admin,/finally\{uploadInFlight\.current=false;setBusy\(false\);\}/);
-  assert.doesNotMatch(admin,/Promise\.all\([^;]*uploadBuklodAdminMusic/s);
+test('local release drafts remain bounded and separate from publishing',()=>{
+  const drafts=read('src/lib/efMagajReleaseDrafts.ts');
+  assert.match(drafts,/multiple:true/);
+  for(const limit of ['MAX_BATCH_TRACKS','MAX_BATCH_BYTES','MAX_AUDIO_BYTES'])assert.ok(drafts.includes('>'+limit));
+  assert.match(drafts,/data.length!==d.bytes/);
+  assert.doesNotMatch(drafts,/supabase|uploadBuklodAdminMusic/);
 });
 
 test('Existing per-file admin RLS, safe uploads and rollback remain enforced',()=>{
@@ -43,7 +30,7 @@ test('Existing per-file admin RLS, safe uploads and rollback remain enforced',()
   assert.match(service,/upsert:false/);
   assert.match(service,/\.remove\(\[path\]\)/);
   assert.match(service,/new File\(input\.asset\.uri\)\.arrayBuffer\(\)/);
-  assert.match(admin,/pendingDeleteId===track\.id/);
+  assert.doesNotMatch(admin,/pendingDeleteId/);
 });
 
 test('Wall composer defaults to collapsed grouped motion drawer and preserves chosen preset',()=>{

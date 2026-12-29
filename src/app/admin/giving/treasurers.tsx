@@ -16,7 +16,7 @@ import {
   Card,
   SectionTitle,
   shared,
-} from '@/components/UI';
+} from '@/components/LegacyUI';
 import { AdminGate } from '@/components/AdminGate';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/lib/theme';

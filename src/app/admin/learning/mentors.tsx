@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AdminGate } from '@/components/AdminGate';
 import { BuklodMentoringIntegrityAdminCard } from '@/components/BuklodMentoringIntegrityCards';
-import { Button, Card, shared } from '@/components/UI';
+import { Button, Card, shared } from '@/components/LegacyUI';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 

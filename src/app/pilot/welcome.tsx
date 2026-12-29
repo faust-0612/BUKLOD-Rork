@@ -1,6 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { EnvironmentBadge } from '@/components/EnvironmentBadge';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

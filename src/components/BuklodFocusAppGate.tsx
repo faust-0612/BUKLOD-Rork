@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 
-import { Button, Card, shared } from '@/components/UI';
+import { Button, Card, shared } from '@/components/LegacyUI';
 import { colors } from '@/lib/theme';
 import type { BuklodFocusApp } from '@/lib/buklodFoundation';
 import { useBuklodAccess } from '@/hooks/useBuklodAccess';

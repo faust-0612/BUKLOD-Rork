@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Card, shared } from '@/components/UI';
+import { Card, shared } from '@/components/LegacyUI';
 import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 
 export default function MaintenanceScreen(){

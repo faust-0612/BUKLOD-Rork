@@ -5,7 +5,7 @@ import { warmFormationTrackLessonsOffline, warmFormationLinkedLessonsOffline } f
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { formationCopy, STAGE_PHASES } from '@/lib/formationCopy';
 import { pickPrimaryWeeklyLesson } from '@/lib/formationPacing';
 import { colors } from '@/lib/theme';

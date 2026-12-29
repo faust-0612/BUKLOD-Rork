@@ -23,7 +23,7 @@ import {
   Button,
   Card,
   shared,
-} from '@/components/UI';
+} from '@/components/LegacyUI';
 
 import { supabase } from '@/lib/supabase';
 

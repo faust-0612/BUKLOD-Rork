@@ -23,7 +23,7 @@ import {
   Card,
   SectionTitle,
   shared,
-} from '@/components/UI';
+} from '@/components/LegacyUI';
 
 
 type PaymentEvent = {

@@ -11,7 +11,7 @@ import {
 import { router } from 'expo-router';
 
 import { AdminGate } from '@/components/AdminGate';
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import {
   AUTHORITATIVE_SOURCE_READY_COUNTS,
   createFormationGenerationJob,

@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { Button, Card, SectionTitle, shared } from '@/components/UI';
+import { Button, Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { formationCopy } from '@/lib/formationCopy';
 import { submitFormationBayanihanAction } from '@/lib/buklodFormationProgress';
 import { colors } from '@/lib/theme';
