@@ -358,6 +358,27 @@ function applicationTarget(e) {
   assert(['android','web'].includes(e.TARGET));
   return e.TARGET;
 }
+async function webRollbackTarget(baseline,readHash,host,request=fetch){
+  const response=await request('https://api.expo.dev/graphql',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+    headers:{Authorization:'Bearer '+env.EXPO_TOKEN,'Content-Type':'application/json'},
+    body:JSON.stringify({query:`query GenesisHosting($appId:String!){
+      app { byId(appId:$appId){ workerDeploymentAliases(first:50){
+        edges { node { url workerDeployment { deploymentIdentifier url } } }
+      } } }
+    }`,variables:{appId:project}})
+  });
+  assert(response.ok);
+  const result=await response.json();
+  assert(!result.errors);
+  const matches=result.data.app.byId.workerDeploymentAliases.edges.filter(({node})=>
+    new URL(node.url).href==='https://buklod.expo.app/');
+  assert.equal(matches.length,1,'Production alias not uniquely identified');
+  const {deploymentIdentifier:id,url}=matches[0].node.workerDeployment;
+  assert.match(id,/^[a-z0-9-]{4,100}$/);
+  if(baseline!==null)assert.equal(await readHash(host(url)+'/'),baseline,'Rollback deployment differs');
+  return id;
+}
 async function deliverApplication(){
   const target=applicationTarget(env);
   const guard=async()=>{
@@ -378,16 +399,30 @@ async function deliverApplication(){
         {encoding:'utf8',env:{PATH:env.PATH,GITHUB_TOKEN:env.GITHUB_TOKEN}}));
       const baseline=await readHash(alias+'/');
       if(baseline!==inventory['dist/index.html']){
-        assert.equal(baseline,'280d70757ca226dca50997845a6f2d584a3ecac8cfcd0275ec0159152a092e23');
+        assert.equal(baseline,'6431b75d5a3e6fc2aa47c6ceb68c573c2222805f567fc784392f1ad78b2c603b');
+        const previous=await webRollbackTarget(baseline,readHash,host);
+        console.log('Verified rollback deployment',previous);
         const preview=cli('deploy','--export-dir',path.basename(tmp)+'/dist','--environment','production');
         assert.match(preview.identifier,/^[a-z0-9-]{4,100}$/);
         console.log('Preview',preview.identifier);
         await readback(host(preview.url),inventory,fetch);
         await guard();
         assert.equal(await readHash(alias+'/'),baseline);
+        assert.notEqual(previous,preview.identifier);
         cli('deploy:alias','--prod','--id',preview.identifier);
+        try{
+          await readback(alias,inventory,fetch);
+        }catch(error){
+          await guard();
+          const current=await webRollbackTarget(null,readHash,host);
+          assert.equal(current,preview.identifier,'Alias changed during verification');
+          cli('deploy:alias','--prod','--id',previous);
+          assert.equal(await readHash(alias+'/'),baseline);
+          throw error;
+        }
+      }else{
+        await readback(alias,inventory,fetch);
       }
-      await readback(alias,inventory,fetch);
       console.log('Verified production web',alias,inventory['dist/index.html']);
     }finally{await fs.rm(tmp,{recursive:true,force:true});}
     return;
@@ -411,4 +446,4 @@ async function deliverApplication(){
   await verifyBytes(live,policy.bundle);
   console.log('Verified production Android',100,b.updateId,policy.bundle);
 }
-Object.assign(module.exports,{applicationTarget,deliverApplication});
+Object.assign(module.exports,{applicationTarget,deliverApplication,webRollbackTarget});

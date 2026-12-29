@@ -74,7 +74,7 @@ def download(path, token):
         z.writestr("dist/index.html","ok")
         z.writestr("web-rc-sha256.txt","a"*64+"  dist/index.html")
 i.download=download
-i.verify_archive=lambda _:433
+i.verify_archive=lambda _:430
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     delta=b"src/unreviewed.ts"

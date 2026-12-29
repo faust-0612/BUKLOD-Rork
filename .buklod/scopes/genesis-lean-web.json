@@ -1,0 +1,50 @@
+{
+  "contractVersion": 2,
+  "objective": "Ship the lean Home and Wall web application from protected main with executable rollback.",
+  "baseRef": "e03a822f047b4f4b7a38953a4e76fc02bbf8ff9c",
+  "productionBaselineEvidence": "Production web hash 6431b75d5a3e6fc2aa47c6ceb68c573c2222805f567fc784392f1ad78b2c603b rechecked against release 50254564442. Protected export 52439883108.",
+  "chosenApproach": "Pin the new export by source and archive digest, verify the existing deployment and restore the previous alias if live verification fails.",
+  "selectionRationale": "Existing verified exports can ship independently of database activation.",
+  "alternativeApproaches": [
+    "A single unaffiliated 204 response cannot measure a staged cohort.",
+    "An assignment receipt cannot measure launches."
+  ],
+  "preserveBehaviors": [
+    "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not advance the database activation journal."
+  ],
+  "acceptanceChecks": [
+    "Verify desktop and mobile export, exact archive, rollback identity, preview and live asset hashes."
+  ],
+  "allowedPaths": [
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "scripts/promote-protected-genesis-android.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    ".buklod/scopes/genesis-lean-web.json",
+    "scripts/genesis-release-web-intake.py",
+    "tests/genesis-release-web.test.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs",
+    "tests/genesis-release-web.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Pin the new export by source and archive digest, verify the existing deployment and restore the previous alias if live verification fails.",
+      "preservedBehaviors": [
+        "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs",
+        "tests/genesis-release-web.test.cjs"
+      ]
+    }
+  ]
+}

@@ -14,7 +14,7 @@ def materialize(directory):
     intake.verify_source()
     archive = directory / "candidate.zip"
     intake.download(archive, token)
-    intake.require(intake.verify_archive(archive) == 433, "Unexpected frozen file count")
+    intake.require(intake.verify_archive(archive) == 430, "Unexpected frozen file count")
     with zipfile.ZipFile(archive) as z:
         for info in z.infolist():
             if info.is_dir() or not info.filename.startswith("dist/"):
