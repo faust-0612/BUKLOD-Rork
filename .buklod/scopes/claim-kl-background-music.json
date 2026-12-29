@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "baseRef": "0f2e7a90e5a09229f330d63528223f5b9814e9fd",
+  "objective": "Scope claiming feedback to one reward, preload eligible success ads, restore the KL shelf and support background music.",
+  "productionBaselineEvidence": "Production screenshots showed all activity buttons busy and the missing kl_series_list_v1 error. 15 released episodes in series one. Reader SQL applied separately.",
+  "chosenApproach": "Use existing event ID and server result, an app-lifetime music session and a narrow catalog read function.",
+  "selectionRationale": "Preserve credit and consent checks while fixing interaction state and playback ownership.",
+  "alternativeApproaches": [
+    "Unlocking sibling claim actions risks duplicate submissions.",
+    "Keeping playback screen-owned stops audio on navigation."
+  ],
+  "preserveBehaviors": [
+    "Keep the global single claim lock, server credits, ad frequency, staging read-only mode, PTT priority and KL draft restrictions."
+  ],
+  "riskAreas": [
+    "backend-security",
+    "ads-monetization",
+    "story",
+    "app-runtime"
+  ],
+  "allowedPaths": [
+    "tests/points-ads-kl-migration-music.test.mjs",
+    "src/app/personal-home/music.tsx",
+    "src/components/points/BuklodPointsRewardsScreen.tsx",
+    "supabase/migrations/20261126080000_kl_series_and_dictionary_v1.sql",
+    "scripts/db-reconcile/kl_series_reader.sql",
+    ".buklod/scopes/claim-kl-background-music.json"
+  ],
+  "regressionTests": [
+    "tests/points-ads-kl-migration-music.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Only the tapped event displays pending. No failed claim ad. Background audio yields to voice. Drafts remain hidden."
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Restore per-event feedback and retain a single session for offline background music.",
+      "preservedBehaviors": [
+        "Keep the global single claim lock, server credits, ad frequency, staging read-only mode, PTT priority and KL draft restrictions."
+      ],
+      "tests": [
+        "tests/points-ads-kl-migration-music.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Make the full KL migration compatible with the installed read-only shelf while preserving draft authorization.",
+      "preservedBehaviors": [
+        "Keep the global single claim lock, server credits, ad frequency, staging read-only mode, PTT priority and KL draft restrictions."
+      ],
+      "tests": [
+        "tests/points-ads-kl-migration-music.test.mjs"
+      ]
+    }
+  ]
+}

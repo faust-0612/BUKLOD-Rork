@@ -19,7 +19,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import {
   buildBuklodUserFeedback,
@@ -435,7 +435,7 @@ function ClaimGroupCard({
   onToggle,
   onClaim,
   onWatch,
-  claimBusy,
+  pendingEventId,
   adBusyLedger,
   bonusEnabled,
   bonusPoints,
@@ -447,12 +447,13 @@ function ClaimGroupCard({
   onToggle: () => void;
   onClaim: (card: BuklodClaimCard) => void;
   onWatch: (ledgerId: string) => void;
-  claimBusy: boolean;
+  pendingEventId: string | null;
   adBusyLedger: string | null;
   bonusEnabled: boolean;
   bonusPoints: number;
 }) {
   const meta = GROUP_META[group.group_key] ?? GROUP_META.other;
+  const claimBusy = pendingEventId !== null;
   const visibleRows = expanded ? rows : [];
   const reveal = useRef(new Animated.Value(expanded ? 1 : 0)).current;
 
@@ -531,12 +532,13 @@ function ClaimGroupCard({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Claim ${item.points} BUKLOD Points for this activity`}
+                  accessibilityState={{ busy: pendingEventId === item.event_id }}
                   disabled={claimBusy || adBusyLedger !== null}
                   onPress={() => onClaim(item)}
                   style={[styles.claimButton, { flex: 1, minWidth: 120, minHeight: 42, backgroundColor: meta.accent },
                     (claimBusy || adBusyLedger !== null) && { opacity: 0.45 }]}>
                   <Text style={styles.claimButtonText}>
-                    {claimBusy ? 'Claiming…' : `CLAIM +${item.points}`}
+                    {pendingEventId === item.event_id ? 'Claiming…' : `CLAIM +${item.points}`}
                   </Text>
                 </Pressable>
                 {bonusEnabled && Date.now() - Date.parse(item.created_at) < 30 * 24 * 60 * 60 * 1000 ? (
@@ -658,9 +660,17 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
 
   const motionEnabled = animationsOn && !reduceMotion;
 
-  useEffect(() => {
-    if (!POINTS_STAGING_READ_ONLY) warmBuklodAdOpportunity('points_claim_success');
-  }, []);
+  const claimScreenFocused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    claimScreenFocused.current = true;
+    const frame = requestAnimationFrame(() => {
+      if (!POINTS_STAGING_READ_ONLY) warmBuklodAdOpportunity('points_claim_success');
+    });
+    return () => {
+      claimScreenFocused.current = false;
+      cancelAnimationFrame(frame);
+    };
+  }, []));
 
   const loadLeaderboard = useCallback(async (period: 'weekly' | 'monthly' | 'all_time') => {
     setLeaderboardBusy(true);
@@ -899,6 +909,8 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
     setClaimingGroup(card.event_id);
     setClaimError(null); setClaimTechnicalError(null);
     try {
+      // Preload during the server round trip. Never make credit depend on ad fill.
+      try { warmBuklodAdOpportunity('points_claim_success'); } catch { /* Ads are optional. */ }
       const result = await claimBuklodRewardEvent(card.event_id);
       if (result.claimed_points <= 0) {
         setClaimError('This reward was already claimed. Your balance is refreshed.');
@@ -921,7 +933,9 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
         dialogue: '+ ' + awarded + ' pts',
       });
       // The claim is complete before any optional, cadence-controlled interstitial.
-      await showBuklodAdOpportunity('points_claim_success').catch(() => false);
+      if (claimScreenFocused.current) {
+        await showBuklodAdOpportunity('points_claim_success').catch(() => false);
+      }
       await load(true);
     } catch (error) {
       const technical = normalizeErrorMessage(error);
@@ -1277,7 +1291,7 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
               onToggle={() => toggleGroup(group.group_key)}
               onClaim={(card) => void claimOne(card)}
               onWatch={(ledgerId) => void watchBonus(ledgerId)}
-              claimBusy={claimingGroup !== null}
+              pendingEventId={claimingGroup}
               adBusyLedger={adBusyLedger}
               bonusEnabled={!POINTS_STAGING_READ_ONLY && bonusStatus?.enabled === true && bonusStatus.remaining > 0}
               bonusPoints={bonusStatus?.points ?? 5}

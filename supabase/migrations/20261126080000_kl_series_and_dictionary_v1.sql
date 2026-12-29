@@ -1,7 +1,7 @@
 -- Additive KL bookshelf and chapter-scoped glossary. Stage first.
 -- Existing manuscript, approval, quiz, progress, media and rewards are untouched.
 begin;
-create table public.kl_series_v1 (
+create table if not exists public.kl_series_v1 (
  season_number integer primary key check(season_number between 1 and 12),
  title text not null check(length(btrim(title)) between 3 and 250),
  cover_path text, published boolean not null default false,
@@ -9,16 +9,16 @@ create table public.kl_series_v1 (
 );
 alter table public.kl_series_v1 enable row level security;
 revoke all on public.kl_series_v1 from public,anon,authenticated;
-insert into public.kl_series_v1(season_number,title,published) values(1,'Ang Lupang Hindi Namamatay',true);
+insert into public.kl_series_v1(season_number,title,published) values(1,'Ang Lupang Hindi Namamatay',true) on conflict (season_number) do nothing;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('kl-series-covers','kl-series-covers',false,5242880,array['image/jpeg','image/png','image/webp'])
 on conflict(id) do nothing;
-create function private.kl_is_active_admin_v1() returns boolean language sql stable security definer set search_path='' as $$
+create or replace function private.kl_is_active_admin_v1() returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.profiles where id=auth.uid() and role::text='system_admin' and is_active=true)
 $$;
 revoke all on function private.kl_is_active_admin_v1() from public,anon,authenticated;
 -- Only narrowly scoped RPCs expose series records. Draft covers remain private.
-create function public.kl_series_list_v1(p_admin boolean default false) returns jsonb
+create or replace function public.kl_series_list_v1(p_admin boolean default false) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 begin
  if p_admin and not private.kl_is_active_admin_v1() then raise exception 'Admin only'; end if;
