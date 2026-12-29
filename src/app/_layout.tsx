@@ -1,5 +1,3 @@
-import BuklodPttGlobalHost from '@/components/BuklodPttGlobalHost';
-import BuklodGlobalEmergencyHost from '@/components/BuklodGlobalEmergencyHost';
 import BuklodNavSafeShell from '@/components/BuklodNavSafeShell';
 import BuklodMicroMotionHost from '@/components/motion/BuklodMicroMotionHost';
 import BuklodAcademyUCToastHost from '@/components/academy/BuklodAcademyUCToastHost';
@@ -459,15 +457,7 @@ function RootLayout() {
                 <Stack.Screen name="scope/attendance/index" />
                 <Stack.Screen name="scope/attendance/report" />
                 <Stack.Screen name="organizations/events-attendance" />
-                <Stack.Screen name="drawer/index" />
-                <Stack.Screen name="drawer/quick-note" />
-                <Stack.Screen name="drawer/capture" />
-                <Stack.Screen name="drawer/import" />
-                <Stack.Screen name="drawer/review" />
-                <Stack.Screen name="drawer/item/[id]" />
-                <Stack.Screen name="drawer/settings" />
               </Stack>
-              <BuklodGlobalEmergencyHost />
               </BuklodMandatoryUpdateBoundary>
               </BuklodNavSafeShell>
               </BuklodWebAdSenseProvider>
@@ -509,12 +499,4 @@ const styles=StyleSheet.create({
   helpButtonText:{color:colors.green,fontWeight:'900'}
 });
 
-/* BUKLOD_PTT_GLOBAL_HOST_R2 */
-export default function BuklodRootLayoutWithPttR2() {
-  return (
-    <>
-      <BuklodPttGlobalHost />
-      <RootLayout />
-    </>
-  );
-}
+export default RootLayout;

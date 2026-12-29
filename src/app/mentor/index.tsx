@@ -1,23 +1,39 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { useFocusEffect, router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { Card, SectionTitle, shared } from '@/components/LegacyUI';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function MentorDashboard() {
-  const {hasRole}=useAuth();
-  const [rows,setRows]=useState<any[]>([]);
-
-  const load=useCallback(async()=>{
-    const {data,error}=await supabase.rpc('mentor_disciple_progress');
-    if(error) return Alert.alert('Mentor Dashboard',error.message);
-    setRows(data??[]);
-  },[]);
-
-  useEffect(()=>{load()},[load]);
-
-  const canMentor=hasRole('mentor');
+  const {user}=useAuth();
+  const id=user?.id;
+  const [result,setResult]=useState<{owner:string;rows:any[];allowed:boolean}>();
+  useFocusEffect(useCallback(()=>{
+    let active=true;
+    setResult(undefined);
+    if(!id)return;
+    void (async()=>{
+      try {
+        const access=await supabase.rpc('has_capability',{p_user_id:id,p_capability:'mentor'});
+        if(access.error)throw access.error;
+        if(!active)return;
+        if(access.data!==true){setResult({owner:id,rows:[],allowed:false});return;}
+        const {data,error}=await supabase.rpc('mentor_disciple_progress');
+        if(error)throw error;
+        if(active)setResult({owner:id,rows:data??[],allowed:true});
+      }catch{
+        if(active){
+          setResult({owner:id,rows:[],allowed:false});
+          Alert.alert('Mentor Dashboard','Unable to verify access. Reopen this page to retry.');
+        }
+      }
+    })();
+    return ()=>{active=false;};
+  },[id]));
+  if(id && result?.owner!==id)return <Text style={shared.muted}>Checking mentor access…</Text>;
+  const rows=result?.rows??[];
+  const canMentor=id && result?.allowed;
 
   if(!canMentor)return <View style={[shared.screen,shared.content]}>
     <Text style={shared.h1}>Mentor Dashboard</Text>

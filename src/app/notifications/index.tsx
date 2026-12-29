@@ -18,7 +18,6 @@ import {useNotifications} from '@/providers/NotificationProvider';
 import {useBuklodScope} from '@/providers/BuklodScopeProvider';
 import { FAITH_NOTIFICATION_PATTERNS, isFaithNotificationKind } from '@/lib/buklodFaithNotificationPolicy';
 import { syncScopeSelection } from '@/lib/buklodScopeRoute';
-import { emitBuklodEmergencySignal, isBuklodEmergencyId } from '@/lib/buklodEmergencySignal';
 import { resolveBuklodNotificationTarget } from '@/lib/buklodNotificationNavigation';
 import { resolveMzbOrganizationScopeId } from '@/lib/buklodMzbOrganization';
 
@@ -49,7 +48,7 @@ export default function NotificationCenter(){
   const sequence=++loadSequence.current;
   const isCurrent=()=>sequence===loadSequence.current&&listKeyRef.current===listKey;
   setLoading(true);
-  let query=supabase.from('notifications').select('id,title,body,kind,data,read_at,created_at').eq('user_id',user.id).neq('kind','ptt_incoming');
+  let query=supabase.from('notifications').select('id,title,body,kind,data,read_at,created_at').eq('user_id',user.id).not('kind','in','(ptt_incoming,ptt_duty,ptt_priority,ptt_sos,community_emergency)');
   if(!faithEnabled){for(const pattern of FAITH_NOTIFICATION_PATTERNS){query=query.not('kind','ilike',pattern)}}
   const {data,error}=await query.order('created_at',{ascending:false}).limit(150);
   if(!isCurrent())return;
@@ -122,14 +121,6 @@ export default function NotificationCenter(){
    }
   }
 
-  if(kind==='community_emergency'){
-   if(listKeyRef.current!==listKey || !isBuklodEmergencyId(data?.help_request_id))return;
-   const id=data.help_request_id;
-   if(!emitBuklodEmergencySignal({incidentId:id, origin:'recipient', tapped:true})){
-    buklodInstantPush(`/buklod?help_request_id=${encodeURIComponent(id)}` as any);
-   }
-   return;
-  }
   const mzbCanonicalScopeId=await resolveMzbOrganizationScopeId().catch(()=>null);
   const target=resolveBuklodNotificationTarget(kind,data,{scopes,mzbCanonicalScopeId});
   const p=target?.path??null;

@@ -7,7 +7,7 @@ import {supabase} from '@/lib/supabase';
 import {useAuth} from '@/providers/AuthProvider';
 import {useBuklodScope} from '@/providers/BuklodScopeProvider';
 import {registerPushToken} from '@/lib/pushNotifications';
-import { emitBuklodEmergencySignal, isBuklodEmergencyId } from '@/lib/buklodEmergencySignal';
+const retiredAlert = (kind:string) => kind === 'community_emergency' || kind.startsWith('ptt_');
 import { FAITH_NOTIFICATION_PATTERNS, isFaithNotificationKind } from '@/lib/buklodFaithNotificationPolicy';
 import { classifyBuklodNotificationSound, isBuklodMessageThreadOpen, playBuklodCue } from '@/lib/buklodSounds';
 import { syncScopeSelection } from '@/lib/buklodScopeRoute';
@@ -31,12 +31,11 @@ const Context=createContext<Ctx|undefined>(undefined);
 let showFaithNotifications = false;
 Notifications.setNotificationHandler({handleNotification:async n=>{
  const kind=String(n.request.content.data?.kind||'');
- // Normal PTT pushes wake receivers but are not social alerts.
- const visible=(showFaithNotifications || !isFaithNotificationKind(kind)) && kind!=='ptt_incoming';
+ const visible=!retiredAlert(kind) && (showFaithNotifications || !isFaithNotificationKind(kind));
  return {
   shouldShowBanner:visible,
   shouldShowList:visible,
-  shouldPlaySound:visible && ['community_emergency','ptt_sos','ptt_priority','ptt_incoming'].includes(kind),
+  shouldPlaySound:false,
   shouldSetBadge:visible,
  } as any;
 }});
@@ -64,7 +63,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
   if(accountKeyRef.current!==accountKey)return;
   const sequence=++countSequence.current;
   if(!user?.id){setUnreadSnapshot({key:accountKey,count:0});await badge(0);return}
-  let query=supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null).neq('kind','ptt_incoming');
+  let query=supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null).not('kind','in','(ptt_incoming,ptt_duty,ptt_priority,ptt_sos,community_emergency)');
   if(!faithEnabled){for(const pattern of FAITH_NOTIFICATION_PATTERNS){query=query.not('kind','ilike',pattern)}}
   const {count,error}=await query;
   if(sequence!==countSequence.current||accountKeyRef.current!==accountKey)return;
@@ -74,27 +73,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
 
  const openNotification=useCallback(async(kind:string,data:any)=>{
   if(!faithEnabled && isFaithNotificationKind(kind)){router.replace('/hub' as any);return;}
-  if(kind==='community_emergency' && !data?.help_request_id){
-   router.push('/notifications' as any);
-   return;
-  }
-  if(kind==='community_emergency'&&data?.help_request_id){
-   const id = data.help_request_id;
-   if(isBuklodEmergencyId(id)){
-    const delivered = emitBuklodEmergencySignal({ incidentId:id, origin:'recipient', tapped:true });
-    // Leave the current draft/screen intact when the global R2 SOS host
-    // is ready. A cold launch may receive a push BEFORE it subscribes:
-    // restore the locked R1 Community deep link only as a fallback.
-    // The host still verifies canonical recipient, active SOS and proximity.
-    if(!delivered){
-     router.push(`/buklod?help_request_id=${encodeURIComponent(id)}` as any);
-    }
-    return;
-   }
-   // Malformed/untrusted push data never reaches an incident route.
-   router.push('/notifications' as any);
-   return;
-  }
+  if(retiredAlert(kind))return;
 
   const target=resolveBuklodNotificationTarget(kind,data,{scopes});
 
@@ -183,7 +162,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
    const data:any=notification.request.content.data||{};
    const kind=String(data.kind||'');
    // Background PTT wake-up pushes must not inflate the app's unread badge.
-   if(kind==='ptt_incoming')return;
+   if(retiredAlert(kind))return;
    if(!faithEnabled && isFaithNotificationKind(kind))return;
    // Push can announce new threads before known-thread subscriptions exist.
    // Authenticated inbox RPC remains the sole source of conversation data.
@@ -236,15 +215,7 @@ export function NotificationProvider({children}:{children:ReactNode}){
    const d:any=
     r.notification.request.content.data||{};
 
-   // The PTT bootstrap handles STOP transport action. Authenticated route
-   // ownership stays here so duty actions never open the generic inbox.
-   if(String(d.kind||'')==='ptt_duty'){
-    if(actionId!=='PTT_STOP'){
-     void openNotification('ptt_duty',{...d,route:'/personal-home/ptt'})
-      .catch(()=>undefined);
-    }
-    return;
-   }
+   if(retiredAlert(String(d.kind||'')))return;
 
    if(actionId===BUKLOD_MESSAGE_REPLY_ACTION){
     const text=String(r.userText??'').trim();

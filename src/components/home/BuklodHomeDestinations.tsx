@@ -10,7 +10,6 @@ const destinations = [
   { title: 'Connect', detail: 'Chats & calls', icon: 'message-outline', route: '/messages' },
   { title: 'Bible', detail: 'Read & reflect', icon: 'book-open-page-variant-outline', route: '/bible' },
   { title: 'My Cluster', detail: 'Your community', icon: 'account-multiple-outline', route: '/clusters' },
-  { title: 'My Drawer', detail: 'Notes & files', icon: 'folder-outline', route: '/drawer' },
   { title: 'My Profile', detail: 'Account & tools', icon: 'account-circle-outline', route: '/me' },
 ] as const;
 /** Two-column touch-safe quick launchers on phones; grow to one column

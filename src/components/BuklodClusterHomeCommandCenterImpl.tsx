@@ -363,9 +363,9 @@ export default function BuklodClusterHomeCommandCenter({scope,onOpenCommunity,on
     </Pressable> : null}
   </View>
   <BuklodScopeProfilePhoto scopeId={scope.scope_id} scopeName={scope.name} isAdmin={isAdmin}/>
-  {isAdmin && scope.show_faith_content && user?.id ? <BuklodMenteeProgressCard key={`${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id} refreshKey={menteeRefresh}/> : null}
+  {isAdmin && scope.show_faith_content && user?.id ? <BuklodMenteeProgressCard key={`mentees:${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id} refreshKey={menteeRefresh}/> : null}
   <BuklodScopeFundCard scopeId={scope.scope_id} scopeName={scope.name} />
-  {GENESIS_CLUSTER && isAdmin && user?.id ? <BuklodClusterJoinRequestAction key={`${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id}/> : null}
+  {GENESIS_CLUSTER && isAdmin && user?.id ? <BuklodClusterJoinRequestAction key={`join:${user.id}:${scope.scope_id}`} scopeId={scope.scope_id} viewerId={user.id}/> : null}
   {show('notice')&&<Card icon={notice?.priority==='EMERGENCY'?'alert-octagon-outline':'alert-circle-outline'} title={notice?.priority==='EMERGENCY'?'EMERGENCY NOTICE':'IMPORTANT NOTICE'} action={isAdmin?'EDIT':undefined} onAction={isAdmin?()=>edit('notice'):undefined} cardColor={cardColor}>{notice?<><Text style={[s.big,notice.priority==='EMERGENCY'&&s.emergencyTitle]}>{notice.title}</Text>{notice.body?<Text style={s.body}>{notice.body}</Text>:null}
  {notice.media_url&&notice.media_mime_type?.startsWith('image/')?
    <Image source={{uri:notice.media_url}} style={s.homeMedia} resizeMode="cover"/>:null}

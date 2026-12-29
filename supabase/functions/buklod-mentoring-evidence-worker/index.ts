@@ -39,5 +39,10 @@ Deno.serve(async req=>{
  }catch{/* Bounded retries; never log bytes, file path, identity or private proof. */}
  const {data:done,error:finishError}=await admin.rpc("buklod_finish_mentoring_photo_v1",{p_path:j.path,p_lease:j.lease,p_outcome:outcome,p_sha:sha,p_hash:hash});
  if(finishError)return reply(503,{error:"finish_unconfirmed"});
+ // Only the committed verification may release the private object.
+ if(done?.state==="verified" && outcome==="hashed"){
+  const {error:cleanup}=await admin.storage.from("buklod-mentoring-evidence").remove([j.path]);
+  if(cleanup)return reply(503,{error:"verified_cleanup_pending"});
+ }
  return reply(200,{state:done?.state||"unconfirmed"});
 });
