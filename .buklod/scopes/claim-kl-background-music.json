@@ -24,10 +24,12 @@
     "src/components/points/BuklodPointsRewardsScreen.tsx",
     "supabase/migrations/20261126080000_kl_series_and_dictionary_v1.sql",
     "scripts/db-reconcile/kl_series_reader.sql",
-    ".buklod/scopes/claim-kl-background-music.json"
+    ".buklod/scopes/claim-kl-background-music.json",
+    "supabase/tests/kl_series_reader_access.sql"
   ],
   "regressionTests": [
-    "tests/points-ads-kl-migration-music.test.mjs"
+    "tests/points-ads-kl-migration-music.test.mjs",
+    "supabase/tests/kl_series_reader_access.sql"
   ],
   "acceptanceChecks": [
     "Only the tapped event displays pending. No failed claim ad. Background audio yields to voice. Drafts remain hidden."
