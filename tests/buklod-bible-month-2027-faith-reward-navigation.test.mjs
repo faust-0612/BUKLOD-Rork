@@ -4,6 +4,7 @@ import fs from 'node:fs';
 const sql=fs.readFileSync('supabase/migrations/20261230064000_buklod_bible_month_2027.sql','utf8');
 const screen=fs.readFileSync('src/app/faith/bible-month.tsx','utf8');
 const home=fs.readFileSync('src/components/bible/BuklodBibleEventsHomeCard.tsx','utf8');
+const hub=fs.readFileSync('src/app/(tabs)/hub.tsx','utf8');
 const bible=fs.readFileSync('src/app/faith/bible-events.tsx','utf8');
 test('January source uses Manila half-open dates and only allowed existing earned BP',()=>{
  assert.match(sql,/created_at >= timestamptz '2027-01-01 00:00:00\+08'/);
@@ -58,4 +59,16 @@ test('official winner notification is issued once per recipient in atomic funded
  assert.ok(publish.indexOf('idempotent_replay')<publish.indexOf('insert into public.notifications'));
  assert.match(publish,/select distinct \(a->>'user_id'\)::uuid/);
  assert.match(publish,/'route','\/faith\/bible-month'/);
+});
+
+test('event discovery uses the actual active Home on mobile and desktop rather than retired /home',()=>{
+ assert.match(hub,/import \{ BuklodSeasonalEventsHomeCards \}/);
+ const desktop=hub.split('if (desktopDashboard) {')[1];
+ const [desktopLayout,mobileLayout]=desktop.split('  return (\n    <ScrollView');
+ assert.match(desktopLayout,/<BuklodSeasonalEventsHomeCards \/>/);
+ assert.match(mobileLayout,/<BuklodSeasonalEventsHomeCards \/>/);
+ const season=home.split('export function BuklodSeasonalEventsHomeCards(){')[1].split('export function BibleMonthEntry(){')[0];
+ assert.match(season,/<BibleMonthEntry \/>/);
+ assert.match(season,/<MzbAnniversaryEntry \/>/);
+ assert.doesNotMatch(season,/rpc\(|useEffect|useFocusEffect|setInterval/);
 });
