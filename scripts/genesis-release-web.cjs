@@ -84,6 +84,33 @@ async function verifyRollbackPair(publicOrigin,immutableOrigin,publicHashes,immu
     assert.equal(a,b,'Rollback bundle bytes differ');
   }
 }
+// Recover only an immutable deployment whose public URL, exact index and JS
+// bytes reproduce the currently served, previously verified public baseline.
+// The inventory comes from this project's authenticated Expo API.
+async function findHostedRollback(rows,publicOrigin,expected,preferred,read=fetch){
+  assert(Array.isArray(rows)&&rows.length>0&&rows.length<=50,'Invalid deployment inventory');
+  assert.match(expected,hex,'Invalid rollback baseline hash');
+  const seen=new Set();
+  const candidates=rows.map(row=>{
+    const id=row.deploymentIdentifier;
+    assert.match(id,deployment);
+    assert(!seen.has(id),'Duplicate deployment ID');seen.add(id);
+    const origin=host(row.url);
+    assert.equal(origin,'https://buklod--'+id+'.expo.app','Deployment URL does not bind ID');
+    return {id,origin};
+  });
+  candidates.sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred));
+  // Inspect one index at a time and stop at the first exact content match.
+  // Do not download every historical JS bundle.
+  for(const candidate of candidates){
+    let index;
+    try{index=await rollbackIndex(candidate.origin,read)}catch{continue}
+    if(index.sha!==expected)continue;
+    await verifyRollbackPair(publicOrigin,candidate.origin,[expected],expected,read);
+    return candidate;
+  }
+  throw Error('No immutable deployment reproduces the exact verified public Web baseline');
+}
 async function waitHosting(read,previous,expected,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
   for(let attempt=0;attempt<=24;attempt++){
     const actual=await read();
@@ -153,4 +180,4 @@ async function web({b,cli,check,claim}){
   } finally {await fs.rm(tmp,{recursive:true,force:true});}
 }
 module.exports={web,promote,webApproval};
-Object.assign(module.exports,{readHash,readback,host,waitHosting,webBaseline,webRollbackBaseline,verifyRollbackPair});
+Object.assign(module.exports,{readHash,readback,host,waitHosting,webBaseline,webRollbackBaseline,verifyRollbackPair,findHostedRollback});
