@@ -109,3 +109,21 @@ test('separate pinned public and immutable rollback HTML must contain the same e
   await assert.rejects(verifyRollbackPair(live,old,[digest(a)],digest(b.replace('entry.js','other.js')),read('paths')));
   await assert.rejects(verifyRollbackPair(live,old,[digest(a)],digest(b),read('bytes')));
 });
+
+test('recover a correct immutable predecessor from project deployment inventory without treating the stale alias as rollback',async()=>{
+ const {findHostedRollback}=require('../scripts/genesis-release-web.cjs');
+ const {createHash}=require('node:crypto');
+ const live='https://buklod.expo.app',asset='/_expo/static/js/web/entry.js';
+ const current='<html><script src="'+asset+'"></script></html>';
+ const stale='<html><script src="'+asset.replace('entry','old')+'"></script></html>';
+ const expected=createHash('sha256').update(current).digest('hex');
+ const rows=[{deploymentIdentifier:'stale123',url:'https://buklod--stale123.expo.app/'},
+ {deploymentIdentifier:'right123',url:'https://buklod--right123.expo.app/'}];
+ const read=async url=>new Response(url.endsWith(asset)?'bundle':url.includes('stale123')?stale:current);
+ assert.deepEqual(await findHostedRollback(rows,live,expected,'stale123',read),
+   {id:'right123',origin:'https://buklod--right123.expo.app'});
+ await assert.rejects(findHostedRollback(rows.slice(0,1),live,expected,'stale123',read),/No immutable deployment/);
+ await assert.rejects(findHostedRollback([{...rows[1],url:'https://other.expo.app/'}],live,expected,'right123',read));
+ const damaged=async url=>new Response(url.endsWith(asset)?url.includes('right123')?'damaged':'bundle':current);
+ await assert.rejects(findHostedRollback(rows.slice(1),live,expected,'right123',damaged),/Rollback bundle bytes differ/);
+});
