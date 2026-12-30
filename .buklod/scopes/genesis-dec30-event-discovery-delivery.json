@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-dec30-event-discovery-delivery.json",
+  "objective": "Deliver exact Android and Web event-discovery RCs to production without affecting sponsorship, BP, funding, legacy users or other app functions.",
+  "baseRef": "320e9402dc074f87bc7fba40cdbd27c8a1580e46",
+  "productionBaselineEvidence": "Android verified run 52743173692 group 522a236e-4963-4169-bb72-0b155eee3b14 update 01a2c6c6-266b-7fed-8a64-b35d5e96ee4d; Web verified run 52758849564 root f3dde9360364873bebafc7ff61b8cf05a032303fb5953c99ce2b3c4423728ec4. Android candidate 52762264746, artifact 18246535312, bundle 3b0549a313467a672ece746671db7e6931569adf8b86cb2ad6ae8486c1988e78; Web candidate 52762329285, artifact 18246126191, exact archive digest sha256:5876190e889705f32a0b72921a226c2f6708879cf0d3aa530fd4b1e3b0670002; same MAIN 320e9402dc074f87bc7fba40cdbd27c8a1580e46.",
+  "allowedPaths": [
+    "scripts/genesis-release-web.cjs",
+    "scripts/genesis-lean-release.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    ".buklod/scopes/genesis-dec30-event-discovery-delivery.json"
+  ],
+  "acceptanceChecks": [
+    "Pin exact owner-triggered successful RCs at same source SHA; verify metadata, archive file hashes, runtime and legacy before routing.",
+    "Check previous verified public Android update and Web rollback. Verify candidate and public byte content after deployment."
+  ],
+  "chosenApproach": "Advance only exact release pins and predecessor identities; existing protected delivery job.",
+  "selectionRationale": "No new build, deploy infrastructure, auth change or repeat QA; two verified RCs already exist.",
+  "alternativeApproaches": [
+    "Unpinned latest artifact (rejected)",
+    "Republish old artifact (rejected)"
+  ],
+  "preserveBehaviors": [
+    "Production release fence, legacy Android, current provider rollback, Supabase BP and financial gates, exact artifact source protections."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Advance only exact pins and verified predecessor.",
+      "preservedBehaviors": [
+        "Owner-only protected workflow, source allowlist, artifact byte hashes and rollback unchanged."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}
