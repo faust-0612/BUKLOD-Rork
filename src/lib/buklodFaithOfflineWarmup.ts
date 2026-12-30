@@ -92,26 +92,33 @@ export async function warmBibleWeekOffline(
       userId, allowStale: true,
     });
     // Bootstrap metadata so an offline entry does not require first opening My Bible.
-    const [translationsResult, preferenceResult, recentResult] = await Promise.allSettled([
-      (supabase as any).rpc('get_available_bible_translations'),
-      (supabase as any).rpc('get_my_preferred_bible_version'),
-      (supabase as any).rpc('get_my_recent_bible_reading', { p_limit: 1 }),
-    ]);
-    const settledData = (result: PromiseSettledResult<any>) =>
-      result.status === 'fulfilled' && !result.value?.error
-        ? result.value?.data : null;
-    const translations = settledData(translationsResult);
-    const preferred = String(settledData(preferenceResult) ??
-      existing?.data?.preferred ?? 'ASD').toUpperCase();
-    const recentRows = settledData(recentResult);
-    const recent = Array.isArray(recentRows)
-      ? recentRows[0] ?? null : existing?.data?.recent ?? null;
-    if (!await isSameSignedInAccount(userId)) return;
-    if (Array.isArray(translations) && translations.length) {
-      await setOfflineCache('bible-bootstrap-v1', {
-        translations, preferred, recent,
-      }, { userId, ttlMs: 60 * DAY });
+    const bootstrapFresh = Array.isArray(existing?.data?.translations) &&
+      existing.data.translations.length > 0 &&
+      Date.now() - existing.storedAt < FRESH;
+    let preferred = String(existing?.data?.preferred ?? 'ASD').toUpperCase();
+    let recent = existing?.data?.recent ?? null;
+    if (!bootstrapFresh) {
+      const [translationsResult, preferenceResult, recentResult] = await Promise.allSettled([
+        (supabase as any).rpc('get_available_bible_translations'),
+        (supabase as any).rpc('get_my_preferred_bible_version'),
+        (supabase as any).rpc('get_my_recent_bible_reading', { p_limit: 1 }),
+      ]);
+      const settledData = (result: PromiseSettledResult<any>) =>
+        result.status === 'fulfilled' && !result.value?.error
+          ? result.value?.data : null;
+      const translations = settledData(translationsResult);
+      preferred = String(settledData(preferenceResult) ?? preferred).toUpperCase();
+      const recentRows = settledData(recentResult);
+      recent = Array.isArray(recentRows) ? recentRows[0] ?? null : recent;
+      if (!await isSameSignedInAccount(userId)) return;
+      if (Array.isArray(translations) && translations.length &&
+          settledData(preferenceResult) != null && Array.isArray(recentRows)) {
+        await setOfflineCache('bible-bootstrap-v1', {
+          translations, preferred, recent,
+        }, { userId, ttlMs: 60 * DAY });
+      }
     }
+    if (!await isSameSignedInAccount(userId)) return;
     // Match the Bible Reader's translation preference order.
     const recentTranslation = String(recent?.translation_code ?? '').toUpperCase();
     const translation = recentTranslation || preferred || 'ASD';
