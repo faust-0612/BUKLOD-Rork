@@ -112,9 +112,11 @@ async function json(sub,token){
   return res.json();
 }
 const leanPin=Object.freeze({
-  sourceSha:'fc51ee7986e7c0604c02b0d977711882e221e218',workflowRunId:52694581820,artifactId:18216952654,
-  archiveSha256:'af8684f0928cf4bfdfc3939f403299cd3a5a886c646c921d6d7b61c9a6fbddf4',
-  bundleSha256:'8e3c99a25f5301b76e7d048f667a4daa8631d0a381faefc480455eb0627cd5dc'
+  "sourceSha": "8281c9660598850b99f6d977c493c827dd48bf66",
+  "workflowRunId": 52742303125,
+  "artifactId": 18237692054,
+  "archiveSha256": "14b454153edc3cc841ad32b8d25971f07cb0ef42b465096dc423588b35c83a6e",
+  "bundleSha256": "7f25416920a87d38c1b0e8b9caf44d00c5cd3a37c2f6ba6926c8e8a38533312e"
 });
 function verifyOriginalRun(ota,run){
   assert.equal(run.id,ota.workflowRunId);
@@ -210,9 +212,7 @@ async function downloadArtifact(ota,dir,token){
   assert.ok(identity(ota),'No exact verified Android artifact identity');
   assert.ok(token,'GitHub Actions read token missing');
   if(ota.workflowRunId===leanPin.workflowRunId){
-    const allowed=new Set(['.github/workflows/genesis-app-delivery.yml','.buklod/scopes/genesis-lean-delivery.json',
-      'scripts/read-genesis-protected-android-artifact.cjs','scripts/promote-protected-genesis-android.cjs',
-      'scripts/genesis-lean-release.cjs','tests/genesis-release-v2.test.cjs']);
+    const allowed=new Set([".buklod/scopes/genesis-dec30-exact-delivery.json","scripts/read-genesis-protected-android-artifact.cjs","scripts/genesis-lean-release.cjs","scripts/verify-genesis-frozen-web-artifact.py","tests/genesis-release-v2.test.cjs"]);
     execFileSync('git',['merge-base','--is-ancestor',leanPin.sourceSha,ota.releaseSha]);
     const diff=execFileSync('git',['diff','--no-renames','--name-only','-z',leanPin.sourceSha,ota.releaseSha,'--'],{encoding:'utf8'});
     assert(diff.split('\0').filter(Boolean).every(file=>allowed.has(file)),'Unexpected change since Android export');

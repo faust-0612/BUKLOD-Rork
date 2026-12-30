@@ -7,8 +7,14 @@ const {published:prior}=require('./genesis-release-github.cjs');
 const policy=require('./genesis-release-policy.cjs');
 const branch='genesis-32-'+pin.bundleSha256.slice(0,12);
 const mapping=id=>policy.route(prior.baseId,id,100);
-const old={id:prior.candidateId,name:policy.branch,updateId:prior.updateId,sha:policy.bundle};
-function current(response,next){
+// Exact predecessor from the verified 100% production delivery 52729422981.
+const predecessor=Object.freeze({
+  name:'genesis-32-8e3c99a25f53',
+  group:'f53e8af3-837d-4bf0-8cdf-feb731bd6958',
+  updateId:'01a2c5ad-65a9-7871-b35c-23b9f721f0ed',
+  sha:'8e3c99a25f5301b76e7d048f667a4daa8631d0a381faefc480455eb0627cd5dc'
+});
+function current(response,old,next){
   const c=policy.productionChannel(response);
   assert.equal(c.id,prior.channelId);
   const map=typeof c.branchMapping==='string'?JSON.parse(c.branchMapping):c.branchMapping;
@@ -36,10 +42,13 @@ async function move(id){
 async function deliver({target,guard,project,cli,manifest,verifyBytes,verifySource,legacyCheck}){
   const rollback=target==='restore-android';
   assert(rollback||target==='lean-android');
-  const lookup=async()=> (await graphql(`query ViewBranch($appId:String!,$name:String!){
+  const lookup=async(name=branch)=> (await graphql(`query ViewBranch($appId:String!,$name:String!){
     app { byId(appId:$appId){updateBranchByName(name:$name){id name}} }
-  }`,{appId:project,name:branch})).app.byId.updateBranchByName;
-  const route=next=>current(cli('channel:view','production','--limit','10'),next);
+  }`,{appId:project,name})).app.byId.updateBranchByName;
+  const previous=await lookup(predecessor.name);
+  assert(previous && previous.name===predecessor.name && previous.id && previous.id!==prior.baseId && previous.id!==prior.candidateId,'Verified predecessor not found');
+  const old={...predecessor,id:previous.id};
+  const route=next=>current(cli('channel:view','production','--limit','10'),old,next);
   const legacy=()=>legacyCheck({legacyManifestId:policy.legacy,legacyHash:'dSE4-h-NpNWWrleZwkdFD6x9ul18TqM4RHTZPceCPsw'});
   const check=async b=>{
     const view=cli('branch:view',b.name,'--limit','2');
@@ -49,7 +58,7 @@ async function deliver({target,guard,project,cli,manifest,verifyBytes,verifySour
     const item=view.currentPage[0];
     assert.equal(item.runtimeVersion,policy.runtime);
     assert(!item.isRollBackToEmbedded);
-    if(b===old)assert.equal(item.group,prior.group);
+    if(b===old)assert.equal(item.group,predecessor.group);
     const details=cli('update:view',item.group);
     const updates=details.currentPage??details.updates??details;
     assert.equal(updates.length,1);
@@ -111,4 +120,4 @@ async function deliver({target,guard,project,cli,manifest,verifyBytes,verifySour
     throw error;
   }
 }
-module.exports={current,deliver};
+module.exports={current,deliver,predecessor};

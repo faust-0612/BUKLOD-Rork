@@ -599,17 +599,19 @@ test('Expo Hosting accepts only exact convergence with bounded stale reads',asyn
   assert.equal(waits,24);
 });
 
-test('lean delivery accepts only approved runtime routing with unchanged legacy base',()=>{
- const {current}=require('../scripts/genesis-lean-release.cjs');
+test('successor lean delivery accepts only exact predecessor and candidate routing with unchanged legacy base',()=>{
+ const {current,predecessor}=require('../scripts/genesis-lean-release.cjs');
  const {published:p}=require('../scripts/genesis-release-github.cjs');
+ const old={...predecessor,id:randomUUID()};
  const next={id:randomUUID(),name:'next'};
  const c={id:p.channelId,name:'production',branchMapping:route(p.baseId,next.id,100),
-  updateBranches:[{name:'production',id:p.baseId},next,{id:p.candidateId,name:branch}]};
- assert.equal(current(c,next),next);
- assert.equal(current({...c,branchMapping:route(p.baseId,p.candidateId,100)},next).id,p.candidateId);
+  updateBranches:[{name:'production',id:p.baseId},next,old,{id:p.candidateId,name:branch}]};
+ assert.equal(current(c,old,next),next);
+ assert.equal(current({...c,branchMapping:route(p.baseId,old.id,100)},old,next),old);
  for(const change of [{isPaused:true},{id:randomUUID()},{branchMapping:route(randomUUID(),next.id,100)},
- {branchMapping:route(p.baseId,next.id,1)},{branchMapping:route(p.baseId,randomUUID(),100)}])
-   assert.throws(()=>current({...c,...change},next));
+ {branchMapping:route(p.baseId,next.id,1)},{branchMapping:route(p.baseId,randomUUID(),100)},
+ {branchMapping:route(p.baseId,p.candidateId,100)}])
+   assert.throws(()=>current({...c,...change},old,next));
 });
 test('lean artifact is bound to the exact protected workflow and digest',()=>{
  const {leanPin:p,verifyGitHubIdentity:verify}=require('../scripts/read-genesis-protected-android-artifact.cjs');
