@@ -102,7 +102,10 @@ test('Show Faith completion stays server-authoritative and queued by user/lesson
   assert.match(screen, /withBuklodTimeout<any>/);
   assert.match(coordinator, /verified\?\.id !== item\.userId/);
   assert.match(coordinator, /await AsyncStorage\.setItem\(key, JSON\.stringify\(completed\)\)/);
-  assert.match(index, /\`\$\{COMPLETION_KEY\}\.\$\{accountId\}\`/);
+  assert.match(index, /getOfflineCache<ProgressRow\[\]>\('faith-abc-progress:v1',\{\s*userId:accountId/);
+  assert.match(index, /setOfflineCache\('faith-abc-progress:v1',data,\{userId:accountId/);
+  assert.match(index, /AccountScopedAbakaDirectory key=\{JSON\.stringify\(\[session\?\.user\?\.id/);
   assert.doesNotMatch(index, /\.getItem\(\s*COMPLETION_KEY\s*\)/);
   assert.match(faithPanel, /getOfflineCache<TodayReading>/);
 });
+
