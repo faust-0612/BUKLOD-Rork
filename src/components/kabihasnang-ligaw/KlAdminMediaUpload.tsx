@@ -5,6 +5,8 @@ import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
+import { LEAN_IMAGE_POLICY } from '@/lib/leanMediaPolicy';
+import { prepareLeanStillImage } from '@/lib/prepareLeanStillImage';
 import { supabase } from '@/lib/supabase';
 import KlChapterAudio from './KlChapterAudio';
 import { klSceneEffectSaved, klServerApprovedCount } from '@/lib/kabihasnang-ligaw/mediaApprovalState';
@@ -159,27 +161,27 @@ export default function KlAdminMediaUpload({ episodeNumber, episodeId: overrideI
   const uploadImage = () => {
     void perform('Pumipili ng larawan', async () => {
       const picked = await launchResilientMediaLibrary({
-        mediaTypes: ['images'], allowsEditing: false, base64: true, quality: 0.85,
+        mediaTypes: ['images'], allowsEditing: false, quality: 1,
       });
       if (picked.canceled || !picked.assets[0]) {
         setFeedback({ tone: 'info', text: 'Walang image na pinili.' });
         return;
       }
       const asset = picked.assets[0];
-      if (!asset.base64) throw new Error('Hindi nabasa ang image. Pumili ng JPEG, PNG o WebP.');
       const mime = asset.mimeType ?? 'image/jpeg';
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
         throw new Error('JPEG, PNG o WebP lamang ang puwedeng i-upload.');
       }
-      if ((asset.fileSize ?? Math.ceil(asset.base64.length * 3 / 4)) > MAX_BYTES) {
-        throw new Error('Lampas 15 MB ang image. Gumamit ng mas maliit na file.');
-      }
-      const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+      if (asset.fileSize && asset.fileSize > MAX_BYTES) throw new Error('Lampas 15 MB ang image. Gumamit ng mas maliit na file.');
+      const prepared = await prepareLeanStillImage(asset, LEAN_IMAGE_POLICY.kl);
+      const bytes = decode(prepared.base64);
+      if (!bytes.byteLength || bytes.byteLength > MAX_BYTES) throw new Error('Hindi nabasa ang image o lampas 15 MB.');
+      const ext = prepared.extension;
       const path = 'episodes/' + episodeId + '/' + kind + '-' + selectedPlacement + '-' + Date.now() + '.' + ext;
       setBusyAction('Nag-u-upload ng larawan');
       setFeedback({ tone: 'info', text: 'Nag-u-upload ang larawan…' });
       const { error: uploadError } = await supabase.storage.from('kl-publishing').upload(
-        path, decode(asset.base64), { contentType: mime, upsert: false },
+        path, bytes, { contentType: prepared.contentType, cacheControl: '3600', upsert: false },
       );
       if (uploadError) throw uploadError;
       setBusyAction('Inirerehistro sa server');
@@ -225,7 +227,7 @@ export default function KlAdminMediaUpload({ episodeNumber, episodeId: overrideI
       setBusyAction('Nag-u-upload ng audio');
       setFeedback({ tone: 'info', text: 'Nag-u-upload ang audio…' });
       const { error: uploadError } = await supabase.storage.from('kl-publishing')
-        .upload(path, bytes, { contentType: mime, upsert: false });
+        .upload(path, bytes, { contentType: mime, cacheControl: '3600', upsert: false });
       if (uploadError) throw uploadError;
       setBusyAction('Inirerehistro sa server');
       const { data, error: saveError } = await supabase.rpc('kl_admin_media_save_v1', {

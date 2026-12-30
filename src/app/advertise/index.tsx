@@ -11,6 +11,8 @@ import {supabase} from '@/lib/supabase';
 import {useAuth} from '@/providers/AuthProvider';
 import { ensureImagePickerLibraryAccess } from '@/lib/buklodImagePickerAccess';
 import {readAdvertiseUploadBody} from '@/lib/advertise/readAdvertiseUploadBody';
+import { LEAN_IMAGE_POLICY } from '@/lib/leanMediaPolicy';
+import { prepareLeanStillImage } from '@/lib/prepareLeanStillImage';
 
 type Creative='photo'|'video';
 type Coverage='barangay'|'city'|'province'|'nationwide';
@@ -95,14 +97,19 @@ export default function AdvertiseScreen(){
 
  async function uploadAsset(a:ImagePicker.ImagePickerAsset, bucket:'paid-ad-media'|'paid-ad-payment', folder:'creative'|'payment', c:Creative|'proof'){
    if(!user?.id)throw new Error('Please sign in again.');
-   const path=`${user.id}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext(a,c)}`;
    const maxBytes=bucket==='paid-ad-payment'?10*1024*1024:50*1024*1024;
    if(a.fileSize&&a.fileSize>maxBytes){
      throw new Error(bucket==='paid-ad-payment'
        ? 'Payment screenshot must be 10 MB or smaller.'
        : 'Advertising creative exceeds the 50 MB upload limit. Choose a smaller file.');
    }
-   const fileBody=await readAdvertiseUploadBody(
+   // Originals remain untouched for payment proof and video.
+   const candidate=c==='photo' && bucket==='paid-ad-media' && !/gif/i.test(a.mimeType??'')
+     ? await prepareLeanStillImage(a, LEAN_IMAGE_POLICY.ad).catch(()=>null) : null;
+   const prepared=candidate && (!a.fileSize || candidate.size<a.fileSize) ? candidate : null;
+   const contentType=prepared?.contentType??mime(a,c);
+   const path=`${user.id}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${prepared?.extension??ext(a,c)}`;
+   const fileBody=prepared ? decode(prepared.base64) : await readAdvertiseUploadBody(
      {uri:a.uri,file:a.file},
      Platform.OS==='web',
      async()=>decode(await FileSystem.readAsStringAsync(a.uri,{encoding:FileSystem.EncodingType.Base64})),
@@ -113,10 +120,10 @@ export default function AdvertiseScreen(){
        ? 'Payment screenshot must be 10 MB or smaller.'
        : 'Advertising creative exceeds the 50 MB upload limit. Choose a smaller file.');
    }
-   const {error}=await supabase.storage.from(bucket).upload(path,fileBody,{contentType:mime(a,c),upsert:false});
+   const {error}=await supabase.storage.from(bucket).upload(path,fileBody,{contentType,cacheControl:bucket==='paid-ad-media'?'86400':'3600',upsert:false});
    if(error)throw error;
    const {data}=supabase.storage.from(bucket).getPublicUrl(path);
-   return {path,url:data.publicUrl,mime:mime(a,c)};
+   return {path,url:data.publicUrl,mime:contentType};
  }
 
  async function submit(){

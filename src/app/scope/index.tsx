@@ -70,7 +70,6 @@ import BuklodScopedDashboardHeader from '@/components/BuklodScopedDashboardHeade
 import { colors } from '@/lib/theme';
 import { resolvePersonDisplayName } from '@/lib/buklodPersonDisplay';
 
-import BuklodCommunityBulletin from '@/components/BuklodCommunityBulletin';
 import BuklodExclusiveScopeCommunity from '@/components/BuklodExclusiveScopeCommunity';
 import {
   loadScopeDashboardTheme,
@@ -700,10 +699,6 @@ function LegacyScopeHome({
         scopeId={scope.scope_id}
         scopeType={scope.scope_type}
       />
-
-      {scope.scope_type !== 'CLUSTER' && (
-        <BuklodCommunityBulletin />
-      )}
 
       <BuklodScreenBottomBanner placement="home" variant="large" />
     </ScrollView>

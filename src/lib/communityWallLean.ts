@@ -1,5 +1,7 @@
 // Write policy only. Historical galleries keep their original read limits.
 export const WALL_NEW_PHOTOS = 1;
+export const WALL_TEXT_MAX_CHARS = 24_000;
+export const WALL_TEXT_LIMIT_NOTICE = 'A post can contain up to 24,000 characters.';
 export const WALL_BYTES = 100 * 1024;
 export const WALL_NOTICE = 'Post text or one static photo. Videos, reels and GIFs are unavailable.';
 

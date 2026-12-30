@@ -1,3 +1,4 @@
+import { signKlMedia } from '@/lib/kabihasnang-ligaw/signKlMedia';
 import { splitKlItalics } from '@/lib/kabihasnang-ligaw/italicFormatting';
 import KlChapterAudio from './KlChapterAudio';
 import React,{useEffect,useRef,useState} from 'react';
@@ -33,13 +34,7 @@ export default function KlAdminPreview({episodeId,onApproved,season,chapter}:{ep
  if(list.error)throw list.error;
  const b=preview.data as Bundle;
  if(!b||!Array.isArray(b.media))throw new Error('Incomplete private preview from server.');
- const signed=await Promise.all(b.media.map(async m=>{
-  const key=m.kind+':'+m.placement;
-  try {
-   const result=await supabase.storage.from('kl-publishing').createSignedUrl(m.path,3600);
-   return {key,url:result.data?.signedUrl,error:result.error?.message};
-  }catch(cause){return {key,error:cause instanceof Error?cause.message:'Media signing failed.'};}
- }));
+ const signed = await signKlMedia(b.media, supabase.storage.from('kl-publishing'));
  const u:Record<string,string>={};
  const failures:Record<string,string>={};
  for(const result of signed){

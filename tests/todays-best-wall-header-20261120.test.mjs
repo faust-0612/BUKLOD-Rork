@@ -34,10 +34,10 @@ test("Today's Best has a bigger heading and slightly larger story cards", () => 
   assert.match(story, /<Modal/);
 });
 
-test("Web Today's Best also precedes search and keeps the existing map", () => {
+test("Web Today's Best precedes search without loading the retired map", () => {
   const web = read('src/components/BuklodMaritesBoard.web.tsx');
   const story = web.indexOf('<BaseBuklodMaritesBoard {...props} />');
   const search = web.indexOf('<BuklodCommunityConnectHeaderWeb />');
-  const map = web.indexOf('<BuklodWebCommunityMapHeader />');
-  assert.ok(story > 0 && story < search && search < map);
+  assert.ok(story > 0 && story < search);
+  assert.doesNotMatch(web,/BuklodWebCommunityMapHeader/);
 });

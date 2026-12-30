@@ -1,0 +1,7 @@
+# BUKLOD data-use optimization (2026-12-28)
+
+Production inventory: KL 223.43 MB (160.20 MB audio, 63.23 MB stills); Connect 68.79 MB (GIF 27.48 MB); paid ad creative 64.26 MB (50.90 MB video); avatars 30.24 MB. All seven paid creative objects are referenced by existing campaigns (five paid/paused, two pending); **no removal**. Forty-three KL objects (102.93 MB) do not match current media rows, but may represent old editorial assets; no deletion or mutation without object-level audit and a verified archive. Existing lesson audio, GIF animations, payment evidence, private records, decorative badges and offline music are untouched.
+
+New stills are locally optimized for lower upload/download size, including portrait dimensions and no upscaling. JPEG/PNG policies are soft targets, not new file size caps. KL media URL signing uses one authorized batch per chapter, with existing per-file fallback if required. Connect unread background polling pauses, foreground reloads, realtime inserts coalesce briefly; local read synchronization, fallback cadence and authorized filters remain. Offline cache polls pause while backgrounded. Profile note lookup batches visible target IDs in the same authenticated viewer context and retains expiry.
+
+Live migration: 20261228120224, idle greeting dispatch fast path. Existing 1-minute cadence, worker delivery logic, authorization, and batch limits kept. No pending events, direct idle test returns zero. No new paid image transforms; no added infrastructure or native package.
