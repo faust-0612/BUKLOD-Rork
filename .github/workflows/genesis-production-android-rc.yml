@@ -1,0 +1,49 @@
+name: Genesis protected Android OTA candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: genesis-android-candidate
+  cancel-in-progress: false
+jobs:
+  export:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'faust-0612' && github.triggering_actor == 'faust-0612'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      APP_VARIANT: production
+      BUKLOD_APP_TARGET: main
+      EXPO_PUBLIC_APP_ENV: production
+      EXPO_NO_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check source and reuse the approved game pack
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --test tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs tests/kingdom-season2-endless-economy-20261121.test.mjs tests/genesis-lean-android-release.test.cjs
+          node scripts/restore-genesis-206-approved-ota-pack.mjs || bash scripts/restore-genesis-206-approved-ota-pack.sh
+          printf '%s  %s\n' '77059dc8169a078c857356f7b706aa22a3b488a6693ffbce64855b080ef42065' assets/season2/genesis/ota/empire-arena.zip | sha256sum -c -
+      - name: Export production Android JavaScript only
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          npx --yes eas-cli@21.1.0 env:exec production 'node scripts/genesis-production-aab-preflight.cjs --environment && node scripts/verify-production-ads-env.cjs && node scripts/genesis-206-ci-export.cjs --consolidated-qa'
+          node scripts/genesis-lean-android-release.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-206-exact-android-rc-${{ github.sha }}
+          path: rc/
+          retention-days: 14
+          if-no-files-found: error
