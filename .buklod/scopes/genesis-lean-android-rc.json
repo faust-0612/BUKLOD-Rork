@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "objective": "Export the current protected Genesis main Android candidate without modifying Expo routing or publishing.",
+  "baseRef": "c01f769e4a5dfcccb632182d6d7d0b57e13147c0",
+  "productionBaselineEvidence": "Protected Android run 52440817052 returns update 01a27ebe-3cb4-7d89-9af5-c20b6f10ac96 which predates the lean Wall and navigation changes.",
+  "chosenApproach": "Export Android JavaScript only on protected main and verify the approved game pack, runtime, backend and source hash before retention.",
+  "selectionRationale": "A new source tree needs its own candidate while preserving the prior verified release and recovery path.",
+  "alternativeApproaches": [
+    "An Android binary rebuild is unnecessary for this source change.",
+    "Reusing the previous OTA cannot deliver the updated code."
+  ],
+  "preserveBehaviors": [
+    "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not advance the database activation journal."
+  ],
+  "acceptanceChecks": [
+    "Reject source, package, runtime and binary drift. Preserve export-only authority."
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-lean-android-rc.json",
+    ".github/workflows/genesis-production-android-rc.yml",
+    "scripts/genesis-lean-android-release.cjs",
+    "tests/genesis-lean-android-release.test.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-lean-android-release.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Export Android JavaScript only on protected main and verify the approved game pack, runtime, backend and source hash before retention.",
+      "preservedBehaviors": [
+        "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+      ],
+      "tests": [
+        "tests/genesis-lean-android-release.test.cjs"
+      ]
+    }
+  ]
+}
