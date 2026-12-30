@@ -33,7 +33,8 @@
     "src/lib/buklodFinanceSustainability.ts",
     "src/app/admin/backend-capacity.tsx",
     "src/app/admin/reports-center.tsx",
-    "tests/protected-feature-lock-finance-sustainability.test.mjs"
+    "tests/protected-feature-lock-finance-sustainability.test.mjs",
+    ".buklod/scopes/owner-sustainability-fast-delivery-20261230.json"
   ],
   "lockedFeatureChanges": [
     {
