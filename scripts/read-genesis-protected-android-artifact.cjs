@@ -111,11 +111,26 @@ async function json(sub,token){
   if(!res.ok)throw Error('GitHub release evidence unavailable: HTTP '+res.status);
   return res.json();
 }
+const leanPin=Object.freeze({
+  sourceSha:'fc51ee7986e7c0604c02b0d977711882e221e218',workflowRunId:52694581820,artifactId:18216952654,
+  archiveSha256:'af8684f0928cf4bfdfc3939f403299cd3a5a886c646c921d6d7b61c9a6fbddf4',
+  bundleSha256:'8e3c99a25f5301b76e7d048f667a4daa8631d0a381faefc480455eb0627cd5dc'
+});
 function verifyOriginalRun(ota,run){
   assert.equal(run.id,ota.workflowRunId);
   assert.equal(run.repository?.full_name,repo);
   assert.equal(run.head_repository?.full_name,repo);
   assert.equal(run.head_sha,ota.sourceSha);
+  if(run.id===leanPin.workflowRunId){
+    for(const [key,value] of Object.entries(leanPin))assert.equal(ota[key],value);
+    assert.equal(run.head_branch,'main');
+    assert.equal(run.event,'workflow_dispatch');
+    assert.equal(run.actor.login,'faust-0612');
+    assert.equal(run.triggering_actor.login,'faust-0612');
+    assert.equal(run.conclusion,'success');
+    assert.equal(run.path.split('@')[0],'.github/workflows/genesis-production-android-rc.yml');
+    return;
+  }
   assert.equal(run.head_branch,'qa/genesis-206-coordinated-final-20261206');
   assert.ok(['.github/workflows/genesis-206-coordinated-final-export-qa.yml','.github/workflows/genesis-206-coordinated-final-export-qa.yml@refs/heads/qa/genesis-206-coordinated-final-20261206'].includes(run.path),'Wrong exact export workflow');
   assert.equal(run.conclusion,'success');
@@ -194,7 +209,14 @@ function unwrapPreserved(wrapper,destination,expectedHash) {
 async function downloadArtifact(ota,dir,token){
   assert.ok(identity(ota),'No exact verified Android artifact identity');
   assert.ok(token,'GitHub Actions read token missing');
-  verifySourceTree(ota.sourceSha,ota.releaseSha);
+  if(ota.workflowRunId===leanPin.workflowRunId){
+    const allowed=new Set(['.github/workflows/genesis-app-delivery.yml','.buklod/scopes/genesis-lean-delivery.json',
+      'scripts/read-genesis-protected-android-artifact.cjs','scripts/promote-protected-genesis-android.cjs',
+      'scripts/genesis-lean-release.cjs','tests/genesis-release-v2.test.cjs']);
+    execFileSync('git',['merge-base','--is-ancestor',leanPin.sourceSha,ota.releaseSha]);
+    const diff=execFileSync('git',['diff','--no-renames','--name-only','-z',leanPin.sourceSha,ota.releaseSha,'--'],{encoding:'utf8'});
+    assert(diff.split('\0').filter(Boolean).every(file=>allowed.has(file)),'Unexpected change since Android export');
+  }else verifySourceTree(ota.sourceSha,ota.releaseSha);
   const destination=path.join(dir,'genesis.zip');
   if(ota.preservedArchive){
     const p=ota.preservedArchive;
@@ -221,4 +243,4 @@ async function downloadArtifact(ota,dir,token){
   });
   return out;
 }
-module.exports={originalPin,preservationPin,verifySourceTree,identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};
+module.exports={leanPin,originalPin,preservationPin,verifySourceTree,identity,verifyGitHubIdentity,verifyPreservedIdentity,unwrapPreserved,assertDiff,isArchiveHost,downloadArtifact};

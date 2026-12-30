@@ -1,0 +1,48 @@
+{
+  "contractVersion": 2,
+  "objective": "Deliver approved lean Android RC to Genesis runtime only with immediate verified recovery on the same production channel.",
+  "baseRef": "fc51ee7986e7c0604c02b0d977711882e221e218",
+  "productionBaselineEvidence": "Production manifest 01a27ebe-3cb4-7d89-9af5-c20b6f10ac96 predates lean changes. Protected export run 52694581820 artifact 18216952654 pins the replacement.",
+  "chosenApproach": "Use the existing protected application delivery job and verify exact artifact bytes, isolated Expo branch, unchanged legacy route, and live bundle with rollback.",
+  "selectionRationale": "Preserve the old branch for recovery and avoid duplicate publishing. No database or financial activation authority is added.",
+  "alternativeApproaches": [
+    "Appending to the current branch invalidates the single-group rollback receipt.",
+    "Changing the default channel affects earlier runtimes."
+  ],
+  "preserveBehaviors": [
+    "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not advance the database activation journal."
+  ],
+  "acceptanceChecks": [
+    "Reject unapproved origins, wrong runtime route, changed fallback and expired candidate. Confirm public Android hash and legacy manifest."
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/genesis-lean-delivery.json",
+    ".github/workflows/genesis-app-delivery.yml",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "scripts/genesis-lean-release.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Use the existing protected application delivery job and verify exact artifact bytes, isolated Expo branch, unchanged legacy route, and live bundle with rollback.",
+      "preservedBehaviors": [
+        "Preserve legacy users, financial standby, signed database transitions and manual rollback."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

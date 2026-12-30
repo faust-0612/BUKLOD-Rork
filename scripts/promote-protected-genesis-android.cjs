@@ -355,7 +355,7 @@ function applicationTarget(e) {
   assert.equal(e.GITHUB_EVENT_NAME,'workflow_dispatch');
   assert.equal(e.GITHUB_ACTOR,'faust-0612');
   assert.equal(e.GITHUB_TRIGGERING_ACTOR,e.GITHUB_ACTOR);
-  assert(['android','web'].includes(e.TARGET));
+  assert(['android','web','lean-android','restore-android'].includes(e.TARGET));
   return e.TARGET;
 }
 async function webRollbackTarget(baseline,readHash,host,request=fetch){
@@ -388,6 +388,10 @@ async function deliverApplication(){
     assert.equal(git('rev-parse','HEAD'),env.GITHUB_SHA);
   };
   await guard();
+  if(target==='lean-android'||target==='restore-android'){
+    selectExactPlayProfile();
+    return require('./genesis-lean-release.cjs').deliver({target,guard,project,cli,manifest,verifyBytes,verifySource,legacyCheck});
+  }
   execFileSync('python3',['-B','-c',"import runpy; runpy.run_path('scripts/verify-genesis-frozen-web-artifact.py')['verify_source']()"]);
   selectExactPlayProfile();
   if(target==='web'){
