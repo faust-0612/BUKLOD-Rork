@@ -1,0 +1,71 @@
+{
+  "contractVersion": 2,
+  "objective": "Persist cost coverage and operating budgets in the existing owner contract and read-only admin reporting; no financial mutation or automatic upgrade.",
+  "baseRef": "ac7bde452d99139c7ad43b12db53ea735347c755",
+  "productionBaselineEvidence": "MAIN ac7bde452 includes pinned matching event discovery RC (PR #1380); production delivery of that exact candidate has not yet been established in this session. No database or payout mutation.",
+  "chosenApproach": "Pure fail-closed coverage and resource budget calculation; surface recorded settlement-only ratio and database warning from existing admin data.",
+  "selectionRationale": "In-place UI consumes current reports with no new RPC, polling, dependency, schema, or invented financial evidence.",
+  "acceptanceChecks": [
+    "2x confirmed coverage; one cent below target fails",
+    "Missing or unfinalized inputs, unknown or zero recorded cost do not imply coverage",
+    "No financial status or payout mutation",
+    "Read-only resource budgets distinguish targets from warnings"
+  ],
+  "preserveBehaviors": [
+    "Finance V3 settlement and withdrawals, source-split AdMob reporting, System Admin permission gate",
+    "Current release approvals, protected feature lock, ads and academic integrity"
+  ],
+  "alternativeApproaches": [
+    "Documentation alone: rejected because admin needs a visible calculation.",
+    "Automatic upgrade or new financial tables: rejected because no complete evidence/authorization.",
+    "Use existing read-only reports with partial coverage carefully labelled: selected."
+  ],
+  "riskAreas": [
+    "governance",
+    "finance-reporting",
+    "resource-budget"
+  ],
+  "regressionTests": [
+    "tests/protected-feature-lock-finance-sustainability.test.mjs"
+  ],
+  "allowedPaths": [
+    "AGENTS.md",
+    "src/lib/buklodFinanceSustainability.ts",
+    "src/app/admin/backend-capacity.tsx",
+    "src/app/admin/reports-center.tsx",
+    "tests/protected-feature-lock-finance-sustainability.test.mjs",
+    ".buklod/scopes/owner-sustainability-fast-delivery-20261230.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "governance-lock",
+      "reason": "Persist owner-approved policy without weakening protected release gates.",
+      "preservedBehaviors": [
+        "Existing protection and required release gates unchanged"
+      ],
+      "tests": [
+        "tests/protected-feature-lock-finance-sustainability.test.mjs"
+      ]
+    },
+    {
+      "id": "app-runtime",
+      "reason": "Display the approved targets and partial cost coverage from existing report data.",
+      "preservedBehaviors": [
+        "Existing admin RPCs, permissions and settlement behavior unchanged"
+      ],
+      "tests": [
+        "tests/protected-feature-lock-finance-sustainability.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Calculate read-only settlement coverage, separate from official balances.",
+      "preservedBehaviors": [
+        "No changes to reward entitlements, payouts, AdMob or financial journals"
+      ],
+      "tests": [
+        "tests/protected-feature-lock-finance-sustainability.test.mjs"
+      ]
+    }
+  ]
+}

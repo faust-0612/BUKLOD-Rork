@@ -14,6 +14,7 @@ import { router } from 'expo-router';
 
 import { AdminGate } from '@/components/AdminGate';
 import { supabase } from '@/lib/supabase';
+import { assessResourceBudget, BUKLOD_RESOURCE_BUDGETS, BUKLOD_MIN_COST_COVERAGE } from '@/lib/buklodFinanceSustainability';
 
 type CapacityStatus = 'collecting' | 'normal' | 'watch' | 'review';
 type AlertReport = { level: 'normal' | 'watch' | 'review'; changed_at: string | null; last_notified_at: string | null };
@@ -294,7 +295,9 @@ export default function AdminBackendCapacityScreen() {
                 <Metric title="Active SQL connections" value={formatCount(report.connections.active)} />
                 <Metric title="Waiting locks" value={formatCount(report.connections.waiting_locks)} />
                 <Metric title="Idle in transaction" value={formatCount(report.connections.idle_in_transaction)} />
-                <Metric title="Database size" value={formatBytes(report.database.bytes)} />
+                <Metric title="Database size" value={formatBytes(report.database.bytes)} note={
+                  `${(report.database.bytes / 1_000_000).toFixed(1)} MB (decimal) · ${assessResourceBudget('database', report.database.bytes)} · target ${BUKLOD_RESOURCE_BUDGETS.database.target / 1_000_000} MB`
+                } />
               </View>
               <Text style={styles.detail}>
                 Cumulative database cache hit: {report.database.cache_hit_percent === null ? 'Unavailable' : `${report.database.cache_hit_percent}%`}.
@@ -382,6 +385,12 @@ export default function AdminBackendCapacityScreen() {
             Upgrade only after confirming sustained CPU/RAM, IOPS or connection pressure,
             investigating slow queries and pooling, and comparing projected demand against cost.
             An Android video crash by itself is not a backend-upgrade trigger.
+          </Text>
+          <Text style={styles.note}>
+            Owner policy: confirmed recurring realized revenue after other obligations must cover at least {BUKLOD_MIN_COST_COVERAGE}× total actual costs and projected post-upgrade costs. No automatic upgrade. Full business coverage requires reconciled income and all-provider cost evidence.
+          </Text>
+          <Text style={styles.note}>
+            Operational targets (decimal): database 300 MB / warning 400 MB; storage 600 MB / warning 800 MB; cached and uncached egress each 3 GB/month / warning 4 GB. These are not plan quotas; check the provider for measured storage and egress.
           </Text>
           <LinkRow
             title="Main backend diagnostic notebook"
