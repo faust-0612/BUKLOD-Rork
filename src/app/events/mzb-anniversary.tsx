@@ -96,20 +96,20 @@ export default function MzbAnniversary2027() {
   <View style={s.hero}>
    <Text style={s.title}>MZB ANNIVERSARY GIVEAWAY 2027</Text>
    <Text style={s.heroText}>Powered by BUKLOD · Grand draw June 12, 2027</Text>
-   <Text style={s.heroText}>{data?.prize ?? (admin ? 'Draft · sponsor and authorization pending' : 'Event not currently open')}</Text>
+   <Text style={s.heroText}>{data?.prize ?? (data?.phase === 'pending' ? 'Planned smartphone giveaway · Not open yet' : 'Smartphone giveaway · Check event status')}</Text>
   </View>
-  {(admin || (data && data.phase!=='pending')) ? <View style={s.card}>
-   <Text style={s.heading}>Mechanics</Text>
+  <View style={s.card}>
+   <Text style={s.heading}>{!data || data.phase==='pending' ? 'Proposed mechanics' : 'Mechanics'}</Text>
    <Text style={s.note}>Free participation. Join once, then earn one automatic numbered slot for each eligible activity credit, up to five per Philippine calendar day. No purchases, donations, ad clicks or paid entry.</Text>
    <Text style={s.note}>Existing verified faith formation, learning, Bible quiz, KL, and eligible Wall posts/comments/replies count. Logins, chat, reactions, referrals, ad credits and duplicate or invalidated credits do not count.</Text>
    <Text style={s.note}>Keep participating until June 11. More valid slots give you more chances, but every valid slot has exactly the same chance of being selected in the one computerized draw. No guaranteed win.</Text>
    {data?.sponsor ? <Text style={s.note}>Sponsor: {data.sponsor} · Official authorization: {data.authorization_reference}</Text> : null}
    {data?.qualification_start ? <Text style={s.note}>Qualifying activities begin {new Date(data.qualification_start).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'})} and close June 11, 2027.</Text> : null}
-  </View> : null}
+  </View>
   {!uid ? <Text style={s.note}>Sign in to view your giveaway entries.</Text> : null}
   {loading ? <ActivityIndicator color="#1D6842" /> : null}
   {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
-  {uid ? <Button label="REFRESH MY SLOTS" disabled={loading||busy} onPress={()=>void refresh()} /> : null}
+  {uid ? <Button label={data?.joined ? 'REFRESH MY SLOTS' : 'REFRESH EVENT STATUS'} disabled={loading||busy} onPress={()=>void refresh()} /> : null}
   {data?.phase==='pending' ? <View style={s.card}>
    <Text style={s.heading}>Not open yet</Text>
    <Text style={s.note}>Participation will open only after the sponsor and applicable authorization are confirmed.</Text>
