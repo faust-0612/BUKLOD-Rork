@@ -13,6 +13,7 @@ import BuklodScreenBottomBanner from '@/components/BuklodScreenBottomBanner';
 import { BuklodSystemAnnouncementBoard } from '@/components/BuklodSystemAnnouncementBoard';
 import BuklodPublicDailyMessageBar from '@/components/BuklodPublicDailyMessageBar';
 import BuklodCommunitySponsoredAd from '@/components/BuklodCommunitySponsoredAd';
+import { BuklodSeasonalEventsHomeCards } from '@/components/bible/BuklodBibleEventsHomeCard';
 import BuklodHomeUtilityCards from '@/components/home/BuklodHomeUtilityCards';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
 import BuklodExecutiveQuickAccess from '@/components/home/BuklodExecutiveQuickAccess';
@@ -76,7 +77,8 @@ export default function BuklodLightHome() {
           </Text>
         </LinearGradient>
         )}
-        {showInlineEncouragement ? <BuklodPublicDailyMessageBar forceVisible embedded /> : null}
+        <BuklodSeasonalEventsHomeCards />
+      {showInlineEncouragement ? <BuklodPublicDailyMessageBar forceVisible embedded /> : null}
         {/* Desktop Home: approved paid ads share a persistent placement,
             independent of AdMob/legacy sidebar sponsors. */}
         <BuklodSystemAnnouncementBoard slot="public_home" />
@@ -119,6 +121,7 @@ export default function BuklodLightHome() {
         <MaterialCommunityIcons name="sprout-outline" size={22} color={theme.accent} />
       </View>
       )}
+      <BuklodSeasonalEventsHomeCards />
       {showInlineEncouragement ? <BuklodPublicDailyMessageBar forceVisible embedded /> : null}
       <BuklodFirstViewAd placement="home" placementId="new_home_first_view" />
       <BuklodExecutiveQuickAccess active={focused && foreground} />

@@ -1,0 +1,62 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-dec30-event-discovery.json",
+  "objective": "Restore discoverable Bible Month and MZB Anniversary cards on canonical Genesis Home, on mobile and desktop; show proposed giveaway mechanics before activation without admitting entries.",
+  "baseRef": "1b0a3be059284bf2c4261bef902b97303ceabfb0",
+  "productionBaselineEvidence": "Android delivery 52743173692 verified 100%; Web delivery 52758849564 verified public HTML f3dde9360364873bebafc7ff61b8cf05a032303fb5953c99ce2b3c4423728ec4. Existing event routes in deployed source; old /home redirected; actual /hub omitted event cards in both layouts.",
+  "allowedPaths": [
+    "src/components/bible/BuklodBibleEventsHomeCard.tsx",
+    "src/app/(tabs)/hub.tsx",
+    "src/app/events/mzb-anniversary.tsx",
+    "src/app/faith/bible-month.tsx",
+    "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs",
+    "tests/mzb-anniversary-2027-giveaway-security.test.mjs",
+    ".buklod/scopes/genesis-dec30-event-discovery.json"
+  ],
+  "acceptanceChecks": [
+    "Display both seasonal entries in canonical /hub on mobile/desktop, without extra Home RPCs.",
+    "Offer event details before sponsorship without implying activation; existing server and admin-only gates remain intact.",
+    "Keep prize amounts and financial controls unchanged; disclose verified funding required."
+  ],
+  "chosenApproach": "Reuse existing event cards in both hub branches and show event status on demand. Preserve dates and route paths; no schema changes.",
+  "selectionRationale": "Root navigation fix; no new data fetch, no layout rewrite.",
+  "alternativeApproaches": [
+    "Re-enable retired /home (rejected; contradicts canonical navigation).",
+    "Activate sponsorship with missing details (rejected)."
+  ],
+  "preserveBehaviors": [
+    "Existing Android legacy routing, ads, points, withdrawal, winner-only claims and sponsorship gate unchanged."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "navigation",
+    "financial-integrity"
+  ],
+  "regressionTests": [
+    "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs",
+    "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Integrate event cards into existing active Home.",
+      "preservedBehaviors": [
+        "Existing navigation, advertisements and other Home utility cards remain unchanged."
+      ],
+      "tests": [
+        "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs",
+        "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Restore event access on canonical /hub without changing login, route guards or redirects.",
+      "preservedBehaviors": [
+        "Legacy /home redirect, existing authenticated route guards and public navigation remain unchanged."
+      ],
+      "tests": [
+        "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs"
+      ]
+    }
+  ]
+}

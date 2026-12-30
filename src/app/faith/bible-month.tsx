@@ -104,11 +104,12 @@ export default function BibleMonth2027() {
     <View style={s.hero}>
       <Text style={s.title}>BUKLOD BIBLE MONTH 2027</Text>
       <Text style={s.heroText}>Know the Word. Live the Word.</Text>
-      <Text style={s.heroText}>January 1–31 · ₱3,100 total prize pool</Text>
+      <Text style={s.heroText}>January 1–31 · Planned ₱3,100 total prize pool</Text>
     </View>
     <View style={s.card}>
       <Text style={s.heading}>Prizes</Text>
       {prizes.map(p => <Text key={p} style={s.note}>{p}</Text>)}
+      <Text style={s.note}>Cash awards require verified funding and official finalization.</Text>
       <Text style={s.note}>No registration. Earn existing verified BP in Daily Bible Reading, Word, ABAKA, BUKLOD Lessons and SALIKSIK. Other points do not count. Earned BP count whether claimed or pending claim.</Text>
       <Text style={s.note}>Overall: total BP, active days, earliest last qualifying credit. Reader and Word: active days, then BP. Other consolation awards: category BP. A category without eligible points has no winner.</Text>
     </View>

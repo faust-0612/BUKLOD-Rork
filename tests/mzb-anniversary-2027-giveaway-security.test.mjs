@@ -24,8 +24,11 @@ test('free and sponsor-gated; no unapproved activation, no money or reward syste
  assert.match(sql,/Campaign already activated; published mechanics cannot be silently changed/);
  assert.match(fn('public.join_my_mzb_anniversary_2027_v1'),/Giveaway is not open for participation/);
  assert.match(sql,/get_mzb_anniversary_2027_status_v1/);
- assert.match(home,/Date\.now\(\)-mzbPublicStatus\.checkedAt<300000/);
- assert.match(home,/visible&&visible\.owner===uid&&visible\.active/);
+ const entry=home.split('export function MzbAnniversaryEntry(){')[1];
+ assert.match(entry,/View status & mechanics/);
+ assert.doesNotMatch(entry,/rpc\(|return null|useAuth|useFocusEffect/);
+ assert.match(ui,/Proposed mechanics/);
+ assert.match(ui,/data\?\.phase==='open'&&!data\.joined&&data\.eligible/);
  assert.doesNotMatch(sql,/insert into public\.buklod_points_ledger|buklod_pf_cash_ledger|admin_transfer_buklod_pf_funded_reward|payment_method|gcash/);
 });
 test('draw after June 11, final snapshot, server random seed, exact uniform per-slot weighting and no reroll',()=>{
