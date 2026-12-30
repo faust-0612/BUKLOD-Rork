@@ -74,7 +74,7 @@ def download(path, token):
         z.writestr("dist/index.html","ok")
         z.writestr("web-rc-sha256.txt","a"*64+"  dist/index.html")
 i.download=download
-i.verify_archive=lambda _:430
+i.verify_archive=lambda _:i.FILE_COUNT
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     delta=b"src/unreviewed.ts"
@@ -83,6 +83,12 @@ with tempfile.TemporaryDirectory() as tmp:
     else: raise AssertionError()
     assert not any(root.iterdir())
     delta="\\0".join(i.ALLOWED).encode()
+    i.verify_archive=lambda _:i.FILE_COUNT+1
+    try: m["materialize"](root)
+    except ValueError: pass
+    else: raise AssertionError("Unexpected candidate count accepted")
+    (root/"candidate.zip").unlink()
+    i.verify_archive=lambda _:i.FILE_COUNT
     m["materialize"](root)
     assert (root/"dist/index.html").read_text()=="ok"
     assert not (root/"web-rc-sha256.txt").exists()
