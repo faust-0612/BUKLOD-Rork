@@ -47,6 +47,16 @@
         "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs",
         "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
       ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Restore event access on canonical /hub without changing login, route guards or redirects.",
+      "preservedBehaviors": [
+        "Legacy /home redirect, existing authenticated route guards and public navigation remain unchanged."
+      ],
+      "tests": [
+        "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs"
+      ]
     }
   ]
 }
