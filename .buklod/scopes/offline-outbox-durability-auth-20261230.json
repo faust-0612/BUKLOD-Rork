@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/offline-outbox-durability-auth-20261230.json",
+  "objective": "Forward-port the verified queue-durability subset of issue #1381/#1323 against current MAIN and safely bind organization drafts and cache to the original account.",
+  "baseRef": "ac7bde452d99139c7ad43b12db53ea735347c755",
+  "productionBaselineEvidence": "Source MAIN at ac7bde452 after PR #1380 inspection, recent DEV PRs #1382, #1323, #389, #215 and #616 reviewed by file/diff. No independent production runtime or physical-device proof in this isolated workstream; no publication authorized.",
+  "chosenApproach": "Small in-place changes to current queue and existing organization route/provider. Refuse destructive storage fallback; protect monotonic edit identity, current-owner replay and preserved pending items. Leave ownerless historical drafts intact but do not dispatch them. Retain ambiguous create attempts for review instead of retrying an unproven non-idempotent write.",
+  "selectionRationale": "Current MAIN still reproduces storage loss and edit-race regressions. Original-account binding is needed because the legacy queue and organization cache lacked an owner dimension; no new backend schema or dependency is needed for this source-level protection.",
+  "alternativeApproaches": [
+    "Whole-merge older offline DEV PRs (rejected because old base can overwrite current MAIN and includes unverified backend candidates).",
+    "Move to a new sync service/database or auto-replay all interrupted drafts (rejected because resource cost and duplicate creation/account risks)."
+  ],
+  "preserveBehaviors": [
+    "Existing queue keys and stored rows remain; no records silently evicted or migrated to another user's account.",
+    "Existing reconnect wave limits, retry delays, registered-handler contract, server-confirmed progress and recovery receipts remain.",
+    "No changes to RLS, points, academic/financial writes, ads, native runtime, release scripts, Wall media or retired features."
+  ],
+  "riskAreas": ["offline-durability", "account-isolation", "org-draft-cache", "auth-privacy"],
+  "acceptanceChecks": [
+    "Unreadable or malformed queue must reject unsafe mutation without overwriting existing action bytes.",
+    "A newer edit survives a late old success/failure, including a same-millisecond edit; replay skips stale removed/edited snapshots.",
+    "Original-account organization actions alone may be listed/replayed; unknown-owner historical records remain stored and unplayed.",
+    "Unknown or exhausted actions cannot starve eligible current-owner work; interrupted and ambiguous creates stay pending without false acknowledgements or blind duplicates.",
+    "Focused offline queue behavioral tests on exact source; hosted CI, typecheck, RC and physical device remain unverified until executed."
+  ],
+  "allowedPaths": [
+    ".buklod/scopes/offline-outbox-durability-auth-20261230.json",
+    "src/lib/offlineSyncQueue.ts",
+    "src/lib/buklodOfflineSync.ts",
+    "src/providers/BuklodOfflineSyncProvider.tsx",
+    "src/app/organizations/admin-module.tsx",
+    "tests/offline-pending-race.test.cjs",
+    "tests/offline-reconnect-pacing.test.cjs",
+    "tests/offline-global-sync-quiet-20261117.test.cjs",
+    "tests/offline-queue-durability-auth-20261230.test.cjs"
+  ],
+  "regressionTests": [
+    "tests/offline-pending-race.test.cjs",
+    "tests/offline-reconnect-pacing.test.cjs",
+    "tests/offline-global-sync-quiet-20261117.test.cjs",
+    "tests/offline-queue-durability-auth-20261230.test.cjs"
+  ],
+  "lockedFeatureChanges": [{
+    "id": "app-runtime",
+    "reason": "Harden existing offline queues and organization record/cache identity without changing server RPC contracts or native dependencies.",
+    "preservedBehaviors": [
+      "No silent data loss, no other-account replay, no blind retry of ambiguous creates; all unrelated features, server-authorized writes, reward rules, and native runtime unchanged.",
+      "Bounded reconnect waves, pending storage keys, existing optimistic organization screen, and canonical server role checks remain."
+    ],
+    "tests": [
+      "tests/offline-pending-race.test.cjs",
+      "tests/offline-reconnect-pacing.test.cjs",
+      "tests/offline-global-sync-quiet-20261117.test.cjs",
+      "tests/offline-queue-durability-auth-20261230.test.cjs"
+    ]
+  }]
+}
