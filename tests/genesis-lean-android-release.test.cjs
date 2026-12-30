@@ -9,3 +9,11 @@ test('protect candidate identity and reject drift or inherited publication autho
  for(const k of Object.keys(r))assert.throws(()=>check({...r,[k]:true},sha,bytes));
  assert.throws(()=>check(r,sha,Buffer.concat([bytes,bytes])));
 });
+test('approved Kingdom fallback has immutable history and a pinned checksum',()=>{
+ const fs=require('node:fs');
+ const workflow=fs.readFileSync('.github/workflows/genesis-production-android-rc.yml','utf8');
+ assert.match(workflow,/fetch-depth: 0\s+persist-credentials: false/);
+ const fallback=fs.readFileSync('scripts/restore-genesis-206-approved-ota-pack.sh','utf8');
+ assert.match(fallback,/git merge-base --is-ancestor/);
+ assert.ok(workflow.includes(fallback.match(/^sha=([0-9a-f]{64})$/m)[1]));
+});
