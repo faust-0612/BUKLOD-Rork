@@ -9,6 +9,8 @@ const {hash}=require('./genesis-release-policy.cjs');
 const alias='https://buklod.expo.app';
 // Observed public web index in protected delivery 52744137943 before any alias mutation.
 const webBaseline='bd3570bfd9e1a4596271468dada5cb0f18d6e23f177e7fd56d79dccaee13c3ac';
+// Immutable predecessor observed in protected delivery 52744758353.
+const webRollbackBaseline='6431b75d5a3e6fc2aa47c6ceb68c573c2222805f567fc784392f1ad78b2c603b';
 const source='663b7211d686a47e46075794338ddb03ee2dac67';
 const digest='1703b59e8dc29acaa08b9795ed908c58663a3f9a71b03f7b537dbc6da22d532d';
 const hex=/^[0-9a-f]{64}$/;
@@ -48,6 +50,39 @@ async function readHash(url,read=fetch) {
     h.update(bytes);
   }
   return h.digest('hex');
+}
+async function rollbackIndex(origin,read){
+  const response=await read(origin+'/',{redirect:'error',signal:AbortSignal.timeout(30000),
+    headers:{'cache-control':'no-cache','accept-encoding':'identity'}});
+  assert.equal(response.status,200,'Rollback index unavailable');
+  const chunks=[];let size=0;
+  for await(const bytes of response.body){
+    size+=bytes.length;assert(size<=2*1024*1024,'Rollback index budget exceeded');chunks.push(Buffer.from(bytes));
+  }
+  const raw=Buffer.concat(chunks);
+  const scripts=new Set();
+  for(const match of raw.toString('utf8').matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)){
+    const u=new URL(match[1],origin+'/');
+    if(u.pathname.startsWith('/_expo/static/js/web/')&&u.pathname.endsWith('.js')){
+      assert.equal(u.origin,origin,'Cross-origin rollback bundle');
+      assert(!u.search&&!u.hash,'Unexpected rollback bundle URL');
+      scripts.add(u.pathname);
+    }
+  }
+  assert(scripts.size,'Rollback app bundle absent');
+  return {sha:crypto.createHash('sha256').update(raw).digest('hex'),scripts:[...scripts].sort()};
+}
+// Both separately observed exact HTML bytes must lead to the same hosted app
+// bundle before an alias whose HTML differs from its provider target may move.
+async function verifyRollbackPair(publicOrigin,immutableOrigin,publicHashes,immutableHash,read=fetch){
+  const [live,old]=await Promise.all([rollbackIndex(publicOrigin,read),rollbackIndex(immutableOrigin,read)]);
+  assert(publicHashes.includes(live.sha),'Public rollback baseline changed');
+  assert.equal(old.sha,immutableHash,'Immutable rollback baseline changed');
+  assert.deepEqual(live.scripts,old.scripts,'Public and immutable rollback app bundles differ');
+  for(const route of old.scripts){
+    const [a,b]=await Promise.all([readHash(publicOrigin+route,read),readHash(immutableOrigin+route,read)]);
+    assert.equal(a,b,'Rollback bundle bytes differ');
+  }
 }
 async function waitHosting(read,previous,expected,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
   for(let attempt=0;attempt<=24;attempt++){
@@ -118,4 +153,4 @@ async function web({b,cli,check,claim}){
   } finally {await fs.rm(tmp,{recursive:true,force:true});}
 }
 module.exports={web,promote,webApproval};
-Object.assign(module.exports,{readHash,readback,host,waitHosting,webBaseline});
+Object.assign(module.exports,{readHash,readback,host,waitHosting,webBaseline,webRollbackBaseline,verifyRollbackPair});

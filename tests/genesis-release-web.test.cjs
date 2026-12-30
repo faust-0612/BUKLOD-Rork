@@ -95,3 +95,17 @@ with tempfile.TemporaryDirectory() as tmp:
 `],{encoding:'utf8'});
   assert.deepEqual(JSON.parse(out),{'dist/index.html':'a'.repeat(64)});
 });
+
+test('separate pinned public and immutable rollback HTML must contain the same exact app bundle',async()=>{
+  const {verifyRollbackPair}=require('../scripts/genesis-release-web.cjs');
+  const {createHash}=require('node:crypto');
+  const live='https://buklod.expo.app',old='https://old.expo.app',asset='/_expo/static/js/web/entry.js';
+  const a='<html><script src="'+asset+'"></script><title>public</title></html>';
+  const b='<html><script src="'+asset+'"></script><title>immutable</title></html>';
+  const digest=s=>createHash('sha256').update(s).digest('hex');
+  const read=(fault)=>async(url)=>new Response(url===live+'/'?(fault==='index'?'changed':a):url===old+'/'?(fault==='paths'?b.replace('entry.js','other.js'):b):url===live+asset&&fault==='bytes'?'different':'exact-bundle');
+  await verifyRollbackPair(live,old,[digest(a)],digest(b),read());
+  await assert.rejects(verifyRollbackPair(live,old,[digest(a)],digest(b),read('index')));
+  await assert.rejects(verifyRollbackPair(live,old,[digest(a)],digest(b.replace('entry.js','other.js')),read('paths')));
+  await assert.rejects(verifyRollbackPair(live,old,[digest(a)],digest(b),read('bytes')));
+});

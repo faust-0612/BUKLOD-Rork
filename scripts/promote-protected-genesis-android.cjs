@@ -358,7 +358,7 @@ function applicationTarget(e) {
   assert(['android','web','lean-android','restore-android'].includes(e.TARGET));
   return e.TARGET;
 }
-async function webRollbackTarget(baseline,readHash,host,request=fetch){
+async function webRollbackTarget(baseline,readHash,host,request=fetch,verifyPair){
   const response=await request('https://api.expo.dev/graphql',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
     headers:{Authorization:'Bearer '+env.EXPO_TOKEN,'Content-Type':'application/json'},
@@ -377,6 +377,7 @@ async function webRollbackTarget(baseline,readHash,host,request=fetch){
   const {deploymentIdentifier:id,url}=matches[0].node.workerDeployment;
   assert.match(id,/^[a-z0-9-]{4,100}$/);
   if(baseline!==null)assert.equal(await readHash(host(url)+'/'),baseline,'Rollback deployment differs');
+  if(verifyPair)await verifyPair(host(url));
   return id;
 }
 async function deliverApplication(){
@@ -395,7 +396,7 @@ async function deliverApplication(){
   execFileSync('python3',['-B','-c',"import runpy; runpy.run_path('scripts/verify-genesis-frozen-web-artifact.py')['verify_source']()"]);
   selectExactPlayProfile();
   if(target==='web'){
-    const {readHash,readback,host,waitHosting,webBaseline}=require('./genesis-release-web.cjs');
+    const {readHash,readback,host,waitHosting,webBaseline,webRollbackBaseline,verifyRollbackPair}=require('./genesis-release-web.cjs');
     const alias='https://buklod.expo.app';
     const tmp=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
     try{
@@ -403,8 +404,16 @@ async function deliverApplication(){
         {encoding:'utf8',env:{PATH:env.PATH,GITHUB_TOKEN:env.GITHUB_TOKEN}}));
       const baseline=await readHash(alias+'/');
       if(baseline!==inventory['dist/index.html']){
-        assert.equal(baseline,webBaseline);
-        const previous=await webRollbackTarget(baseline,readHash,host);
+        assert([webBaseline,webRollbackBaseline].includes(baseline),'Unexpected public Web baseline');
+        let rollbackOrigin;
+        const previous=await webRollbackTarget(webRollbackBaseline,readHash,host,fetch,async origin=>{
+          await verifyRollbackPair(alias,origin,[baseline],webRollbackBaseline);
+          rollbackOrigin=origin;
+        });
+        const oldHash=async()=>{
+          const value=await readHash(alias+'/');
+          return value===webRollbackBaseline?baseline:value;
+        };
         console.log('Verified rollback deployment',previous);
         const preview=cli('deploy','--export-dir',path.basename(tmp)+'/dist','--environment','production');
         assert.match(preview.identifier,/^[a-z0-9-]{4,100}$/);
@@ -415,14 +424,15 @@ async function deliverApplication(){
         assert.notEqual(previous,preview.identifier);
         cli('deploy:alias','--prod','--id',preview.identifier);
         try{
-          await waitHosting(()=>readHash(alias+'/'),baseline,inventory['dist/index.html']);
+          await waitHosting(oldHash,baseline,inventory['dist/index.html']);
           await readback(alias,inventory,fetch);
         }catch(error){
           await guard();
           const current=await webRollbackTarget(null,readHash,host);
           assert.equal(current,preview.identifier,'Alias changed during verification');
           cli('deploy:alias','--prod','--id',previous);
-          await waitHosting(()=>readHash(alias+'/'),inventory['dist/index.html'],baseline);
+          await waitHosting(oldHash,inventory['dist/index.html'],baseline);
+          await verifyRollbackPair(alias,rollbackOrigin,[webBaseline,webRollbackBaseline],webRollbackBaseline);
           throw error;
         }
       }else{

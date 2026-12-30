@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-dec30-web-dual-baseline.json",
+  "objective": "Safely reconcile separately observed exact public and immutable web rollback hashes for the fixed Dec 30 candidate.",
+  "baseRef": "e0e8b08c74e66257679c603bc330170d2a721792",
+  "productionBaselineEvidence": "Protected delivery 52744137943 observed public hash bd3570bf…; 52744758353 confirmed immutable rollback provider target hashes to previous approved 6431b75d…. Both failed before mutation. Android 100% verified in 52743173692.",
+  "chosenApproach": "Keep both observed exact hashes pinned and require matching first-party app script paths and bytes before mutation. Confirm rollback immutable and public exact hashes and app bundle on failure; keep new candidate preview/public byte checks unchanged.",
+  "selectionRationale": "No new workflow or credentials; do not republish stale Android or web artifacts.",
+  "alternativeApproaches": [
+    "Unpinned latest run (rejected: no immutable approval evidence).",
+    "Returning to original Dec 18 branch (rejected: loses latest verified production changes)."
+  ],
+  "preserveBehaviors": [
+    "Legacy Android runtime and base branch, verified live predecessor, web rollback, financial/academic/security records and signed transitions."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not change mandatory app update, financial activation or sponsor authorization."
+  ],
+  "acceptanceChecks": [
+    "Exact source, artifact, archive hash, bundle bytes and verified provider routing; preview and public web entrypoints match; no unreviewed source delta."
+  ],
+  "allowedPaths": [
+    "scripts/genesis-release-web.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "tests/genesis-release-web.test.cjs",
+    ".buklod/scopes/genesis-dec30-web-dual-baseline.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-web.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Handle exact separately observed hosting HTML baseline pair only when the app bundle is identical; preserve rollback and new candidate byte integrity.",
+      "preservedBehaviors": [
+        "Same exact artifacts and source, no arbitrary baseline; verified immutable provider target, public alias hash, identical prior JS paths and hashes before mutation, preview/live new bundle byte checks, rollback verification."
+      ],
+      "tests": [
+        "tests/genesis-release-web.test.cjs"
+      ]
+    }
+  ]
+}
