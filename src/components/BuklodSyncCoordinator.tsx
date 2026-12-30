@@ -13,6 +13,8 @@ import { useNetwork } from '@/providers/NetworkProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { removeOfflineCache } from '@/lib/offlineCache';
+import { WORD_OUTBOX_KIND, readWordOutboxAnswers } from '@/lib/wordReflectionOutbox';
+import { CLASSWORK_OUTBOX_KIND,loadClassworkDraft } from '@/lib/classworkTextOutbox';
 import {
   AUTO_SYNC_ACTIONS_PER_QUEUE,
   buklodReconnectDelayMs,
@@ -21,6 +23,7 @@ import {
   OfflineQueueDeferredError,
   OfflineQueuePermanentError,
   registerOfflineQueueHandler,
+  subscribeOfflineQueue,
 } from '@/lib/offlineSyncQueue';
 
 const MIN_SYNC_GAP_MS = 5_000;
@@ -133,6 +136,49 @@ export default function BuklodSyncCoordinator() {
     });
   },[user?.id]);
 
+  useEffect(()=>registerOfflineQueueHandler(WORD_OUTBOX_KIND,async item=>{
+    if(!user?.id||item.userId!==user.id)throw new OfflineQueueDeferredError();
+    const id=(item.payload as {devotionalId?:unknown}|null)?.devotionalId;
+    if(typeof id!=='string'||id!==item.dedupeKey)throw new OfflineQueuePermanentError('Invalid Word reference.');
+    const answers=await readWordOutboxAnswers(user.id,id);
+    if(!answers)throw new OfflineQueueDeferredError('Secure Word answers unavailable.');
+    const {data,error}=await (supabase as any).rpc('complete_my_offline_word_v1',{
+      p_expected_user:user.id,p_devotional_id:id,p_reflection:answers.reflection,
+      p_application:answers.application,p_privacy:answers.privacy
+    });
+    if(error){
+      if(['PGRST202','42883','42501'].includes(error.code))throw new OfflineQueueDeferredError('Waiting for authorized Word sync.');
+      throw new Error('Word verification unavailable; saved answers retained.');
+    }
+    if(data?.conflict===true)throw new OfflineQueuePermanentError('Existing Word record requires online review.');
+    if(data?.ok!==true||!data.submission_id)throw new OfflineQueueDeferredError('Waiting for server confirmation.');
+    // Do not erase encrypted evidence before the durable queue removal succeeds.
+    return {serverAcknowledged:true as const};
+  }),[user?.id]);
+
+  useEffect(()=>registerOfflineQueueHandler(CLASSWORK_OUTBOX_KIND,async item=>{
+    if(!user?.id||item.userId!==user.id)throw new OfflineQueueDeferredError();
+    const p=item.payload as {classroomId?:string;assignmentId?:string;requestId?:string}|null;
+    if(!p?.assignmentId||p.assignmentId!==item.dedupeKey)throw new OfflineQueuePermanentError('Invalid activity reference.');
+    const draft=await loadClassworkDraft(user.id,p.assignmentId);
+    if(!draft||draft.requestId!==p.requestId||draft.classroomId!==p.classroomId)throw new OfflineQueueDeferredError('Secure activity draft unavailable.');
+    const {data,error}=await (supabase as any).rpc('buklod_submit_offline_classwork_v1',{
+      p_expected_user:user.id,p_classroom_id:draft.classroomId,p_assignment_id:draft.assignmentId,
+      p_request_id:draft.requestId,p_text:draft.text,p_link:draft.link
+    });
+    if(error){
+      if(['PGRST202','42883'].includes(error.code))throw new OfflineQueueDeferredError('Waiting for authorized Classroom sync.');
+      if(['42501','22023'].includes(error.code))throw new OfflineQueuePermanentError('Classroom eligibility needs online review; answers retained.');
+      throw new Error('Activity delivery unavailable; answers retained.');
+    }
+    if(data?.submission_id!==draft.requestId||data?.ok!==true)throw new OfflineQueueDeferredError('Waiting for activity receipt.');
+    if(data?.suggest_grade===true&&draft.text){
+      const result=await supabase.functions.invoke('buklod-classroom-auto-grade',{body:{submission_id:draft.requestId}});
+      if(result.error)throw new OfflineQueueDeferredError('Activity recorded; waiting for grading suggestion.');
+    }
+    return {serverAcknowledged:true as const};
+  }),[user?.id]);
+
   const runSync = useCallback(async () => {
     if (!onlineRef.current || !user?.id || runningRef.current) {
       return;
@@ -173,7 +219,7 @@ export default function BuklodSyncCoordinator() {
     scheduledSyncTimerRef.current = setTimeout(() => {
       scheduledSyncTimerRef.current = null;
       void runSync();
-    }, buklodReconnectDelayMs());
+    }, Math.max(buklodReconnectDelayMs(), MIN_SYNC_GAP_MS - (Date.now() - lastRunRef.current)));
   }, [runSync]);
 
   useEffect(() => {
@@ -194,6 +240,23 @@ export default function BuklodSyncCoordinator() {
       }
     };
   }, [online, scheduleSync]);
+
+  // A newly saved action while already connected (including recovery from
+  // a momentary connection loss) should not wait for the two-minute poll.
+  // Ignore retry/removal notifications to avoid a sync feedback loop.
+  useEffect(() => {
+    if (!online || !user?.id) return;
+    let previous = new Map<string, number>();
+    return subscribeOfflineQueue(snapshot => {
+      const next = new Map(snapshot.items.filter(item =>
+        item.userId === user.id && item.attempts === 0 &&
+        item.nextAttemptAt <= Date.now()
+      ).map(item => [item.id,item.updatedAt]));
+      const added = [...next].some(([id,version]) => previous.get(id) !== version);
+      previous = next;
+      if (added && !runningRef.current) scheduleSync();
+    });
+  }, [online, user?.id, scheduleSync]);
 
   useEffect(() => {
     if (!online) {

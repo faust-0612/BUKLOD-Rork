@@ -11,7 +11,9 @@ import { useBuklodScope } from '@/providers/BuklodScopeProvider';
 export function BuklodFaithRouteBoundary({ children }: { children: React.ReactNode }) {
   const { activeScope, loading, refresh } = useBuklodScope();
 
-  if (loading || !activeScope) {
+  // The provider only exposes activeScope for the current account. A
+  // background refresh must not unmount an already authorized reader.
+  if (!activeScope) {
     return (
       <View style={styles.waiting}>
         {loading ? <><ActivityIndicator color="#2F7A4F" />

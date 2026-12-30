@@ -128,9 +128,10 @@ export function BuklodOfflineSyncProvider({
     }
 
     void hydrateCommunityMediaUrlCache();
-    void reloadPending();
+    // Retain the last known UI snapshot if local storage is temporarily unreadable.
+    void reloadPending().catch(() => undefined);
     return subscribePendingActions(() => {
-      void reloadPending();
+      void reloadPending().catch(() => undefined);
     });
   }, [reloadPending]);
 

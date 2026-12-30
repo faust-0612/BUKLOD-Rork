@@ -13,6 +13,9 @@ import {
 } from '@/lib/buklodAiResponseValidation';
 import { pickGeneratedQuestions } from '@/lib/buklodQuestionEngine';
 import { supabase } from '@/lib/supabase';
+import {useAuth} from '@/providers/AuthProvider';
+import {useNetwork} from '@/providers/NetworkProvider';
+import {readLessonLocalDraft,saveLessonLocalDraft,clearLessonLocalDraft} from '@/lib/lessonLocalDraft';
 import { colors } from '@/lib/theme';
 import { warmBuklodAdOpportunity, showBuklodAdOpportunity } from '@/lib/buklodAdOpportunities';
 import type { AIAnswerValidationResult } from '@/types/buklodAiValidation';
@@ -59,7 +62,16 @@ function emptyAnswers(): string[] {
   return ['', '', '', ''];
 }
 
-export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: Props) {
+export function LearningQuestionResponse(props:Props){
+ const {user}=useAuth();
+ return <LearningQuestionResponseContent key={(user?.id??'signed-out')+':'+props.enrollmentId+':'+props.lesson?.id} {...props}/>;
+}
+function LearningQuestionResponseContent({ lesson, enrollmentId, onSubmitted }: Props) {
+  const {user}=useAuth();
+  const {online}=useNetwork();
+  const owner=user?.id??'';
+  const [localSaved,setLocalSaved]=useState(false);
+  const edited=useRef(false);
   const questions = useMemo(
     () =>
       pickGeneratedQuestions({
@@ -99,11 +111,20 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
     let active = true;
 
     const loadExisting = async () => {
-      if (!lesson?.id || !enrollmentId) return;
+      if (!lesson?.id || !enrollmentId || !owner) return;
+      try{
+        const draft=await readLessonLocalDraft(owner,enrollmentId,lesson.id);
+        if(!active)return;
+        if(draft && draft.contentHash===String(lesson.content_hash??'') && !edited.current){
+          setAnswers(draft.answers);setReflection(draft.reflection);setLocalSaved(true);
+        }
+      }catch{if(active)setLoadWarning('Could not restore secure local draft.');}
+      if(!active)return;
+      if(!online){setLoadWarning('Offline: save answers on this device. AI verification and completion need a connection.');return;}
 
       const { data: current, error: authError } = await supabase.auth.getUser();
       if (!active) return;
-      if (authError || !current.user) {
+      if (authError || current.user?.id!==owner) {
         setLoadWarning('Could not check the saved lesson. Sign in or retry with a stable connection.');
         return;
       }
@@ -122,6 +143,13 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
       setLoadWarning('');
 
       if (data) {
+        // An asynchronous status read must never overwrite newly typed input.
+        if(edited.current)return;
+        const local=await readLessonLocalDraft(owner,enrollmentId,lesson.id).catch(()=>null);
+        if(!active||edited.current)return;
+        if(local&&local.contentHash===String(lesson.content_hash??'')){
+          setPreviouslySubmitted(true);setServerReceipt(String(data.id??''));return;
+        }
         const saved = Array.isArray(data.question_answers)
           ? data.question_answers.map((x: any) => String(x ?? ''))
           : [];
@@ -132,19 +160,22 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
       }
     };
 
+    edited.current=false;
+    setLocalSaved(false);
     setAnswers(emptyAnswers());
     setReflection('');
     setPreviouslySubmitted(false);
     setReviewNeeded(false);
     setServerReceipt(null);
     setLoadWarning('');
-    void loadExisting();
+    void loadExisting().catch(()=>{if(active)setLoadWarning('Saved status unavailable. Your answers remain on this device.');});
     return () => {
       active = false;
     };
-  }, [lesson?.id, enrollmentId]);
+  }, [lesson?.id, enrollmentId, owner]);
 
   const updateAnswer = (index: number, value: string) => {
+    edited.current=true;setLocalSaved(false);
     setAnswers((current) => {
       const next = [...current];
       while (next.length < 4) next.push('');
@@ -248,6 +279,15 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
     let completionRpcStarted = false;
 
     try {
+      if(!owner)throw Error('Original account required.');
+      if(!online){
+        await saveLessonLocalDraft(owner,enrollmentId,lesson.id,{answers:normalized,reflection:reflectionText,contentHash:String(lesson.content_hash??'')});
+        setLocalSaved(true);setLoadWarning('Saved offline. Reopen this lesson online to complete AI checking.');
+        Alert.alert('Saved offline','Your answers are saved securely. Online AI checking is still required.');
+        return;
+      }
+      const {data:identity,error:identityError}=await supabase.auth.getUser();
+      if(identityError||identity.user?.id!==owner)throw Error('Original account required.');
       const validated = await validateAllFields(normalized, reflectionText);
       if (!validated) {
         Alert.alert(
@@ -257,6 +297,8 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
         return;
       }
 
+      const {data:verified,error:verificationError}=await supabase.auth.getUser();
+      if(verificationError||verified.user?.id!==owner)throw Error('Original account required.');
       completionRpcStarted = true;
       const { data, error } = await (supabase as any).rpc('complete_my_formation_lesson_v2', {
         p_enrollment_id: enrollmentId,
@@ -272,6 +314,7 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
         throw new Error('No verified lesson receipt was returned. Check your progress before retrying.');
       }
       const approved = result.status === 'approved' || result.auto_approved === true;
+      if(approved){await clearLessonLocalDraft(owner,enrollmentId,lesson.id).catch(()=>undefined);setLocalSaved(false);}
       setPreviouslySubmitted(true);
       setReviewNeeded(!approved);
       setServerReceipt(result.response_id);
@@ -303,10 +346,15 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
       }
     } catch (error: any) {
       let draftSaved = false;
-      if (!completionRpcStarted && !previouslySubmitted) {
+      if (!completionRpcStarted && owner) {
+        try{await saveLessonLocalDraft(owner,enrollmentId,lesson.id,{answers:normalized,reflection:reflectionText,contentHash:String(lesson.content_hash??'')});setLocalSaved(true);}catch{/* retain editor */}
+      }
+      if (online && owner && !completionRpcStarted && !previouslySubmitted) {
         // Never replace an existing (potentially approved) lesson response with a draft.
         // This RPC is authorization-bound and stores answers without approval or points.
         try {
+          const {data:verified,error:verificationError}=await supabase.auth.getUser();
+          if(verificationError||verified.user?.id!==owner)throw Error('Original account required.');
           const { data: draftId, error: draftError } = await (supabase as any).rpc('submit_learning_lesson_response_v1', {
             p_enrollment_id: enrollmentId,
             p_lesson_id: lesson.id,
@@ -392,6 +440,7 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
           multiline
           value={reflection}
           onChangeText={(value) => {
+            edited.current=true;setLocalSaved(false);
             setReflection(value);
             setReflectionValidation(null);
           }}
@@ -418,6 +467,7 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
         </View>
       )}
 
+      {localSaved&&<Text style={styles.helper}>Saved securely on this device • not yet completed</Text>}
       {!!loadWarning && <Text style={styles.helper}>{loadWarning}</Text>}
       <Text style={styles.helper}>Typing answers does not submit them. Tap COMPLETE LESSON and confirm the server receipt before leaving this screen. Revisions are unlimited and do not deduct points.</Text>
       {!!serverReceipt && <Text selectable style={styles.helper}>BUKLOD lesson receipt: {serverReceipt}</Text>}
@@ -429,6 +479,7 @@ export function LearningQuestionResponse({ lesson, enrollmentId, onSubmitted }: 
             ? validating
               ? 'CHECKING...'
               : 'COMPLETING...'
+            : !online ? 'SAVE OFFLINE'
             : previouslySubmitted
               ? 'UPDATE & COMPLETE LESSON'
               : '✓ COMPLETE LESSON'

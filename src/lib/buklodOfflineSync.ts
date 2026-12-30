@@ -314,21 +314,13 @@ export function mergeCommunityFeedPosts<T extends { id?: string | number }>(
 }
 
 async function readPendingActions(): Promise<BuklodPendingAction[]> {
-  try {
-    const raw = await AsyncStorage.getItem(PENDING_KEY);
-    if (!raw) {
-      return [];
-    }
-
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return parsed as BuklodPendingAction[];
-  } catch {
-    return [];
-  }
+  const raw = await AsyncStorage.getItem(PENDING_KEY);
+  if (raw == null) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || parsed.some(row =>
+    !row || typeof row.id !== 'string' || typeof row.type !== 'string'
+  )) throw new Error('Pending action storage is invalid; unsent records preserved.');
+  return parsed as BuklodPendingAction[];
 }
 
 async function writePendingActions(
