@@ -86,15 +86,12 @@ if (homeShortcut.includes('BUKLOD_KINGDOM_HOME_DOOR_R1')) {
 if (homeShortcut.includes('BUKLOD KINGDOM') || homeShortcut.includes("router.push('/games'")) {
   failures.push('Obsolete Kingdom word shortcut returned; use the dedicated Home Hub Kingdom invitation instead.');
 }
-// Owner removed duplicate Profile Kingdom doors. Kingdom is in the hamburger menu; all 13 /games routes stay unchanged.
-requireTokens('src/components/home/BuklodKingdomHubCard.tsx', [
-  'accessibilityLabel="Buksan ang BUKLOD Kingdom"',
-  "router.push('/games' as any)",
-  'Pasukin ang Kingdom',
-]);
+// Owner-approved gameplay retirement; keep all registry, historic route and collectible asset checks.
+requireTokens('src/components/home/BuklodKingdomHubCard.tsx', ['return null']);
+requireTokens('src/app/games/_layout.tsx', ["path.startsWith('/games/')", "path !== '/games/legacy'", "path !== '/games/genesis-collection'", 'Redirect href="/(tabs)/hub"']);
 const homeHub = read('src/app/(tabs)/hub.tsx');
-if (homeHub.includes('BuklodKingdomHubCard')) failures.push('Duplicate Kingdom card returned to Home.');
-requireTokens('src/components/BuklodNavigationSideMenu.tsx', ['BUKLOD Kingdom', "route: '/games'"]);
+if (homeHub.includes('BuklodKingdomHubCard') || homeHub.includes('onKingdom=')) failures.push('Duplicate Kingdom card returned to Home.');
+requireTokens('src/components/BuklodNavigationSideMenu.tsx', ['Badges & Character', "route: '/games/legacy'"]);
 const profileNav = read('src/components/BuklodFoundationWorkspaceNav.tsx');
 if (profileNav.includes('title="BUKLOD Kingdom"')) {
   failures.push('Duplicate Kingdom Profile door resurrected despite owner-approved Home Hub relocation.');
@@ -161,21 +158,32 @@ if (distDir) {
         try { return fs.readFileSync(file, 'utf8'); } catch { return ''; }
       })
       .join('\n');
+    // The owner retired gameplay pages, but badge/character gallery and route
+    // guard must still ship. Expo production uses a single-page Router export.
     for (const token of [
-      'BUKLOD KINGDOM',
-      'A BRIGHTER TOMORROW',
-      'COMING SOON',
-      'TAGALOG GAME GUIDE',
-      'PAANO LARUIN',
-      'Special Character Journey',
+      'Badges & Character',
+      '/games/legacy',
+      '/games/genesis-collection',
+      'Hall of Legacy',
+      'Special Character Collection',
+      'The Collection Vault',
     ]) {
-      if (!compiled.includes(token)) failures.push(`Compiled bundle missing Kingdom token: ${token}`);
+      if (!compiled.includes(token)) failures.push(`Compiled bundle missing retained gallery token: ${token}`);
     }
-    const gameShell = path.join(distDir, 'games', 'index.html');
-    if (!fs.existsSync(gameShell)) failures.push('Compiled web artifact is missing dist/games/index.html.');
-    for (const gameId of GAME_IDS) {
-      const routeShell = path.join(distDir, 'games', gameId, 'index.html');
-      if (!fs.existsSync(routeShell)) failures.push(`Compiled web artifact missing route shell: /games/${gameId}`);
+    if (!walk(distDir).some(file => /buklod-circle-ranks-atlas\.[a-f0-9]+\.webp$/i.test(file))) {
+      failures.push('Compiled web artifact is missing the retained circle rank badge artwork.');
+    }
+    if (!fs.existsSync(path.join(distDir, 'index.html'))) {
+      failures.push('Compiled web artifact is missing its root shell.');
+    }
+    // Only a static export generates a separate shell per route. Require
+    // shells for the retained gallery paths, not the owner-retired games.
+    if (process.env.BUKLOD_WEB_OUTPUT === 'static') {
+      for (const route of ['legacy', 'genesis-collection']) {
+        if (!fs.existsSync(path.join(distDir, 'games', route, 'index.html'))) {
+          failures.push(`Compiled static artifact missing retained gallery shell: /games/${route}`);
+        }
+      }
     }
   }
 }
@@ -183,7 +191,7 @@ if (distDir) {
 for (const failure of failures) console.error(`FAIL: ${failure}`);
 if (failures.length) {
   console.error(`\nKINGDOM GAME RELEASE LOCK FAILED with ${failures.length} blocker(s).`);
-  console.error('DEPLOYMENT MUST STOP. Forward-restore the protected Kingdom/Game layer before publishing.');
+  console.error('DEPLOYMENT MUST STOP. Restore the protected badge/gallery and retirement contract before publishing.');
   process.exit(1);
 }
 

@@ -1,4 +1,4 @@
-import { wallPhotoCapacity, checkWallPhotoCapacity } from '@/lib/communityWallLean';
+import { wallPhotoCapacity, checkWallPhotoCapacity, WALL_TEXT_MAX_CHARS } from '@/lib/communityWallLean';
 import { useRuntimeConfig } from '@/providers/RuntimeConfigProvider';
 import { BuklodExpandableWallCaption } from '@/components/BuklodExpandableWallCaption';
 import { useWallPostStyles } from '@/lib/buklodWallPostStylePersistence';
@@ -456,7 +456,7 @@ export default function PostDetail(){
       authorOnly={!!post.author_only}
       iconColor={theme.textMuted}
       allowPhotoEdit={!communityPostIsVideo(post)}
-      maxChars={12000}
+      maxChars={WALL_TEXT_MAX_CHARS}
       maxPhotos={COMMUNITY_MAX_PHOTOS}
       photos={communityPostEditPhotos(post)}
       onEdit={async (nextBody, nextPhotos) => {

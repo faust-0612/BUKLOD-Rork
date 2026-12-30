@@ -1,0 +1,121 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/data-focus-20261228.json",
+  "objective": "Owner-approved data focus, Wall seven-day logical expiry, long text and consolidated Android/Web candidate.",
+  "baseRef": "0f2e7a90e5a09229f330d63528223f5b9814e9fd",
+  "productionBaselineEvidence": "Dec 18 exact Android 100% workflow 50254560218 and Web workflow 50254564442; live DB migration 20261228120111 verified 136 expired posts, zero eligible.",
+  "chosenApproach": "Existing visibility expiry and storage drain; extend text limits; reconcile game route and badge contract; no native or financial cutover.",
+  "selectionRationale": "Smallest compatible change; preserve shared and protected data, avoid destroying media references.",
+  "alternativeApproaches": [
+    "Physical deletion would cascade or lose references; rejected.",
+    "New scheduling service not needed; existing daily retention job retained."
+  ],
+  "preserveBehaviors": [
+    "Offline Music, decorative badges, BP/QMP and financial records, academic/security/official data, existing Android runtime and Web parity."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "auth-privacy",
+    "release-identity"
+  ],
+  "acceptanceChecks": [
+    "Ordinary posts expire after seven days; existing protected data retained; no eligible old visible posts remain.",
+    "Existing 12,000-character bounded RPCs and client edit allow 24,000.",
+    "Verified compiled Android and Web candidate before OTA."
+  ],
+  "allowedPaths": [
+    "docs/data-focus-20261228.md",
+    "src/app/(tabs)/hub.tsx",
+    "src/app/games/_layout.tsx",
+    "src/app/games/legacy.tsx",
+    "src/app/genesis-kingdom.tsx",
+    "src/app/learn/index.tsx",
+    "src/components/BuklodNavigationSideMenu.tsx",
+    "src/components/home/BuklodKingdomHubCard.tsx",
+    "src/features/season2/world/BuklodSpecialDoorDirectory.tsx",
+    "src/lib/buklodNavigationV2.ts",
+    "supabase/migrations/20261228115257_buklod_ad_telemetry_daily_rollup_20261228.sql",
+    "supabase/pending/data_focus_20261228.sql",
+    "tests/data-focus-20261228.test.mjs",
+    "src/lib/communityWallLean.ts",
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/post/[id].tsx",
+    "src/lib/buklodCommunityPostOwnerActions.ts",
+    "src/app/community/create.tsx",
+    "supabase/migrations/20261228120111_buklod_wall_seven_day_expiry_long_text_20261228.sql",
+    "scripts/game-kingdom-release-contract.mjs",
+    "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+    ".buklod/scopes/data-focus-20261228.json",
+    ".github/workflows/genesis-data-focus-compiled-qa.yml",
+    "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql"
+  ],
+  "regressionTests": [
+    "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+    "tests/data-focus-20261228.test.mjs",
+    "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Consolidate owner-approved gameplay retirement and Wall text/expiry changes without changing native runtime.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Expire ordinary Wall posts using logical deletion and preserve reference-safe storage behavior.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Remove retired game entry points and preserve existing auth/routes and badge access.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "kingdom-character",
+      "reason": "Retire active gameplay while preserving earned badges, historical content and registry assets.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Keep private expiry routine inaccessible to clients, preserve authorization and protected records; extend existing RPC text limits.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+        "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Update historical game release contract for explicit owner-approved retirement while preserving historic assets and all other release checks.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs"
+      ]
+    }
+  ]
+}
