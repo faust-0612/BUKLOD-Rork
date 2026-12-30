@@ -380,6 +380,23 @@ async function webRollbackTarget(baseline,readHash,host,request=fetch,verifyPair
   if(verifyPair)await verifyPair(host(url));
   return id;
 }
+async function webDeploymentInventory(request=fetch){
+  const response=await request('https://api.expo.dev/graphql',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+    headers:{Authorization:'Bearer '+env.EXPO_TOKEN,'Content-Type':'application/json'},
+    body:JSON.stringify({query:`query GenesisHostingDeploymentInventory($appId:String!){
+      app { byId(appId:$appId){ workerDeployments(first:50){
+        edges { node { deploymentIdentifier url } }
+      } } }
+    }`,variables:{appId:project}})
+  });
+  assert(response.ok,'Expo deployment inventory unavailable');
+  const result=await response.json();
+  assert(!result.errors,'Expo deployment inventory query rejected');
+  const rows=result.data?.app?.byId?.workerDeployments?.edges?.map(x=>x.node);
+  assert(Array.isArray(rows)&&rows.length>0&&rows.length<=50,'No bounded deployment inventory');
+  return rows;
+}
 async function deliverApplication(){
   const target=applicationTarget(env);
   const guard=async()=>{
@@ -396,7 +413,7 @@ async function deliverApplication(){
   execFileSync('python3',['-B','-c',"import runpy; runpy.run_path('scripts/verify-genesis-frozen-web-artifact.py')['verify_source']()"]);
   selectExactPlayProfile();
   if(target==='web'){
-    const {readHash,readback,host,waitHosting,webBaseline,webRollbackBaseline,verifyRollbackPair}=require('./genesis-release-web.cjs');
+    const {readHash,readback,host,waitHosting,webBaseline,webRollbackBaseline,verifyRollbackPair,findHostedRollback}=require('./genesis-release-web.cjs');
     const alias='https://buklod.expo.app';
     const tmp=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
     try{
@@ -405,34 +422,52 @@ async function deliverApplication(){
       const baseline=await readHash(alias+'/');
       if(baseline!==inventory['dist/index.html']){
         assert([webBaseline,webRollbackBaseline].includes(baseline),'Unexpected public Web baseline');
-        let rollbackOrigin;
-        const previous=await webRollbackTarget(webRollbackBaseline,readHash,host,fetch,async origin=>{
-          await verifyRollbackPair(alias,origin,[baseline],webRollbackBaseline);
-          rollbackOrigin=origin;
-        });
-        const oldHash=async()=>{
-          const value=await readHash(alias+'/');
-          return value===webRollbackBaseline?baseline:value;
-        };
-        console.log('Verified rollback deployment',previous);
+        const routeBefore=await webRollbackTarget(null,readHash,host);
+        const rollback=await findHostedRollback(await webDeploymentInventory(),alias,baseline,routeBefore);
+        const previous=rollback.id;
+        console.log('Verified exact public rollback deployment',previous,'registered',routeBefore);
         const preview=cli('deploy','--export-dir',path.basename(tmp)+'/dist','--environment','production');
         assert.match(preview.identifier,/^[a-z0-9-]{4,100}$/);
         console.log('Preview',preview.identifier);
-        await readback(host(preview.url),inventory,fetch);
+        const previewOrigin=host(preview.url);
+        assert.equal(previewOrigin,'https://buklod--'+preview.identifier+'.expo.app');
+        const expected=inventory['dist/index.html'];
+        // Immutable preview routing can return a previously observed entrypoint
+        // during propagation. Never accept it as the candidate.
+        await waitHosting(async()=>{
+          const value=await readHash(previewOrigin+'/');
+          return [webBaseline,webRollbackBaseline].includes(value)?baseline:value;
+        },baseline,expected);
+        await readback(previewOrigin,inventory,fetch);
         await guard();
         assert.equal(await readHash(alias+'/'),baseline);
+        assert.equal(await webRollbackTarget(null,readHash,host),routeBefore);
         assert.notEqual(previous,preview.identifier);
-        cli('deploy:alias','--prod','--id',preview.identifier);
+        if(routeBefore!==previous){
+          // Align the provider registry to the exact app already served publicly.
+          // No content change: same immutable HTML and bundle were verified above.
+          cli('deploy:alias','--prod','--id',previous);
+          assert.equal(await webRollbackTarget(baseline,readHash,host),previous);
+          await verifyRollbackPair(alias,rollback.origin,[baseline],baseline);
+          console.log('Reconciled production rollback registry',previous);
+        }
+        await guard();
+        assert.equal(await webRollbackTarget(baseline,readHash,host),previous);
+        assert.equal(await readHash(alias+'/'),baseline);
         try{
-          await waitHosting(oldHash,baseline,inventory['dist/index.html']);
+          cli('deploy:alias','--prod','--id',preview.identifier);
+          await waitHosting(()=>readHash(alias+'/'),baseline,expected);
           await readback(alias,inventory,fetch);
+          assert.equal(await webRollbackTarget(expected,readHash,host),preview.identifier);
         }catch(error){
           await guard();
           const current=await webRollbackTarget(null,readHash,host);
-          assert.equal(current,preview.identifier,'Alias changed during verification');
-          cli('deploy:alias','--prod','--id',previous);
-          await waitHosting(oldHash,inventory['dist/index.html'],baseline);
-          await verifyRollbackPair(alias,rollbackOrigin,[webBaseline,webRollbackBaseline],webRollbackBaseline);
+          if(current===preview.identifier){
+            cli('deploy:alias','--prod','--id',previous);
+            await waitHosting(()=>readHash(alias+'/'),expected,baseline);
+          }else assert.equal(current,previous,'Alias changed during verification');
+          assert.equal(await webRollbackTarget(baseline,readHash,host),previous);
+          await verifyRollbackPair(alias,rollback.origin,[baseline],baseline);
           throw error;
         }
       }else{
@@ -461,4 +496,4 @@ async function deliverApplication(){
   await verifyBytes(live,policy.bundle);
   console.log('Verified production Android',100,b.updateId,policy.bundle);
 }
-Object.assign(module.exports,{applicationTarget,deliverApplication,webRollbackTarget});
+Object.assign(module.exports,{applicationTarget,deliverApplication,webRollbackTarget,webDeploymentInventory});
