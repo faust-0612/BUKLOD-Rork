@@ -395,7 +395,7 @@ async function deliverApplication(){
   execFileSync('python3',['-B','-c',"import runpy; runpy.run_path('scripts/verify-genesis-frozen-web-artifact.py')['verify_source']()"]);
   selectExactPlayProfile();
   if(target==='web'){
-    const {readHash,readback,host,waitHosting}=require('./genesis-release-web.cjs');
+    const {readHash,readback,host,waitHosting,webBaseline}=require('./genesis-release-web.cjs');
     const alias='https://buklod.expo.app';
     const tmp=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
     try{
@@ -403,7 +403,7 @@ async function deliverApplication(){
         {encoding:'utf8',env:{PATH:env.PATH,GITHUB_TOKEN:env.GITHUB_TOKEN}}));
       const baseline=await readHash(alias+'/');
       if(baseline!==inventory['dist/index.html']){
-        assert.equal(baseline,'6431b75d5a3e6fc2aa47c6ceb68c573c2222805f567fc784392f1ad78b2c603b');
+        assert.equal(baseline,webBaseline);
         const previous=await webRollbackTarget(baseline,readHash,host);
         console.log('Verified rollback deployment',previous);
         const preview=cli('deploy','--export-dir',path.basename(tmp)+'/dist','--environment','production');
