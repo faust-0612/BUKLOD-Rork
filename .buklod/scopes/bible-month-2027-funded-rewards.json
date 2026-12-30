@@ -1,8 +1,8 @@
 {
   "contractVersion": 2,
-  "objective": "January 2027 Bible Month challenge using existing verified faith BP; show standings and official winners; winning members claim through existing verified funded reward cash and GCash withdrawal.",
+  "objective": "January 2027 Bible Month funded rewards and June 12 2027 MZB Anniversary free sponsored smartphone giveaway using existing verified activity records, privacy-safe claims and official winner notifications.",
   "baseRef": "b2cc3121be0fa6ad0ac66450646d1e5c8d369a09",
-  "productionBaselineEvidence": "Dec 30 2026 read-only GitHub main and BUKLOD Connect production Supabase inspection: canonical funded admin reward RPC, wallet, withdrawal and payout profile exist; economy, withdrawal, payout processing and admin funding controls are OFF; minimum PHP200; verified funding remaining PHP0. No live runtime fingerprint or device verification for this DEV patch. Read-only ranking query returned zero before event. Read-only synthetic fixture returned all eight correct award slots. MAIN advanced through unrelated lean delivery PR #1371; affected files unchanged by compare. Dec 30 prize revision verified event RPC is not installed in live Supabase; current PHP200 minimum remains unchanged.",
+  "productionBaselineEvidence": "Dec 30 2026 read-only GitHub main and BUKLOD Connect production Supabase inspection: canonical funded admin reward RPC, wallet, withdrawal and payout profile exist; economy, withdrawal, payout processing and admin funding controls are OFF; minimum PHP200; verified funding remaining PHP0. No live runtime fingerprint or device verification for this DEV patch. Read-only ranking query returned zero before event. Read-only synthetic fixture returned all eight correct award slots. MAIN advanced through unrelated lean delivery PR #1371; affected files unchanged by compare. Dec 30 prize revision verified event RPC is not installed in live Supabase; current PHP200 minimum remains unchanged. MZB: canonical activity ledger columns and sha256/gen_random_uuid verified read-only; no live event RPCs, sponsor authorization, migrated isolated test, RC or deployed device evidence.",
   "allowedPaths": [
     ".buklod/scopes/bible-month-2027-funded-rewards.json",
     "src/app/faith/bible-month.tsx",
@@ -10,7 +10,11 @@
     "src/components/bible/BuklodBibleEventsHomeCard.tsx",
     "supabase/migrations/20261230064000_buklod_bible_month_2027.sql",
     "supabase/tests/buklod_bible_month_2027_faith_reward_security.sql",
-    "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs"
+    "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs",
+    "src/app/events/mzb-anniversary.tsx",
+    "supabase/migrations/20261230070000_mzb_anniversary_2027_giveaway.sql",
+    "supabase/tests/mzb_anniversary_2027_giveaway_security.sql",
+    "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
   ],
   "acceptanceChecks": [
     "Fixed Manila Jan 1 through Jan 31 date window and existing allowed BP sources only; exclude admin and inactive accounts.",
@@ -18,51 +22,65 @@
     "No automatic funding, global minimum, or finance flag changes.",
     "Authorized publish is one atomic idempotent batch through existing verified funding RPC after close; existing minimum and processing controls must permit winners to withdraw.",
     "Winner claim routes to existing GCash payout profile; no new PII capture or withdrawal pipeline.",
-    "Home/Bible events entry works without new home queries; on-demand standings cap at 20; no polling."
+    "Home/Bible events entry works without new home queries; on-demand standings cap at 20; no polling.",
+    "Free MZB entry with explicit opt-in, confirmed sponsor and regulator authorization reference; no payment, no ad/referral/login/reaction farming.",
+    "One unique numbered slot per valid existing primary activity credit, at most five per Manila day; late joiners count eligible credits in the published authorized window; no join-date weighting.",
+    "One admin-triggered server random draw on or after June 12, 2027; every valid slot equally weighted, final result immutable and retry-safe.",
+    "Notifications on finalization; only smartphone winner supplies shipping details; private admin fulfillment only.",
+    "MZB Home visibility uses cached boolean, no polling, own slots paginated to 30."
   ],
-  "chosenApproach": "One event snapshot with read-only scoreboard and atomic admin announcement via existing funded reward and canonical withdrawal; compact entry through current Bible events home and page.",
-  "selectionRationale": "Existing canonical cash pipeline has identity, verified funding, wallet, duplicate and payout protections; avoid changing financial controls to meet event deadlines.",
+  "chosenApproach": "One event snapshot with read-only scoreboard and atomic admin announcement via existing funded reward and canonical withdrawal; compact entry through current Bible events home and page. MZB uses minimal private numbered-slot records linked to existing awards; lazy assignment plus final reconciliation, immutable draw and winner-only delivery.",
+  "selectionRationale": "Existing canonical cash pipeline has identity, verified funding, wallet, duplicate and payout protections; avoid changing financial controls to meet event deadlines. Avoid separate activity tracking, paid entries, recurring tasks and storage of nonwinner personal details.",
   "alternativeApproaches": [
     "Separate GCash collection/payment pipeline: rejected because it duplicates sensitive payout records and risks double payment.",
-    "Direct BP-to-cash conversion or bypass global withdrawal minimum: rejected because it defeats existing verified funding policy."
+    "Direct BP-to-cash conversion or bypass global withdrawal minimum: rejected because it defeats existing verified funding policy.",
+    "Paid raffle or independent points tracker: rejected for regulatory risk, duplicated ledger and unnecessary resource usage."
   ],
   "preserveBehaviors": [
     "Existing Bible flash and arena challenges intact.",
     "Existing BP rules and claim flow unchanged.",
     "Existing canonical cash full-balance withdrawal, GCash identity, minimum, funding, controls and manual payout review intact.",
-    "No ad, media, auth, academic, or unrelated release modification."
+    "No ad, media, auth, academic, or unrelated release modification.",
+    "MZB does not change points, BP awards, money or existing academic/faith activity behavior."
   ],
   "riskAreas": [
     "faith-cluster",
     "cash-funding-integrity",
     "withdrawal-eligibility",
     "backend-security",
-    "navigation-privacy"
+    "navigation-privacy",
+    "giveaway-draw-integrity",
+    "winner-delivery-privacy"
   ],
   "regressionTests": [
     "supabase/tests/buklod_bible_month_2027_faith_reward_security.sql",
-    "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs"
+    "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs",
+    "supabase/tests/mzb_anniversary_2027_giveaway_security.sql",
+    "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
   ],
   "lockedFeatureChanges": [
     {
       "id": "app-runtime",
-      "reason": "Add scoped event UI and existing activity ranking only.",
+      "reason": "Add scoped event UI, cached event visibility, activity-based eligible slots and Bible Month ranking only.",
       "preservedBehaviors": [
         "All prior Bible events and existing rewards are preserved."
       ],
       "tests": [
         "supabase/tests/buklod_bible_month_2027_faith_reward_security.sql",
-        "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs"
+        "tests/buklod-bible-month-2027-faith-reward-navigation.test.mjs",
+        "supabase/tests/mzb_anniversary_2027_giveaway_security.sql",
+        "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
       ]
     },
     {
       "id": "backend-security",
-      "reason": "Private winner snapshot and auth-guarded event read/publication RPC.",
+      "reason": "Private result snapshots, server-side draw, auth-guarded event RPCs and winner-only fulfillment.",
       "preservedBehaviors": [
         "Existing RLS, financial controls and canonical reward ledger remain unchanged."
       ],
       "tests": [
-        "supabase/tests/buklod_bible_month_2027_faith_reward_security.sql"
+        "supabase/tests/buklod_bible_month_2027_faith_reward_security.sql",
+        "supabase/tests/mzb_anniversary_2027_giveaway_security.sql"
       ]
     }
   ]

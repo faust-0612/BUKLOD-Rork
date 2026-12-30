@@ -181,6 +181,11 @@ begin
  end loop;
  insert into private.buklod_bible_month_2027_results(published_by,awards,leaderboard)
  values(v_actor,v_awards,v_board);
+ insert into public.notifications(user_id,title,body,kind,data)
+ select distinct (a->>'user_id')::uuid,'BUKLOD Bible Month winner!',
+  'Your official prize is available through the existing GCash withdrawal process. Open the event to claim.',
+  'bible_month_winner',jsonb_build_object('route','/faith/bible-month')
+ from jsonb_array_elements(v_awards) a;
  return jsonb_build_object('published',true,'awards',jsonb_array_length(v_awards),'total_centavos',v_total);
 end; $$;
 revoke all on function public.admin_publish_buklod_bible_month_2027_v1(uuid) from public,anon;

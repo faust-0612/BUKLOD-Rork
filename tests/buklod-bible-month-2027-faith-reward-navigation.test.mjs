@@ -52,3 +52,10 @@ test('claim only for published recipient, reuses one existing GCash payout, no d
  assert.match(home,/router\.push\('\/faith\/bible-events'/);
  assert.match(bible,/<BibleMonthEntry\s*\/>/);
 });
+
+test('official winner notification is issued once per recipient in atomic funded publication',()=>{
+ const publish=sql.split('create function public.admin_publish_buklod_bible_month_2027_v1')[1];
+ assert.ok(publish.indexOf('idempotent_replay')<publish.indexOf('insert into public.notifications'));
+ assert.match(publish,/select distinct \(a->>'user_id'\)::uuid/);
+ assert.match(publish,/'route','\/faith\/bible-month'/);
+});
