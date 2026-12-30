@@ -1,3 +1,4 @@
+import { BibleMonthEntry } from '@/components/bible/BuklodBibleEventsHomeCard';
 import React,{useCallback,useEffect,useState} from 'react';
 import {ActivityIndicator,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {router,useFocusEffect} from 'expo-router';
@@ -53,6 +54,7 @@ export default function BibleEvents(){
   <Pressable onPress={()=>router.back()}><Text style={s.heading}>← Back</Text></Pressable>
   <View style={s.hero}><Text style={s.title}>BUKLOD BIBLE CHALLENGES</Text>
    <Text style={s.heroText}>Surprise Flash • Monthly Bible Arena • Noncash bonus BP</Text></View>
+  <BibleMonthEntry />
   {loading?<ActivityIndicator/>:null}
   {message?<Text accessibilityRole="alert" style={s.note}>{message}</Text>:null}
   {!loading&&events.length===0?<View style={s.card}><Text style={s.heading}>No event scheduled yet.</Text></View>:null}
@@ -91,3 +93,4 @@ const s=StyleSheet.create({page:{padding:15,paddingBottom:55,gap:12,backgroundCo
  question:{gap:7,padding:10,backgroundColor:'#F4F9F5',borderRadius:10},choice:{padding:10,borderWidth:1,borderColor:'#D0E1D3',borderRadius:9},
  selected:{backgroundColor:'#D6F3DE',borderColor:'#228A52'},action:{backgroundColor:'#157847',padding:13,borderRadius:10,alignItems:'center'},
  actionText:{color:'white',fontSize:12,fontWeight:'900'}});
+

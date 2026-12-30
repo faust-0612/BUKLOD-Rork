@@ -18,14 +18,24 @@ export default function BuklodBibleEventsHomeCard(){
   })();
   return ()=>{mounted=false;};
  },[]));
- return <Pressable accessibilityRole="button" accessibilityLabel="Open Flash and Monthly Bible Arena"
+ return <View style={{gap:6}}>
+  {Date.now() >= Date.parse('2026-12-30T00:00:00+08:00') && Date.now() < Date.parse('2027-03-01T00:00:00+08:00') ? <BibleMonthEntry /> : null}
+  <Pressable accessibilityRole="button" accessibilityLabel="Open Flash and Monthly Bible Arena"
    style={s.card} onPress={()=>router.push('/faith/bible-events' as any)}>
   <MaterialCommunityIcons name={event?.live?'lightning-bolt':'trophy-award'} size={25} color="#F6D98A"/>
   <View style={s.text}><Text style={s.heading}>{event?.live?'LIVE BIBLE CHALLENGE':event?'UPCOMING BIBLE CHALLENGE':'BIBLE CHALLENGES'}</Text>
    <Text style={s.note}>{event?'Join or follow this event':'Flash Bible Challenge & Monthly Bible Arena · Bonus BP'}</Text>
   </View>
   <MaterialCommunityIcons name="chevron-right" size={20} color="#F6D98A"/>
+ </Pressable></View>;
+}
+export function BibleMonthEntry(){
+ return <Pressable accessibilityRole="button" accessibilityLabel="Open BUKLOD Bible Month 2027 standings and prizes" style={[s.card,{backgroundColor:'#174D38'}]} onPress={()=>router.push('/faith/bible-month' as any)}>
+  <MaterialCommunityIcons name="trophy-award" size={25} color="#F6D98A"/>
+  <View style={s.text}><Text style={s.heading}>BUKLOD BIBLE MONTH 2027</Text><Text style={s.note}>Jan 1–31 · ₱1,500 prize pool · View standings & winners</Text></View>
+  <MaterialCommunityIcons name="chevron-right" size={20} color="#F6D98A"/>
  </Pressable>;
 }
 const s=StyleSheet.create({card:{backgroundColor:'#234B68',padding:12,borderRadius:13,flexDirection:'row',alignItems:'center',gap:9},
  text:{flex:1,gap:3},heading:{color:'#FFEEB3',fontWeight:'900',fontSize:13},note:{color:'#E3EDF4',fontSize:11}});
+
