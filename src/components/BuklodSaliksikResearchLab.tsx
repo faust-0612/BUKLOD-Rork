@@ -13,6 +13,11 @@ const methods:{id:SaliksikResearchMethod;title:string}[]=[
  {id:'comparative',title:'Comparative'},{id:'practical',title:'Practical'},
  {id:'education',title:'Christian Education'},{id:'mission_leadership',title:'Mission/Leadership'},
 ];
+const guidedQuestions=[
+ {question:'Sino ang Salita na tinutukoy sa Juan 1:1?',reference:'Juan 1:1-14'},
+ {question:'Ano ang itinuturo ng Biblia tungkol sa pananampalataya at mga gawa?',reference:'Santiago 2:14-26'},
+ {question:'Ano ang matututuhan natin sa pagtitiwala ni Abraham sa Diyos?',reference:'Genesis 12:1-9'},
+];
 type Props={scopeId:string;onPublished:()=>Promise<void>};
 export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
  const [question,setQuestion]=useState('');
@@ -70,12 +75,12 @@ export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
    if(pending?.request_id){resumed.current=true;void advance(pending.request_id);}
   });
  },[advance,reload]);
- const submit=async()=>{
+ const submit=async(selectedQuestion=question,selectedReference=reference,selectedMethod=method)=>{
   if(!alive.current)return;
-  if(busy||question.trim().length<12||!scopeId)return;
+  if(busy||running.current||selectedQuestion.trim().length<12||!scopeId)return;
   setBusy(true);setNotice('');
   try{
-   const r=await saliksikRequestResearch(scopeId,question,reference,method);
+   const r=await saliksikRequestResearch(scopeId,selectedQuestion,selectedReference,selectedMethod);
    if(!alive.current)return;
    if(r.status==='ready'){
     setNotice('Umiiral na ang verified research. Makikita ito sa catalog.');
@@ -89,6 +94,13 @@ export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
   }finally{if(alive.current&&!running.current)setBusy(false);}
  };
  return <View style={styles.card}>
+  <Text style={styles.title}>Simulan ang iyong pagtuklas</Text>
+  <Text style={styles.sub}>Pumili ng tanong. Hindi kailangan ng malalim na kaalaman sa Biblia. Gagabayan ka mula sa pagtuklas hanggang sa sariling pagsusuri.</Text>
+  {guidedQuestions.map(item=><Pressable key={item.reference} accessibilityRole="button" disabled={busy}
+   style={[styles.guided,busy&&styles.disabled]} onPress={()=>void submit(item.question,item.reference,'exegetical')}>
+   <Text style={styles.caption}>{item.question}</Text>
+   <Text style={styles.sub}>{item.reference} · Simulan ang pagtuklas</Text>
+  </Pressable>)}
   <View style={styles.row}>
    <MaterialCommunityIcons name="book-search" color={green} size={25}/>
    <View style={styles.expand}>
@@ -130,6 +142,7 @@ export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
  </View>;
 }
 const styles=StyleSheet.create({
+ guided:{padding:12,gap:5,borderWidth:1,borderColor:'#BFD8C9',borderRadius:10,backgroundColor:'#F9FCFA'},
  card:{backgroundColor:'#fff',borderColor:'#D9E8DE',borderWidth:1,borderRadius:14,padding:13,gap:10},
  row:{flexDirection:'row',alignItems:'center',gap:9},expand:{flex:1},
  title:{color:'#153E29',fontSize:17,fontWeight:'800'},
