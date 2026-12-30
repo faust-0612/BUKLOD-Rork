@@ -152,6 +152,9 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
     unlocked:entries.length===9&&entries.every(x=>x.completed),
    };
   });
+ const nextInvestigation=catalog.find(x=>!x.completed&&x.tier==='discover')
+  ??catalog.find(x=>!x.completed&&x.tier==='investigate')
+  ??catalog.find(x=>!x.completed&&x.tier==='master');
  const current=catalog.find(x=>x.id===detail?.id);
  const remediation:Record<string,string>={
   understanding:'Read the main thesis in short sections and explain each in your own words.',
@@ -175,11 +178,17 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
     <Pressable onPress={()=>void load()}><Text style={styles.link}>RETRY</Text></Pressable></View>:null}
   {loading?<ActivityIndicator color={green}/>:null}
   {!detail?<View style={styles.stack}>
-    <BuklodSaliksikResearchLab scopeId={scopeId} onPublished={load}/>
+   {nextInvestigation?<Pressable style={styles.card} accessibilityRole="button" disabled={busy}
+    onPress={()=>void open(nextInvestigation)}>
+    <Text style={styles.tier}>IPAGPATULOY ANG PAGTUKLAS</Text>
+    <Text style={styles.cardTitle}>{nextInvestigation.title}</Text>
+    <Text style={styles.small}>{nextInvestigation.summary}</Text>
+    <Text style={styles.hint}>Simulan ang susunod na investigation →</Text>
+   </Pressable>:null}
    {!loading&&catalog.length===0?<View style={styles.card}>
      <MaterialCommunityIcons name="book-clock-outline" size={27} color={green}/>
      <Text style={styles.cardTitle}>Wala pang available na investigation.</Text>
-     <Text style={styles.small}>Hindi pa nailalathala o na-activate ang SALIKSIK. Ipapakita ang mga verified investigations kapag ready na.</Text>
+     <Text style={styles.small}>Pumili ng research question sa ibaba. Lalabas dito ang investigation kapag pumasa na sa source verification.</Text>
    </View>:null}
    {collectionProgress.map(progress=><View key={'manuscript-'+progress.id} style={styles.card}>
      <View style={styles.cardTop}>
@@ -211,6 +220,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
      <Text style={styles.small}>{item.summary}</Text>
      <Text style={styles.hint}>{item.completed?'Completed • Points already verified':'Open investigation • '+item.collection_title}</Text>
     </Pressable>)}
+   <BuklodSaliksikResearchLab scopeId={scopeId} onPublished={load}/>
   </View>:null}
   {detail&&!session&&!result?<View style={styles.card}>
    <Text style={styles.tier}>STUDY BEFORE ASSESSMENT</Text>
@@ -285,7 +295,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
        <Text key={key} style={styles.noteText}>• {nameOf(key)}: {remediation[key]}</Text>)}
      </View>:null}</>}
    {!result.passed?<Text style={styles.small}>Puwedeng mag-aral kahit kailan. Sa graded retake: 10-minute review interval at hanggang 3 failed attempts bawat Manila day upang maiwasan ang points farming.</Text>:null}
-   {!result.passed?<Pressable style={styles.primary} onPress={()=>{setResult(null);void start();}}>
+   {!result.passed?<Pressable style={styles.primary} onPress={()=>setResult(null)}>
      <Text style={styles.primaryText}>REVIEW AND TRY AGAIN</Text></Pressable>:null}
    <Pressable style={styles.secondary} onPress={close}><Text style={styles.secondaryText}>BACK TO INVESTIGATIONS</Text></Pressable>
   </View>:null}
