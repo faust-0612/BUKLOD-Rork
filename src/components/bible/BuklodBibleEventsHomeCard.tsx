@@ -32,7 +32,7 @@ export default function BuklodBibleEventsHomeCard(){
 export function BibleMonthEntry(){
  return <Pressable accessibilityRole="button" accessibilityLabel="Open BUKLOD Bible Month 2027 standings and prizes" style={[s.card,{backgroundColor:'#174D38'}]} onPress={()=>router.push('/faith/bible-month' as any)}>
   <MaterialCommunityIcons name="trophy-award" size={25} color="#F6D98A"/>
-  <View style={s.text}><Text style={s.heading}>BUKLOD BIBLE MONTH 2027</Text><Text style={s.note}>Jan 1–31 · ₱1,500 prize pool · View standings & winners</Text></View>
+  <View style={s.text}><Text style={s.heading}>BUKLOD BIBLE MONTH 2027</Text><Text style={s.note}>Jan 1–31 · ₱3,100 prize pool · View standings & winners</Text></View>
   <MaterialCommunityIcons name="chevron-right" size={20} color="#F6D98A"/>
  </Pressable>;
 }

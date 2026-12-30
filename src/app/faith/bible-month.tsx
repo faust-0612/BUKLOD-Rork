@@ -15,8 +15,8 @@ type Budget = { id: string; status: string; remaining_centavos: number; source_r
 type Funding = { enabled: boolean; economics_enabled: boolean; withdrawals_enabled: boolean; budgets: Budget[] };
 const php = (cents: number) => '₱' + (cents / 100).toLocaleString('en-PH');
 const prizes = [
-  'Champion ₱500 · Second ₱300 · Third ₱200',
-  '₱100 each: Faithful Bible Reader, SALIKSIK, Word, ABAKA, BUKLOD Lesson',
+  'Champion ₱1,000 · Second ₱700 · Third ₱400',
+  '₱200 consolation awards each: Faithful Bible Reader, SALIKSIK, Word, ABAKA, BUKLOD Lesson',
 ];
 
 function Button({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
@@ -104,13 +104,13 @@ export default function BibleMonth2027() {
     <View style={s.hero}>
       <Text style={s.title}>BUKLOD BIBLE MONTH 2027</Text>
       <Text style={s.heroText}>Know the Word. Live the Word.</Text>
-      <Text style={s.heroText}>January 1–31 · ₱1,500 total prize pool</Text>
+      <Text style={s.heroText}>January 1–31 · ₱3,100 total prize pool</Text>
     </View>
     <View style={s.card}>
       <Text style={s.heading}>Prizes</Text>
       {prizes.map(p => <Text key={p} style={s.note}>{p}</Text>)}
       <Text style={s.note}>No registration. Earn existing verified BP in Daily Bible Reading, Word, ABAKA, BUKLOD Lessons and SALIKSIK. Other points do not count. Earned BP count whether claimed or pending claim.</Text>
-      <Text style={s.note}>Overall: total BP, active days, earliest last qualifying credit. Reader and Word: active days, then BP. Other special awards: category BP. A category without eligible points has no winner.</Text>
+      <Text style={s.note}>Overall: total BP, active days, earliest last qualifying credit. Reader and Word: active days, then BP. Other consolation awards: category BP. A category without eligible points has no winner.</Text>
     </View>
     {!uid ? <Text style={s.note}>Sign in to see rankings.</Text> : null}
     {loading ? <ActivityIndicator color="#1D6842" /> : null}

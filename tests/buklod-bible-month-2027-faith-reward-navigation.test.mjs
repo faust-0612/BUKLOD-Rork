@@ -14,13 +14,19 @@ test('January source uses Manila half-open dates and only allowed existing earne
  assert.doesNotMatch(sql, /r36_publish_wall|r36_engager|ad_claim|referral_qualified/);
  assert.match(sql,/not public\.buklod_is_official_system_admin\(s\.user_id\)/);
 });
-test('eight fixed award slots, total <= PHP 1500; zero score is never selected',()=>{
+test('eight fixed award slots, total <= PHP 3100; zero score is never selected',()=>{
  const definition=sql.split('slots as (')[1].split('picks as (')[0];
  const slots=[...definition.matchAll(/\('([^']+)','[^']+',([1-8]),(\d+)::bigint\)/g)];
  assert.equal(slots.length,8);
  assert.equal(new Set(slots.map(x=>x[1])).size,8);
- assert.deepEqual(slots.map(x=>Number(x[3])),[50000,30000,20000,10000,10000,10000,10000,10000]);
- assert.equal(slots.reduce((n,x)=>n+Number(x[3]),0),150000);
+ assert.deepEqual(slots.map(x=>Number(x[3])),[100000,70000,40000,20000,20000,20000,20000,20000]);
+ assert.equal(slots.reduce((n,x)=>n+Number(x[3]),0),310000);
+ assert.ok(slots.every(x=>Number(x[3])>=20000));
+ assert.match(sql,/v_total>310000/);
+ assert.ok(screen.includes("Champion ₱1,000 · Second ₱700 · Third ₱400"));
+ assert.ok(screen.includes("₱200 consolation awards each"));
+ assert.ok(screen.includes("₱3,100 total prize pool"));
+ assert.ok(home.includes("₱3,100 prize pool"));
  assert.match(sql,/from picks where score>0/);
  assert.match(sql,/row_number\(\) over\(partition by code order by score desc/);
 });

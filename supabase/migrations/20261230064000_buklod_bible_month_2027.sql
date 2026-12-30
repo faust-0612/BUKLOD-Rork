@@ -68,13 +68,13 @@ returns table(award_code text,award_label text,award_order integer,user_id uuid,
 language sql stable set search_path='' as $$
  with ranked as materialized (select * from private.buklod_bible_month_2027_rankings()),
  slots as (
-  select * from (values ('champion','Champion',1,50000::bigint),
-   ('second','Second Place',2,30000::bigint),('third','Third Place',3,20000::bigint),
-   ('reader','Most Faithful Bible Reader',4,10000::bigint),
-   ('saliksik','Most Outstanding SALIKSIK Participant',5,10000::bigint),
-   ('word','Most Consistent Word Participant',6,10000::bigint),
-   ('abaka','Most Active ABAKA Participant',7,10000::bigint),
-   ('lesson','Most Outstanding BUKLOD Lesson Learner',8,10000::bigint))
+  select * from (values ('champion','Champion',1,100000::bigint),
+   ('second','Second Place',2,70000::bigint),('third','Third Place',3,40000::bigint),
+   ('reader','Most Faithful Bible Reader',4,20000::bigint),
+   ('saliksik','Most Outstanding SALIKSIK Participant',5,20000::bigint),
+   ('word','Most Consistent Word Participant',6,20000::bigint),
+   ('abaka','Most Active ABAKA Participant',7,20000::bigint),
+   ('lesson','Most Outstanding BUKLOD Lesson Learner',8,20000::bigint))
    v(code,label,ord,amount)
  ), picks as (
   select s.*,r.user_id,r.display_name,r.total_bp,r.active_days,r.last_credit,
@@ -156,7 +156,7 @@ begin
     'total_bp',r.total_bp) order by r.place),'[]'::jsonb)
    from (select * from private.buklod_bible_month_2027_rankings() order by place limit 20) r)
  into v_awards,v_total,v_board from private.buklod_bible_month_2027_awards() a;
- if v_total>150000 then raise exception 'Prize budget exceeded'; end if;
+ if v_total>310000 then raise exception 'Prize budget exceeded'; end if;
  -- Do not announce a cash prize a winner cannot withdraw because of the
  -- existing minimum. Aggregate multiple awards for the same member.
  select min(total) into v_min from (

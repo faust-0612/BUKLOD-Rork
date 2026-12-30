@@ -16,7 +16,7 @@ begin
  end if;
  select count(*),coalesce(sum(amount_centavos),0) into v_count,v_total
  from private.buklod_bible_month_2027_awards();
- if v_count>8 or v_total>150000 or exists(
+ if v_count>8 or v_total>310000 or exists(
   select 1 from private.buklod_bible_month_2027_rankings() r
   where r.total_bp<=0 or public.buklod_is_official_system_admin(r.user_id)) then
   raise exception 'Invalid prize selection or protected admin included';

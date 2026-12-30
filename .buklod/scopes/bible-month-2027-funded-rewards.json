@@ -2,7 +2,7 @@
   "contractVersion": 2,
   "objective": "January 2027 Bible Month challenge using existing verified faith BP; show standings and official winners; winning members claim through existing verified funded reward cash and GCash withdrawal.",
   "baseRef": "b2cc3121be0fa6ad0ac66450646d1e5c8d369a09",
-  "productionBaselineEvidence": "Dec 30 2026 read-only GitHub main and BUKLOD Connect production Supabase inspection: canonical funded admin reward RPC, wallet, withdrawal and payout profile exist; economy, withdrawal, payout processing and admin funding controls are OFF; minimum PHP200; verified funding remaining PHP0. No live runtime fingerprint or device verification for this DEV patch. Read-only ranking query returned zero before event. Read-only synthetic fixture returned all eight correct award slots. MAIN advanced through unrelated lean delivery PR #1371; affected files unchanged by compare.",
+  "productionBaselineEvidence": "Dec 30 2026 read-only GitHub main and BUKLOD Connect production Supabase inspection: canonical funded admin reward RPC, wallet, withdrawal and payout profile exist; economy, withdrawal, payout processing and admin funding controls are OFF; minimum PHP200; verified funding remaining PHP0. No live runtime fingerprint or device verification for this DEV patch. Read-only ranking query returned zero before event. Read-only synthetic fixture returned all eight correct award slots. MAIN advanced through unrelated lean delivery PR #1371; affected files unchanged by compare. Dec 30 prize revision verified event RPC is not installed in live Supabase; current PHP200 minimum remains unchanged.",
   "allowedPaths": [
     ".buklod/scopes/bible-month-2027-funded-rewards.json",
     "src/app/faith/bible-month.tsx",
@@ -14,7 +14,7 @@
   ],
   "acceptanceChecks": [
     "Fixed Manila Jan 1 through Jan 31 date window and existing allowed BP sources only; exclude admin and inactive accounts.",
-    "Top three overall and five special prizes, total at most PHP1500; no zero-score winner.",
+    "Owner-approved prizes: PHP1000/700/400 and five PHP200 consolation awards, total at most PHP3100; no zero-score winner.",
     "No automatic funding, global minimum, or finance flag changes.",
     "Authorized publish is one atomic idempotent batch through existing verified funding RPC after close; existing minimum and processing controls must permit winners to withdraw.",
     "Winner claim routes to existing GCash payout profile; no new PII capture or withdrawal pipeline.",
