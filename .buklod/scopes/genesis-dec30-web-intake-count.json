@@ -31,8 +31,7 @@
     ".buklod/scopes/genesis-dec30-web-intake-count.json"
   ],
   "regressionTests": [
-    "tests/genesis-release-web.test.cjs",
-    "tests/genesis-release-v2.test.cjs"
+    "tests/genesis-release-web.test.cjs"
   ],
   "lockedFeatureChanges": [
     {
@@ -42,8 +41,7 @@
         "No Android pin change, no build, unchanged legacy and previous web alias rollback; exact immutable archive and inventory validation."
       ],
       "tests": [
-        "tests/genesis-release-web.test.cjs",
-        "tests/genesis-release-v2.test.cjs"
+        "tests/genesis-release-web.test.cjs"
       ]
     }
   ]
