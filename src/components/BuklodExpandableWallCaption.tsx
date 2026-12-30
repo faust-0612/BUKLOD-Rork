@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BuklodMentionText } from '@/components/BuklodMentionText';
 import { useBuklodTheme } from '@/providers/BuklodThemeProvider';
 import { readableAccentOnSurface } from '@/lib/buklodTheme';
+import { wallTextPostPreview } from '@/lib/buklodWallTextPreview';
 
 import { WallPostDesignSurface, WallRankBonusFrame, wallFontTextStyle } from '@/components/BuklodWallPostDesignPicker';
 import { wallAlignmentForViewer } from '@/lib/buklodWallPostStylePersistence';
@@ -24,7 +25,7 @@ const LARGE_TEXT_LIMIT = 80;
 const MORE_HINT_MIN_CHARS = 32;
 
 /**
- * One compact caption row, with an inline expansion control.
+ * Compact media captions and generous text-only post previews.
  * Only short text-only posts get enlarged typography. Mentions continue to
  * use the canonical BUKLOD mention renderer rather than a duplicated parser.
  */
@@ -45,8 +46,9 @@ export function BuklodExpandableWallCaption({
   const fullText = String(mentionProps.text ?? '');
   const charCount = Array.from(fullText.trim()).length;
   const largeText = !hasMedia && charCount > 0 && charCount <= LARGE_TEXT_LIMIT;
+  const textPreview = hasMedia ? null : wallTextPostPreview(fullText);
   const canExpand =
-    !largeText &&
+    hasMedia &&
     (charCount > MORE_HINT_MIN_CHARS || /[\r\n]/.test(fullText));
 
   useEffect(() => {
@@ -57,10 +59,8 @@ export function BuklodExpandableWallCaption({
 
   if (!hasMedia && (designId || fontId !== 'standard' || alignment !== 'auto')) {
     const design = visibleWallPostDesign(designId, false);
-    const limit = 240;
-    const codepoints = Array.from(fullText);
-    const truncated = !expanded && codepoints.length > limit;
-    const visibleText = truncated ? codepoints.slice(0, limit).join('').trimEnd() + '…' : fullText;
+    const preview = textPreview!;
+    const visibleText = expanded ? fullText : preview.text;
     const align=wallAlignmentForViewer(alignment);
     const size = largeText ? 25 : charCount <= 180 ? 21 : 17;
     const content = (
@@ -73,7 +73,7 @@ export function BuklodExpandableWallCaption({
           numberOfLines={undefined}
           style={[mentionProps.style, largeText && styles.largeText, { fontSize: size, lineHeight: Math.round(size * 1.32), textAlign: align==='auto'?(charCount <= 180 ? 'center' : 'left'):align }, wallFontTextStyle(wallFontForViewer(fontId)), design && { color: design.ink }]}
         />
-        {codepoints.length > limit && <Pressable accessibilityRole="button"
+        {preview.truncated && <Pressable accessibilityRole="button"
           accessibilityLabel={expanded ? 'See less' : 'See more'}
           onPress={() => setExpanded(v => !v)} style={styles.toggle}>
           <Text style={[styles.toggleText,{color:design?.ink ?? accentTextColor}]}>{expanded ? 'See less' : 'See more'}</Text>
@@ -96,6 +96,30 @@ export function BuklodExpandableWallCaption({
         numberOfLines={undefined}
         style={[mentionProps.style, styles.largeText]}
       />
+    );
+  }
+
+  if (!hasMedia && textPreview && !expanded) {
+    return (
+      <View>
+        <BuklodMentionText
+          {...mentionProps}
+          mentionStyle={mentionStyle}
+          text={textPreview.text}
+          numberOfLines={undefined}
+        />
+        {textPreview.truncated ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="See more"
+            hitSlop={8}
+            onPress={() => setExpanded(true)}
+            style={styles.toggle}
+          >
+            <Text style={[styles.toggleText, { color: accentTextColor }]}>See more</Text>
+          </Pressable>
+        ) : null}
+      </View>
     );
   }
 

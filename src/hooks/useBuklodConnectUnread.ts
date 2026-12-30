@@ -1,4 +1,5 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { acquireSharedRealtimeSubscription } from '@/lib/performance';
 import { supabase } from '@/lib/supabase';
 import { subscribeConnectRead } from '@/lib/connectReadSync';
@@ -205,6 +206,28 @@ export function useBuklodConnectUnread() {
       }
 
       let active = true;
+      let foreground = AppState.currentState == null || AppState.currentState === 'active';
+      let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+      const scheduleRealtimeRefresh = () => {
+        if (!foreground || refreshTimer) return;
+        refreshTimer = setTimeout(() => {
+          refreshTimer = null;
+          if (active && foreground) void refresh();
+        }, 180);
+      };
+      const appStateSubscription = AppState.addEventListener('change', state => {
+        const wasForeground = foreground;
+        foreground = state === 'active';
+        if (!foreground && refreshTimer) {
+          clearTimeout(refreshTimer);
+          refreshTimer = null;
+        }
+        if (foreground && !wasForeground && active) {
+          invalidateBuklodConnectUnreadCaches('both');
+          bootstrapRef.current = null;
+          void refresh();
+        }
+      });
       const unsubscribeRead = subscribeConnectRead(readerId => {
         if (readerId !== profileId) return;
         // A bootstrap started before the read can contain stale counts.
@@ -266,7 +289,8 @@ export function useBuklodConnectUnread() {
                 () => {
                   invalidateBuklodConnectUnreadCaches('both');
                   bootstrapRef.current = null;
-                  void refresh();
+                  ++refreshSequenceRef.current;
+                  scheduleRealtimeRefresh();
                 },
                 emit => {
                   let nextChannel: any =
@@ -338,7 +362,7 @@ export function useBuklodConnectUnread() {
           pollTimer =
             setInterval(
               () => {
-                void refresh();
+                if (foreground) void refresh();
               },
               UNREAD_FALLBACK_POLL_MS
             );
@@ -348,6 +372,8 @@ export function useBuklodConnectUnread() {
 
       return () => {
         active = false;
+        appStateSubscription.remove();
+        if (refreshTimer) clearTimeout(refreshTimer);
         unsubscribeRead();
 
         if (pollTimer) {

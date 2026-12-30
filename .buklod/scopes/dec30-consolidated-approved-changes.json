@@ -1,0 +1,242 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/dec30-consolidated-approved-changes.json",
+  "objective": "Reconcile owner-approved December 28–30 BUKLOD DEV changes with current MAIN for exact Android/Web consolidated RC; universal seven-day Wall visibility and scheduled expiry.",
+  "baseRef": "ca4116b66ad2c7b83540dcbc2069dd69922eee5d",
+  "productionBaselineEvidence": "Verified Android live FC51EE7 via workflow 52729422981; latest MAIN events merged PR #1372 and both backend RPCs installed; Web pinned artifact failed source delta on 52734461460. Live migration 20261230113112 fixed canonical Wall visibility and cron expiry with zero expired visible; no direct BP ledger changes. Pending #1360–1363 reconciled against MAIN.",
+  "chosenApproach": "Three-way reconcile exact approved branch deltas and retain newer MAIN lean Home mounts; preserve financial, academic and media reference protections. No new infrastructure, credentials or spending.",
+  "selectionRationale": "Use existing reviewed source and focused tests rather than overwrite current MAIN or republish stale artifacts.",
+  "alternativeApproaches": [
+    "Republish old pinned artifacts (rejected: missing changes).",
+    "Overwrite MAIN with stale DEV branches (rejected: loses approved event and resource changes)."
+  ],
+  "preserveBehaviors": [
+    "Legacy Android routing and rollback, existing security and financial ledgers, Classroom and Faith records, offline music, verified badge collections, one-photo Wall policy, canonical withdrawal claim flow.",
+    "Maintain newer main #1366 lean Home behavior rather than reinstate eagerly mounted PTT/emergency tools from older #1363. Retain historical source routes and data."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "connect",
+    "faith-cluster",
+    "auth-privacy",
+    "classroom-quiz",
+    "story",
+    "ads-monetization",
+    "release-identity",
+    "Wall scroll",
+    "styled text",
+    "mentions",
+    "Android/web parity",
+    "active emergency alerts",
+    "offline search",
+    "responsive Home"
+  ],
+  "acceptanceChecks": [
+    "Reconcile #1360–1363 without losing current MAIN Bible Month and MZB Anniversary events and points claim fixes.",
+    "Universal 168-hour visibility; keep existing protected retention and points records.",
+    "Verify focused contracts, TypeScript and one exact Android/Web RC from same approved MAIN. Publish only exact pinned candidates."
+  ],
+  "allowedPaths": [
+    "docs/data-focus-20261228.md",
+    "scripts/game-kingdom-release-contract.mjs",
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/(tabs)/hub.tsx",
+    "src/app/community/create.tsx",
+    "src/app/games/_layout.tsx",
+    "src/app/games/legacy.tsx",
+    "src/app/genesis-kingdom.tsx",
+    "src/app/learn/index.tsx",
+    "src/app/post/[id].tsx",
+    "src/components/BuklodNavigationSideMenu.tsx",
+    "src/components/home/BuklodKingdomHubCard.tsx",
+    "src/features/season2/world/BuklodSpecialDoorDirectory.tsx",
+    "src/lib/buklodCommunityPostOwnerActions.ts",
+    "src/lib/buklodNavigationV2.ts",
+    "src/lib/communityWallLean.ts",
+    "supabase/migrations/20261228115257_buklod_ad_telemetry_daily_rollup_20261228.sql",
+    "supabase/migrations/20261228120111_buklod_wall_seven_day_expiry_long_text_20261228.sql",
+    "supabase/pending/data_focus_20261228.sql",
+    "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql",
+    "tests/data-focus-20261228.test.mjs",
+    "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+    "docs/lean-resource-optimization-20261228.md",
+    "src/app/(tabs)/me.tsx",
+    "src/app/advertise/index.tsx",
+    "src/components/ProfileAvatar.tsx",
+    "src/components/kabihasnang-ligaw/KlAdminMediaUpload.tsx",
+    "src/components/kabihasnang-ligaw/KlAdminPreview.tsx",
+    "src/components/kabihasnang-ligaw/KlDynamicLibrary.tsx",
+    "src/components/kabihasnang-ligaw/KlReaderScreen.tsx",
+    "src/hooks/useBuklodConnectUnread.ts",
+    "src/hooks/useBuklodOfflineCache.ts",
+    "src/lib/buklodConnect.ts",
+    "src/lib/kabihasnang-ligaw/signKlMedia.ts",
+    "src/lib/leanMediaPolicy.ts",
+    "src/lib/prepareLeanStillImage.ts",
+    "supabase/migrations/20261228120224_buklod_greeting_dispatch_idle_fast_path_20261228.sql",
+    "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql",
+    "tests/advertise-browser-file-upload-20261107.test.mjs",
+    "tests/connect-upload-compact-web-20261130.test.mjs",
+    "tests/kl-lean-media-20261228.test.mjs",
+    "tests/lean-resource-auth-security-20261228.test.mjs",
+    "tests/lean-resource-optimization-20261228.test.mjs",
+    "src/components/BuklodExpandableWallCaption.tsx",
+    "src/lib/buklodWallTextPreview.ts",
+    "tests/community-wall-caption-presentation.test.mjs",
+    "src/app/scope/index.tsx",
+    "src/features/world/worldCatalog.ts",
+    "tests/full-visual-navigation-side-menu-20261113.test.mjs",
+    "tests/home-wall-navigation-scope-retirement-20261228.test.mjs",
+    "tests/todays-best-wall-header-20261120.test.mjs",
+    "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs",
+    "supabase/migrations/20261230113112_buklod_wall_all_post_expiry.sql",
+    "supabase/tests/buklod_wall_all_post_expiry.sql",
+    ".buklod/scopes/dec30-consolidated-approved-changes.json"
+  ],
+  "regressionTests": [
+    "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql",
+    "tests/data-focus-20261228.test.mjs",
+    "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+    "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql",
+    "tests/advertise-browser-file-upload-20261107.test.mjs",
+    "tests/connect-upload-compact-web-20261130.test.mjs",
+    "tests/kl-lean-media-20261228.test.mjs",
+    "tests/lean-resource-auth-security-20261228.test.mjs",
+    "tests/lean-resource-optimization-20261228.test.mjs",
+    "tests/community-wall-caption-presentation.test.mjs",
+    "tests/full-visual-navigation-side-menu-20261113.test.mjs",
+    "tests/home-wall-navigation-scope-retirement-20261228.test.mjs",
+    "tests/todays-best-wall-header-20261120.test.mjs",
+    "tests/genesis-lean-wall-navigation-cluster-mentor-academy-backend-security.test.mjs",
+    "supabase/tests/buklod_wall_all_post_expiry.sql"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Consolidate owner-approved gameplay retirement and Wall text/expiry changes without changing native runtime.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact.",
+        "Current runtime, app links, native/web functionality.",
+        "Media caption remains one line",
+        "Short text-only typography",
+        "Canonical mention renderer and theme",
+        "Post text and database policies",
+        "Existing list keys, pagination, ad placements and media",
+        "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+        "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+        "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+        "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+        "tests/lean-resource-optimization-20261228.test.mjs",
+        "tests/kl-lean-media-20261228.test.mjs",
+        "tests/community-wall-caption-presentation.test.mjs",
+        "tests/home-wall-navigation-scope-retirement-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Expire ordinary Wall posts using logical deletion and preserve reference-safe storage behavior.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact.",
+        "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+        "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+        "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+        "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+        "tests/todays-best-wall-header-20261120.test.mjs",
+        "tests/home-wall-navigation-scope-retirement-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Remove retired game entry points and preserve existing auth/routes and badge access.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact.",
+        "Existing owner paths and immediate live avatar update, viewer privacy.",
+        "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+        "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+        "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+        "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+        "tests/lean-resource-auth-security-20261228.test.mjs",
+        "tests/home-wall-navigation-scope-retirement-20261228.test.mjs",
+        "tests/full-visual-navigation-side-menu-20261113.test.mjs"
+      ]
+    },
+    {
+      "id": "kingdom-character",
+      "reason": "Retire active gameplay while preserving earned badges, historical content and registry assets.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Keep private expiry routine inaccessible to clients, preserve authorization and protected records; extend existing RPC text limits.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact.",
+        "Same notification delivery and permissions."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs",
+        "supabase/tests/buklod_wall_seven_day_expiry_long_text_20261228.sql",
+        "supabase/tests/buklod_greeting_dispatch_idle_fast_path_20261228.sql",
+        "tests/lean-resource-auth-security-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Update historical game release contract for explicit owner-approved retirement while preserving historic assets and all other release checks.",
+      "preservedBehaviors": [
+        "Existing protected behavior, credentials, finance, and historic records remain intact."
+      ],
+      "tests": [
+        "tests/data-focus-wall-navigation-kingdom-migration-release-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Compress still attachments and coalesce unread request bursts while preserving chat, documents, GIF, call/PTT and read synchronization.",
+      "preservedBehaviors": [
+        "Original file limits, inbox realtime filters, local read synchronization and foreground fallback."
+      ],
+      "tests": [
+        "tests/connect-upload-compact-web-20261130.test.mjs",
+        "tests/lean-resource-optimization-20261228.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Compress still advertisement creatives only, leave payment proofs, video and financial approval unchanged.",
+      "preservedBehaviors": [
+        "Paid campaign contract, payment status, upload size hard caps and AdMob placements."
+      ],
+      "tests": [
+        "tests/advertise-browser-file-upload-20261107.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Stop scoped local news card loading while retaining formal notices, faith content and attendance.",
+      "preservedBehaviors": [
+        "Existing live SOS recipient/sender incident handling, notification delivery and resolution stay intact; no new nearby Home SOS or Help initiation UI.",
+        "General PTT, Connect, Wall story/search/ads, daily readings, scope announcements and Attendance remain.",
+        "No existing private Drawer notes, shared household files, finance, sensitive rows, roles, storage policies, or existing records deleted; old Drawer recovery links remain available.",
+        "Previously pending data-focus, lean-resource, and Wall preview PRs remain independent; reconcile shared hub/menu/catalog changes during consolidated integration."
+      ],
+      "tests": [
+        "tests/home-wall-navigation-scope-retirement-20261228.test.mjs"
+      ]
+    }
+  ]
+}

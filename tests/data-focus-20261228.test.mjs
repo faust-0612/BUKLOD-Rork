@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('retired gameplay but retained badges, music and lean wall contract',()=>{
+ const layout=read('src/app/games/_layout.tsx');
+ assert.match(layout,/path\.startsWith\('\/games\/'\)/);
+ assert.match(layout,/path !== '\/games\/legacy'/);
+ assert.match(layout,/path !== '\/games\/genesis-collection'/);
+ assert.doesNotMatch(read('src/app/(tabs)/hub.tsx'),/onKingdom=/);
+ assert.doesNotMatch(read('src/app/games/legacy.tsx'),/getMyKingdomShards|KingdomBadgeTrials|Start claimed badge trial/);
+ assert.match(read('src/app/games/legacy.tsx'),/BuklodCircleRankBadge/);
+ assert.match(read('src/lib/communityWallLean.ts'),/WALL_NEW_PHOTOS = 1/);
+ const sql=read('supabase/pending/data_focus_20261228.sql');
+ assert.doesNotMatch(sql,/p\.body = ''/);
+ assert.match(sql,/p\.created_at<now\(\)-interval '7 days'/);
+ assert.doesNotMatch(sql,/set is_hidden=true,body=/i);
+ assert.match(sql,/buklod_important_notifications_history_v2/);
+ assert.match(sql,/new\.category is distinct from 'announcement'/);
+ assert.match(sql,/buklod_classroom_notification_keys/);
+ assert.match(sql,/revoke execute on function public\.start_my_buklod_kingdom_mastery_v1/);
+});

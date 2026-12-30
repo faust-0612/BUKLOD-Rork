@@ -19,7 +19,6 @@ const DESTINATIONS=[
  {id:'classrooms',label:'Classrooms',description:'Class activities with existing school role and permission checks',icon:'google-classroom',route:'/profile/buklod-classrooms'},
  {id:'children',label:"Children's Stories",description:'Family-friendly stories and learning',icon:'book-open-page-variant',route:'/children-stories'},
  {id:'achievements',label:'Learning Achievements',description:'Progress and verified earned participation',icon:'trophy-outline',route:'/points/progression'},
- {id:'kingdom',label:'Character Kingdom',description:'Practice and exploration; rewards remain server-authorized',icon:'castle',route:'/games'},
  {id:'bible',label:'Bible & Daily Reading',description:'Optional faith-based reading',icon:'book-cross',route:'/bible',faithOnly:true},
 ] as const;
 export default function LearningGrove() {

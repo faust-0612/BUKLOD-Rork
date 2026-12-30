@@ -61,11 +61,13 @@ test('native photo/video/proof uses original decoded ArrayBuffer and never brows
 
 test('form wires same platform-aware upload into photo/video and payment proof buckets',()=>{
   assert.match(form,/import \{readAdvertiseUploadBody\} from '@\/lib\/advertise\/readAdvertiseUploadBody'/);
-  assert.match(form,/const fileBody=await readAdvertiseUploadBody\(/);
+  assert.match(form,/const fileBody=prepared \? decode\(prepared.base64\) : await readAdvertiseUploadBody\(/);
+  assert.match(form,/c==='photo' && bucket==='paid-ad-media'/);
+  assert.match(form,/candidate.size<a.fileSize/);
   assert.match(form,/Platform\.OS==='web'/);
   assert.match(form,/file:a\.file/);
   assert.match(form,/decode\(await FileSystem\.readAsStringAsync\(a\.uri/);
-  assert.match(form,/\.upload\(path,fileBody,\{contentType:mime\(a,c\),upsert:false\}\)/);
+  assert.match(form,/\.upload\(path,fileBody,\{contentType,cacheControl:bucket==='paid-ad-media'\?'86400':'3600',upsert:false\}\)/);
   assert.match(form,/uploadAsset\(asset,'paid-ad-media','creative',creative\)/);
   assert.match(form,/uploadAsset\(proof,'paid-ad-payment','payment','proof'\)/);
   assert.match(form,/maxBytes=bucket==='paid-ad-payment'\?10\*1024\*1024:50\*1024\*1024/);

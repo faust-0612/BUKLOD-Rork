@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import {
   useCallback,
   useEffect,
@@ -180,11 +181,23 @@ export function useBuklodOfflineCache<T>({
       return;
     }
 
+    let foreground = AppState.currentState == null || AppState.currentState === 'active';
+    let skipped = false;
+    let inFlight = false;
+    const refreshPoll = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try { await refresh(); } finally { inFlight = false; }
+    };
     const timer = setInterval(() => {
-      void refresh();
+      if (!foreground) { skipped = true; return; }
+      void refreshPoll();
     }, refreshIntervalMs);
-
-    return () => clearInterval(timer);
+    const stateSubscription = AppState.addEventListener('change', state => {
+      foreground = state === 'active';
+      if (foreground && skipped) { skipped = false; void refreshPoll(); }
+    });
+    return () => { clearInterval(timer); stateSubscription.remove(); };
   }, [enabled, online, refresh, refreshIntervalMs]);
 
   return {

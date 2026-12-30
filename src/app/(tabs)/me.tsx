@@ -1,3 +1,5 @@
+import { LEAN_IMAGE_POLICY } from '@/lib/leanMediaPolicy';
+import { prepareLeanStillImage } from '@/lib/prepareLeanStillImage';
 import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import {canUserSelectTheme,canSelectGlobalAppearance} from '@/features/season2/genesis/seasonThemeAuthority';
 import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
@@ -49,7 +51,6 @@ import {
   type ProfileSectionLayout,
 } from '@/lib/buklodProfileLayout';
 import { decode } from 'base64-arraybuffer';
-import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Alert, Share } from 'react-native';
 import { ensureImagePickerLibraryAccess } from '@/lib/buklodImagePickerAccess';
@@ -733,34 +734,7 @@ export default function MeScreen() {
         }
 
 
-        const prepared =
-          await ImageManipulator
-            .manipulateAsync(
-              result.assets[0]
-                .uri,
-
-              [
-                {
-                  resize: {
-                    width:
-                      900,
-                  },
-                },
-              ],
-
-              {
-                compress:
-                  0.8,
-
-                format:
-                  ImageManipulator
-                    .SaveFormat
-                    .JPEG,
-
-                base64:
-                  true,
-              }
-            );
+        const prepared = await prepareLeanStillImage(result.assets[0], LEAN_IMAGE_POLICY.avatar, true);
 
 
         if (
@@ -1007,31 +981,7 @@ export default function MeScreen() {
         const asset =
           picked.assets[0];
 
-        const prepared =
-          await ImageManipulator
-            .manipulateAsync(
-              asset.uri,
-              [
-                {
-                  resize: {
-                    width:
-                      1400,
-                  },
-                },
-              ],
-              {
-                compress:
-                  0.8,
-
-                format:
-                  ImageManipulator
-                    .SaveFormat
-                    .JPEG,
-
-                base64:
-                  true,
-              }
-            );
+        const prepared = await prepareLeanStillImage(asset, LEAN_IMAGE_POLICY.cover, true);
 
         if (
           !prepared.base64

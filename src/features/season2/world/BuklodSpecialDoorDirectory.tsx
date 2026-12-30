@@ -15,10 +15,7 @@ import BuklodMapHeader from './BuklodMapHeader';
 type Directory='games'|'learnings'|'university'|'church';
 type Door={label:string;description:string;icon:string;route:string;faithOnly?:boolean};
 const DATA:Record<Directory,{title:string;subtitle:string;icon:string;entries:readonly Door[]}>={
- games:{title:'Kingdom at Hero Arena',subtitle:'Dalawang magkahiwalay na laro sa iisang BUKLOD app.',icon:'gamepad-variant-outline',entries:[
-  {label:'Character Kingdom',description:'Mini-games, collectibles, growth at character progression.',icon:'castle',route:'/games'},
-  {label:'Hero Arena',description:'Action / strategy battles. Ranked play follows its own guarded eligibility.',icon:'shield-sword-outline',route:'/games/empire-arena'},
- ]},
+ games:{title:'Games retired',subtitle:'',icon:'gamepad-variant-outline',entries:[]},
  learnings:{title:'BUKLOD Learnings',subtitle:'Iisang daan sa readings, KL, children at iba pang learning packages.',icon:'book-open-page-variant-outline',entries:[
   {label:'Learning Center',description:'Lessons at learning tracks.',icon:'school',route:'/learn'},
   {label:'Daily Reading',description:'Mga chapter at offline Bible reading.',icon:'book-open-variant',route:'/bible/read',faithOnly:true},
@@ -52,6 +49,7 @@ export default function BuklodSpecialDoorDirectory({kind}:{kind:Directory}){
  const {activeScope}=useBuklodScope();
  const showFaith=Boolean(activeScope?.show_faith_content);
  const data=DATA[kind];
+ if(kind==='games')return <Redirect href="/(tabs)/hub"/>;
  if(!isGenesisPreviewBuild())return <Redirect href="/(tabs)/buklod"/>;
  if(loading&&!session)return <View style={s.page}/>;
  if(!session)return <Redirect href="/(auth)/login"/>;

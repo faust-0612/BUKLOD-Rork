@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(f,'utf8');
-test('Home retires tools without dropping Kingdom and offline progression',()=>{
+test('Home retires tools and active gameplay while retaining historic collection source',()=>{
  assert.doesNotMatch(['index.js','src/app/_layout.tsx','src/app/(tabs)/hub.tsx'].map(read).join(''),/PttCard|buklodPttBootstrap|BuklodPttGlobalHost|BuklodGlobalEmergencyHost|drawer\/index/);
- assert.match(read('src/features/world/worldCatalog.ts'),/id:'kingdom'.*route:'\/games'/);
+ assert.match(read('src/features/world/worldCatalog.ts'),/id:'kingdom'.*route:'\/games\/legacy'/);
  assert.match(read('src/features/games/kingdom/platform/KingdomOfflineContinuation.tsx'),/kingdomEndlessProgression/);
 });
 test('Wall keeps historical playback but writes no creative attachments',()=>{

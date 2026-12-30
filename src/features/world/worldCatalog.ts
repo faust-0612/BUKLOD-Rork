@@ -33,7 +33,7 @@ export const WORLD_DESTINATIONS: readonly WorldDestination[] = [
   { id:'faith', label:'Faith & Reflection', description:'Pagbabasa, pagninilay at spiritual growth.',icon:'sprout-outline',district:'growth',route:'/bible',state:'available' },
   { id:'learning', label:'Learning Center', description:'Mga lesson, learning at personal development.',icon:'school-outline',district:'growth',route:'/learn',state:'available' },
   { id:'stories', label:'Children’s Stories', description:'Mga kuwento para sa bata at pamilya.',icon:'book-open-page-variant-outline',district:'growth',route:'/children-stories',state:'available' },
-  { id:'kingdom', label:'Kingdom Arena', description:'Mga laro at Character/Kingdom experience.',icon:'chess-king',district:'world',route:'/games',state:'available' },
+  { id:'kingdom', label:'Badges & Character', description:'Verified badges and character collection.',icon:'chess-king',district:'world',route:'/games/legacy',state:'available' },
   { id:'myworld', label:'My Land & Home', description:'Ihanda ang iyong virtual lupa, bahay, farm at shared residence.',icon:'home-city-outline',district:'world',route:null,state:'preview' },
   { id:'resource', label:'Resources & Building', description:'Blueprints, materials at collaborative construction.',icon:'hammer-wrench',district:'world',route:null,state:'preview' },
   { id:'market', label:'Market Street', description:'Buksan ang Market mula sa Focus Apps.',icon:'storefront-outline',district:'economy',route:'/profile/focus-apps',state:'available' },
@@ -61,7 +61,7 @@ export const WORLD_DESTINATIONS: readonly WorldDestination[] = [
 export const WORLD_PURPOSES: readonly WorldPurpose[] = [
   { id:'company',question:'May makasama',subtitle:'Kilalanin ang mga tao at communities.',icon:'account-group-outline',destinationIds:['connect','cluster','wall','bayanihan'] },
   { id:'communicate',question:'Makipag-ugnayan',subtitle:'Usapan, updates at komunidad.',icon:'chat-outline',destinationIds:['connect','wall','cluster'] },
-  { id:'play',question:'Maglaro',subtitle:'Kingdom at cooperative experiences.',icon:'gamepad-variant-outline',destinationIds:['kingdom','myworld','cluster'] },
+  { id:'play',question:'Tingnan ang badges',subtitle:'Character at badge collection.',icon:'crown-outline',destinationIds:['kingdom','myworld','cluster'] },
   { id:'grow',question:'Matuto at lumago',subtitle:'Knowledge, faith at paglago.',icon:'book-open-variant',destinationIds:['learning','faith','stories'] },
   { id:'help',question:'Tumulong o humingi',subtitle:'Bayanihan at tunay na support.',icon:'hand-heart-outline',destinationIds:['bayanihan','challenges','support','cluster'] },
   { id:'build',question:'Bumuo ng mundo',subtitle:'Lupa, bahay, resources at community.',icon:'home-city-outline',destinationIds:['myworld','resource','household','cluster','contribution'] },
