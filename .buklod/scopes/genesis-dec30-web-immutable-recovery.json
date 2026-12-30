@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-dec30-web-immutable-recovery.json",
+  "objective": "Find immutable deployment matching the previously verified public Web release, reconcile stale provider registry, deliver already verified consolidated artifact.",
+  "baseRef": "3ea05faff2147c1ee325f981df6bdcb59466d982",
+  "productionBaselineEvidence": "Run 52441706922 verified exact public Web bd3570bf… Dec 29; 50254564442 verified older 6431b75d… Dec 18; 52745534281 showed registry points at different JS bundle. Android remains verified 52743173692.",
+  "chosenApproach": "Bounded authenticated inventory; exact public index and application bundle readback identify rollback deployment. Align only provider registry to byte-identical prior public content after proving new preview. Preserve exact artifact, routing and post-alias rollback/readback.",
+  "selectionRationale": "No new workflow or credentials; do not republish stale Android or web artifacts.",
+  "alternativeApproaches": [
+    "Unpinned latest run (rejected: no immutable approval evidence).",
+    "Returning to original Dec 18 branch (rejected: loses latest verified production changes)."
+  ],
+  "preserveBehaviors": [
+    "Legacy Android runtime and base branch, verified live predecessor, web rollback, financial/academic/security records and signed transitions."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not change mandatory app update, financial activation or sponsor authorization."
+  ],
+  "acceptanceChecks": [
+    "Exact source, artifact, archive hash, bundle bytes and verified provider routing; preview and public web entrypoints match; no unreviewed source delta."
+  ],
+  "allowedPaths": [
+    "scripts/genesis-release-web.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "tests/genesis-release-web.test.cjs",
+    ".buklod/scopes/genesis-dec30-web-immutable-recovery.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-web.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Recover immutable rollback deployment by exact previously verified public bytes before changing Web production routing.",
+      "preservedBehaviors": [
+        "No app rebuild or Android publication. Immutable prior bundle verified before mutation; provider mapping checked; candidate preview and public exact bytes verified; rollback remains available."
+      ],
+      "tests": [
+        "tests/genesis-release-web.test.cjs"
+      ]
+    }
+  ]
+}
