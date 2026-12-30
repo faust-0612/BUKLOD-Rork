@@ -20,6 +20,7 @@ import {
   type CanonicalAdminEconomySnapshot,
 } from '@/lib/buklodCanonicalAdminEconomy';
 import { supabase } from '@/lib/supabase';
+import { assessRecordedSettlementCoverage } from '@/lib/buklodFinanceSustainability';
 import { colors } from '@/lib/theme';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -256,6 +257,7 @@ export default function AdminReportsCenterScreen() {
   const provisional = economy?.admob_provisional;
   const settlement = finance?.settlement;
   const finalized = settlement?.status === 'FINALIZED';
+  const recordedCoverage = assessRecordedSettlementCoverage(settlement);
   const financeMoney = (value: unknown) => financeMoneyOrUnavailable(value, finalized);
   const periodLabel = economy?.period_key ?? manilaEconomyMonth();
   const economyHealth = !economy
@@ -445,6 +447,7 @@ export default function AdminReportsCenterScreen() {
                 <Metric label="Operating costs" value={financeMoney(settlement?.operating_cost_php)} />
                 <Metric label="Tax reserve" value={financeMoney(settlement?.tax_reserve_php)} />
                 <Metric label="Final net" value={financeMoney(settlement?.estimated_final_net_php)} />
+                <Metric label="Recorded settlement cost coverage · target 2×" value={recordedCoverage.ratio === null ? 'N/A' : `${recordedCoverage.ratio.toFixed(2)}× (${recordedCoverage.status === 'covered' ? 'meets target' : 'below target'})`} />
                 <Metric label="Monthly qualified QMP" value={qmp?.period_exists ? qmpCount(qmp.qualified_monthly_qmp) : '—'} />
                 <Metric label="Qualified contributors" value={qmp?.period_exists ? qmpCount(qmp.qualified_users) : '—'} />
                 <Metric label="Unlinked Finance identities" value={qmp?.period_exists ? qmpCount(qmp.unlinked_finance_identities) : '—'} />
@@ -453,7 +456,7 @@ export default function AdminReportsCenterScreen() {
               </View>
               <Text style={shared.muted}>
                 User distributions are AdMob-only. Sponsorship and other income are separately reported, never credited to members. Retired R38 BCU/RCU pools are not payout balances.
-                Preliminary AdMob estimates never create payout balances.
+                Preliminary AdMob estimates never create payout balances. The coverage shown uses finalized BUKLOD retained allocation less tax reserve divided by recorded operating costs; zero cost or missing finalization is N/A. It is not proof of total business cost coverage or an upgrade recommendation.
               </Text>
 
               <View style={styles.quickLinks}>
