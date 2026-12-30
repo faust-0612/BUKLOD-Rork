@@ -14,7 +14,7 @@ def materialize(directory):
     intake.verify_source()
     archive = directory / "candidate.zip"
     intake.download(archive, token)
-    intake.require(intake.verify_archive(archive) == 430, "Unexpected frozen file count")
+    intake.require(intake.verify_archive(archive) == intake.FILE_COUNT, "Unexpected frozen file count")
     with zipfile.ZipFile(archive) as z:
         for info in z.infolist():
             if info.is_dir() or not info.filename.startswith("dist/"):
@@ -32,5 +32,7 @@ if __name__ == "__main__":
         intake.require(directory.parent == Path.cwd() and directory.name.startswith(".genesis-host-")
                        and not any(directory.iterdir()), "Invalid scratch directory")
         materialize(directory)
+    except intake.IntakeError as error:
+        sys.exit("Frozen Web intake failed: " + str(error))
     except Exception as error:
         sys.exit("Frozen Web intake failed: " + type(error).__name__)

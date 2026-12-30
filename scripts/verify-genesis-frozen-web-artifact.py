@@ -6,14 +6,17 @@ REPO="faust-0612/BUKLOD-Rork"
 RUN=52742382836
 ARTIFACT=18237027313
 DIGEST="a9db5d9979acf9787a422798e35493139e47f5b9c5705460d55f7116a691a57f"
+FILE_COUNT=429 # Candidate run 52742382836 uploaded 431 files: static tree + two receipts.
 MAX_ARCHIVE=128*1024*1024
 MAX_EXPANDED=512*1024*1024
-ALLOWED={".buklod/scopes/genesis-dec30-exact-delivery.json","scripts/read-genesis-protected-android-artifact.cjs","scripts/genesis-lean-release.cjs","scripts/verify-genesis-frozen-web-artifact.py","tests/genesis-release-v2.test.cjs"}
+ALLOWED={".buklod/scopes/genesis-dec30-exact-delivery.json","scripts/read-genesis-protected-android-artifact.cjs","scripts/genesis-lean-release.cjs","scripts/verify-genesis-frozen-web-artifact.py","tests/genesis-release-v2.test.cjs","scripts/genesis-release-web-intake.py","tests/genesis-release-web.test.cjs",".buklod/scopes/genesis-dec30-web-intake-count.json"}
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 OPENER=urllib.request.build_opener(NoRedirect())
+class IntakeError(ValueError):
+    pass
 def require(ok, message):
-    if not ok: raise ValueError(message)
+    if not ok: raise IntakeError(message)
 def api(path,token):
     request=urllib.request.Request("https://api.github.com/repos/"+REPO+path,headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"})
     return OPENER.open(request,timeout=30)

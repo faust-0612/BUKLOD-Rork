@@ -1,0 +1,50 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-dec30-web-intake-count.json",
+  "objective": "Correct frozen web intake exact file count for already-built Dec 30 candidate; do not change Android live identity or weaken archive/source checks.",
+  "baseRef": "a1150db740adb482625630deeb05cb2ce5d95059",
+  "productionBaselineEvidence": "Web run 52742382836 uploaded 431 files (429 static files plus two receipt files); artifact 18237027313 unchanged. Delivery 52743241246 stopped before publication. Android 100% live verified in 52743173692.",
+  "chosenApproach": "Pin exact successful existing owner-dispatched RC artifacts. Retain exact archive, source delta, runtime and provider verification; use predecessor as rollback; unchanged legacy routing.",
+  "selectionRationale": "No new workflow or credentials; do not republish stale Android or web artifacts.",
+  "alternativeApproaches": [
+    "Unpinned latest run (rejected: no immutable approval evidence).",
+    "Returning to original Dec 18 branch (rejected: loses latest verified production changes)."
+  ],
+  "preserveBehaviors": [
+    "Legacy Android runtime and base branch, verified live predecessor, web rollback, financial/academic/security records and signed transitions."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not change mandatory app update, financial activation or sponsor authorization."
+  ],
+  "acceptanceChecks": [
+    "Exact source, artifact, archive hash, bundle bytes and verified provider routing; preview and public web entrypoints match; no unreviewed source delta."
+  ],
+  "allowedPaths": [
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "scripts/genesis-release-web-intake.py",
+    "tests/genesis-release-web.test.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    ".buklod/scopes/genesis-dec30-web-intake-count.json"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-web.test.cjs",
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Pin verified archive count and produce safe fixed verification error messages; retain exact release artifact, source, checks and rollback.",
+      "preservedBehaviors": [
+        "No Android pin change, no build, unchanged legacy and previous web alias rollback; exact immutable archive and inventory validation."
+      ],
+      "tests": [
+        "tests/genesis-release-web.test.cjs",
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}
