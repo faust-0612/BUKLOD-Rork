@@ -5,7 +5,7 @@ on:
       target:
         required: true
         type: choice
-        options: [android, web]
+        options: [android, web, lean-android, restore-android]
 permissions:
   contents: read
   actions: read

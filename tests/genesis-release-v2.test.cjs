@@ -598,3 +598,28 @@ test('Expo Hosting accepts only exact convergence with bounded stale reads',asyn
   await assert.rejects(waitHosting(async()=>'old','old','new',pause),/converge/);
   assert.equal(waits,24);
 });
+
+test('lean delivery accepts only approved runtime routing with unchanged legacy base',()=>{
+ const {current}=require('../scripts/genesis-lean-release.cjs');
+ const {published:p}=require('../scripts/genesis-release-github.cjs');
+ const next={id:randomUUID(),name:'next'};
+ const c={id:p.channelId,name:'production',branchMapping:route(p.baseId,next.id,100),
+  updateBranches:[{name:'production',id:p.baseId},next,{id:p.candidateId,name:branch}]};
+ assert.equal(current(c,next),next);
+ assert.equal(current({...c,branchMapping:route(p.baseId,p.candidateId,100)},next).id,p.candidateId);
+ for(const change of [{isPaused:true},{id:randomUUID()},{branchMapping:route(randomUUID(),next.id,100)},
+ {branchMapping:route(p.baseId,next.id,1)},{branchMapping:route(p.baseId,randomUUID(),100)}])
+   assert.throws(()=>current({...c,...change},next));
+});
+test('lean artifact is bound to the exact protected workflow and digest',()=>{
+ const {leanPin:p,verifyGitHubIdentity:verify}=require('../scripts/read-genesis-protected-android-artifact.cjs');
+ const repo={full_name:'faust-0612/BUKLOD-Rork'},owner={login:'faust-0612'};
+ const run={id:p.workflowRunId,repository:repo,head_repository:repo,head_sha:p.sourceSha,head_branch:'main',
+  actor:owner,triggering_actor:owner,event:'workflow_dispatch',path:'.github/workflows/genesis-production-android-rc.yml',conclusion:'success'};
+ const file={id:p.artifactId,workflow_run:{id:run.id,head_sha:p.sourceSha},digest:'sha256:'+p.archiveSha256,
+  name:'genesis-206-exact-android-rc-'+p.sourceSha,expired:false};
+ verify(p,run,file);
+ for(const k of Object.keys(p))assert.throws(()=>verify({...p,[k]:null},run,file));
+ assert.throws(()=>verify(p,{...run,head_branch:'dev'},file));
+ assert.throws(()=>verify(p,run,{...file,expired:true}));
+});
