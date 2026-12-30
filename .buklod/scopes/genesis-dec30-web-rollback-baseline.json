@@ -1,0 +1,49 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-dec30-web-rollback-baseline.json",
+  "objective": "Rebind exact previously live web rollback baseline to the observed protected production readback before switching to already verified Dec 30 candidate.",
+  "baseRef": "ea5b24ce13b8420585be0efc0dfe5b2350d4bbca",
+  "productionBaselineEvidence": "Run 52744137943 successfully passed archive intake and read the current public alias SHA-256 bd3570bfd9e1a4596271468dada5cb0f18d6e23f177e7fd56d79dccaee13c3ac, then failed closed before any alias mutation because the previous hard-coded hash was stale. The existing immutable rollback deployment must match this hash. Android delivery 52743173692 remains verified 100%.",
+  "chosenApproach": "Pin the observed public baseline; keep unique Expo alias resolution, immutable rollback verification, preview readback, MAIN guard, and convergence/rollback checks unchanged.",
+  "selectionRationale": "No new workflow or credentials; do not republish stale Android or web artifacts.",
+  "alternativeApproaches": [
+    "Unpinned latest run (rejected: no immutable approval evidence).",
+    "Returning to original Dec 18 branch (rejected: loses latest verified production changes)."
+  ],
+  "preserveBehaviors": [
+    "Legacy Android runtime and base branch, verified live predecessor, web rollback, financial/academic/security records and signed transitions."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "knownLimits": [
+    "App delivery does not change mandatory app update, financial activation or sponsor authorization."
+  ],
+  "acceptanceChecks": [
+    "Exact source, artifact, archive hash, bundle bytes and verified provider routing; preview and public web entrypoints match; no unreviewed source delta."
+  ],
+  "allowedPaths": [
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/promote-protected-genesis-android.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    ".buklod/scopes/genesis-dec30-web-rollback-baseline.json",
+    "scripts/genesis-release-web.cjs"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Refresh pinned observed baseline; preserve provider rollback and immutable candidate checks.",
+      "preservedBehaviors": [
+        "No app or artifact change, no new build, immutable rollback verification before alias mutation, exact source hash and archive receipt, legacy Android routing and financial isolation."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

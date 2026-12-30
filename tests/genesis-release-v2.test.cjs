@@ -575,9 +575,10 @@ test('application delivery rejects activation, other refs and unrelated actors',
 
 test('web rollback requires a unique live alias and matching immutable deployment',async()=>{
   const {webRollbackTarget}=require('../scripts/promote-protected-genesis-android.cjs');
-  const {host}=require('../scripts/genesis-release-web.cjs');
+  const {host,webBaseline}=require('../scripts/genesis-release-web.cjs');
+  assert.equal(webBaseline,'bd3570bfd9e1a4596271468dada5cb0f18d6e23f177e7fd56d79dccaee13c3ac');
   const entry={node:{url:'https://buklod.expo.app',workerDeployment:{deploymentIdentifier:'prev1234',url:'https://buklod--prev1234.expo.app'}}};
-  const resolve=(edges,value='abc')=>webRollbackTarget('abc',async()=>value,host,async()=>({
+  const resolve=(edges,value=webBaseline)=>webRollbackTarget(webBaseline,async()=>value,host,async()=>({
     ok:true,json:async()=>({data:{app:{byId:{workerDeploymentAliases:{edges}}}}})
   }));
   assert.equal(await resolve([entry]),'prev1234');
