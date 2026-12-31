@@ -69,10 +69,8 @@ export function hasOfflineRecoveryReceipt(item: OfflineQueueItem): boolean {
   return recoveryReceipts.get(item.id) === item.updatedAt;
 }
 export async function getAccountRecoveryItems(userId: string): Promise<OfflineQueueItem[]> {
-  const raw = await AsyncStorage.getItem(QUEUE_KEY);
-  const parsed: unknown = raw ? JSON.parse(raw) : [];
-  if (!Array.isArray(parsed)) throw new Error('Invalid offline queue storage');
-  return (parsed as OfflineQueueItem[]).filter(item => item.userId === userId);
+  const items = await readQueue();
+  return items.filter(item => item.userId === userId);
 }
 
 function queueMutation<T>(fn: () => Promise<T>): Promise<T> {
@@ -95,14 +93,17 @@ function cleanError(error: unknown): string {
 }
 
 async function readQueue(): Promise<OfflineQueueItem[]> {
-  try {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+  // A missing key is empty; a transient read failure or malformed queue
+  // is not. Never overwrite pending records with a fabricated empty list.
+  const raw = await AsyncStorage.getItem(QUEUE_KEY);
+  if (raw == null) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || parsed.some(row =>
+    !row || typeof row.id !== 'string' || typeof row.kind !== 'string'
+  )) {
+    throw new Error('Offline queue storage is invalid; pending actions preserved.');
   }
+  return parsed as OfflineQueueItem[];
 }
 
 async function writeQueue(items: OfflineQueueItem[]): Promise<void> {
@@ -133,7 +134,9 @@ export function subscribeOfflineQueue(
   listener: (snapshot: OfflineQueueSnapshot) => void,
 ): () => void {
   listeners.add(listener);
-  void getOfflineQueueSnapshot().then(listener).catch(() => undefined);
+  void getOfflineQueueSnapshot().then(snapshot => {
+    if (listeners.has(listener)) listener(snapshot);
+  }).catch(() => undefined);
   return () => listeners.delete(listener);
 }
 
@@ -177,7 +180,10 @@ export async function enqueueOfflineAction(args: {
         const updated: OfflineQueueItem = {
           ...items[existingIndex],
           payload: args.payload,
-          updatedAt: now,
+          // Two edits can arrive in the same millisecond. Keep versions
+          // distinct so the older replay can never consume the new edit.
+          updatedAt: Math.max(now, items[existingIndex].updatedAt + 1),
+          attempts: 0,
           nextAttemptAt: now,
           lastError: null,
         };
@@ -233,6 +239,14 @@ async function processOne(item: OfflineQueueItem): Promise<void> {
     return;
   }
 
+  // The bounded wave is a snapshot. An action can be removed or edited
+  // while an earlier wave item is running; do not dispatch that stale copy.
+  const stillCurrent = await queueMutation(async () => {
+    const current = (await readQueue()).find(row => row.id === item.id);
+    return current?.updatedAt === item.updatedAt;
+  });
+  if (!stillCurrent || handlers.get(item.kind) !== handler) return;
+
   try {
     const result = await handler(item);
     // A successful older replay must not remove a newly edited action.
@@ -255,6 +269,8 @@ async function processOne(item: OfflineQueueItem): Promise<void> {
       if (index < 0) return;
 
       const current = items[index];
+      // A late failure belongs to the replayed version, not to a new edit.
+      if (current.updatedAt !== item.updatedAt) return;
       const attempts = current.attempts + 1;
       const permanent = error instanceof OfflineQueuePermanentError;
       const exhausted = attempts >= current.maxAttempts;
@@ -353,7 +369,11 @@ export async function drainOfflineQueue(options?: {
       },
     );
 
-    await Promise.all(workers);
+    // Keep the drain lock until every worker settles, even if one local
+    // persistence operation failed, so a new drain can't overlap a live one.
+    const settled = await Promise.allSettled(workers);
+    const failed = settled.find(result => result.status === 'rejected');
+    if (failed?.status === 'rejected') throw failed.reason;
     return getOfflineQueueSnapshot();
   })();
 

@@ -1,5 +1,5 @@
 /* PATCH_175A_ORGANIZATION_ADMIN_MODULE */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -23,6 +23,8 @@ import {
 } from '@/lib/buklodOfflineSync';
 import { BuklodSyncStatusBadge } from '@/components/BuklodSyncStatusBadge';
 import { useNetwork } from '@/providers/NetworkProvider';
+import { useAuth } from '@/providers/AuthProvider';
+import { useBuklodOfflineSync } from '@/providers/BuklodOfflineSyncProvider';
 import { colors } from '@/lib/theme';
 import { readOrganizationScopeId } from '@/lib/buklodOrganization';
 
@@ -59,6 +61,24 @@ type AdminModuleCache = {
 };
 
 export default function OrganizationAdminModuleScreen() {
+  const { user } = useAuth();
+  const params = useLocalSearchParams<{
+    organization?: string;
+    module?: string;
+    title?: string;
+    mode?: string;
+  }>();
+  if (!user?.id) return null;
+  // Never carry an earlier account/scope's loaded records or editor across
+  // authentication or route changes, including an in-flight network response.
+  const scope = readOrganizationScopeId(params as Record<string, unknown>);
+  return <OrganizationAdminModuleBody
+    key={JSON.stringify([user.id, scope, params.module])}
+    accountId={user.id}
+  />;
+}
+
+function OrganizationAdminModuleBody({ accountId }: { accountId: string }) {
   const params = useLocalSearchParams<{
     organization?: string;
     module?: string;
@@ -72,6 +92,22 @@ export default function OrganizationAdminModuleScreen() {
   const mode = typeof params.mode === 'string' ? params.mode : 'manage';
 
   const { online } = useNetwork();
+  const { pendingActions } = useBuklodOfflineSync();
+  const scopePending = pendingActions.filter(item =>
+    item.scopeKey === `${scopeId}:${moduleKey}` && item.status !== 'synced');
+  const activeRef = useRef(true);
+  useEffect(() => {
+    activeRef.current = true;
+    return () => { activeRef.current = false; };
+  }, []);
+  const isCurrentAccount = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      return activeRef.current && !error && data.session?.user.id === accountId;
+    } catch {
+      return false;
+    }
+  }, [accountId]);
 
   const [records, setRecords] = useState<AdminRecord[]>([]);
   const [overview, setOverview] = useState<Overview>({});
@@ -98,12 +134,14 @@ export default function OrganizationAdminModuleScreen() {
     const cacheKey = orgAdminRecordsCacheKey(
       scopeId,
       moduleKey,
+      accountId,
     );
 
     const cached = await readOfflineCache<AdminModuleCache>(
       cacheKey,
     );
 
+    if (!activeRef.current) return;
     if (cached) {
       setRecords(cached.records);
       setOverview(cached.overview);
@@ -118,6 +156,7 @@ export default function OrganizationAdminModuleScreen() {
     }
 
     try {
+      if (!await isCurrentAccount()) return;
       const [{ data, error }, { data: overviewData, error: overviewError }] =
         await Promise.all([
           (supabase as any).rpc('buklod_org_list_records_v1', {
@@ -128,6 +167,7 @@ export default function OrganizationAdminModuleScreen() {
             _scope_id: scopeId,
           }),
         ]);
+      if (!await isCurrentAccount()) return;
       if (error) throw error;
       if (overviewError) throw overviewError;
 
@@ -146,13 +186,13 @@ export default function OrganizationAdminModuleScreen() {
         'network',
       );
     } catch (error: any) {
-      if (!cached) {
+      if (activeRef.current && !cached) {
         Alert.alert(screenTitle, String(error?.message ?? error));
       }
     } finally {
       setLoading(false);
     }
-  }, [moduleKey, online, scopeId, screenTitle]);
+  }, [moduleKey, online, scopeId, screenTitle, accountId, isCurrentAccount]);
 
   useEffect(() => {
     void load();
@@ -214,8 +254,10 @@ export default function OrganizationAdminModuleScreen() {
 
     try {
       if (!online) {
+        if (!activeRef.current) return;
         await enqueuePendingAction({
           type: 'org_upsert_record',
+          ownerUserId: accountId,
           scopeKey: `${scopeId}:${moduleKey}`,
           label: title.trim(),
           payload,
@@ -252,6 +294,7 @@ export default function OrganizationAdminModuleScreen() {
         return;
       }
 
+      if (!await isCurrentAccount()) throw new Error('Sign in again before saving.');
       const { error } = await (supabase as any).rpc(
         'buklod_org_upsert_record_v1',
         payload,
@@ -279,6 +322,7 @@ export default function OrganizationAdminModuleScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              if (!online || !await isCurrentAccount()) throw new Error('Connect to verify deletion.');
               const { error } = await (supabase as any).rpc(
                 'buklod_org_delete_record_v1',
                 { _scope_id: scopeId, _record_id: row.id },
@@ -347,6 +391,21 @@ export default function OrganizationAdminModuleScreen() {
         </>
       )}
 
+      {scopePending.length > 0 && (
+        <View>
+          <Text style={styles.section}>PENDING SAVED RECORDS ({scopePending.length})</Text>
+          {scopePending.slice(0, 5).map(item => (
+            <Text key={item.id} style={styles.subtitle}>
+              {item.label} — {item.status === 'syncing' || item.status === 'failed_to_sync'
+                ? 'Not confirmed; review server records before retrying.'
+                : 'Saved on this device; waiting for sync.'}
+            </Text>
+          ))}
+          {scopePending.length > 5 && <Text style={styles.subtitle}>
+            {scopePending.length - 5} more saved records awaiting review or sync.
+          </Text>}
+        </View>
+      )}
       <Text style={styles.section}>{editingId ? 'EDIT RECORD' : 'NEW RECORD'}</Text>
       <View style={styles.cardPad}>
         <Text style={styles.label}>TITLE / NAME</Text>

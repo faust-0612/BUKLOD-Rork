@@ -41,26 +41,28 @@ test('simultaneous offline org saves and concurrent remove do not overwrite each
   const saves = await Promise.all(Array.from({length:30}, (_, index) =>
     api.enqueuePendingAction({
       type:'org_upsert_record',
+      ownerUserId:'account-a',
       scopeKey:'org-a',
       label:'Draft ' + index,
       payload:{index},
     }),
   ));
   assert.equal(new Set(saves.map(item => item.id)).size,30);
-  let pending = await api.listPendingActions();
+  let pending = await api.listPendingActions('account-a');
   assert.equal(pending.length,30);
   assert.equal(new Set(pending.map(item => item.payload.index)).size,30);
 
   await Promise.all([
-    api.removePendingAction(saves[0].id),
+    api.removePendingAction(saves[0].id, 'account-a'),
     api.enqueuePendingAction({
       type:'org_upsert_record',
+      ownerUserId:'account-a',
       scopeKey:'org-a',
       label:'Newest draft',
       payload:{index:30},
     }),
   ]);
-  pending = await api.listPendingActions();
+  pending = await api.listPendingActions('account-a');
   assert.equal(pending.length,30);
   assert.equal(pending.some(item => item.payload.index === 0), false);
   assert.equal(pending.some(item => item.payload.index === 30), true);
@@ -72,15 +74,17 @@ test('a failed storage write does not poison the pending-action mutation chain',
   storage.failOnce();
   await assert.rejects(api.enqueuePendingAction({
     type:'community_post_draft',
+      ownerUserId:'account-a',
     scopeKey:'public',
     label:'Unstored',
     payload:{index:0},
   }), /storage failure/);
   await api.enqueuePendingAction({
     type:'community_post_draft',
+      ownerUserId:'account-a',
     scopeKey:'public',
     label:'Safe retry',
     payload:{index:1},
   });
-  assert.deepEqual((await api.listPendingActions()).map(item => item.payload.index), [1]);
+  assert.deepEqual((await api.listPendingActions('account-a')).map(item => item.payload.index), [1]);
 });
