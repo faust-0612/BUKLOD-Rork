@@ -7,12 +7,12 @@ const {published:prior}=require('./genesis-release-github.cjs');
 const policy=require('./genesis-release-policy.cjs');
 const branch='genesis-32-'+pin.bundleSha256.slice(0,12);
 const mapping=id=>policy.route(prior.baseId,id,100);
-// Exact predecessor from the verified 100% production delivery 52743173692.
+// Exact predecessor from the verified 100% production delivery 52794332592.
 const predecessor=Object.freeze({
-  name:'genesis-32-7f25416920a8',
-  group:'522a236e-4963-4169-bb72-0b155eee3b14',
-  updateId:'01a2c6c6-266b-7fed-8a64-b35d5e96ee4d',
-  sha:'7f25416920a87d38c1b0e8b9caf44d00c5cd3a37c2f6ba6926c8e8a38533312e'
+  name:'genesis-32-3b0549a31346',
+  group:'3617eeef-fce9-4745-a747-25acc4e7260e',
+  updateId:'01a2c7d6-7111-7041-a972-b5ee3ec46331',
+  sha:'3b0549a313467a672ece746671db7e6931569adf8b86cb2ad6ae8486c1988e78'
 });
 function current(response,old,next){
   const c=policy.productionChannel(response);
@@ -38,6 +38,50 @@ async function move(id){
     updateChannel { editUpdateChannel(channelId:$channelId,branchMapping:$branchMapping){id} }
   }`,{channelId:prior.channelId,branchMapping:JSON.stringify(mapping(id))});
   assert.equal(result.updateChannel.editUpdateChannel.id,prior.channelId);
+}
+// The protected runner can read both signed archives. Check the compiled
+// candidate before uploading or moving the production channel.
+function verifyEventDisplay(bytes,platform) {
+  for (const marker of ['Infinix HOT 60i 5G','Planned grand prize','Not open yet',
+    'get_my_mzb_anniversary_2027_v1','get_my_buklod_bible_month_2027_v1',
+    '/events/mzb-anniversary','/faith/bible-month']) {
+    assert(bytes.includes(marker)||bytes.includes(Buffer.from(marker,'utf16le')),
+      platform+' event display missing '+marker);
+  }
+}
+async function verifyCompiledPair(android) {
+  const {execFileSync}=require('node:child_process');
+  const root=await fs.mkdtemp(path.join(process.cwd(),'.genesis-host-'));
+  try {
+    const meta=JSON.parse(await fs.readFile(path.join(android,'metadata.json'),'utf8'));
+    // The existing archive validator has already checked this bundle path and hash.
+    const bundle=await fs.readFile(path.join(android,meta.fileMetadata.android.bundle));
+    assert.equal(policy.hash(bundle),pin.bundleSha256);
+    verifyEventDisplay(bundle,'Android');
+    const inventory=JSON.parse(execFileSync('python3',['-B','scripts/genesis-release-web-intake.py',root],
+      {encoding:'utf8',env:{PATH:process.env.PATH,GITHUB_TOKEN:process.env.GITHUB_TOKEN}}));
+    const scripts=Object.keys(inventory).filter(name=>name.startsWith('dist/_expo/static/js/web/')&&name.endsWith('.js'));
+    const bytes=await Promise.all(scripts.map(async name=>{
+      const data=await fs.readFile(path.join(root,name));
+      assert.equal(policy.hash(data),inventory[name]);
+      return data;
+    }));
+    verifyEventDisplay(Buffer.concat(bytes),'Web');
+    for(const contract of ['character-release-contract','game-kingdom-release-contract']) {
+      execFileSync(process.execPath,['scripts/'+contract+'.mjs','--dist',path.join(root,'dist')],
+        {stdio:'inherit',env:{PATH:process.env.PATH}});
+    }
+    const {webRollbackTarget,webDeploymentInventory}=require('./promote-protected-genesis-android.cjs');
+    const {readHash,host,webBaseline,webRollbackBaseline,findHostedRollback}=require('./genesis-release-web.cjs');
+    const alias='https://buklod.expo.app';
+    const baseline=await readHash(alias+'/');
+    assert([webBaseline,webRollbackBaseline].includes(baseline),'Unexpected public Web baseline');
+    const registered=await webRollbackTarget(null,readHash,host);
+    const rollback=await findHostedRollback(await webDeploymentInventory(),alias,baseline,registered);
+    console.log('Verified prior web rollback',rollback.id,baseline);
+    console.log('Verified compiled event pair',pin.sourceSha,pin.bundleSha256,
+      inventory['dist/index.html'],Object.keys(inventory).length,scripts.length);
+  } finally { await fs.rm(root,{recursive:true,force:true}); }
 }
 async function deliver({target,guard,project,cli,manifest,verifyBytes,verifySource,legacyCheck}){
   const rollback=target==='restore-android';
@@ -91,6 +135,7 @@ async function deliver({target,guard,project,cli,manifest,verifyBytes,verifySour
     const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'lean-rc-'));
     try{
       const input=await downloadArtifact({...pin,releaseSha:process.env.GITHUB_SHA},tmp,process.env.GITHUB_TOKEN);
+      await verifyCompiledPair(input);
       await guard();
       assert.equal(route(null),old);
       assert.equal(await lookup(),null);
@@ -120,4 +165,4 @@ async function deliver({target,guard,project,cli,manifest,verifyBytes,verifySour
     throw error;
   }
 }
-module.exports={current,deliver,predecessor};
+module.exports={current,deliver,predecessor,verifyEventDisplay};
