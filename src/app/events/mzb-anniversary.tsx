@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
+import { mzbPrizeDisplay } from '@/lib/mzbAnniversaryPrize';
 
 type Phase = 'pending' | 'open' | 'closed' | 'drawn';
 type Draw = { slot: string; display_name: string; eligible_count: number; drawn_at: string; draw_seed: string; pool_sha256: string };
@@ -40,6 +41,7 @@ export default function MzbAnniversary2027() {
  const [name, setName] = useState(''), [phone, setPhone] = useState(''), [address, setAddress] = useState('');
  const [delivery, setDelivery] = useState<{owner:string; value:Claim}|null>(null);
  const data = loaded && loaded.owner === uid ? loaded.value : null;
+ const displayPrize = mzbPrizeDisplay(data);
  const privateDelivery = delivery && delivery.owner === uid && admin ? delivery.value : null;
 
  const refresh = useCallback(async (before?: string) => {
@@ -96,7 +98,11 @@ export default function MzbAnniversary2027() {
   <View style={s.hero}>
    <Text style={s.title}>MZB ANNIVERSARY GIVEAWAY 2027</Text>
    <Text style={s.heroText}>Powered by BUKLOD · Grand draw June 12, 2027</Text>
-   <Text style={s.heroText}>{data?.prize ?? (data?.phase === 'pending' ? 'Planned smartphone giveaway · Not open yet' : 'Smartphone giveaway · Check event status')}</Text>
+   <View accessible style={s.prize}>
+    <Text style={s.heroText}>{displayPrize.label}</Text>
+    <Text style={s.model}>{displayPrize.model}</Text>
+    {displayPrize.status ? <Text style={s.heroText}>{displayPrize.status}</Text> : null}
+   </View>
   </View>
   <View style={s.card}>
    <Text style={s.heading}>{!data || data.phase==='pending' ? 'Proposed mechanics' : 'Mechanics'}</Text>
@@ -177,7 +183,9 @@ const s=StyleSheet.create({
  page:{padding:15,paddingBottom:55,gap:12,width:'100%',maxWidth:750,alignSelf:'center'},
  hero:{backgroundColor:'#174D38',padding:20,borderRadius:15,gap:7},
  title:{fontSize:20,fontWeight:'900',color:'#FFDEA1',textAlign:'center'},
- heroText:{fontSize:13,color:'#F4F8F3',textAlign:'center'},
+ prize:{marginTop:5,padding:12,gap:4,borderRadius:10,backgroundColor:'#103C2C'},
+ model:{fontSize:21,lineHeight:27,fontWeight:'800',color:'#FFDEA1',textAlign:'center'},
+ heroText:{fontSize:14,lineHeight:20,color:'#F4F8F3',textAlign:'center'},
  card:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#D1E4D6',padding:14,borderRadius:13,gap:10},
  heading:{color:'#163F2A',fontSize:15,fontWeight:'800'},note:{color:'#3A5545',fontSize:13,lineHeight:19},
  error:{color:'#9B2020',fontSize:13,lineHeight:19},

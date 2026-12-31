@@ -3,6 +3,7 @@ import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {router,useFocusEffect} from 'expo-router';
 import {supabase} from '@/lib/supabase';
+import {PLANNED_MZB_PRIZE} from '@/lib/mzbAnniversaryPrize';
 type Event={kind:'flash'|'arena';live:boolean;state:string;starts_at:string};
 export default function BuklodBibleEventsHomeCard(){
  const [event,setEvent]=useState<Event|null>(null);
@@ -49,15 +50,17 @@ export function BibleMonthEntry(){
  </Pressable>;
 }
 const s=StyleSheet.create({card:{backgroundColor:'#234B68',padding:12,borderRadius:13,flexDirection:'row',alignItems:'center',gap:9},
+ prize:{fontSize:14,lineHeight:19,fontWeight:'700',color:'#FFFFFF'},
  text:{flex:1,gap:3},heading:{color:'#FFEEB3',fontWeight:'900',fontSize:13},note:{color:'#E3EDF4',fontSize:11}});
 
 
 // The public entry is always discoverable in season; opening the event
 // reads authoritative status. No Home request and no premature enrollment.
 export function MzbAnniversaryEntry(){
- return <Pressable accessibilityRole="button" accessibilityLabel="Open MZB Anniversary Giveaway mechanics" style={[s.card,{backgroundColor:'#254E48'}]} onPress={()=>router.push('/events/mzb-anniversary' as any)}>
+ return <Pressable accessibilityRole="button" accessibilityLabel={`Open MZB Anniversary Giveaway mechanics. Planned grand prize, ${PLANNED_MZB_PRIZE}.`} style={[s.card,{backgroundColor:'#254E48'}]} onPress={()=>router.push('/events/mzb-anniversary' as any)}>
   <MaterialCommunityIcons name="gift-outline" size={25} color="#F6D98A"/>
-  <View style={s.text}><Text style={s.heading}>MZB ANNIVERSARY GIVEAWAY 2027</Text><Text style={s.note}>June 12 · Smartphone giveaway · View status & mechanics</Text></View>
+  <View style={s.text}><Text style={s.heading}>MZB ANNIVERSARY GIVEAWAY 2027</Text>
+   <Text style={s.prize}>Planned grand prize · {PLANNED_MZB_PRIZE}</Text><Text style={s.note}>June 12 · View status & mechanics</Text></View>
   <MaterialCommunityIcons name="chevron-right" size={20} color="#F6D98A"/>
  </Pressable>;
 }

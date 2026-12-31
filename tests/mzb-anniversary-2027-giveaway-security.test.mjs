@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {mzbPrizeDisplay, PLANNED_MZB_PRIZE} from '../src/lib/mzbAnniversaryPrize.ts';
 const sql=fs.readFileSync('supabase/migrations/20261230070000_mzb_anniversary_2027_giveaway.sql','utf8');
 const ui=fs.readFileSync('src/app/events/mzb-anniversary.tsx','utf8');
 const home=fs.readFileSync('src/components/bible/BuklodBibleEventsHomeCard.tsx','utf8');
@@ -59,4 +60,33 @@ test('entry numbers and shipping details are owner-scoped; winner claim once and
  assert.match(ui,/JOIN FREE GIVEAWAY/);
  assert.match(ui,/CLAIM SMARTPHONE/);
  assert.doesNotMatch(ui,/setInterval|payment_url|GCash payment/);
+});
+
+test('Home and pending event identify the same planned model without enabling entry',()=>{
+ assert.equal(PLANNED_MZB_PRIZE,'Infinix HOT 60i 5G');
+ const entry=home.split('export function MzbAnniversaryEntry(){')[1];
+ assert.match(entry,/Planned grand prize · \{PLANNED_MZB_PRIZE\}/);
+ assert.match(entry,/router\.push\('\/events\/mzb-anniversary'/);
+ assert.match(ui,/const displayPrize = mzbPrizeDisplay\(data\)/);
+ for (const field of ['label','model','status']) assert.ok(ui.includes('{displayPrize.'+field+'}'));
+ for(const prize of [undefined,null,'','Unconfirmed']) {
+   assert.deepEqual(mzbPrizeDisplay({phase:'pending',prize}),{
+     label:'Planned grand prize',model:'Infinix HOT 60i 5G',status:'Not open yet'
+   });
+ }
+ assert.equal(mzbPrizeDisplay(null).status,'Check event status');
+ assert.match(ui,/Participation will open only after the sponsor and applicable authorization are confirmed/);
+ assert.match(ui,/\[prize, setPrize\] = useState\(''\)/);
+ assert.match(ui,/const canActivate = admin && data\?\.phase === 'pending' && sponsor\.trim\(\)\.length>=2 && prize\.trim\(\)\.length>=3/);
+ assert.match(ui,/authorization\.trim\(\)\.length>=8/);
+ assert.match(ui,/p_prize:prize,p_authorization_reference:authorization/);
+ assert.doesNotMatch(ui,/setPrize\(displayPrize|p_prize:displayPrize/);
+});
+test('open, closed and drawn prize names come only from the authorized record',()=>{
+ for(const phase of ['open','closed','drawn']){
+   assert.deepEqual(mzbPrizeDisplay({phase,prize:' Authorized model '}),{
+     label:'Grand prize',model:'Authorized model',status:null,
+   });
+   assert.equal(mzbPrizeDisplay({phase,prize:' '}).model,'Check event status');
+ }
 });
