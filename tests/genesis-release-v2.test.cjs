@@ -569,14 +569,14 @@ test('application delivery rejects activation, other refs and unrelated actors',
   const {applicationTarget}=require('../scripts/promote-protected-genesis-android.cjs');
   const e={GITHUB_WORKFLOW_REF:'faust-0612/BUKLOD-Rork/.github/workflows/genesis-app-delivery.yml@refs/heads/main',
     GITHUB_REF_PROTECTED:'true',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'faust-0612',GITHUB_TRIGGERING_ACTOR:'faust-0612',TARGET:'android'};
-  for(const TARGET of ['android','web'])assert.equal(applicationTarget({...e,TARGET}),TARGET);
+  for(const TARGET of ['android','web','lean-android','restore-android'])assert.equal(applicationTarget({...e,TARGET}),TARGET);
   for(const key of Object.keys(e))assert.throws(()=>applicationTarget({...e,[key]:'activate'}));
 });
 
 test('web rollback requires a unique live alias and matching immutable deployment',async()=>{
   const {webRollbackTarget}=require('../scripts/promote-protected-genesis-android.cjs');
   const {host,webBaseline}=require('../scripts/genesis-release-web.cjs');
-  assert.equal(webBaseline,'f3dde9360364873bebafc7ff61b8cf05a032303fb5953c99ce2b3c4423728ec4');
+  assert.equal(webBaseline,'b0478514560c374e72b7e451f02a00b4d71dfd844ed9957aef7472ca7318472d');
   const entry={node:{url:'https://buklod.expo.app',workerDeployment:{deploymentIdentifier:'prev1234',url:'https://buklod--prev1234.expo.app'}}};
   const resolve=(edges,value=webBaseline)=>webRollbackTarget(webBaseline,async()=>value,host,async()=>({
     ok:true,json:async()=>({data:{app:{byId:{workerDeploymentAliases:{edges}}}}})
@@ -625,4 +625,39 @@ test('lean artifact is bound to the exact protected workflow and digest',()=>{
  for(const k of Object.keys(p))assert.throws(()=>verify({...p,[k]:null},run,file));
  assert.throws(()=>verify(p,{...run,head_branch:'dev'},file));
  assert.throws(()=>verify(p,run,{...file,expired:true}));
+});
+
+test('reward release pairs both platforms with the reviewed source and last live rollback',()=>{
+  const {leanPin}=require('../scripts/read-genesis-protected-android-artifact.cjs');
+  const {predecessor}=require('../scripts/genesis-lean-release.cjs');
+  const {webRollbackBaseline}=require('../scripts/genesis-release-web.cjs');
+  const web=require('node:fs').readFileSync(require.resolve('../scripts/verify-genesis-frozen-web-artifact.py'),'utf8');
+  const value=key=>web.split('\n').find(line=>line.startsWith(key+'=')).split('=')[1].split(' ')[0];
+  assert.equal(leanPin.sourceSha,'b5ebc15480f3730221c8ef2f3453eedc333ed2a6');
+  assert.equal(JSON.parse(value('SOURCE')),leanPin.sourceSha);
+  assert.equal(leanPin.bundleSha256,'7788687bd0afa52cd443d8c605db9bdbcc619bb05f1a3d69713b5305d1842f80');
+  assert.equal(JSON.parse(value('DIGEST')),'72c3cf5c7b4d643dafebe42c587e6a21359fb7ded86ac61b32986892e94ab452');
+  assert.equal(Number(value('FILE_COUNT')),429);
+  assert.equal(webRollbackBaseline,'f3dde9360364873bebafc7ff61b8cf05a032303fb5953c99ce2b3c4423728ec4');
+  assert.equal(predecessor.updateId,'01a2c7d6-7111-7041-a972-b5ee3ec46331');
+  assert.equal(predecessor.sha,'3b0549a313467a672ece746671db7e6931569adf8b86cb2ad6ae8486c1988e78');
+  assert.equal(predecessor.name,'genesis-32-'+predecessor.sha.slice(0,12));
+  assert.notEqual(predecessor.sha,leanPin.bundleSha256);
+});
+
+test('compiled event checks fail before publication on either missing route, pending label or model',()=>{
+  const {verifyEventDisplay,deliver}=require('../scripts/genesis-lean-release.cjs');
+  const markers=['Infinix HOT 60i 5G','Planned grand prize','Not open yet',
+    'get_my_mzb_anniversary_2027_v1','get_my_buklod_bible_month_2027_v1',
+    '/events/mzb-anniversary','/faith/bible-month'];
+  for(const [platform,encoding] of [['Web','utf8'],['Android','utf16le']]){
+    verifyEventDisplay(Buffer.from(markers.join('|'),encoding),platform);
+    for(const missing of markers){
+      const bytes=Buffer.from(markers.filter(token=>token!==missing).join('|'),encoding);
+      assert.throws(()=>verifyEventDisplay(bytes,platform),/event display missing/);
+    }
+  }
+  const sequence=deliver.toString();
+  const check=sequence.indexOf('await verifyCompiledPair(input)');
+  assert(check>sequence.indexOf('await downloadArtifact(') && check<sequence.indexOf("cli('update',"));
 });
