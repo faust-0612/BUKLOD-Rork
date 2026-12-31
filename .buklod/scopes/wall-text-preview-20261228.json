@@ -1,0 +1,57 @@
+{
+  "contractVersion": 2,
+  "objective": "Improve available text-only Wall post preview on Android and Web while leaving media captions and stored text unchanged.",
+  "baseRef": "0f2e7a90e5a09229f330d63528223f5b9814e9fd",
+  "productionBaselineEvidence": "Source baseline main 0f2e7a90; current deployed app is not reverified by these tests. PR #1360 and #1361 remain independent in-flight DEV/RC work. Initial PR CI rejected missing protected-feature declaration; this correction changes only scope metadata, retaining the verified source/tests.",
+  "chosenApproach": "Reuse the shared caption renderer with a deterministic Unicode-safe 600-character or 12 explicit-line preview for ordinary and styled text-only posts. Preserve one-line media captions, large typography and local expansion.",
+  "selectionRationale": "A local presentation-only change requires no database reads, writes, dependencies, runtime or network change.",
+  "riskAreas": [
+    "Wall scroll",
+    "styled text",
+    "mentions",
+    "Android/web parity"
+  ],
+  "regressionTests": [
+    "tests/community-wall-caption-presentation.test.mjs"
+  ],
+  "preserveBehaviors": [
+    "Media caption remains one line",
+    "Short text-only typography",
+    "Canonical mention renderer and theme",
+    "Post text and database policies",
+    "Existing list keys, pagination, ad placements and media"
+  ],
+  "acceptanceChecks": [
+    "Text-only preview up to 600 Unicode code points and 12 explicit lines",
+    "See more only for truncated text-only posts, full stored text on expansion",
+    "Public and scoped walls share component",
+    "Focused tests pass on exact source",
+    "RC and OTA gates required before publication"
+  ],
+  "alternativeApproaches": [
+    "Unlimited vertical preview rejected to avoid very tall feed cards",
+    "Separate Wall renderers rejected to avoid drift"
+  ],
+  "allowedPaths": [
+    "src/components/BuklodExpandableWallCaption.tsx",
+    "src/lib/buklodWallTextPreview.ts",
+    "tests/community-wall-caption-presentation.test.mjs",
+    ".buklod/scopes/wall-text-preview-20261228.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Increase shared Wall text preview without changing stored post content or media behavior.",
+      "preservedBehaviors": [
+        "Media caption remains one line",
+        "Short text-only typography",
+        "Canonical mention renderer and theme",
+        "Post text and database policies",
+        "Existing list keys, pagination, ad placements and media"
+      ],
+      "tests": [
+        "tests/community-wall-caption-presentation.test.mjs"
+      ]
+    }
+  ]
+}
