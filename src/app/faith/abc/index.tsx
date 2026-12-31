@@ -16,12 +16,19 @@ import {getOfflineCache,setOfflineCache} from '@/lib/offlineCache';
 import {isGenesisPreviewBuild} from '@/features/season2/genesis/genesisContract';
 import {ABC_LESSONS,ABC_SOURCE,type AbcLesson} from '@/data/faith/abcLessons';
 import {DOCTRINE_CATALOG_PAGE_SIZE,DOCTRINE_DAILY_REWARD_CAP,DOCTRINE_LABELS,
-  loadPublishedDoctrinalLessons} from '@/data/faith/abcDoctrinalCatalog';
+  loadPublishedDoctrinalLessons,type PublishedDoctrinalLesson} from '@/data/faith/abcDoctrinalCatalog';
+import {abakaContinuationState,shouldRefreshAbakaCatalog} from '@/lib/faithStudyJourney.mjs';
 
 type ProgressRow={lesson_id:string;completed_at:string|null;points:number;claim_state:string|null};
 const STUDY_COUNT=ABC_LESSONS.filter(x=>x.id!=='intro').length;
 
 export default function BuklodAbakaDirectory(){
+ const {session}=useAuth();
+ const {activeScope}=useBuklodScope();
+ // Discard account-private progress immediately, not one passive-effect frame later.
+ return <AccountScopedAbakaDirectory key={JSON.stringify([session?.user?.id??'',Boolean(activeScope?.show_faith_content)])}/>;
+}
+function AccountScopedAbakaDirectory(){
  const {session,loading,profile}=useAuth();
  const {online}=useNetwork();
  const {requiresAcceptance}=useCompliance();
@@ -31,24 +38,26 @@ export default function BuklodAbakaDirectory(){
  const accountId=session?.user?.id??'';
  const showFaith=Boolean(activeScope?.show_faith_content);
  const [progress,setProgress]=useState<Record<string,ProgressRow>>({});
- const [doctrine,setDoctrine]=useState<AbcLesson[]>([]);
+ const [doctrine,setDoctrine]=useState<PublishedDoctrinalLesson[]>([]);
  const [query,setQuery]=useState('');
  const [isAdmin,setIsAdmin]=useState(false);
  const [nextOffset,setNextOffset]=useState(0);
  const [hasMore,setHasMore]=useState(true);
  const [loadingMore,setLoadingMore]=useState(false);
+ const [catalogChecked,setCatalogChecked]=useState(false);
+ const [catalogFailed,setCatalogFailed]=useState(false);
+ const lastCatalogCheck=useRef(0);
  const currentRequest=useRef(0);
  const inFlight=useRef(false);
 
- useEffect(()=>{setProgress({});setDoctrine([]);setIsAdmin(false);setNextOffset(0);setHasMore(true);},[accountId]);
-
  useFocusEffect(useCallback(()=>{
    let active=true;
+   let serverProgressLoaded=false;
    if(!accountId||!showFaith||!isGenesisPreviewBuild())return()=>{active=false;};
    void getOfflineCache<ProgressRow[]>('faith-abc-progress:v1',{
      userId:accountId,allowStale:true,
    }).then(cache=>{
-     if(!active||!Array.isArray(cache?.data))return;
+     if(!active||serverProgressLoaded||!Array.isArray(cache?.data))return;
      const mapped:Record<string,ProgressRow>={};
      for(const row of cache.data)if(row.lesson_id)mapped[row.lesson_id]=row;
      setProgress(mapped);
@@ -58,6 +67,7 @@ export default function BuklodAbakaDirectory(){
        try{
          const {data,error}=await (supabase as any).rpc('get_my_abc_growth_progress_v1');
          if(error||!Array.isArray(data)||!active)return;
+         serverProgressLoaded=true;
          const mapped:Record<string,ProgressRow>={};
          for(const row of data)if(row.lesson_id)mapped[row.lesson_id]=row;
          setProgress(mapped);
@@ -73,49 +83,57 @@ export default function BuklodAbakaDirectory(){
 
  useEffect(()=>{
    let active=true;
+   let freshPageLoaded=false;
    const request=++currentRequest.current;
    inFlight.current=Boolean(online&&accountId&&showFaith);
-   setDoctrine([]);
+   setCatalogChecked(false);
+   setCatalogFailed(false);
    setNextOffset(0);
    setHasMore(true);
    setLoadingMore(Boolean(online&&accountId&&showFaith));
    if(!accountId||!showFaith||!isGenesisPreviewBuild())return()=>{active=false;};
-   void getOfflineCache<AbcLesson[]>('faith-abc-doctrine-catalog:v1',{
+   void getOfflineCache<PublishedDoctrinalLesson[]>('faith-abc-doctrine-catalog:v1',{
      userId:accountId,allowStale:true,
    }).then(cached=>{
      const rows=cached?.data;
-     if(active&&Array.isArray(rows)){
+     if(active&&!freshPageLoaded&&Array.isArray(rows)){
        setDoctrine(current=>current.length?current:rows);
      }
    }).catch(()=>undefined);
    if(online){
+     lastCatalogCheck.current=Date.now();
      void loadPublishedDoctrinalLessons(0).then(rows=>{
        if(!active||currentRequest.current!==request)return;
+       freshPageLoaded=true;
+       setCatalogChecked(true);
        setDoctrine(rows);setNextOffset(rows.length);
        setHasMore(rows.length===DOCTRINE_CATALOG_PAGE_SIZE);
        void setOfflineCache('faith-abc-doctrine-catalog:v1',rows,{
          userId:accountId,ttlMs:30*60*1000,
        }).catch(()=>undefined);
      }).catch(()=>{
-       if(active&&currentRequest.current===request)setHasMore(false);
+       if(active&&currentRequest.current===request){setCatalogFailed(true);setHasMore(false);}
      }).finally(()=>{
        if(active&&currentRequest.current===request){
          inFlight.current=false;setLoadingMore(false);
        }
      });
    }
-   return()=>{active=false;};
+   return()=>{active=false;if(currentRequest.current===request)currentRequest.current++;};
  },[accountId,online,showFaith]);
 
- const loadMore=useCallback(()=>{
-   if(!online||!accountId||!showFaith||!hasMore||loadingMore||inFlight.current)return;
+ const loadMore=useCallback((checkLatest=false)=>{
+   if(!online||!accountId||!showFaith||(!hasMore&&!checkLatest)||loadingMore||inFlight.current)return;
    const request=currentRequest.current;
-   inFlight.current=true;setLoadingMore(true);
-   void loadPublishedDoctrinalLessons(nextOffset).then(rows=>{
+   inFlight.current=true;setLoadingMore(true);setCatalogFailed(false);
+   lastCatalogCheck.current=Date.now();
+   // Prefer the stable publication cursor after the initial verified page.
+   void loadPublishedDoctrinalLessons(nextOffset,nextOffset>0?doctrine[doctrine.length-1]:undefined).then(rows=>{
      if(request!==currentRequest.current)return;
+     setCatalogChecked(true);
      setDoctrine(current=>{
        const ids=new Set(current.map(item=>item.id));
-       const updated=[...current,...rows.filter(row=>!ids.has(row.id))];
+       const updated=nextOffset===0?rows:[...current,...rows.filter(row=>!ids.has(row.id))];
        void setOfflineCache('faith-abc-doctrine-catalog:v1',updated,{
          userId:accountId,ttlMs:30*60*1000,
        }).catch(()=>undefined);
@@ -124,11 +142,24 @@ export default function BuklodAbakaDirectory(){
      setNextOffset(nextOffset+rows.length);
      setHasMore(rows.length===DOCTRINE_CATALOG_PAGE_SIZE);
    }).catch(()=>{
-     if(request===currentRequest.current)setHasMore(false);
+     if(request===currentRequest.current){setCatalogFailed(true);setHasMore(false);}
    }).finally(()=>{
      if(request===currentRequest.current){inFlight.current=false;setLoadingMore(false);}
    });
- },[accountId,hasMore,loadingMore,nextOffset,online,showFaith]);
+ },[accountId,doctrine,hasMore,loadingMore,nextOffset,online,showFaith]);
+
+ const allLoadedCompleted=[...ABC_LESSONS,...doctrine].filter(x=>x.id!=='intro')
+   .every(item=>Boolean(progress[item.id]));
+ const continuation=abakaContinuationState({
+   completed:allLoadedCompleted,hasMore,loading:loadingMore,online,
+   checked:catalogChecked,failed:catalogFailed,
+ });
+ // The protected scheduler prepares shared reviewed drafts, not per-user AI calls.
+ // Only check a caught-up public catalog when it is stale and the directory is focused.
+ useFocusEffect(useCallback(()=>{
+   if(shouldRefreshAbakaCatalog(continuation,lastCatalogCheck.current,Date.now()))
+     loadMore(true);
+ },[continuation,loadMore]));
 
  const lessons=useMemo(()=>{
    const all=[...ABC_LESSONS,...doctrine];
@@ -168,7 +199,7 @@ export default function BuklodAbakaDirectory(){
    data={showFaith?lessons:[]}
    keyExtractor={item=>item.id}
    initialNumToRender={12} windowSize={8} maxToRenderPerBatch={12}
-   onEndReached={showFaith&&!query?loadMore:undefined}
+   onEndReached={showFaith&&!query?()=>loadMore():undefined}
    onEndReachedThreshold={0.4}
    ListHeaderComponent={<>
      <Pressable accessibilityRole="button" accessibilityLabel="Back to Church"
@@ -250,7 +281,24 @@ export default function BuklodAbakaDirectory(){
    ItemSeparatorComponent={()=><View style={{height:6}}/>}
    ListFooterComponent={<>
      {loadingMore&&<ActivityIndicator color="#F9D797" style={{marginVertical:15}}/>}
-     <Text style={styles.note}>Manual claim ng verified BUKLOD Points ang nananatili. Ang completed lessons ay hindi na magkakaroon ng ikalawang reward. {doctrine.length?doctrine.length+' continuing lessons loaded.':'Ang bagong doctrine ay lalabas matapos ma-publish sa staging backend.'}</Text>
+     {showFaith&&!query?<View style={styles.continuation}>
+       {continuation==='caught_up'?<>
+         <Text style={styles.metricTitle}>Tapos na ang lahat ng kasalukuyang published lessons!</Text>
+         <Text style={styles.metric}>Patuloy ang ABaKa. Ang susunod na verified lesson ay lalabas kapag na-review at nailathala; hindi kailangang mag-request ng AI lesson.</Text>
+       </>:continuation==='offline'?
+         <Text style={styles.metric}>Offline · Basahin ang naka-save na lessons. Ang bagong published lessons ay makukuha kapag online.</Text>
+       :continuation==='unconfirmed'?
+         <Text style={styles.metric}>Hindi pa makumpirma ang pinakabagong lessons. Maaaring basahin ang naka-save na lessons.</Text>
+       :continuation==='available'?
+         <Text style={styles.metric}>Ipagpatuloy ang susunod na available lesson. Ang bagong lessons ay idaragdag matapos ma-review at mailathala.</Text>
+       :null}
+       {(continuation==='caught_up'||continuation==='unconfirmed'||continuation==='available')&&
+         <Pressable accessibilityRole="button" accessibilityLabel="Check for new published ABaKa lessons"
+           onPress={()=>loadMore(true)} style={styles.refresh}>
+           <Text style={styles.metricTitle}>Check for new lessons</Text>
+         </Pressable>}
+     </View>:null}
+     <Text style={styles.note}>Manual claim ng verified BUKLOD Points ang nananatili. Ang completed lessons ay hindi na magkakaroon ng ikalawang reward. {doctrine.length?doctrine.length+' continuing lessons loaded.':''}</Text>
    </>}
  />;
 }
@@ -272,6 +320,7 @@ const styles=StyleSheet.create({
  progress:{flexDirection:'row',alignItems:'center',gap:10,padding:12,
   backgroundColor:'#183D3B',borderRadius:10},
  points:{padding:12,backgroundColor:'#30483B',borderRadius:10,gap:4},
+ continuation:{gap:8,marginVertical:8},refresh:{alignSelf:'flex-start',padding:11,backgroundColor:'#275A44',borderRadius:8},
  metricTitle:{fontSize:12,fontWeight:'900',color:'#FFE4A4'},
  metric:{fontSize:11,lineHeight:16,color:'#E3E6CE'},
  admin:{minHeight:48,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,
@@ -292,3 +341,4 @@ const styles=StyleSheet.create({
  earned:{fontSize:10,fontWeight:'900',color:'#F9DC9C'},
  note:{fontSize:10,color:'#B5CFC6',lineHeight:15,marginTop:10},
 });
+
