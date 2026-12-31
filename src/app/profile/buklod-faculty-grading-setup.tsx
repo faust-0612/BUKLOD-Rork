@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { readSemesterGradeTemplate,reconcileSemesterTemplate } from '@/lib/education/smartGradeImport.mjs';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomHeader';
@@ -73,6 +76,8 @@ export default function BuklodFacultyGradingSetupScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [templateBusy,setTemplateBusy]=useState(false);
+  const [templateNote,setTemplateNote]=useState('');
 
   const load = useCallback(async () => {
     if (!classroomId) return;
@@ -217,6 +222,46 @@ export default function BuklodFacultyGradingSetupScreen() {
     );
   };
 
+  const importSemesterTemplate=async()=>{
+    if(templateBusy||saving||loading)return;
+    setTemplateBusy(true);
+    setTemplateNote('');
+    try{
+      const picked=await DocumentPicker.getDocumentAsync({type:['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','text/csv'],copyToCacheDirectory:true,multiple:false});
+      if(picked.canceled||!picked.assets?.[0])return;
+      const a=picked.assets[0];
+      if(!/\.(xlsx|xls|csv)$/i.test(a.name)||Number(a.size??0)>2*1024*1024)throw Error('Choose an Excel or CSV template no larger than 2 MB.');
+      let buffer:ArrayBuffer;
+      try{
+        if(a.file)buffer=await a.file.arrayBuffer();
+        else{const response=await fetch(a.uri);if(!response.ok)throw Error('Could not read template.');buffer=await response.arrayBuffer();}
+      }finally{if(Platform.OS==='web'&&a.uri.startsWith('blob:'))URL.revokeObjectURL(a.uri)}
+      if(buffer.byteLength>2*1024*1024)throw Error('Template exceeds 2 MB.');
+      const XLSX=await import('xlsx');
+      const wb=XLSX.read(buffer,{type:'array',sheetRows:501,cellFormula:true,cellNF:true,cellHTML:false});
+      if(wb.SheetNames.length>10)throw Error('Use a workbook with no more than 10 worksheets.');
+      const sheets=wb.SheetNames.map(name=>{
+        const sheet=wb.Sheets[name],range=XLSX.utils.decode_range(String(sheet['!fullref']||sheet['!ref']||'A1'));
+        if(range.e.r>=500||range.e.c>=100)throw Error('Template sheets must have at most 500 rows and 100 columns.');
+        for(const address of Object.keys(sheet)){
+          if(address.startsWith('!'))continue;
+          const cell=sheet[address];
+          if(cell?.f){delete sheet[address];continue;}
+          if(cell?.t==='n'&&typeof cell.z==='string'&&cell.z.includes('%'))sheet[address]={t:'s',v:String(Number((Number(cell.v)*100).toFixed(6)))+'%'};
+        }
+        return {name,rows:XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,raw:true,defval:null,blankrows:true,range:{s:{r:0,c:0},e:range.e}})};
+      });
+      const template=readSemesterGradeTemplate(sheets);
+      const proposed=reconcileSemesterTemplate(template,terms,categories);
+      if(proposed.same){setTemplateNote('This template matches the current grading setup. No changes needed.');return;}
+      if(proposed.omittedExisting.length)throw Error('This template omits existing categories: '+proposed.omittedExisting.join(', ')+'. Review the grading setup manually before removing a category.');
+      setTerms(proposed.terms as GradingTerm[]);
+      setCategories(proposed.categories as GradeCategory[]);
+      setTemplateNote(a.name+' — preview loaded. Review the four periods and category weights below, then Save Grading Setup. '+template.warnings.join(' '));
+    }catch(e:any){Alert.alert('Semester grading template',e?.message??'Could not read template.')}
+    finally{setTemplateBusy(false)}
+  };
+
   const saveSetup = async () => {
     const passing = Number(passingPercent);
     if (!Number.isFinite(passing) || passing < 0 || passing > 100) {
@@ -312,6 +357,14 @@ export default function BuklodFacultyGradingSetupScreen() {
           onThemeChange={setThemeId}
         />
 
+        <View style={{padding:12,gap:8,backgroundColor:theme.surfaceRaised,borderColor:theme.border,borderWidth:1,borderRadius:12}}>
+          <Text style={{color:theme.ink,fontWeight:'800',fontSize:16}}>Semester Excel pattern</Text>
+          <Text style={{color:theme.muted}}>Import explicit Term / Category / Weight rules or the Grade Settings sheet from a BUKLOD export. Review and save once. The saved classroom grading setup is reused throughout the semester; an identical pattern needs no replacement. Student rows and formulas are not imported here.</Text>
+          <Pressable disabled={templateBusy||saving} onPress={()=>void importSemesterTemplate()} style={{backgroundColor:theme.chip,padding:10,borderRadius:8}}>
+            <Text style={{color:theme.ink,fontWeight:'700'}}>{templateBusy?'Reading template…':'Import semester Excel template'}</Text>
+          </Pressable>
+          {!!templateNote&&<Text style={{color:theme.ink}}>{templateNote}</Text>}
+        </View>
         <View style={[styles.statusCard, { backgroundColor: theme.surfaceRaised, borderColor: setupReady ? theme.success : theme.warning }]}>
           <View style={[styles.statusIcon, { backgroundColor: setupReady ? `${theme.success}20` : `${theme.warning}20` }]}>
             <MaterialCommunityIcons name={setupReady ? 'check-decagram-outline' : 'alert-outline'} size={26} color={setupReady ? theme.success : theme.warning} />
