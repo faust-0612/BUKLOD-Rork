@@ -1,0 +1,47 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-event-prize-display-20261231.json",
+  "objective": "Identify the planned Infinix HOT 60i 5G on the existing MZB Anniversary entry and pending event without changing participation or awards.",
+  "baseRef": "2210d708abed52eb4034b8731d6ab4e54032313a",
+  "productionBaselineEvidence": "Source 320e9402dc074f87bc7fba40cdbd27c8a1580e46. Protected Android delivery 52794332592 verified 100% routing to 01a2c7d6-7111-7041-a972-b5ee3ec46331. Protected web delivery 52794415160 verified public index b0478514560c374e72b7e451f02a00b4d71dfd844ed9957aef7472ca7318472d. Main also includes #1383 read-only admin reporting.",
+  "allowedPaths": [
+    "src/app/events/mzb-anniversary.tsx",
+    "src/components/bible/BuklodBibleEventsHomeCard.tsx",
+    "src/lib/mzbAnniversaryPrize.ts",
+    "tests/mzb-anniversary-2027-giveaway-security.test.mjs",
+    ".buklod/scopes/genesis-event-prize-display-20261231.json"
+  ],
+  "acceptanceChecks": [
+    "Open MZB from mobile or desktop Home. Pending status shows the planned model and Not open yet.",
+    "Keep join closed while pending, leave the admin form unfilled and use the server prize after activation.",
+    "Preserve Bible Month amounts, funding checks and winner privacy."
+  ],
+  "chosenApproach": "Share one display constant and format the event snapshot locally. No additional Home read or network image.",
+  "selectionRationale": "The pending server response omits a prize until a real sponsor and authorization are recorded. A display label supplies the owner-approved plan safely.",
+  "alternativeApproaches": [
+    "Server campaign activation would change eligibility and require real authorization.",
+    "A separate prize lookup on Home would add traffic and couple discovery to connectivity."
+  ],
+  "preserveBehaviors": [
+    "Bible Month funding, rewards, MZB eligibility, sponsor checks, qualification dates, private claims, routing and ads."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "financial-integrity"
+  ],
+  "regressionTests": [
+    "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Present planned prize copy on the current Home card and event detail.",
+      "preservedBehaviors": [
+        "No new enrollment, sponsor, claim, draw, payout or date changes."
+      ],
+      "tests": [
+        "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
+      ]
+    }
+  ]
+}
