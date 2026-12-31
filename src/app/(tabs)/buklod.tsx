@@ -170,6 +170,10 @@ import {
   noteMeasuredRead,
 } from '@/lib/buklodNetworkQuality';
 import { createWallPageSession, beginWallPage, commitWallPage, finishWallPage, chronologicalWallPage } from '@/lib/communityWallPageSession';
+import {
+  WALL_VISIBLE_AGE_MS, WALL_PLAYFUL_STARTERS, createBoundedWallMemory,
+  visibleWallRows, isWallRowLocallyVisible, rankLocalTrendingWallRows, chooseWallSurprise, rememberWallSeen,
+} from '@/lib/communityWallEntertainment';
 import { recordCommunityFeedMetric, shouldReportCommunityFeedFailure } from '@/lib/communityFeedTelemetry';
 import { SCALE_LIMITS } from '@/lib/performanceScale';
 import {
@@ -392,7 +396,7 @@ function communityWallVideoDescriptor(
  * background. This is presentation cache only; Supabase remains authoritative.
  */
 const communityWarmFeedMemory =
-  new Map<string, any[]>();
+  createBoundedWallMemory<any>(8, SCALE_LIMITS.offlineCommunityCachePosts);
 
 /* BUKLOD_WALL_REMOTE_GUARD_R4
  * Normalize thrown transport failures so Community actions always return to
@@ -1849,6 +1853,24 @@ const wallPageSessionRef = useRef(createWallPageSession());
 const wallFeedIdentity = JSON.stringify([user?.id ?? '', publicLocationScopeId ?? '', communityFeedMode]);
 const wallFeedIdentityRef = useRef(wallFeedIdentity);
 wallFeedIdentityRef.current = wallFeedIdentity;
+const [wallTrendingRequest,setWallTrendingRequest] = useState<{ identity:string; revision:number }|null>(null);
+const wallTrendingActive = wallTrendingRequest?.identity === wallFeedIdentity;
+const [wallSurprise,setWallSurprise] = useState<{ identity:string; id:string|null }|null>(null);
+const wallSeenRef = useRef<{identity:string; ids:Set<string>}>({identity:wallFeedIdentity,ids:new Set()});
+if(wallSeenRef.current.identity!==wallFeedIdentity) wallSeenRef.current={identity:wallFeedIdentity,ids:new Set()};
+const [wallExpiryTick,setWallExpiryTick] = useState(0);
+// A local one-shot timer, never a server poll. Expired saved rows disappear
+// even when the Wall is left open; every read also checks their age.
+useEffect(()=>{
+  const now=Date.now();
+  const nearest=posts.reduce((expiry,post)=>{
+    const at=Date.parse(String(post?.created_at??''))+WALL_VISIBLE_AGE_MS;
+    return Number.isFinite(at)&&at>now ? Math.min(expiry,at) : expiry;
+  },Infinity);
+  if(!Number.isFinite(nearest))return;
+  const timer=setTimeout(()=>setWallExpiryTick(tick=>tick+1),Math.max(1,nearest-now));
+  return()=>clearTimeout(timer);
+},[posts,wallFeedIdentity,wallExpiryTick]);
 
 /* PATCH_186L_R3_TRUE_PAGED_STRICT_PUBLIC */
 const load=useCallback(async(options?:{
@@ -1907,11 +1929,9 @@ const load=useCallback(async(options?:{
         communityFeedMode
       : null;
 
-  const onlyVisiblePosts=(rows:any[]):any[] =>
-    (Array.isArray(rows)?rows:[]).filter((post:any)=>
-      !privacyRevokedPostIdsRef.current.has(String(post?.id??'')) ||
-      String(post?.user_id??'')===String(user?.id??'')
-    );
+  const onlyVisiblePosts=(rows:any[]):any[] => visibleWallRows(
+    Array.isArray(rows)?rows:[], String(user?.id??''), privacyRevokedPostIdsRef.current
+  );
 
   if(
     !appendPage186L &&
@@ -5477,6 +5497,8 @@ useEffect(()=>{
 const selectCommunityFeedMode=
   useCallback(
     (nextMode:CommunityFeedMode)=>{
+      setWallTrendingRequest(null);
+      setWallSurprise(null);
       if(
         nextMode===communityFeedMode
       ){
@@ -5507,9 +5529,8 @@ const selectCommunityFeedMode=
 
       setPosts(
         modeKey
-          ? communityWarmFeedMemory.get(
-              modeKey
-            ) ?? []
+          ? visibleWallRows(communityWarmFeedMemory.get(modeKey) ?? [],
+              String(user?.id??''), privacyRevokedPostIdsRef.current)
           : []
       );
 
@@ -5573,27 +5594,49 @@ useFocusEffect(
     return () => subscription.remove();
   }, [refreshCommunity186L]),
 );
+const visibleOrganicPosts=useMemo(()=>{
+  const current=(wallPageSessionRef.current.identity === wallFeedIdentity ? posts : []);
+  return visibleWallRows(current,String(user?.id??''),privacyRevokedPostIdsRef.current).filter(
+    (post:any)=>
+      /* PATCH_MARITES_STORYLINE_ONLY_R2C */
+      !isMaritesCommunityPost(post)&&!Boolean(post.is_reel)
+  );
+},[posts,wallFeedIdentity,user?.id,wallExpiryTick]);
+const visibleOrganicKey=visibleOrganicPosts.slice(0,SCALE_LIMITS.offlineCommunityCachePosts).map(post=>String(post.id)).join('|');
+// Freeze rank order across optimistic reaction/count changes. Re-rank when
+// the loaded candidate IDs change or the member explicitly taps Trending.
+const trendingIds=useMemo(()=>wallTrendingActive
+  ? rankLocalTrendingWallRows(visibleOrganicPosts).map(post=>String(post.id)):[]
+,[wallTrendingActive,wallTrendingRequest,visibleOrganicKey]);
+const presentedOrganicPosts=useMemo(()=>{
+  if(!wallTrendingActive)return visibleOrganicPosts;
+  const byId=new Map(visibleOrganicPosts.map(post=>[String(post.id),post]));
+  return trendingIds.map(id=>byId.get(id)).filter(Boolean);
+},[visibleOrganicPosts,wallTrendingActive,trendingIds]);
+const wallDiscoveryCandidateRef=useRef<{identity:string;ids:Set<string>}>({identity:wallFeedIdentity,ids:new Set()});
+wallDiscoveryCandidateRef.current={identity:wallFeedIdentity,ids:new Set(presentedOrganicPosts.slice(0,SCALE_LIMITS.offlineCommunityCachePosts).map(post=>String(post.id)))};
+const activeSurprise=wallSurprise?.identity===wallFeedIdentity?wallSurprise:null;
+const surprisePost=activeSurprise?.id?presentedOrganicPosts.find(post=>String(post.id)===activeSurprise.id):null;
+const pickWallSurprise=()=>{
+  const selected=chooseWallSurprise(presentedOrganicPosts,wallSeenRef.current.ids);
+  const id=selected?String(selected.id):null;
+  if(id)rememberWallSeen(wallSeenRef.current.ids,[id]);
+  setWallSurprise({identity:wallFeedIdentity,id});
+};
 const communityFeedRows =
   useMemo(
     () => {
-      const visiblePosts =
-        (wallPageSessionRef.current.identity === wallFeedIdentity ? posts : []).filter(
-          (post: any) =>
-            /* PATCH_MARITES_STORYLINE_ONLY_R2C */
-            !isMaritesCommunityPost(post) &&
-            !Boolean(post.is_reel),
-        );
-
-      const eligibleFocusedPost = focusedPostOwnerRef.current === String(user?.id ?? '') && user?.id ? focusedPost : null;
+      const ownedFocus = focusedPostOwnerRef.current === String(user?.id ?? '') && user?.id ? focusedPost : null;
+      const eligibleFocusedPost=ownedFocus && isWallRowLocallyVisible(ownedFocus,String(user?.id??''),privacyRevokedPostIdsRef.current)?ownedFocus:null;
       const selectedPosts = eligibleFocusedPost
-        ? [eligibleFocusedPost,...visiblePosts.filter(post=>String(post.id)!==String(eligibleFocusedPost.id))]
-        : visiblePosts;
+        ? [eligibleFocusedPost,...presentedOrganicPosts.filter(post=>String(post.id)!==String(eligibleFocusedPost.id))]
+        : presentedOrganicPosts;
 
       return buildCommunityFeedWithInlineAds(
          selectedPosts,
       );
     },
-     [posts,focusedPost,wallFeedIdentity,user?.id],
+     [presentedOrganicPosts,focusedPost,wallFeedIdentity,user?.id,wallExpiryTick],
   );
 
  const {
@@ -5631,6 +5674,11 @@ const communityFeedRows =
    viewableItems:Array<{item?:any}>;
  })=>{
    communityViewabilityListener.current(event);
+   const candidates=wallDiscoveryCandidateRef.current;
+   if(candidates.identity===wallSeenRef.current.identity){
+     rememberWallSeen(wallSeenRef.current.ids,event.viewableItems
+       .map(row=>String(row.item?.id??'')).filter(id=>candidates.ids.has(id)));
+   }
    const nextIds=event.viewableItems.map(row=>String(row.item?.id??''))
      .filter(Boolean).slice(0,6);
    if(nextIds.join('|')!==visibleCreativeIdsRef.current.join('|')){
@@ -5785,7 +5833,8 @@ const communityFeedRows =
  drawDistance={Platform.OS==='web' ? 2400 : 2000}
  onEndReachedThreshold={0.45}
   onEndReached={() => {
-    void loadMoreCommunity186L();
+    // Local Trending is a deliberately bounded view, not another feed RPC.
+    if(!wallTrendingActive)void loadMoreCommunity186L();
   }}
       style={genesisWallLight ? {...shared.screen,backgroundColor:'transparent'} : shared.screen} contentContainerStyle={s.content} data={
       communityFeedRows
@@ -6123,7 +6172,7 @@ const communityFeedRows =
    >
     {COMMUNITY_FEED_TABS.map(tab=>{
      const selected=
-      communityFeedMode===tab.key;
+      !wallTrendingActive && communityFeedMode===tab.key;
 
      return (
       <Pressable
@@ -6168,10 +6217,73 @@ const communityFeedRows =
       </Pressable>
      );
     })}
+    <Pressable accessibilityRole="button" accessibilityLabel="Trending loaded Wall posts"
+      accessibilityState={{selected:wallTrendingActive}}
+      onPress={()=>{
+        setWallSurprise(null);
+        setWallTrendingRequest(current=>({identity:wallFeedIdentity,revision:(current?.revision??0)+1}));
+      }}
+      style={({pressed})=>({flex:1,minHeight:36,borderRadius:12,borderWidth:1,
+        borderColor:wallTrendingActive?colors.green:colors.line,
+        backgroundColor:wallTrendingActive?colors.green:colors.white,
+        alignItems:'center',justifyContent:'center',opacity:pressed?0.76:1})}>
+      <Text style={{fontSize:10,fontWeight:'900',color:wallTrendingActive?'#FFFFFF':colors.greenDark}}>Trending</Text>
+    </Pressable>
    </View>
+   <View style={{flexDirection:'row',alignItems:'center',gap:7,flexWrap:'wrap',marginBottom:8}}>
+    {WALL_PLAYFUL_STARTERS.map(starter=>(
+      <Pressable key={starter.label} accessibilityRole="button" accessibilityLabel={'Start '+starter.label+' post'}
+        onPress={()=>{
+          // Preserve drafts and do not publish or grant points from a starter.
+          if(!body.trim()){
+            setBody(starter.text);
+            setCategory('discussion');
+            setComposerIntent('ask');
+          }
+          if(communityComposerOpen)composerInputRef.current?.focus?.();
+          else{
+            focusCommunityComposerRef.current=true;
+            setCommunityComposerOpen(true);
+          }
+        }}
+        style={({pressed})=>({minHeight:36,paddingHorizontal:10,borderRadius:12,borderWidth:1,
+          borderColor:colors.line,backgroundColor:colors.white,justifyContent:'center',opacity:pressed?0.76:1})}>
+        <Text style={{color:colors.greenDark,fontSize:11,fontWeight:'800'}}>{starter.label}</Text>
+      </Pressable>
+    ))}
+    <Pressable accessibilityRole="button" accessibilityLabel="Surprise Me with a loaded Wall post"
+      onPress={pickWallSurprise}
+      style={({pressed})=>({minHeight:36,paddingHorizontal:10,gap:4,flexDirection:'row',alignItems:'center',
+        justifyContent:'center',borderRadius:12,backgroundColor:colors.greenSoft,opacity:pressed?0.76:1})}>
+      <MaterialCommunityIcons name="dice-5-outline" size={16} color={colors.greenDark}/>
+      <Text style={{fontSize:11,fontWeight:'900',color:colors.greenDark}}>Surprise Me</Text>
+    </Pressable>
+   </View>
+   {activeSurprise&&(
+    <Card>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+        <Text style={{fontSize:12,fontWeight:'900',color:colors.greenDark}}>Surprise Me</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss surprise" onPress={()=>setWallSurprise(null)}
+          style={{minHeight:36,minWidth:36,alignItems:'center',justifyContent:'center'}}>
+          <MaterialCommunityIcons name="close" size={18} color={colors.muted}/>
+        </Pressable>
+      </View>
+      <Text numberOfLines={4} style={{fontSize:15,color:colors.text}}>
+        {surprisePost?String(repairMojibakeText(surprisePost.body)??''):'No unseen loaded posts available yet. Read your Wall or refresh when online.'}
+      </Text>
+      {surprisePost&&<Pressable accessibilityRole="button" accessibilityLabel="Find this post in the Wall"
+        style={{minHeight:36,justifyContent:'center'}} onPress={()=>{
+          const id=String(surprisePost.id);
+          const index=communityFeedRows.findIndex((row:any)=>String(row.id)===id);
+          if(index>=0)communityFeedRefBackR2.current?.scrollToIndex?.({index,animated:true,viewPosition:0});
+        }}>
+        <Text style={{color:colors.greenDark,fontSize:12,fontWeight:'800'}}>Find in Wall</Text>
+      </Pressable>}
+    </Card>
+   )}
 
    <SectionTitle>
-    {communityFeedMode==='following'
+    {wallTrendingActive?'TRENDING · LOADED POSTS':communityFeedMode==='following'
       ? 'FOLLOWING POSTS'
       : communityFeedMode==='latest'
        ? 'LATEST POSTS'

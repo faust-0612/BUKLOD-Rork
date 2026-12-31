@@ -1,0 +1,75 @@
+{
+  "contractVersion": 2,
+  "objective": "First bounded implementation of issue #1384: optional playful text starters, loaded-post Trending and Surprise Me on Public Wall, with bounded warm feed and seven-day local visibility.",
+  "baseRef": "ac7bde452d99139c7ad43b12db53ea735347c755",
+  "productionBaselineEvidence": "Canonical GitHub MAIN ac7bde4 inspected; existing exact production receipt and installed-client behavior not independently verified for this DEV increment. No production mutation.",
+  "chosenApproach": "Derive an optional Trending projection and unseen text discovery from the authorized current feed; use the existing composer and a bounded memory layer over existing persistent cache.",
+  "selectionRationale": "Local derivation adds zero server requests or storage objects and avoids weakening authorization or reward integrity. Current backend supports For You, Following and Latest only, so never send a new mode to the server.",
+  "alternativeApproaches": [
+    "Add a server-wide Trending RPC and feed table, rejected because it adds fan-out, storage and release risk.",
+    "Add a second independently fetched entertainment feed, rejected because of duplicated ads, posts, navigation and caching."
+  ],
+  "acceptanceChecks": [
+    "Trend order uses bounded existing aggregate engagement and does not mutate canonical feed.",
+    "Surprise chooses unseen authorized loaded text with no additional network action.",
+    "Prompt chips preserve current drafts and never auto-publish.",
+    "Cached rows obey seven-day cutoff, known revocation and author-only access, with bounded warm keys.",
+    "Keep ad builder, reporting, reaction RPC, single-photo limits and canonical navigation intact."
+  ],
+  "preserveBehaviors": [
+    "Existing server-backed For You, Following and Latest modes, pagination, notification focus, account and location scope.",
+    "Existing ad rows, report/edit/delete actions, reaction and reward RPCs, Today’s Best, rank decoration, one compressed photo limit, and seven-day visibility.",
+    "No new RPC, data writes, paid service or dependency for the local discovery controls; no speculative media prefetch."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll"
+  ],
+  "regressionTests": [
+    "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs"
+  ],
+  "allowedPaths": [
+    "src/app/(tabs)/buklod.tsx",
+    "src/lib/communityWallEntertainment.ts",
+    "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+    ".buklod/scopes/community-wall-entertainment-20261231.json"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add scoped local entertainment controls without changing existing server feed contracts.",
+      "preservedBehaviors": [
+        "Existing server-backed For You, Following and Latest modes, pagination, notification focus, account and location scope.",
+        "Existing ad rows, report/edit/delete actions, reaction and reward RPCs, Today’s Best, rank decoration, one compressed photo limit, and seven-day visibility.",
+        "No new RPC, data writes, paid service or dependency for the local discovery controls; no speculative media prefetch."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Add scoped local entertainment controls without changing existing server feed contracts.",
+      "preservedBehaviors": [
+        "Existing server-backed For You, Following and Latest modes, pagination, notification focus, account and location scope.",
+        "Existing ad rows, report/edit/delete actions, reaction and reward RPCs, Today’s Best, rank decoration, one compressed photo limit, and seven-day visibility.",
+        "No new RPC, data writes, paid service or dependency for the local discovery controls; no speculative media prefetch."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Add scoped local entertainment controls without changing existing server feed contracts.",
+      "preservedBehaviors": [
+        "Existing server-backed For You, Following and Latest modes, pagination, notification focus, account and location scope.",
+        "Existing ad rows, report/edit/delete actions, reaction and reward RPCs, Today’s Best, rank decoration, one compressed photo limit, and seven-day visibility.",
+        "No new RPC, data writes, paid service or dependency for the local discovery controls; no speculative media prefetch."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs"
+      ]
+    }
+  ]
+}
