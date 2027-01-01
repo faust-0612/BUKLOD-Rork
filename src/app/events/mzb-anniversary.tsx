@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
-import { canReviewMzbPrizeCorrection, mzbPrizeDisplay, PLANNED_MZB_PRIZE } from '@/lib/mzbAnniversaryPrize';
+import { mzbPrizeActions, mzbPrizeReceiptMatches, type MzbPrizeAction, type MzbPrizeNotice, canReviewMzbPrizeCorrection, mzbPrizeDisplay, PLANNED_MZB_PRIZE } from '@/lib/mzbAnniversaryPrize';
 
 type Phase = 'pending' | 'open' | 'closed' | 'drawn';
 type Draw = { slot: string; display_name: string; eligible_count: number; drawn_at: string; draw_seed: string; pool_sha256: string };
@@ -11,10 +11,24 @@ type Snapshot = {
  phase: Phase; joined: boolean; eligible: boolean; sponsor?: string; prize?: string;
  authorization_reference?: string; qualification_start?: string;
  slots: string[]; total_slots: number; next_before_slot?: string | null;
+ has_participants?: boolean; prize_notice?: MzbPrizeNotice;
  winner?: Draw | null; is_winner?: boolean; claimed?: boolean;
 };
 type Claim = { claimed_at?: string; name?: string; phone?: string; address?: string };
 type Loaded = { owner: string; value: Snapshot };
+const PRIZE_CHOICE = 'save_my_mzb_2027_prize_choice_v1';
+const prizeLabel: Record<MzbPrizeAction,string> = {
+ propose:'PUBLISH PRIZE NOTICE', apply:'APPLY AGREED CHANGE', keep:'KEEP ORIGINAL TERMS',
+ accept:'ACCEPT PHONE PROPOSAL', withdraw:'WITHDRAW FROM GIVEAWAY', join:'ACCEPT PHONE AND JOIN',
+};
+const prizeReview: Record<MzbPrizeAction,string> = {
+ propose:'Show this notice on the event page. This records your account and the original terms. No entry or prize changes now.',
+ apply:'Confirm you verified sponsor and regulatory approval for the change. This makes the phone the official prize. Entrants can no longer revoke acceptance.',
+ keep:'Keep the original terms and your entry. This revokes any previous acceptance of the phone proposal.',
+ accept:'If everyone remaining agrees and the admin confirms, your prize changes from 10000 to Infinix HOT 60i 5G. Your entry and slot numbers stay the same.',
+ withdraw:'Permanently leave the giveaway. All your slots will be excluded. History is retained and you cannot rejoin. To keep your entry, cancel and keep the original terms.',
+ join:'Join under the updated prize of Infinix HOT 60i 5G and the displayed mechanics.',
+};
 const CORRECT_PRIZE = 'admin_correct_mzb_anniversary_2027_prize_v1';
 const slotNumber = (value: string) => value.padStart(6, '0');
 
@@ -38,11 +52,15 @@ export default function MzbAnniversary2027() {
  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState('');
  const [sponsor, setSponsor] = useState(''), [prize, setPrize] = useState(''), [authorization, setAuthorization] = useState('');
  const [start, setStart] = useState('2026-12-30');
+ const [prizeAction,setPrizeAction] = useState<MzbPrizeAction | null>(null);
  const [confirm, setConfirm] = useState<'activate' | 'draw' | 'claim' | 'correctPrize' | null>(null);
  const [name, setName] = useState(''), [phone, setPhone] = useState(''), [address, setAddress] = useState('');
  const [delivery, setDelivery] = useState<{owner:string; value:Claim}|null>(null);
  const data = loaded && loaded.owner === uid ? loaded.value : null;
  const displayPrize = mzbPrizeDisplay(data);
+ const notice = data?.prize_notice;
+ const withdrawn = notice?.choice==='withdraw';
+ const actions = uid ? mzbPrizeActions(admin,data) : [];
  const canReviewPrize = canReviewMzbPrizeCorrection(admin, data);
  const privateDelivery = delivery && delivery.owner === uid && admin ? delivery.value : null;
 
@@ -50,6 +68,7 @@ export default function MzbAnniversary2027() {
   const request = ++generation.current;
   if (!uid) { setLoading(false); return; }
   setLoading(true); setError('');
+  setPrizeAction(null);
   setConfirm(previous => previous === 'correctPrize' ? null : previous);
   try {
    const {data: result, error: err} = await (supabase as any).rpc('get_my_mzb_anniversary_2027_v1', {p_before_slot: before ?? null});
@@ -70,7 +89,7 @@ export default function MzbAnniversary2027() {
  }, [uid]);
 
  const clearPrivate = useCallback(() => {
-  setName('');setPhone('');setAddress('');setDelivery(null);setConfirm(null);
+  setName('');setPhone('');setAddress('');setDelivery(null);setConfirm(null);setPrizeAction(null);
   setSponsor('');setPrize('');setAuthorization('');setStart('2026-12-30');
  }, []);
  useFocusEffect(useCallback(() => {
@@ -78,15 +97,21 @@ export default function MzbAnniversary2027() {
   return () => {generation.current += 1;clearPrivate();};
  }, [refresh, clearPrivate]));
 
- const run = async (rpc: string, args: Record<string, string> = {}, isPrivate = false) => {
+ const run = async (rpc: string, args: Record<string, string|null> = {}, isPrivate = false) => {
   if (!uid || inFlight.current) return;
   if (rpc === CORRECT_PRIZE && (!canReviewPrize || loading || confirm !== 'correctPrize')) return;
+  if (rpc === PRIZE_CHOICE && (loading || !prizeAction || !actions.includes(prizeAction) ||
+    args.p_action!==prizeAction || args.p_expected_actor!==uid)) return;
+  setPrizeAction(null);
   inFlight.current = true; setBusy(true); setError(''); setConfirm(null);
   const request = generation.current;
   try {
    const {data: result, error: err} = await (supabase as any).rpc(rpc, args);
    if (err) throw new Error(err.message);
    if (request !== generation.current) return;
+   if (rpc === PRIZE_CHOICE && !mzbPrizeReceiptMatches(result,prizeAction!,args.p_notice)) {
+    throw new Error('Choice unconfirmed. Refresh the event to check your decision.');
+   }
    if (rpc === CORRECT_PRIZE && (result?.corrected !== true || result.prize !== PLANNED_MZB_PRIZE)) {
     throw new Error('Prize change unconfirmed. Refresh the event to check the official record.');
    }
@@ -122,9 +147,32 @@ export default function MzbAnniversary2027() {
   {!uid ? <Text style={s.note}>Sign in to view your giveaway entries.</Text> : null}
   {loading ? <ActivityIndicator color="#1D6842" /> : null}
   {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
-  {uid ? <Button label={data?.joined ? 'REFRESH MY SLOTS' : 'REFRESH EVENT STATUS'} disabled={loading||busy} onPress={()=>void refresh()} /> : null}
+  {uid ? <Button label={data?.joined&&!withdrawn ? 'REFRESH MY SLOTS' : 'REFRESH EVENT STATUS'} disabled={loading||busy} onPress={()=>void refresh()} /> : null}
   {admin && data?.authorization_reference && /^no need/i.test(data.authorization_reference.trim()) ?
    <Text accessibilityRole="alert" style={s.error}>The recorded reference looks like a placeholder. Verify the supporting documents separately. Changing the prize does not establish clearance.</Text> : null}
+  {data && (notice || actions.includes('propose')) ? <View style={s.card}>
+   <Text style={s.heading}>{withdrawn ? 'You withdrew from the giveaway' :
+    notice?.applied ? 'Prize change confirmed' : data.phase==='open' ? 'Proposed prize change' : 'Prize change did not take effect'}</Text>
+   <Text style={s.note}>Original prize as displayed · 10000</Text>
+   <Text style={s.note}>{notice?.applied ? 'Updated prize' : 'Proposed prize'} · {PLANNED_MZB_PRIZE}</Text>
+   {withdrawn ? <Text style={s.note}>Your entry history is saved. Your numbers are excluded and you cannot rejoin.</Text> :
+    notice?.applied ? <Text style={s.note}>{notice.choice==='accept'||notice.choice==='join' ? 'You accepted the phone. Your entry and slot numbers are preserved.' : 'Review the prize and mechanics before joining.'}</Text> :
+    data.phase==='open' ? <>
+     <Text style={s.note}>The original terms stay in place unless every remaining participant accepts and a System Admin confirms the change. No response means no consent. The change gives no extra slots or points.</Text>
+     {data.joined ? <Text style={s.note}>{notice?.choice==='accept' ? 'You accepted the proposal. Choose Keep original terms to revoke acceptance before confirmation.' :
+       notice?.choice==='keep' ? 'You chose to keep the original terms. Your entry stays active.' : 'You can keep your entry without accepting the phone. You can change your choice until confirmation or the June 11 deadline, whichever comes first.'}</Text> : null}
+     {admin && notice ? <Text style={s.note}>{notice.unanimous ? 'All remaining participants accepted. Confirm only with verified authorization for the change.' : 'The proposal does not have unanimous acceptance.'}</Text> : null}
+     {!admin && !data.joined && data.eligible ? <Text style={s.note}>Joining now uses the original terms. You can review this proposal after joining.</Text> : null}
+    </> : <Text style={s.note}>The original terms remain in effect.</Text>}
+   {prizeAction && actions.includes(prizeAction) ? <>
+     <Text accessibilityRole="alert" style={prizeAction==='withdraw' ? s.error : s.note}>{prizeReview[prizeAction]}</Text>
+     <Button label={'CONFIRM · '+prizeLabel[prizeAction]} disabled={busy||loading}
+       onPress={()=>void run(PRIZE_CHOICE,{p_expected_actor:uid!,p_action:prizeAction,
+        p_notice:notice?.version ?? null,p_previous:notice?.receipt ?? null})}/>
+     <Button label="CANCEL" disabled={busy} onPress={()=>setPrizeAction(null)}/>
+   </> : actions.map(action=><Button key={action} label={prizeLabel[action]} disabled={busy||loading}
+     onPress={()=>setPrizeAction(action)}/>)}
+  </View> : null}
   {canReviewPrize && uid ? <View style={s.card}>
    <Text style={s.heading}>System Admin · Prize correction</Text>
    <Text style={s.note}>Replace the numeric entry “10000” with {PLANNED_MZB_PRIZE}. The server will refuse the change if anyone has joined or any slot or result exists.</Text>
@@ -139,10 +187,10 @@ export default function MzbAnniversary2027() {
    <Text style={s.heading}>Not open yet</Text>
    <Text style={s.note}>Participation will open only after the sponsor and applicable authorization are confirmed.</Text>
   </View> : null}
-  {data?.phase==='open'&&!data.joined&&data.eligible ? <Button label="JOIN FREE GIVEAWAY" disabled={busy||loading}
+  {data?.phase==='open'&&!data.joined&&data.eligible&&!notice?.applied ? <Button label="JOIN FREE GIVEAWAY" disabled={busy||loading}
    onPress={()=>void run('join_my_mzb_anniversary_2027_v1')}/> : null}
-  {data?.phase==='open'&&!data.eligible ? <Text style={s.note}>An active eligible BUKLOD member account is required. System Admin cannot participate.</Text> : null}
-  {data?.joined ? <View style={s.card}>
+  {data?.phase==='open'&&!data.eligible&&!withdrawn ? <Text style={s.note}>An active eligible BUKLOD member account is required. System Admin cannot participate.</Text> : null}
+  {data?.joined&&!withdrawn ? <View style={s.card}>
    <Text style={s.heading}>My valid slots · {data.total_slots}</Text>
    <Text style={s.note}>Numbers are automatically issued from eligible existing activity credits. Invalidated credits are excluded; numbers are not reassigned.</Text>
    <View style={s.slots}>{data.slots.map(n=><View key={n} style={s.slot}><Text style={s.heading}>#{slotNumber(n)}</Text></View>)}</View>

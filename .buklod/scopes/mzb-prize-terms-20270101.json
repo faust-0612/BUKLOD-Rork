@@ -1,0 +1,63 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/mzb-prize-terms-20270101.json",
+  "objective": "Preserve every MZB 2027 entry and the original displayed 10000 while offering Infinix HOT 60i 5G through a versioned notice, explicit participant choice and separate admin confirmation.",
+  "baseRef": "0255257617fc7207407e35f7416c579f34b83929",
+  "productionBaselineEvidence": "MAIN includes #1390. Production read-only on Jan 1 2027 at 17:51 PHT showed 10000, one participant, no slots or result, no correction RPC and a placeholder-like reference. Prior Android run 52953768928 and web run 52954088432 delivered b5ebc154. No deployment of this change.",
+  "allowedPaths": [
+    "src/app/events/mzb-anniversary.tsx",
+    "src/lib/mzbAnniversaryPrize.ts",
+    "supabase/migrations/20270101095307_mzb_2027_prize_terms.sql",
+    "supabase/tests/mzb_2027_prize_terms_security.sql",
+    "tests/mzb-2027-prize-terms.test.mjs",
+    ".buklod/scopes/mzb-prize-terms-20270101.json"
+  ],
+  "acceptanceChecks": [
+    "A single entrant keeps #1390 locked. Publishing a notice does not create consent or change the prize.",
+    "Each member can keep the original, accept, revoke acceptance or confirm withdrawal while a change is pending. Membership and stored numbers survive withdrawal.",
+    "A separate admin confirmation requires all remaining participants to accept. Refuse the current placeholder, stale choices, replays with changed scope and legacy joins on amended terms.",
+    "Check Home to MZB on both roles and verify receipts, retention, old client readback and no financial or draw changes."
+  ],
+  "chosenApproach": "An immutable activation and a separate fixed addendum with account-bound receipts. Keep the existing event snapshot and eligibility code behind guarded entry points.",
+  "selectionRationale": "One common prize requires unanimous acceptance. A fresh join or revoked acceptance serializes with confirmation. The proposed policy remains subject to owner review before release.",
+  "alternativeApproaches": [
+    "Updating the original record would lose the displayed terms and break #1390.",
+    "An app-only replacement could mislead members on older clients."
+  ],
+  "preserveBehaviors": [
+    "No auto-consent. No deletion or renumbering. Reuse existing slot limits, event dates, activation, sponsor, authorization, result, claims, points and ledger."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "backend-security",
+    "auth-privacy",
+    "financial-integrity"
+  ],
+  "regressionTests": [
+    "supabase/tests/mzb_2027_prize_terms_security.sql",
+    "tests/mzb-2027-prize-terms.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Show separate member and System Admin review actions on the event screen.",
+      "preservedBehaviors": [
+        "Official server snapshot, Home route, mechanics and pending labels."
+      ],
+      "tests": [
+        "tests/mzb-2027-prize-terms.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Store notice, member choice and audit under the existing event lock.",
+      "preservedBehaviors": [
+        "Private tables, account-scoped readback, protected activation and locked #1390."
+      ],
+      "tests": [
+        "supabase/tests/mzb_2027_prize_terms_security.sql",
+        "tests/mzb-2027-prize-terms.test.mjs"
+      ]
+    }
+  ]
+}
