@@ -1,0 +1,62 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/mzb-active-prize-correction-20270101.json",
+  "objective": "Allow the System Admin to correct the activated MZB 2027 numeric prize 10000 to Infinix HOT 60i 5G only before any participation. Preserve the activation record and audit the exact change.",
+  "baseRef": "38505f6c548aedb005ce2b09a318ec59347d03b4",
+  "productionBaselineEvidence": "Protected Android delivery 52953768928 verified 100% routing to 01a2cbcb-9bd3-7865-a52d-5e63662822e9. Web 52954088432 verified index 4e81b573ca96f2af93adebe34a5fcfcca87a04d867d56e36e0b28dc8faedef6e. Both used b5ebc15480f3730221c8ef2f3453eedc333ed2a6. Read-only Jan 1 08:17 PHT snapshot showed stored prize 10000 and zero participants, slots or results. The authorization reference appears to be a placeholder and remains unverified.",
+  "allowedPaths": [
+    "src/app/events/mzb-anniversary.tsx",
+    "src/lib/mzbAnniversaryPrize.ts",
+    "supabase/migrations/20270101002000_mzb_2027_prize_correction.sql",
+    "supabase/tests/mzb_2027_prize_correction_security.sql",
+    "tests/mzb-anniversary-2027-giveaway-security.test.mjs",
+    ".buklod/scopes/mzb-active-prize-correction-20270101.json"
+  ],
+  "acceptanceChecks": [
+    "The current member view continues to use the server snapshot. Only a System Admin can review and confirm the precise correction from the MZB event.",
+    "Reject inactive accounts, wrong actors, unexpected prizes, late or concurrent participation, missing campaigns and unaudited replays.",
+    "Verify atomic audit, idempotent retry, member readback, authorization disclosure and unchanged original activation fields."
+  ],
+  "chosenApproach": "A fixed-purpose definer RPC uses the existing exclusive event lock and System Admin check. The server records the original, actor and reason in audit_logs. The screen requires explicit confirmation and refetches the event.",
+  "selectionRationale": "The active display reads the saved prize. A narrow, auditable correction preserves the activation and all participation rules. Applying the migration alone does not change the prize.",
+  "alternativeApproaches": [
+    "A client substitution would mask conflicting server data.",
+    "Reactivation or an unrestricted editor could change published mechanics."
+  ],
+  "preserveBehaviors": [
+    "The immutable activation, authorization reference, sponsor, schedule, eligibility, credits, draws, claims, money and notification behavior stay unchanged."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "backend-security",
+    "auth-privacy",
+    "financial-integrity"
+  ],
+  "regressionTests": [
+    "supabase/tests/mzb_2027_prize_correction_security.sql",
+    "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Add a two-step System Admin review at the existing MZB entry point.",
+      "preservedBehaviors": [
+        "Pending labels, authenticated server prize, immutable activation and existing participant flows."
+      ],
+      "tests": [
+        "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Permit exactly one locked and audited correction before participation.",
+      "preservedBehaviors": [
+        "Authenticated System Admin only. No direct access to protected event tables or edits to other fields."
+      ],
+      "tests": [
+        "supabase/tests/mzb_2027_prize_correction_security.sql",
+        "tests/mzb-anniversary-2027-giveaway-security.test.mjs"
+      ]
+    }
+  ]
+}

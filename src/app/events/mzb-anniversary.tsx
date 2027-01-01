@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
-import { mzbPrizeDisplay } from '@/lib/mzbAnniversaryPrize';
+import { canReviewMzbPrizeCorrection, mzbPrizeDisplay, PLANNED_MZB_PRIZE } from '@/lib/mzbAnniversaryPrize';
 
 type Phase = 'pending' | 'open' | 'closed' | 'drawn';
 type Draw = { slot: string; display_name: string; eligible_count: number; drawn_at: string; draw_seed: string; pool_sha256: string };
@@ -15,6 +15,7 @@ type Snapshot = {
 };
 type Claim = { claimed_at?: string; name?: string; phone?: string; address?: string };
 type Loaded = { owner: string; value: Snapshot };
+const CORRECT_PRIZE = 'admin_correct_mzb_anniversary_2027_prize_v1';
 const slotNumber = (value: string) => value.padStart(6, '0');
 
 function Button({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
@@ -37,17 +38,19 @@ export default function MzbAnniversary2027() {
  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState('');
  const [sponsor, setSponsor] = useState(''), [prize, setPrize] = useState(''), [authorization, setAuthorization] = useState('');
  const [start, setStart] = useState('2026-12-30');
- const [confirm, setConfirm] = useState<'activate' | 'draw' | 'claim' | null>(null);
+ const [confirm, setConfirm] = useState<'activate' | 'draw' | 'claim' | 'correctPrize' | null>(null);
  const [name, setName] = useState(''), [phone, setPhone] = useState(''), [address, setAddress] = useState('');
  const [delivery, setDelivery] = useState<{owner:string; value:Claim}|null>(null);
  const data = loaded && loaded.owner === uid ? loaded.value : null;
  const displayPrize = mzbPrizeDisplay(data);
+ const canReviewPrize = canReviewMzbPrizeCorrection(admin, data);
  const privateDelivery = delivery && delivery.owner === uid && admin ? delivery.value : null;
 
  const refresh = useCallback(async (before?: string) => {
   const request = ++generation.current;
   if (!uid) { setLoading(false); return; }
   setLoading(true); setError('');
+  setConfirm(previous => previous === 'correctPrize' ? null : previous);
   try {
    const {data: result, error: err} = await (supabase as any).rpc('get_my_mzb_anniversary_2027_v1', {p_before_slot: before ?? null});
    if (err) throw new Error(err.message);
@@ -77,12 +80,16 @@ export default function MzbAnniversary2027() {
 
  const run = async (rpc: string, args: Record<string, string> = {}, isPrivate = false) => {
   if (!uid || inFlight.current) return;
+  if (rpc === CORRECT_PRIZE && (!canReviewPrize || loading || confirm !== 'correctPrize')) return;
   inFlight.current = true; setBusy(true); setError(''); setConfirm(null);
   const request = generation.current;
   try {
    const {data: result, error: err} = await (supabase as any).rpc(rpc, args);
    if (err) throw new Error(err.message);
    if (request !== generation.current) return;
+   if (rpc === CORRECT_PRIZE && (result?.corrected !== true || result.prize !== PLANNED_MZB_PRIZE)) {
+    throw new Error('Prize change unconfirmed. Refresh the event to check the official record.');
+   }
    if (isPrivate) setDelivery({owner:uid,value:result as Claim});
    else {setName('');setPhone('');setAddress('');await refresh();}
   } catch(e) { if (request === generation.current) setError(e instanceof Error ? e.message : 'Please retry.'); }
@@ -109,13 +116,25 @@ export default function MzbAnniversary2027() {
    <Text style={s.note}>Free participation. Join once, then earn one automatic numbered slot for each eligible activity credit, up to five per Philippine calendar day. No purchases, donations, ad clicks or paid entry.</Text>
    <Text style={s.note}>Existing verified faith formation, learning, Bible quiz, KL, and eligible Wall posts/comments/replies count. Logins, chat, reactions, referrals, ad credits and duplicate or invalidated credits do not count.</Text>
    <Text style={s.note}>Keep participating until June 11. More valid slots give you more chances, but every valid slot has exactly the same chance of being selected in the one computerized draw. No guaranteed win.</Text>
-   {data?.sponsor ? <Text style={s.note}>Sponsor: {data.sponsor} · Official authorization: {data.authorization_reference}</Text> : null}
+   {data?.sponsor ? <Text style={s.note}>Sponsor: {data.sponsor} · Recorded authorization reference (unverified): {data.authorization_reference}</Text> : null}
    {data?.qualification_start ? <Text style={s.note}>Qualifying activities begin {new Date(data.qualification_start).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'})} and close June 11, 2027.</Text> : null}
   </View>
   {!uid ? <Text style={s.note}>Sign in to view your giveaway entries.</Text> : null}
   {loading ? <ActivityIndicator color="#1D6842" /> : null}
   {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
   {uid ? <Button label={data?.joined ? 'REFRESH MY SLOTS' : 'REFRESH EVENT STATUS'} disabled={loading||busy} onPress={()=>void refresh()} /> : null}
+  {admin && data?.authorization_reference && /^no need/i.test(data.authorization_reference.trim()) ?
+   <Text accessibilityRole="alert" style={s.error}>The recorded reference looks like a placeholder. Verify the supporting documents separately. Changing the prize does not establish clearance.</Text> : null}
+  {canReviewPrize && uid ? <View style={s.card}>
+   <Text style={s.heading}>System Admin · Prize correction</Text>
+   <Text style={s.note}>Replace the numeric entry “10000” with {PLANNED_MZB_PRIZE}. The server will refuse the change if anyone has joined or any slot or result exists.</Text>
+   {confirm==='correctPrize' ? <>
+    <Text style={s.note}>The original prize, your account and the owner’s reason will be recorded. Sponsor, authorization and eligibility stay unchanged.</Text>
+    <Button label="CONFIRM PRIZE CORRECTION" disabled={busy||loading}
+     onPress={()=>void run(CORRECT_PRIZE,{p_expected_admin:uid})}/>
+    <Button label="CANCEL" onPress={()=>setConfirm(null)} disabled={busy}/>
+   </> : <Button label="REVIEW PRIZE CORRECTION" disabled={busy||loading} onPress={()=>setConfirm('correctPrize')}/>}
+  </View> : null}
   {data?.phase==='pending' ? <View style={s.card}>
    <Text style={s.heading}>Not open yet</Text>
    <Text style={s.note}>Participation will open only after the sponsor and applicable authorization are confirmed.</Text>

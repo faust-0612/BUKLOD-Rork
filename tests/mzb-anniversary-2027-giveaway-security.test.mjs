@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {mzbPrizeDisplay, PLANNED_MZB_PRIZE} from '../src/lib/mzbAnniversaryPrize.ts';
+import {mzbPrizeDisplay, PLANNED_MZB_PRIZE, canReviewMzbPrizeCorrection} from '../src/lib/mzbAnniversaryPrize.ts';
 const sql=fs.readFileSync('supabase/migrations/20261230070000_mzb_anniversary_2027_giveaway.sql','utf8');
 const ui=fs.readFileSync('src/app/events/mzb-anniversary.tsx','utf8');
 const home=fs.readFileSync('src/components/bible/BuklodBibleEventsHomeCard.tsx','utf8');
@@ -89,4 +89,46 @@ test('open, closed and drawn prize names come only from the authorized record',(
    });
    assert.equal(mzbPrizeDisplay({phase,prize:' '}).model,'Check event status');
  }
+});
+
+test('only the admin reviewing an open numeric record sees the correction action',()=>{
+ const live={phase:'open',prize:'10000',joined:false,total_slots:0};
+ assert.equal(canReviewMzbPrizeCorrection(true,live),true);
+ assert.equal(canReviewMzbPrizeCorrection(false,live),false);
+ assert.equal(canReviewMzbPrizeCorrection(true,null),false);
+ for(const change of [{phase:'pending'},{phase:'closed'},{phase:'drawn'}, {prize:PLANNED_MZB_PRIZE},
+  {prize:'10000.00'},{prize:'Other model'},{joined:true},{total_slots:1},{total_slots:undefined}]){
+   assert.equal(canReviewMzbPrizeCorrection(true,{...live,...change}),false);
+ }
+ // Never conceal an uncorrected server value or infer that a request succeeded.
+ assert.equal(mzbPrizeDisplay(live).model,'10000');
+ assert.equal(mzbPrizeDisplay({...live,prize:PLANNED_MZB_PRIZE}).model,PLANNED_MZB_PRIZE);
+ assert.match(ui,/canReviewPrize && uid/);
+ assert.match(ui,/confirm==='correctPrize'/);
+ assert.match(ui,/run\(CORRECT_PRIZE,\{p_expected_admin:uid\}\)/);
+ assert.match(ui,/result\?\.corrected !== true \|\| result.prize !== PLANNED_MZB_PRIZE/);
+ assert.match(ui,/Recorded authorization reference \(unverified\): \{data.authorization_reference\}/);
+ assert.match(ui,/reference looks like a placeholder/);
+});
+test('correction uses the event lock, bound actor and one audited compare-and-set',()=>{
+ const correction=fs.readFileSync('supabase/migrations/20270101002000_mzb_2027_prize_correction.sql','utf8');
+ const rpc='admin_correct_mzb_anniversary_2027_prize_v1';
+ assert.ok(ui.includes("'"+rpc+"'"));
+ assert.ok(correction.includes("v_phone constant text := '"+PLANNED_MZB_PRIZE+"'"));
+ assert.match(correction,/v_actor is distinct from p_expected_admin/);
+ assert.match(correction,/public\.buklod_is_system_admin\(\) is not true/);
+ assert.match(correction,/set search_path = ''/);
+ assert.match(correction,/revoke all .* from public,anon,service_role/);
+ assert.match(correction,/grant execute .* to authenticated/);
+ const lock=correction.indexOf('pg_advisory_xact_lock(20270612,2027)');
+ const write=correction.indexOf('update private.mzb_anniversary_2027_control set prize = v_phone');
+ assert.ok(lock>correction.indexOf('System Admin only') && write>lock);
+ for(const table of ['participants','slots','result']){
+   const guard=correction.indexOf('exists (select 1 from private.mzb_anniversary_2027_'+table+')');
+   assert.ok(guard>lock&&guard<write,table);
+ }
+ assert.match(correction,/where singleton and prize = v_original/);
+ assert.ok(correction.indexOf('insert into public.audit_logs')>write);
+ assert.equal((correction.match(/\bupdate private\./gi)||[]).length,1);
+ assert.doesNotMatch(correction,/insert into private\.|ledger|payout|transfer_|delete from|truncate|set sponsor|set authorization_reference/i);
 });
