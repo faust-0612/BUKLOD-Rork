@@ -4,11 +4,12 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
 import {
-  countUnsyncedPendingActions,
+  PendingActionDeferredError,
   flushPendingActions,
   hasReplayablePendingActions,
   listPendingActions,
@@ -19,6 +20,7 @@ import {
 import { hydrateCommunityMediaUrlCache } from '@/lib/buklodMediaUrl';
 import { supabase } from '@/lib/supabase';
 import { useNetwork } from '@/providers/NetworkProvider';
+import { useAuth } from '@/providers/AuthProvider';
 
 type OfflineSyncValue = {
   online: boolean;
@@ -37,10 +39,21 @@ const BuklodOfflineSyncContext =
     flushNow: async () => {},
   });
 
+async function requireOriginalAccount(action: BuklodPendingAction) {
+  // Supabase's server validation is still authoritative. Never send an
+  // organization draft using the credentials of a different account.
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && action.ownerUserId && data.user?.id === action.ownerUserId) return;
+  } catch { /* An unavailable identity must not start a mutation. */ }
+  throw new PendingActionDeferredError();
+}
+
 function registerDefaultPendingHandlers() {
   registerPendingActionHandler(
     'org_upsert_record',
     async (action) => {
+      await requireOriginalAccount(action);
       const payload = action.payload;
       const { error } = await (supabase as any).rpc(
         'buklod_org_upsert_record_v1',
@@ -67,6 +80,7 @@ function registerDefaultPendingHandlers() {
   registerPendingActionHandler(
     'org_delete_record',
     async (action) => {
+      await requireOriginalAccount(action);
       const payload = action.payload;
       const { error } = await (supabase as any).rpc(
         'buklod_org_delete_record_v1',
@@ -91,35 +105,42 @@ export function BuklodOfflineSyncProvider({
   children: React.ReactNode;
 }) {
   const { online } = useNetwork();
+  const { user } = useAuth();
+  const ownerUserId = user?.id ?? null;
+  const activeOwner = useRef(ownerUserId);
+  activeOwner.current = ownerUserId;
 
-  const [pendingActions, setPendingActions] = useState<
-    BuklodPendingAction[]
-  >([]);
-  const [pendingCount, setPendingCount] = useState(0);
+  const [snapshot, setSnapshot] = useState<{
+    ownerUserId: string | null;
+    actions: BuklodPendingAction[];
+  }>({ ownerUserId: null, actions: [] });
+  const pendingActions = useMemo(() =>
+    snapshot.ownerUserId === ownerUserId ? snapshot.actions : [],
+  [snapshot, ownerUserId]);
+  const pendingCount = pendingActions.filter(item => item.status !== 'synced').length;
   const [syncing, setSyncing] = useState(false);
 
   const reloadPending = useCallback(async () => {
-    const [actions, count] = await Promise.all([
-      listPendingActions(),
-      countUnsyncedPendingActions(),
-    ]);
-    setPendingActions(actions);
-    setPendingCount(count);
-  }, []);
+    const actions = await listPendingActions(ownerUserId);
+    if (activeOwner.current !== ownerUserId) return;
+    setSnapshot({ ownerUserId, actions });
+  }, [ownerUserId]);
 
   const flushNow = useCallback(async (options?: { maxItems?: number }) => {
-    if (!online || !(await hasReplayablePendingActions())) {
+    if (!online || !ownerUserId ||
+        !(await hasReplayablePendingActions(ownerUserId)) ||
+        activeOwner.current !== ownerUserId) {
       return;
     }
 
     setSyncing(true);
     try {
-      await flushPendingActions({ maxItems: options?.maxItems });
+      await flushPendingActions({ ownerUserId, maxItems: options?.maxItems });
       await reloadPending();
     } finally {
       setSyncing(false);
     }
-  }, [online, reloadPending]);
+  }, [online, reloadPending, ownerUserId]);
 
   useEffect(() => {
     if (!handlersRegistered) {
@@ -128,9 +149,13 @@ export function BuklodOfflineSyncProvider({
     }
 
     void hydrateCommunityMediaUrlCache();
-    void reloadPending();
+  }, []);
+
+  useEffect(() => {
+    // A temporary local-storage failure must not erase the known snapshot.
+    void reloadPending().catch(() => undefined);
     return subscribePendingActions(() => {
-      void reloadPending();
+      void reloadPending().catch(() => undefined);
     });
   }, [reloadPending]);
 

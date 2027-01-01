@@ -1,3 +1,9 @@
+import { useWallReading, useWallPending, WallPendingList, WallPollCard } from '@/components/CommunityWallActions';
+import { queueWallAction, loadWallChoices, readPoll, type WallPoll } from '@/lib/communityWallReplay';
+import { getOfflineCache, setOfflineCache, removeOfflineCache } from '@/lib/offlineCache';
+import BuklodDugtongAction from '@/components/BuklodDugtongAction';
+import { NO_NETWORK } from '@/lib/buklodNetworkQuality';
+import { BuklodNetworkNotice } from '@/components/BuklodNetworkNotice';
 import { wallPhotoCapacity, WALL_STORAGE_NOTICE, checkWallPhotoCapacity, WALL_TEXT_MAX_CHARS, WALL_TEXT_LIMIT_NOTICE } from '@/lib/communityWallLean';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { GenesisFirstLightScene } from '@/features/season2/genesis/GenesisFirstLightScene';
@@ -154,8 +160,6 @@ import {
 import {
   communityFeedCacheKey,
   keepStableCommunityMedia,
-  readOfflineCache,
-  writeOfflineCache,
 } from '@/lib/buklodOfflineSync';
 import {
   applyCommunityWallMetadata,
@@ -169,7 +173,12 @@ import {
   communityPhotoPrefetchBudget,
   noteMeasuredRead,
 } from '@/lib/buklodNetworkQuality';
+import { readWallPage, cacheWallPage, invalidateWallPages, wallCacheRevision } from '@/lib/communityWallWarmup';
 import { createWallPageSession, beginWallPage, commitWallPage, finishWallPage, chronologicalWallPage } from '@/lib/communityWallPageSession';
+import {
+  WALL_VISIBLE_AGE_MS, WALL_PLAYFUL_STARTERS, createBoundedWallMemory, applyWallChoice, wallHighlights,
+  visibleWallRows, isWallRowLocallyVisible, rankLocalTrendingWallRows, chooseWallSurprise, rememberWallSeen,
+} from '@/lib/communityWallEntertainment';
 import { recordCommunityFeedMetric, shouldReportCommunityFeedFailure } from '@/lib/communityFeedTelemetry';
 import { SCALE_LIMITS } from '@/lib/performanceScale';
 import {
@@ -392,7 +401,7 @@ function communityWallVideoDescriptor(
  * background. This is presentation cache only; Supabase remains authoritative.
  */
 const communityWarmFeedMemory =
-  new Map<string, any[]>();
+  createBoundedWallMemory<any>(8, SCALE_LIMITS.offlineCommunityCachePosts);
 
 /* BUKLOD_WALL_REMOTE_GUARD_R4
  * Normalize thrown transport failures so Community actions always return to
@@ -546,7 +555,7 @@ function LegacyPublicBuklodScreen(){
  const wallComposerTone = getBuklodCardTone('peach', isBuklodDarkPaletteId(paletteId));
  const wallGalleryTone = getBuklodCardTone('sky', isBuklodDarkPaletteId(paletteId));
  const { showFeedback }=useBuklodFeedback();
- const {isConnected,isInternetReachable,status:wallNetworkStatus}=useNetwork();
+ const {online:communityOnline,status:wallNetworkStatus,isInternetReachable}=useNetwork();
  const {
   unreadCount: connectUnread,
   personalUnread: connectPersonalUnread,
@@ -574,7 +583,9 @@ function LegacyPublicBuklodScreen(){
    base.category==='NETWORK_ERROR' ||
    base.category==='TIMEOUT_ERROR';
   if(connectionIssue){
-   if(wallNetworkStatus==='offline'||wallNetworkStatus==='degraded')return;
+   // Comments already have one retry affordance in their own panel.
+   if(base.category==='NETWORK_ERROR'&&outcome==='comments_load_failed')return;
+   if(wallNetworkStatus==='offline'||(wallNetworkStatus==='degraded'&&isInternetReachable===false))return;
    showFeedback({
     ...base,
     tone:'info',
@@ -610,7 +621,7 @@ function LegacyPublicBuklodScreen(){
    feature:'Community Wall',
    outcome,
   });
- },[showFeedback,wallNetworkStatus]);
+ },[showFeedback,wallNetworkStatus,isInternetReachable]);
  const {
   openReport,
   reportSheet,
@@ -646,8 +657,7 @@ function LegacyPublicBuklodScreen(){
  const {featureEnabled,config:wallConfig}=useRuntimeConfig();
  const photoCapacity=wallPhotoCapacity(wallConfig?.features);
  const {user,profile}=useAuth();
- const communityOnline=
-  isConnected && isInternetReachable!==false;
+
  const communityOnlineRef=useRef(communityOnline);
  communityOnlineRef.current=communityOnline;
 
@@ -1042,7 +1052,7 @@ function LegacyPublicBuklodScreen(){
  const wallAutoMusicSuppressedRef=useRef(new Set<string>());
  const creativeIdsKey=useMemo(()=>posts.map(p=>String(p?.id??'')).filter(Boolean).join(','),[posts]);
  useEffect(()=>{
-   if(!user?.id||!creativeIdsKey)return;
+   if(!user?.id||!creativeIdsKey||!communityOnline)return;
    let cancelled=false;
    void loadBuklodPostCreatives(creativeIdsKey.split(',')).then(result=>{
      if(!cancelled)setPostCreatives(prev=>({...prev,...result}));
@@ -1050,7 +1060,7 @@ function LegacyPublicBuklodScreen(){
      if(__DEV__)console.warn('BUKLOD post creative metadata:',error?.message??error);
    });
    return()=>{cancelled=true;};
- },[creativeIdsKey,user?.id]);
+ },[creativeIdsKey,user?.id,communityOnline]);
  // One shared feed/composer player: no per-post players or audio downloads on load.
  // No native player on Wall render; native visibility starts one shared player.
  // On browsers, audible autoplay remains opt-in due to platform restrictions.
@@ -1811,7 +1821,10 @@ const focusedPostOwnerRef=useRef('');
  const communityLoadSeqRef=useRef(0);
 // Prevent revoked posts from returning via stale cached or in-flight feed rows.
 const privacyRevokedPostIdsRef=useRef(new Set<string>());
-useEffect(()=>{ privacyRevokedPostIdsRef.current.clear(); },[user?.id]);
+useEffect(()=>{
+  privacyRevokedPostIdsRef.current.clear();
+  return ()=>communityWarmFeedMemory.clear();
+},[user?.id]);
  const postReactBusyRef=useRef(new Set<string>());
  const commentReactBusyRef=useRef(new Set<string>());
  const photoReactBusyRef=useRef(new Set<string>());
@@ -1849,6 +1862,52 @@ const wallPageSessionRef = useRef(createWallPageSession());
 const wallFeedIdentity = JSON.stringify([user?.id ?? '', publicLocationScopeId ?? '', communityFeedMode]);
 const wallFeedIdentityRef = useRef(wallFeedIdentity);
 wallFeedIdentityRef.current = wallFeedIdentity;
+const wallOwner=String(user?.id??'');
+const wallReading=useWallReading(wallOwner,publicLocationScopeId,communityFeedMode);
+const [savedIdentity,setSavedIdentity]=useState<string|null>(null);
+const showingSaved=savedIdentity===wallFeedIdentity;
+const [showHighlights,setShowHighlights]=useState(false);
+const pendingWall=useWallPending(wallOwner,null,ack=>{
+  const action=ack.action;
+  if(action.kind==='post'){
+    setPostFeedback('Post confirmed. Pull to refresh your Wall.');
+  }else if(action.kind==='comment'){
+    commentWarmCacheRef.current.delete(ack.owner+':'+action.postId);
+    if(activeCommentPostIdRef.current===action.postId)void loadComments(action.postId,{silent:true});
+  }else if(action.kind==='vote'){
+    setPosts(old=>old.map(row=>row.id===action.postId?{...row,wall_poll:ack.poll}:row));
+  }else if(action.commentId){
+    setComments(old=>old.map(row=>row.id===action.commentId?applyWallChoice(row,action.desired):row));
+  }else{
+    setPosts(old=>old.map(row=>row.id===action.postId?applyWallChoice(row,action.desired):row));
+    setFocusedPost((row:any)=>row?.id===action.postId?applyWallChoice(row,action.desired):row);
+  }
+});
+const pendingWallChoices=useMemo(()=>{
+  const result=new Map<string,string|null>();
+  for(const {action,failed} of pendingWall){
+    if(!failed&&action.kind==='reaction')result.set(action.commentId??action.postId,action.desired);
+  }
+  return result;
+},[pendingWall]);
+const [wallTrendingRequest,setWallTrendingRequest] = useState<{ identity:string; revision:number }|null>(null);
+const wallTrendingActive = wallTrendingRequest?.identity === wallFeedIdentity;
+const [wallSurprise,setWallSurprise] = useState<{ identity:string; id:string|null }|null>(null);
+const wallSeenRef = useRef<{identity:string; ids:Set<string>}>({identity:wallFeedIdentity,ids:new Set()});
+if(wallSeenRef.current.identity!==wallFeedIdentity) wallSeenRef.current={identity:wallFeedIdentity,ids:new Set()};
+const [wallExpiryTick,setWallExpiryTick] = useState(0);
+// A local one-shot timer, never a server poll. Expired saved rows disappear
+// even when the Wall is left open; every read also checks their age.
+useEffect(()=>{
+  const now=Date.now();
+  const nearest=[...posts,focusedPost].reduce((expiry,post)=>{
+    const at=Date.parse(String(post?.created_at??''))+WALL_VISIBLE_AGE_MS;
+    return Number.isFinite(at)&&at>now ? Math.min(expiry,at) : expiry;
+  },Infinity);
+  if(!Number.isFinite(nearest))return;
+  const timer=setTimeout(()=>setWallExpiryTick(tick=>tick+1),Math.max(1,nearest-now));
+  return()=>clearTimeout(timer);
+},[posts,focusedPost,wallFeedIdentity,wallExpiryTick]);
 
 /* PATCH_186L_R3_TRUE_PAGED_STRICT_PUBLIC */
 const load=useCallback(async(options?:{
@@ -1891,6 +1950,7 @@ const load=useCallback(async(options?:{
       )
     );
   const communityLoadSeq=++communityLoadSeqRef.current;
+  const observedRevision=wallCacheRevision();
   let authoritativeFeedReceived = false;
   const communityBaseCacheKey=
     user
@@ -1907,11 +1967,9 @@ const load=useCallback(async(options?:{
         communityFeedMode
       : null;
 
-  const onlyVisiblePosts=(rows:any[]):any[] =>
-    (Array.isArray(rows)?rows:[]).filter((post:any)=>
-      !privacyRevokedPostIdsRef.current.has(String(post?.id??'')) ||
-      String(post?.user_id??'')===String(user?.id??'')
-    );
+  const onlyVisiblePosts=(rows:any[]):any[] => visibleWallRows(
+    Array.isArray(rows)?rows:[], String(user?.id??''), privacyRevokedPostIdsRef.current
+  );
 
   if(
     !appendPage186L &&
@@ -1931,9 +1989,7 @@ const load=useCallback(async(options?:{
     }
 
     const cachedPostsPromise=
-      readOfflineCache<any[]>(
-        communityCacheKey
-      );
+      readWallPage(user.id,communityCacheKey);
 
     /*
      * Do not hold the feed RPC behind AsyncStorage. Paint disk cache when it
@@ -2020,7 +2076,10 @@ const load=useCallback(async(options?:{
   const legacyArgs = {p_location_scope_id:publicLocationScopeId,p_mode:communityFeedMode,p_limit:limit186L,p_offset:offset186L};
   let rpcResult: {data:any,error:any};
   let chronological: ReturnType<typeof chronologicalWallPage> = null;
-  if (communityFeedMode === 'for_you' && !session.fairUnavailable && (!appendPage186L || session.fairSession)) {
+  // V8 is a protected standby contract until the coordinated cutover.
+  // Never downgrade an authorization failure or grant permissions here.
+  const useV8=wallConfig?.features?.community_wall_v8===true;
+  if (useV8 && communityFeedMode === 'for_you' && !session.fairUnavailable && (!appendPage186L || session.fairSession)) {
     const result = await rpcRead('get_buklod_public_community_feed_v8_session',{
       p_location_scope_id:publicLocationScopeId,
       p_session_id:session.fairSession ?? null,
@@ -2050,7 +2109,7 @@ const load=useCallback(async(options?:{
         rpcResult = {data:page.rows,error:null};
       }
     }
-  } else if ((communityFeedMode === 'latest' || communityFeedMode === 'following') &&
+  } else if (useV8 && (communityFeedMode === 'latest' || communityFeedMode === 'following') &&
       !session.chronoUnavailable && (!appendPage186L || session.chronoCursor)) {
     const before = appendPage186L ? session.chronoCursor : null;
     const result = await rpcRead('get_buklod_public_community_feed_v8_page',{
@@ -2087,13 +2146,17 @@ const load=useCallback(async(options?:{
   const data=rpcResult?.data;
   const error=rpcResult?.error;
   if(error){
+    if(error.code==='42501'||/authentication required|not authorized|permission denied/i.test(String(error.message??''))){
+      communityWarmFeedMemory.clear();
+      setPosts([]);setFocusedPost(null);setCommentOpen(false);setComments([]);
+      void invalidateWallPages(user.id).catch(()=>undefined);
+      return -1;
+    }
     // Never replace a longer, visible feed with a cached first page on append failure.
     if(appendPage186L) return -1;
     if(communityCacheKey){
       const cachedPosts=
-        await readOfflineCache<any[]>(
-          communityCacheKey
-        );
+        await readWallPage(user.id,communityCacheKey);
 
       if(communityLoadSeq !== communityLoadSeqRef.current) return -1;
       if(cachedPosts?.length){
@@ -2117,6 +2180,10 @@ const load=useCallback(async(options?:{
   /* PATCH_154N_COMMUNITY_FEED_ROWS */
   let feedRows=
     onlyVisiblePosts((data??[]) as any[]);
+
+  if(!appendPage186L && communityCacheKey) {
+    communityWarmFeedMemory.reconcile(communityCacheKey,feedRows,row=>String(row.id));
+  }
 
   const postIds=
     feedRows
@@ -2230,17 +2297,7 @@ const load=useCallback(async(options?:{
     ),
     postIds.length
       ? withBuklodTimeout<any>(
-          supabase
-            .from('reactions')
-            .select('post_id,reaction')
-            .eq(
-              'user_id',
-              user.id
-            )
-            .in(
-              'post_id',
-              postIds
-            ),
+          loadWallChoices(user.id,postIds),
           5000,
           'Community my reactions'
         ).catch(() => ({
@@ -2280,6 +2337,7 @@ const load=useCallback(async(options?:{
   const myReactionByPost:
     Record<string,Reaction>={};
 
+  const pollsByPost:Record<string,WallPoll>={};
   const myReactionRows =
     myReactionResult?.data;
   const myReactionError =
@@ -2291,6 +2349,8 @@ const load=useCallback(async(options?:{
       const row of
         myReactionRows??[]
     ){
+      const poll=readPoll(row.poll,row.post_id);
+      if(poll)pollsByPost[row.post_id]=poll;
       myReactionByPost[
         row.post_id
       ]=
@@ -2313,6 +2373,7 @@ const load=useCallback(async(options?:{
           ...p,
           my_reaction:
             myReactionByPost[p.id]??null,
+          wall_poll:pollsByPost[p.id]??null,
           media_url:
             peekCommunityMediaUrl(
               String(p.media_path??'').trim(),
@@ -2476,11 +2537,7 @@ const load=useCallback(async(options?:{
           warmRows
         );
 
-        void writeOfflineCache(
-          communityCacheKey,
-          warmRows,
-          'network'
-        );
+        void cacheWallPage(user.id,communityCacheKey,warmRows,observedRevision).catch(()=>undefined);
       }
 
       return merged;
@@ -2529,11 +2586,7 @@ const load=useCallback(async(options?:{
                 warmRows
               );
 
-              void writeOfflineCache(
-                communityCacheKey,
-                warmRows,
-                'network'
-              );
+              void cacheWallPage(user.id,communityCacheKey,warmRows,observedRevision).catch(()=>undefined);
             }
 
             return merged;
@@ -2745,6 +2798,7 @@ const load=useCallback(async(options?:{
   publicLocationScopeId,
   communityFeedMode,
   wallFeedIdentity,
+  wallConfig?.features?.community_wall_v8,
  ]);
 /* PATCH_166H_INITIAL_LOAD */
  useEffect(()=>{
@@ -2754,9 +2808,19 @@ const load=useCallback(async(options?:{
    communityLoadSeqRef.current+=1;
   };
  },[load]);
+ // A cold start can initially have unknown connectivity. Do not rotate or
+ // re-request a completed page on ordinary focus or reconnect.
+ const wallWasOnline=useRef(communityOnline);
+ useEffect(()=>{
+    const reconnect=communityOnline&&!wallWasOnline.current;
+    wallWasOnline.current=communityOnline;
+    if(!reconnect||wallPageSessionRef.current.ready||wallPageSessionRef.current.active)return;
+    const timer=setTimeout(()=>{if(!wallPageSessionRef.current.ready&&!wallPageSessionRef.current.active)void load();},850);
+    return ()=>clearTimeout(timer);
+ },[communityOnline,load]);
  /* PATCH_166H_SAFE_COMMUNITY_REALTIME */
  useEffect(() => {
-    if (!user?.id) {
+    if (!user?.id || !communityOnline) {
       return;
     }
 
@@ -2788,14 +2852,25 @@ const load=useCallback(async(options?:{
 
     const unsubscribe = subscribeBuklodPublicPostChanges((change) => {
       const postId=typeof change.post_id==='string' ? change.post_id : '';
-      if(postId && change.visibility_revoked===true){
+      if(postId && (change.visibility_revoked===true||change.operation==='DELETE')){
+        communityWarmFeedMemory.clear();
+        void invalidateWallPages(user.id).catch(()=>undefined);
+        if(activeCommentPostIdRef.current===postId){
+          activeCommentPostIdRef.current=null; ++commentLoadSeqRef.current;
+          setCommentOpen(false); setComments([]); setCommentPost(null);
+        }
+        commentWarmCacheRef.current.delete(user.id+':'+postId);
+        void removeOfflineCache('wall-comments:'+postId,user.id).catch(()=>undefined);
+        setFocusedPost((old:any)=>old?.id===postId?null:old);
+        setPhotoCommentsTarget(old=>old?.postId===postId?null:old);
+        setReactionDetailsPost(null);
         privacyRevokedPostIdsRef.current.add(postId);
         communityLoadSeqRef.current+=1; // Cancel stale in-flight feed responses.
         setPosts(current=>current.filter((post:any)=>
-          String(post.id)!==postId || String(post.user_id)===String(user.id)
+          String(post.id)!==postId
         ));
         setVideoViewerPosts(current=>current.filter((post:any)=>
-          String(post.id)!==postId || String(post.user_id)===String(user.id)
+          String(post.id)!==postId
         ));
       } else if(postId && change.visibility_revoked===false){
         privacyRevokedPostIdsRef.current.delete(postId);
@@ -2810,7 +2885,7 @@ const load=useCallback(async(options?:{
 
       unsubscribe();
     };
-  }, [user?.id, load]);
+  }, [user?.id, load, communityOnline]);
  /* PATCH_186B_PHOTO_EDITOR_PUBLIC_PREPARE */
  const encodeCommunityPhotoFromAsset=
   async(asset:any)=>{
@@ -3245,6 +3320,31 @@ const load=useCallback(async(options?:{
     user.id
  };
 
+ if(!communityOnlineRef.current&&!recovering){
+  setBusy(true);
+  try{
+   if(Platform.OS!=='web' && await getNativeWallOutbox().inspect(submitOwner)){
+    throw Error('Review your earlier saved upload before posting again.');
+   }
+   if(commentAccountIdRef.current!==submitOwner||wallDraftRevisionRef.current!==submittedDraftRevision)return;
+   await queueWallAction(submitOwner,{
+     kind:'post',body:snapshot.body,audience:snapshot.audience,category:snapshot.category,
+     groupId:snapshot.audience==='group'?snapshot.groupId:null,
+     churchId:snapshot.audience==='local'?profile?.church_id??null:null,
+     mentions:snapshot.mentions.map(x=>x.user_id),
+   },snapshot.photos[0]);
+   if(commentAccountIdRef.current===submitOwner && wallDraftRevisionRef.current===submittedDraftRevision){
+     setBody('');setPhotos([]);setMentions([]);setCommunityComposerOpen(false);
+     setPostFeedback('Saved on this device. Pending sync.');
+   }
+  }catch(error:any){
+    if(commentAccountIdRef.current===submitOwner)Alert.alert('Draft kept',error?.message??'Unable to queue your post.');
+  }finally{
+    postingSubmissionRef.current=false;
+    if(commentAccountIdRef.current===submitOwner)setBusy(false);
+  }
+  return;
+ }
  // Native basic public drafts only: one validated Wall video and/or photos, no creative or mention replay.
  // A saved job is never replayed automatically, and never changes its public audience.
  if(Platform.OS!=='web'){
@@ -3886,6 +3986,12 @@ const load=useCallback(async(options?:{
       ? null
       : reaction;
 
+  if(pendingWallChoices.has(postId))return;
+  if(!communityOnlineRef.current){
+    try{await queueWallAction(accountId,{kind:'reaction',postId,before:previous,desired:nextReaction});}
+    catch{if(commentAccountIdRef.current===accountId)Alert.alert('Reaction','Could not save this reaction on your device.');}
+    return;
+  }
   const changeReaction=(
     base:any,
     from:Reaction|null,
@@ -4043,6 +4149,12 @@ const load=useCallback(async(options?:{
     if(!options?.silent)setCommentLoading(!hasWarmCopy);
     setCommentLoadError(null);
     try{
+     if(!communityOnlineRef.current){
+       const disk=await getOfflineCache<any[]>('wall-comments:'+targetId,{userId:requestAccountId});
+       if(isCurrent()&&disk?.data)setComments(disk.data);
+       if(isCurrent()&&!disk?.data&&!hasWarmCopy)setCommentLoadError('No saved comments yet. You can still write one.');
+       return;
+     }
      // Text is authoritative and paints FIRST. Optional metadata is not a gate.
      const commentsResult=await communityReadRpc(
       'get_buklod_post_comments_v4',{p_post_id:targetId},10000
@@ -4058,6 +4170,7 @@ const load=useCallback(async(options?:{
       my_reaction:null,
      }));
      setComments(baseRows);
+     void setOfflineCache('wall-comments:'+targetId,baseRows.slice(-40),{userId:requestAccountId,ttlMs:30*60_000}).catch(()=>undefined);
      // In-memory only, account-scoped, short expiry and bounded capacity.
      commentWarmCacheRef.current.set(cacheKey,{savedAt:Date.now(),rows:baseRows});
      if(commentWarmCacheRef.current.size>6){
@@ -4125,19 +4238,14 @@ const load=useCallback(async(options?:{
        String(error?.message??'')
       );
      if(accessRevoked){
+      void removeOfflineCache('wall-comments:'+targetId,requestAccountId).catch(()=>undefined);
       commentWarmCacheRef.current.delete(cacheKey);
       setComments([]);
      }
      setCommentLoadError(
-      wallNetworkStatus==='offline'
-       ? 'No internet connection. Check your signal and tap Retry.'
-       : wallNetworkStatus==='degraded'
-        ? 'Limited connection. Tap Retry when your signal improves.'
-        : category==='TIMEOUT_ERROR'
-         ? 'Comments are taking longer than usual. Tap Retry.'
-         : category==='NETWORK_ERROR'
-          ? 'Connection interrupted. Tap Retry to load comments.'
-          : "Comments couldn't load. Tap Retry."
+      category==='NETWORK_ERROR' ? NO_NETWORK
+       : category==='TIMEOUT_ERROR' ? 'Comments are taking longer than usual. Tap Retry.'
+       : "Comments couldn't load. Tap Retry."
      );
      reportCommunityFailure(
       error,
@@ -4149,7 +4257,7 @@ const load=useCallback(async(options?:{
      if(isCurrent()&&!options?.silent)setCommentLoading(false);
     }
    },
-   [user?.id,wallNetworkStatus,reportCommunityFailure]
+   [user?.id,reportCommunityFailure]
   );
 
  const openComments=
@@ -4276,6 +4384,23 @@ const load=useCallback(async(options?:{
    setCommentBusy(true);
    setCommentNotice(null);
    try{
+    if(!communityOnlineRef.current){
+      if(initialMedia){
+        setCommentNotice('Keep this attachment here until you reconnect. Text replies work offline.');
+        return;
+      }
+      await queueWallAction(authorId,{kind:'comment',postId,body:finalBody,parentId:replyRootId,mentions:mentionIds});
+      if(commentAccountIdRef.current!==authorId)return;
+      commentDraftsRef.current.delete(authorId+':'+postId);
+      void clearWallCommentTextDraft(authorId,postId).catch(()=>undefined);
+      if(activeCommentPostIdRef.current===postId){
+        setCommentText(current=>current===commentText?'':current);
+        setCommentMentions(current=>current===commentMentions?[]:current);
+        setReplyTo((current:unknown)=>current===replyTarget?null:current);
+        setCommentNotice('Saved on this device. Pending sync.');
+      }
+      return;
+    }
     let mediaForBody=initialMedia;
     if(
      initialMedia?.kind==='image' &&
@@ -4404,6 +4529,12 @@ const load=useCallback(async(options?:{
      ? null
      : reaction;
 
+   if(pendingWallChoices.has(targetId))return;
+   if(!communityOnlineRef.current){
+     try{await queueWallAction(accountId,{kind:'reaction',postId:targetPostId,commentId:targetId,before:previous,desired:nextReaction});}
+     catch{if(commentAccountIdRef.current===accountId)Alert.alert('Reaction','Could not save this reaction on your device.');}
+     return;
+   }
    ++commentReactionChangeSeqRef.current;
    setComments(
     current=>
@@ -5477,6 +5608,8 @@ useEffect(()=>{
 const selectCommunityFeedMode=
   useCallback(
     (nextMode:CommunityFeedMode)=>{
+      setSavedIdentity(null);setWallTrendingRequest(null);
+      setWallSurprise(null);
       if(
         nextMode===communityFeedMode
       ){
@@ -5507,9 +5640,8 @@ const selectCommunityFeedMode=
 
       setPosts(
         modeKey
-          ? communityWarmFeedMemory.get(
-              modeKey
-            ) ?? []
+          ? visibleWallRows(communityWarmFeedMemory.get(modeKey) ?? [],
+              String(user?.id??''), privacyRevokedPostIdsRef.current)
           : []
       );
 
@@ -5573,27 +5705,51 @@ useFocusEffect(
     return () => subscription.remove();
   }, [refreshCommunity186L]),
 );
+const visibleOrganicPosts=useMemo(()=>{
+  const current=(wallPageSessionRef.current.identity === wallFeedIdentity ? posts : []);
+  return visibleWallRows(current,String(user?.id??''),privacyRevokedPostIdsRef.current).filter(
+    (post:any)=>
+      /* PATCH_MARITES_STORYLINE_ONLY_R2C */
+      !isMaritesCommunityPost(post)&&!Boolean(post.is_reel)
+  );
+},[posts,wallFeedIdentity,user?.id,wallExpiryTick]);
+const visibleOrganicKey=visibleOrganicPosts.slice(0,SCALE_LIMITS.offlineCommunityCachePosts).map(post=>String(post.id)).join('|');
+// Freeze rank order across optimistic reaction/count changes. Re-rank when
+// the loaded candidate IDs change or the member explicitly taps Trending.
+const trendingIds=useMemo(()=>wallTrendingActive
+  ? rankLocalTrendingWallRows(visibleOrganicPosts).map(post=>String(post.id)):[]
+,[wallTrendingActive,wallTrendingRequest,visibleOrganicKey]);
+const presentedOrganicPosts=useMemo(()=>{
+  if(showingSaved)return visibleOrganicPosts.filter(post=>wallReading.marks.includes(String(post.id)));
+  if(!wallTrendingActive)return visibleOrganicPosts;
+  const byId=new Map(visibleOrganicPosts.map(post=>[String(post.id),post]));
+  return trendingIds.map(id=>byId.get(id)).filter(Boolean);
+},[visibleOrganicPosts,wallTrendingActive,trendingIds,showingSaved,wallReading.marks]);
+const highlights=useMemo(()=>wallHighlights(visibleOrganicPosts),[visibleOrganicPosts]);
+const wallDiscoveryCandidateRef=useRef<{identity:string;ids:Set<string>}>({identity:wallFeedIdentity,ids:new Set()});
+wallDiscoveryCandidateRef.current={identity:wallFeedIdentity,ids:new Set(presentedOrganicPosts.slice(0,SCALE_LIMITS.offlineCommunityCachePosts).map(post=>String(post.id)))};
+const activeSurprise=wallSurprise?.identity===wallFeedIdentity?wallSurprise:null;
+const surprisePost=activeSurprise?.id?presentedOrganicPosts.find(post=>String(post.id)===activeSurprise.id):null;
+const pickWallSurprise=()=>{
+  const selected=chooseWallSurprise(presentedOrganicPosts,wallSeenRef.current.ids);
+  const id=selected?String(selected.id):null;
+  if(id)rememberWallSeen(wallSeenRef.current.ids,[id]);
+  setWallSurprise({identity:wallFeedIdentity,id});
+};
 const communityFeedRows =
   useMemo(
     () => {
-      const visiblePosts =
-        (wallPageSessionRef.current.identity === wallFeedIdentity ? posts : []).filter(
-          (post: any) =>
-            /* PATCH_MARITES_STORYLINE_ONLY_R2C */
-            !isMaritesCommunityPost(post) &&
-            !Boolean(post.is_reel),
-        );
-
-      const eligibleFocusedPost = focusedPostOwnerRef.current === String(user?.id ?? '') && user?.id ? focusedPost : null;
+      const ownedFocus = focusedPostOwnerRef.current === String(user?.id ?? '') && user?.id ? focusedPost : null;
+      const eligibleFocusedPost=ownedFocus && isWallRowLocallyVisible(ownedFocus,String(user?.id??''),privacyRevokedPostIdsRef.current)?ownedFocus:null;
       const selectedPosts = eligibleFocusedPost
-        ? [eligibleFocusedPost,...visiblePosts.filter(post=>String(post.id)!==String(eligibleFocusedPost.id))]
-        : visiblePosts;
+        ? [eligibleFocusedPost,...presentedOrganicPosts.filter(post=>String(post.id)!==String(eligibleFocusedPost.id))]
+        : presentedOrganicPosts;
 
       return buildCommunityFeedWithInlineAds(
-         selectedPosts,
+         selectedPosts.map(row=>pendingWallChoices.has(row.id)?applyWallChoice(row,pendingWallChoices.get(row.id)??null):row),
       );
     },
-     [posts,focusedPost,wallFeedIdentity,user?.id],
+     [presentedOrganicPosts,focusedPost,wallFeedIdentity,user?.id,wallExpiryTick,pendingWallChoices],
   );
 
  const {
@@ -5631,6 +5787,13 @@ const communityFeedRows =
    viewableItems:Array<{item?:any}>;
  })=>{
    communityViewabilityListener.current(event);
+   const candidates=wallDiscoveryCandidateRef.current;
+   if(candidates.identity===wallSeenRef.current.identity){
+     const top=event.viewableItems.find(row=>candidates.ids.has(String(row.item?.id)));
+     if(top)wallReading.position.current=String(top.item.id);
+     rememberWallSeen(wallSeenRef.current.ids,event.viewableItems
+       .map(row=>String(row.item?.id??'')).filter(id=>candidates.ids.has(id)));
+   }
    const nextIds=event.viewableItems.map(row=>String(row.item?.id??''))
      .filter(Boolean).slice(0,6);
    if(nextIds.join('|')!==visibleCreativeIdsRef.current.join('|')){
@@ -5753,8 +5916,8 @@ const communityFeedRows =
  },[videoViewerOpen,videoViewerIndex,videoViewerActiveIsAd,postCreatives,wallScreenFocused,
     wallAudioSettledTick,maritesViewerOpen]);
  const communityCreativeExtraData=useMemo(
-   ()=>[communityAdExtraData,visibleCreativePostIds,wallStyles.styles,wallScreenFocused,communityComposerOpen,commentOpen,maritesViewerOpen,videoViewerOpen],
-   [communityAdExtraData,visibleCreativePostIds,wallStyles.styles,wallScreenFocused,communityComposerOpen,commentOpen,maritesViewerOpen,videoViewerOpen]
+   ()=>[wallReading.marks,pendingWall,communityAdExtraData,visibleCreativePostIds,wallStyles.styles,wallScreenFocused,communityComposerOpen,commentOpen,maritesViewerOpen,videoViewerOpen],
+   [wallReading.marks,pendingWall,communityAdExtraData,visibleCreativePostIds,wallStyles.styles,wallScreenFocused,communityComposerOpen,commentOpen,maritesViewerOpen,videoViewerOpen]
  );
  const largeComposerText = !photos.length && !wallVideo186O && !communityGif &&
    Array.from(body.trim()).length > 0 && Array.from(body.trim()).length <= 80;
@@ -5779,13 +5942,17 @@ const communityFeedRows =
        noteBuklodVideoScroll();
       maritesVisibilityRefreshRef.current?.();
     }}
+    onMomentumScrollEnd={wallReading.remember}
+    onScrollEndDrag={wallReading.remember}
     scrollEventThrottle={16}
  /* PERF2_PROGRESSIVE_FEED_LIST */
  /* BUKLOD_COMMUNITY_FAST_SCROLL_BUFFER_R3 */
  drawDistance={Platform.OS==='web' ? 2400 : 2000}
  onEndReachedThreshold={0.45}
   onEndReached={() => {
-    void loadMoreCommunity186L();
+    // Local Trending is a deliberately bounded view, not another feed RPC.
+    if(showingSaved)return;
+    if(!wallTrendingActive)void loadMoreCommunity186L();
   }}
       style={genesisWallLight ? {...shared.screen,backgroundColor:'transparent'} : shared.screen} contentContainerStyle={s.content} data={
       communityFeedRows
@@ -6103,6 +6270,7 @@ const communityFeedRows =
      }}/>
     </View>
    )}
+   <WallPendingList pending={pendingWall}/>
    {(publishNotice || postFeedback) && (
     <View accessibilityRole="alert"
       style={{marginHorizontal:10,marginTop:4,marginBottom:4,borderRadius:12,
@@ -6123,7 +6291,7 @@ const communityFeedRows =
    >
     {COMMUNITY_FEED_TABS.map(tab=>{
      const selected=
-      communityFeedMode===tab.key;
+      !showingSaved && !wallTrendingActive && communityFeedMode===tab.key;
 
      return (
       <Pressable
@@ -6168,10 +6336,102 @@ const communityFeedRows =
       </Pressable>
      );
     })}
+    <Pressable accessibilityRole="button" accessibilityLabel="Trending loaded Wall posts"
+      accessibilityState={{selected:wallTrendingActive}}
+      onPress={()=>{
+        setWallSurprise(null);
+        setSavedIdentity(null);setWallTrendingRequest(current=>({identity:wallFeedIdentity,revision:(current?.revision??0)+1}));
+      }}
+      style={({pressed})=>({flex:1,minHeight:36,borderRadius:12,borderWidth:1,
+        borderColor:wallTrendingActive?colors.green:colors.line,
+        backgroundColor:wallTrendingActive?colors.green:colors.white,
+        alignItems:'center',justifyContent:'center',opacity:pressed?0.76:1})}>
+      <Text style={{fontSize:10,fontWeight:'900',color:wallTrendingActive?'#FFFFFF':colors.greenDark}}>Trending</Text>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Open Dugtong threads"
+      style={{minHeight:38,justifyContent:'center',paddingHorizontal:5}}
+      onPress={()=>router.push('/community/discover?mode=growing' as any)}>
+      <Text style={{fontSize:11,fontWeight:'800',color:colors.greenDark}}>Dugtong</Text>
+    </Pressable>
    </View>
+   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,alignItems:'center',paddingBottom:8}}>
+    {[
+      {title:'Pulse',run:()=>router.push('/community/discover?mode=polls' as any)},
+      {title:'Versus',run:()=>router.push('/community/create?kind=versus' as any)},
+      {title:"Today’s Best",run:()=>setShowHighlights(v=>!v)},
+      {title:showingSaved?'All posts':'Saved',run:()=>{setSavedIdentity(showingSaved?null:wallFeedIdentity);setWallTrendingRequest(null);}},
+      ...(wallReading.last && communityFeedRows.some((row:any)=>row.id===wallReading.last)?[
+        {title:'Resume',run:()=>communityFeedRefBackR2.current?.scrollToIndex?.({index:communityFeedRows.findIndex((r:any)=>r.id===wallReading.last),animated:true})}]:[]),
+    ].map(action=><Pressable key={action.title} accessibilityRole="button" onPress={action.run}
+      style={{minHeight:38,paddingHorizontal:12,justifyContent:'center',backgroundColor:colors.greenSoft,borderRadius:12}}>
+      <Text style={{color:colors.greenDark,fontSize:12,fontWeight:'800'}}>{action.title}</Text>
+    </Pressable>)}
+    {WALL_PLAYFUL_STARTERS.map(starter=>(
+      <Pressable key={starter.label} accessibilityRole="button" accessibilityLabel={'Start '+starter.label+' post'}
+        onPress={()=>{
+          // Preserve drafts and do not publish or grant points from a starter.
+          if(!body.trim()){
+            setBody(starter.text);
+            setCategory('discussion');
+            setComposerIntent('ask');
+          }
+          if(communityComposerOpen)composerInputRef.current?.focus?.();
+          else{
+            focusCommunityComposerRef.current=true;
+            setCommunityComposerOpen(true);
+          }
+        }}
+        style={({pressed})=>({minHeight:36,paddingHorizontal:10,borderRadius:12,borderWidth:1,
+          borderColor:colors.line,backgroundColor:colors.white,justifyContent:'center',opacity:pressed?0.76:1})}>
+        <Text style={{color:colors.greenDark,fontSize:11,fontWeight:'800'}}>{starter.label}</Text>
+      </Pressable>
+    ))}
+    <Pressable accessibilityRole="button" accessibilityLabel="Surprise Me with a loaded Wall post"
+      onPress={pickWallSurprise}
+      style={({pressed})=>({minHeight:36,paddingHorizontal:10,gap:4,flexDirection:'row',alignItems:'center',
+        justifyContent:'center',borderRadius:12,backgroundColor:colors.greenSoft,opacity:pressed?0.76:1})}>
+      <MaterialCommunityIcons name="dice-5-outline" size={16} color={colors.greenDark}/>
+      <Text style={{fontSize:11,fontWeight:'900',color:colors.greenDark}}>Surprise Me</Text>
+    </Pressable>
+   </ScrollView>
+   {showHighlights&&<Card>
+     <Text style={{fontSize:14,fontWeight:'900',color:colors.greenDark}}>Today’s Best · From this Wall</Text>
+     {highlights.milestone>0 && <Text style={s.meta}>Living Wall · {highlights.milestone}+ comments on today’s public posts</Text>}
+     {!highlights.picks.length&&<Text style={s.meta}>No highlights yet today.</Text>}
+     {highlights.picks.map(({label,row})=>{
+       const index=communityFeedRows.findIndex((r:any)=>r.id===row.id);
+       return index<0?null:<Pressable key={label} accessibilityRole="button"
+        style={{paddingVertical:8}} onPress={()=>communityFeedRefBackR2.current?.scrollToIndex?.({index,animated:true})}>
+         <Text style={{fontSize:12,fontWeight:'800',color:colors.greenDark}}>{label}</Text>
+         <Text numberOfLines={2} style={{fontSize:15,color:colors.text}}>{String(row.body)}</Text>
+       </Pressable>;
+     })}
+   </Card>}
+   {activeSurprise&&(
+    <Card>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+        <Text style={{fontSize:12,fontWeight:'900',color:colors.greenDark}}>Surprise Me</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss surprise" onPress={()=>setWallSurprise(null)}
+          style={{minHeight:36,minWidth:36,alignItems:'center',justifyContent:'center'}}>
+          <MaterialCommunityIcons name="close" size={18} color={colors.muted}/>
+        </Pressable>
+      </View>
+      <Text numberOfLines={4} style={{fontSize:15,color:colors.text}}>
+        {surprisePost?String(repairMojibakeText(surprisePost.body)??''):'No unseen loaded posts available yet. Read your Wall or refresh when online.'}
+      </Text>
+      {surprisePost&&<Pressable accessibilityRole="button" accessibilityLabel="Find this post in the Wall"
+        style={{minHeight:36,justifyContent:'center'}} onPress={()=>{
+          const id=String(surprisePost.id);
+          const index=communityFeedRows.findIndex((row:any)=>String(row.id)===id);
+          if(index>=0)communityFeedRefBackR2.current?.scrollToIndex?.({index,animated:true,viewPosition:0});
+        }}>
+        <Text style={{color:colors.greenDark,fontSize:12,fontWeight:'800'}}>Find in Wall</Text>
+      </Pressable>}
+    </Card>
+   )}
 
    <SectionTitle>
-    {communityFeedMode==='following'
+    {showingSaved?'SAVED · ON THIS WALL':wallTrendingActive?'TRENDING · LOADED POSTS':communityFeedMode==='following'
       ? 'FOLLOWING POSTS'
       : communityFeedMode==='latest'
        ? 'LATEST POSTS'
@@ -6182,7 +6442,7 @@ const communityFeedRows =
    <Card>
     <GenesisEditorialArtwork variant="wall" />
     <Text style={shared.muted}>
-     {communityFeedMode==='following'
+     {showingSaved?'No saved posts are visible on this Wall.':communityFeedMode==='following'
        ? 'No posts from people you follow yet.'
        : 'No Public posts yet.'}
     </Text>
@@ -6446,6 +6706,17 @@ const communityFeedRows =
      </View>
    )}
 
+    {item.wall_poll&&<WallPollCard owner={wallOwner} poll={item.wall_poll} pending={pendingWall}/>}
+    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+      {item.audience==='public'&&!item.author_only && <BuklodDugtongAction key={wallOwner+':'+item.id} postId={item.id}/>}
+      {pendingWallChoices.has(item.id)&&<Text style={s.meta}>Reaction pending</Text>}
+      <Pressable accessibilityRole="button" accessibilityLabel="Save post on this device"
+        accessibilityState={{selected:wallReading.marks.includes(item.id)}} onPress={()=>wallReading.toggle(item.id)}
+        style={{marginLeft:'auto',flexDirection:'row',gap:5,alignItems:'center',minHeight:38,paddingHorizontal:8}}>
+        <MaterialCommunityIcons name={wallReading.marks.includes(item.id)?'bookmark':'bookmark-outline'} size={18} color={colors.greenDark}/>
+        <Text style={s.meta}>{wallReading.marks.includes(item.id)?'Saved':'Save'}</Text>
+      </Pressable>
+    </View>
     <BuklodCommunityPostEngagement
      reactionOptions={
       BUKLOD_PUBLIC_COMMUNITY_REACTIONS
@@ -7190,7 +7461,10 @@ const communityFeedRows =
       onScrollBeginDrag={stopBuklodCommentVideos}
       contentContainerStyle={s.communityCommentList}
      >
-      {!!commentLoadError&&(
+      <WallPendingList pending={pendingWall} postId={String(commentPost?.id??'')}/>
+      {commentLoadError===NO_NETWORK ? (
+       <BuklodNetworkNotice retry={()=>{if(commentPost?.id)void loadComments(String(commentPost.id));}} />
+      ) : !!commentLoadError&&(
        <View style={{
         padding:12,borderRadius:12,backgroundColor:'#FFF1E5',
         flexDirection:'row',alignItems:'center',gap:10,
@@ -7225,7 +7499,7 @@ const communityFeedRows =
          showLabel
         />
        ) : undefined}
-       comments={comments}
+       comments={comments.map(row=>pendingWallChoices.has(row.id)?applyWallChoice(row,pendingWallChoices.get(row.id)??null):row)}
        currentUserId={user?.id}
        reactionOptions={
         BUKLOD_PUBLIC_COMMUNITY_REACTIONS

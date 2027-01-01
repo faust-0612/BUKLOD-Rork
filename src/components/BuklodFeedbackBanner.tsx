@@ -1,3 +1,4 @@
+import { BuklodNetworkNotice } from './BuklodNetworkNotice';
 import React from 'react';
 import {
   Pressable,
@@ -60,6 +61,9 @@ export function BuklodFeedbackBanner({
   onDismiss?: (() => void) | null;
   compact?: boolean;
 }) {
+  if (feedback.category === 'NETWORK_ERROR' && !feedback.needsSupport && !feedback.supportCode) {
+    return <BuklodNetworkNotice retry={onRetry} />;
+  }
   const tone = TONES[feedback.tone];
 
   return (

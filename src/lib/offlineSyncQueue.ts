@@ -18,6 +18,8 @@ export type OfflineQueueItem = {
   payload: unknown;
   userId: string | null;
   dedupeKey: string | null;
+  /** Operations on the same record depend on the preceding server receipt. */
+  orderingKey?: string | null;
   createdAt: number;
   updatedAt: number;
   attempts: number;
@@ -69,10 +71,8 @@ export function hasOfflineRecoveryReceipt(item: OfflineQueueItem): boolean {
   return recoveryReceipts.get(item.id) === item.updatedAt;
 }
 export async function getAccountRecoveryItems(userId: string): Promise<OfflineQueueItem[]> {
-  const raw = await AsyncStorage.getItem(QUEUE_KEY);
-  const parsed: unknown = raw ? JSON.parse(raw) : [];
-  if (!Array.isArray(parsed)) throw new Error('Invalid offline queue storage');
-  return (parsed as OfflineQueueItem[]).filter(item => item.userId === userId);
+  const items = await readQueue();
+  return items.filter(item => item.userId === userId);
 }
 
 function queueMutation<T>(fn: () => Promise<T>): Promise<T> {
@@ -95,20 +95,22 @@ function cleanError(error: unknown): string {
 }
 
 async function readQueue(): Promise<OfflineQueueItem[]> {
-  try {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+  // A missing key is empty; a transient read failure or malformed queue
+  // is not. Never overwrite pending records with a fabricated empty list.
+  const raw = await AsyncStorage.getItem(QUEUE_KEY);
+  if (raw == null) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || parsed.some(row =>
+    !row || typeof row.id !== 'string' || typeof row.kind !== 'string'
+  )) {
+    throw new Error('Offline queue storage is invalid; pending actions preserved.');
   }
+  return parsed as OfflineQueueItem[];
 }
 
 async function writeQueue(items: OfflineQueueItem[]): Promise<void> {
-  const safe = items
-    .filter((item) => item && typeof item.id === 'string')
-    .sort((a, b) => a.createdAt - b.createdAt);
+  // Persist append order even if the device clock changes between saves.
+  const safe = items;
   // Older versions silently kept only the newest 500 rows. Retain all
   // previously persisted actions, including any oversized legacy queue;
   // enforce the cap only when accepting a *new* action below.
@@ -133,7 +135,9 @@ export function subscribeOfflineQueue(
   listener: (snapshot: OfflineQueueSnapshot) => void,
 ): () => void {
   listeners.add(listener);
-  void getOfflineQueueSnapshot().then(listener).catch(() => undefined);
+  void getOfflineQueueSnapshot().then(snapshot => {
+    if (listeners.has(listener)) listener(snapshot);
+  }).catch(() => undefined);
   return () => listeners.delete(listener);
 }
 
@@ -154,6 +158,7 @@ export async function enqueueOfflineAction(args: {
   payload: unknown;
   userId?: string | null;
   dedupeKey?: string | null;
+  orderingKey?: string | null;
   maxAttempts?: number;
 }): Promise<OfflineQueueItem> {
   if (!args.kind.trim()) {
@@ -165,11 +170,14 @@ export async function enqueueOfflineAction(args: {
     const now = Date.now();
     const dedupeKey = args.dedupeKey?.trim() || null;
 
+    const orderingKey = args.orderingKey?.trim() || null;
+    if (orderingKey && !args.userId) throw new Error('Ordered actions require an account.');
     if (dedupeKey) {
       const existingIndex = items.findIndex(
         (row) =>
           row.kind === args.kind &&
           row.dedupeKey === dedupeKey &&
+          (row.orderingKey ?? null) === orderingKey &&
           row.userId === (args.userId ?? null),
       );
 
@@ -177,7 +185,10 @@ export async function enqueueOfflineAction(args: {
         const updated: OfflineQueueItem = {
           ...items[existingIndex],
           payload: args.payload,
-          updatedAt: now,
+          // Two edits can arrive in the same millisecond. Keep versions
+          // distinct so the older replay can never consume the new edit.
+          updatedAt: Math.max(now, items[existingIndex].updatedAt + 1),
+          attempts: 0,
           nextAttemptAt: now,
           lastError: null,
         };
@@ -197,6 +208,7 @@ export async function enqueueOfflineAction(args: {
       payload: args.payload,
       userId: args.userId ?? null,
       dedupeKey,
+      orderingKey,
       createdAt: now,
       updatedAt: now,
       attempts: 0,
@@ -208,6 +220,25 @@ export async function enqueueOfflineAction(args: {
     items.push(row);
     await writeQueue(items);
     return row;
+  });
+}
+
+// A manual retry must not re-create a completed action, overwrite a newer
+// draft, or mint a new operation id after a lost response.
+export function retryStoppedAction(owner:string, item:OfflineQueueItem):Promise<boolean> {
+  return queueMutation(async()=>{
+    if(!owner || item.userId!==owner || !item.orderingKey)return false;
+    const items=await readQueue();
+    const row=items.find(r=>r.id===item.id && r.userId===owner && r.kind===item.kind);
+    if(!row || row.updatedAt!==item.updatedAt || row.nextAttemptAt!==Number.MAX_SAFE_INTEGER)
+      return false;
+    const now=Date.now();
+    row.updatedAt=Math.max(row.updatedAt+1,now);
+    row.nextAttemptAt=now;
+    row.attempts=0;
+    row.lastError=null;
+    await writeQueue(items);
+    return true;
   });
 }
 
@@ -233,8 +264,22 @@ async function processOne(item: OfflineQueueItem): Promise<void> {
     return;
   }
 
+  // The bounded wave is a snapshot. An action can be removed or edited
+  // while an earlier wave item is running; do not dispatch that stale copy.
+  const stillCurrent = await queueMutation(async () => {
+    const rows = await readQueue();
+    const current = rows.find(row => row.id === item.id);
+    if (item.orderingKey && rows.find(row => row.userId === item.userId &&
+        row.orderingKey === item.orderingKey)?.id !== item.id) return false;
+    return current?.updatedAt === item.updatedAt;
+  });
+  if (!stillCurrent || handlers.get(item.kind) !== handler) return;
+
   try {
     const result = await handler(item);
+    if (item.orderingKey && result?.serverAcknowledged !== true) {
+      throw new Error('Waiting for a server receipt.');
+    }
     // A successful older replay must not remove a newly edited action.
     await queueMutation(async () => {
       const items = await readQueue();
@@ -255,6 +300,8 @@ async function processOne(item: OfflineQueueItem): Promise<void> {
       if (index < 0) return;
 
       const current = items[index];
+      // A late failure belongs to the replayed version, not to a new edit.
+      if (current.updatedAt !== item.updatedAt) return;
       const attempts = current.attempts + 1;
       const permanent = error instanceof OfflineQueuePermanentError;
       const exhausted = attempts >= current.maxAttempts;
@@ -296,12 +343,28 @@ export async function hasReplayableOfflineQueueItems(
 ): Promise<boolean> {
   const { items } = await getOfflineQueueSnapshot();
   const now = Date.now();
-  return items.some(item =>
-    item.nextAttemptAt <= now &&
-    item.attempts < item.maxAttempts &&
-    handlers.has(item.kind) &&
-    (userId === undefined || item.userId === null || item.userId === userId)
-  );
+  return replayGroups(items, userId, now).length > 0;
+}
+
+// One serial worker per record, other records may proceed independently.
+// A blocked head (including a failed or unknown kind) never lets a later
+// confirmation, vote or edit overtake the action it references.
+function replayGroups(items: OfflineQueueItem[], userId: string | null | undefined, now: number) {
+  const groups = new Map<string, OfflineQueueItem[]>();
+  const blocked = new Set<string>();
+  for (const item of items) {
+    if (userId !== undefined && item.userId !== null && item.userId !== userId) continue;
+    const key = item.orderingKey ? JSON.stringify([item.userId, item.orderingKey]) : item.id;
+    if (blocked.has(key)) continue;
+    if (!(item.nextAttemptAt <= now && item.attempts < item.maxAttempts && handlers.has(item.kind))) {
+      blocked.add(key);
+      continue;
+    }
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }
 
 export async function drainOfflineQueue(options?: {
@@ -316,23 +379,17 @@ export async function drainOfflineQueue(options?: {
   draining = (async () => {
     const now = Date.now();
     const snapshot = await getOfflineQueueSnapshot();
-    const eligible = snapshot.items.filter(
-      (item) =>
-        item.nextAttemptAt <= now &&
-        item.attempts < item.maxAttempts &&
-        (options?.userId === undefined || item.userId === null ||
-          item.userId === options.userId) &&
-        handlers.has(item.kind),
-    );
-
-    // Reconnects should not flush hundreds of queued writes at once. Never
-    // truncate the stored queue: unprocessed actions stay durable for later
-    // waves and retain their original order and retry deadline.
+    const groups = replayGroups(snapshot.items, options?.userId, now);
     const requestedLimit = Number(options?.maxItems);
-    const maxItems = options?.maxItems == null || !Number.isFinite(requestedLimit)
-      ? eligible.length
+    let remaining = options?.maxItems == null || !Number.isFinite(requestedLimit)
+      ? snapshot.items.length
       : Math.max(1, Math.min(50, Math.floor(requestedLimit)));
-    const wave = eligible.slice(0, maxItems);
+    const wave: OfflineQueueItem[][] = [];
+    for (const group of groups) {
+      if (!remaining) break;
+      wave.push(group.slice(0, remaining));
+      remaining -= wave[wave.length - 1].length;
+    }
 
     const concurrency = Math.max(
       1,
@@ -344,16 +401,20 @@ export async function drainOfflineQueue(options?: {
       { length: Math.min(concurrency, wave.length) },
       async () => {
         while (cursor < wave.length) {
-          const item = wave[cursor];
-          cursor += 1;
-          if (item) {
+          const group = wave[cursor++];
+          for (const item of group) {
             await processOne(item);
+            if (item.orderingKey && !hasOfflineRecoveryReceipt(item)) break;
           }
         }
       },
     );
 
-    await Promise.all(workers);
+    // Keep the drain lock until every worker settles, even if one local
+    // persistence operation failed, so a new drain can't overlap a live one.
+    const settled = await Promise.allSettled(workers);
+    const failed = settled.find(result => result.status === 'rejected');
+    if (failed?.status === 'rejected') throw failed.reason;
     return getOfflineQueueSnapshot();
   })();
 

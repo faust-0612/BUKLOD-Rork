@@ -1,3 +1,5 @@
+import { isConnectivityFailure, hasOfflineEvidence, NO_NETWORK, requestFailureMessage } from '@/lib/buklodNetworkQuality';
+import { BuklodNetworkNotice } from '@/components/BuklodNetworkNotice';
 import { BibleMonthEntry } from '@/components/bible/BuklodBibleEventsHomeCard';
 import React,{useCallback,useEffect,useState} from 'react';
 import {ActivityIndicator,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
@@ -19,17 +21,25 @@ export default function BibleEvents(){
   const {data,error}=await (supabase as any).rpc('get_my_buklod_bible_events_v4');
   if(error)throw error;
   setEvents(Array.isArray(data?.events)?data.events:[]);
+  setMessage(current=>current===NO_NETWORK?'':current);
  },[]);
  useFocusEffect(useCallback(()=>{
   let alive=true;
-  const tick=()=>void load().catch(()=>{if(alive)setMessage('Cannot load events right now.');}).finally(()=>{if(alive)setLoading(false);});
+  let reading=false;
+  const tick=()=>{
+   if(reading)return;
+   if(hasOfflineEvidence()){setMessage(current=>current || NO_NETWORK);setLoading(false);return;}
+   reading=true;
+   void load().catch(e=>{if(alive)setMessage(isConnectivityFailure(e)?NO_NETWORK:'Cannot load events right now.');})
+    .finally(()=>{reading=false;if(alive)setLoading(false);});
+  };
   tick();const timer=setInterval(tick,30000);
   return ()=>{alive=false;clearInterval(timer);};
  },[load]));
  useEffect(()=>warmBuklodAdOpportunity('bible_flash_submission_success'),[]);
  const run=async(f:()=>Promise<void>)=>{
   if(busy)return;setBusy(true);setMessage('');
-  try{await f();await load();}catch(e){setMessage(e instanceof Error?e.message:'Please retry.');}
+  try{await f();await load();}catch(e){setMessage(requestFailureMessage(e,'Please retry.'));}
   finally{setBusy(false);}
  };
  const join=(id:string,ready:boolean)=>void run(async()=>{
@@ -56,8 +66,8 @@ export default function BibleEvents(){
    <Text style={s.heroText}>Surprise Flash • Monthly Bible Arena • Noncash bonus BP</Text></View>
   <BibleMonthEntry />
   {loading?<ActivityIndicator/>:null}
-  {message?<Text accessibilityRole="alert" style={s.note}>{message}</Text>:null}
-  {!loading&&events.length===0?<View style={s.card}><Text style={s.heading}>No event scheduled yet.</Text></View>:null}
+  {message===NO_NETWORK?<BuklodNetworkNotice/>:message?<Text accessibilityRole="alert" style={s.note}>{message}</Text>:null}
+  {!loading&&!message&&events.length===0?<View style={s.card}><Text style={s.heading}>No event scheduled yet.</Text></View>:null}
   {events.map(e=><View style={s.card} key={e.id}>
    <Text style={s.heading}>{e.kind==='flash'?'⚡ FLASH BIBLE CHALLENGE':'🏆 MONTHLY BIBLE ARENA'} · {e.difficulty.toUpperCase()}</Text>
    <Text style={s.note}>{new Date(e.starts_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})} · {e.live?'LIVE':e.state.toUpperCase()}</Text>

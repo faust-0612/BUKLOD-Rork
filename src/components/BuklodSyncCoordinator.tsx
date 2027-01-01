@@ -10,6 +10,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SCALE_LIMITS } from '@/lib/performanceScale';
 import { useBuklodOfflineSync } from '@/providers/BuklodOfflineSyncProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
+import { registerCommunityWallReplay } from '@/lib/communityWallReplay';
+import { registerStudentReplay } from '@/lib/education/classroomOffline';
+import { registerMentoringOfflineHandlers } from '@/lib/mentoringOffline';
+import { useBuklodScope } from '@/providers/BuklodScopeProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { removeOfflineCache } from '@/lib/offlineCache';
@@ -35,6 +39,11 @@ const MIN_SYNC_GAP_MS = 5_000;
  */
 export default function BuklodSyncCoordinator() {
   const { user } = useAuth();
+  const { activeScope, loading: checkingScope } = useBuklodScope();
+  const clusterId = activeScope?.scope_type === 'CLUSTER' ? activeScope.scope_id : null;
+  const faithEnabled = activeScope?.show_faith_content === true;
+  const generation = useRef(0);
+  const lastPreparation = useRef(0);
   const {
     online,
     refreshNetwork,
@@ -50,6 +59,24 @@ export default function BuklodSyncCoordinator() {
   const scheduledSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   onlineRef.current = online;
+
+  // Install replay before the first reconnect wave, even when the member
+  // never reopens the composer or lesson screen after restarting.
+  useEffect(() => {
+    lastRunRef.current = 0;
+    if (!user?.id) return;
+    const wall = registerCommunityWallReplay(user.id);
+    const mentoring = registerMentoringOfflineHandlers();
+    const classroom = registerStudentReplay(user.id);
+    return () => { wall(); mentoring(); classroom(); };
+  }, [user?.id]);
+
+  useEffect(() => {
+    lastPreparation.current = 0;
+    return () => { generation.current++; };
+  }, [user?.id, clusterId, faithEnabled, checkingScope]);
+
+  useEffect(() => () => { generation.current++; }, [online]);
 
   useEffect(() => {
     // ABAKA completion is replayed with the original account. The
@@ -145,6 +172,9 @@ export default function BuklodSyncCoordinator() {
 
     runningRef.current = true;
     lastRunRef.current = now;
+    const wave = generation.current;
+    const valid = () => wave === generation.current && onlineRef.current &&
+      AppState.currentState === 'active';
 
     try {
       await syncNow({
@@ -153,16 +183,25 @@ export default function BuklodSyncCoordinator() {
       })
         .catch(() => undefined);
 
-      if (!onlineRef.current) {
-        return;
-      }
+      if (!valid()) return;
 
       await flushNow({ maxItems: AUTO_SYNC_ACTIONS_PER_QUEUE })
         .catch(() => undefined);
+
+      // Write receipts take priority. Each preparation is serial, bounded
+      // and checkpointed. It uses the existing foreground sync timer.
+      if (valid() && !checkingScope && now - lastPreparation.current >= 3_600_000) {
+        lastPreparation.current = now;
+        void import('@/lib/genesisOfflinePreparation')
+          .then(({prepareGenesisOffline}) => valid()
+            ? prepareGenesisOffline(user.id, clusterId, faithEnabled, valid)
+            : undefined)
+          .catch(() => undefined);
+      }
     } finally {
       runningRef.current = false;
     }
-  }, [flushNow, syncNow, user?.id]);
+  }, [flushNow, syncNow, user?.id, checkingScope, clusterId, faithEnabled]);
 
   // One pending reconnect timer per device, shared by NetInfo and AppState.
   // If both announce reconnection, reschedule instead of double-flushing.

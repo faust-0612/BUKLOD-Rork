@@ -1,3 +1,4 @@
+import { isConnectivityFailure } from '@/lib/buklodNetworkQuality';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,7 +15,10 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 
+import { canLaunchClassroom, studentClasses } from '@/lib/education/classroomRoles.mjs';
 import { supabase } from '@/lib/supabase';
+import { accessRevoked, getOfflineCache, removeOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { useNetwork } from '@/providers/NetworkProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import BuklodQuizStudentEntry from '@/components/classroom/BuklodQuizStudentEntry';
 import { isBuklodClassroomApp } from '@/lib/buklodAppTarget';
@@ -45,7 +49,9 @@ function MainClassroomDoor() {
   const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState<ClassroomMode | null>(null);
 
+  const generation = useRef(0);
   const loadAccess = useCallback(async () => {
+    const current = ++generation.current;
     if (!user?.id) {
       setAccess(null);
       setLoading(false);
@@ -54,26 +60,32 @@ function MainClassroomDoor() {
 
     setLoading(true);
     try {
-      setAccess(await getBuklodClassroomLauncherAccess());
+      const result = await getBuklodClassroomLauncherAccess();
+      if (current === generation.current) setAccess(result);
+    } catch {
+      if (current === generation.current) setAccess(null);
     } finally {
-      setLoading(false);
+      if (current === generation.current) setLoading(false);
     }
   }, [user?.id]);
 
   useFocusEffect(
     useCallback(() => {
       void loadAccess();
+      return () => { generation.current++; };
     }, [loadAccess])
   );
 
   const openClassroom = async (mode: ClassroomMode) => {
-    if (opening) return;
+    if (opening || loading || !user?.id || !canLaunchClassroom(access, mode)) return;
+    const current = generation.current;
     setOpening(mode);
 
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
 
+      if (current !== generation.current || data.session?.user?.id !== user.id) return;
       const accessToken = data.session?.access_token;
       const refreshToken = data.session?.refresh_token;
       if (!accessToken || !refreshToken) {
@@ -91,6 +103,7 @@ function MainClassroomDoor() {
         try {
           const nativeUrl = `buklod-classroom://?${query}`;
           if (await Linking.canOpenURL(nativeUrl)) {
+            if (current !== generation.current) return;
             await Linking.openURL(nativeUrl);
             return;
           }
@@ -99,11 +112,12 @@ function MainClassroomDoor() {
         }
       }
 
+      if (current !== generation.current) return;
       await Linking.openURL(`https://buklod-classroom.expo.app/?${query}`);
     } catch (error: any) {
       Alert.alert(
         'BUKLOD Classroom',
-        String(error?.message ?? 'Could not open BUKLOD Classroom.')
+        'Could not open Classroom. Check your session and connection.'
       );
     } finally {
       setOpening(null);
@@ -124,7 +138,7 @@ function MainClassroomDoor() {
         <Text style={styles.eyebrow}>BUKLOD EXTENSION</Text>
         <Text style={styles.title}>My Classroom</Text>
         <Text style={styles.subtitle}>
-          BUKLOD Main is your account and session doorway. Classroom opens as its focused extension using this same BUKLOD account and connected academic records.
+          Choose your workspace. Each role uses your signed-in BUKLOD account.
         </Text>
       </View>
 
@@ -143,14 +157,7 @@ function MainClassroomDoor() {
         </View>
       ) : (
         <>
-          {/* BUKLOD_QUIZ_INSIDE_PROFILE_CLASSROOM_R2
-           * Quiz is a canonical child door of My Classroom in Profile.
-           * Visibility follows My Classroom authority (can_open); the existing
-           * secure Main-to-Quiz bridge remains authoritative for actual launch.
-           */}
-          <BuklodQuizStudentEntry />
-
-          {access.is_student ? (
+          {canLaunchClassroom(access, 'STUDENT') ? (
             <Pressable
               style={({ pressed }) => [styles.launchCard, pressed && styles.pressed]}
               disabled={!!opening}
@@ -162,7 +169,7 @@ function MainClassroomDoor() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardTitle}>Enter as Student</Text>
                 <Text style={styles.cardMeta}>
-                  {access.student_class_count} active enrollment{access.student_class_count === 1 ? '' : 's'} • no second login
+                  {access.student_class_count} active enrollment{access.student_class_count === 1 ? '' : 's'} • Activities and my released grades
                 </Text>
               </View>
               {opening === 'STUDENT' ? (
@@ -173,7 +180,7 @@ function MainClassroomDoor() {
             </Pressable>
           ) : null}
 
-          {access.is_faculty ? (
+          {canLaunchClassroom(access, 'FACULTY') ? (
             <Pressable
               style={({ pressed }) => [styles.launchCard, pressed && styles.pressed]}
               disabled={!!opening}
@@ -185,7 +192,7 @@ function MainClassroomDoor() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardTitle}>Enter as Faculty</Text>
                 <Text style={styles.cardMeta}>
-                  {access.faculty_class_count} active class{access.faculty_class_count === 1 ? '' : 'es'} • same BUKLOD session
+                  {access.faculty_class_count} active class{access.faculty_class_count === 1 ? '' : 'es'} • Roster, import and grade release
                 </Text>
               </View>
               {opening === 'FACULTY' ? (
@@ -196,9 +203,10 @@ function MainClassroomDoor() {
             </Pressable>
           ) : null}
 
+          {canLaunchClassroom(access, 'STUDENT') && <BuklodQuizStudentEntry />}
           {access.is_student && access.is_faculty ? (
             <Text style={styles.dualNote}>
-              Dual-role account: choose Student or Faculty here. The role changes the Classroom context, not your BUKLOD account.
+              Choose Student for your own work or Faculty to manage your classes.
             </Text>
           ) : null}
         </>
@@ -208,7 +216,14 @@ function MainClassroomDoor() {
 }
 
 export default function BuklodClassroomsScreen() {
-  const classroomTarget = isBuklodClassroomApp();
+  const { user } = useAuth();
+  return isBuklodClassroomApp()
+    ? <StudentClassrooms key={user?.id} />
+    : <MainClassroomDoor key={user?.id} />;
+}
+
+function StudentClassrooms() {
+  const { online } = useNetwork();
   const { user } = useAuth();
   const userId = user?.id ?? null;
 
@@ -224,29 +239,44 @@ export default function BuklodClassroomsScreen() {
    * to the extension app; Main does not own Classroom feature screens.
    */
   const activeUserIdRef = useRef<string | null>(userId);
+  const loadId = useRef(0);
 
   useEffect(() => {
     activeUserIdRef.current = userId;
     setRows([]);
     setRefreshing(false);
+    return () => { activeUserIdRef.current = null; loadId.current++; };
   }, [userId]);
 
   const load = useCallback(async () => {
     const requestedUserId = userId;
+    const generation = ++loadId.current;
 
-    if (!classroomTarget || !requestedUserId) {
+    if (!requestedUserId) {
       setRows([]);
       return;
     }
 
+    const key = 'classroom-student-list:v1';
+    const cached = await getOfflineCache<ClassroomRow[]>(key, { userId: requestedUserId });
+    if (generation !== loadId.current || activeUserIdRef.current !== requestedUserId) return;
+    if (Array.isArray(cached?.data)) setRows(studentClasses(cached.data));
+    if (!online) return;
     const { data, error } = await supabase.rpc('buklod_classroom_my_classes_v1');
 
-    if (activeUserIdRef.current !== requestedUserId) {
+    if (generation !== loadId.current || activeUserIdRef.current !== requestedUserId) {
       return;
     }
 
+    if (error && accessRevoked(error)) {
+      setRows([]);
+      await removeOfflineCache(key, requestedUserId);
+      return;
+    }
+    if(error && isConnectivityFailure(error)) return;
     const { data: authCheck } = await supabase.auth.getUser();
 
+    if (generation !== loadId.current) return;
     if (
       activeUserIdRef.current !== requestedUserId ||
       authCheck.user?.id !== requestedUserId
@@ -260,12 +290,11 @@ export default function BuklodClassroomsScreen() {
       return;
     }
 
-    const studentRows = ((data ?? []) as ClassroomRow[]).filter(
-      row => row.role_key === 'STUDENT'
-    );
+    const studentRows = studentClasses((data ?? []) as ClassroomRow[]);
 
     setRows(studentRows);
-  }, [classroomTarget, userId]);
+    void setOfflineCache(key, studentRows.slice(0,40), { userId: requestedUserId, ttlMs: 3600000 }).catch(() => undefined);
+  }, [userId, online]);
 
   useFocusEffect(
     useCallback(() => {
@@ -273,9 +302,6 @@ export default function BuklodClassroomsScreen() {
     }, [load])
   );
 
-  if (!classroomTarget) {
-    return <MainClassroomDoor />;
-  }
 
   return (
     <ScrollView

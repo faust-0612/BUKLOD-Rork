@@ -30,7 +30,7 @@ test('privacy-change broadcast contains revocation information without post cont
 test('wall, Marites and scoped screens evict revoked rows before refetch', () => {
   assert.match(wall, /privacyRevokedPostIdsRef\.current\.add\(postId\)/);
   assert.match(wall, /communityLoadSeqRef\.current\+=1/);
-  assert.match(wall, /setPosts\(onlyVisiblePosts\(cachedPosts\)\)/);
+  assert.match(wall, /setPosts\(previous => previous\.length \? previous : onlyVisiblePosts\(cachedPosts\)\)/);
   assert.match(wall, /visibility_revoked===true/);
   assert.match(marites, /setStories\(current => current\.filter\(keepStory\)\)/);
   assert.match(marites, /maritesMemory\.set\(cacheKey/);

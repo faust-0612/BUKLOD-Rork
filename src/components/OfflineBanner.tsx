@@ -1,6 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { NetworkLabel, networkBannerVisible } from './BuklodNetworkNotice';
+import { NO_NETWORK } from '@/lib/buklodNetworkQuality';
 import { useBuklodOfflineSync } from '@/providers/BuklodOfflineSyncProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 
@@ -9,35 +11,31 @@ import { useNetwork } from '@/providers/NetworkProvider';
  * Normal queue replays remain silent; per-feature pending status stays available.
  */
 export function OfflineBanner() {
-  const { status, pendingCount: queuePendingCount } = useNetwork();
+  const { status, isInternetReachable, pendingCount: queuePendingCount } = useNetwork();
   const { pendingCount: featurePendingCount } = useBuklodOfflineSync();
 
   if (status !== 'offline' && status !== 'degraded') {
     return null;
   }
 
+  if (!networkBannerVisible(status, isInternetReachable)) return null;
   const pendingCount = queuePendingCount + featurePendingCount;
-  const text = status === 'offline'
-    ? pendingCount > 0
-      ? `Offline • ${pendingCount} pending • saved data remains available`
-      : 'Offline • saved data remains available'
-    : pendingCount > 0
-      ? `Limited connection • ${pendingCount} pending • using saved data`
-      : 'Limited connection • using saved data';
+  const pendingHint = pendingCount > 0
+    ? (status === 'offline' ? 'Offline • ' : 'Limited connection • ') + pendingCount + ' pending'
+    : undefined;
 
   return (
     <View
       pointerEvents="none"
       accessibilityRole="text"
-      accessibilityLabel={text}
+      accessibilityLabel={NO_NETWORK}
+      accessibilityHint={pendingHint}
       style={[
         styles.banner,
         status === 'offline' ? styles.offline : styles.degraded,
       ]}
     >
-      <Text numberOfLines={1} style={styles.text}>
-        {text}
-      </Text>
+      <NetworkLabel />
     </View>
   );
 }
@@ -46,23 +44,11 @@ export default OfflineBanner;
 
 const styles = StyleSheet.create({
   banner: {
-    minHeight: 26,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignSelf: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
-  offline: {
-    backgroundColor: '#6b4f1d',
-  },
-  degraded: {
-    backgroundColor: '#315b43',
-  },
-  text: {
-    color: '#ffffff',
-    fontSize: 11,
-    lineHeight: 16,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
+  offline: { backgroundColor: '#EFF4F2' },
+  degraded: { backgroundColor: '#EFF3F7' },
 });

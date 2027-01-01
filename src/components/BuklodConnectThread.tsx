@@ -66,7 +66,7 @@ import { notifyConnectRead } from '@/lib/connectReadSync';
 import { latestVisibleConnectReadReceipt } from '@/lib/connectReadReceiptIdentity.mjs';
 import { requestConnectReadReceipt,queueConnectReadReceipt } from '@/lib/connectReadReceipt';
 import { makeConnectLocalId, connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
-import { readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
+import { failedConnectAttempt, onConnectOutboxResult, readConnectTextOutbox, getConnectTextOutboxRow, storeConnectTextOutbox, removeConnectTextOutbox, runConnectTextOutboxDrain, type ConnectTextOutboxRow } from '@/lib/connectTextOutbox';
 import { notifyConnectInboxChanged } from '@/lib/connectInboxSignal';
 import { playBuklodCue, setBuklodActiveMessageThread } from '@/lib/buklodSounds';
 import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
@@ -1531,7 +1531,7 @@ const [
       connectThreadOfflineCacheKey,
       {
         userId: profileId,
-        allowStale: true,
+        allowStale: false,
       }
     )
       .then(cached => {
@@ -1636,7 +1636,7 @@ const [
         void setOfflineCache(
           connectThreadOfflineCacheKey,
           {
-            messages: messages.filter(row => !row.outbox_text || !row.id.startsWith('local-')),
+            messages: messages.filter(row => !row.outbox_text || !row.id.startsWith('local-')).slice(-60),
             title,
             subtitle,
             otherUserId,
@@ -3248,6 +3248,12 @@ const [
 
   const outboxContext = profileId && effectiveContainerId
     ? { userId: profileId, mode, containerId: effectiveContainerId } : null;
+  useEffect(() => onConnectOutboxResult((context, id, receipt) => {
+    if (context.userId !== profileId || context.mode !== mode ||
+        context.containerId !== effectiveContainerId || currentLoadSessionRef.current !== threadSessionKeyValue) return;
+    if (receipt) markLocalMessageSent(id, receipt);
+    else markLocalMessageFailed(id);
+  }), [profileId, mode, effectiveContainerId, threadSessionKeyValue]);
   const drainTextOutbox = () => {
     if (!outboxContext) return;
     const context = outboxContext;
@@ -3265,9 +3271,9 @@ const [
         const ids = new Set(current.map(row => row.id));
         return [...current, ...rows.filter(row => !ids.has(row.id) && !ids.has(connectServerId(row.id) ?? '')).map(asMessage)];
       });
-      for (const row of rows) {
+      for (const row of rows.slice(0, 8)) {
         if (!isCurrent() || !onlineRef.current || AppState.currentState === 'background' || AppState.currentState === 'inactive') break;
-        if (row.state !== 'queued') continue;
+        if (row.state !== 'queued' || (row.retryAt ?? 0) > Date.now()) break;
         const activeKey = session + ':' + row.id;
         if (outboxActiveRef.current.has(activeKey)) continue;
         outboxActiveRef.current.add(activeKey);
@@ -3284,12 +3290,18 @@ const [
           }, row.id);
           await removeConnectTextOutbox(context, row.id).catch(() => undefined);
           if (currentLoadSessionRef.current === session) markLocalMessageSent(row.id, receipt);
-        } catch {
+        } catch (error) {
           if (currentLoadSessionRef.current === session) {
             const stillQueued = await getConnectTextOutboxRow(context, row.id).catch(() => null);
-            if (stillQueued && currentLoadSessionRef.current === session) await storeConnectTextOutbox(context, { ...row, state: 'failed' }).catch(() => undefined);
-            if (currentLoadSessionRef.current === session) markLocalMessageFailed(row.id);
+            const retry = failedConnectAttempt(row, error);
+            if (stillQueued && currentLoadSessionRef.current === session) {
+              if (retry.state === 'failed') {
+                await storeConnectTextOutbox(context, { ...retry, state: 'failed' }).catch(() => undefined);
+                markLocalMessageFailed(row.id);
+              } else await storeConnectTextOutbox(context, retry).catch(() => undefined);
+            }
           }
+          break;
         } finally { outboxActiveRef.current.delete(activeKey); }
       }
     }).catch(() => {
@@ -3320,8 +3332,11 @@ const [
     followOwnSendRef.current = true;
     requestAnimationFrame(() => { if (currentLoadSessionRef.current === session) listRef.current?.scrollToEnd({ animated: false }); });
     try {
-      const auth = await supabase.auth.getSession();
-      if (auth.error || auth.data.session?.user.id !== context.userId) throw new Error('Please sign in again.');
+      if (user?.id !== context.userId || currentLoadSessionRef.current !== session) throw new Error('Please sign in again.');
+      if (onlineRef.current) {
+        const auth = await supabase.auth.getSession();
+        if (auth.error || auth.data.session?.user.id !== context.userId) throw new Error('Please sign in again.');
+      }
       await storeConnectTextOutbox(context, row);
     } catch (error: any) {
       if (currentLoadSessionRef.current === session) {

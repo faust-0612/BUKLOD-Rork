@@ -1,3 +1,8 @@
+import {useAuth} from '@/providers/AuthProvider';
+import {useNetwork} from '@/providers/NetworkProvider';
+import {PendingMentoring,prepareMentoringPhoto,useMentoringPending} from '@/components/BuklodMentoringDrafts';
+import {getMentoringCache,queueMentoring,forgetPrivateJpeg,type MentoringAction} from '@/lib/mentoringOffline';
+import {setOfflineCache,removeOfflineCache} from '@/lib/offlineCache';
 import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
@@ -51,6 +56,12 @@ function describeStatus(task: Task) {
 }
 
 export default function MentorTeachingPhotoEvidence() {
+  const {user}=useAuth();
+  return user?.id?<MemberEvidence key={user.id} owner={user.id}/>:null;
+}
+function MemberEvidence({owner}:{owner:string}){
+  const {online}=useNetwork();
+  const pending=useMentoringPending(owner).filter(row=>(row.payload as MentoringAction).op==='report');
   const [tasks, setTasks] = useState<Task[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [mentorEligible, setMentorEligible] = useState<boolean | null>(null);
@@ -87,10 +98,22 @@ export default function MentorTeachingPhotoEvidence() {
 
   const load = useCallback(async () => {
     const sequence = ++requestSeq.current;
-    setLoading(true);
+    const key='mentoring-evidence-v1';
+    const cached=await getMentoringCache<{lessons:Lesson[];disciples:Disciple[]}>(owner,key);
+    if(sequence!==requestSeq.current)return;
+    if(cached){
+      setLessons(cached.data.lessons);setDisciples(cached.data.disciples);
+      setMentorEligible(true);setLoading(false);setErr('');
+    }
+    if(!online){
+      setTasks([]);setPhotoUrls({});setLoading(false);
+      if(!cached){setLessons([]);setDisciples([]);setMentorEligible(null);setErr('Connect to refresh your mentor eligibility and roster.');}
+      return;
+    }
+    if(!cached)setLoading(true);
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || !auth?.user) throw authError || new Error('Sign in to load mentoring reports.');
+      if (authError || auth?.user?.id!==owner) throw authError || new Error('Sign in to load mentoring reports.');
       const [taskResponse, lessonResponse, menteeResponse, mentorResponse] = await Promise.all([
         (supabase as any).rpc('get_my_mentor_photo_tasks_r2'),
         (supabase as any).rpc('get_my_mentor_reportable_lessons_r2'),
@@ -101,7 +124,13 @@ export default function MentorTeachingPhotoEvidence() {
       if (lessonResponse.error) throw lessonResponse.error;
       if (menteeResponse.error) throw menteeResponse.error;
       if (mentorResponse.error) throw mentorResponse.error;
-      if (sequence !== requestSeq.current) return;
+      if (sequence !== requestSeq.current||(await supabase.auth.getSession()).data.session?.user?.id!==owner) return;
+      if(mentorResponse.data===true&&Array.isArray(lessonResponse.data)&&Array.isArray(menteeResponse.data)){
+        const saved={lessons:lessonResponse.data.slice(0,150).map(({id,title}:Lesson)=>({id,title})),
+          disciples:menteeResponse.data.slice(0,100).map(({disciple_id,disciple_name}:Disciple)=>({disciple_id,disciple_name}))};
+        if(JSON.stringify(saved).length<80000)await setOfflineCache(key,saved,{userId:owner,ttlMs:86400000}).catch(()=>undefined);
+      }else await removeOfflineCache(key,owner);
+      if(sequence!==requestSeq.current)return;
       setErr('');
       setTasks(Array.isArray(taskResponse.data) ? taskResponse.data : []);
       setLessons(Array.isArray(lessonResponse.data) ? lessonResponse.data : []);
@@ -110,6 +139,7 @@ export default function MentorTeachingPhotoEvidence() {
       setPhotoUrls({});
     } catch (error) {
       if (sequence === requestSeq.current) {
+        if((error as any)?.code==='42501')await removeOfflineCache(key,owner);
         setMentorEligible(null);
         setTasks([]);
         setLessons([]);
@@ -119,11 +149,12 @@ export default function MentorTeachingPhotoEvidence() {
     } finally {
       if (sequence === requestSeq.current) setLoading(false);
     }
-  }, []);
+  }, [owner,online]);
 
   useEffect(() => {
     void load();
-    warmBuklodAdOpportunity('points_submission_success');
+    if(online)warmBuklodAdOpportunity('points_submission_success');
+    return ()=>{requestSeq.current++;};
   }, [load]);
 
   const choosePhoto = async (source: Source): Promise<ImagePicker.ImagePickerAsset | null> => {
@@ -228,6 +259,16 @@ export default function MentorTeachingPhotoEvidence() {
     setErr('');
     let savedSessionId: string | null = null;
     try {
+      if(!online){
+        if(!lessons.some(l=>l.id===selectedLesson)||!selectedDisciples.every(id=>disciples.some(d=>d.disciple_id===id)))
+          throw Error('Refresh the selected lesson and assigned learners.');
+        const jpeg=await prepareMentoringPhoto(owner,photo);
+        try{
+          await queueMentoring(owner,{op:'report',report:{requestId:requestKey,lessonId:selectedLesson,
+            roster:selectedDisciples,summary:notes.trim(),venue:location.trim(),photo:jpeg}});
+        }catch(error){await forgetPrivateJpeg(owner,jpeg);throw error;}
+        completeNewReport();return;
+      }
       const { data, error } = await (supabase as any).rpc(
         'report_my_mentor_teaching_with_details_r3', {
           p_lesson_id: selectedLesson,
@@ -359,6 +400,8 @@ export default function MentorTeachingPhotoEvidence() {
         <Text style={s.backText}>‹ Back to BUKLOD Lesson</Text>
       </Pressable>
       <Text style={s.heading}>Mentoring Lesson Report</Text>
+      <PendingMentoring rows={pending}/>
+      {!online&&<Text style={s.hint}>Offline · saved roster. Submit to queue your private report. Eligibility is checked again on reconnect.</Text>}
       <Text style={s.sub}>Record a lesson you actually taught to assigned learners. One report requires the lesson, attendees, venue, teaching summary and a genuine photo. Your private photo is sent to System Admin for verification; verified sessions earn +15 BP once.</Text>
       <Text style={s.privacy}>Ask participants for permission before taking or uploading a photo. For minors, obtain appropriate parent or guardian permission. Do not include sensitive records or unrelated people. Photos are private to the mentor and authorized reviewers.</Text>
       {!!err && <Text accessibilityRole="alert" style={s.err}>{err}</Text>}
@@ -443,7 +486,7 @@ export default function MentorTeachingPhotoEvidence() {
       </View>
 
       <Text style={s.sectionTitle}>My teaching report history</Text>
-      {!loading && tasks.length === 0 && <Text style={s.empty}>No mentoring reports recorded yet.</Text>}
+      {online&&!loading && tasks.length === 0 && <Text style={s.empty}>No mentoring reports recorded yet.</Text>}
       {tasks.map(task => <View style={s.card} key={task.session_id}>
         <Text style={s.lesson}>{task.lesson}</Text>
         <Text style={s.meta}>{task.session_date} · {task.participant_count ?? 0} learners</Text>

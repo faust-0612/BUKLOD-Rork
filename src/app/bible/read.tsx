@@ -58,7 +58,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
-import { getOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { getOfflineCache, removeOfflineCache, setOfflineCache } from '@/lib/offlineCache';
 import { warmNextBibleChaptersOffline } from '@/lib/buklodFaithOfflineWarmup';
 import { colors } from '@/lib/theme';
 import {
@@ -1442,6 +1442,7 @@ const [showChapters, setShowChapters] =
         if (!hasSaved) throw new Error('No Bible reader data saved on this device. Connect once to download it.');
         return;
       }
+      if (hasSaved && cached && Date.now() - cached.storedAt < 6 * 3600000) return;
       const [translationsResult, preferredResult, recentResult] = await Promise.all([
         (supabase as any).rpc('get_available_bible_translations'),
         (supabase as any).rpc('get_my_preferred_bible_version'),
@@ -1453,7 +1454,7 @@ const [showChapters, setShowChapters] =
       const preferred = String(preferredResult.data ?? 'ASD').toUpperCase();
       const recent = ((recentResult.data ?? [])[0] ?? null) as RecentReading | null;
       apply(available, preferred, recent);
-      void setOfflineCache('bible-bootstrap-v1',
+      if (!preferredResult.error && !recentResult.error && available.length) void setOfflineCache('bible-bootstrap-v1',
         {translations: available, preferred, recent},
         {userId: accountId, ttlMs: 60 * 24 * 60 * 60 * 1000})
         .catch(() => undefined);
@@ -1752,6 +1753,17 @@ const [showChapters, setShowChapters] =
 
       setTranslation(nextCode);
       setCompleted(false);
+      // Remember an explicit device preference immediately, including offline.
+      const bootstrap = await getOfflineCache<any>('bible-bootstrap-v1', { userId: accountId, allowStale: true });
+      if (accountId && bootstrap?.data?.translations?.length) {
+        const recent = bootstrap.data.recent;
+        await setOfflineCache('bible-bootstrap-v1', { ...bootstrap.data, preferred: nextCode,
+          recent: recent ? { ...recent, translation_code: nextCode } : null },
+          { userId: accountId, ttlMs: 60 * 86400000 }).catch(() => undefined);
+      } else if (accountId) {
+        await removeOfflineCache('bible-bootstrap-v1', accountId).catch(() => undefined);
+      }
+      if (!online || !accountId || (await supabase.auth.getSession()).data.session?.user.id !== accountId) return;
 
 
       const { error } =

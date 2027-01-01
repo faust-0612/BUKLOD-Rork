@@ -14,8 +14,8 @@ test('privacy revocations immediately evict visible Wall posts and video-viewer 
 });
 
 test('weak network cache hydration does not resurrect revoked posts',()=>{
-  assert.match(wall,/setPosts\(onlyVisiblePosts\(warmPosts\)\)/);
-  assert.match(wall,/setPosts\(onlyVisiblePosts\(cachedPosts\)\)/);
+  assert.match(wall,/setPosts\(previous => previous\.length \? previous : onlyVisiblePosts\(warmPosts\)\)/);
+  assert.match(wall,/setPosts\(previous => previous\.length \? previous : onlyVisiblePosts\(cachedPosts\)\)/);
   assert.match(wall,/const preparedPosts186L=\s*onlyVisiblePosts\(next\)/);
 });
 

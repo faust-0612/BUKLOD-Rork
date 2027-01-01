@@ -6,11 +6,8 @@ import {
   useState,
 } from 'react';
 
-import {
-  readOfflineCache,
-  readOfflineCacheSync,
-  writeOfflineCache,
-} from '@/lib/buklodOfflineSync';
+import { accessRevoked, getOfflineCache, offlineReadOnce, removeOfflineCache, setOfflineCache } from '@/lib/offlineCache';
+import { useAuth } from '@/providers/AuthProvider';
 import { useNetwork } from '@/providers/NetworkProvider';
 
 type Options<T> = {
@@ -21,32 +18,6 @@ type Options<T> = {
   refreshIntervalMs?: number;
 };
 
-function initialCacheState<T>(cacheKey: string, enabled: boolean) {
-  if (!enabled || !cacheKey) {
-    return {
-      data: null as T | null,
-      loading: false,
-      fromCache: false,
-    };
-  }
-
-  const cached = readOfflineCacheSync<T>(cacheKey);
-
-  if (cached != null) {
-    return {
-      data: cached,
-      loading: false,
-      fromCache: true,
-    };
-  }
-
-  return {
-    data: null as T | null,
-    loading: true,
-    fromCache: false,
-  };
-}
-
 export function useBuklodOfflineCache<T>({
   cacheKey,
   enabled = true,
@@ -56,125 +27,67 @@ export function useBuklodOfflineCache<T>({
 }: Options<T>) {
   const { online } = useNetwork();
 
-  const initial = initialCacheState<T>(cacheKey, enabled);
-  const [data, setData] = useState<T | null>(initial.data);
-  const [loading, setLoading] = useState(initial.loading);
+  const owner = useAuth().user?.id;
+  const identity = enabled && owner && cacheKey ? JSON.stringify([owner, cacheKey]) : '';
+  const [result, setResult] = useState<{ identity: string; data: T | null; cached: boolean }>();
   const [refreshing, setRefreshing] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fromCache, setFromCache] = useState(initial.fromCache);
-
+  const sequence = useRef(0);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
-
   const mergeRef = useRef(merge);
   mergeRef.current = merge;
 
-  useEffect(() => {
-    if (!enabled || !cacheKey) {
-      setData(null);
-      setLoading(false);
-      setFromCache(false);
-      return;
-    }
-
-    const cached = readOfflineCacheSync<T>(cacheKey);
-    if (cached != null) {
-      setData(cached);
-      setFromCache(true);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-  }, [cacheKey, enabled]);
-
-  const hydrate = useCallback(async () => {
-    if (!enabled || !cacheKey) {
-      setLoading(false);
-      return;
-    }
-
+  const load = useCallback(async (manual: boolean) => {
+    const id = ++sequence.current;
+    const key = 'screen:' + cacheKey;
+    const current = () => sequence.current === id;
     setError(null);
-
-    const cached =
-      readOfflineCacheSync<T>(cacheKey) ??
-      (await readOfflineCache<T>(cacheKey));
-
-    if (cached != null) {
-      setData(cached);
-      setFromCache(true);
-      setLoading(false);
-    }
-
-    if (!online) {
-      if (cached == null) {
-        setLoading(false);
+    setRefreshing(manual);
+    setSyncing(false);
+    if (!identity || !owner) return;
+    const cached = await getOfflineCache<T>(key, { userId: owner });
+    if (!current()) return;
+    if (cached) setResult({ identity, data: cached.data, cached: true });
+    if (!online || (!manual && cached && Date.now() - cached.storedAt < 60_000)) {
+      if (!cached) {
         setError('Offline — no saved data yet.');
+        setResult({ identity, data: null, cached: false });
       }
+      setRefreshing(false);
       return;
     }
-
     setSyncing(true);
-
     try {
-      const fresh = await fetcherRef.current();
-      const next =
-        cached != null && mergeRef.current
-          ? mergeRef.current(cached, fresh)
-          : fresh;
-
-      setData(next);
-      setFromCache(false);
-      setError(null);
-      await writeOfflineCache(cacheKey, next, 'network');
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'Could not refresh.';
-
-      if (cached == null) {
-        setError(message);
-      }
+      const fresh = await offlineReadOnce(owner, key, fetcherRef.current);
+      if (!current()) return;
+      const next = cached && mergeRef.current ? mergeRef.current(cached.data, fresh) : fresh;
+      setResult({ identity, data: next, cached: false });
+      await setOfflineCache(key, next, { userId: owner, ttlMs: 30 * 60_000 }).catch(() => undefined);
+    } catch (err) {
+      if (!current()) return;
+      const denied = accessRevoked(err);
+      if (denied) void removeOfflineCache(key, owner).catch(() => undefined);
+      if (!cached || denied) setResult({ identity, data: null, cached: false });
+      if (manual || !cached || denied) setError(err instanceof Error ? err.message : 'Could not refresh.');
     } finally {
-      setSyncing(false);
-      setLoading(false);
+      if (current()) { setRefreshing(false); setSyncing(false); }
     }
-  }, [cacheKey, enabled, online]);
+  }, [cacheKey, identity, online, owner]);
 
   const refresh = useCallback(async () => {
-    if (!enabled || !online) {
-      return;
-    }
-
-    setRefreshing(true);
-    setSyncing(true);
-
-    try {
-      const fresh = await fetcherRef.current();
-      setData((current) => {
-        const next =
-          current != null && mergeRef.current
-            ? mergeRef.current(current, fresh)
-            : fresh;
-
-        void writeOfflineCache(cacheKey, next, 'network');
-        return next;
-      });
-      setFromCache(false);
-      setError(null);
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'Could not refresh.';
-      setError(message);
-    } finally {
-      setRefreshing(false);
-      setSyncing(false);
-    }
-  }, [cacheKey, enabled, online]);
-
+    if (identity && online) await load(true);
+  }, [identity, online, load]);
+  const hydrate = useCallback(() => load(false), [load]);
   useEffect(() => {
     void hydrate();
+    return () => { sequence.current++; };
   }, [hydrate]);
+  const visible = identity && result?.identity === identity ? result : null;
+  const data = visible?.data ?? null;
+  const fromCache = !!visible?.cached;
+  const loading = !!identity && !visible;
 
   useEffect(() => {
     if (!enabled || !online || !refreshIntervalMs) {

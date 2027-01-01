@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useRef, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -14,6 +14,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ClassroomDrawer } from '@/components/classroom/ClassroomDrawer';
+import { useNetwork } from '@/providers/NetworkProvider';
+import { readStudentTasks, forgetStudentTasks } from '@/lib/education/classroomOffline';
+import { isConnectivityFailure } from '@/lib/buklodNetworkQuality';
+import { accessRevoked } from '@/lib/offlineCache';
+import { useAuth } from '@/providers/AuthProvider';
+import { classroomRole } from '@/lib/education/classroomRoles.mjs';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
 import { supabase } from '@/lib/supabase';
 import { openBuklodQuizFromMain } from '@/lib/buklodQuizEntry';
@@ -86,7 +92,18 @@ export default function BuklodClassroomScreen() {
   const params = useLocalSearchParams<{ id?: string; classroomId?: string; name?: string }>();
   const classroomId = String(params.id ?? params.classroomId ?? '');
   const fallbackName = String(params.name ?? 'Classroom');
+  const { user } = useAuth();
+  if (!user?.id || !classroomId) return null;
+  return <ClassroomSession key={user.id+':'+classroomId} classroomId={classroomId} fallbackName={fallbackName}/>;
+}
+
+function ClassroomSession({classroomId,fallbackName}:{classroomId:string;fallbackName:string}) {
   const { theme, themeId, setThemeId } = useClassroomTheme();
+  const loadId = useRef(0);
+  const owner=useAuth().user!.id;
+  const {online}=useNetwork();
+  const [savedWork,setSavedWork]=useState(false);
+  const [notice,setNotice] = useState('Checking classroom access…');
 
   const [context, setContext] = useState<Context | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -97,32 +114,48 @@ export default function BuklodClassroomScreen() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const load = useCallback(async () => {
-    if (!classroomId) return;
-    const [contextRes, overviewRes] = await Promise.all([
-      supabase.rpc('buklod_classroom_context_v1', { p_classroom_id: classroomId }),
-      supabase.rpc('buklod_classroom_overview_v1', { p_classroom_id: classroomId }),
-    ]);
-    if (contextRes.error) {
-      Alert.alert('BUKLOD Classroom', contextRes.error.message);
-      return;
+    const current=++loadId.current;
+    const offline = async () => {
+      const cache = await readStudentTasks(owner,classroomId);
+      if(current!==loadId.current)return;
+      setContext(null);setOverview(null);setDrawerOpen(false);
+      setSavedWork(!!cache);
+      setNotice(cache?'Saved student activities':'Connect to verify classroom access.');
+    };
+    setSavedWork(false);
+    if (!online) return offline();
+    try {
+      const [contextRes, overviewRes] = await Promise.all([
+        supabase.rpc('buklod_classroom_context_v1', { p_classroom_id: classroomId }),
+        supabase.rpc('buklod_classroom_overview_v1', { p_classroom_id: classroomId }),
+      ]);
+      if(current!==loadId.current) return;
+      const problem = contextRes.error || overviewRes.error;
+      if (problem) throw problem;
+      if (!classroomRole(contextRes.data,classroomId)) throw {code:'42501'};
+      if (classroomRole(contextRes.data,classroomId)!=='STUDENT') void forgetStudentTasks(owner,classroomId).catch(()=>undefined);
+      setContext(contextRes.data as Context);
+      setOverview(overviewRes.data as Overview);
+    } catch (error) {
+      if(current!==loadId.current) return;
+      if(isConnectivityFailure(error))return offline();
+      if(accessRevoked(error)||/classroom access required/i.test(String((error as any)?.message)))
+        void forgetStudentTasks(owner,classroomId).catch(()=>undefined);
+      setNotice('Classroom access unavailable. Check your connection or enrollment.');
+      setContext(null);setOverview(null);setDrawerOpen(false);
     }
-    if (overviewRes.error) {
-      Alert.alert('BUKLOD Classroom', overviewRes.error.message);
-      return;
-    }
-    setContext(contextRes.data as Context);
-    setOverview(overviewRes.data as Overview);
-  }, [classroomId]);
+  }, [classroomId,online,owner]);
 
   useFocusEffect(
     useCallback(() => {
       void load();
+      return () => {loadId.current++;};
     }, [load])
   );
 
   const activeLive = overview?.live_session ?? null;
   const className = context?.name || fallbackName;
-  const role = context?.role ?? 'STUDENT';
+  const role = classroomRole(context,classroomId);
   const isFaculty = role === 'FACULTY';
 
   const meta = useMemo(
@@ -198,6 +231,15 @@ export default function BuklodClassroomScreen() {
     return theme.muted;
   };
 
+  if (!role) return <View style={[styles.root, {backgroundColor:theme.background,padding:28,gap:18}]}>
+    <Text style={{color:theme.ink}}>{notice}</Text>
+    {savedWork && <Pressable accessibilityRole="button" onPress={()=>openModule('/profile/buklod-classroom-work')}>
+      <Text style={{color:theme.primary}}>Open saved activities</Text>
+    </Pressable>}
+    <Pressable accessibilityRole="button" onPress={()=>void load()}><Text style={{color:theme.primary}}>Retry</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={()=>router.back()}><Text style={{color:theme.ink}}>Back</Text></Pressable>
+  </View>;
+
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <ScrollView
@@ -223,7 +265,7 @@ export default function BuklodClassroomScreen() {
             <MaterialCommunityIcons name="menu" size={22} color={theme.ink} />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.topKicker, { color: theme.muted }]}>MY CLASSROOM</Text>
+            <Text style={[styles.topKicker, { color: theme.muted }]}>{isFaculty?'FACULTY WORKSPACE':'MY CLASSROOM'}</Text>
             <Text numberOfLines={1} style={[styles.topName, { color: theme.ink }]}>{className}</Text>
           </View>
           <Pressable
@@ -366,9 +408,17 @@ export default function BuklodClassroomScreen() {
           </Pressable>
         </View>
 
+        {isFaculty && <Pressable accessibilityRole="button" onPress={()=>openModule('/profile/buklod-faculty-final-grades')}
+          style={[styles.facultyStrip,{backgroundColor:theme.drawer,marginBottom:10}]}>
+          <MaterialCommunityIcons name="file-excel-outline" size={22} color={theme.accent}/>
+          <View style={{flex:1}}>
+            <Text style={[styles.facultyTitle,{color:theme.drawerInk}]}>Faculty gradebook</Text>
+            <Text style={[styles.facultyText,{color:theme.drawerInk}]}>Import Excel or Word, review scores and release grades.</Text>
+          </View>
+        </Pressable>}
         <View style={styles.moduleGrid}>
           {MODULES.filter(module => {
-            if (module.key === 'grades' || module.key === 'attendance') return !isFaculty;
+            if (module.key === 'grades' || module.key === 'attendance') return role === 'STUDENT';
             return true;
           }).map((module, index) => {
             const tone = toneFor(module.tone);

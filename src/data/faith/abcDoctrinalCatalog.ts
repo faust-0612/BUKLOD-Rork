@@ -4,6 +4,7 @@
  * Existing bundled A-Z lessons remain available offline.
  */
 import { supabase } from '@/lib/supabase';
+import { abakaPublishedCursor } from '@/lib/faithStudyJourney.mjs';
 import type { AbcBlock, AbcLesson, FaithBibleReference } from './abcLessons';
 
 export type DoctrineDifficulty = 'foundation' | 'intermediate' | 'advanced' | 'deep';
@@ -30,12 +31,15 @@ type CatalogRow = {
   title: string;
   difficulty: DoctrineDifficulty;
   prerequisite_id: string | null;
+  published_at?: string | null;
   body_blocks: Array<{ kind?: AbcBlock['kind']; text: string; refs?: FaithBibleReference[] }>;
   assessment_prompt: string;
   assessment_options: string[];
 };
 
-export function mapDoctrinalLesson(row: CatalogRow): AbcLesson {
+export type PublishedDoctrinalLesson = AbcLesson & { publishedAt?: string };
+
+export function mapDoctrinalLesson(row: CatalogRow): PublishedDoctrinalLesson {
   if (!Object.prototype.hasOwnProperty.call(DOCTRINE_POINTS, row.difficulty)) {
     throw new Error('Unsupported doctrine difficulty');
   }
@@ -64,6 +68,7 @@ export function mapDoctrinalLesson(row: CatalogRow): AbcLesson {
     seriesTitle: row.series_title,
     difficulty: row.difficulty,
     prerequisiteId: row.prerequisite_id ?? undefined,
+    publishedAt: row.published_at ?? undefined,
     rewardPoints: DOCTRINE_POINTS[row.difficulty],
     assessment: {
       prompt: row.assessment_prompt,
@@ -72,16 +77,25 @@ export function mapDoctrinalLesson(row: CatalogRow): AbcLesson {
   };
 }
 
-const CATALOG_COLUMNS = 'lesson_id,series_key,series_title,position,code,title,difficulty,prerequisite_id,body_blocks,assessment_prompt,assessment_options';
+const CATALOG_COLUMNS = 'lesson_id,series_key,series_title,position,code,title,difficulty,prerequisite_id,published_at,body_blocks,assessment_prompt,assessment_options';
 export const DOCTRINE_CATALOG_PAGE_SIZE = 80;
 
-export async function loadPublishedDoctrinalLessons(offset = 0): Promise<AbcLesson[]> {
-  const { data, error } = await supabase.from('buklod_abc_doctrinal_lessons')
+export async function loadPublishedDoctrinalLessons(
+  offset = 0, after?: Pick<PublishedDoctrinalLesson, 'id' | 'publishedAt'>
+): Promise<PublishedDoctrinalLesson[]> {
+  const query = supabase.from('buklod_abc_doctrinal_lessons')
     .select(CATALOG_COLUMNS)
     .eq('published', true)
-    .order('created_at', { ascending: true })
-    .order('lesson_id', { ascending: true })
-    .range(offset, offset + DOCTRINE_CATALOG_PAGE_SIZE - 1);
+    .order('published_at', { ascending: true, nullsFirst: true })
+    .order('lesson_id', { ascending: true });
+  // Publication time, not draft creation time, determines when a reviewed
+  // lesson joins the catalog. A stable cursor also avoids skipping new
+  // published rows when an earlier, independent lesson was unpublished.
+  const cursor = abakaPublishedCursor(after);
+  const { data, error } = cursor
+    ? await query.or(cursor)
+        .range(0, DOCTRINE_CATALOG_PAGE_SIZE - 1)
+    : await query.range(offset, offset + DOCTRINE_CATALOG_PAGE_SIZE - 1);
   if (error) throw error;
   return (data ?? []).map((row: any) => mapDoctrinalLesson(row as CatalogRow));
 }

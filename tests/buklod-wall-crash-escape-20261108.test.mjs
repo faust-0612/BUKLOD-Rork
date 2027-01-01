@@ -1,3 +1,4 @@
+import { diagnoseBuklodRenderError, buildBuklodRenderCorrelationKey } from '../src/lib/buklodRouteDiagnostics.ts';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -10,7 +11,12 @@ test('Wall render failure Go Back escapes broken Wall to public Home rather than
  assert.match(layout, /pathname\.startsWith\('\/clusters'\)/);
  assert.match(layout, /\? '\/clusters'/);
  assert.match(layout, /onPress=\{retry\}/);
- assert.match(layout, /BUKLOD_SCREEN_RENDER_EXCEPTION/);
+ assert.match(layout, /diagnoseBuklodRenderError\(error\)/);
+ assert.match(layout, /buildBuklodRenderCorrelationKey\(renderEvidence, renderRelease\.otaUpdateId, routeModule\)/);
+ const evidence=diagnoseBuklodRenderError(new Error('private example text'));
+ const key=buildBuklodRenderCorrelationKey(evidence,null,'/buklod');
+ assert.match(key,/^BUKLOD_SCREEN_RENDER_EXCEPTION\..+\.OTA_EMBEDDED\.R_[A-F0-9]{8}$/);
+ assert.doesNotMatch(key,/private example text/);
  assert.match(wall, /const ensureWallAudioPlayer=/);
  assert.doesNotMatch(wall,/useAudioPlayer\(null/);
 });

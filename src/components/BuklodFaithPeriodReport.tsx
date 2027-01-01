@@ -1,3 +1,5 @@
+import { NO_NETWORK, requestFailureMessage } from '@/lib/buklodNetworkQuality';
+import { BuklodNetworkNotice } from './BuklodNetworkNotice';
 import {useBuklodTheme} from '@/providers/BuklodThemeProvider';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -99,7 +101,7 @@ export default function BuklodFaithPeriodReport({ scopeId, scopeName }: Props) {
     void fetchFaithPeriodReport(scopeId, period, anchor).then((result) => {
       if (active) { setReport(result); setError(null); }
     }).catch((e: unknown) => {
-      if (active) setError(String((e as Error)?.message ?? 'Could not load period report.'));
+      if (active) setError(requestFailureMessage(e, 'Could not load period report.'));
     }).finally(() => {
       if (active) setLoading(false);
     });
@@ -199,7 +201,7 @@ export default function BuklodFaithPeriodReport({ scopeId, scopeName }: Props) {
     </View>
 
     {loading ? <View style={styles.center}><ActivityIndicator color={GREEN} /><Text style={styles.helper}>Loading this period…</Text></View> : null}
-    {error ? <View style={styles.errorBox}>
+    {error === NO_NETWORK ? <BuklodNetworkNotice retry={() => setRetry(n => n+1)} /> : error ? <View style={styles.errorBox}>
       <Text style={styles.errorText}>{error}</Text>
       <Pressable accessibilityRole="button" onPress={() => setRetry((n) => n + 1)}>
         <Text style={styles.retryText}>Retry report</Text>

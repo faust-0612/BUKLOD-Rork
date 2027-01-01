@@ -13,6 +13,7 @@ import { peekCommunityMediaUrl } from '@/lib/buklodMediaUrl';
 
 const CACHE_PREFIX = '@buklod/offline/cache/v1/';
 const PENDING_KEY = '@buklod/offline/pending/v1';
+const MAX_PENDING_ACTIONS = 500;
 const META_KEY = '@buklod/offline/meta/v1';
 
 export type BuklodSyncStatus =
@@ -30,6 +31,8 @@ export type BuklodPendingActionType =
 export type BuklodPendingAction = {
   id: string;
   type: BuklodPendingActionType;
+  /** Older records without an owner remain preserved but cannot auto-replay. */
+  ownerUserId?: string;
   scopeKey: string;
   label: string;
   payload: Record<string, unknown>;
@@ -66,6 +69,14 @@ const pendingHandlers = new Map<
   BuklodPendingActionType,
   PendingHandler
 >();
+
+export class PendingActionDeferredError extends Error {
+  constructor() {
+    super('Waiting for the original account.');
+    this.name = 'PendingActionDeferredError';
+  }
+}
+
 
 let flushInFlight: Promise<void> | null = null;
 let pendingMutationChain: Promise<unknown> = Promise.resolve();
@@ -314,21 +325,15 @@ export function mergeCommunityFeedPosts<T extends { id?: string | number }>(
 }
 
 async function readPendingActions(): Promise<BuklodPendingAction[]> {
-  try {
-    const raw = await AsyncStorage.getItem(PENDING_KEY);
-    if (!raw) {
-      return [];
-    }
-
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return parsed as BuklodPendingAction[];
-  } catch {
-    return [];
+  const raw = await AsyncStorage.getItem(PENDING_KEY);
+  if (raw == null) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || parsed.some(row =>
+    !row || typeof row.id !== 'string' || typeof row.type !== 'string'
+  )) {
+    throw new Error('Pending action storage is invalid; unsent records preserved.');
   }
+  return parsed as BuklodPendingAction[];
 }
 
 async function writePendingActions(
@@ -350,18 +355,16 @@ export function subscribePendingActions(
   };
 }
 
-export async function listPendingActions(): Promise<BuklodPendingAction[]> {
-  return readPendingActions();
+export async function listPendingActions(userId: string | null): Promise<BuklodPendingAction[]> {
+  if (!userId) return [];
+  return (await readPendingActions()).filter(item => item.ownerUserId === userId);
 }
 
-export async function countUnsyncedPendingActions(): Promise<number> {
-  const actions = await readPendingActions();
-  return actions.filter(
-    (item) =>
-      item.status === 'saved_offline' ||
-      item.status === 'waiting_to_sync' ||
-      item.status === 'failed_to_sync',
-  ).length;
+export async function countUnsyncedPendingActions(userId: string | null): Promise<number> {
+  const actions = await listPendingActions(userId);
+  // Interrupted 'syncing' actions are still pending; their unresolved server
+  // status does not authorize blind replay or falsely mark them synced.
+  return actions.filter(item => item.status !== 'synced').length;
 }
 
 export function registerPendingActionHandler(
@@ -373,16 +376,19 @@ export function registerPendingActionHandler(
 
 export async function enqueuePendingAction(input: {
   type: BuklodPendingActionType;
+  ownerUserId: string;
   scopeKey: string;
   label: string;
   payload: Record<string, unknown>;
   status?: BuklodSyncStatus;
 }): Promise<BuklodPendingAction> {
+  if (!input.ownerUserId?.trim()) throw new Error('Sign in before saving an offline record.');
   return queuePendingMutation(async () => {
     const now = new Date().toISOString();
     const action: BuklodPendingAction = {
       id: createActionId(),
       type: input.type,
+      ownerUserId: input.ownerUserId,
       scopeKey: input.scopeKey,
       label: input.label,
       payload: input.payload,
@@ -393,6 +399,9 @@ export async function enqueuePendingAction(input: {
     };
 
     const actions = await readPendingActions();
+    if (actions.length >= MAX_PENDING_ACTIONS) {
+      throw new Error('Offline queue is full; sync or review pending records before saving another.');
+    }
     actions.push(action);
     await writePendingActions(actions);
     return action;
@@ -401,32 +410,28 @@ export async function enqueuePendingAction(input: {
 
 async function updatePendingAction(
   id: string,
+  ownerUserId: string,
   patch: Partial<BuklodPendingAction>,
 ) {
-  await queuePendingMutation(async () => {
+  return queuePendingMutation(async () => {
     const actions = await readPendingActions();
-    const next = actions.map((item) => {
-      if (item.id !== id) {
-        return item;
-      }
-
-      return {
-        ...item,
-        ...patch,
-        updatedAt: new Date().toISOString(),
-      };
-    });
-
-    await writePendingActions(next);
+    const index = actions.findIndex(item => item.id === id && item.ownerUserId === ownerUserId);
+    if (index < 0) return false;
+    actions[index] = {
+      ...actions[index],
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    await writePendingActions(actions);
+    return true;
   });
 }
 
-export async function removePendingAction(id: string) {
+export async function removePendingAction(id: string, ownerUserId: string) {
   await queuePendingMutation(async () => {
     const actions = await readPendingActions();
-    await writePendingActions(
-      actions.filter((item) => item.id !== id),
-    );
+    const remaining = actions.filter(item => item.id !== id || item.ownerUserId !== ownerUserId);
+    if (remaining.length !== actions.length) await writePendingActions(remaining);
   });
 }
 
@@ -434,8 +439,8 @@ export async function removePendingAction(id: string) {
  * A permanently failed action remains saved for the user, but automatic
  * reconnect/periodic work must not replay or rewrite it indefinitely.
  */
-export async function hasReplayablePendingActions(): Promise<boolean> {
-  const actions = await readPendingActions();
+export async function hasReplayablePendingActions(ownerUserId: string | null): Promise<boolean> {
+  const actions = await listPendingActions(ownerUserId);
   return actions.some(action =>
     action.status !== 'synced' &&
     action.status !== 'syncing' &&
@@ -444,7 +449,8 @@ export async function hasReplayablePendingActions(): Promise<boolean> {
   );
 }
 
-export async function flushPendingActions(options?: {
+export async function flushPendingActions(options: {
+  ownerUserId: string;
   onlyType?: BuklodPendingActionType;
   /** Limit automatic reconnect replay without dropping later saved actions. */
   maxItems?: number;
@@ -452,6 +458,7 @@ export async function flushPendingActions(options?: {
   processed: number;
   failed: number;
 }> {
+  if (!options.ownerUserId) return { processed: 0, failed: 0 };
   if (flushInFlight) {
     await flushInFlight;
     return { processed: 0, failed: 0 };
@@ -466,7 +473,7 @@ export async function flushPendingActions(options?: {
     : Math.max(1, Math.min(50, Math.floor(requestedLimit)));
 
   flushInFlight = (async () => {
-    const actions = await readPendingActions();
+    const actions = await listPendingActions(options.ownerUserId);
 
     for (const action of actions) {
       if (options?.onlyType && action.type !== options.onlyType) {
@@ -480,16 +487,13 @@ export async function flushPendingActions(options?: {
         continue;
       }
 
-      if (attempted >= maxItems) break;
-      attempted += 1;
-
       if (
         action.retryCount >=
         SCALE_LIMITS.offlineSyncMaxRetries
       ) {
         // Never emit an unchanged failed action every two minutes.
         if (action.status !== 'failed_to_sync') {
-          await updatePendingAction(action.id, {
+          await updatePendingAction(action.id, options.ownerUserId, {
             status: 'failed_to_sync',
           });
         }
@@ -502,28 +506,47 @@ export async function flushPendingActions(options?: {
         continue;
       }
 
-      await updatePendingAction(action.id, {
+      // A wave limit counts only actual eligible actions. Unknown or
+      // failed actions must not starve newer work.
+      if (attempted >= maxItems) break;
+      attempted += 1;
+      const started = await updatePendingAction(action.id, options.ownerUserId, {
         status: 'syncing',
       });
+      if (!started) continue;
 
       try {
         await handler(action);
-        await removePendingAction(action.id);
+        await removePendingAction(action.id, options.ownerUserId);
         processed += 1;
       } catch (error: unknown) {
+        if (error instanceof PendingActionDeferredError) {
+          await updatePendingAction(action.id, options.ownerUserId, {
+            status: 'waiting_to_sync',
+          });
+          break;
+        }
         const message =
           error instanceof Error
             ? error.message
             : String(error);
 
-        const nextRetry = action.retryCount + 1;
-        await updatePendingAction(action.id, {
+        // A create has no stable server record id. If its response was lost
+        // or local acknowledgement failed, blindly repeating it can create a
+        // duplicate. Preserve for review instead of claiming completion.
+        const ambiguousCreate = action.type === 'org_upsert_record' && !action.payload._record_id;
+        const nextRetry = ambiguousCreate
+          ? SCALE_LIMITS.offlineSyncMaxRetries
+          : action.retryCount + 1;
+        await updatePendingAction(action.id, options.ownerUserId, {
           status:
             nextRetry >= SCALE_LIMITS.offlineSyncMaxRetries
               ? 'failed_to_sync'
               : 'waiting_to_sync',
           retryCount: nextRetry,
-          lastError: message,
+          lastError: ambiguousCreate
+            ? 'Creation not confirmed. Review server records before retrying. ' + message
+            : message,
         });
         failed += 1;
       }
@@ -560,8 +583,9 @@ export function orgMembersCacheKey(
 export function orgAdminRecordsCacheKey(
   scopeId: string,
   moduleKey: string,
+  ownerUserId: string,
 ) {
-  return `org_admin_records:${scopeId}:${moduleKey}`;
+  return `org_admin_records:${ownerUserId}:${scopeId}:${moduleKey}`;
 }
 
 export function attendanceReportCacheKey(

@@ -72,7 +72,7 @@ export function BuklodFeedbackProvider({
 
       const autoHideMs =
         options.autoHideMs ??
-        (feedback.tone === 'success' ? 4200 : null);
+        (feedback.category === 'NETWORK_ERROR' && !feedback.needsSupport ? 3000 : feedback.tone === 'success' ? 4200 : null);
 
       if (autoHideMs && autoHideMs > 0) {
         timerRef.current = setTimeout(() => {

@@ -6,12 +6,20 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { FacultyClassroomHeader } from '@/components/classroom/FacultyClassroomHeader';
+import { ClassroomConversionRules } from '@/components/classroom/ClassroomConversionRules';
+import type { GradeRules } from '@/lib/education/smartGradeImport.mjs';
+import { ClassroomFacultyGradeEditor } from '@/components/classroom/ClassroomFacultyGradeEditor';
+import { ClassroomSmartGradeImport } from '@/components/classroom/ClassroomSmartGradeImport';
+import { exportEducationClassWorkbook } from '@/lib/education/exportClassCsv';
+import { useAuth } from '@/providers/AuthProvider';
+import { ownsClassroom } from '@/lib/education/classroomRoles.mjs';
 import { FacultyGate } from '@/components/faculty/FacultyGate';
 import { useClassroomTheme } from '@/hooks/useClassroomTheme';
 import { supabase } from '@/lib/supabase';
@@ -61,14 +69,27 @@ export default function BuklodFacultyFinalGradesScreen() {
   const params = useLocalSearchParams<{ classroomId?: string; id?: string; name?: string }>();
   const classroomId = String(params.classroomId ?? params.id ?? '');
   const className = String(params.name ?? 'Class');
+  const {user}=useAuth();
+  if(!user?.id || !classroomId)return null;
+  return <FacultyGate><FinalGradeSession key={user.id+':'+classroomId} owner={user.id}
+    classroomId={classroomId} className={className}/></FacultyGate>;
+}
+
+function FinalGradeSession({owner,classroomId,className}:{owner:string;classroomId:string;className:string}){
+  const [canEdit,setCanEdit]=useState(false);
   const { theme, themeId, setThemeId } = useClassroomTheme();
 
   const [terms, setTerms] = useState<GradingTerm[]>(FALLBACK_TERMS);
   const [categories, setCategories] = useState<Category[]>([]);
   const [students, setStudents] = useState<StudentSummary[]>([]);
   const [passingPercent, setPassingPercent] = useState(75);
+  const [rules,setRules] = useState<GradeRules|null>(null);
+  const [rleWeight,setRleWeight]=useState(0);
+  const [rleInput,setRleInput]=useState('0');
+  const [savingRle,setSavingRle]=useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingStudent,setEditingStudent]=useState<string|null>(null);
 
   const load = useCallback(async () => {
     if (!classroomId) return;
@@ -76,7 +97,7 @@ export default function BuklodFacultyFinalGradesScreen() {
     const [classRes, categoryRes, summaryRes] = await Promise.all([
       supabase
         .from('buklod_education_classrooms')
-        .select('grading_terms,passing_percent')
+        .select('id,status,faculty_user_id,grading_terms,passing_percent,rle_weight_percent,grading_policy')
         .eq('id', classroomId)
         .single(),
       supabase
@@ -89,9 +110,12 @@ export default function BuklodFacultyFinalGradesScreen() {
       }),
     ]);
 
-    if (classRes.error) throw classRes.error;
-    if (categoryRes.error) throw categoryRes.error;
-    if (summaryRes.error) throw summaryRes.error;
+    const error=classRes.error??categoryRes.error??summaryRes.error;
+    if(error){
+      setCanEdit(false);setRules(null);setStudents([]);setCategories([]);setEditingStudent(null);
+      throw error;
+    }
+    setCanEdit(ownsClassroom(classRes.data,owner,classroomId));
 
     const loadedTerms = Array.isArray(classRes.data?.grading_terms)
       ? classRes.data.grading_terms.map((item: any) => ({
@@ -115,9 +139,16 @@ export default function BuklodFacultyFinalGradesScreen() {
         weight_percent: n(item.weight_percent),
       }))
     );
+    const policy=(classRes.data as any)?.grading_policy;
+    setRules({
+      academic:policy?.formula ?? 'TRANSMUTED_50_BASE', rle:'RAW',
+      apply:'COMPONENT', rle_mode:'EQUIVALENT', ...policy?.component_rules,
+    });
     setStudents((summaryRes.data ?? []) as StudentSummary[]);
     setPassingPercent(n(classRes.data?.passing_percent || 75));
-  }, [classroomId]);
+    setRleWeight(n((classRes.data as any)?.rle_weight_percent));
+    setRleInput(String(n((classRes.data as any)?.rle_weight_percent)));
+  }, [classroomId,owner]);
 
   useEffect(() => {
     load().catch(error => Alert.alert('Final Grades', error?.message ?? 'Could not load final grades.'));
@@ -151,6 +182,22 @@ export default function BuklodFacultyFinalGradesScreen() {
     }
   };
 
+  const saveRle=async()=>{
+    if(savingRle)return;
+    const weight=Number(rleInput);
+    if(rleInput.trim()===''||!Number.isFinite(weight)||weight<0||weight>=100||Math.abs(weight*100-Math.round(weight*100))>0.000001){
+      Alert.alert('RLE weight','Enter 0–99.99%. Zero means academic-only.');return;
+    }
+    setSavingRle(true);
+    try{
+      const {error}=await (supabase as any).rpc('buklod_classroom_set_rle_weight_v1',{p_classroom_id:classroomId,p_rle_weight:weight});
+      if(error)throw error;
+      await load();
+      Alert.alert('Grading components','Academic '+(100-weight)+'% · RLE '+weight+'%. Import the final clinical equivalent as a separate grade.');
+    }catch(e:any){Alert.alert('Grading components',e?.message??'Could not save RLE settings.')}
+    finally{setSavingRle(false)}
+  };
+
   const runAction = async (
     studentId: string,
     action: 'compute' | 'release' | 'lock' | 'reopen'
@@ -178,7 +225,6 @@ export default function BuklodFacultyFinalGradesScreen() {
   };
 
   return (
-    <FacultyGate>
       <ScrollView
         style={[styles.screen, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
@@ -250,6 +296,26 @@ export default function BuklodFacultyFinalGradesScreen() {
             <Text style={[styles.formulaHint, { color: `${theme.drawerInk}B7` }]}>Category weights apply inside each term; term weights then compose the overall final grade.</Text>
           </View>
         </View>
+
+        {canEdit && <>
+        <View style={{padding:12,borderRadius:12,borderWidth:1,borderColor:theme.border,backgroundColor:theme.surfaceRaised,gap:8}}>
+          <Text style={{color:theme.ink,fontWeight:'800',fontSize:16}}>Subject components</Text>
+          <Text style={{color:theme.muted}}>Saved: Academic {100-rleWeight}% · RLE {rleWeight}%. Set 0 for subjects without RLE. Required clinical grades must be released before finalization.</Text>
+          <View style={{flexDirection:'row',gap:8}}>
+            <Pressable disabled={savingRle} onPress={()=>setRleInput('0')} style={{padding:8,backgroundColor:theme.chip,borderRadius:8}}><Text style={{color:theme.ink}}>Academic only</Text></Pressable>
+            <Pressable disabled={savingRle} onPress={()=>setRleInput('40')} style={{padding:8,backgroundColor:theme.chip,borderRadius:8}}><Text style={{color:theme.ink}}>Academic 60 / RLE 40</Text></Pressable>
+          </View>
+          <TextInput value={rleInput} onChangeText={setRleInput} keyboardType="decimal-pad" editable={!savingRle} placeholder="RLE %" placeholderTextColor={theme.muted} style={{borderColor:theme.border,borderWidth:1,borderRadius:8,padding:10,color:theme.ink}}/>
+          <Pressable disabled={savingRle} onPress={()=>void saveRle()} style={{padding:10,backgroundColor:theme.chip,borderRadius:8}}><Text style={{color:theme.ink,fontWeight:'700'}}>{savingRle?'Saving…':'Save component weights'}</Text></Pressable>
+        </View>
+        <ClassroomSmartGradeImport classroomId={classroomId} onImported={load} />
+        {rules && <ClassroomConversionRules key={classroomId+':'+JSON.stringify(rules)}
+          classroomId={classroomId} rules={rules} rleWeight={rleWeight} onSaved={load} />}
+        <Pressable style={[styles.setupButton,{backgroundColor:theme.chip}]} onPress={()=>void exportEducationClassWorkbook(classroomId,className).catch(error=>Alert.alert('Export',error?.message??'Export failed.'))}>
+          <MaterialCommunityIcons name="file-excel-outline" size={18} color={theme.ink}/>
+          <Text style={[styles.setupText,{color:theme.ink}]}>Export consolidated grades</Text>
+        </Pressable>
+        </>}
 
         <View style={styles.toolbar}>
           <Pressable
@@ -334,6 +400,11 @@ export default function BuklodFacultyFinalGradesScreen() {
                   )}
                 </View>
 
+                {canEdit && <Pressable style={[styles.toolbarButton,{backgroundColor:theme.background,borderColor:theme.border}]} onPress={()=>setEditingStudent(current=>current===student.student_user_id?null:student.student_user_id)}>
+                  <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.primary}/>
+                  <Text style={[styles.toolbarText,{color:theme.ink}]}>{editingStudent===student.student_user_id?'Close individual grade editor':'View / edit individual grades'}</Text>
+                </Pressable>}
+                {canEdit&&rules&&editingStudent===student.student_user_id&&<ClassroomFacultyGradeEditor rules={rules} key={classroomId+':'+student.student_user_id} classroomId={classroomId} studentId={student.student_user_id} finalStatus={status} terms={terms} categories={categories} rleWeight={rleWeight} onSaved={load}/>}
                 <View style={styles.actions}>
                   <Pressable
                     disabled={busy || !setupReady || !student.ready_for_final || status === 'RELEASED' || status === 'LOCKED'}
@@ -374,7 +445,6 @@ export default function BuklodFacultyFinalGradesScreen() {
           <Text style={[styles.noteText, { color: `${theme.drawerInk}D0` }]}>Final grades are faculty-controlled snapshots. Grading rules cannot be edited while a final grade is released or locked; reopen it first so every change remains auditable.</Text>
         </View>
       </ScrollView>
-    </FacultyGate>
   );
 }
 

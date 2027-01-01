@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.2";
 import * as XLSX from "npm:xlsx@0.18.5";
 import JSZip from "npm:jszip@3.10.1";
+import { wordGradeTables } from "../_shared/classroomGradeWord.mjs";
 import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
 
 const cors = {
@@ -269,6 +270,45 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const classroomId = String(body?.classroom_id || "");
+    // Grade-table mode is preview-only. No storage writes, enrollment changes or external AI.
+    if (body?.mode === "grade_tables") {
+      const source = body?.base64;
+      const filename = String(body?.name || "");
+      if (!classroomId || !/\.docx$/i.test(filename) || typeof source !== "string" || source.length > 2796204)
+        return json({ error: "Choose a DOCX file no larger than 2 MB." }, 400);
+      const { data: owned, error: ownedError } = await admin.from("buklod_education_classrooms")
+        .select("id").eq("id", classroomId).eq("faculty_user_id", user.id).eq("status", "ACTIVE").maybeSingle();
+      if (ownedError || !owned) return json({ error: "Active classroom ownership required." }, 403);
+      try {
+        const bytes = Uint8Array.from(atob(source), ch => ch.charCodeAt(0));
+        if (bytes.length > 2097152) return json({ error: "DOCX exceeds 2 MB." }, 413);
+        const zip = await JSZip.loadAsync(bytes);
+        if (Object.keys(zip.files).length > 250) return json({ error: "Word archive has too many entries." }, 413);
+        const entry = zip.file("word/document.xml");
+        if (!entry) return json({ error: "Word document XML is missing." }, 400);
+        // Limit decompressed output while streaming; avoid unrestricted XML inflation.
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        await new Promise<void>((resolve, reject) => {
+          const stream = entry.internalStream("uint8array");
+          stream.on("data", (chunk: Uint8Array) => {
+            total += chunk.byteLength;
+            if (total > 2000000) { stream.pause(); reject(new Error("Word XML exceeds safe limit.")); return; }
+            chunks.push(chunk);
+          });
+          stream.on("error", reject);
+          stream.on("end", resolve);
+          stream.resume();
+        });
+        const xml = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) { xml.set(chunk, offset); offset += chunk.byteLength; }
+        return json({ sheets: wordGradeTables(new TextDecoder().decode(xml), filename) });
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : "Word table extraction failed." }, 400);
+      }
+    }
+
     const bucket = String(body?.bucket || "buklod-classroom");
     const path = String(body?.path || "");
     const name = String(body?.name || "roster");
