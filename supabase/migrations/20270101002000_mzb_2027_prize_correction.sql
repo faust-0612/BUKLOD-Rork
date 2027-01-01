@@ -29,6 +29,10 @@ begin
   if not found or clock_timestamp() >= timestamptz '2027-06-12 00:00:00+08' then
     raise exception 'An open MZB campaign is required' using errcode = '55000';
   end if;
+  -- Either lock can wait while the administrator's access is revoked.
+  if public.buklod_is_system_admin() is not true then
+    raise exception 'System Admin only' using errcode = '42501';
+  end if;
 
   if exists (select 1 from private.mzb_anniversary_2027_participants)
      or exists (select 1 from private.mzb_anniversary_2027_slots)

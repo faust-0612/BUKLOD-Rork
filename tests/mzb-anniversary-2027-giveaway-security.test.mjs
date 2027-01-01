@@ -123,6 +123,9 @@ test('correction uses the event lock, bound actor and one audited compare-and-se
  const lock=correction.indexOf('pg_advisory_xact_lock(20270612,2027)');
  const write=correction.indexOf('update private.mzb_anniversary_2027_control set prize = v_phone');
  assert.ok(lock>correction.indexOf('System Admin only') && write>lock);
+ const rowLock=correction.indexOf('where singleton for update');
+ const recheck=correction.lastIndexOf('public.buklod_is_system_admin() is not true');
+ assert.ok(rowLock>lock && recheck>rowLock && recheck<write,'recheck admin after lock waits');
  for(const table of ['participants','slots','result']){
    const guard=correction.indexOf('exists (select 1 from private.mzb_anniversary_2027_'+table+')');
    assert.ok(guard>lock&&guard<write,table);
