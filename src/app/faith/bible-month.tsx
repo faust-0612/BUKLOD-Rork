@@ -3,6 +3,8 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
+import { BuklodNetworkNotice, useReconnectRead } from '@/components/BuklodNetworkNotice';
+import { NO_NETWORK, requestFailureMessage } from '@/lib/buklodNetworkQuality';
 
 type Standing = { place: number; display_name: string; total_bp: number };
 type Award = { award_code: string; award_label: string; display_name: string; amount_centavos: number; score: number };
@@ -40,23 +42,32 @@ export default function BibleMonth2027() {
   const data = loaded && loaded.owner === uid ? loaded.snapshot : null;
   const fund = funding && funding.owner === uid && admin ? funding.value : null;
 
-  const refresh = useCallback(async () => {
+  const read = useCallback(async (offline: boolean): Promise<'offline' | void> => {
     const request = ++sequence.current;
     if (!uid) { setLoading(false); return; }
+    if (offline) {
+      setLoading(false); setError(NO_NETWORK);
+      setFunding(null); setSelected('');
+      return 'offline';
+    }
     setLoading(true); setError('');
     try {
       const { data: response, error: err } = await (supabase as any).rpc('get_my_buklod_bible_month_2027_v1');
-      if (err) throw new Error(err.message);
+      if (err) throw err;
       if (request !== sequence.current) return;
       if (!response || !Array.isArray(response.leaderboard) || !Array.isArray(response.awards)) throw new Error('Invalid event response.');
       setLoaded({ owner: uid, snapshot: response as Snapshot });
     } catch (e) {
       if (request === sequence.current) {
+        const message = requestFailureMessage(e, 'Event unavailable. Please retry.');
+        setError(message);
+        setFunding(null); setSelected('');
+        if (message === NO_NETWORK) return 'offline';
         setLoaded(null);
-        setError(e instanceof Error ? e.message : 'Event unavailable. Please retry.');
       }
     } finally { if (request === sequence.current) setLoading(false); }
   }, [uid]);
+  const refresh = useReconnectRead(uid, loading || busy, read);
   useFocusEffect(useCallback(() => {
     setFunding(null); setSelected('');
     void refresh();
@@ -69,12 +80,12 @@ export default function BibleMonth2027() {
     publishing.current = true; setBusy(true); setError('');
     try {
       const { data: result, error: err } = await (supabase as any).rpc('admin_get_buklod_pf_reward_funding_v1');
-      if (err) throw new Error(err.message);
+      if (err) throw err;
       if (request === sequence.current) {
         setFunding({ owner: uid, value: result as Funding });
         setSelected('');
       }
-    } catch (e) { if (request === sequence.current) setError(e instanceof Error ? e.message : 'Funding unavailable.'); }
+    } catch (e) { if (request === sequence.current) setError(requestFailureMessage(e, 'Funding unavailable.')); }
     finally { publishing.current = false; setBusy(false); }
   };
   const total = (data?.awards ?? []).reduce((sum, a) => sum + a.amount_centavos, 0);
@@ -91,9 +102,9 @@ export default function BibleMonth2027() {
         void (async () => {
           try {
             const { error: err } = await (supabase as any).rpc('admin_publish_buklod_bible_month_2027_v1', { p_budget_id: selected });
-            if (err) throw new Error(err.message);
+            if (err) throw err;
             if (request === sequence.current) await refresh();
-          } catch (e) { if (request === sequence.current) setError(e instanceof Error ? e.message : 'Announcement unavailable.'); }
+          } catch (e) { if (request === sequence.current) setError(requestFailureMessage(e, 'Announcement unavailable.')); }
           finally { publishing.current = false; setBusy(false); }
         })();
       } },
@@ -115,7 +126,7 @@ export default function BibleMonth2027() {
     </View>
     {!uid ? <Text style={s.note}>Sign in to see rankings.</Text> : null}
     {loading ? <ActivityIndicator color="#1D6842" /> : null}
-    {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
+    {error === NO_NETWORK ? <BuklodNetworkNotice /> : error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
     {uid ? <Button label="REFRESH STANDINGS" disabled={loading || busy} onPress={() => void refresh()} /> : null}
     {data ? <>
       <View style={s.card}>

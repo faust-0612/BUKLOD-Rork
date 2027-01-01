@@ -1,3 +1,4 @@
+import { offlineFailureWindow, isConnectivityFailure } from './buklodNetworkQuality';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
@@ -67,6 +68,7 @@ function getBuklodAuthRuntimeState(): BuklodAuthRuntimeState {
   return created;
 }
 
+const loginOutage = offlineFailureWindow();
 const authRuntimeState = getBuklodAuthRuntimeState();
 
 function authErrorText(error: any): string {
@@ -146,6 +148,7 @@ export function isBuklodTransientAuthError(
   }
 
   return (
+    isConnectivityFailure(error) ||
     code === 'request_timeout' ||
     code === 'unexpected_failure' ||
     text.includes('timed out') ||
@@ -189,6 +192,15 @@ export async function signInWithPasswordResilient(
     } as any;
   }
 
+  let recorded: string | null = null;
+  function recordFailure(error: unknown) {
+    const code = /timed out|timeout/i.test(authErrorText(error))
+      ? 'AUTH_REQUEST_TIMEOUT' : 'AUTH_REQUEST_FAILED';
+    if (recorded === code || loginOutage.defer(error)) return;
+    recorded = code;
+    void enqueueDeferredBuklodFailure(code).catch(() => undefined);
+  }
+
   const task = supabase.auth
     .signInWithPassword(credentials)
     .then((result: any) => {
@@ -201,12 +213,8 @@ export async function signInWithPasswordResilient(
         authRuntimeState.lastSignedInAt = Date.now();
       }
 
-      if (result?.error) {
-        void enqueueDeferredBuklodFailure(
-          /timed out|timeout/i.test(authErrorText(result.error))
-            ? 'AUTH_REQUEST_TIMEOUT' : 'AUTH_REQUEST_FAILED',
-        ).catch(() => undefined);
-      }
+      if (result?.error) recordFailure(result.error);
+      else loginOutage.reset();
       return result;
     });
 
@@ -232,10 +240,7 @@ export async function signInWithPasswordResilient(
     );
   }
   catch (error) {
-    void enqueueDeferredBuklodFailure(
-      /timed out|timeout/i.test(authErrorText(error))
-        ? 'AUTH_REQUEST_TIMEOUT' : 'AUTH_REQUEST_FAILED',
-    ).catch(() => undefined);
+    recordFailure(error);
     return {
       data: { user: null, session: null },
       error,

@@ -1,6 +1,8 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { BuklodNetworkNotice, useReconnectRead } from '@/components/BuklodNetworkNotice';
+import { NO_NETWORK, requestFailureMessage } from '@/lib/buklodNetworkQuality';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { canReviewMzbPrizeCorrection, mzbPrizeDisplay, PLANNED_MZB_PRIZE } from '@/lib/mzbAnniversaryPrize';
@@ -35,7 +37,8 @@ export default function MzbAnniversary2027() {
  const admin = hasRole('system_admin');
  const generation = useRef(0), inFlight = useRef(false);
  const [loaded, setLoaded] = useState<Loaded | null>(null);
- const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState('');
+ const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [failure, setError] = useState('');
+ const error = failure === NO_NETWORK ? '' : failure;
  const [sponsor, setSponsor] = useState(''), [prize, setPrize] = useState(''), [authorization, setAuthorization] = useState('');
  const [start, setStart] = useState('2026-12-30');
  const [confirm, setConfirm] = useState<'activate' | 'draw' | 'claim' | 'correctPrize' | null>(null);
@@ -46,14 +49,19 @@ export default function MzbAnniversary2027() {
  const canReviewPrize = canReviewMzbPrizeCorrection(admin, data);
  const privateDelivery = delivery && delivery.owner === uid && admin ? delivery.value : null;
 
- const refresh = useCallback(async (before?: string) => {
+ const read = useCallback(async (offline: boolean, before?: string): Promise<'offline' | void> => {
   const request = ++generation.current;
   if (!uid) { setLoading(false); return; }
   setLoading(true); setError('');
   setConfirm(previous => previous === 'correctPrize' ? null : previous);
+  if (offline) {
+   setLoading(false); setError(NO_NETWORK);
+   setConfirm(null);
+   return 'offline';
+  }
   try {
    const {data: result, error: err} = await (supabase as any).rpc('get_my_mzb_anniversary_2027_v1', {p_before_slot: before ?? null});
-   if (err) throw new Error(err.message);
+   if (err) throw err;
    if (request !== generation.current) return;
    if (!result || !Array.isArray(result.slots)) throw new Error('Invalid event response.');
    const value = result as Snapshot;
@@ -63,11 +71,14 @@ export default function MzbAnniversary2027() {
    }));
   } catch(e) {
    if (request === generation.current) {
-    if (!before) setLoaded(null);
-    setError(e instanceof Error ? e.message : 'Event unavailable. Please retry.');
+    const message = requestFailureMessage(e, 'Event unavailable. Please retry.');
+    setError(message);
+    if (message === NO_NETWORK) return 'offline';
+    setLoaded(null);
    }
   } finally { if (request === generation.current) setLoading(false); }
  }, [uid]);
+ const refresh = useReconnectRead(uid, loading || busy, read);
 
  const clearPrivate = useCallback(() => {
   setName('');setPhone('');setAddress('');setDelivery(null);setConfirm(null);
@@ -85,14 +96,14 @@ export default function MzbAnniversary2027() {
   const request = generation.current;
   try {
    const {data: result, error: err} = await (supabase as any).rpc(rpc, args);
-   if (err) throw new Error(err.message);
+   if (err) throw err;
    if (request !== generation.current) return;
    if (rpc === CORRECT_PRIZE && (result?.corrected !== true || result.prize !== PLANNED_MZB_PRIZE)) {
     throw new Error('Prize change unconfirmed. Refresh the event to check the official record.');
    }
    if (isPrivate) setDelivery({owner:uid,value:result as Claim});
    else {setName('');setPhone('');setAddress('');await refresh();}
-  } catch(e) { if (request === generation.current) setError(e instanceof Error ? e.message : 'Please retry.'); }
+  } catch(e) { if (request === generation.current) setError(requestFailureMessage(e, 'Please retry.')); }
   finally {inFlight.current=false;setBusy(false);}
  };
  const canActivate = admin && data?.phase === 'pending' && sponsor.trim().length>=2 && prize.trim().length>=3
@@ -120,6 +131,7 @@ export default function MzbAnniversary2027() {
    {data?.qualification_start ? <Text style={s.note}>Qualifying activities begin {new Date(data.qualification_start).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'})} and close June 11, 2027.</Text> : null}
   </View>
   {!uid ? <Text style={s.note}>Sign in to view your giveaway entries.</Text> : null}
+  {failure === NO_NETWORK ? <BuklodNetworkNotice /> : null}
   {loading ? <ActivityIndicator color="#1D6842" /> : null}
   {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
   {uid ? <Button label={data?.joined ? 'REFRESH MY SLOTS' : 'REFRESH EVENT STATUS'} disabled={loading||busy} onPress={()=>void refresh()} /> : null}
