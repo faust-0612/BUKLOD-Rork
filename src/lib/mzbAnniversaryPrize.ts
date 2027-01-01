@@ -15,3 +15,11 @@ export function mzbPrizeDisplay(event: {
   // Only the official snapshot can name a confirmed prize.
   return { label: 'Grand prize', model: event.prize?.trim() || 'Check event status', status: null };
 }
+
+// The snapshot's slot count is account-specific. Only the RPC can check all entrants.
+export function canReviewMzbPrizeCorrection(admin: boolean, event: {
+  phase: string; prize?: string; joined: boolean; total_slots: number;
+} | null) {
+  return admin && event?.phase === 'open' && event.prize === '10000'
+    && event.joined === false && event.total_slots === 0;
+}
