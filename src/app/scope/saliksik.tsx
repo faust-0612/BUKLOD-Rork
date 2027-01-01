@@ -137,6 +137,11 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
  const close=()=>{setDetail(null);setSession(null);setResult(null);setMasterStatus(null);setMasterAnswers(['','','']);setAnswers([]);setError('');};
  const downloadManuscript=async(collectionId:string)=>{
   if(!active.current||busy)return;
+  // Also check the current collection at the action boundary. A deep link
+  // or stale button cannot ask for a receipt on an incomplete collection.
+  const path=collectionProgress.find(item=>item.id===collectionId);
+  const entries=path?.entries??[];
+  if(!path?.unlocked || !(entries.length===9&&entries.every(x=>x.completed)))return;
   setBusy(true);setError('');
   try{
    const receipt=await saliksikRequestCompleteManuscript(collectionId);

@@ -6,6 +6,7 @@
   "productionBaselineEvidence": "Last verified delivery 38505f6c from b5ebc154 via Android 52953768928 and web 52954088432. MAIN includes #1391. #1393 is a separate draft with its own artifacts. This DEV candidate has no release authority.",
   "allowedPaths": [
     ".buklod/scopes/genesis-offline-consolidated-20270102.json",
+    ".github/workflows/engineering-accountability.yml",
     "src/app/(auth)/login.tsx",
     "src/app/(tabs)/buklod.tsx",
     "src/app/_layout.tsx",
@@ -100,6 +101,7 @@
     "tests/offline-pending-race.test.cjs",
     "tests/offline-queue-durability-auth-20261230.test.cjs",
     "tests/offline-reconnect-pacing.test.cjs",
+    "tests/protected-feature-lock.test.mjs",
     "tests/saliksik-cluster-faith-guided-path.test.mjs",
     "tests/saliksik-cluster-private-member-session.test.cjs",
     "tests/wall-network-feedback-20261117.test.mjs",
@@ -136,6 +138,7 @@
     "cluster-faith",
     "quiz-classroom",
     "backend-security",
+    "governance-lock",
     "offline-replay",
     "financial-integrity"
   ],
@@ -155,6 +158,7 @@
     "tests/offline-pending-race.test.cjs",
     "tests/offline-queue-durability-auth-20261230.test.cjs",
     "tests/offline-reconnect-pacing.test.cjs",
+    "tests/protected-feature-lock.test.mjs",
     "tests/saliksik-cluster-faith-guided-path.test.mjs",
     "tests/saliksik-cluster-private-member-session.test.cjs",
     "tests/wall-network-feedback-20261117.test.mjs",
@@ -239,6 +243,16 @@
       ],
       "tests": [
         "supabase/tests/genesis_offline_referral_rpc_security.sql"
+      ]
+    },
+    {
+      "id": "governance-lock",
+      "reason": "Load locked React renderer and TypeScript dependencies for the two existing screen tests on this DEV PR.",
+      "preservedBehaviors": [
+        "Run every original gate with read-only permissions, locked dependencies and no install scripts or release actions."
+      ],
+      "tests": [
+        "tests/protected-feature-lock.test.mjs"
       ]
     }
   ]
