@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Read-only frozen Genesis web candidate intake. Never deploys."""
 import hashlib, json, os, pathlib, re, stat, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
-SOURCE="b5ebc15480f3730221c8ef2f3453eedc333ed2a6"
+SOURCE="4a5087925163cedef3e67e1d52eb9768e5421817"
 REPO="faust-0612/BUKLOD-Rork"
-RUN=52952304655
-ARTIFACT=18324907222
-DIGEST="72c3cf5c7b4d643dafebe42c587e6a21359fb7ded86ac61b32986892e94ab452"
-FILE_COUNT=429 # Candidate run 52952304655 uploaded 431 files: static tree + two receipts.
+RUN=53146860676
+ARTIFACT=18404563332
+DIGEST="ecc3a3f8b806b25c01ed5277adf6ee7ed9181813620d4460e46559c6c050edba"
+FILE_COUNT=429 # Candidate run 53146860676 uploaded 431 files: static tree + two receipts.
 MAX_ARCHIVE=128*1024*1024
 MAX_EXPANDED=512*1024*1024
-ALLOWED={"scripts/genesis-release-web.cjs","scripts/genesis-lean-release.cjs","tests/genesis-release-v2.test.cjs","scripts/read-genesis-protected-android-artifact.cjs","scripts/verify-genesis-frozen-web-artifact.py",".buklod/scopes/genesis-event-prize-delivery-20261231.json"}
+ALLOWED={"scripts/genesis-release-web.cjs","scripts/genesis-lean-release.cjs","tests/genesis-release-v2.test.cjs","scripts/read-genesis-protected-android-artifact.cjs","scripts/verify-genesis-frozen-web-artifact.py",".buklod/scopes/mzb-terms-release-20270101.json"}
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 OPENER=urllib.request.build_opener(NoRedirect())
