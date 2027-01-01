@@ -1,0 +1,102 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/quiet-network-notice-20270101.json",
+  "objective": "Show one compact No network notice for connectivity failures and keep genuine or persistent faults actionable. Preserve standings and unsent work.",
+  "baseRef": "0255257617fc7207407e35f7416c579f34b83929",
+  "productionBaselineEvidence": "MAIN 0255257617fc7207407e35f7416c579f34b83929 includes #1390. Prior verified Android 52953768928 and web 52954088432 used b5ebc154. Owner reported Android UnknownHostException in Bible Month. No production delivery of this change.",
+  "allowedPaths": [
+    "src/app/(auth)/login.tsx",
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/_layout.tsx",
+    "src/app/bayanihan/index.tsx",
+    "src/app/events/mzb-anniversary.tsx",
+    "src/app/faith/bible-events.tsx",
+    "src/app/faith/bible-month.tsx",
+    "src/components/BuklodFaithPeriodReport.tsx",
+    "src/components/BuklodFeedbackBanner.tsx",
+    "src/components/BuklodMainHealthAgent.tsx",
+    "src/components/BuklodScopeHomeDashboard.tsx",
+    "src/components/OfflineBanner.tsx",
+    "src/components/points/BuklodPointsRewardsScreen.tsx",
+    "src/lib/buklodAuthResilience.ts",
+    "src/lib/buklodNetworkQuality.ts",
+    "src/lib/buklodUserFeedback.ts",
+    "src/providers/BuklodFeedbackProvider.tsx",
+    "tests/buklod-wall-crash-escape-20261108.test.mjs",
+    "tests/wall-network-feedback-20261117.test.mjs",
+    "tests/wall-network-navigation-20261117.test.mjs",
+    "src/components/BuklodNetworkNotice.tsx",
+    "tests/bible-navigation-auth-network-bsoc-finance.test.mjs",
+    ".buklod/scopes/quiet-network-notice-20270101.json"
+  ],
+  "acceptanceChecks": [
+    "Open the Home card and refresh Bible Month. With a DNS failure show one small No network notice, retain the current member’s standings and retry reads once on reconnect.",
+    "Exercise MZB slot paging, rapid refresh, loss during a request, stale responses after account switch and financial failure. Do not replay a write.",
+    "Check login, Wall, shared banners and BSOC with confirmed offline, unknown network, repeated faults, real auth, authorization, TLS, server, finance and exhausted sync errors."
+  ],
+  "chosenApproach": "Use the existing NetInfo hints, narrow transport signatures and a shared label. Only confirmed early transport failures can defer an automatic incident. Retry missed event reads on a single reconnect edge.",
+  "selectionRationale": "A transport signature can inform UI before NetInfo updates. Support suppression additionally requires verified disconnection, an eligible failure and a bounded window.",
+  "alternativeApproaches": [
+    "Overwriting fetch errors globally would discard status and authority information required for retry and financial decisions.",
+    "Hiding all degraded-network incidents could lose real security, payment, sync and server problems."
+  ],
+  "preserveBehaviors": [
+    "No changes to Supabase, data grants, wallet, payouts, claims, publication, referral, offline queues or server-side BSOC policies. No extra polling. Existing controls remain authoritative."
+  ],
+  "riskAreas": [
+    "app-runtime",
+    "auth-privacy",
+    "navigation-scroll",
+    "financial-integrity",
+    "backend-security",
+    "offline-replay"
+  ],
+  "regressionTests": [
+    "tests/buklod-wall-crash-escape-20261108.test.mjs",
+    "tests/wall-network-feedback-20261117.test.mjs",
+    "tests/wall-network-navigation-20261117.test.mjs",
+    "tests/bible-navigation-auth-network-bsoc-finance.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Reusable small connectivity notice and read retry.",
+      "preservedBehaviors": [
+        "Authoritative errors remain actionable. Session checks, routes, pending work, protected actions and verified health receipts remain intact."
+      ],
+      "tests": [
+        "tests/bible-navigation-auth-network-bsoc-finance.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Use the shared notice on login, the route boundary and Wall.",
+      "preservedBehaviors": [
+        "Authoritative errors remain actionable. Session checks, routes, pending work, protected actions and verified health receipts remain intact."
+      ],
+      "tests": [
+        "tests/bible-navigation-auth-network-bsoc-finance.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Distinguish confirmed transport loss from actual authentication failure before deferred health reports.",
+      "preservedBehaviors": [
+        "Authoritative errors remain actionable. Session checks, routes, pending work, protected actions and verified health receipts remain intact."
+      ],
+      "tests": [
+        "tests/bible-navigation-auth-network-bsoc-finance.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Apply the compact notice to scoped reports and Bible event screens.",
+      "preservedBehaviors": [
+        "Authoritative errors remain actionable. Session checks, routes, pending work, protected actions and verified health receipts remain intact."
+      ],
+      "tests": [
+        "tests/bible-navigation-auth-network-bsoc-finance.test.mjs"
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { isConnectivityFailure, NO_NETWORK } from '@/lib/buklodNetworkQuality';
+import { BuklodNetworkNotice } from '@/components/BuklodNetworkNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -1154,6 +1156,11 @@ const chooseSuggestedLogin =
         return;
       }
 
+      if (isConnectivityFailure(error)) {
+        releaseLogin(NO_NETWORK);
+        return;
+      }
+
       const temporaryFailure =
         isBuklodTransientAuthError(error);
       const invalidCredentials =
@@ -1696,7 +1703,7 @@ const chooseSuggestedLogin =
             </View>
           </HomePressable>
 
-          {!!loginStatus ? (
+          {loginStatus === NO_NETWORK ? <BuklodNetworkNotice /> : !!loginStatus ? (
             <Text
               accessibilityLiveRegion="polite"
               style={styles.loginStatus}

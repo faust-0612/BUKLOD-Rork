@@ -26,6 +26,7 @@ import {
   getMyBuklodScopes,
 } from '@/lib/buklodScope';
 import { useAuth } from '@/providers/AuthProvider';
+import { offlineFailureWindow, isConnectivityFailure, transientOfflineQueue } from '@/lib/buklodNetworkQuality';
 import { useNetwork } from '@/providers/NetworkProvider';
 import { useBuklodScope } from '@/providers/BuklodScopeProvider';
 
@@ -63,6 +64,7 @@ export default function BuklodMainHealthAgent() {
   const {
     online,
     status,
+    isInternetReachable,
     pendingCount,
     syncNow,
     refreshNetwork,
@@ -84,6 +86,14 @@ export default function BuklodMainHealthAgent() {
   const lastFollowup = useRef<{account:string;at:number}|null>(null);
   const statusRef = useRef(status);
   statusRef.current = status;
+  const offlineRef = useRef(false);
+  offlineRef.current = status === 'offline' || isInternetReachable === false;
+  const authOutage = useRef(offlineFailureWindow());
+  const scopeOutage = useRef(offlineFailureWindow());
+  useEffect(() => {
+    authOutage.current.reset();
+    scopeOutage.current.reset();
+  }, [user?.id]);
 
   userIdRef.current = user?.id ?? null;
 
@@ -93,7 +103,7 @@ export default function BuklodMainHealthAgent() {
       if (expectedUserId && expectedUserId !== userId) return;
       if (!userId) return;
       await enqueueBuklodMainHealthIssue(userId, input);
-      if (online) {
+      if (online && !offlineRef.current) {
         await flushBuklodMainHealthQueue(userId).catch(() => undefined);
       }
     },
@@ -464,10 +474,13 @@ export default function BuklodMainHealthAgent() {
           pendingSinceRef.current = Date.now();
           return;
         }
+        // Only defer an early, confirmed connection failure. Mixed queues,
+        // old or exhausted jobs and missing evidence retain the incident path.
+        if (transientOfflineQueue(after, offlineRef.current)) return;
         await emitUnresolved({
           category: 'SYNC', severity: 'ERROR', safeErrorCode: 'SYNC-408',
           errorSignature: 'SYNC_QUEUE_STUCK', correlationKey: 'BUKLOD_MAIN_SYNC_QUEUE_STUCK',
-          routeModule: 'buklod', networkState: 'ONLINE', authState: 'AUTH_OK',
+          routeModule: 'buklod', networkState: offlineRef.current ? 'OFFLINE' : 'ONLINE', authState: 'AUTH_OK',
           syncState: 'STUCK', localStorageState: 'AVAILABLE', pendingWorkCount: after.length,
           lastSuccessfulAction: null, localSelfHealAttempted: true, localSelfHealResult: 'FAILED',
           privacyClassification: 'OPERATIONAL',
@@ -494,6 +507,7 @@ export default function BuklodMainHealthAgent() {
 
     void (async () => {
       let healed = false;
+      let failure: unknown;
 
       try {
         await withBuklodTimeout(
@@ -511,11 +525,14 @@ export default function BuklodMainHealthAgent() {
           scopes.some(row => row.scope_type === 'PUBLIC') &&
           (await supabase.auth.getSession()).data.session?.user?.id ===
             user.id;
-      } catch {
-        healed = false;
+      } catch (error) {
+        failure = error;
       }
 
-      if (healed) return;
+      if (!activeRef.current || userIdRef.current !== user.id) return;
+      if (healed) { scopeOutage.current.reset(); return; }
+      if (isConnectivityFailure(scopeError, offlineRef.current) &&
+          scopeOutage.current.defer(failure, offlineRef.current)) return;
 
       await emitUnresolved({
         category: 'ORG_CONTEXT',
@@ -524,7 +541,7 @@ export default function BuklodMainHealthAgent() {
         errorSignature: 'ORG_CONTEXT_STALE',
         correlationKey: 'BUKLOD_MAIN_ORG_CONTEXT_STALE',
         routeModule: safeRoute(pathname),
-        networkState: 'ONLINE',
+        networkState: offlineRef.current ? 'OFFLINE' : 'ONLINE',
         authState: session ? 'AUTH_OK' : 'SIGNED_OUT',
         syncState: status === 'syncing' ? 'SYNCING' : 'IDLE',
         localStorageState: 'AVAILABLE',
@@ -571,6 +588,7 @@ export default function BuklodMainHealthAgent() {
 
     void (async () => {
       let healed = false;
+      let failure: unknown;
 
       try {
         const refreshed = await withBuklodTimeout(
@@ -578,14 +596,17 @@ export default function BuklodMainHealthAgent() {
           8_000,
           'BUKLOD local session self-heal',
         );
+        failure = refreshed.error;
         healed =
           !refreshed.error &&
           refreshed.data.session?.user?.id === user.id;
-      } catch {
-        healed = false;
+      } catch (error) {
+        failure = error;
       }
 
-      if (healed) return;
+      if (!activeRef.current || userIdRef.current !== user.id) return;
+      if (healed) { authOutage.current.reset(); return; }
+      if (authOutage.current.defer(failure, offlineRef.current)) return;
 
       await emitUnresolved({
         category: 'AUTH',
@@ -594,7 +615,7 @@ export default function BuklodMainHealthAgent() {
         errorSignature: 'AUTH_SESSION_STALE',
         correlationKey: 'BUKLOD_MAIN_AUTH_SESSION_STALE',
         routeModule: safeRoute(pathname),
-        networkState: 'ONLINE',
+        networkState: offlineRef.current ? 'OFFLINE' : 'ONLINE',
         authState: 'STALE',
         syncState: status === 'syncing' ? 'SYNCING' : 'IDLE',
         localStorageState: 'AVAILABLE',

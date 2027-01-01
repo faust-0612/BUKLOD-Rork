@@ -1,3 +1,4 @@
+import { isConnectivityFailure, NO_NETWORK } from './buklodNetworkQuality';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -89,26 +90,23 @@ export function classifyBuklodError(
     return 'SERVICE_UNAVAILABLE';
   }
 
-  if (/too many|rate.?limit|429/.test(text)) {
+  const detail = error as {status?: number; statusCode?: number; code?: string} | null;
+  const status = Number(detail?.status || detail?.statusCode);
+  if (status === 401 || /invalid_credentials|invalid_jwt/i.test(detail?.code ?? '')) return 'AUTH_ERROR';
+  if (status === 403 || detail?.code === '42501' || /permission|forbidden|not authorized|unauthorized|403/.test(text)) return 'PERMISSION_ERROR';
+  if (status >= 500 || /service unavailable|temporarily unavailable|503/.test(text)) return 'SERVICE_UNAVAILABLE';
+  if (status === 429 || /too many|rate.?limit|429/.test(text)) {
     return 'RATE_LIMIT';
   }
   if (/timeout|timed out|deadline|aborted/.test(text)) {
     return 'TIMEOUT_ERROR';
   }
-  if (/offline|network|fetch failed|failed to fetch|connection/.test(text)) {
-    return 'NETWORK_ERROR';
-  }
-  if (/permission|forbidden|not authorized|unauthorized|403/.test(text)) {
-    return 'PERMISSION_ERROR';
-  }
+  if (isConnectivityFailure(error)) return 'NETWORK_ERROR';
   if (/not found|404/.test(text)) {
     return 'NOT_FOUND';
   }
   if (/already|conflict|409/.test(text)) {
     return 'CONFLICT_ERROR';
-  }
-  if (/service unavailable|temporarily unavailable|503/.test(text)) {
-    return 'SERVICE_UNAVAILABLE';
   }
   if (
     context === 'login' &&
@@ -169,8 +167,8 @@ export function buildBuklodUserFeedback(
     return {
       tone: 'info',
       category,
-      title: 'Connection interrupted',
-      message: 'Check your signal or Wi-Fi, then try again.',
+      title: NO_NETWORK,
+      message: '',
       nextStep: null,
       supportCode: null,
       retryable: true,

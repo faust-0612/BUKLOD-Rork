@@ -1,3 +1,5 @@
+import { NO_NETWORK } from '@/lib/buklodNetworkQuality';
+import { BuklodNetworkNotice } from '@/components/BuklodNetworkNotice';
 import { wallPhotoCapacity, WALL_STORAGE_NOTICE, checkWallPhotoCapacity, WALL_TEXT_MAX_CHARS, WALL_TEXT_LIMIT_NOTICE } from '@/lib/communityWallLean';
 import GenesisEditorialArtwork from '@/features/season2/genesis/GenesisEditorialArtwork';
 import { GenesisFirstLightScene } from '@/features/season2/genesis/GenesisFirstLightScene';
@@ -574,7 +576,9 @@ function LegacyPublicBuklodScreen(){
    base.category==='NETWORK_ERROR' ||
    base.category==='TIMEOUT_ERROR';
   if(connectionIssue){
-   if(wallNetworkStatus==='offline'||wallNetworkStatus==='degraded')return;
+   // Comments already have one retry affordance in their own panel.
+   if(base.category==='NETWORK_ERROR'&&outcome==='comments_load_failed')return;
+   if(wallNetworkStatus==='offline'||(wallNetworkStatus==='degraded'&&isInternetReachable===false))return;
    showFeedback({
     ...base,
     tone:'info',
@@ -610,7 +614,7 @@ function LegacyPublicBuklodScreen(){
    feature:'Community Wall',
    outcome,
   });
- },[showFeedback,wallNetworkStatus]);
+ },[showFeedback,wallNetworkStatus,isInternetReachable]);
  const {
   openReport,
   reportSheet,
@@ -4129,15 +4133,9 @@ const load=useCallback(async(options?:{
       setComments([]);
      }
      setCommentLoadError(
-      wallNetworkStatus==='offline'
-       ? 'No internet connection. Check your signal and tap Retry.'
-       : wallNetworkStatus==='degraded'
-        ? 'Limited connection. Tap Retry when your signal improves.'
-        : category==='TIMEOUT_ERROR'
-         ? 'Comments are taking longer than usual. Tap Retry.'
-         : category==='NETWORK_ERROR'
-          ? 'Connection interrupted. Tap Retry to load comments.'
-          : "Comments couldn't load. Tap Retry."
+      category==='NETWORK_ERROR' ? NO_NETWORK
+       : category==='TIMEOUT_ERROR' ? 'Comments are taking longer than usual. Tap Retry.'
+       : "Comments couldn't load. Tap Retry."
      );
      reportCommunityFailure(
       error,
@@ -4149,7 +4147,7 @@ const load=useCallback(async(options?:{
      if(isCurrent()&&!options?.silent)setCommentLoading(false);
     }
    },
-   [user?.id,wallNetworkStatus,reportCommunityFailure]
+   [user?.id,reportCommunityFailure]
   );
 
  const openComments=
@@ -7190,7 +7188,9 @@ const communityFeedRows =
       onScrollBeginDrag={stopBuklodCommentVideos}
       contentContainerStyle={s.communityCommentList}
      >
-      {!!commentLoadError&&(
+      {commentLoadError===NO_NETWORK ? (
+       <BuklodNetworkNotice retry={()=>{if(commentPost?.id)void loadComments(String(commentPost.id));}} />
+      ) : !!commentLoadError&&(
        <View style={{
         padding:12,borderRadius:12,backgroundColor:'#FFF1E5',
         flexDirection:'row',alignItems:'center',gap:10,
