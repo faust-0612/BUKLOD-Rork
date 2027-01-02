@@ -576,7 +576,7 @@ test('application delivery rejects activation, other refs and unrelated actors',
 test('web rollback requires a unique live alias and matching immutable deployment',async()=>{
   const {webRollbackTarget}=require('../scripts/promote-protected-genesis-android.cjs');
   const {host,webBaseline}=require('../scripts/genesis-release-web.cjs');
-  assert.equal(webBaseline,'b0478514560c374e72b7e451f02a00b4d71dfd844ed9957aef7472ca7318472d');
+  assert.equal(webBaseline,'4e81b573ca96f2af93adebe34a5fcfcca87a04d867d56e36e0b28dc8faedef6e');
   const entry={node:{url:'https://buklod.expo.app',workerDeployment:{deploymentIdentifier:'prev1234',url:'https://buklod--prev1234.expo.app'}}};
   const resolve=(edges,value=webBaseline)=>webRollbackTarget(webBaseline,async()=>value,host,async()=>({
     ok:true,json:async()=>({data:{app:{byId:{workerDeploymentAliases:{edges}}}}})
@@ -627,20 +627,26 @@ test('lean artifact is bound to the exact protected workflow and digest',()=>{
  assert.throws(()=>verify(p,run,{...file,expired:true}));
 });
 
-test('reward release pairs both platforms with the reviewed source and last live rollback',()=>{
+test('consolidated #1394 release pairs both platforms with the reviewed source and last live rollback',()=>{
   const {leanPin}=require('../scripts/read-genesis-protected-android-artifact.cjs');
   const {predecessor}=require('../scripts/genesis-lean-release.cjs');
   const {webRollbackBaseline}=require('../scripts/genesis-release-web.cjs');
   const web=require('node:fs').readFileSync(require.resolve('../scripts/verify-genesis-frozen-web-artifact.py'),'utf8');
   const value=key=>web.split('\n').find(line=>line.startsWith(key+'=')).split('=')[1].split(' ')[0];
-  assert.equal(leanPin.sourceSha,'b5ebc15480f3730221c8ef2f3453eedc333ed2a6');
+  assert.equal(leanPin.sourceSha,'cda8ab995da8bb4493b5419f47ab0a9a693a6b58');
   assert.equal(JSON.parse(value('SOURCE')),leanPin.sourceSha);
-  assert.equal(leanPin.bundleSha256,'7788687bd0afa52cd443d8c605db9bdbcc619bb05f1a3d69713b5305d1842f80');
-  assert.equal(JSON.parse(value('DIGEST')),'72c3cf5c7b4d643dafebe42c587e6a21359fb7ded86ac61b32986892e94ab452');
-  assert.equal(Number(value('FILE_COUNT')),429);
-  assert.equal(webRollbackBaseline,'f3dde9360364873bebafc7ff61b8cf05a032303fb5953c99ce2b3c4423728ec4');
-  assert.equal(predecessor.updateId,'01a2c7d6-7111-7041-a972-b5ee3ec46331');
-  assert.equal(predecessor.sha,'3b0549a313467a672ece746671db7e6931569adf8b86cb2ad6ae8486c1988e78');
+  assert.equal(leanPin.workflowRunId,53295973445);
+  assert.equal(leanPin.artifactId,18464468658);
+  assert.equal(leanPin.archiveSha256,'6f908cd6cd6eb2dae7a6c59bf70c9bb3eb848cce36ec2d2f3310227e8566ded5');
+  assert.equal(Number(value('RUN')),53296028904);
+  assert.equal(Number(value('ARTIFACT')),18465635209);
+  assert.equal(predecessor.group,'7d5f82a9-3411-4cad-aa64-5e4ce649e4c4');
+  assert.equal(leanPin.bundleSha256,'71f5ac0fab8c96073c42c10f16b71e908385c33a0d351fe9886add8f9d010cf8');
+  assert.equal(JSON.parse(value('DIGEST')),'2581a412c4d16339f1e8b17c854a676115e212b5883682a0dd6415f61282ef87');
+  assert.equal(Number(value('FILE_COUNT')),430);
+  assert.equal(webRollbackBaseline,'b0478514560c374e72b7e451f02a00b4d71dfd844ed9957aef7472ca7318472d');
+  assert.equal(predecessor.updateId,'01a2cbcb-9bd3-7865-a52d-5e63662822e9');
+  assert.equal(predecessor.sha,'7788687bd0afa52cd443d8c605db9bdbcc619bb05f1a3d69713b5305d1842f80');
   assert.equal(predecessor.name,'genesis-32-'+predecessor.sha.slice(0,12));
   assert.notEqual(predecessor.sha,leanPin.bundleSha256);
 });

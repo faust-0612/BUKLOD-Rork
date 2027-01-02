@@ -1,0 +1,48 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-conso-ota-20270102.json",
+  "objective": "Prepare the exact #1394 consolidated candidate for protected Android and web verification. No publication or backend installation in this PR.",
+  "baseRef": "cda8ab995da8bb4493b5419f47ab0a9a693a6b58",
+  "productionBaselineEvidence": "Protected production runs 52953768928 and 52954088432 verified group 7d5f82a9-3411-4cad-aa64-5e4ce649e4c4, update 01a2cbcb-9bd3-7865-a52d-5e63662822e9, Android 7788687bd0afa52cd443d8c605db9bdbcc619bb05f1a3d69713b5305d1842f80 and web index 4e81b573ca96f2af93adebe34a5fcfcca87a04d867d56e36e0b28dc8faedef6e. Those logs are the last verified baseline. A fresh public readback is still required. On Jan 1 the active event retained 10000 with one participant, one issued slot, no result and a reference blocking final application.",
+  "allowedPaths": [
+    "scripts/genesis-lean-release.cjs",
+    "scripts/genesis-release-web.cjs",
+    "scripts/read-genesis-protected-android-artifact.cjs",
+    "scripts/verify-genesis-frozen-web-artifact.py",
+    "tests/genesis-release-v2.test.cjs",
+    ".buklod/scopes/genesis-conso-ota-20270102.json"
+  ],
+  "acceptanceChecks": [
+    "Bind both exports to the exact same protected MAIN tree from #1394 and validate archive IDs, run IDs, digests, Android bundle, web file count and unchanged runtime.",
+    "Require the model, disclosure, choice RPC, consent actions, MZB and Bible Month routes in both compiled artifacts. Retain existing R31/R40, game, source and rollback verification.",
+    "Preserve participant choices and original prize. No backend changes or web publication."
+  ],
+  "chosenApproach": "Reuse the protected delivery scripts with pinned first-attempt exports and extend the existing compiled event checks. Keep this release-only change separate from application and database changes.",
+  "selectionRationale": "Bind both successful #1394 exports to the merged source and verify their bytes before routing Android.",
+  "alternativeApproaches": [
+    "Rebuilding unchanged exports would discard the tested identities.",
+    "Using the last release pins would deliver the older event code."
+  ],
+  "preserveBehaviors": [
+    "Preserve the protected owner dispatch, original event, authentication, ledger, rollback targets, legacy routing and every existing verification contract."
+  ],
+  "riskAreas": [
+    "production-release",
+    "release-identity"
+  ],
+  "regressionTests": [
+    "tests/genesis-release-v2.test.cjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "production-release",
+      "reason": "Pin #1394 only and require consent choices in both compiled artifacts before Android publication.",
+      "preservedBehaviors": [
+        "Owner-only protected workflow, source allowlist, artifact byte hashes and rollback unchanged."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

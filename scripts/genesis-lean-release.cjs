@@ -7,12 +7,12 @@ const {published:prior}=require('./genesis-release-github.cjs');
 const policy=require('./genesis-release-policy.cjs');
 const branch='genesis-32-'+pin.bundleSha256.slice(0,12);
 const mapping=id=>policy.route(prior.baseId,id,100);
-// Exact predecessor from the verified 100% production delivery 52794332592.
+// Exact predecessor from the verified 100% production delivery 52953768928.
 const predecessor=Object.freeze({
-  name:'genesis-32-3b0549a31346',
-  group:'3617eeef-fce9-4745-a747-25acc4e7260e',
-  updateId:'01a2c7d6-7111-7041-a972-b5ee3ec46331',
-  sha:'3b0549a313467a672ece746671db7e6931569adf8b86cb2ad6ae8486c1988e78'
+  name:'genesis-32-7788687bd0af',
+  group:'7d5f82a9-3411-4cad-aa64-5e4ce649e4c4',
+  updateId:'01a2cbcb-9bd3-7865-a52d-5e63662822e9',
+  sha:'7788687bd0afa52cd443d8c605db9bdbcc619bb05f1a3d69713b5305d1842f80'
 });
 function current(response,old,next){
   const c=policy.productionChannel(response);
