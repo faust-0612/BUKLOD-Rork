@@ -645,11 +645,13 @@ test('reward release pairs both platforms with the reviewed source and last live
   assert.notEqual(predecessor.sha,leanPin.bundleSha256);
 });
 
-test('compiled event checks fail before publication on either missing route, pending label or model',()=>{
+test('compiled event checks require routes, prize status and explicit MZB consent choices on both platforms',()=>{
   const {verifyEventDisplay,deliver}=require('../scripts/genesis-lean-release.cjs');
   const markers=['Infinix HOT 60i 5G','Planned grand prize','Not open yet',
     'get_my_mzb_anniversary_2027_v1','get_my_buklod_bible_month_2027_v1',
-    '/events/mzb-anniversary','/faith/bible-month'];
+    'save_my_mzb_2027_prize_choice_v1','PUBLISH PRIZE NOTICE','KEEP ORIGINAL TERMS',
+    'ACCEPT PHONE PROPOSAL','WITHDRAW FROM GIVEAWAY','APPLY AGREED CHANGE',
+    'No response means no consent.','/events/mzb-anniversary','/faith/bible-month'];
   for(const [platform,encoding] of [['Web','utf8'],['Android','utf16le']]){
     verifyEventDisplay(Buffer.from(markers.join('|'),encoding),platform);
     for(const missing of markers){

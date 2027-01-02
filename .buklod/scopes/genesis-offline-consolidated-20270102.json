@@ -1,12 +1,13 @@
 {
   "contractVersion": 2,
   "scopeManifestPath": ".buklod/scopes/genesis-offline-consolidated-20270102.json",
-  "objective": "Consolidate the outstanding Genesis DEV changes from #1385–#1387, #1351 and #1392, complete account-scoped replay wiring and add private referral qualification review for #1305.",
+  "objective": "Consolidate the outstanding Genesis DEV changes from #1385–#1387, #1351 and #1392, complete account-scoped replay wiring and add private referral qualification review for #1305. Require the #1391 MZB prize consent controls in the consolidated Android and web candidates.",
   "baseRef": "4a5087925163cedef3e67e1d52eb9768e5421817",
-  "productionBaselineEvidence": "Last verified delivery 38505f6c from b5ebc154 via Android 52953768928 and web 52954088432. MAIN includes #1391. #1393 is a separate draft with its own artifacts. This DEV candidate has no release authority.",
+  "productionBaselineEvidence": "Last verified delivery 38505f6c from b5ebc154 via Android 52953768928 and web 52954088432. MAIN includes #1391. Only the compiled consent check and its regression from #1393 carry forward. Its exports belong to 4a508792 and remain separate. This DEV candidate has no release authority.",
   "allowedPaths": [
     ".buklod/scopes/genesis-offline-consolidated-20270102.json",
     ".github/workflows/engineering-accountability.yml",
+    "scripts/genesis-lean-release.cjs",
     "src/app/(auth)/login.tsx",
     "src/app/(tabs)/buklod.tsx",
     "src/app/_layout.tsx",
@@ -96,6 +97,7 @@
     "tests/fixtures/genesis-empty-postgres.sql",
     "tests/genesis-mentoring-verification-readback.test.cjs",
     "tests/genesis-offline-wall-mentoring-classroom-auth-navigation.test.cjs",
+    "tests/genesis-release-v2.test.cjs",
     "tests/offline-connect-faith.test.cjs",
     "tests/offline-global-sync-quiet-20261117.test.cjs",
     "tests/offline-pending-race.test.cjs",
@@ -112,7 +114,8 @@
     "Replay Wall and Mentoring actions against the original account only. Confirm order, visibility loss, duplicate handling, timers and evidence checks.",
     "Check grade reconciliation, private roster boundaries, SALIKSIK and ABAKA continuation and the compact network notice across the combined routes.",
     "Project at most one proposed ₱5 per qualified verified new person on three different Manila days with no entitlement or financial writes. Keep weekly rank separate.",
-    "Before release, validate migrations and pending RPCs in authorized isolated staging and test the exact source on devices with rollback, cost and backend compatibility evidence."
+    "Before release, validate migrations and pending RPCs in authorized isolated staging and test the exact source on devices with rollback, cost and backend compatibility evidence.",
+    "Reject either platform if its compiled event display omits the MZB prize notice, consent choices, or separate confirmation. Leave participant terms and slots unchanged."
   ],
   "chosenApproach": "Forward-port existing DEV changes onto the current MAIN and register handlers in the existing foreground coordinator. Keep database proposals separately reviewable in the same draft.",
   "selectionRationale": "Account-bound queue items and immutable server receipts survive lost responses. A disconnected teaching claim stays private for review when a trusted start and independent attendance cannot be established.",
@@ -122,7 +125,8 @@
   ],
   "preserveBehaviors": [
     "No new paid services, release, forced update or financial activation. Keep event terms, immediate Join, activity-only slots, issued numbers, participant history and member data untouched.",
-    "Retain ordinary server, permission and security errors, existing official grade release and review controls, and cash settlement gates."
+    "Retain ordinary server, permission and security errors, existing official grade release and review controls, and cash settlement gates.",
+    "Keep release pins, rollback identities and the protected delivery sequence unchanged. Require new matching artifacts before promotion."
   ],
   "riskAreas": [
     "wall-media",
@@ -140,7 +144,9 @@
     "backend-security",
     "governance-lock",
     "offline-replay",
-    "financial-integrity"
+    "financial-integrity",
+    "release-identity",
+    "production-release"
   ],
   "regressionTests": [
     "supabase/tests/classroom_smart_grade_import_access.sql",
@@ -153,6 +159,7 @@
     "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
     "tests/genesis-mentoring-verification-readback.test.cjs",
     "tests/genesis-offline-wall-mentoring-classroom-auth-navigation.test.cjs",
+    "tests/genesis-release-v2.test.cjs",
     "tests/offline-connect-faith.test.cjs",
     "tests/offline-global-sync-quiet-20261117.test.cjs",
     "tests/offline-pending-race.test.cjs",
@@ -253,6 +260,16 @@
       ],
       "tests": [
         "tests/protected-feature-lock.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Reuse the reviewed #1393 consent checks for both compiled platforms in the consolidated delivery guard.",
+      "preservedBehaviors": [
+        "Preserve source and artifact verification, event routes, rollback controls and all approval gates."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
       ]
     }
   ]
