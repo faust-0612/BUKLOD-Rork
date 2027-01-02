@@ -1,10 +1,10 @@
+begin;
 -- DEV: scoped, insert-only grade imports; preserve canonical pending roster identities.
 create function public.buklod_classroom_grade_import_roster_v1(p_classroom_id uuid)
 returns table(roster_member_id uuid,student_user_id uuid,display_name text,official_student_no text,status text)
 language plpgsql stable security definer set search_path='' as $$
 begin
- if auth.uid() is null or not exists(select 1 from public.buklod_education_classrooms c
-  where c.id=p_classroom_id and c.faculty_user_id=auth.uid() and c.status='ACTIVE')
+ if not private.buklod_classroom_active_grade_owner_v1(p_classroom_id)
  then raise exception 'Active classroom ownership required'; end if;
  return query select r.id,case when r.link_status='LINKED' then r.student_user_id else null end,
  r.official_name::text,to_jsonb(r)->>'official_student_no',
@@ -21,8 +21,7 @@ grant execute on function public.buklod_classroom_grade_import_roster_v1(uuid) t
 create function public.buklod_classroom_grade_import_items_v1(p_classroom_id uuid)
 returns setof jsonb language plpgsql stable security definer set search_path='' as $$
 begin
- if auth.uid() is null or not exists(select from public.buklod_education_classrooms c
-  where c.id=p_classroom_id and c.faculty_user_id=auth.uid() and c.status='ACTIVE')
+ if not private.buklod_classroom_active_grade_owner_v1(p_classroom_id)
  then raise exception 'Active classroom ownership required'; end if;
  return query
  select x.item || jsonb_build_object('version',md5(x.item::text)) from (
@@ -100,7 +99,7 @@ begin
  if p_release and not p_commit then raise exception 'Release requires an explicit commit'; end if;
  perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id
  and c.faculty_user_id=actor and c.status='ACTIVE' for update;
- if not found then raise exception 'Active classroom ownership required'; end if;
+ if not found or not private.buklod_classroom_active_grade_owner_v1(p_classroom_id,coalesce(p_release,false)) then raise exception 'Active classroom ownership required'; end if;
  if p_rows is null or jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)>2000
  or jsonb_array_length(p_rows)=0 or length(coalesce(p_file,'')) not between 1 and 200
  then raise exception 'Invalid import batch'; end if;
@@ -173,3 +172,29 @@ begin
 end; $$;
 revoke all on function public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean,boolean) from public,anon,authenticated;
 grant execute on function public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean,boolean) to authenticated;
+
+-- The Edge handler binds p_faculty_id to getUser(). Check once before
+-- downloading the file and again in the same transaction as the legacy
+-- importer. A stale classroom owner ID alone must never confer access.
+create function public.buklod_classroom_roster_import_checked_v1(
+ p_faculty_id uuid,p_classroom_id uuid,p_source_file_name text,p_rows jsonb
+) returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+ perform 1 from public.buklod_education_classrooms c
+ join public.buklod_education_classroom_faculty f on f.classroom_id=c.id
+ join public.profiles p on p.id=f.faculty_user_id
+ join public.buklod_user_focus_app_entitlements e on e.user_id=p.id
+ where c.id=p_classroom_id and c.status='ACTIVE' and p.id=p_faculty_id
+   and p.is_active is true and p.user_deactivated_at is null
+   and upper(f.status)='ACTIVE' and f.ended_at is null
+   and lower(e.focus_app_code)='faculty' and upper(e.status)='ACTIVE'
+   and public.buklod_is_active_faculty_focus_user_v1(p.id)
+   and public.buklod_education_faculty_has_permission_v2(c.id,'MANAGE_ROSTER',p.id)
+ for share of c,f,p,e;
+ if not found then raise insufficient_privilege using message='Active roster permission required'; end if;
+ if p_rows is null then return 'true'::jsonb; end if;
+ return public.buklod_classroom_roster_import_service_v1(p_faculty_id,p_classroom_id,p_source_file_name,p_rows);
+end $$;
+revoke all on function public.buklod_classroom_roster_import_checked_v1(uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_roster_import_checked_v1(uuid,uuid,text,jsonb) to service_role;
+commit;

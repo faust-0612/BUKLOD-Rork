@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -77,6 +77,7 @@ export default function BuklodFacultyFinalGradesScreen() {
 
 function FinalGradeSession({owner,classroomId,className}:{owner:string;classroomId:string;className:string}){
   const [canEdit,setCanEdit]=useState(false);
+  const [canRelease,setCanRelease]=useState(false);
   const { theme, themeId, setThemeId } = useClassroomTheme();
 
   const [terms, setTerms] = useState<GradingTerm[]>(FALLBACK_TERMS);
@@ -91,15 +92,13 @@ function FinalGradeSession({owner,classroomId,className}:{owner:string;classroom
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingStudent,setEditingStudent]=useState<string|null>(null);
 
+  const latestLoad=useRef(0);
   const load = useCallback(async () => {
     if (!classroomId) return;
+    const generation=++latestLoad.current;
 
     const [classRes, categoryRes, summaryRes] = await Promise.all([
-      supabase
-        .from('buklod_education_classrooms')
-        .select('id,status,faculty_user_id,grading_terms,passing_percent,rle_weight_percent,grading_policy')
-        .eq('id', classroomId)
-        .single(),
+      (supabase as any).rpc('buklod_classroom_grade_context_v1', { p_classroom_id: classroomId }),
       supabase
         .from('buklod_education_grade_categories')
         .select('id,term_key,name,weight_percent')
@@ -110,12 +109,17 @@ function FinalGradeSession({owner,classroomId,className}:{owner:string;classroom
       }),
     ]);
 
+    if(generation!==latestLoad.current)return;
     const error=classRes.error??categoryRes.error??summaryRes.error;
-    if(error){
-      setCanEdit(false);setRules(null);setStudents([]);setCategories([]);setEditingStudent(null);
-      throw error;
+    if(error || !classRes.data){
+      setCanEdit(false);setCanRelease(false);setRules(null);setStudents([]);setCategories([]);setEditingStudent(null);
+      throw error ?? new Error('Gradebook access required.');
     }
-    setCanEdit(ownsClassroom(classRes.data,owner,classroomId));
+    const editable = ownsClassroom(classRes.data,owner,classroomId) && classRes.data.can_edit===true;
+    const releasable = editable && classRes.data.can_release===true;
+    setCanEdit(editable);
+    setCanRelease(releasable);
+    if(!releasable)setEditingStudent(null);
 
     const loadedTerms = Array.isArray(classRes.data?.grading_terms)
       ? classRes.data.grading_terms.map((item: any) => ({
@@ -308,7 +312,7 @@ function FinalGradeSession({owner,classroomId,className}:{owner:string;classroom
           <TextInput value={rleInput} onChangeText={setRleInput} keyboardType="decimal-pad" editable={!savingRle} placeholder="RLE %" placeholderTextColor={theme.muted} style={{borderColor:theme.border,borderWidth:1,borderRadius:8,padding:10,color:theme.ink}}/>
           <Pressable disabled={savingRle} onPress={()=>void saveRle()} style={{padding:10,backgroundColor:theme.chip,borderRadius:8}}><Text style={{color:theme.ink,fontWeight:'700'}}>{savingRle?'Saving…':'Save component weights'}</Text></Pressable>
         </View>
-        <ClassroomSmartGradeImport classroomId={classroomId} onImported={load} />
+        <ClassroomSmartGradeImport classroomId={classroomId} canRelease={canRelease} onImported={load} />
         {rules && <ClassroomConversionRules key={classroomId+':'+JSON.stringify(rules)}
           classroomId={classroomId} rules={rules} rleWeight={rleWeight} onSaved={load} />}
         <Pressable style={[styles.setupButton,{backgroundColor:theme.chip}]} onPress={()=>void exportEducationClassWorkbook(classroomId,className).catch(error=>Alert.alert('Export',error?.message??'Export failed.'))}>
@@ -400,36 +404,36 @@ function FinalGradeSession({owner,classroomId,className}:{owner:string;classroom
                   )}
                 </View>
 
-                {canEdit && <Pressable style={[styles.toolbarButton,{backgroundColor:theme.background,borderColor:theme.border}]} onPress={()=>setEditingStudent(current=>current===student.student_user_id?null:student.student_user_id)}>
+                {canRelease && <Pressable style={[styles.toolbarButton,{backgroundColor:theme.background,borderColor:theme.border}]} onPress={()=>setEditingStudent(current=>current===student.student_user_id?null:student.student_user_id)}>
                   <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.primary}/>
                   <Text style={[styles.toolbarText,{color:theme.ink}]}>{editingStudent===student.student_user_id?'Close individual grade editor':'View / edit individual grades'}</Text>
                 </Pressable>}
-                {canEdit&&rules&&editingStudent===student.student_user_id&&<ClassroomFacultyGradeEditor rules={rules} key={classroomId+':'+student.student_user_id} classroomId={classroomId} studentId={student.student_user_id} finalStatus={status} terms={terms} categories={categories} rleWeight={rleWeight} onSaved={load}/>}
+                {canRelease&&rules&&editingStudent===student.student_user_id&&<ClassroomFacultyGradeEditor rules={rules} key={classroomId+':'+student.student_user_id} classroomId={classroomId} studentId={student.student_user_id} finalStatus={status} terms={terms} categories={categories} rleWeight={rleWeight} onSaved={load}/>}
                 <View style={styles.actions}>
                   <Pressable
-                    disabled={busy || !setupReady || !student.ready_for_final || status === 'RELEASED' || status === 'LOCKED'}
-                    style={[styles.actionPrimary, { backgroundColor: theme.primary }, (busy || !setupReady || !student.ready_for_final || status === 'RELEASED' || status === 'LOCKED') && styles.disabled]}
+                    disabled={busy || !canEdit || !setupReady || !student.ready_for_final || status === 'RELEASED' || status === 'LOCKED'}
+                    style={[styles.actionPrimary, { backgroundColor: theme.primary }, (busy || !canEdit || !setupReady || !student.ready_for_final || status === 'RELEASED' || status === 'LOCKED') && styles.disabled]}
                     onPress={() => runAction(student.student_user_id, 'compute')}
                   >
                     <Text style={[styles.actionPrimaryText, { color: theme.primaryInk }]}>Compute</Text>
                   </Pressable>
                   <Pressable
-                    disabled={busy || !['DRAFT', 'REVIEWED'].includes(status)}
-                    style={[styles.action, { backgroundColor: theme.chip }, (busy || !['DRAFT', 'REVIEWED'].includes(status)) && styles.disabled]}
+                    disabled={busy || !canRelease || !['DRAFT', 'REVIEWED'].includes(status)}
+                    style={[styles.action, { backgroundColor: theme.chip }, (busy || !canRelease || !['DRAFT', 'REVIEWED'].includes(status)) && styles.disabled]}
                     onPress={() => runAction(student.student_user_id, 'release')}
                   >
                     <Text style={[styles.actionText, { color: theme.ink }]}>Release</Text>
                   </Pressable>
                   <Pressable
-                    disabled={busy || status !== 'RELEASED'}
-                    style={[styles.action, { backgroundColor: theme.chip }, (busy || status !== 'RELEASED') && styles.disabled]}
+                    disabled={busy || !canRelease || status !== 'RELEASED'}
+                    style={[styles.action, { backgroundColor: theme.chip }, (busy || !canRelease || status !== 'RELEASED') && styles.disabled]}
                     onPress={() => runAction(student.student_user_id, 'lock')}
                   >
                     <Text style={[styles.actionText, { color: theme.ink }]}>Lock</Text>
                   </Pressable>
                   <Pressable
-                    disabled={busy || !['RELEASED', 'LOCKED'].includes(status)}
-                    style={[styles.action, { backgroundColor: theme.chip }, (busy || !['RELEASED', 'LOCKED'].includes(status)) && styles.disabled]}
+                    disabled={busy || !canRelease || !['RELEASED', 'LOCKED'].includes(status)}
+                    style={[styles.action, { backgroundColor: theme.chip }, (busy || !canRelease || !['RELEASED', 'LOCKED'].includes(status)) && styles.disabled]}
                     onPress={() => runAction(student.student_user_id, 'reopen')}
                   >
                     <Text style={[styles.actionText, { color: theme.ink }]}>Reopen</Text>

@@ -4,6 +4,8 @@ do $$
 declare sig text;
 begin
  foreach sig in array array[
+  'public.buklod_classroom_grade_context_v1(uuid)',
+  'public.buklod_classroom_grade_import_items_v1(uuid)',
   'public.buklod_classroom_grade_import_roster_v1(uuid)',
   'public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean,boolean)',
   'public.buklod_classroom_set_rle_weight_v1(uuid,numeric)',
@@ -17,6 +19,7 @@ begin
   end if;
  end loop;
  foreach sig in array array[
+  'private.buklod_classroom_active_grade_owner_v1(uuid,boolean)',
   'private.buklod_classroom_rle_weight_guard_v1()',
   'private.buklod_classroom_rle_release_guard_v1()',
   'private.buklod_classroom_override_write_guard_v1()'
@@ -25,6 +28,11 @@ begin
    raise exception 'Private RLE guard exposed: %',sig;
   end if;
  end loop;
+ sig:='public.buklod_classroom_roster_import_checked_v1(uuid,uuid,text,jsonb)';
+ if has_function_privilege('anon',sig,'EXECUTE') or has_function_privilege('authenticated',sig,'EXECUTE')
+    or not has_function_privilege('service_role',sig,'EXECUTE') then
+  raise exception 'Incorrect roster service privilege';
+ end if;
  if not exists(select 1 from pg_trigger where tgrelid='public.buklod_education_classrooms'::regclass and tgname='classroom_rle_weight_guard' and tgenabled<>'D')
  or not exists(select 1 from pg_trigger where tgrelid='public.buklod_education_final_grades'::regclass and tgname='classroom_rle_release_guard' and tgenabled<>'D') then
   raise exception 'RLE protection triggers missing';
@@ -36,6 +44,9 @@ do $$
 declare room uuid:='00000000-0000-4000-8000-000000000098';
 begin
  begin
+  if public.buklod_classroom_grade_context_v1(room) is not null then
+   raise exception 'Foreign grade context exposed';
+  end if;
   perform public.buklod_classroom_grade_import_roster_v1(room);
   raise exception 'Unauthorized roster preview unexpectedly succeeded';
  exception when raise_exception then

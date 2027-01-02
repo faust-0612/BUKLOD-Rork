@@ -83,6 +83,7 @@ function cleanName(value: string) {
     .replace(/\s+/g, " ")
     .trim();
   if (!candidate || candidate.length < 3 || candidate.length > 120) return "";
+  if (/^(?:(?:student|learner|full)\s*)?name$/i.test(candidate)) return "";
   if (blockedLine.test(candidate) || /https?:|www\.|\S+@\S+\.\S+/i.test(candidate)) return "";
   if (!/[A-Za-zÀ-ÿ]{2}/.test(candidate)) return "";
   if (candidate.split(/\s+/).length > 8) return "";
@@ -276,9 +277,12 @@ Deno.serve(async (req: Request) => {
       const filename = String(body?.name || "");
       if (!classroomId || !/\.docx$/i.test(filename) || typeof source !== "string" || source.length > 2796204)
         return json({ error: "Choose a DOCX file no larger than 2 MB." }, 400);
-      const { data: owned, error: ownedError } = await admin.from("buklod_education_classrooms")
-        .select("id").eq("id", classroomId).eq("faculty_user_id", user.id).eq("status", "ACTIVE").maybeSingle();
-      if (ownedError || !owned) return json({ error: "Active classroom ownership required." }, 403);
+      // Use the caller's live grade authorization, including revocation and
+      // gradebook permissions. A valid classroom can have an empty roster.
+      const { data: owned, error: ownedError } = await userClient
+        .rpc("buklod_classroom_grade_import_roster_v1", { p_classroom_id: classroomId })
+        .select("roster_member_id").limit(1);
+      if (ownedError || !Array.isArray(owned)) return json({ error: "Active classroom ownership required." }, 403);
       try {
         const bytes = Uint8Array.from(atob(source), ch => ch.charCodeAt(0));
         if (bytes.length > 2097152) return json({ error: "DOCX exceeds 2 MB." }, 413);
@@ -320,7 +324,13 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Roster import path is invalid." }, 400);
     }
 
-    const { data: canManage, error: manageError } = await userClient.rpc("buklod_education_faculty_can_manage_classroom_v3", { p_classroom_id: classroomId });
+    const importRoster = (rows: unknown[] | null) => admin.rpc("buklod_classroom_roster_import_checked_v1", {
+      p_faculty_id: user.id,
+      p_classroom_id: classroomId,
+      p_source_file_name: name,
+      p_rows: rows,
+    });
+    const { data: canManage, error: manageError } = await importRoster(null);
     if (manageError || canManage !== true) return json({ error: "Faculty access required" }, 403);
 
     const { data: file, error: fileError } = await admin.storage.from(bucket).download(path);
@@ -376,12 +386,8 @@ Deno.serve(async (req: Request) => {
         };
       });
 
-      const { data: persisted, error: persistError } = await admin.rpc("buklod_classroom_roster_import_service_v1", {
-        p_faculty_id: user.id,
-        p_classroom_id: classroomId,
-        p_source_file_name: name,
-        p_rows: rows,
-      });
+      const { data: persisted, error: persistError } = await importRoster(rows);
+      if (persistError?.code === "42501") return json({ error: "Faculty access required" }, 403);
       if (persistError) throw persistError;
       return json({ rows, count: rows.length, result: persisted });
     } finally {

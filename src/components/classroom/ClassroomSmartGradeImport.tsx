@@ -25,11 +25,11 @@ async function decide(classroomId:string,file:string,records:ImportRecord[],comm
   if(records.some(r=>!keys.has(key(r))))throw Error('Import identity changed. Preview again.');
   return data as Decision[];
 }
-export function ClassroomSmartGradeImport({classroomId,onImported}:{classroomId:string;onImported:()=>Promise<void>}){
+export function ClassroomSmartGradeImport({classroomId,canRelease,onImported}:{classroomId:string;canRelease:boolean;onImported:()=>Promise<void>}){
   const {user}=useAuth();
-  return <ImportSession key={(user?.id??'')+':'+classroomId} owner={user?.id??''} classroomId={classroomId} onImported={onImported}/>;
+  return <ImportSession key={(user?.id??'')+':'+classroomId+':'+canRelease} canRelease={canRelease} owner={user?.id??''} classroomId={classroomId} onImported={onImported}/>;
 }
-function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:string;onImported:()=>Promise<void>}){
+function ImportSession({owner,classroomId,canRelease,onImported}:{owner:string;classroomId:string;canRelease:boolean;onImported:()=>Promise<void>}){
   const {theme}=useClassroomTheme();
   const [term,setTerm]=useState('AUTO');
   const [preview,setPreview]=useState<Preview|null>(null);
@@ -95,6 +95,7 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
     await refreshPreview({file:a.name,owner,classroomId,sheets,roster:rosterRes.data,items:itemRes.data,skippedFormulas},{});
   });
   const commit=(release=false)=>void run(async()=>{
+    if(release&&!canRelease)throw new Error('Grade release permission required.');
     if(!preview||preview.source.owner!==owner||preview.source.classroomId!==classroomId)throw Error('Preview expired.');
     setConfirm(null);
     const allowed=new Set(preview.decisions.filter(r=>r.decision==='NEW_DRAFT').map(key));
@@ -139,11 +140,11 @@ function ImportSession({owner,classroomId,onImported}:{owner:string;classroomId:
       </View>}
       {confirm?<View style={{gap:6}}>
         <Text style={{color:theme.ink}}>{confirm==='release'?'Release new item scores to verified students only? Pending accounts keep drafts.':'Save these new scores as drafts?'} Existing grades and final releases stay unchanged.</Text>
-        {button(confirm==='release'?'Confirm item release':'Confirm draft import',()=>commit(confirm==='release'),count===0)}
+        {button(confirm==='release'?'Confirm item release':'Confirm draft import',()=>commit(confirm==='release'),count===0||(confirm==='release'&&!canRelease))}
         {button('Cancel',()=>setConfirm(null))}
       </View>:<>
         {button('Save '+count+' new scores as drafts',()=>setConfirm('draft'),count===0)}
-        {button('Save and release reviewed item scores',()=>setConfirm('release'),count===0)}
+        {canRelease && button('Save and release reviewed item scores',()=>setConfirm('release'),count===0)}
       </>}
       {button('Clear preview',()=>setPreview(null))}
     </View>}

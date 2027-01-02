@@ -2,12 +2,19 @@
 -- the existing qualification threshold, or a replacement for settlement checks.
 -- The operator must supply the actual approved opening. NULL fails closed.
 -- No job, end-user RPC, grants on member data, writes, backfill or payout.
-create function private.buklod_referral_review_5_v1(p_referral uuid,p_opened_at timestamptz)
+-- Keep private schema usage closed. Expose only the two service-role routines
+-- and publish their restrictive ACLs atomically with their definitions.
+begin;
+create function public.buklod_referral_review_5_v1(p_referral uuid,p_opened_at timestamptz)
 returns table(referrer_person uuid, referred_person uuid, qualified_day date,
-              review_key text, proposed_centavos integer, payment_enabled boolean)
+              review_key text, proposed_centavos integer, payment_enabled boolean,
+              prior_reward_review_required boolean)
 language sql stable security definer set search_path='' set statement_timeout='3s' as $$
  with pair as (
    select r.referrer_person_id,r.referred_person_id,child.current_user_id as member_id,
+          -- A legacy pending timestamp defaults to now() even before qualification.
+          -- Surface the reservation for reconciliation. Never authorize a second award.
+          (r.pending_reward_at is not null or r.one_time_reward_centavos>0) as prior_reward,
           greatest(r.relationship_locked_at,r.created_at,g.created_at,u.created_at) as start_time
    from private.buklod_pf_referrals r
    join private.buklod_pf_persons parent on parent.person_id=r.referrer_person_id
@@ -17,11 +24,11 @@ language sql stable security definer set search_path='' set statement_timeout='3
    join public.profiles sponsor on sponsor.id=parent.current_user_id
    join auth.users u on u.id=child.current_user_id
    where r.referral_id=p_referral and isfinite(p_opened_at) and p_opened_at<=statement_timestamp()
-     and u.created_at>=p_opened_at and child.first_seen_at>=p_opened_at
+     and u.created_at>=p_opened_at and child.first_seen_at between p_opened_at and statement_timestamp()
      and r.relationship_locked_at>=u.created_at and g.created_at>=u.created_at
      and r.relationship_locked_at<=statement_timestamp() and g.created_at<=statement_timestamp()
      and r.status in ('PENDING','QUALIFYING','QUALIFIED') and g.status in ('pending','qualified')
-     and r.reward_withdrawable_at is null and r.pending_reward_at is null
+     and r.reward_withdrawable_at is null
      and parent.person_id<>child.person_id and parent.current_user_id<>child.current_user_id
      and parent.risk_status='CLEAR' and child.risk_status='CLEAR' and child.recreation_count=0
      and account.is_verified is true and account.is_active is true and account.user_deactivated_at is null
@@ -53,15 +60,15 @@ language sql stable security definer set search_path='' set statement_timeout='3
    order by 1 offset 2 limit 1
  )
  select p.referrer_person_id,p.referred_person_id,t.d,
-        'qualified-referral-v1/'||p.referred_person_id::text,500,false
+        'qualified-referral-v1/'||p.referred_person_id::text,500,false,p.prior_reward
  from pair p cross join third_day t
 $$;
-revoke all on function private.buklod_referral_review_5_v1(uuid,timestamptz) from public,anon,authenticated;
-grant execute on function private.buklod_referral_review_5_v1(uuid,timestamptz) to service_role;
+revoke all on function public.buklod_referral_review_5_v1(uuid,timestamptz) from public,anon,authenticated,service_role;
+grant execute on function public.buklod_referral_review_5_v1(uuid,timestamptz) to service_role;
 
 -- Separate private weekly ranking. A qualifying referral never depends on rank.
 -- Call manually for review only, with a Monday in Manila. No public PII.
-create function private.buklod_referral_week_5_v1(p_monday date,p_opened_at timestamptz)
+create function public.buklod_referral_week_5_v1(p_monday date,p_opened_at timestamptz)
 returns table(referrer_person uuid, qualified_members bigint, place bigint)
 language sql stable security definer set search_path='' set statement_timeout='5s' as $$
  with candidates as (
@@ -75,10 +82,11 @@ language sql stable security definer set search_path='' set statement_timeout='5
      and l.direction='credit' and l.claim_state in ('pending','claimed')
  ), totals as (
    select q.referrer_person,count(distinct q.referred_person) n
-   from candidates c cross join lateral private.buklod_referral_review_5_v1(c.referral_id,p_opened_at) q
+   from candidates c cross join lateral public.buklod_referral_review_5_v1(c.referral_id,p_opened_at) q
    where q.qualified_day>=p_monday and q.qualified_day<p_monday+7 group by q.referrer_person
  )
  select t.referrer_person,t.n,dense_rank() over(order by t.n desc) from totals t
 $$;
-revoke all on function private.buklod_referral_week_5_v1(date,timestamptz) from public,anon,authenticated;
-grant execute on function private.buklod_referral_week_5_v1(date,timestamptz) to service_role;
+revoke all on function public.buklod_referral_week_5_v1(date,timestamptz) from public,anon,authenticated,service_role;
+grant execute on function public.buklod_referral_week_5_v1(date,timestamptz) to service_role;
+commit;

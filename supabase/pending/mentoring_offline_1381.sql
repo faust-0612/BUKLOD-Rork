@@ -80,6 +80,13 @@ begin
  path:=actor::text||'/'||s.id::text||'/'||p_photo::text||'.jpg';
  if s.evidence_path is null and exists(select from storage.objects o where o.bucket_id='buklod-mentoring-evidence' and o.name=path)
  then
+   -- Storage supplies object ownership and metadata. Enforce the same JPEG
+   -- ceiling as the 700,000-character local base64 envelope before ACK.
+   if not exists(select from storage.objects o
+     where o.bucket_id='buklod-mentoring-evidence' and o.name=path and o.owner_id=actor::text
+       and o.metadata->>'mimetype'='image/jpeg' and case when o.metadata->>'size' ~ '^[0-9]{1,6}$'
+         then (o.metadata->>'size')::int between 1 and 525000 else false end)
+   then raise exception 'Invalid private mentoring evidence' using errcode='22023'; end if;
    update private.buklod_mentor_timed_sessions_v1 set evidence_path=path,evidence_submitted_at=clock_timestamp()
     where id=s.id and state='offline_review' returning * into s;
  end if;
@@ -120,6 +127,24 @@ begin
 end $$;
 revoke all on function public.buklod_end_saved_mentoring_v1(uuid,text,timestamptz) from public,anon,authenticated;
 grant execute on function public.buklod_end_saved_mentoring_v1(uuid,text,timestamptz) to authenticated;
+
+-- The official release submitter calls the R4 validator. With PostgreSQL's
+-- default variable_conflict=error its local answer_hash masks the column.
+-- Rename only that local and its matching reference. Preserve the deployed
+-- lesson checks, attempt lifetime, decisions, overrides, ACL and search path.
+do $validator$
+declare
+  original text:=pg_catalog.pg_get_functiondef('public.assert_buklod_response_validated_v1(text,text)'::regprocedure);
+  declaration constant text:='answer_hash text:=public._buklod_ai_answer_hash_v1(p_response);';
+  predicate constant text:='a.answer_hash=answer_hash';
+begin
+  if cardinality(string_to_array(original,declaration))<>2
+    or cardinality(string_to_array(original,predicate))<>2
+    or position('v_answer_hash' in original)>0
+  then raise exception 'Response validator changed. Review its current definition before applying offline mentoring.';
+  end if;
+  execute replace(replace(original,declaration,'v_'||declaration),predicate,'a.answer_hash=v_answer_hash');
+end $validator$;
 
 -- Compare-and-set around the existing official submission functions. Preserve
 -- their RLS/validation/financial behavior and never overwrite new online work.

@@ -1,3 +1,20 @@
+-- Ownership survives entitlement changes. Check live permissions also, on
+-- every read and mutation, including release through the legacy gradebook.
+create function private.buklod_classroom_active_grade_owner_v1(p_room uuid,p_release boolean default false)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists (
+   select 1 from public.buklod_education_classrooms c
+   join public.profiles p on p.id=c.faculty_user_id and p.is_active is true and p.user_deactivated_at is null
+   join public.buklod_education_classroom_faculty f on f.classroom_id=c.id and f.faculty_user_id=p.id
+     and upper(f.status)='ACTIVE' and f.ended_at is null
+   where c.id=p_room and c.status='ACTIVE' and c.faculty_user_id=auth.uid()
+     and public.buklod_is_active_faculty_focus_user_v1(p.id)
+     and public.buklod_education_faculty_has_permission_v2(c.id,'MANAGE_GRADEBOOK',p.id)
+     and (not p_release or public.buklod_education_faculty_has_permission_v2(c.id,'RELEASE_GRADES',p.id))
+ )
+$$;
+revoke all on function private.buklod_classroom_active_grade_owner_v1(uuid,boolean) from public,anon,authenticated,service_role;
+
 
 -- Preserve source-owned raw scores; faculty corrections live in the canonical grade row.
 alter table public.buklod_education_grades
@@ -51,7 +68,7 @@ begin
    return new;
  end if;
  if old.rle_weight_percent is not distinct from new.rle_weight_percent then return new; end if;
- if auth.uid() is null or old.faculty_user_id is distinct from auth.uid() or old.status<>'ACTIVE'
+ if not private.buklod_classroom_active_grade_owner_v1(old.id)
    then raise exception 'Active classroom ownership required'; end if;
  if exists(select 1 from public.buklod_education_final_grades f where f.classroom_id=old.id and f.status in ('RELEASED','LOCKED'))
    then raise exception 'Reopen released or locked final grades before changing component weights'; end if;
@@ -74,7 +91,7 @@ begin
  or p_rle_weight<>round(p_rle_weight,2) then raise exception 'RLE weight must be from 0 to 99.99'; end if;
  select c.rle_weight_percent into old_weight from public.buklod_education_classrooms c
  where c.id=p_classroom_id and c.faculty_user_id=actor and c.status='ACTIVE' for update;
- if not found then raise exception 'Active classroom ownership required'; end if;
+ if not found or not private.buklod_classroom_active_grade_owner_v1(p_classroom_id) then raise exception 'Active classroom ownership required'; end if;
  if old_weight<>p_rle_weight and exists(select 1 from public.buklod_education_final_grades f
     where f.classroom_id=p_classroom_id and f.status in ('RELEASED','LOCKED')) then
    raise exception 'Reopen released or locked final grades before changing component weights';
@@ -131,7 +148,7 @@ declare c record; actor uuid:=auth.uid(); clinical boolean;
 begin
  select * into c from public.buklod_education_classrooms
  where id=p_classroom_id and faculty_user_id=actor and status='ACTIVE' for update;
- if not found then raise exception 'Active classroom ownership required'; end if;
+ if not found or not private.buklod_classroom_active_grade_owner_v1(p_classroom_id) then raise exception 'Active classroom ownership required'; end if;
  if exists(select from public.buklod_education_final_grades f where f.classroom_id=c.id and f.status in ('RELEASED','LOCKED'))
  then raise exception 'Reopen released or locked final grades before editing the conversion'; end if;
  if p_rules is null or jsonb_typeof(p_rules)<>'object' or octet_length(p_rules::text)>10000
@@ -161,7 +178,7 @@ declare target uuid; item_ref text; actor uuid:=auth.uid();
 begin
  perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=actor
    and c.status='ACTIVE' and c.rle_weight_percent>0 and c.grading_policy#>>'{component_rules,rle_mode}'='RAW' for update;
- if not found then raise exception 'Active classroom with approved raw RLE required'; end if;
+ if not found or not private.buklod_classroom_active_grade_owner_v1(p_classroom_id) then raise exception 'Active classroom with approved raw RLE required'; end if;
  if coalesce(p_term,'') not in ('PRELIM','MIDTERM','SEMIFINALS','FINALS') or length(trim(coalesce(p_title,''))) not between 1 and 100
    or p_max is null or not (p_max>0 and p_max<=100000) or p_max<>round(p_max,2)
  then raise exception 'Enter the RLE term, assessment title and maximum points'; end if;
@@ -214,7 +231,9 @@ as $$
         'academic',coalesce(c.grading_policy->>'formula','TRANSMUTED_50_BASE'),'rle_mode','EQUIVALENT')) as rules
     from public.buklod_education_classrooms c
     where c.id=p_classroom_id and auth.uid() is not null
-      and (public.buklod_education_is_faculty_owner_v2(c.id)
+      and ((public.buklod_education_is_faculty_owner_v2(c.id)
+        and exists(select from public.profiles viewer where viewer.id=auth.uid() and viewer.is_active and viewer.user_deactivated_at is null)
+        and public.buklod_education_faculty_has_permission_v2(c.id,'MANAGE_GRADEBOOK',auth.uid()))
         or (auth.uid()=p_student_user_id and exists(
           select 1 from public.buklod_education_enrollments e
           where e.classroom_id=c.id and e.student_user_id=auth.uid() and e.status='ACTIVE')))
@@ -346,6 +365,8 @@ as $$
     from public.buklod_education_classrooms c
     where c.id = p_classroom_id
       and public.buklod_education_is_faculty_owner_v2(c.id)
+      and exists(select from public.profiles viewer where viewer.id=auth.uid() and viewer.is_active and viewer.user_deactivated_at is null)
+      and public.buklod_education_faculty_has_permission_v2(c.id,'MANAGE_GRADEBOOK',auth.uid())
   ), terms as (
     select upper(value->>'key') as term_key,
            coalesce((value->>'weight_percent')::numeric,0) as term_weight
@@ -434,7 +455,7 @@ begin
   end if;
   perform 1 from public.buklod_education_classrooms c
     where c.id=p_classroom_id and c.status='ACTIVE' and c.faculty_user_id=auth.uid() for update;
-  if not found then raise exception 'Active classroom required.'; end if;
+  if not found or not private.buklod_classroom_active_grade_owner_v1(p_classroom_id) then raise exception 'Active classroom required.'; end if;
   if not exists (
     select 1 from public.buklod_education_enrollments e
     where e.classroom_id = p_classroom_id and e.student_user_id = p_student_user_id and e.status = 'ACTIVE'
@@ -519,7 +540,7 @@ begin
  if new.status not in ('RELEASED','LOCKED') or (tg_op='UPDATE' and old.status in ('RELEASED','LOCKED')) then return new; end if;
  select c.rle_weight_percent into rle_weight from public.buklod_education_classrooms c
  where c.id=new.classroom_id for update;
- if not found or not exists(select from public.buklod_education_classrooms c where c.id=new.classroom_id and c.status='ACTIVE' and c.faculty_user_id=auth.uid()) then raise exception 'Active classroom ownership required'; end if;
+ if not found or not private.buklod_classroom_active_grade_owner_v1(new.classroom_id,true) then raise exception 'Active classroom ownership required'; end if;
  if not exists(select from public.buklod_education_enrollments e where e.classroom_id=new.classroom_id and e.student_user_id=new.student_user_id and e.status='ACTIVE') then raise exception 'Active student required'; end if;
  current_breakdown:=public.buklod_education_build_grade_breakdown_v1(new.classroom_id,new.student_user_id);
  if current_breakdown is distinct from new.breakdown
@@ -607,13 +628,31 @@ end;
 $function$;
 
 
--- Standard export identity: use the roster and structured profile fields, never guess a surname.
+-- One request replaces the screen's classroom select. A stale owner ID must
+-- not make the import, edit or release controls available after revocation.
+create function public.buklod_classroom_grade_context_v1(p_classroom_id uuid)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select jsonb_build_object(
+   'id',c.id,'status',c.status,'faculty_user_id',c.faculty_user_id,
+   'grading_terms',c.grading_terms,'passing_percent',c.passing_percent,
+   'rle_weight_percent',c.rle_weight_percent,'grading_policy',c.grading_policy,
+   'can_edit',private.buklod_classroom_active_grade_owner_v1(c.id),
+   'can_release',private.buklod_classroom_active_grade_owner_v1(c.id,true))
+ from public.buklod_education_classrooms c
+ where c.id=p_classroom_id and auth.uid() is not null
+   and public.buklod_education_is_faculty_owner_v2(c.id)
+   and exists(select from public.profiles viewer where viewer.id=auth.uid() and viewer.is_active and viewer.user_deactivated_at is null)
+   and public.buklod_education_faculty_has_permission_v2(c.id,'MANAGE_GRADEBOOK',auth.uid())
+$$;
+revoke all on function public.buklod_classroom_grade_context_v1(uuid) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_grade_context_v1(uuid) to authenticated;
+
+-- Use the roster and structured profile fields for export. Never guess a surname.
 create function public.buklod_classroom_export_names_v1(p_classroom_id uuid)
 returns table(roster_id uuid,student_user_id uuid,official_name text,surname text,first_name text,middle_name text,suffix text)
 language plpgsql stable security definer set search_path='' as $$
 begin
- if auth.uid() is null or not exists(select 1 from public.buklod_education_classrooms c
-   where c.id=p_classroom_id and c.faculty_user_id=auth.uid())
+ if not private.buklod_classroom_active_grade_owner_v1(p_classroom_id)
  then raise exception 'Classroom ownership required'; end if;
  return query select r.id,r.student_user_id,r.official_name,p.surname,p.first_name,p.middle_name,p.suffix
  from public.buklod_education_roster_members r
@@ -629,8 +668,7 @@ returns table(item_id uuid,title text,term_key text,category_id uuid,points_poss
  score numeric,status text,updated_at timestamptz,editable boolean,source_system text,original_score numeric,override_score numeric,override_reason text)
 language plpgsql stable security definer set search_path='' as $$
 begin
- if auth.uid() is null or not exists(select 1 from public.buklod_education_classrooms c
-   where c.id=p_classroom_id and c.faculty_user_id=auth.uid() and c.status='ACTIVE')
+ if not private.buklod_classroom_active_grade_owner_v1(p_classroom_id)
  then raise exception 'Active classroom ownership required'; end if;
  if not exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=p_classroom_id
    and e.student_user_id=p_student_id and e.status='ACTIVE') then raise exception 'Active student required'; end if;
@@ -658,7 +696,7 @@ begin
  if actor is null then raise exception 'Sign in required'; end if;
  perform 1 from public.buklod_education_classrooms c where c.id=p_classroom_id and c.faculty_user_id=actor
  and c.status='ACTIVE' for update;
- if not found then raise exception 'Active classroom ownership required'; end if;
+ if not found or not private.buklod_classroom_active_grade_owner_v1(p_classroom_id,true) then raise exception 'Active classroom ownership required'; end if;
  if p_score is null or p_reason is null or length(trim(p_reason)) not between 5 and 500 then
   raise exception 'A valid score and correction reason are required'; end if;
  if not exists(select 1 from public.buklod_education_enrollments e where e.classroom_id=p_classroom_id

@@ -13,9 +13,10 @@ begin
    assert not has_function_privilege('anon',fn,'execute');
    assert has_function_privilege('authenticated',fn,'execute');
  end loop;
+ assert has_schema_privilege('service_role','public','usage');
  foreach fn in array array[
-   'private.buklod_referral_review_5_v1(uuid,timestamptz)'::regprocedure,
-   'private.buklod_referral_week_5_v1(date,timestamptz)'::regprocedure]
+   'public.buklod_referral_review_5_v1(uuid,timestamptz)'::regprocedure,
+   'public.buklod_referral_week_5_v1(date,timestamptz)'::regprocedure]
  loop
    assert not has_function_privilege('anon',fn,'execute');
    assert not has_function_privilege('authenticated',fn,'execute');

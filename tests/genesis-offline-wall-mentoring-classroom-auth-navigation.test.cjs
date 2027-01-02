@@ -114,7 +114,7 @@ test('Wall stops dependent votes after lost ACK, reuses the UUID on restart and 
   assert.equal(result.items[0].userId,other);
   assert.equal(s.calls[1].args.p_operation,first.payload.operation);
   assert.deepEqual(s.calls.map(c=>c.args.p_action.desired),[0,0,1]);
-  await app.queueWallAction(user,{kind:'reaction',before:null,desired:'like',postId:task});
+  await app.queueWallAction(user,{kind:'reaction',before:null,desired:'amen',postId:task});
   s.request=()=>({error:{code:'42501'}});
   await app.drain();assert.ok(s.revoked);
 });

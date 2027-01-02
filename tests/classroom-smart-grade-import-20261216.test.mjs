@@ -118,3 +118,50 @@ test('dated academic coverage maps boundary dates and never guesses outside the 
  const proposed=suggestAcademicCutoffs(start,end);assert.equal(proposed.length,3);
  assert.equal(semesterDateTerm(start,end,proposed,end),'FINALS');
 });
+
+// Exercise the Edge route without a cloud account. The transport simulates a
+// permission change while the handler is parsing the downloaded class list.
+test('roster upload binds the signed-in faculty, rechecks on save and rejects a revoked DOCX preview',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {default:ts}=await import('typescript');
+ const code=readFileSync(new URL('../supabase/functions/buklod-classroom-roster-import/index.ts',import.meta.url),'utf8');
+ const {outputText}=ts.transpileModule(code,{compilerOptions:{
+   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true,
+ }});
+ let handle,downloads=0,removed=0,allowed=true;
+ const calls=[];
+ const client={
+   auth:{getUser:async()=>({data:{user:{id:'faculty'}}})},
+   rpc(name,args){
+     if(name==='buklod_classroom_grade_import_roster_v1'){
+       return {select:()=>({limit:async()=>({data:null,error:{code:'42501'}})})};
+     }
+     calls.push({name,args});
+     return allowed?{data:true}:{error:{code:'42501'}};
+   },
+   storage:{from:()=>({
+     download:async()=>{downloads++;allowed=false;return {data:new Blob(['Student Name\nJuan Dela Cruz\n'])}},
+     remove:async()=>{removed++},
+   })},
+   from:()=>({select:()=>({eq:()=>({range:async()=>({data:[]})})})}),
+ };
+ const deno={env:{get:k=>k},serve:fn=>{handle=fn}};
+ const modules=name=>name.startsWith('npm:@supabase/')?{createClient:()=>client}:{};
+ new Function('Deno','exports','require',outputText)(deno,{},modules);
+ const send=body=>handle(new Request('https://example.invalid/roster-import',{
+   method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({classroom_id:'room',faculty_id:'forged',...body}),
+ }));
+ const file={name:'names.txt',path:'room/faculty/roster-import/names.txt'};
+ assert.equal((await send({...file,path:'room/someone-else/roster-import/names.txt'})).status,400);
+ assert.equal((await send({mode:'grade_tables',name:'grade.docx',base64:'AA=='})).status,403);
+ assert.equal(downloads,0);
+ assert.equal((await send(file)).status,403);
+ assert.equal(removed,1);
+ assert.equal(calls.length,2);
+ assert.ok(calls.every(c=>c.name==='buklod_classroom_roster_import_checked_v1'&&
+    c.args.p_faculty_id==='faculty'&&c.args.p_classroom_id==='room'));
+ assert.equal(calls[0].args.p_rows,null);
+ assert.deepEqual(calls[1].args.p_rows.map(r=>r.original_name),['Juan Dela Cruz']);
+ assert.equal((await send(file)).status,403);
+ assert.equal(downloads,1);
+});
