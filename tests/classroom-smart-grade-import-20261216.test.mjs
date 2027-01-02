@@ -128,13 +128,13 @@ test('roster upload binds the signed-in faculty, rechecks on save and rejects a 
  const {outputText}=ts.transpileModule(code,{compilerOptions:{
    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true,
  }});
- let handle,downloads=0,removed=0,allowed=true;
+ let handle,downloads=0,removed=0,allowed=true,canReadGrades=false;
  const calls=[];
  const client={
    auth:{getUser:async()=>({data:{user:{id:'faculty'}}})},
    rpc(name,args){
      if(name==='buklod_classroom_grade_import_roster_v1'){
-       return {select:()=>({limit:async()=>({data:null,error:{code:'42501'}})})};
+       return {select:()=>({limit:async()=>canReadGrades?{data:[]}:{data:null,error:{code:'42501'}}})};
      }
      calls.push({name,args});
      return allowed?{data:true}:{error:{code:'42501'}};
@@ -146,7 +146,10 @@ test('roster upload binds the signed-in faculty, rechecks on save and rejects a 
    from:()=>({select:()=>({eq:()=>({range:async()=>({data:[]})})})}),
  };
  const deno={env:{get:k=>k},serve:fn=>{handle=fn}};
- const modules=name=>name.startsWith('npm:@supabase/')?{createClient:()=>client}:{};
+ // Model an incompatible ZIP runtime. The unbounded reader must never run.
+ let unboundedRead=false;
+ const zip={loadAsync:async()=>({files:{},file:()=>({async:()=>{unboundedRead=true}})})};
+ const modules=name=>name.startsWith('npm:@supabase/')?{createClient:()=>client}:name.startsWith('npm:jszip@')?zip:{};
  new Function('Deno','exports','require',outputText)(deno,{},modules);
  const send=body=>handle(new Request('https://example.invalid/roster-import',{
    method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({classroom_id:'room',faculty_id:'forged',...body}),
@@ -154,6 +157,11 @@ test('roster upload binds the signed-in faculty, rechecks on save and rejects a 
  const file={name:'names.txt',path:'room/faculty/roster-import/names.txt'};
  assert.equal((await send({...file,path:'room/someone-else/roster-import/names.txt'})).status,400);
  assert.equal((await send({mode:'grade_tables',name:'grade.docx',base64:'AA=='})).status,403);
+ canReadGrades=true;
+ const unavailable=await send({mode:'grade_tables',name:'grade.docx',base64:'AA=='});
+ assert.equal(unavailable.status,400);
+ assert.equal((await unavailable.json()).error,'Bounded Word extraction is unavailable.');
+ assert.equal(unboundedRead,false);
  assert.equal(downloads,0);
  assert.equal((await send(file)).status,403);
  assert.equal(removed,1);

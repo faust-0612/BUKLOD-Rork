@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2.112.2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.112.2";
 import * as XLSX from "npm:xlsx@0.18.5";
 import JSZip from "npm:jszip@3.10.1";
 import { wordGradeTables } from "../_shared/classroomGradeWord.mjs";
@@ -233,7 +233,7 @@ async function extractRows(bytes: Uint8Array, name: string, mime: string) {
   return dedupeAndSort(textToRows(new TextDecoder().decode(bytes)));
 }
 
-async function loadProfiles(admin: ReturnType<typeof createClient>) {
+async function loadProfiles(admin: SupabaseClient) {
   const people: Person[] = [];
   for (let start = 0; start < 50000; start += 1000) {
     const { data, error } = await admin.from("profiles")
@@ -290,11 +290,15 @@ Deno.serve(async (req: Request) => {
         if (Object.keys(zip.files).length > 250) return json({ error: "Word archive has too many entries." }, 413);
         const entry = zip.file("word/document.xml");
         if (!entry) return json({ error: "Word document XML is missing." }, 400);
-        // Limit decompressed output while streaming; avoid unrestricted XML inflation.
+        // JSZip 3.10.1 exposes internalStream at runtime but its entry type
+        // omits it. Never fall back to unbounded decompression.
+        if (!("internalStream" in entry) || typeof entry.internalStream !== "function") {
+          return json({ error: "Bounded Word extraction is unavailable." }, 400);
+        }
+        const stream: JSZip.JSZipStreamHelper<Uint8Array> = entry.internalStream("uint8array");
         const chunks: Uint8Array[] = [];
         let total = 0;
         await new Promise<void>((resolve, reject) => {
-          const stream = entry.internalStream("uint8array");
           stream.on("data", (chunk: Uint8Array) => {
             total += chunk.byteLength;
             if (total > 2000000) { stream.pause(); reject(new Error("Word XML exceeds safe limit.")); return; }
