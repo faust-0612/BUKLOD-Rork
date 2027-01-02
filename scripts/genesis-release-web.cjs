@@ -7,10 +7,10 @@ const {execFileSync}=require('node:child_process');
 const {verifyProductionCheckout}=require('./buklod-season2-production-embargo.cjs');
 const {hash}=require('./genesis-release-policy.cjs');
 const alias='https://buklod.expo.app';
-// Exact public web index confirmed by protected delivery 52794415160.
-const webBaseline='b0478514560c374e72b7e451f02a00b4d71dfd844ed9957aef7472ca7318472d';
-// Public predecessor verified by protected delivery 52758849564.
-const webRollbackBaseline='f3dde9360364873bebafc7ff61b8cf05a032303fb5953c99ce2b3c4423728ec4';
+// Exact public web index confirmed by protected delivery 52954088432.
+const webBaseline='4e81b573ca96f2af93adebe34a5fcfcca87a04d867d56e36e0b28dc8faedef6e';
+// Public predecessor verified by protected delivery 52794415160.
+const webRollbackBaseline='b0478514560c374e72b7e451f02a00b4d71dfd844ed9957aef7472ca7318472d';
 const source='663b7211d686a47e46075794338ddb03ee2dac67';
 const digest='1703b59e8dc29acaa08b9795ed908c58663a3f9a71b03f7b537dbc6da22d532d';
 const hex=/^[0-9a-f]{64}$/;
