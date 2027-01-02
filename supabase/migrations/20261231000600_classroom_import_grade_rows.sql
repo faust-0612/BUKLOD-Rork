@@ -173,10 +173,16 @@ end; $$;
 revoke all on function public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean,boolean) from public,anon,authenticated;
 grant execute on function public.buklod_classroom_import_grade_rows_v1(uuid,jsonb,text,boolean,boolean) to authenticated;
 
+-- Keep the legacy service contract for existing callers. Move the original
+-- implementation behind its guard atomically, retaining its data and logic.
+alter function public.buklod_classroom_roster_import_service_v1(uuid,uuid,text,jsonb) set schema private;
+revoke all on function private.buklod_classroom_roster_import_service_v1(uuid,uuid,text,jsonb)
+ from public,anon,authenticated,service_role;
+
 -- The Edge handler binds p_faculty_id to getUser(). Check once before
 -- downloading the file and again in the same transaction as the legacy
 -- importer. A stale classroom owner ID alone must never confer access.
-create function public.buklod_classroom_roster_import_checked_v1(
+create function public.buklod_classroom_roster_import_service_v1(
  p_faculty_id uuid,p_classroom_id uuid,p_source_file_name text,p_rows jsonb
 ) returns jsonb language plpgsql security definer set search_path='' as $$
 begin
@@ -193,8 +199,8 @@ begin
  for share of c,f,p,e;
  if not found then raise insufficient_privilege using message='Active roster permission required'; end if;
  if p_rows is null then return 'true'::jsonb; end if;
- return public.buklod_classroom_roster_import_service_v1(p_faculty_id,p_classroom_id,p_source_file_name,p_rows);
+ return private.buklod_classroom_roster_import_service_v1(p_faculty_id,p_classroom_id,p_source_file_name,p_rows);
 end $$;
-revoke all on function public.buklod_classroom_roster_import_checked_v1(uuid,uuid,text,jsonb) from public,anon,authenticated;
-grant execute on function public.buklod_classroom_roster_import_checked_v1(uuid,uuid,text,jsonb) to service_role;
+revoke all on function public.buklod_classroom_roster_import_service_v1(uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.buklod_classroom_roster_import_service_v1(uuid,uuid,text,jsonb) to service_role;
 commit;

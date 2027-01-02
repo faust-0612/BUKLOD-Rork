@@ -324,7 +324,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Roster import path is invalid." }, 400);
     }
 
-    const importRoster = (rows: unknown[] | null) => admin.rpc("buklod_classroom_roster_import_checked_v1", {
+    const importRoster = (rows: unknown[] | null) => admin.rpc("buklod_classroom_roster_import_service_v1", {
       p_faculty_id: user.id,
       p_classroom_id: classroomId,
       p_source_file_name: name,

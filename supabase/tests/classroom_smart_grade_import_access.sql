@@ -28,7 +28,12 @@ begin
    raise exception 'Private RLE guard exposed: %',sig;
   end if;
  end loop;
- sig:='public.buklod_classroom_roster_import_checked_v1(uuid,uuid,text,jsonb)';
+ sig:='private.buklod_classroom_roster_import_service_v1(uuid,uuid,text,jsonb)';
+ if has_function_privilege('anon',sig,'EXECUTE') or has_function_privilege('authenticated',sig,'EXECUTE')
+    or has_function_privilege('service_role',sig,'EXECUTE') then
+  raise exception 'Roster guard can be bypassed';
+ end if;
+ sig:='public.buklod_classroom_roster_import_service_v1(uuid,uuid,text,jsonb)';
  if has_function_privilege('anon',sig,'EXECUTE') or has_function_privilege('authenticated',sig,'EXECUTE')
     or not has_function_privilege('service_role',sig,'EXECUTE') then
   raise exception 'Incorrect roster service privilege';

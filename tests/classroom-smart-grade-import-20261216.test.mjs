@@ -158,7 +158,7 @@ test('roster upload binds the signed-in faculty, rechecks on save and rejects a 
  assert.equal((await send(file)).status,403);
  assert.equal(removed,1);
  assert.equal(calls.length,2);
- assert.ok(calls.every(c=>c.name==='buklod_classroom_roster_import_checked_v1'&&
+ assert.ok(calls.every(c=>c.name==='buklod_classroom_roster_import_service_v1'&&
     c.args.p_faculty_id==='faculty'&&c.args.p_classroom_id==='room'));
  assert.equal(calls[0].args.p_rows,null);
  assert.deepEqual(calls[1].args.p_rows.map(r=>r.original_name),['Juan Dela Cruz']);
