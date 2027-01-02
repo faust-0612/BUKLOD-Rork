@@ -1,0 +1,276 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-offline-consolidated-20270102.json",
+  "objective": "Consolidate the outstanding Genesis DEV changes from #1385–#1387, #1351 and #1392, complete account-scoped replay wiring and add private referral qualification review for #1305. Require the #1391 MZB prize consent controls in the consolidated Android and web candidates.",
+  "baseRef": "4a5087925163cedef3e67e1d52eb9768e5421817",
+  "productionBaselineEvidence": "Last verified delivery 38505f6c from b5ebc154 via Android 52953768928 and web 52954088432. MAIN includes #1391. Only the compiled consent check and its regression from #1393 carry forward. Its exports belong to 4a508792 and remain separate. This DEV candidate has no release authority.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-offline-consolidated-20270102.json",
+    ".github/workflows/engineering-accountability.yml",
+    "scripts/genesis-lean-release.cjs",
+    "src/app/(auth)/login.tsx",
+    "src/app/(tabs)/buklod.tsx",
+    "src/app/_layout.tsx",
+    "src/app/bayanihan/index.tsx",
+    "src/app/bible/read.tsx",
+    "src/app/events/mzb-anniversary.tsx",
+    "src/app/faith/abc/index.tsx",
+    "src/app/faith/bible-events.tsx",
+    "src/app/faith/bible-month.tsx",
+    "src/app/faith/mentor-evidence.tsx",
+    "src/app/learn/lesson.tsx",
+    "src/app/mentoring/index.tsx",
+    "src/app/organizations/admin-module.tsx",
+    "src/app/profile/buklod-classroom-grades.tsx",
+    "src/app/profile/buklod-classroom-work.tsx",
+    "src/app/profile/buklod-classroom.tsx",
+    "src/app/profile/buklod-classrooms.tsx",
+    "src/app/profile/buklod-faculty-class.tsx",
+    "src/app/profile/buklod-faculty-final-grades.tsx",
+    "src/app/profile/buklod-faculty-grading-setup.tsx",
+    "src/app/profile/buklod-faculty-roster.tsx",
+    "src/app/scope/saliksik.tsx",
+    "src/components/BuklodConnectThread.tsx",
+    "src/components/BuklodFaithPeriodReport.tsx",
+    "src/components/BuklodFeedbackBanner.tsx",
+    "src/components/BuklodMainHealthAgent.tsx",
+    "src/components/BuklodMentoringDrafts.tsx",
+    "src/components/BuklodNetworkNotice.tsx",
+    "src/components/BuklodSaliksikResearchLab.tsx",
+    "src/components/BuklodScopeHomeDashboard.tsx",
+    "src/components/BuklodSyncCoordinator.tsx",
+    "src/components/BuklodTimedMentoringCard.tsx",
+    "src/components/CommunityWallActions.tsx",
+    "src/components/OfflineBanner.tsx",
+    "src/components/classroom/ClassroomConversionRules.tsx",
+    "src/components/classroom/ClassroomDrawer.tsx",
+    "src/components/classroom/ClassroomFacultyGradeEditor.tsx",
+    "src/components/classroom/ClassroomSmartGradeImport.tsx",
+    "src/components/connect/ConnectQuickContacts.tsx",
+    "src/components/points/BuklodPointsRewardsScreen.tsx",
+    "src/data/faith/abcDoctrinalCatalog.ts",
+    "src/hooks/useBuklodOfflineCache.ts",
+    "src/lib/buklodAuthResilience.ts",
+    "src/lib/buklodAuthSnapshot.ts",
+    "src/lib/buklodFaithOfflineWarmup.ts",
+    "src/lib/buklodNetworkQuality.ts",
+    "src/lib/buklodOfflineSync.ts",
+    "src/lib/buklodUserFeedback.ts",
+    "src/lib/classroomLauncherAccess.ts",
+    "src/lib/communityWallEntertainment.ts",
+    "src/lib/communityWallReplay.ts",
+    "src/lib/communityWallWarmup.ts",
+    "src/lib/connectTextOutbox.ts",
+    "src/lib/education/classroomOffline.ts",
+    "src/lib/education/classroomRoles.d.mts",
+    "src/lib/education/classroomRoles.mjs",
+    "src/lib/education/exportClassCsv.ts",
+    "src/lib/education/smartGradeImport.d.mts",
+    "src/lib/education/smartGradeImport.mjs",
+    "src/lib/faithStudyJourney.d.mts",
+    "src/lib/faithStudyJourney.mjs",
+    "src/lib/genesisOfflineBudget.ts",
+    "src/lib/genesisOfflinePreparation.ts",
+    "src/lib/mentoringOffline.ts",
+    "src/lib/offlineCache.ts",
+    "src/lib/offlineSyncQueue.ts",
+    "src/providers/AuthProvider.tsx",
+    "src/providers/BuklodFeedbackProvider.tsx",
+    "src/providers/BuklodOfflineSyncProvider.tsx",
+    "src/providers/BuklodScopeProvider.tsx",
+    "supabase/functions/_shared/classroomGradeWord.mjs",
+    "supabase/functions/buklod-classroom-roster-import/index.ts",
+    "supabase/migrations/20261231000500_classroom_optional_rle_component.sql",
+    "supabase/migrations/20261231000600_classroom_import_grade_rows.sql",
+    "supabase/pending/classroom_activity_offline_1381.sql",
+    "supabase/pending/community_wall_replay_1384.sql",
+    "supabase/pending/mentoring_offline_1381.sql",
+    "supabase/pending/qualified_referral_guard_5.sql",
+    "supabase/tests/classroom_smart_grade_import_access.sql",
+    "supabase/tests/genesis_offline_referral_rpc_security.sql",
+    "tests/bible-navigation-auth-network-bsoc-finance.test.mjs",
+    "tests/buklod-author-only-post-privacy-20261112.test.mjs",
+    "tests/buklod-wall-crash-escape-20261108.test.mjs",
+    "tests/buklod-wall-privacy-revocation-20261112.test.mjs",
+    "tests/classroom-smart-grade-import-20261216.test.mjs",
+    "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+    "tests/fixtures/genesis-empty-postgres.sql",
+    "tests/genesis-mentoring-verification-readback.test.cjs",
+    "tests/genesis-offline-wall-mentoring-classroom-auth-navigation.test.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    "tests/offline-connect-faith.test.cjs",
+    "tests/offline-global-sync-quiet-20261117.test.cjs",
+    "tests/offline-pending-race.test.cjs",
+    "tests/offline-queue-durability-auth-20261230.test.cjs",
+    "tests/offline-reconnect-pacing.test.cjs",
+    "tests/protected-feature-lock.test.mjs",
+    "tests/saliksik-cluster-faith-guided-path.test.mjs",
+    "tests/saliksik-cluster-private-member-session.test.cjs",
+    "tests/wall-network-feedback-20261117.test.mjs",
+    "tests/wall-network-navigation-20261117.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Open student work offline with a valid account lease. Queue one answer, reconnect and retain pending work until a matching receipt. Exclude faculty tools from the student path.",
+    "Replay Wall and Mentoring actions against the original account only. Confirm order, visibility loss, duplicate handling, timers and evidence checks.",
+    "Check grade reconciliation, private roster boundaries, SALIKSIK and ABAKA continuation and the compact network notice across the combined routes.",
+    "Project at most one proposed ₱5 per qualified verified new person on three different Manila days with no entitlement or financial writes. Keep weekly rank separate.",
+    "Before release, validate migrations and pending RPCs in authorized isolated staging and test the exact source on devices with rollback, cost and backend compatibility evidence.",
+    "Reject either platform if its compiled event display omits the MZB prize notice, consent choices, or separate confirmation. Leave participant terms and slots unchanged."
+  ],
+  "chosenApproach": "Forward-port existing DEV changes onto the current MAIN and register handlers in the existing foreground coordinator. Keep database proposals separately reviewable in the same draft.",
+  "selectionRationale": "Account-bound queue items and immutable server receipts survive lost responses. A disconnected teaching claim stays private for review when a trusted start and independent attendance cannot be established.",
+  "alternativeApproaches": [
+    "Merging old branch snapshots wholesale would drop newer release protections and import unrelated files.",
+    "Per-screen polling would duplicate requests and leave operations stranded after a restart."
+  ],
+  "preserveBehaviors": [
+    "No new paid services, release, forced update or financial activation. Keep event terms, immediate Join, activity-only slots, issued numbers, participant history and member data untouched.",
+    "Retain ordinary server, permission and security errors, existing official grade release and review controls, and cash settlement gates.",
+    "Keep release pins, rollback identities and the protected delivery sequence unchanged. Require new matching artifacts before promotion."
+  ],
+  "riskAreas": [
+    "wall-media",
+    "navigation-scroll",
+    "connect",
+    "faith-cluster",
+    "auth-privacy",
+    "classroom-quiz",
+    "app-runtime",
+    "navigation-auth",
+    "connect-ptt-calls",
+    "ads-finance-points",
+    "cluster-faith",
+    "quiz-classroom",
+    "backend-security",
+    "governance-lock",
+    "offline-replay",
+    "financial-integrity",
+    "release-identity",
+    "production-release"
+  ],
+  "regressionTests": [
+    "supabase/tests/classroom_smart_grade_import_access.sql",
+    "supabase/tests/genesis_offline_referral_rpc_security.sql",
+    "tests/bible-navigation-auth-network-bsoc-finance.test.mjs",
+    "tests/buklod-author-only-post-privacy-20261112.test.mjs",
+    "tests/buklod-wall-crash-escape-20261108.test.mjs",
+    "tests/buklod-wall-privacy-revocation-20261112.test.mjs",
+    "tests/classroom-smart-grade-import-20261216.test.mjs",
+    "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+    "tests/genesis-mentoring-verification-readback.test.cjs",
+    "tests/genesis-offline-wall-mentoring-classroom-auth-navigation.test.cjs",
+    "tests/genesis-release-v2.test.cjs",
+    "tests/offline-connect-faith.test.cjs",
+    "tests/offline-global-sync-quiet-20261117.test.cjs",
+    "tests/offline-pending-race.test.cjs",
+    "tests/offline-queue-durability-auth-20261230.test.cjs",
+    "tests/offline-reconnect-pacing.test.cjs",
+    "tests/protected-feature-lock.test.mjs",
+    "tests/saliksik-cluster-faith-guided-path.test.mjs",
+    "tests/saliksik-cluster-private-member-session.test.cjs",
+    "tests/wall-network-feedback-20261117.test.mjs",
+    "tests/wall-network-navigation-20261117.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Install account-bound replay in the existing coordinator and resume authorized lessons.",
+      "preservedBehaviors": [
+        "Keep one sync owner and bounded foreground work with account and scope checks."
+      ],
+      "tests": [
+        "tests/genesis-offline-wall-mentoring-classroom-auth-navigation.test.cjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Forward-port Wall discovery and add durable actions with visibility invalidation.",
+      "preservedBehaviors": [
+        "Keep one compressed image, 168-hour visibility, moderation, ads and existing scopes."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Integrate #1392 across the active routes and protect local state during account changes.",
+      "preservedBehaviors": [
+        "Keep ordinary auth, server and financial errors visible and protect user-specific screens."
+      ],
+      "tests": [
+        "tests/bible-navigation-auth-network-bsoc-finance.test.mjs"
+      ]
+    },
+    {
+      "id": "connect-ptt-calls",
+      "reason": "Guard text outbox and reuse bounded contact data while offline.",
+      "preservedBehaviors": [
+        "Calls and live privileges still require server checks."
+      ],
+      "tests": [
+        "tests/offline-connect-faith.test.cjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Separate transient network notices and add private referral review with disabled payment.",
+      "preservedBehaviors": [
+        "Keep original point claims, ad cadence, cash gates and zero automatic rewards."
+      ],
+      "tests": [
+        "tests/bible-navigation-auth-network-bsoc-finance.test.mjs"
+      ]
+    },
+    {
+      "id": "cluster-faith",
+      "reason": "Reuse the existing guided study and mentoring changes with account-bound replay.",
+      "preservedBehaviors": [
+        "Keep the faith opt-in, official lessons, time and evidence checks, independent confirmation and server approval."
+      ],
+      "tests": [
+        "tests/saliksik-cluster-faith-guided-path.test.mjs"
+      ]
+    },
+    {
+      "id": "quiz-classroom",
+      "reason": "Forward-port optional RLE, roster and score reconciliation and add student draft recovery.",
+      "preservedBehaviors": [
+        "Keep grades and uploads online. Check role, enrollment, version and deadline."
+      ],
+      "tests": [
+        "tests/classroom-smart-grade-import-20261216.test.mjs"
+      ]
+    },
+    {
+      "id": "backend-security",
+      "reason": "Require original actors and receipts for pending RPCs and limit referral projection to service access.",
+      "preservedBehaviors": [
+        "Deny anonymous writes and preserve existing validation and review."
+      ],
+      "tests": [
+        "supabase/tests/genesis_offline_referral_rpc_security.sql"
+      ]
+    },
+    {
+      "id": "governance-lock",
+      "reason": "Load locked React renderer and TypeScript dependencies for the two existing screen tests on this DEV PR.",
+      "preservedBehaviors": [
+        "Run every original gate with read-only permissions, locked dependencies and no install scripts or release actions."
+      ],
+      "tests": [
+        "tests/protected-feature-lock.test.mjs"
+      ]
+    },
+    {
+      "id": "production-release",
+      "reason": "Reuse the reviewed #1393 consent checks for both compiled platforms in the consolidated delivery guard.",
+      "preservedBehaviors": [
+        "Preserve source and artifact verification, event routes, rollback controls and all approval gates."
+      ],
+      "tests": [
+        "tests/genesis-release-v2.test.cjs"
+      ]
+    }
+  ]
+}

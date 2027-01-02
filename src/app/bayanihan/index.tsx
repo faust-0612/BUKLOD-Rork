@@ -1,3 +1,5 @@
+import { NO_NETWORK, offlineFailureWindow, isConnectivityFailure } from '@/lib/buklodNetworkQuality';
+import { BuklodNetworkNotice } from '@/components/BuklodNetworkNotice';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -97,6 +99,7 @@ export default function BayanihanScreen() {
   const [monthly, setMonthly] = useState<BuklodMonthlyEarnings | null>(null);
   const [qmpError, setQmpError] = useState('');
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
+  const summaryOutage = useRef(offlineFailureWindow());
   const ownerRef = useRef<string | null>(null);
   const requestRef = useRef(0);
   const inFlightRef = useRef(false);
@@ -134,14 +137,22 @@ export default function BayanihanScreen() {
       ]);
       if (request !== requestRef.current) return;
 
-      setReferralAudit(referralResult.status === 'fulfilled' ? referralResult.value : null);
-      setMonthly(monthlyResult.status === 'fulfilled' ? monthlyResult.value : null);
+      // Keep a previously verified, dated view in memory only for this account.
+      // Never mix it with a partial response or retain it across a denied read.
+      const retainSnapshot = ownerRef.current === userId && lastSyncedRef.current > 0 &&
+        [financialResult,communityResult,referralResult,monthlyResult].every(result =>
+          result.status === 'rejected' && isConnectivityFailure(result.reason));
+      if (!retainSnapshot) {
+        setReferralAudit(referralResult.status === 'fulfilled' ? referralResult.value : null);
+        setMonthly(monthlyResult.status === 'fulfilled' ? monthlyResult.value : null);
+      }
       const financialReady = financialResult.status === 'fulfilled'
         && financialResult.value.identity_ready === true;
       if (financialReady && financialResult.status === 'fulfilled') {
+        summaryOutage.current.reset();
         setSummary(financialResult.value);
       } else {
-        setSummary(null);
+        if (!retainSnapshot) setSummary(null);
         const reason = financialResult.status === 'rejected'
           ? financialResult.reason
           : new Error('Economy identity is not ready. Please retry.');
@@ -150,25 +161,27 @@ export default function BayanihanScreen() {
           fallbackTitle: t('economy.unavailable'),
           fallbackMessage: 'Your BUKLOD Economy summary could not be loaded right now.',
         });
-        setError('Your BUKLOD Economy summary could not be loaded right now. Pull down or tap Try Again.');
-        setSupportCode(feedback.supportCode ?? 'SYS-500');
-        void trackBuklodFeedbackEvent({
+        const disconnected = feedback.category === 'NETWORK_ERROR';
+        setError(disconnected ? NO_NETWORK : 'Your BUKLOD Economy summary could not be loaded right now. Pull down or tap Try Again.');
+        setSupportCode(disconnected ? null : feedback.supportCode ?? 'SYS-500');
+        if (!summaryOutage.current.defer(reason)) void trackBuklodFeedbackEvent({
           event: 'error_shown',
           category: feedback.category,
-          supportCode: feedback.supportCode ?? 'SYS-500',
+          supportCode: disconnected ? 'NET-100' : feedback.supportCode ?? 'SYS-500',
           route: '/bayanihan',
           feature: 'Economy / Bayanihan',
           outcome: 'summary_load_failed',
         });
       }
 
+      if (retainSnapshot) return;
       const communityReady = communityResult.status === 'fulfilled'
         && communityQmpMetrics(communityResult.value) !== null;
       if (communityReady && communityResult.status === 'fulfilled') {
         setContribution(communityResult.value);
       } else {
         setContribution(null);
-        setQmpError('Community QMP could not be verified. Pull down or tap Retry; missing data is not zero.');
+        setQmpError(communityResult.status === 'rejected' && isConnectivityFailure(communityResult.reason) ? NO_NETWORK : 'Community QMP could not be verified. Pull down or tap Retry; missing data is not zero.');
       }
       if (financialReady && communityReady) {
         lastSyncedRef.current = Date.now();
@@ -185,6 +198,7 @@ export default function BayanihanScreen() {
   useFocusEffect(useCallback(() => {
     if (ownerRef.current !== userId) {
       ownerRef.current = userId;
+      summaryOutage.current.reset();
       ++requestRef.current;
       lastSyncedRef.current = 0;
       setSummary(null);
@@ -259,11 +273,13 @@ export default function BayanihanScreen() {
           <ActivityIndicator color="#275D45" />
           <Text style={styles.stateText}>{t('economy.loading')}</Text>
         </View>
+      ) : error === NO_NETWORK && !summary && (!qmpError || qmpError === NO_NETWORK) ? (
+        <BuklodNetworkNotice retry={() => void load(true)} />
       ) : error && !summary ? (
         <View style={styles.stateCard}>
           <MaterialCommunityIcons name="alert-circle-outline" size={28} color="#9B5A17" />
           <Text style={styles.stateTitle}>{t('economy.unavailable')}</Text>
-          <Text style={styles.stateText}>{error}</Text>
+          <Text style={styles.stateText}>{error === NO_NETWORK && qmpError ? qmpError : error}</Text>
           {!!supportCode && (
             <Text style={styles.supportCode}>Support code: {supportCode}</Text>
           )}
@@ -298,6 +314,7 @@ export default function BayanihanScreen() {
         </View>
       ) : summary ? (
         <>
+          {error === NO_NETWORK ? <BuklodNetworkNotice retry={() => void load(true)} /> : null}
           <View style={styles.guard}>
             <MaterialCommunityIcons name="shield-check-outline" size={23} color="#275D45" />
             <View style={{ flex: 1 }}>
@@ -333,7 +350,7 @@ export default function BayanihanScreen() {
                 note="Participation only; no cash entitlement."
               />
             </View>
-            {qmpError ? (
+            {qmpError === NO_NETWORK ? <BuklodNetworkNotice retry={() => void load(true)} /> : qmpError ? (
               <Pressable onPress={() => void load(true)} style={styles.stateCard}>
                 <Text style={styles.stateText}>{qmpError} · Retry</Text>
               </Pressable>

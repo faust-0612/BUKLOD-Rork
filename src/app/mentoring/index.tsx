@@ -1,3 +1,7 @@
+import {useAuth} from '@/providers/AuthProvider';
+import {useNetwork} from '@/providers/NetworkProvider';
+import {OfflineLessonAnswers,PendingMentoring,useMentoringPending} from '@/components/BuklodMentoringDrafts';
+import {cachedReleases,saveReleases,type MentoringAction} from '@/lib/mentoringOffline';
 import {useLocalSearchParams} from 'expo-router';
 import {confirmSavedMentoringResponse} from '@/lib/buklodMentoringSubmission';
 import {BuklodMentoringIntegrityMemberCard} from '@/components/BuklodMentoringIntegrityCards';
@@ -141,7 +145,19 @@ function MentoringAudio({
 
 
 export default function MentoringScreen() {
-  const {integrityCaseId,releaseId,mentoringSessionId}=useLocalSearchParams<{integrityCaseId?:string;releaseId?:string;mentoringSessionId?:string}>();
+  const {user}=useAuth();
+  if(!user?.id)return null;
+  return <MemberReleases key={user.id} owner={user.id}/>;
+}
+
+function MemberReleases({owner}:{owner:string}) {
+  const {integrityCaseId,releaseId,mentoringSessionId,mentoringScopeId}=useLocalSearchParams<{integrityCaseId?:string;releaseId?:string;mentoringSessionId?:string;mentoringScopeId?:string}>();
+  const {online}=useNetwork();
+  const [cached,setCached]=useState(false);
+  const [warning,setWarning]=useState('');
+  const seq=React.useRef(0);
+  const pending=useMentoringPending(owner);
+
   const [
     rows,
     setRows,
@@ -195,31 +211,28 @@ export default function MentoringScreen() {
 
   const load = useCallback(
     async () => {
-      setLoading(true);
-
-      const {
-        data,
-        error,
-      } = await (
-        supabase as any
-      ).rpc(
-        'get_my_mentoring_releases_v2'
-      );
-
-      if (error) {
-        Alert.alert(
-          'BUKLOD Mentoring',
-          error.message
-        );
-
-        setRows([]);
-        setLoading(false);
-        return;
+      const current=++seq.current;
+      const local=await cachedReleases<Row>(owner);
+      if(current!==seq.current)return;
+      if(local){setRows(local.data);setCached(true);setLoading(false);}
+      setWarning('');
+      if(!online){
+        if(!local){setRows([]);setWarning('Connect once to prepare your assigned mentoring releases.');}
+        setLoading(false);return;
       }
-
-      const next =
-        (data ?? []) as Row[];
-
+      if(!local)setLoading(true);
+      const {data,error}=await (supabase as any).rpc('get_my_mentoring_releases_v2');
+      if(current!==seq.current)return;
+      if(error){
+        if(error.code==='42501'||error.code==='PGRST301'){
+          setRows([]);await saveReleases(owner,[]).catch(()=>undefined);
+        }
+        setWarning('Could not refresh your mentoring access.');setLoading(false);return;
+      }
+      if((await supabase.auth.getSession()).data.session?.user?.id!==owner||current!==seq.current)return;
+      const next=(data??[]) as Row[];
+      void saveReleases(owner,next).catch(()=>setWarning('Releases available online. Check device storage before going offline.'));
+      setCached(false);
       setRows(next);
 
       const answerMap:
@@ -256,12 +269,13 @@ export default function MentoringScreen() {
 
       setLoading(false);
     },
-    []
+    [owner,online]
   );
 
 
   useEffect(() => {
     void load();
+    return ()=>{seq.current++;};
   }, [load]);
 
 
@@ -437,7 +451,7 @@ export default function MentoringScreen() {
     );
 
     const {
-      error,
+      data:receipt,error,
     } = await (
       supabase as any
     ).rpc(
@@ -459,10 +473,10 @@ export default function MentoringScreen() {
 
     setBusyId(null);
 
-    if (error) {
+    if (error||typeof receipt!=='string'||!receipt) {
       return Alert.alert(
         'Could Not Submit',
-        error.message
+        error?.message||'No official response receipt yet. Refresh to check your saved answers.'
       );
     }
 
@@ -505,7 +519,8 @@ export default function MentoringScreen() {
       </Text>
 
 
-      <BuklodMentoringIntegrityMemberCard focusId={typeof integrityCaseId==='string'?integrityCaseId:undefined}/>
+      {online&&<BuklodMentoringIntegrityMemberCard focusId={typeof integrityCaseId==='string'?integrityCaseId:undefined}/>}
+      {!!warning&&<Text accessibilityRole="alert" style={shared.muted}>{warning}</Text>}
       <View style={styles.flow}>
         <Text style={styles.flowTitle}>
           LEARNING FLOW
@@ -527,7 +542,7 @@ export default function MentoringScreen() {
       )}
 
 
-      {!loading &&
+      {!loading && !warning &&
         !rows.some(row=>!releaseId||row.release_id===releaseId) && (
           <Card>
             <Text style={shared.muted}>
@@ -552,6 +567,10 @@ export default function MentoringScreen() {
                 row.generated_questions_en
               );
 
+        const queued=pending.filter(item=>{
+          const a=item.payload as MentoringAction;
+          return a.op==='answer'&&a.answer.kind==='release'&&a.answer.lessonId===row.release_id;
+        });
         const status =
           row.submission_status;
 
@@ -593,7 +612,7 @@ export default function MentoringScreen() {
               </Text>
 
 
-              {!!row.audio_url && (
+              {online&&!cached&&!!row.audio_url && (
                 <MentoringAudio
                   url={row.audio_url}
                 />
@@ -631,7 +650,12 @@ export default function MentoringScreen() {
               )}
 
 
-              {questions.length === 4 && (
+              {questions.length===4&&!locked&&(cached||!online)?
+                <OfflineLessonAnswers key={owner+':'+row.release_id+':'+(mentoringSessionId||'')} owner={owner}
+                  initial={{kind:'release',lessonId:row.release_id,scope:mentoringScopeId,sessionId:mentoringSessionId,
+                    questions,answers:Array.isArray(row.question_answers)&&row.question_answers.length===4?
+                      row.question_answers.map(String):['','','',''],reflection:row.reflection_text??'',revision:row.submitted_at}}/>:
+                queued.length?<PendingMentoring rows={queued}/>:questions.length === 4 && (
                 <>
                   <Text style={styles.qSection}>
                     FOUR REVIEW QUESTIONS

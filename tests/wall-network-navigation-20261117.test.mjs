@@ -8,6 +8,6 @@ test('Wall navigation and author/report actions remain unchanged by transient ne
   'const reportCommunityFailure=', 'router', 'useFocusEffect',
   'BuklodCommunityPostEngagement'
  ]) assert.ok(wall.includes(marker),marker);
- assert.match(wall,/\[showFeedback,wallNetworkStatus\]/);
- assert.match(wall,/\[user\?\.id,wallNetworkStatus,reportCommunityFailure\]/);
+ assert.match(wall,/\[showFeedback,wallNetworkStatus,isInternetReachable\]/);
+ assert.match(wall,/\[user\?\.id,reportCommunityFailure\]/);
 });

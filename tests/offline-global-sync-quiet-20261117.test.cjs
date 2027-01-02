@@ -45,7 +45,7 @@ test('providers do not show a busy state before finding replayable actions', () 
   const network = read('src/providers/NetworkProvider.tsx');
   const feature = read('src/providers/BuklodOfflineSyncProvider.tsx');
   assert.match(network, /if \(!\(await hasReplayableOfflineQueueItems\(options\?\.userId\)\)\) return;[\s\S]*setSyncing\(true\)/);
-  assert.match(feature, /if \(!online \|\| !\(await hasReplayablePendingActions\(\)\)\) \{[\s\S]*setSyncing\(true\)/);
+  assert.match(feature, /if \(!online \|\| !ownerUserId \|\|[\s\S]*!\(await hasReplayablePendingActions\(ownerUserId\)\)[\s\S]*setSyncing\(true\)/);
 });
 
 test('generic queue replay eligibility honors current account, due time and handler registration', async () => {
@@ -76,19 +76,19 @@ test('generic queue replay eligibility honors current account, due time and hand
 test('feature queue stays idle after exhausting retries without rewriting failed state', async () => {
   const db = storage();
   const queue = featureQueue(db);
-  assert.equal(await queue.hasReplayablePendingActions(), false);
+  assert.equal(await queue.hasReplayablePendingActions('account-a'), false);
   queue.registerPendingActionHandler('org_upsert_record', async () => {});
   await queue.enqueuePendingAction({
-    type: 'org_upsert_record', scopeKey: 'test', label: 'Saved item', payload: {},
+    type: 'org_upsert_record', ownerUserId: 'account-a', scopeKey: 'test', label: 'Saved item', payload: {},
   });
-  assert.equal(await queue.hasReplayablePendingActions(), true);
+  assert.equal(await queue.hasReplayablePendingActions('account-a'), true);
   await db.setItem('@buklod/offline/pending/v1', JSON.stringify([{
-    id: 'terminal', type: 'org_upsert_record', scopeKey: 'test', label: 'Saved item',
+    id: 'terminal', type: 'org_upsert_record', ownerUserId: 'account-a', scopeKey: 'test', label: 'Saved item',
     payload: {}, status: 'failed_to_sync', createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(), retryCount: 5,
   }]));
-  assert.equal(await queue.hasReplayablePendingActions(), false);
+  assert.equal(await queue.hasReplayablePendingActions('account-a'), false);
   const writes = db.writeCount();
-  await queue.flushPendingActions({ maxItems: 8 });
+  await queue.flushPendingActions({ ownerUserId: 'account-a', maxItems: 8 });
   assert.equal(db.writeCount(), writes, 'terminal failure should not trigger storage writes/notifications');
 });

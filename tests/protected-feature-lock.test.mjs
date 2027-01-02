@@ -193,3 +193,16 @@ test('Music QA loads locked dependencies before the mandatory focused suite', ()
     assert.ok(workflow.indexOf('node scripts/' + gate) > index);
   }
 });
+
+test('Genesis DEV screen regressions install the lockfile without relaxing the source gates',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/engineering-accountability.yml',import.meta.url),'utf8');
+  const step=workflow.split('      - name: ').find(section=>section.startsWith('Install locked dependencies for Genesis DEV screen regressions'));
+  assert.ok(step);
+  assert.match(step,/if: github\.head_ref == 'dev\/genesis-consolidated-20261231' && github\.base_ref == 'main'/);
+  assert.match(step,/run: npm ci --ignore-scripts --no-audit --no-fund/);
+  assert.doesNotMatch(step,/continue-on-error|secrets|publish|deploy|\|\|/);
+  assert.match(workflow,/permissions:\s+contents: read/);
+  for(const command of ['node scripts/protected-feature-lock.mjs','node scripts/engineering-regression-gate.mjs --run-focused-node-tests','node scripts/engineering-accountability-gate.mjs']){
+    assert.ok(workflow.indexOf(command)>workflow.indexOf(step),command);
+  }
+});

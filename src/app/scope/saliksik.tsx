@@ -6,6 +6,7 @@ import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {router,useLocalSearchParams} from 'expo-router';
 import {useAuth} from '@/providers/AuthProvider';
 import BuklodSaliksikResearchLab from '@/components/BuklodSaliksikResearchLab';
+import {buildSaliksikLearningPaths} from '@/lib/faithStudyJourney.mjs';
 import {
  saliksikCatalog,saliksikDetail,saliksikBegin,saliksikSubmit,
  saliksikMasterSubmit,saliksikMasterStatus,saliksikRequestCompleteManuscript,
@@ -37,6 +38,7 @@ export default function SaliksikInvestigationScreen(){
 }
 function MemberInvestigations({scopeId}:{scopeId:string}){
  const [catalog,setCatalog]=useState<SaliksikInvestigation[]>([]);
+ const [expandedPaths,setExpandedPaths]=useState<Record<string,boolean>>({});
  const [detail,setDetail]=useState<SaliksikDetail|null>(null);
  const [session,setSession]=useState<SaliksikSession|null>(null);
  const [answers,setAnswers]=useState<number[]>([]);
@@ -135,6 +137,11 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
  const close=()=>{setDetail(null);setSession(null);setResult(null);setMasterStatus(null);setMasterAnswers(['','','']);setAnswers([]);setError('');};
  const downloadManuscript=async(collectionId:string)=>{
   if(!active.current||busy)return;
+  // Also check the current collection at the action boundary. A deep link
+  // or stale button cannot ask for a receipt on an incomplete collection.
+  const path=collectionProgress.find(item=>item.id===collectionId);
+  const entries=path?.entries??[];
+  if(!path?.unlocked || !(entries.length===9&&entries.every(x=>x.completed)))return;
   setBusy(true);setError('');
   try{
    const receipt=await saliksikRequestCompleteManuscript(collectionId);
@@ -143,16 +150,16 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
   }catch(e){setError(errorText(e));}finally{setBusy(false);}
  };
  // Display only; SQL rechecks final immutable nine-part series.
- const collectionProgress=Array.from(new Set(catalog.map(x=>x.collection_id)))
-  .map(id=>{
-   const entries=catalog.filter(x=>x.collection_id===id);
-   return {
-    id,title:entries[0]?.collection_title??'SALIKSIK Manuscript',
-    done:entries.filter(x=>x.completed).length,
-    unlocked:entries.length===9&&entries.every(x=>x.completed),
-   };
-  });
+ const collectionProgress=buildSaliksikLearningPaths(catalog);
  const current=catalog.find(x=>x.id===detail?.id);
+ const currentPath=collectionProgress.find(path=>path.id===current?.collection_id);
+ const currentStep=currentPath&&current?currentPath.entries.findIndex(x=>x.id===current.id)+1:0;
+ const masterReady=Boolean(currentPath?.masterReady);
+ const guidedInstruction=detail?.tier==='discover'
+   ? 'Basahin muna ang passage at kilalanin kung ano talaga ang sinasabi nito, bago suriin ang interpretasyon.'
+   : detail?.tier==='investigate'
+   ? 'Balikan ang konteksto. Ikumpara ang mga posibleng paliwanag at piliin ang suportado ng teksto.'
+   : 'Bumuo ng sariling sagot sa research question, na may tiyak na biblical evidence, counterargument at aplikasyon.';
  const remediation:Record<string,string>={
   understanding:'Read the main thesis in short sections and explain each in your own words.',
   evidence:'Open the cited Bible passages and check whether each claim follows the text.',
@@ -182,38 +189,56 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
      <Text style={styles.small}>Hindi pa nailalathala o na-activate ang SALIKSIK. Ipapakita ang mga verified investigations kapag ready na.</Text>
    </View>:null}
    {collectionProgress.map(progress=><View key={'manuscript-'+progress.id} style={styles.card}>
-     <View style={styles.cardTop}>
-      <Text style={styles.tier}>COMPLETE MANUSCRIPT</Text>
-      <MaterialCommunityIcons name={progress.unlocked?'file-download-outline':'lock-outline'} color={green} size={24}/>
-     </View>
+     <Text style={styles.tier}>{progress.canonical?'RESEARCH QUESTION':'STUDY THEME'}</Text>
      <Text style={styles.cardTitle}>{progress.title}</Text>
-     <Text style={styles.small}>{progress.done} of 9 verified investigations.</Text>
-     <Text style={styles.small}>{progress.unlocked
-      ? 'Unlocked: original manuscript when redistribution is authorized, or the complete published study manuscript.'
-      : 'Complete all nine investigations to download. No Points claim is required.'}</Text>
-     <Pressable accessibilityRole="button"
-      accessibilityLabel={'Download complete manuscript: '+progress.title}
-      accessibilityState={{disabled:!progress.unlocked||busy}}
-      disabled={!progress.unlocked||busy}
-      style={[styles.primary,(!progress.unlocked||busy)&&styles.disabled]}
-      onPress={()=>void downloadManuscript(progress.id)}>
-      <MaterialCommunityIcons name={progress.unlocked?'download':'lock'} size={20} color="#fff"/>
-      <Text style={styles.primaryText}>{progress.unlocked?'DOWNLOAD COMPLETE MANUSCRIPT':'COMPLETE ALL 9 TO UNLOCK'}</Text>
+     <Text style={styles.small}>{progress.done} of 9 verified investigations · Tuklasin → Suriin → Unawain</Text>
+     {progress.next?<Pressable accessibilityRole="button" accessibilityLabel={'Continue research: '+progress.next.title}
+      disabled={busy} style={styles.primary} onPress={()=>void open(progress.next!)}>
+      <Text style={styles.primaryText}>CONTINUE • STEP {progress.entries.indexOf(progress.next)+1}</Text>
+      <Text style={styles.nextTitle}>{progress.next.title}</Text>
+     </Pressable>:null}
+     <Pressable accessibilityRole="button" accessibilityState={{expanded:Boolean(expandedPaths[progress.id])}}
+      onPress={()=>setExpandedPaths(old=>({...old,[progress.id]:!old[progress.id]}))}
+      style={styles.secondary}>
+      <Text style={styles.secondaryText}>{expandedPaths[progress.id]?'HIDE ALL INVESTIGATIONS':'VIEW ALL INVESTIGATIONS'}</Text>
      </Pressable>
-    </View>)}
-    {catalog.map(item=><Pressable key={item.id} style={styles.card}
-     accessibilityRole="button" onPress={()=>void open(item)}>
-     <View style={styles.cardTop}>
-      <Text style={styles.tier}>{item.tier.toUpperCase()} • +{item.points} points</Text>
-      <MaterialCommunityIcons name={item.completed?'check-decagram':'arrow-right'} size={23} color={green}/>
+     {expandedPaths[progress.id]&&progress.entries.map((item,index)=><Pressable key={item.id}
+      style={styles.step} accessibilityRole="button" disabled={busy} onPress={()=>void open(item)}>
+      <View style={styles.cardTop}>
+       <Text style={styles.tier}>STEP {index+1} · {item.tier.toUpperCase()} • +{item.points} points</Text>
+       <MaterialCommunityIcons name={item.completed?'check-decagram':item.tier==='master'&&!progress.masterReady?'lock-outline':'arrow-right'} size={22} color={green}/>
+      </View>
+      <Text style={styles.questionTitle}>{item.title}</Text>
+      <Text style={styles.small}>{item.summary}</Text>
+      <Text style={styles.hint}>{item.completed?'Completed • Points already verified':item.tier==='master'&&!progress.masterReady?'Study preview · complete the 8 objective investigations before submission':'Open investigation'}</Text>
+     </Pressable>)}
+     <View style={styles.note}>
+      <View style={styles.cardTop}>
+       <Text style={styles.tier}>COMPLETE MANUSCRIPT</Text>
+       <MaterialCommunityIcons name={progress.unlocked?'file-download-outline':'lock-outline'} color={green} size={24}/>
+      </View>
+      <Text style={styles.small}>{progress.unlocked
+       ? 'Unlocked: original manuscript when redistribution is authorized, or the complete published study manuscript.'
+       : 'Complete all nine investigations to download. No Points claim is required.'}</Text>
+      <Pressable accessibilityRole="button"
+       accessibilityLabel={'Download complete manuscript: '+progress.title}
+       accessibilityState={{disabled:!progress.unlocked||busy}}
+       disabled={!progress.unlocked||busy}
+       style={[styles.primary,(!progress.unlocked||busy)&&styles.disabled]}
+       onPress={()=>void downloadManuscript(progress.id)}>
+       <Text style={styles.primaryText}>{progress.unlocked?'DOWNLOAD COMPLETE MANUSCRIPT':'COMPLETE ALL 9 TO UNLOCK'}</Text>
+      </Pressable>
      </View>
-     <Text style={styles.cardTitle}>{item.title}</Text>
-     <Text style={styles.small}>{item.summary}</Text>
-     <Text style={styles.hint}>{item.completed?'Completed • Points already verified':'Open investigation • '+item.collection_title}</Text>
-    </Pressable>)}
+    </View>)}
   </View>:null}
   {detail&&!session&&!result?<View style={styles.card}>
+   {currentPath?<View style={styles.note}>
+    <Text style={styles.tier}>{currentPath.canonical?'RESEARCH QUESTION':'STUDY THEME'}</Text>
+    <Text style={styles.questionTitle}>{currentPath.title}</Text>
+    <Text style={styles.small}>Step {currentStep} of {currentPath.entries.length}</Text>
+   </View>:null}
    <Text style={styles.tier}>STUDY BEFORE ASSESSMENT</Text>
+   <Text style={styles.noteText}>{guidedInstruction}</Text>
    <Text selectable style={styles.lesson}>{detail.lesson_text}</Text>
    <Text style={styles.small}>Bible references: {(detail.scripture_refs??[]).join(' • ')||'Consult the cited source'}</Text>
    <View style={styles.note}><Text style={styles.noteText}>{detail.author_disclosure}</Text></View>
@@ -226,7 +251,7 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
       {masterStatus.score!==null?' • '+masterStatus.score+'/100':''}</Text>
       {masterStatus.feedback?<Text style={styles.noteText}>Reviewer feedback: {masterStatus.feedback}</Text>:null}
     </View>:null}
-    {masterStatus?.status==='pending'||current?.completed?
+    {!masterReady&&!masterStatus?.id&&!current?.completed?<Text style={styles.hint}>Study preview. Complete the 8 objective investigations first.</Text>:masterStatus?.status==='pending'||current?.completed?
       <Text style={styles.hint}>{current?.completed?'Written mastery verified. Claim your earned points in BUKLOD Points.':'Submission saved; automatic verification can be retried.'}</Text>:
       <>
        {[
@@ -285,8 +310,8 @@ function MemberInvestigations({scopeId}:{scopeId:string}){
        <Text key={key} style={styles.noteText}>• {nameOf(key)}: {remediation[key]}</Text>)}
      </View>:null}</>}
    {!result.passed?<Text style={styles.small}>Puwedeng mag-aral kahit kailan. Sa graded retake: 10-minute review interval at hanggang 3 failed attempts bawat Manila day upang maiwasan ang points farming.</Text>:null}
-   {!result.passed?<Pressable style={styles.primary} onPress={()=>{setResult(null);void start();}}>
-     <Text style={styles.primaryText}>REVIEW AND TRY AGAIN</Text></Pressable>:null}
+   {!result.passed?<Pressable style={styles.primary} onPress={()=>setResult(null)}>
+     <Text style={styles.primaryText}>RETURN TO STUDY</Text></Pressable>:null}
    <Pressable style={styles.secondary} onPress={close}><Text style={styles.secondaryText}>BACK TO INVESTIGATIONS</Text></Pressable>
   </View>:null}
   <Text style={styles.footer}>Learning progress is private. Exam keys remain server-only. Completed research is academic evidence; University Credits require separate Registrar policy. Points remain individually claimable.</Text>
@@ -303,6 +328,7 @@ const styles=StyleSheet.create({
  hint:{fontSize:12,fontWeight:'700',color:green},lesson:{fontSize:14,lineHeight:23,color:'#2C4535'},
  note:{padding:12,borderRadius:12,backgroundColor:'#EDF5EF'},noteText:{color:'#466854',fontSize:12,lineHeight:19},
  primary:{padding:15,borderRadius:12,backgroundColor:green,alignItems:'center'},
+ nextTitle:{color:'#fff',fontSize:13,textAlign:'center',marginTop:4},step:{borderTopWidth:1,borderTopColor:'#E2EAE4',paddingTop:10,gap:5},
  primaryText:{color:'#fff',fontWeight:'900',fontSize:12},disabled:{opacity:.55},
  question:{borderTopWidth:1,borderTopColor:'#E2EAE4',paddingTop:12,gap:7},
  questionTitle:{fontSize:14,fontWeight:'800',color:'#243C2E',lineHeight:20},

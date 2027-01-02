@@ -34,12 +34,16 @@ export type OfflineCacheRead<T> = {
 function safePart(value: string | null | undefined): string {
   return String(value ?? 'global')
     .trim()
-    .replace(/[^a-zA-Z0-9_.:-]/g, '_')
-    .slice(0, 140);
+    .replace(/[^a-zA-Z0-9_.:-]/gu, ch => encodeURIComponent(ch));
 }
 
 function storageKey(key: string, userId?: string | null): string {
   return `${CACHE_PREFIX}${safePart(userId)}/${safePart(key)}`;
+}
+
+function disposable(key: unknown): key is string {
+  return typeof key === 'string' && key.startsWith(CACHE_PREFIX) &&
+    !/\/(?:connect-outbox:|[^/]*(?:draft|outbox|pending)[-:])/i.test(key);
 }
 
 async function readIndex(): Promise<CacheIndexRow[]> {
@@ -47,7 +51,8 @@ async function readIndex(): Promise<CacheIndexRow[]> {
     const raw = await AsyncStorage.getItem(CACHE_INDEX_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.filter(row =>
+      disposable(row?.storageKey) && Number.isFinite(row.storedAt)) : [];
   } catch {
     return [];
   }
@@ -112,8 +117,14 @@ export async function setOfflineCache<T>(
     data,
   };
 
-  await AsyncStorage.setItem(target, JSON.stringify(envelope));
-  await touchIndex(target, now);
+  const encoded = JSON.stringify(envelope);
+  if (disposable(target) && encoded.length > 440_000) {
+    // Never replace newer content with an oversized, unreadable snapshot.
+    await AsyncStorage.removeItem(target);
+    return;
+  }
+  await AsyncStorage.setItem(target, encoded);
+  if (disposable(target)) await touchIndex(target, now);
 }
 
 export async function getOfflineCache<T>(
@@ -131,7 +142,8 @@ export async function getOfflineCache<T>(
     if (
       !parsed ||
       parsed.version !== 1 ||
-      typeof parsed.storedAt !== 'number' ||
+      !Number.isFinite(parsed.storedAt) || parsed.storedAt > Date.now() ||
+      !Number.isFinite(parsed.expiresAt) ||
       typeof parsed.expiresAt !== 'number'
     ) {
       return null;
@@ -163,11 +175,15 @@ export async function clearOfflineCacheForUser(
   userId?: string | null,
 ): Promise<void> {
   const prefix = `${CACHE_PREFIX}${safePart(userId)}/`;
-  const keys = await AsyncStorage.getAllKeys();
-  const matches = keys.filter((key) => key.startsWith(prefix));
-  if (matches.length) {
-    await AsyncStorage.multiRemove(matches);
-  }
+  await serializeIndexMutation(async () => {
+    const keys = await AsyncStorage.getAllKeys();
+    const matches = keys.filter(key => (key.startsWith(prefix) && disposable(key)) ||
+      key === 'buklod:scopes:v1:' + userId ||
+      key.startsWith('@buklod/offline/cache/v1/owner:' + userId + ':'));
+    if (matches.length) await AsyncStorage.multiRemove(matches);
+    const rows = await readIndex();
+    await AsyncStorage.setItem(CACHE_INDEX_KEY, JSON.stringify(rows.filter(row => !row.storageKey.startsWith(prefix))));
+  });
 }
 
 export async function pruneOfflineCache(options?: {
@@ -194,6 +210,24 @@ export async function pruneOfflineCache(options?: {
   });
 }
 
+const flights = new Map<string, Promise<unknown>>();
+export function offlineReadOnce<T>(userId: string, key: string, fetcher: () => Promise<T>): Promise<T> {
+  const id = storageKey(key, userId);
+  const pending = flights.get(id);
+  if (pending) return pending as Promise<T>;
+  const request = Promise.resolve().then(fetcher).finally(() => {
+    if (flights.get(id) === request) flights.delete(id);
+  });
+  flights.set(id, request);
+  return request;
+}
+
+export function accessRevoked(error: unknown): boolean {
+  const err = error as { code?: string; status?: number; message?: string };
+  return err?.code === '42501' || err?.status === 403 ||
+    /access denied|permission denied|not authorized|membership revoked|not a member/i.test(err?.message ?? '');
+}
+
 export async function staleWhileRevalidate<T>(args: {
   key: string;
   userId?: string | null;
@@ -211,7 +245,8 @@ export async function staleWhileRevalidate<T>(args: {
   });
 
   try {
-    const fresh = await args.fetcher();
+    if (cached && !cached.isStale) return { value: cached.data, source: 'cache', stale: false };
+    const fresh = await offlineReadOnce(args.userId ?? 'global', args.key, args.fetcher);
     await setOfflineCache(args.key, fresh, {
       userId: args.userId,
       ttlMs: args.ttlMs,
@@ -219,6 +254,10 @@ export async function staleWhileRevalidate<T>(args: {
     args.onFresh?.(fresh);
     return { value: fresh, source: 'network', stale: false };
   } catch (error) {
+    if (accessRevoked(error)) {
+      await removeOfflineCache(args.key, args.userId);
+      throw error;
+    }
     if (cached) {
       return {
         value: cached.data,

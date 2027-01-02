@@ -44,7 +44,9 @@ async function move(id){
 function verifyEventDisplay(bytes,platform) {
   for (const marker of ['Infinix HOT 60i 5G','Planned grand prize','Not open yet',
     'get_my_mzb_anniversary_2027_v1','get_my_buklod_bible_month_2027_v1',
-    '/events/mzb-anniversary','/faith/bible-month']) {
+    'save_my_mzb_2027_prize_choice_v1','PUBLISH PRIZE NOTICE','KEEP ORIGINAL TERMS',
+    'ACCEPT PHONE PROPOSAL','WITHDRAW FROM GIVEAWAY','APPLY AGREED CHANGE',
+    'No response means no consent.','/events/mzb-anniversary','/faith/bible-month']) {
     assert(bytes.includes(marker)||bytes.includes(Buffer.from(marker,'utf16le')),
       platform+' event display missing '+marker);
   }

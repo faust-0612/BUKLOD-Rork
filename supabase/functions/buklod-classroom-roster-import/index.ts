@@ -1,6 +1,7 @@
-import { createClient } from "npm:@supabase/supabase-js@2.112.2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.112.2";
 import * as XLSX from "npm:xlsx@0.18.5";
 import JSZip from "npm:jszip@3.10.1";
+import { wordGradeTables } from "../_shared/classroomGradeWord.mjs";
 import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
 
 const cors = {
@@ -82,6 +83,7 @@ function cleanName(value: string) {
     .replace(/\s+/g, " ")
     .trim();
   if (!candidate || candidate.length < 3 || candidate.length > 120) return "";
+  if (/^(?:(?:student|learner|full)\s*)?name$/i.test(candidate)) return "";
   if (blockedLine.test(candidate) || /https?:|www\.|\S+@\S+\.\S+/i.test(candidate)) return "";
   if (!/[A-Za-zÀ-ÿ]{2}/.test(candidate)) return "";
   if (candidate.split(/\s+/).length > 8) return "";
@@ -231,7 +233,7 @@ async function extractRows(bytes: Uint8Array, name: string, mime: string) {
   return dedupeAndSort(textToRows(new TextDecoder().decode(bytes)));
 }
 
-async function loadProfiles(admin: ReturnType<typeof createClient>) {
+async function loadProfiles(admin: SupabaseClient) {
   const people: Person[] = [];
   for (let start = 0; start < 50000; start += 1000) {
     const { data, error } = await admin.from("profiles")
@@ -269,6 +271,52 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const classroomId = String(body?.classroom_id || "");
+    // Grade-table mode is preview-only. No storage writes, enrollment changes or external AI.
+    if (body?.mode === "grade_tables") {
+      const source = body?.base64;
+      const filename = String(body?.name || "");
+      if (!classroomId || !/\.docx$/i.test(filename) || typeof source !== "string" || source.length > 2796204)
+        return json({ error: "Choose a DOCX file no larger than 2 MB." }, 400);
+      // Use the caller's live grade authorization, including revocation and
+      // gradebook permissions. A valid classroom can have an empty roster.
+      const { data: owned, error: ownedError } = await userClient
+        .rpc("buklod_classroom_grade_import_roster_v1", { p_classroom_id: classroomId })
+        .select("roster_member_id").limit(1);
+      if (ownedError || !Array.isArray(owned)) return json({ error: "Active classroom ownership required." }, 403);
+      try {
+        const bytes = Uint8Array.from(atob(source), ch => ch.charCodeAt(0));
+        if (bytes.length > 2097152) return json({ error: "DOCX exceeds 2 MB." }, 413);
+        const zip = await JSZip.loadAsync(bytes);
+        if (Object.keys(zip.files).length > 250) return json({ error: "Word archive has too many entries." }, 413);
+        const entry = zip.file("word/document.xml");
+        if (!entry) return json({ error: "Word document XML is missing." }, 400);
+        // JSZip 3.10.1 exposes internalStream at runtime but its entry type
+        // omits it. Never fall back to unbounded decompression.
+        if (!("internalStream" in entry) || typeof entry.internalStream !== "function") {
+          return json({ error: "Bounded Word extraction is unavailable." }, 400);
+        }
+        const stream: JSZip.JSZipStreamHelper<Uint8Array> = entry.internalStream("uint8array");
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        await new Promise<void>((resolve, reject) => {
+          stream.on("data", (chunk: Uint8Array) => {
+            total += chunk.byteLength;
+            if (total > 2000000) { stream.pause(); reject(new Error("Word XML exceeds safe limit.")); return; }
+            chunks.push(chunk);
+          });
+          stream.on("error", reject);
+          stream.on("end", resolve);
+          stream.resume();
+        });
+        const xml = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) { xml.set(chunk, offset); offset += chunk.byteLength; }
+        return json({ sheets: wordGradeTables(new TextDecoder().decode(xml), filename) });
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : "Word table extraction failed." }, 400);
+      }
+    }
+
     const bucket = String(body?.bucket || "buklod-classroom");
     const path = String(body?.path || "");
     const name = String(body?.name || "roster");
@@ -280,7 +328,13 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Roster import path is invalid." }, 400);
     }
 
-    const { data: canManage, error: manageError } = await userClient.rpc("buklod_education_faculty_can_manage_classroom_v3", { p_classroom_id: classroomId });
+    const importRoster = (rows: unknown[] | null) => admin.rpc("buklod_classroom_roster_import_service_v1", {
+      p_faculty_id: user.id,
+      p_classroom_id: classroomId,
+      p_source_file_name: name,
+      p_rows: rows,
+    });
+    const { data: canManage, error: manageError } = await importRoster(null);
     if (manageError || canManage !== true) return json({ error: "Faculty access required" }, 403);
 
     const { data: file, error: fileError } = await admin.storage.from(bucket).download(path);
@@ -336,12 +390,8 @@ Deno.serve(async (req: Request) => {
         };
       });
 
-      const { data: persisted, error: persistError } = await admin.rpc("buklod_classroom_roster_import_service_v1", {
-        p_faculty_id: user.id,
-        p_classroom_id: classroomId,
-        p_source_file_name: name,
-        p_rows: rows,
-      });
+      const { data: persisted, error: persistError } = await importRoster(rows);
+      if (persistError?.code === "42501") return json({ error: "Faculty access required" }, 403);
       if (persistError) throw persistError;
       return json({ rows, count: rows.length, result: persisted });
     } finally {

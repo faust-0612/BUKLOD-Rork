@@ -109,17 +109,18 @@ test('feature pending queue drains eight actions per wave and preserves remainin
   for (let i = 0; i < 17; i++) {
     await queue.enqueuePendingAction({
       type: 'org_upsert_record',
+      ownerUserId: 'account-a',
       scopeKey: 'scope-a',
       label: 'Saved draft ' + i,
       payload: { index: i },
     });
   }
-  assert.deepEqual(await queue.flushPendingActions({ maxItems: 8 }), { processed: 8, failed: 0 });
-  assert.equal((await queue.listPendingActions()).length, 9);
-  assert.deepEqual(await queue.flushPendingActions({ maxItems: 8 }), { processed: 8, failed: 0 });
-  assert.equal((await queue.listPendingActions()).length, 1);
-  assert.deepEqual(await queue.flushPendingActions({ maxItems: 8 }), { processed: 1, failed: 0 });
-  assert.equal((await queue.listPendingActions()).length, 0);
+  assert.deepEqual(await queue.flushPendingActions({ ownerUserId: 'account-a', maxItems: 8 }), { processed: 8, failed: 0 });
+  assert.equal((await queue.listPendingActions('account-a')).length, 9);
+  assert.deepEqual(await queue.flushPendingActions({ ownerUserId: 'account-a', maxItems: 8 }), { processed: 8, failed: 0 });
+  assert.equal((await queue.listPendingActions('account-a')).length, 1);
+  assert.deepEqual(await queue.flushPendingActions({ ownerUserId: 'account-a', maxItems: 8 }), { processed: 1, failed: 0 });
+  assert.equal((await queue.listPendingActions('account-a')).length, 0);
   assert.deepEqual(delivered, Array.from({ length: 17 }, (_, i) => i));
 });
 
@@ -134,7 +135,7 @@ test('coordinator staggers foreground/reconnection waves and caps both queue dra
   assert.match(coordinator, /const scheduleSync = useCallback\(\(\) => \{/);
   assert.match(coordinator, /clearTimeout\(scheduledSyncTimerRef\.current\)/);
   assert.match(network, /maxItems: options\?\.maxItems/);
-  assert.match(offline, /flushPendingActions\(\{ maxItems: options\?\.maxItems \}\)/);
+  assert.match(offline, /flushPendingActions\(\{ ownerUserId, maxItems: options\?\.maxItems \}\)/);
   assert.match(coordinator, /MIN_SYNC_GAP_MS = 5_000/);
 });
 

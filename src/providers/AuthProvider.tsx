@@ -16,6 +16,7 @@ import {
   readPersistedSupabaseSession,
   writeAuthSnapshot,
 } from '@/lib/buklodAuthSnapshot';
+import { clearOfflineCacheForUser } from '@/lib/offlineCache';
 import { cachedQuery } from '@/lib/performance';
 import { useNetwork } from '@/providers/NetworkProvider';
 import { mayRestoreOfflineAuthSnapshot } from '@/lib/buklodPolicyAuthGuard';
@@ -182,6 +183,7 @@ export function AuthProvider({
       );
     }
 
+    if (sessionUserIdRef.current !== userId) return [];
     if (!data) {
       const fallback: AppRole[] =
         legacyRole === 'system_admin'
@@ -268,11 +270,12 @@ export function AuthProvider({
           'Verification load failed:',
           String(error?.message ?? error ?? 'Verification request failed.')
         );
-        setMembershipState('pending');
+        if (sessionUserIdRef.current === userId) setMembershipState('pending');
         return;
       }
     }
 
+    if (sessionUserIdRef.current !== userId) return;
     if (isVerified === true) {
       setMembershipState('ready');
       return;
@@ -307,6 +310,7 @@ export function AuthProvider({
         },
       );
 
+      if (sessionUserIdRef.current !== userId) return;
       if (status === 'rejected') {
         setMembershipState('rejected');
         return;
@@ -318,6 +322,7 @@ export function AuthProvider({
         'Membership load failed:',
         String(error?.message ?? error ?? 'Membership request failed.')
       );
+      if (sessionUserIdRef.current !== userId) return;
       setMembershipState((current) =>
         current === 'loading' ? 'pending' : current
       );
@@ -337,6 +342,7 @@ export function AuthProvider({
     }
 
     const cachedSnapshot = await readAuthSnapshot(userId);
+    if (sessionUserIdRef.current !== userId) return;
     if (cachedSnapshot) {
       setProfile(cachedSnapshot.profile as Profile);
       setRoles(
@@ -402,7 +408,7 @@ export function AuthProvider({
         String(error?.message ?? error ?? 'Profile request failed.')
       );
 
-      if (cachedSnapshot) {
+      if (cachedSnapshot || sessionUserIdRef.current !== userId) {
         return;
       }
 
@@ -412,6 +418,7 @@ export function AuthProvider({
       return;
     }
 
+    if (sessionUserIdRef.current !== userId || nextProfile?.id !== userId) return;
     setProfile(nextProfile);
 
     /*
@@ -433,6 +440,7 @@ export function AuthProvider({
       ),
     ]);
 
+    if (sessionUserIdRef.current !== userId) return;
     await writeAuthSnapshot(userId, {
       profile: nextProfile,
       roles: nextRoles,
@@ -442,6 +450,26 @@ export function AuthProvider({
           : 'pending',
     });
   };
+
+  // The SDK may be waiting on an expired token refresh. A confirmed airplane
+  // mode boot can release navigation using only leased, same-owner local data.
+  // The online recovery effect below still requires an SDK session.
+  useEffect(() => {
+    if (!mayRestoreOfflineAuthSnapshot(networkStatus) || bootstrappedRef.current) return;
+    let cancelled = false;
+    void readPersistedSupabaseSession().then(local => {
+      if (cancelled || !local || bootstrappedRef.current ||
+          !mayRestoreOfflineAuthSnapshot(networkStatusRef.current)) return;
+      bootstrappedRef.current = true;
+      sessionUserIdRef.current = local.user.id;
+      offlineSnapshotPendingRef.current = true;
+      setSession(local);
+      setOfflineRecoveryVersion(v => v + 1);
+      setLoading(false);
+      void loadProfile(local.user.id, false, false);
+    });
+    return () => { cancelled = true; };
+  }, [networkStatus]);
 
   useEffect(() => {
     let disposed = false;
@@ -472,6 +500,7 @@ export function AuthProvider({
           !data.session && mayRestoreOfflineAuthSnapshot(networkStatusRef.current)
             ? await readPersistedSupabaseSession()
             : null;
+        if (disposed || bootstrappedRef.current) return;
         const nextSession = data.session ?? offlineSnapshot;
         offlineSnapshotPendingRef.current = Boolean(offlineSnapshot);
         if (offlineSnapshot) setOfflineRecoveryVersion(version => version + 1);
@@ -522,6 +551,7 @@ export function AuthProvider({
           ? await readPersistedSupabaseSession()
           : null;
 
+        if (disposed || bootstrappedRef.current) return;
         if (persisted?.user?.id) {
           offlineSnapshotPendingRef.current = true;
           setOfflineRecoveryVersion(version => version + 1);
@@ -552,7 +582,7 @@ export function AuthProvider({
 
           const nextUserId =
             nextSession?.user?.id ?? null;
-          if (_event === 'SIGNED_OUT' || nextSession) {
+          if (_event !== 'INITIAL_SESSION' && (_event === 'SIGNED_OUT' || nextSession)) {
             offlineSnapshotPendingRef.current = false;
           }
 
@@ -567,6 +597,13 @@ export function AuthProvider({
           const previousUserId =
             sessionUserIdRef.current;
 
+          if (previousUserId && previousUserId !== nextUserId) {
+            void clearAuthSnapshot(previousUserId);
+            void clearOfflineCacheForUser(previousUserId).catch(() => undefined);
+            setProfile(null);
+            setRoles([]);
+            setMembershipState('loading');
+          }
           setSession(nextSession);
           sessionUserIdRef.current =
             nextUserId;
@@ -575,7 +612,6 @@ export function AuthProvider({
             _event === 'SIGNED_OUT' ||
             !nextUserId
           ) {
-            void clearAuthSnapshot(previousUserId);
             setProfile(null);
             setRoles([]);
             setMembershipState('none');
@@ -828,9 +864,9 @@ export function AuthProvider({
         setMembershipState('none');
         setLoading(false);
 
-        await clearAuthSnapshot(
-          currentUserId
-        );
+        offlineSnapshotPendingRef.current = false;
+        await clearAuthSnapshot(currentUserId);
+        if (currentUserId) void clearOfflineCacheForUser(currentUserId).catch(() => undefined);
 
         const { error } =
           await signOutBuklodResilient();

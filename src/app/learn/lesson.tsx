@@ -1,3 +1,6 @@
+import {OfflineLessonAnswers,PendingMentoring,useMentoringPending} from '@/components/BuklodMentoringDrafts';
+import {type MentoringAction} from '@/lib/mentoringOffline';
+import {pickGeneratedQuestions} from '@/lib/buklodQuestionEngine';
 import { LearningQuestionResponse } from '@/components/LearningQuestionResponse';
 import {
   BuklodAnswerValidationGate,
@@ -52,17 +55,21 @@ function isTransientLessonReadError(error: unknown): boolean {
 }
 
 export default function LessonDetail() {
-  const { lessonId, enrollmentId, trackLessonId, mentoringSessionId } =
+  const { lessonId, enrollmentId, trackLessonId, mentoringSessionId, mentoringScopeId } =
     useLocalSearchParams<{
       lessonId: string;
       enrollmentId: string;
       trackLessonId: string;
-      mentoringSessionId?: string;
+      mentoringSessionId?: string; mentoringScopeId?: string;
     }>();
 
   const { user } = useAuth();
   const { online } = useNetwork();
   const accountId = user?.id ?? '';
+  const pendingAnswers=useMentoringPending(accountId).filter(r=>{
+    const a=r.payload as MentoringAction;
+    return a.op==='answer'&&a.answer.kind==='canonical'&&a.answer.lessonId===lessonId;
+  });
   const [offlineReadOnly, setOfflineReadOnly] = useState(false);
   const [offlineContentOwner, setOfflineContentOwner] = useState('');
   const [lessonOwner, setLessonOwner] = useState('');
@@ -149,7 +156,7 @@ export default function LessonDetail() {
         userId: accountId, allowStale: true,
       });
       if (!saved?.data?.lesson || saved.data.lesson.id !== readingId ||
-          !Number.isFinite(saved.storedAt) ||
+          !Number.isFinite(saved.storedAt) || saved.storedAt>Date.now() ||
           Date.now() - saved.storedAt > 14 * 24 * 60 * 60 * 1000) return false;
       setLesson(saved.data.lesson);
       setLessonOwner(accountId);
@@ -160,7 +167,7 @@ export default function LessonDetail() {
       setLessonAccess(null);
       setOfflineReadOnly(true);
       setOfflineContentOwner(accountId);
-      setLoadMessage('Saved lesson · read-only until connected');
+      setLoadMessage('Saved lesson · verification requires a connection');
       setLoadState('ready');
       return true;
     };
@@ -648,11 +655,13 @@ export default function LessonDetail() {
 
   if (offlineReadOnly && lesson && accountId && offlineContentOwner === accountId &&
       lesson.id === (trackLessonId || lessonId)) {
+    const savedQuestions=pickGeneratedQuestions({fil:lesson.generated_questions_fil,en:lesson.generated_questions_en});
+    const canAnswer=isFormation&&!!enrollmentId&&!trackLessonId&&savedQuestions.length===4&&officialStatus!=='approved';
     return (
       <SafeAreaView style={shared.screen} edges={['top', 'bottom']}>
         <ScrollView contentContainerStyle={shared.content}>
           <Text style={shared.muted}>
-            SAVED OFFLINE · READING ONLY
+            SAVED OFFLINE · {canAnswer?'DRAFTS AVAILABLE':'READING ONLY'}
           </Text>
           <Text style={shared.h1}>{String(lesson.title ?? 'BUKLOD Lesson')}</Text>
           {!!lesson.scripture_reference && (
@@ -673,6 +682,9 @@ export default function LessonDetail() {
               <Text style={shared.body}>{String(lesson.assignment_prompt)}</Text>
             </Card>
           )}
+          {canAnswer&&<OfflineLessonAnswers key={accountId+':'+lessonId+':'+(mentoringSessionId||'')}
+            owner={accountId} initial={{kind:'canonical',lessonId,enrollmentId,scope:mentoringScopeId,
+            sessionId:mentoringSessionId,questions:savedQuestions,answers:['','','',''],reflection:''}}/>}
           <Text style={shared.muted}>
             Reading is available offline. Checking, submissions, and BUKLOD Points
             require an online connection and server verification.
@@ -750,7 +762,8 @@ export default function LessonDetail() {
           lesson?.generated_questions_fil
         ) &&
         lesson.generated_questions_fil.length === 4 && (
-          <LearningQuestionResponse
+          pendingAnswers.length?<PendingMentoring rows={pendingAnswers}/>:<LearningQuestionResponse
+            key={accountId+':'+lessonId+':'+(mentoringSessionId||'')}
             lesson={lesson}
             enrollmentId={enrollmentId}
             onSubmitted={async()=>{

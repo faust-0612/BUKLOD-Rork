@@ -32,6 +32,10 @@ test('focused Mentoring session reads only exact eligible server verification an
   },
  };
  const ports={react:React,'react-native':Object.fromEntries(['View','Text','TextInput','Pressable','ActivityIndicator'].map(x=>[x,x])),
+  '@/providers/AuthProvider':{useAuth:()=>({user:{id:current}})},
+  '@/providers/NetworkProvider':{useNetwork:()=>({online:true})},
+  '@/lib/mentoringOffline':{cachedMentoringContext:async()=>null,saveMentoringContext:async()=>{},readLocalSession:async()=>null},
+  '@/components/BuklodMentoringDrafts':{useMentoringPending:()=>[],PendingMentoring:()=>null},
   'expo-crypto':{randomUUID:()=>session},'expo-image-picker':{},'expo-image-manipulator':{},'base64-arraybuffer':{},
   'expo-router':{router:{},useFocusEffect:fn=>React.useEffect(fn,[fn])},'@/lib/supabase':{supabase}};
  const file='src/components/BuklodTimedMentoringCard.tsx';

@@ -1,3 +1,5 @@
+import { NO_NETWORK, isConnectivityFailure, offlineFailureWindow } from '@/lib/buklodNetworkQuality';
+import { BuklodNetworkNotice } from '@/components/BuklodNetworkNotice';
 import React, {
   useCallback,
   useEffect,
@@ -644,6 +646,7 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
   const [lastSuccess, setLastSuccess] = useState<{ label: string; points: number } | null>(null);
   const [celebrationActive, setCelebrationActive] = useState(false);
   const [loading, setLoading] = useState(!initialCache);
+  const dashboardOutage = useRef(offlineFailureWindow());
   const [dashboardError, setDashboardError] = useState('');
   const [dashboardSupportCode, setDashboardSupportCode] =
     useState<string | null>(null);
@@ -741,10 +744,10 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
       const result = await dashboardRequest;
       if (result.error) throw result.error;
       const nextDashboard = result.value;
+      dashboardOutage.current.reset();
       setDashboard(nextDashboard);
       freshDashboard = nextDashboard;
     } catch (error) {
-      console.warn('BUKLOD Points dashboard could not be loaded.');
       const feedback = buildBuklodUserFeedback(
         error,
         {
@@ -755,14 +758,14 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
         },
       );
       // Preserve the previously loaded snapshot on transient network errors.
-      setDashboardError(
-        "BUKLOD couldn't load your Points dashboard right now. Your existing points are unchanged.",
-      );
-      setDashboardSupportCode(feedback.supportCode ?? 'SYS-500');
-      void trackBuklodFeedbackEvent({
+      const disconnected = feedback.category === 'NETWORK_ERROR';
+      setDashboardError(disconnected ? NO_NETWORK :
+        "BUKLOD couldn't load your Points dashboard right now. Your existing points are unchanged.");
+      setDashboardSupportCode(disconnected ? null : feedback.supportCode ?? 'SYS-500');
+      if (!dashboardOutage.current.defer(error)) void trackBuklodFeedbackEvent({
         event: 'error_shown',
         category: feedback.category,
-        supportCode: feedback.supportCode ?? 'SYS-500',
+        supportCode: disconnected ? 'NET-100' : feedback.supportCode ?? 'SYS-500',
         route: '/points',
         feature: 'Points',
         outcome: 'points_dashboard_failed',
@@ -776,10 +779,11 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
       setClaimGroups(groups);
       freshGroups = groups;
     } catch (error) {
-      const technical = normalizeErrorMessage(error);
-      console.warn('BUKLOD claim groups:', technical);
-      setClaimTechnicalError(technical);
-      setClaimError('Claimable activities could not be refreshed. Pull down to try again.');
+      if (isConnectivityFailure(error)) setClaimError(previous => previous ?? NO_NETWORK);
+      else {
+        setClaimTechnicalError(normalizeErrorMessage(error));
+        setClaimError('Claimable activities could not be refreshed. Pull down to try again.');
+      }
     }
 
     try {
@@ -790,8 +794,8 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
       setHasMoreClaims(cards.length === 100);
       freshClaims = cards;
     } catch (error) {
-      console.warn('BUKLOD individual claim cards:', normalizeErrorMessage(error));
-      setClaimError('Could not load individual claim buttons. Refresh to try again.');
+      if (isConnectivityFailure(error)) setClaimError(previous => previous ?? NO_NETWORK);
+      else setClaimError('Could not load individual claim buttons. Refresh to try again.');
     }
     try {
       const result = await bonusRequest;
@@ -1045,6 +1049,14 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
     );
   }
 
+  if (!dashboard && dashboardError === NO_NETWORK && (!claimError || claimError === NO_NETWORK)) {
+    return <View style={[shared.screen, styles.loadingScreen]}>
+      <BuklodNetworkNotice />
+      <Pressable onPress={() => void refresh()} style={styles.dashboardRetry}>
+        <Text style={styles.dashboardRetryText}>TRY AGAIN</Text>
+      </Pressable>
+    </View>;
+  }
   if (!dashboard) {
     return (
       <View style={[shared.screen, styles.loadingScreen]}>
@@ -1055,7 +1067,7 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
         />
         <Text style={styles.loadingTitle}>BUKLOD Points unavailable</Text>
         <Text style={styles.dashboardErrorText}>
-          {dashboardError ||
+          {(dashboardError === NO_NETWORK && claimError ? claimError : dashboardError) ||
             "BUKLOD couldn't load your Points dashboard right now."}
         </Text>
         {!!dashboardSupportCode && (
@@ -1310,7 +1322,8 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
           </Pressable>
         ) : null}
 
-        {claimError ? (
+        {claimError === NO_NETWORK || (!claimError && dashboardError === NO_NETWORK)
+          ? <BuklodNetworkNotice retry={() => void refresh()} /> : claimError ? (
           <View style={styles.errorCard}>
             <View style={styles.errorIcon}>
               <MaterialCommunityIcons name="alert-circle-outline" size={21} color={COLORS.danger} />

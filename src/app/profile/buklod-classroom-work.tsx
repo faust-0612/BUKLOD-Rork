@@ -1,5 +1,14 @@
 import { launchResilientMediaLibrary } from '@/lib/buklodResilientMediaPicker';
-import { useCallback, useMemo, useState } from 'react';
+import { useAuth } from '@/providers/AuthProvider';
+import { useNetwork } from '@/providers/NetworkProvider';
+import { classroomRole } from '@/lib/education/classroomRoles.mjs';
+import {
+  readStudentTasks, saveStudentTasks, forgetStudentTasks, readStudentDrafts, clearStudentDraft,
+  saveStudentDraft, pendingStudentAnswer, queueStudentAnswer, subscribeStudentReceipt,
+} from '@/lib/education/classroomOffline';
+import { subscribeOfflineQueue, getAccountRecoveryItems, retryStoppedAction, type OfflineQueueItem } from '@/lib/offlineSyncQueue';
+import { isConnectivityFailure, requestFailureMessage } from '@/lib/buklodNetworkQuality';
+import { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -39,6 +48,8 @@ type Assignment = {
   closes_at: string | null;
   status: string;
   created_at: string;
+  updated_at: string;
+  available_from: string|null;
 };
 type Submission = {
   id: string;
@@ -89,6 +100,20 @@ export default function BuklodClassroomWorkScreen() {
   const classroomId = String(params.id ?? '');
   const classroomName = String(params.name ?? 'Classroom');
 
+  const {user}=useAuth();
+  if (!user || !classroomId) return null;
+  return <WorkSession key={user.id+':'+classroomId} owner={user.id} classroomId={classroomId} classroomName={classroomName}/>;
+}
+
+function WorkSession({owner,classroomId,classroomName}:{owner:string;classroomId:string;classroomName:string}){
+  const {online,syncNow}=useNetwork();
+  const generation=useRef(0);
+  const sending=useRef(false);
+  const [message,setMessage]=useState('');
+  const [expires,setExpires]=useState(0);
+  const [queue,setQueue]=useState<OfflineQueueItem[]>([]);
+  useEffect(()=>subscribeOfflineQueue(({items})=>setQueue(items.filter(item=>pendingStudentAnswer(item,owner,classroomId)))),[owner,classroomId]);
+  const pending=(id:string)=>queue.find(item=>pendingStudentAnswer(item,owner,classroomId)?.task===id);
   const [context, setContext] = useState<Context | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -112,24 +137,63 @@ export default function BuklodClassroomWorkScreen() {
   const [gradeFeedback, setGradeFeedback] = useState<Record<string, string>>({});
 
   const isFaculty = context?.role === 'FACULTY';
+  useEffect(()=>subscribeStudentReceipt(a=>{
+    if(a.owner!==owner || a.room!==classroomId || context?.role!=='STUDENT')return;
+    setResponseText(old=>old[a.task]===a.text ? {...old,[a.task]:''} : old);
+    setResponseLink(old=>old[a.task]===a.link ? {...old,[a.task]:''} : old);
+    setSubmissions(old=>old.some(row=>row.id===a.operation) ? old : [{
+      id:a.operation, assignment_id:a.task, student_user_id:a.owner, attempt_no:a.attempt,
+      text_response:a.text, link_url:a.link, status:'SUBMITTED', submitted_at:a.submittedAt,
+      ai_suggested_score:null, ai_suggested_feedback:null, score:null, faculty_feedback:null,
+    },...old]);
+    setMessage('Submission confirmed by Classroom.');
+  }),[owner,classroomId,context?.role]);
 
   const load = useCallback(async () => {
-    if (!classroomId) return;
+    const current=++generation.current;
+    const reset=()=>{
+      setContext(null);setAssignments([]);setSubmissions([]);setNames({});setCategories([]);setExpires(0);
+    };
+    const restore=async(rows:Assignment[])=>{
+      const pendingWork=(await getAccountRecoveryItems(owner).catch(()=>[]))
+        .map(item=>pendingStudentAnswer(item,owner,classroomId));
+      const drafts=await readStudentDrafts(owner,classroomId).catch(()=>({} as Awaited<ReturnType<typeof readStudentDrafts>>));
+      if(current!==generation.current)return;
+      const saved=rows.map(a=>drafts[a.id]??pendingWork.find(row=>row?.task===a.id))
+        .filter((d): d is NonNullable<typeof d>=>!!d);
+      setResponseText(prev=>({...Object.fromEntries(saved.map(d=>[d.task,d.text])),...prev}));
+      setResponseLink(prev=>({...Object.fromEntries(saved.map(d=>[d.task,d.link])),...prev}));
+    };
+    const cached=async()=>{
+      const hit=await readStudentTasks<Assignment>(owner,classroomId).catch(()=>null);
+      if(current!==generation.current)return;
+      reset();
+      if(!hit){setMessage('Connect to verify your current activities.');return;}
+      setContext({role:'STUDENT',allow_student_uploads:false});setAssignments(hit.tasks);setExpires(hit.expires);
+      setMessage('Saved activities · The server checks access and deadlines when you reconnect.');
+      await restore(hit.tasks);
+    };
+    if(!online)return cached();
+    try {
     const [contextRes, categoryRes, assignmentRes, submissionRes] = await Promise.all([
       supabase.rpc('buklod_classroom_context_v1', { p_classroom_id: classroomId }),
       supabase.from('buklod_education_grade_categories').select('id,name,weight_percent').eq('classroom_id', classroomId).order('created_at'),
-      supabase.from('buklod_education_classroom_assignments').select('id,title,description,instructions,points_possible,rubric,submission_types,auto_grading_mode,auto_grade_requires_review,grade_category_id,due_at,closes_at,status,created_at').eq('classroom_id', classroomId).order('created_at', { ascending: false }),
+      supabase.from('buklod_education_classroom_assignments').select('id,title,description,instructions,points_possible,rubric,submission_types,auto_grading_mode,auto_grade_requires_review,grade_category_id,due_at,closes_at,status,created_at,available_from,updated_at,release_rule').eq('classroom_id', classroomId).order('created_at', { ascending: false }),
       supabase.from('buklod_education_classroom_submissions').select('id,assignment_id,student_user_id,attempt_no,text_response,link_url,status,submitted_at,ai_suggested_score,ai_suggested_feedback,score,faculty_feedback').eq('classroom_id', classroomId).order('created_at', { ascending: false }),
     ]);
-    if (contextRes.error) return Alert.alert('Activities', contextRes.error.message);
-    if (categoryRes.error) return Alert.alert('Grade Categories', categoryRes.error.message);
-    if (assignmentRes.error) return Alert.alert('Activities', assignmentRes.error.message);
-    if (submissionRes.error) return Alert.alert('Submissions', submissionRes.error.message);
-
+    if(current!==generation.current)return;
+    const problems=[contextRes,categoryRes,assignmentRes,submissionRes].map(r=>r.error).filter(Boolean);
+    if(problems.length)throw problems.find(e=>!isConnectivityFailure(e)) ?? problems[0];
+    if(!classroomRole(contextRes.data,classroomId))throw Error('Classroom access required.');
     const nextContext = contextRes.data as Context;
+    setExpires(0);setMessage('');
     const nextCategories = (categoryRes.data ?? []) as Category[];
     const nextAssignments = (assignmentRes.data ?? []) as Assignment[];
-    const nextSubmissions = (submissionRes.data ?? []) as Submission[];
+    const nextSubmissions = ((submissionRes.data ?? []) as Submission[]).filter(row=>nextContext.role==='FACULTY'||row.student_user_id===owner);
+    if(nextContext.role==='STUDENT'){
+      void saveStudentTasks(owner,classroomId,nextAssignments).catch(()=>undefined);
+      void restore(nextAssignments);
+    }else void forgetStudentTasks(owner,classroomId).catch(()=>undefined);
     setContext(nextContext);
     setCategories(nextCategories);
     setAssignments(nextAssignments);
@@ -145,12 +209,26 @@ export default function BuklodClassroomWorkScreen() {
           const r = row as any;
           map[r.id] = r.full_name || [r.first_name, r.surname].filter(Boolean).join(' ') || r.username || 'BUKLOD Student';
         }
-        setNames(map);
+        if(current===generation.current)setNames(map);
       }
     }
-  }, [classroomId]);
+    } catch(error){
+      if(current!==generation.current)return;
+      if(isConnectivityFailure(error))return cached();
+      reset();
+      setMessage(requestFailureMessage(error,'Classroom unavailable.'));
+      await forgetStudentTasks(owner,classroomId).catch(()=>undefined);
+    }
+  }, [classroomId,owner,online]);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => { void load(); return ()=>{generation.current++;}; }, [load]));
+  useEffect(()=>{
+    if(!expires)return;
+    const timer=setTimeout(()=>{
+      setAssignments([]);setContext(null);setMessage('Reconnect to verify your enrollment.');
+    },Math.max(0,expires-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[expires]);
 
   const published = useMemo(() => assignments.filter(row => isFaculty || row.status !== 'DRAFT'), [assignments, isFaculty]);
 
@@ -256,12 +334,29 @@ export default function BuklodClassroomWorkScreen() {
     return path;
   };
 
+  const draft=(a:Assignment)=>({owner,room:classroomId,task:a.id,revision:a.updated_at,
+    text:responseText[a.id]??'',link:responseLink[a.id]??''});
+  const saveDraft = async (a:Assignment)=>{
+    try{await saveStudentDraft(draft(a));setMessage('Draft saved on this device.');}
+    catch{setMessage('Draft not saved. Check storage and response length.');}
+  };
+
   const submitAssignment = async (assignment: Assignment) => {
-    if (busy) return;
+    if (busy||sending.current||context?.role!=='STUDENT'||pending(assignment.id)) return;
     const text = (responseText[assignment.id] ?? '').trim();
     const link = (responseLink[assignment.id] ?? '').trim();
     const file = files[assignment.id];
     if (!text && !link && !file) return Alert.alert('Submit Activity', 'Add a response, link or attachment first.');
+    sending.current=true;
+    if(!online||expires){
+      try{
+        if(file) {setMessage('Reconnect to submit attachments. Save your text as a draft.');return;}
+        await queueStudentAnswer(draft(assignment));
+        setMessage('Saved on this device · Pending server confirmation.');
+      }catch(error){setMessage(requestFailureMessage(error,'Could not save the activity.'));}
+      finally{sending.current=false;}
+      return;
+    }
     setBusy(true);
     setUploadProgress(prev => ({ ...prev, [assignment.id]: 0 }));
     let submissionId = '';
@@ -269,7 +364,7 @@ export default function BuklodClassroomWorkScreen() {
     try {
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id;
-      if (!uid) throw new Error('Please sign in again.');
+      if (uid!==owner) throw new Error('Please sign in again.');
       const mine = submissions.filter(row => row.assignment_id === assignment.id && row.student_user_id === uid);
       const attemptNo = Math.max(0, ...mine.map(row => Number(row.attempt_no || 0))) + 1;
       const { data: submission, error } = await supabase.from('buklod_education_classroom_submissions').insert({
@@ -290,6 +385,7 @@ export default function BuklodClassroomWorkScreen() {
         const { error: autoGradeError } = await supabase.functions.invoke('buklod-classroom-auto-grade', { body: { submission_id: submissionId } });
         if (autoGradeError) console.warn('BUKLOD Classroom auto-grade suggestion:', autoGradeError.message);
       }
+      await clearStudentDraft(draft(assignment)).catch(()=>undefined);
       setResponseText(prev => ({ ...prev, [assignment.id]: '' }));
       setResponseLink(prev => ({ ...prev, [assignment.id]: '' }));
       setFiles(prev => ({ ...prev, [assignment.id]: null }));
@@ -307,6 +403,7 @@ export default function BuklodClassroomWorkScreen() {
       void playBuklodCue('error');
       Alert.alert('Submit Activity', error instanceof Error ? error.message : 'Submission failed. Retry the same attachment to safely resume when applicable.');
     } finally {
+      sending.current=false;
       setBusy(false);
     }
   };
@@ -344,6 +441,7 @@ export default function BuklodClassroomWorkScreen() {
       <Text style={styles.title}>{isFaculty ? 'Class Work' : 'My Class Work'}</Text>
       <Text style={styles.subtitle}>Rubrics, resumable attachments, captured evidence, feedback and grades connect to the same Faculty gradebook.</Text>
 
+      {!!message && <Text accessibilityLiveRegion="polite" style={styles.subtitle}>{message}</Text>}
       {isFaculty && (
         <View style={styles.createCard}>
           <Text style={styles.cardTitle}>Create Activity</Text>
@@ -379,6 +477,7 @@ export default function BuklodClassroomWorkScreen() {
         <View style={styles.empty}><Text style={styles.emptyText}>No classroom activity yet.</Text></View>
       ) : published.map(assignment => {
         const rows = submissionsFor(assignment.id);
+        const waiting=pending(assignment.id);
         const progress = uploadProgress[assignment.id] ?? 0;
         return (
           <View key={assignment.id} style={styles.assignmentCard}>
@@ -403,8 +502,18 @@ export default function BuklodClassroomWorkScreen() {
                   <Pressable style={styles.evidenceAction} onPress={() => captureEvidence(assignment.id, true)}><MaterialCommunityIcons name="video-outline" size={18} color="#1f7a3f" /><Text style={styles.evidenceActionText}>Video</Text></Pressable>
                 </View>
                 {!!files[assignment.id] && <View style={styles.attach}><MaterialCommunityIcons name="check-circle-outline" size={19} color="#1f7a3f" /><Text style={styles.attachText}>{files[assignment.id]?.name}</Text></View>}
-                <Pressable disabled={busy} style={[styles.primary, busy && styles.disabled]} onPress={() => submitAssignment(assignment)}>
-                  <Text style={styles.primaryText}>{busy && progress > 0 ? `Uploading ${progress}%` : 'Submit Activity'}</Text>
+                <Pressable accessibilityRole="button" style={styles.evidenceAction} onPress={()=>void saveDraft(assignment)}>
+                  <Text style={styles.backText}>Save draft</Text>
+                </Pressable>
+                {waiting && <Text style={styles.uploadNote}>{waiting.nextAttemptAt===Number.MAX_SAFE_INTEGER?'Review required · Saved work retained':'Pending server confirmation'}</Text>}
+                {online && waiting?.nextAttemptAt===Number.MAX_SAFE_INTEGER &&
+                  <Pressable accessibilityRole="button" onPress={async()=>{
+                    try{
+                      if(await retryStoppedAction(owner,waiting))await syncNow({userId:owner,maxItems:3});
+                    }catch{setMessage('Could not retry. The original response is still saved.');}
+                  }}><Text style={styles.backText}>Retry original response</Text></Pressable>}
+                <Pressable disabled={busy||!!waiting} style={[styles.primary, (busy||!!waiting) && styles.disabled]} onPress={() => submitAssignment(assignment)}>
+                  <Text style={styles.primaryText}>{busy && progress > 0 ? `Uploading ${progress}%` : !online||expires ? 'Queue response' : 'Submit Activity'}</Text>
                 </Pressable>
                 <Text style={styles.uploadNote}>Private Classroom storage • up to 1 GB • large attachments resume in chunks after connection interruption.</Text>
                 {rows.map(row => (

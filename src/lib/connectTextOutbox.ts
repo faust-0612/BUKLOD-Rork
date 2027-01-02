@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { connectServerId } from '@/lib/connectSendReceipt';
+import { connectServerId, insertConnectMessage, type ConnectSendReceipt } from '@/lib/connectSendReceipt';
 
 export type ConnectTextOutboxContext = { userId: string; mode: 'direct' | 'scope'; containerId: string };
-export type ConnectTextOutboxRow = { id: string; body: string; created_at: string; state: 'queued' | 'failed' };
+export type ConnectTextOutboxRow = { id: string; body: string; created_at: string; state: 'queued' | 'failed'; attempts?: number; retryAt?: number };
 const MAX_ROWS = 100;
 const MAX_BODY = 65536;
 const storageTails = new Map<string, Promise<unknown>>();
@@ -63,5 +63,66 @@ export function removeConnectTextOutbox(c: ConnectTextOutboxContext, id: string)
 export function runConnectTextOutboxDrain<T>(c: ConnectTextOutboxContext, task: () => Promise<T>): Promise<T> {
   return serial(drainTails, prefix(c), task);
 }
-// Individual records are excluded from the history LRU index and covered
-// by the existing account-scoped cache-clear prefix.
+// Unsent rows live outside the disposable history LRU, including on logout.
+const subscribers = new Set<(ctx: ConnectTextOutboxContext, id: string, ack: ConnectSendReceipt | null) => void>();
+export function onConnectOutboxResult(listener: Parameters<typeof subscribers.add>[0]) {
+  subscribers.add(listener);
+  return () => { subscribers.delete(listener); };
+}
+
+export function failedConnectAttempt(row: ConnectTextOutboxRow, error: unknown): ConnectTextOutboxRow {
+  const code = (error as { code?: string })?.code ?? '';
+  const attempts = (row.attempts ?? 0) + 1;
+  const permanent = ['42501','23503','23505','23514','22023'].includes(code) || attempts >= 6;
+  return { ...row, attempts, state: permanent ? 'failed' : 'queued',
+    retryAt: permanent ? undefined : Date.now() + Math.min(300_000, 3000 * 2 ** attempts) };
+}
+
+export async function replayConnectOutboxes(client: any, userId: string, canRun: () => boolean, limit = 8) {
+  if (!/^[0-9a-f-]{36}$/i.test(userId) || !canRun()) return;
+  const root = '@buklod/cache/v1/' + userId + '/connect-outbox:';
+  const rooms = new Map<string, ConnectTextOutboxContext>();
+  for (const key of await AsyncStorage.getAllKeys()) {
+    if (!key.startsWith(root)) continue;
+    const [mode, containerId] = key.slice(root.length).split(':');
+    if ((mode === 'direct' || mode === 'scope') && /^[0-9a-f-]{36}$/i.test(containerId)) {
+      rooms.set(mode + containerId, { userId, mode, containerId });
+    }
+  }
+  let remaining = Math.min(8, limit);
+  for (const context of rooms.values()) {
+    if (!canRun() || remaining <= 0) break;
+    await runConnectTextOutboxDrain(context, async () => {
+      for (const row of await readConnectTextOutbox(context)) {
+        if (!canRun() || remaining <= 0 || row.state !== 'queued' || (row.retryAt ?? 0) > Date.now()) break;
+        const auth = await client.auth.getSession();
+        if (auth.error || auth.data.session?.user.id !== userId || !canRun()) return;
+        const latest = await getConnectTextOutboxRow(context, row.id);
+        if (!canRun() || !latest || latest.body !== row.body || latest.state !== 'queued') break;
+        remaining--;
+        const direct = context.mode === 'direct';
+        let receipt: ConnectSendReceipt | null = null;
+        try {
+          receipt = await insertConnectMessage(client,
+            direct ? 'buklod_connect_direct_messages' : 'buklod_connect_scope_messages', {
+              sender_id: userId, body: row.body,
+              ...(direct ? { thread_id: context.containerId } : { scope_id: context.containerId }),
+              attachment_path: null, attachment_name: null, attachment_mime: null, attachment_size: null,
+            }, row.id);
+        } catch (error) {
+          const retry = failedConnectAttempt(row, error);
+          if (await getConnectTextOutboxRow(context, row.id)) await storeConnectTextOutbox(context, retry);
+          if (retry.state === 'queued') break;
+        }
+        if (receipt) await acknowledgeConnectText(context, row, receipt);
+        for (const listener of subscribers) listener(context, row.id, receipt);
+        if (!receipt) break;
+      }
+    });
+  }
+}
+
+async function acknowledgeConnectText(context: ConnectTextOutboxContext, row: ConnectTextOutboxRow, receipt: ConnectSendReceipt) {
+  if (receipt.id !== connectServerId(row.id) || !receipt.created_at) throw Error('Receipt mismatch');
+  await removeConnectTextOutbox(context, row.id);
+}

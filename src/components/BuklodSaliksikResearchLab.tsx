@@ -6,6 +6,8 @@ import {
  type SaliksikAutoResearchReceipt,type SaliksikResearchMethod,
 } from '@/lib/saliksikClient';
 
+import {SALIKSIK_STARTER_QUESTIONS} from '@/lib/faithStudyJourney.mjs';
+
 const green='#19593C';
 const methods:{id:SaliksikResearchMethod;title:string}[]=[
  {id:'exegetical',title:'Exegetical'},{id:'biblical_theology',title:'Biblical Theology'},
@@ -96,7 +98,17 @@ export default function BuklodSaliksikResearchLab({scopeId,onPublished}:Props){
     <Text style={styles.sub}>Tuklasin · Suriin · Unawain</Text>
    </View>
   </View>
-  <Text style={styles.sub}>Magtanong, pumili ng canonical Bible passage, at awtomatikong buuin ang verifiable research. Walang Admin upload o approval.</Text>
+  <Text style={styles.caption}>Pumili ng research question</Text>
+  <Text style={styles.sub}>Magsimula sa isang tanong. Basahin muna ang teksto, tuklasin ang kahulugan at konteksto, saka suriin ang ebidensiya at bumuo ng sariling paliwanag.</Text>
+  {SALIKSIK_STARTER_QUESTIONS.map(item=><Pressable key={item.reference}
+   accessibilityRole="button" disabled={busy}
+   accessibilityLabel={'Select research question: '+item.question}
+   onPress={()=>{setQuestion(item.question);setReference(item.reference);setMethod(item.method);}}
+   style={[styles.starter,question===item.question&&reference===item.reference&&method===item.method&&styles.starterSelected]}>
+   <MaterialCommunityIcons name="book-open-variant" color={green} size={18}/>
+   <Text style={styles.starterText}>{item.question}</Text>
+  </Pressable>)}
+  <Text style={styles.caption}>O isulat ang sarili mong tanong</Text>
   <TextInput multiline accessibilityLabel="Research question" style={styles.essay}
    value={question} onChangeText={setQuestion} maxLength={180}
    placeholder="Hal. Ano ang kahulugan ng paglalarawan sa Salita sa Juan 1:1–14?"/>
@@ -134,6 +146,9 @@ const styles=StyleSheet.create({
  row:{flexDirection:'row',alignItems:'center',gap:9},expand:{flex:1},
  title:{color:'#153E29',fontSize:17,fontWeight:'800'},
  sub:{color:'#526F60',fontSize:12,lineHeight:17},caption:{color:green,fontSize:12,fontWeight:'700'},
+ starter:{flexDirection:'row',alignItems:'center',gap:8,padding:11,borderWidth:1,borderColor:'#C6DDCD',borderRadius:9},
+ starterSelected:{backgroundColor:'#E5F2E8',borderColor:green},
+ starterText:{flex:1,color:'#254634',fontWeight:'700',fontSize:13,lineHeight:19},
  essay:{minHeight:74,padding:11,borderColor:'#C6DDCD',borderWidth:1,borderRadius:9,
   color:'#254634',backgroundColor:'#F9FCFA',textAlignVertical:'top',fontSize:13},
  input:{padding:11,borderColor:'#C6DDCD',borderWidth:1,borderRadius:9,color:'#254634',fontSize:13},

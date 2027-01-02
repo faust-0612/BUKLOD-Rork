@@ -8,7 +8,9 @@ import '@/lib/performanceBoot';
 import { Stack, router, usePathname, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { offlineRouteFailure, offlineFailureWindow } from '@/lib/buklodNetworkQuality';
+import { NetworkLabel } from '@/components/BuklodNetworkNotice';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { BuklodI18nProvider } from '@/providers/BuklodI18nProvider';
 import { BuklodBibleNarrationProvider } from '@/providers/BuklodBibleNarrationProvider';
@@ -60,6 +62,7 @@ function renderErrorSignature(error: Error): string {
   return `RENDER_${(hash >>> 0).toString(16).toUpperCase()}`;
 }
 
+const routeOutage = offlineFailureWindow();
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const pathname = usePathname();
   const segments = useSegments();
@@ -69,7 +72,18 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const renderRelease = getBuklodRenderReleaseIdentity();
   const correlationKey = buildBuklodRenderCorrelationKey(renderEvidence, renderRelease.otaUpdateId, routeModule);
 
+  const handled = useRef<Error | null>(null);
+  const [quietError, setQuietError] = useState<Error | null>(() =>
+    offlineRouteFailure(pathname, error) ? error : null);
+
   useEffect(() => {
+    if (handled.current === error) return;
+    handled.current = error;
+    if (offlineRouteFailure(pathname, error) && routeOutage.defer(error)) {
+      setQuietError(error);
+      return;
+    }
+    setQuietError(null);
     void reportBuklodMainHealthIssue({
       category: 'ROUTE',
       severity: 'ERROR',
@@ -99,8 +113,19 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       localSelfHealResult: 'NOT_ATTEMPTED',
       privacyClassification: 'OPERATIONAL',
     }).catch(() => undefined);
-  }, [error, errorSignature, correlationKey, routeModule]);
+  }, [error, errorSignature, correlationKey, routeModule, pathname]);
 
+  if (quietError === error) {
+    return <View style={styles.error}>
+      <NetworkLabel />
+      <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}>
+        <Text style={styles.retryText}>TRY AGAIN</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.replace('/home' as any)} style={styles.helpButton}>
+        <Text style={styles.helpButtonText}>GO BACK</Text>
+      </Pressable>
+    </View>;
+  }
   return (
     <View style={styles.error}>
       <Text style={styles.errorTitle}>BUKLOD could not open this screen</Text>

@@ -523,6 +523,7 @@ function ContactColumn({
           userId={contact.user_id}
           name={contact.full_name}
           uri={contact.avatar_url}
+          rankName={contact.rank_name}
           size={AVATAR_SIZE}
           shape="rounded"
           enableLongPressSheet={!isSelf}
@@ -563,7 +564,7 @@ function ContactColumn({
           ? Number(selfNote?.viewer_count ?? 0) > 0
             ? `Seen by ${selfNote?.viewer_count}`
             : 'My note'
-          : contact.rank_name || 'Circle Starter V'}
+          : contact.rank_name || ''}
       </Text>
     </View>
   );

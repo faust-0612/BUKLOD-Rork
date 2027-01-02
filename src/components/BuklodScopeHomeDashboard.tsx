@@ -1,3 +1,5 @@
+import { isConnectivityFailure } from '@/lib/buklodNetworkQuality';
+import { BuklodNetworkNotice } from './BuklodNetworkNotice';
 import {useGenesisHomeColor,type GenesisHomeColor} from '@/features/season2/genesis/genesisHomeSurface';
 import {scopeJoinRequestTarget} from '@/lib/buklodScopeActionRoute';
 import { reportBuklodDashboardScroll } from '@/lib/buklodDashboardScroll';
@@ -277,7 +279,7 @@ export default function BuklodScopeHomeDashboard({
         </View>
       ) : null}
 
-      {loadError ? (
+      {isConnectivityFailure(loadError) ? <BuklodNetworkNotice retry={() => void load()} /> : loadError ? (
         <View style={styles.errorCard}>
           <Text style={styles.errorText}>{loadError}</Text>
           <Pressable onPress={() => void load()} style={styles.retry}>

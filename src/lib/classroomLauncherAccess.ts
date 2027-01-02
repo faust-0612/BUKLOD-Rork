@@ -36,9 +36,9 @@ export async function getBuklodClassroomLauncherAccess(): Promise<BuklodClassroo
 
   const value = (data ?? {}) as Partial<BuklodClassroomLauncherAccess>;
   return {
-    can_open: !!value.can_open,
-    is_faculty: !!value.is_faculty,
-    is_student: !!value.is_student,
+    can_open: value.can_open === true,
+    is_faculty: value.is_faculty === true,
+    is_student: value.is_student === true,
     default_mode: value.default_mode ?? null,
     faculty_class_count: Number(value.faculty_class_count ?? 0),
     student_class_count: Number(value.student_class_count ?? 0),

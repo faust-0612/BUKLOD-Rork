@@ -108,6 +108,7 @@ export function BuklodScopeProvider({
   const currentAccountRef = useRef(user?.id);
   const scopeOwnerRef = useRef<string | undefined>(undefined);
   const refreshGeneration = useRef(0);
+  const authorizedAt = useRef(0);
   const selectionGeneration = useRef(0);
   if (currentAccountRef.current !== user?.id) {
     currentAccountRef.current = user?.id;
@@ -115,6 +116,7 @@ export function BuklodScopeProvider({
     scopesRef.current = [];
     activeScopeRef.current = null;
     refreshGeneration.current += 1;
+    authorizedAt.current = 0;
     selectionGeneration.current += 1;
   }
 
@@ -157,10 +159,13 @@ export function BuklodScopeProvider({
         if (cachedRaw) {
           const cached = JSON.parse(cachedRaw) as {
             scopes?: BuklodScope[];
+            authorizedAt?: number;
             activeScopeId?: string | null;
           };
 
-          if (Array.isArray(cached?.scopes) && cached.scopes.length) {
+          const age = Date.now() - Number(cached?.authorizedAt);
+          if (Array.isArray(cached?.scopes) && cached.scopes.length && age >= 0 && age < 14 * 86400000) {
+            authorizedAt.current = Number(cached.authorizedAt);
             loadedFromCache = true;
 
             if (scopesRef.current.length === 0) {
@@ -632,9 +637,11 @@ export function BuklodScopeProvider({
         if (!isCurrent()) return;
         setError(null);
 
+        authorizedAt.current = Date.now();
         void AsyncStorage.setItem(
           scopeCacheKey(user.id),
           JSON.stringify({
+            authorizedAt: authorizedAt.current,
             scopes: rows,
             activeScopeId:
               nextActive?.scope_id ??
@@ -713,6 +720,7 @@ export function BuklodScopeProvider({
           if (target.scope_type !== 'SYSTEM' && target.scope_type !== 'LOCAL') {
             // Cancel any older boot refresh that could replace this fresh selection.
             refreshGeneration.current += 1;
+    authorizedAt.current = 0;
             const previous = scopeOwnerRef.current === owner ? scopesRef.current : [];
             const previousById = new Map(previous.map(scope => [scope.scope_id, scope]));
             const rows = freshRows.map(scope => ({
@@ -770,6 +778,7 @@ export function BuklodScopeProvider({
           void AsyncStorage.setItem(
             scopeCacheKey(user.id),
             JSON.stringify({
+              authorizedAt: authorizedAt.current,
               scopes: scopesRef.current.map(scope => ({
                 ...scope,
                 is_active_scope:

@@ -82,6 +82,8 @@ export async function warmPublishedWordsOffline(
 export async function warmBibleWeekOffline(
   userId: string,
   days: OfflineBibleDay[],
+  chapterLimit = 12,
+  current: () => boolean = () => true,
 ): Promise<void> {
   if (!userId || !days.length || !await isSameSignedInAccount(userId)) return;
   const key = 'bible:' + userId + ':' + days[0]?.readingDate;
@@ -92,26 +94,33 @@ export async function warmBibleWeekOffline(
       userId, allowStale: true,
     });
     // Bootstrap metadata so an offline entry does not require first opening My Bible.
-    const [translationsResult, preferenceResult, recentResult] = await Promise.allSettled([
-      (supabase as any).rpc('get_available_bible_translations'),
-      (supabase as any).rpc('get_my_preferred_bible_version'),
-      (supabase as any).rpc('get_my_recent_bible_reading', { p_limit: 1 }),
-    ]);
-    const settledData = (result: PromiseSettledResult<any>) =>
-      result.status === 'fulfilled' && !result.value?.error
-        ? result.value?.data : null;
-    const translations = settledData(translationsResult);
-    const preferred = String(settledData(preferenceResult) ??
-      existing?.data?.preferred ?? 'ASD').toUpperCase();
-    const recentRows = settledData(recentResult);
-    const recent = Array.isArray(recentRows)
-      ? recentRows[0] ?? null : existing?.data?.recent ?? null;
-    if (!await isSameSignedInAccount(userId)) return;
-    if (Array.isArray(translations) && translations.length) {
-      await setOfflineCache('bible-bootstrap-v1', {
-        translations, preferred, recent,
-      }, { userId, ttlMs: 60 * DAY });
+    const bootstrapFresh = Array.isArray(existing?.data?.translations) &&
+      existing.data.translations.length > 0 &&
+      Date.now() - existing.storedAt < FRESH;
+    let preferred = String(existing?.data?.preferred ?? 'ASD').toUpperCase();
+    let recent = existing?.data?.recent ?? null;
+    if (!bootstrapFresh) {
+      const [translationsResult, preferenceResult, recentResult] = await Promise.allSettled([
+        (supabase as any).rpc('get_available_bible_translations'),
+        (supabase as any).rpc('get_my_preferred_bible_version'),
+        (supabase as any).rpc('get_my_recent_bible_reading', { p_limit: 1 }),
+      ]);
+      const settledData = (result: PromiseSettledResult<any>) =>
+        result.status === 'fulfilled' && !result.value?.error
+          ? result.value?.data : null;
+      const translations = settledData(translationsResult);
+      preferred = String(settledData(preferenceResult) ?? preferred).toUpperCase();
+      const recentRows = settledData(recentResult);
+      recent = Array.isArray(recentRows) ? recentRows[0] ?? null : recent;
+      if (!await isSameSignedInAccount(userId)) return;
+      if (Array.isArray(translations) && translations.length &&
+          settledData(preferenceResult) != null && Array.isArray(recentRows)) {
+        await setOfflineCache('bible-bootstrap-v1', {
+          translations, preferred, recent,
+        }, { userId, ttlMs: 60 * DAY });
+      }
     }
+    if (!await isSameSignedInAccount(userId)) return;
     // Match the Bible Reader's translation preference order.
     const recentTranslation = String(recent?.translation_code ?? '').toUpperCase();
     const translation = recentTranslation || preferred || 'ASD';
@@ -120,6 +129,7 @@ export async function warmBibleWeekOffline(
       userId, allowStale: true,
     });
     let availableBooks: BibleBookForPrefetch[] = cachedBooks?.data ?? [];
+    if (!current()) return;
     if (!cachedBooks?.data?.length || Date.now() - cachedBooks.storedAt > 7 * DAY) {
       try {
         const { data, error } = await (supabase as any).rpc(
@@ -134,7 +144,9 @@ export async function warmBibleWeekOffline(
       }
     }
 
+    let remaining = Math.min(12, Math.max(0, chapterLimit));
     await runBounded(days.slice(0, 7), async day => {
+      if (!current()) return;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day.readingDate) ||
           !await isSameSignedInAccount(userId)) return;
       const planKey = 'bible-daily-plan:' + day.readingDate;
@@ -179,6 +191,7 @@ export async function warmBibleWeekOffline(
 
       const targets = bibleAssignmentChapterTargets(availableBooks, start, end);
       for (const target of targets) {
+        if (!current() || !remaining || !await isSameSignedInAccount(userId)) return;
         const chapterKey = 'bible-chapter-v1:' + translation + ':' +
           target.bookNo + ':' + target.chapterNo;
         const old = await getOfflineCache<any[]>(chapterKey, {
@@ -187,6 +200,8 @@ export async function warmBibleWeekOffline(
         if (old?.data?.length && Date.now() - old.storedAt < 18 * 60 * 60 * 1000) {
           continue;
         }
+        if (!current() || remaining <= 0) break;
+        remaining--;
         const { data, error } = await (supabase as any).rpc('get_bible_chapter', {
           p_translation_code: translation,
           p_book_no: target.bookNo,
@@ -299,7 +314,7 @@ export async function warmFormationTrackLessonsOffline(
   userId: string, trackLessonIds: string[],
 ): Promise<void> {
   if (!userId || !await isSameSignedInAccount(userId)) return;
-  await runBounded([...new Set(trackLessonIds.filter(Boolean))], async id => {
+  await runBounded([...new Set(trackLessonIds.filter(Boolean))].slice(0, 4), async id => {
     const key = 'track-lesson:' + userId + ':' + id;
     if (activeWarmups.has(key)) return;
     activeWarmups.add(key);
@@ -342,7 +357,7 @@ export async function warmFormationLinkedLessonsOffline(
   if (!userId || !await isSameSignedInAccount(userId)) return;
   const unique = [...new Map(candidates.filter(row => row.track_lesson_id && row.learning_lesson_id)
     .map(row => [row.learning_lesson_id, row])).values()];
-  await runBounded(unique, async row => {
+  await runBounded(unique.slice(0, 3), async row => {
     const id = row.learning_lesson_id!;
     const key = 'linked-lesson:' + userId + ':' + id;
     if (activeWarmups.has(key)) return;

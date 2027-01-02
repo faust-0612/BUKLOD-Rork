@@ -48,6 +48,7 @@ test('private member route isolates history, verifier continuations and manuscri
     '@/providers/AuthProvider': {useAuth:()=>({user:member?{id:member}:null,loading})},
     '@/lib/saliksikClient':client,
   };
+  ports['@/lib/faithStudyJourney.mjs'] = await import('../src/lib/faithStudyJourney.mjs');
   ports['@/components/BuklodSaliksikResearchLab'] = component('src/components/BuklodSaliksikResearchLab.tsx',ports);
   const Route = component('src/app/scope/saliksik.tsx',ports);
   let tree;
@@ -80,6 +81,16 @@ test('private member route isolates history, verifier continuations and manuscri
   assert.equal(receipt().props.disabled,true);
   assert.doesNotMatch(content(),/member-a private history/);
   assert.match(content(),/member-b private history/);
+  assert.match(content(),/CONTINUE/);
+  assert.equal(byLabel('Continue research: Study 0').props.disabled,false);
+  const suggested=tree.root.findAllByType('Pressable').find(x=>
+    x.props.accessibilityLabel?.startsWith('Select research question: '));
+  assert.ok(suggested);
+  await act(async()=>suggested.props.onPress());
+  assert.match(question().props.value,/Juan 1:1/);
+  assert.equal(tree.root.findByProps({accessibilityLabel:'Bible passage'}).props.value,'John 1:1-14');
+  assert.deepEqual(researchRequests,[]);
+
   await act(async()=>download.resolve({download_url:'https://fixture.invalid/private-a'}));
   assert.deepEqual(links,[]);
   await act(async()=>priorDownload());
