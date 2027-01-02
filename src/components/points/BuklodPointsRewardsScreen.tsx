@@ -3,6 +3,7 @@ import { BuklodNetworkNotice } from '@/components/BuklodNetworkNotice';
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -47,6 +48,7 @@ import {
   type BuklodClaimGroup,
   type BuklodPointsDashboard,
 } from '@/lib/buklodRewards';
+import { confirmedClaimView, markClaimed, receiptAmount } from '@/lib/buklodPointsClaimView';
 import { supabase } from '@/lib/supabase';
 import {
   loadBuklodClaimCards,
@@ -356,7 +358,7 @@ function friendlyClaimError(message: string) {
   ) {
     return 'Some activities may already be claimed or are no longer eligible. Refresh and try again.';
   }
-  return 'The claim did not finish. Your points were not deducted or lost. Refresh and try again.';
+  return 'We could not confirm the claim. Refresh to check the activity before trying again.';
 }
 
 function rank(value: number | null | undefined) {
@@ -599,6 +601,8 @@ const pointsViewCache = new Map<string, {
   evaluations: EvaluationRow[];
   rank: RankDashboard | null;
   claims?: BuklodClaimCard[];
+  hasMoreClaims?: boolean;
+  positionsStale?: boolean;
 }>();
 export default function BuklodPointsRewardsScreen() {
   const { user } = useAuth();
@@ -626,6 +630,8 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
   const [dashboard, setDashboard] = useState<BuklodPointsDashboard | null>(initialCache?.dashboard ?? null);
   const [claimGroups, setClaimGroups] = useState<BuklodClaimGroup[]>(initialCache?.groups ?? []);
   const [claimCards, setClaimCards] = useState<BuklodClaimCard[]>(initialCache?.claims ?? []);
+  const currentCards = useRef(claimCards);
+  currentCards.current = claimCards;
   const [hasMoreClaims, setHasMoreClaims] = useState(false);
   const [loadingMoreClaims, setLoadingMoreClaims] = useState(false);
   const [bonusStatus, setBonusStatus] = useState<BuklodAdBonusStatus | null>(null);
@@ -638,10 +644,23 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
   useEffect(()=>{if(exactLedgerId)setHistoryOpen(true);},[exactLedgerId]);
   const [evaluations, setEvaluations] = useState<EvaluationRow[]>(initialCache?.evaluations ?? []);
   const [rankDashboard, setRankDashboard] = useState<RankDashboard | null>(initialCache?.rank ?? null);
+  const [confirmedRankName, setConfirmedRankName] = useState<string | null>(null);
+  const positionsStale = useRef(initialCache?.positionsStale ?? false);
   const [claimingGroup, setClaimingGroup] = useState<string | null>(null);
   const claimActionRef = useRef(false);
+  const reading = useRef(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const stillOwner = useCallback(async () => {
+    const { data, error } = await supabase.auth.getSession();
+    return mounted.current && !error && data.session?.user.id === accountId;
+  }, [accountId]);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [claimError, setClaimError] = useState<string | null>(null);
+  const [claimNotice, setClaimNotice] = useState<string | null>(null);
   const [claimTechnicalError, setClaimTechnicalError] = useState<string | null>(null);
   const [lastSuccess, setLastSuccess] = useState<{ label: string; points: number } | null>(null);
   const [celebrationActive, setCelebrationActive] = useState(false);
@@ -677,6 +696,21 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
 
   const loadLeaderboard = useCallback(async (period: 'weekly' | 'monthly' | 'all_time') => {
     setLeaderboardBusy(true);
+    // Weekly/monthly positions are only visible in the expanded leaderboard.
+    // Never overwrite a newer receipt with a delayed leaderboard read.
+    if (positionsStale.current) {
+      const cards = currentCards.current;
+      void loadBuklodPointsDashboard().then(fresh => {
+        if (!fresh || !mounted.current || currentCards.current !== cards) return;
+        positionsStale.current = false;
+        const positions = { weekly_rank: fresh.weekly_rank, monthly_rank: fresh.monthly_rank, all_time_rank: fresh.all_time_rank };
+        setDashboard(current => current && ({ ...current, ...positions }));
+        const cached = pointsViewCache.get(accountId);
+        if (cached) pointsViewCache.set(accountId, {
+          ...cached, positionsStale: false, dashboard: { ...cached.dashboard, ...positions },
+        });
+      }).catch(() => undefined);
+    }
     const { data, error } = await (supabase as any).rpc('get_buklod_points_leaderboard', {
       p_period: period,
       p_limit: 10,
@@ -694,20 +728,24 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
       setLeaderboard(rows);
     }
     setLeaderboardBusy(false);
-  }, []);
+  }, [accountId]);
 
-  const load = useCallback(async (force = false) => {
+  const loadSnapshot = useCallback(async (force = false) => {
     const cached = accountId ? pointsViewCache.get(accountId) : undefined;
     if (!force && cached && Date.now() - cached.loadedAt < 60_000) {
       setDashboard(cached.dashboard);setClaimGroups(cached.groups);
       setClaimCards(cached.claims ?? []);
-      setHasMoreClaims((cached.claims?.length ?? 0) === 100);
+      setHasMoreClaims(cached.hasMoreClaims ?? (cached.claims?.length === 100));
       void loadBuklodAdBonusStatus().then(setBonusStatus).catch(() => setBonusStatus(null));
       setHistory(cached.history);setEvaluations(cached.evaluations);
       setRankDashboard(cached.rank);setLoading(false);
       return;
     }
     if (!accountId) { setLoading(false); return; }
+    if (force) {
+      await invalidateBuklodPointsAccountCache();
+      if (!mounted.current) return;
+    }
     let freshDashboard: BuklodPointsDashboard | null = null;
     let freshGroups: BuklodClaimGroup[] | null = null;
     let freshClaims: BuklodClaimCard[] | null = null;
@@ -806,7 +844,12 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
       setBonusStatus(null);
     }
 
-    if (!rankResult.error) setRankDashboard(rankResult.data as RankDashboard);
+    if (!mounted.current) return;
+    if (!rankResult.error) {
+      setConfirmedRankName(null);
+      setRankDashboard(rankResult.data as RankDashboard);
+    }
+    if (freshDashboard) positionsStale.current = false;
     if (!historyResult.error) setHistory((historyResult.data ?? []) as PointRow[]);
     if (!evaluationResult.error) setEvaluations((evaluationResult.data ?? []) as EvaluationRow[]);
     if (freshDashboard && freshGroups && freshClaims && !rankResult.error && !historyResult.error && !evaluationResult.error) {
@@ -821,6 +864,16 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
     setLoading(false);
   }, [accountId]);
 
+  const load = useCallback(async (force = false) => {
+    if (reading.current || !mounted.current) return;
+    reading.current = true;
+    try {
+      await loadSnapshot(force);
+    } finally {
+      reading.current = false;
+    }
+  }, [loadSnapshot]);
+
   useEffect(() => {
     void load();
   }, [load]);
@@ -833,7 +886,7 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
     // Fetch ONLY the specific authenticated owner's row, protected by RLS.
     void (async()=>{
       const auth=await supabase.auth.getUser();
-      if(!active||!auth.data.user?.id)return;
+      if(!active||!accountId||auth.data.user?.id!==accountId)return;
       const {data,error}=await supabase.from('buklod_points_ledger')
         .select('id,direction,claim_state,points,activity_type,source_key,source_id,description,created_at')
         .eq('user_id',auth.data.user.id).eq('id',exactLedgerId).maybeSingle();
@@ -843,7 +896,7 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
         current:[data as PointRow,...current]);
     })().catch(()=>{if(active)setLedgerFocusMissing(true);});
     return()=>{active=false;};
-  },[exactLedgerId,loading]);
+  },[exactLedgerId,loading,accountId]);
 
   useEffect(() => {
     if (!lastSuccess) return;
@@ -852,11 +905,12 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
   }, [lastSuccess]);
 
   const refresh = useCallback(async () => {
+    if (reading.current || claimActionRef.current) return;
     setRefreshing(true);
+    setClaimNotice(null);
     setClaimError(null);
     setClaimTechnicalError(null);
-    await load(true);
-    setRefreshing(false);
+    try { await load(true); } finally { setRefreshing(false); }
   }, [load]);
 
   const pendingRows = claimCards;
@@ -869,7 +923,8 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
   }, [claimCards, claimGroups]);
 
   const loadMoreClaims = useCallback(async () => {
-    if (loadingMoreClaims || !hasMoreClaims) return;
+    if (reading.current || claimActionRef.current || loadingMoreClaims || !hasMoreClaims) return;
+    reading.current = true;
     setLoadingMoreClaims(true);
     try {
       const cards = await loadBuklodClaimCards(claimCards.length, accountId);
@@ -879,6 +934,7 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
     } catch {
       setClaimError('More claimable rewards could not load. Try again.');
     } finally {
+      reading.current = false;
       setLoadingMoreClaims(false);
     }
   }, [accountId, claimCards.length, hasMoreClaims, loadingMoreClaims]);
@@ -908,17 +964,83 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
 
   const claimOne = useCallback(async (card: BuklodClaimCard) => {
     if (POINTS_STAGING_READ_ONLY) return;
-    if (!accountId || claimActionRef.current || claimingGroup !== null || adBusyLedger !== null) return;
+    if (!accountId || !mounted.current || reading.current || claimActionRef.current ||
+        claimingGroup !== null || adBusyLedger !== null ||
+        currentCards.current !== claimCards || !claimCards.includes(card)) return;
     claimActionRef.current = true;
     setClaimingGroup(card.event_id);
+    setClaimNotice(null);
     setClaimError(null); setClaimTechnicalError(null);
     try {
+      if (!await stillOwner()) {
+        if (mounted.current) setClaimError('Sign in again before claiming points.');
+        return;
+      }
+      const cached = pointsViewCache.get(accountId);
+      // A remount must not replay an old card during an uncertain claim.
+      pointsViewCache.delete(accountId);
       // Preload during the server round trip. Never make credit depend on ad fill.
       try { warmBuklodAdOpportunity('points_claim_success'); } catch { /* Ads are optional. */ }
       const result = await claimBuklodRewardEvent(card.event_id);
-      if (result.claimed_points <= 0) {
-        setClaimError('This reward was already claimed. Your balance is refreshed.');
-        await load(true); return;
+      if (!mounted.current || !await stillOwner()) return;
+      let receipt = result;
+      const duplicate = result.claimed_points <= 0 || result.ack_only;
+      if (duplicate) {
+        // An acknowledgement alone proves neither an award nor a particular
+        // balance. Verify just this user's credit before retiring a stale card.
+        const { data, error } = await supabase.from('buklod_points_ledger')
+          .select('id,claim_state,points').eq('user_id',accountId).eq('direction','credit')
+          .eq('id',card.ledger_id).maybeSingle();
+        if (!mounted.current) return;
+        if (error) throw error;
+        if (!data || data.id !== card.ledger_id || data.claim_state !== 'claimed') {
+          setClaimError('No new points confirmed. Refresh to check this activity.');
+          return;
+        }
+        const fresh = await loadBuklodPointsDashboard();
+        if (!fresh) throw Error('Claim balance unavailable');
+        if (!await stillOwner()) return;
+        receipt = { ...result, claimed_points: receiptAmount(data.points),
+          lifetime_points: fresh.lifetime_points, available_points: fresh.available_points };
+      }
+      const updated = confirmedClaimView(card, claimGroupKeyForActivity(card.activity_type),
+        claimCards, claimGroups, dashboard, receipt);
+      if (!updated) {
+        setClaimNotice('Claim details changed. Check the refreshed balance and activity history.');
+        await load(true);
+        return;
+      }
+      currentCards.current = updated.cards;
+      setClaimCards(updated.cards);
+      setClaimGroups(updated.groups);
+      setDashboard(updated.dashboard);
+      setHistory(current => markClaimed(current, card.ledger_id));
+      setConfirmedRankName(duplicate ? null : result.rank_name ?? (result.rank_up ? null : rankDashboard?.lifetime.rank_name ?? null));
+      setRankDashboard(null);
+      positionsStale.current = true;
+      if (leaderboardOpen) void loadLeaderboard(leaderboardPeriod);
+
+      // Sync progression only. A failed read cannot undo or retry the claim.
+      const rankSync = (async () => {
+        try {
+          const { data, error } = await supabase.rpc('get_my_buklod_rank_dashboard');
+          const rank = data as RankDashboard | null;
+          if (error || !rank?.lifetime || receiptAmount(rank.lifetime.points) !== receipt.lifetime_points) return;
+          if (!duplicate && result.rank_up && result.rank_name && rank.lifetime.rank_name !== result.rank_name) return;
+          if (!mounted.current || currentCards.current !== updated.cards) return;
+          setRankDashboard(rank);
+          if (cached) pointsViewCache.set(accountId, {
+            ...cached, dashboard: updated.dashboard, positionsStale: true, rank,
+            groups: updated.groups, claims: updated.cards.slice(0,100),
+            hasMoreClaims: hasMoreClaims || updated.cards.length > 100,
+            history: markClaimed(cached.history, card.ledger_id),
+          });
+        } catch { /* Keep the receipt and offer manual rank refresh. */ }
+      })();
+      if (duplicate) {
+        setClaimNotice('This reward was already claimed. No additional points were awarded.');
+        await rankSync;
+        return;
       }
       const awarded = result.claimed_points;
       setLastClaimedLedger(card.ledger_id);
@@ -940,22 +1062,23 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
       if (claimScreenFocused.current) {
         await showBuklodAdOpportunity('points_claim_success').catch(() => false);
       }
-      await load(true);
+      await rankSync;
     } catch (error) {
+      if (!mounted.current) return;
       const technical = normalizeErrorMessage(error);
       setClaimTechnicalError(technical);
-      setClaimError(friendlyClaimError(technical));
-      await load(true).catch(() => undefined);
+      setClaimError(isConnectivityFailure(error) ? NO_NETWORK : friendlyClaimError(technical));
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
     } finally {
       claimActionRef.current = false;
       setClaimingGroup(null);
     }
-  }, [accountId, claimingGroup, adBusyLedger, load, soundOn, claimSound, motionEnabled, characterEvents]);
+  }, [accountId, claimingGroup, adBusyLedger, load, soundOn, claimSound, motionEnabled, characterEvents,
+    claimCards, claimGroups, dashboard, rankDashboard, hasMoreClaims, stillOwner, leaderboardOpen, leaderboardPeriod, loadLeaderboard]);
 
   const watchBonus = useCallback(async (ledgerId: string) => {
     if (POINTS_STAGING_READ_ONLY) return;
-    if (claimActionRef.current || adBusyLedger !== null || claimingGroup !== null ||
+    if (!mounted.current || reading.current || claimActionRef.current || adBusyLedger !== null || claimingGroup !== null ||
       !accountId || !bonusStatus?.enabled || bonusStatus.remaining <= 0) return;
     claimActionRef.current = true;
     setAdBusyLedger(ledgerId);
@@ -1271,6 +1394,9 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
             Watching an ad is optional and never required to claim.
           </Text>
         ) : null}
+        {claimNotice && !claimError ? (
+          <Text accessibilityLiveRegion="polite" style={styles.sectionSub}>{claimNotice}</Text>
+        ) : null}
         {!POINTS_STAGING_READ_ONLY && adMessage ? (
           <View style={[styles.allCaughtUp, { marginTop: 8 }]}>
             <MaterialCommunityIcons name="star-four-points" size={21} color={COLORS.green} />
@@ -1416,9 +1542,9 @@ function AccountScopedBuklodPointsRewards({ accountId }: { accountId: string }) 
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.rankKicker}>CIRCLE RANK</Text>
-            <Text style={styles.rankName}>{rankDashboard?.lifetime.rank_name ?? 'BUKLOD Member'}</Text>
+            <Text style={styles.rankName}>{rankDashboard?.lifetime.rank_name ?? confirmedRankName ?? 'BUKLOD Member'}</Text>
             <Text style={styles.rankNext}>
-              {number(rankDashboard?.lifetime.points_to_next) > 0
+              {!rankDashboard ? 'Pull down to refresh rank progress' : number(rankDashboard.lifetime.points_to_next) > 0
                 ? `${number(rankDashboard?.lifetime.points_to_next).toLocaleString('en-PH')} pts to ${rankDashboard?.lifetime.next_rank_name ?? 'next rank'}`
                 : 'Highest current rank reached'}
             </Text>

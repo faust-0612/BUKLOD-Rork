@@ -1,6 +1,7 @@
 import { withBuklodTimeout } from '@/lib/buklodAsyncTimeout';
 import { supabase } from '@/lib/supabase';
 import { cachedQuery, invalidateCache } from '@/lib/performance';
+import { receiptAmount } from '@/lib/buklodPointsClaimView';
 import { ensureBuklodProfitFirstIdentity, attachBuklodReferral, captureBuklodReferralCode } from '@/lib/buklodReferralV2';
 
 export type BuklodPointsDashboard = {
@@ -194,6 +195,9 @@ export async function loadPendingBuklodRewardEvent(): Promise<BuklodRewardEvent 
 export async function claimBuklodRewardEvent(
   eventId: string,
 ): Promise<BuklodClaimResult> {
+  // Bind invalidation to the initiating account even if the user switches
+  // while the single-event mutation is in flight.
+  const accountPrefix = await getAuthScopedPointsCacheKey('');
   const { data, error } = await (supabase as any).rpc(
     'claim_my_buklod_reward_event', { p_event_id: eventId },
   );
@@ -202,15 +206,15 @@ export async function claimBuklodRewardEvent(
     throw error;
   }
 
-  await invalidateMyPointsCache();
+  invalidateCache(accountPrefix);
 
   const row = (data ?? {}) as Record<string, unknown>;
 
   return {
-    claimed_points: toNumber(row.claimed_points),
-    lifetime_points: toNumber(row.lifetime_points),
-    available_points: toNumber(row.available_points),
-    rank_up: Boolean(row.rank_up),
+    claimed_points: receiptAmount(row.claimed_points),
+    lifetime_points: receiptAmount(row.lifetime_points),
+    available_points: receiptAmount(row.available_points),
+    rank_up: row.rank_up === true,
     rank_name: row.rank_name ? String(row.rank_name) : null,
     ack_only: Boolean(row.ack_only),
   };
