@@ -107,6 +107,14 @@ export const WALL_PLAYFUL_STARTERS = [
   { label: 'Tulong-Kapwa', text: 'Tulong-Kapwa: May simpleng tip o tulong ba tayong maibabahagi ngayon?' },
 ] as const;
 
+export type WallStarter = (typeof WALL_PLAYFUL_STARTERS)[number];
+
+// Only a chip inserts a starter object. Typed, imported and recovered text
+// stays a string, even when it exactly matches a starter (including spaces).
+export function wallStarterNeedsConfirmation(text: string | WallStarter, hasMedia: boolean, mentionCount: number) {
+  return hasMedia || mentionCount > 0 || (typeof text === 'string' && text.length > 0);
+}
+
 /** Today's Best uses the current Philippine calendar day and only public
  * engagement signals which arrived with the authorized feed. */
 export function wallHighlights<T extends WallDiscoveryRow & {audience?:string}>(rows:T[],now=Date.now()) {

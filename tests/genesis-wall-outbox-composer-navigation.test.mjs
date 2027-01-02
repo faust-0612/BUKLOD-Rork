@@ -20,7 +20,15 @@ test('saved job exclusive lease and explicit uncertain acknowledgement',async()=
 test('eligible native draft staged before composer clears and uncertain state before write',()=>{
  const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
  const p=wall.slice(wall.indexOf('const publish=async('),wall.indexOf('/* BUKLOD_COMMUNITY_AUTHOR_FOLLOW_ALL_R2 */'));
- assert.ok(p.indexOf('await outbox.stage(')<p.indexOf("setBody('')"));
+ // The offline enqueue returns before the separate native upload path.
+ const offline=p.indexOf('if(!communityOnlineRef.current&&!recovering)');
+ const native=p.indexOf('const outbox=getNativeWallOutbox()');
+ const queued=p.indexOf('await queueWallAction(submitOwner');
+ const clear=p.indexOf("setBody('')");
+ assert.ok(offline>=0&&offline<queued&&queued<clear&&clear<native);
+ assert.match(p.slice(queued,clear),/commentAccountIdRef.current===submitOwner && wallDraftRevisionRef.current===submittedDraftRevision/);
+ const staged=p.indexOf('await outbox.stage(');
+ assert.ok(native<staged&&staged<p.indexOf("setBody('')",native));
  assert.ok(p.indexOf('await getNativeWallOutbox().markUncertain')<p.indexOf('await createPost(uploaded[0]??null)'));
  assert.match(p,/snapshot.audience==='public'&&\(!snapshot.wallVideo\|\|/);
  assert.match(p,/snapshot.wallVideo.durationSeconds<=BUKLOD_WALL_VIDEO_MAX_DURATION_SECONDS/);
@@ -56,7 +64,11 @@ test('saved video restoration preserves measured duration, size and non-overwrit
 
 test('saved public retry rejects stale confirmation and never inherits another audience',()=>{
  const wall=readFileSync(new URL('../src/app/(tabs)/buklod.tsx',import.meta.url),'utf8');
- const p=wall.slice(wall.indexOf('const publishSavedWallDraft=async'),wall.indexOf("setBody('')",wall.indexOf('const publishSavedWallDraft=async')));
+ const start=wall.indexOf('const publishSavedWallDraft=async');
+ const native=wall.indexOf('const outbox=getNativeWallOutbox()',start);
+ const clear=wall.indexOf("setBody('')",native);
+ assert.ok(start>=0&&native>start&&clear>native);
+ const p=wall.slice(start,clear);
  assert.ok(p.indexOf('wallDraftRevisionRef.current!==submittedDraftRevision')<p.indexOf('readWallPublishCheckpoint'));
  assert.match(p,/recovering&&audience!=='public'/);
  const restore=p.slice(p.indexOf('const recovered=await outbox.restore'),p.indexOf('}else if(recovering)'));

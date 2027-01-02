@@ -177,6 +177,7 @@ import { readWallPage, cacheWallPage, invalidateWallPages, wallCacheRevision } f
 import { createWallPageSession, beginWallPage, commitWallPage, finishWallPage, chronologicalWallPage } from '@/lib/communityWallPageSession';
 import {
   WALL_VISIBLE_AGE_MS, WALL_PLAYFUL_STARTERS, createBoundedWallMemory, applyWallChoice, wallHighlights,
+  wallStarterNeedsConfirmation, type WallStarter,
   visibleWallRows, isWallRowLocallyVisible, rankLocalTrendingWallRows, chooseWallSurprise, rememberWallSeen,
 } from '@/lib/communityWallEntertainment';
 import { recordCommunityFeedMetric, shouldReportCommunityFeedFailure } from '@/lib/communityFeedTelemetry';
@@ -489,6 +490,13 @@ const BUKLOD_MOTION_DRAWER_GROUPS=[
   ['sparkles','fireflies','sunrays','dust','bokeh','stars','underwater'].includes(p))},
 ];
 export default function BuklodScreen(){
+ const {user}=useAuth();
+ // Start a fresh editor on account changes. Outstanding publish callbacks
+ // still need the live owner after the old Wall instance unmounts.
+ const owner=String(user?.id??'');
+ const commentAccountIdRef=useRef(owner);
+ commentAccountIdRef.current=owner;
+ const publicWall=<LegacyPublicBuklodScreen key={owner} commentAccountIdRef={commentAccountIdRef}/>;
  const { focusPostId } = useLocalSearchParams<{focusPostId?:string}>();
  const openingPublicPost = typeof focusPostId==='string' && !!focusPostId.trim();
  const {
@@ -509,7 +517,7 @@ export default function BuklodScreen(){
   * spinner. Scope controls hydrate in the background.
   */
  if(scopeLoading && !activeScope){
-  return <LegacyPublicBuklodScreen/>;
+  return publicWall;
  }
 
  /*
@@ -520,7 +528,7 @@ export default function BuklodScreen(){
   * mounted instead of flashing a false "Community unavailable" state.
   */
  if(!activeScope){
-  return <LegacyPublicBuklodScreen/>;
+  return publicWall;
  }
 
  /*
@@ -540,10 +548,10 @@ export default function BuklodScreen(){
   );
  }
 
- return <LegacyPublicBuklodScreen/>;
+ return publicWall;
 }
 
-function LegacyPublicBuklodScreen(){
+function LegacyPublicBuklodScreen({commentAccountIdRef}:{commentAccountIdRef:{current:string}}){
  const { ready: reelAdsReady, canRequestAds: reelAdConsent } = useAds();
 
  const {
@@ -1040,7 +1048,18 @@ function LegacyPublicBuklodScreen(){
     activeShareRoute187A,
   ]);
 
- const [posts,setPosts]=useState<any[]>([]),[group,setGroup]=useState<any>(null),[body,setBody]=useState('');
+ const [posts,setPosts]=useState<any[]>([]),[group,setGroup]=useState<any>(null);
+ const [wallText,setWallText]=useState<string|WallStarter>('');
+ const body=typeof wallText==='string'?wallText:wallText.text;
+ const setBody=useCallback((next:string|((current:string)=>string))=>{
+  if(typeof next==='string')return setWallText(next);
+  setWallText(current=>{
+   const previous=typeof current==='string'?current:current.text;
+   const updated=next(previous);
+   // A late failed upload can leave a newer starter unchanged.
+   return updated===previous?current:updated;
+  });
+ },[]);
  const [postCreatives,setPostCreatives]=useState<Record<string,BuklodPostCreative>>({});
  const [visibleCreativePostIds,setVisibleCreativePostIds]=useState<string[]>([]);
  const visibleCreativeIdsRef=useRef<string[]>([]);
@@ -1396,8 +1415,6 @@ const focusedPostOwnerRef=useRef('');
  const [commentLoadError,setCommentLoadError]=useState<string|null>(null);
  const [commentNotice,setCommentNotice]=useState<string|null>(null);
  const activeCommentPostIdRef=useRef<string|null>(null);
- const commentAccountIdRef=useRef(String(user?.id??''));
- commentAccountIdRef.current=String(user?.id??'');
  const commentLoadSeqRef=useRef(0);
  const commentWarmCacheRef=useRef(new Map<string,{savedAt:number;rows:any[]}>());
  const commentReactionChangeSeqRef=useRef(0);
@@ -3335,6 +3352,7 @@ const load=useCallback(async(options?:{
    },snapshot.photos[0]);
    if(commentAccountIdRef.current===submitOwner && wallDraftRevisionRef.current===submittedDraftRevision){
      setBody('');setPhotos([]);setMentions([]);setCommunityComposerOpen(false);
+     setComposerIntent('post');setCategory('reflection');
      setPostFeedback('Saved on this device. Pending sync.');
    }
   }catch(error:any){
@@ -3439,6 +3457,8 @@ const load=useCallback(async(options?:{
   setWallAudioOwner('');
  }
  setCommunityComposerOpen(false); // Return to compact posting bar immediately.
+ setComposerIntent('post');
+ // Keep the category for failure recovery until the user starts a new post.
  setPostFeedback('Publishing your post…');
  setWallVideo186O(null);
  setCommunityGif(null);
@@ -5836,7 +5856,7 @@ const communityFeedRows =
  const wallStyles=useWallPostStyles(user?.id,posts,communityComposerOpen);
  // Track edits by value/reference, not by ordinary unrelated renders. Never
  // clear a draft newer than the asynchronous staging operation.
- const wallDraftRevision=useMemo(()=>({}),[user?.id,audience,group?.id,profile?.church_id,body,photos,wallVideo186O,communityGif,mentions,category,collageLayout,composerMusicTrack,composerClipStartSeconds,composerClipDurationSeconds,composerMusicVolume,composerVideoVolume,composerMotionPreset,draftWallStyle]);
+ const wallDraftRevision=useMemo(()=>({}),[user?.id,audience,group?.id,profile?.church_id,wallText,photos,wallVideo186O,communityGif,mentions,category,collageLayout,composerMusicTrack,composerClipStartSeconds,composerClipDurationSeconds,composerMusicVolume,composerVideoVolume,composerMotionPreset,draftWallStyle]);
  const wallDraftRevisionRef=useRef(wallDraftRevision);
  wallDraftRevisionRef.current=wallDraftRevision;
  useEffect(()=>{setDraftWallStyle(DEFAULT_WALL_POST_STYLE);},[user?.id]);
@@ -5922,18 +5942,57 @@ const communityFeedRows =
  const largeComposerText = !photos.length && !wallVideo186O && !communityGif &&
    Array.from(body.trim()).length > 0 && Array.from(body.trim()).length <= 80;
  const focusCommunityComposerRef = useRef(false);
+ const [composerFieldKey,setComposerFieldKey]=useState(0);
+ const [starterRequest,setStarterRequest]=useState<{starter:WallStarter;revision:object}|null>(null);
+ const pendingStarter=starterRequest?.revision===wallDraftRevision?starterRequest:null;
+ const pendingStarterRef=useRef(pendingStarter);
+ pendingStarterRef.current=pendingStarter;
+ useFocusEffect(useCallback(()=>()=>setStarterRequest(null),[]));
+ const hasDraftMedia=!!(photos.length||wallVideo186O||communityGif||composerMusicTrack||composerMotionPreset!=='none');
+ const applyStarter=(starter:WallStarter,replace=false)=>{
+  setWallText(starter);
+  setCategory('discussion');
+  setComposerIntent('ask');
+  if(replace){
+   setMentions([]);
+   // Discard stale mention search results and the old cursor, never the photo.
+   setComposerFieldKey(key=>key+1);
+  }
+  if(communityComposerOpen&&!replace)composerInputRef.current?.focus?.();
+  else{
+   focusCommunityComposerRef.current=true;
+   setCommunityComposerOpen(true);
+  }
+ };
+ const chooseStarter=(starter:WallStarter)=>{
+  if(wallDraftRevisionRef.current!==wallDraftRevision||commentAccountIdRef.current!==wallOwner)return;
+  if(wallStarterNeedsConfirmation(wallText,hasDraftMedia,mentions.length)){
+   setStarterRequest({starter,revision:wallDraftRevision});
+   return;
+  }
+  applyStarter(starter);
+ };
+ const finishStarterRequest=(replace:boolean)=>{
+  if(!pendingStarter||pendingStarterRef.current!==pendingStarter)return;
+  pendingStarterRef.current=null;
+  setStarterRequest(null);
+  if(replace&&commentAccountIdRef.current===wallOwner&&wallDraftRevisionRef.current===pendingStarter.revision){
+   applyStarter(pendingStarter.starter,true);
+  }
+ };
  useEffect(() => {
   if (!communityComposerOpen || !focusCommunityComposerRef.current) return;
   focusCommunityComposerRef.current = false;
   const frame = requestAnimationFrame(() => composerInputRef.current?.focus?.());
   return () => cancelAnimationFrame(frame);
- }, [communityComposerOpen]);
+ }, [communityComposerOpen,composerFieldKey]);
  if(!featureEnabled('community_feed'))return <FeatureUnavailable title="Community"/>;
  return <>
  <View style={{flex:1}}>
  {genesisWallLight ? <View pointerEvents="none" style={{position:'absolute',top:0,right:0,bottom:0,left:0,overflow:'hidden'}}><GenesisFirstLightScene /></View> : null}
  <FlashList
     maintainVisibleContentPosition={{ disabled: true }}
+    keyboardShouldPersistTaps="handled"
     ref={communityFeedRefBackR2}
     onScroll={(event:any) => {
       communityScrollYRefBackR2.current =
@@ -6045,6 +6104,7 @@ const communityFeedRows =
       accessibilityRole="button"
       accessibilityLabel="Write a Community post"
       onPress={() => {
+       setCategory('reflection');
        focusCommunityComposerRef.current = true;
        setCommunityComposerOpen(true);
       }}
@@ -6065,6 +6125,7 @@ const communityFeedRows =
       accessibilityLabel="Add one photo to Community post"
       disabled={busy || videoBusy186O}
       onPress={() => {
+       setCategory('reflection');
        setCommunityComposerOpen(true);
        void pickWallGallery186O();
       }}
@@ -6079,6 +6140,7 @@ const communityFeedRows =
    ) : (
     <>
 <BuklodMentionField
+ key={composerFieldKey}
  focusRef={composerInputRef}
  value={body}
  onChangeText={setBody}
@@ -6354,7 +6416,7 @@ const communityFeedRows =
       <Text style={{fontSize:11,fontWeight:'800',color:colors.greenDark}}>Dugtong</Text>
     </Pressable>
    </View>
-   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,alignItems:'center',paddingBottom:8}}>
+   <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,alignItems:'center',paddingBottom:8}}>
     {[
       {title:'Pulse',run:()=>router.push('/community/discover?mode=polls' as any)},
       {title:'Versus',run:()=>router.push('/community/create?kind=versus' as any)},
@@ -6368,21 +6430,10 @@ const communityFeedRows =
     </Pressable>)}
     {WALL_PLAYFUL_STARTERS.map(starter=>(
       <Pressable key={starter.label} accessibilityRole="button" accessibilityLabel={'Start '+starter.label+' post'}
-        onPress={()=>{
-          // Preserve drafts and do not publish or grant points from a starter.
-          if(!body.trim()){
-            setBody(starter.text);
-            setCategory('discussion');
-            setComposerIntent('ask');
-          }
-          if(communityComposerOpen)composerInputRef.current?.focus?.();
-          else{
-            focusCommunityComposerRef.current=true;
-            setCommunityComposerOpen(true);
-          }
-        }}
+        accessibilityState={{selected:wallText===starter}}
+        onPress={()=>chooseStarter(starter)}
         style={({pressed})=>({minHeight:36,paddingHorizontal:10,borderRadius:12,borderWidth:1,
-          borderColor:colors.line,backgroundColor:colors.white,justifyContent:'center',opacity:pressed?0.76:1})}>
+          borderColor:wallText===starter?colors.green:colors.line,backgroundColor:wallText===starter?colors.greenSoft:colors.white,justifyContent:'center',opacity:pressed?0.76:1})}>
         <Text style={{color:colors.greenDark,fontSize:11,fontWeight:'800'}}>{starter.label}</Text>
       </Pressable>
     ))}
@@ -6764,6 +6815,23 @@ const communityFeedRows =
       </BuklodFocusVisibleRow>
     );}}/>
  </View>
+ {pendingStarter&&(
+  <Modal visible transparent animationType="none" onRequestClose={()=>finishStarterRequest(false)}>
+   <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined}
+    style={{flex:1,justifyContent:'center',alignItems:'center',padding:20,backgroundColor:'rgba(0,0,0,0.5)'}}>
+    <View accessibilityViewIsModal style={{width:'100%',maxWidth:380,padding:18,gap:12,borderRadius:16,backgroundColor:colors.white}}>
+     <Text accessibilityRole="header" style={{fontSize:18,fontWeight:'800',color:colors.text}}>
+      Use {pendingStarter.starter.label} instead?
+     </Text>
+     <Text style={{fontSize:15,lineHeight:21,color:colors.text}}>
+      This replaces your draft text{mentions.length?' and removes its mentions':''}.{hasDraftMedia?' Your media will stay attached.':''}
+     </Text>
+     <Button title="Keep draft" onPress={()=>finishStarterRequest(false)}/>
+     <Button title="Replace text" outline onPress={()=>finishStarterRequest(true)}/>
+    </View>
+   </KeyboardAvoidingView>
+  </Modal>
+ )}
 {/* BUKLOD_COMMUNITY_VIDEO_FULLSCREEN_SWIPE_R4 */}
  <Modal
   visible={videoViewerOpen}

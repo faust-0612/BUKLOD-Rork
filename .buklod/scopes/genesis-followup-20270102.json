@@ -1,0 +1,97 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-followup-20270102.json",
+  "objective": "Consolidate safe Community Wall starter switching and smaller, server-confirmed individual Points claims after #1394.",
+  "baseRef": "2cc8435debba0cffb6926279eeecd0db50f8dd70",
+  "productionBaselineEvidence": "Source review only. #1394 merged as cda8ab99. #1395 pinned those exports at 2cc8435d. Independent runs 53296761711 and 53303428880 do not establish current live identity here. No production verification or release authority in this DEV follow-up.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-followup-20270102.json",
+    "src/app/(tabs)/buklod.tsx",
+    "src/lib/communityWallEntertainment.ts",
+    "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+    "tests/community-wall-starter-navigation.test.js",
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs",
+    "src/components/points/BuklodPointsRewardsScreen.tsx",
+    "src/lib/buklodRewards.ts",
+    "src/lib/buklodPointsClaimView.ts",
+    "tests/genesis-individual-points-claim-visibility.test.mjs",
+    "tests/points-claim-reconciliation.test.js"
+  ],
+  "acceptanceChecks": [
+    "Start with Salamat and switch through every starter with the keyboard open. POST alone submits the current text to its original audience.",
+    "Ask before changing edited or imported text, media or mentions. Keep draft and back leave it intact. Replace text drops old mention links but keeps the photo.",
+    "Invalidate stale decisions on edits, navigation or account switch. Check fresh drafts after both online submission and offline enqueue.",
+    "Use only a verified claim receipt for wallet balances, history state and card removal. Check duplicate, failed and malformed responses, account changes and the staging write block.",
+    "On normal success fetch rank progress only with the leaderboard closed. Check optional ad failure, delayed results, cache remounts, more cards and user-initiated refresh."
+  ],
+  "chosenApproach": "Keep button-inserted prompts distinct from plain user text. Confirm against the same draft revision in the existing composer and keep account checks active across editor resets. Use the existing single-event receipt for balance, card and history changes and read rank progress separately.",
+  "selectionRationale": "Direct button selection can change instantly while text that a member writes, imports or restores always gets a confirmation. Existing posting and media paths remain authoritative. The normal response already contains the two authoritative balances. Rank progress still needs its existing summary RPC.",
+  "alternativeApproaches": [
+    "Matching the text against the prompt list could discard a manually pasted or edited draft.",
+    "Native Alert alone cannot provide a reliable Keep draft action on web.",
+    "Adding displayed points to the wallet before confirmation can misstate a credit.",
+    "Repeating the initial dashboard after every success reads two history tables and up to 100 cards unnecessarily."
+  ],
+  "preserveBehaviors": [
+    "Preserve PUBLIC audience, explicit POST, mention targeting, one-photo rules, account isolation, background delivery, offline outbox, points and release gates.",
+    "Keep the shared-backend staging block, member isolation, RPC authorization, verified ad rules, server-supplied balances, rank-up feedback, history and bounded refresh. No SQL or release changes."
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "wall-media",
+    "auth-privacy",
+    "ads-monetization",
+    "ads-finance-points"
+  ],
+  "regressionTests": [
+    "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+    "tests/community-wall-starter-navigation.test.js",
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs",
+    "tests/genesis-individual-points-claim-visibility.test.mjs",
+    "tests/points-claim-reconciliation.test.js"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Allow direct switching through all starter chips.",
+      "preservedBehaviors": [
+        "No automatic posting, audience changes or media removal. Retain account and revision checks."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+        "tests/genesis-individual-points-claim-visibility.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Discard old-account draft decisions without changing public route selection.",
+      "preservedBehaviors": [
+        "No automatic posting, audience changes or media removal. Retain account and revision checks."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Protect attachments and mentions during starter selection.",
+      "preservedBehaviors": [
+        "No automatic posting, audience changes or media removal. Retain account and revision checks."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+        "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+      ]
+    },
+    {
+      "id": "ads-finance-points",
+      "reason": "Avoid repeatedly loading history and evaluations on a successful individual claim.",
+      "preservedBehaviors": [
+        "Keep single-event server authority, account-scoped data, optional success ads and staging restrictions."
+      ],
+      "tests": [
+        "tests/genesis-individual-points-claim-visibility.test.mjs"
+      ]
+    }
+  ]
+}

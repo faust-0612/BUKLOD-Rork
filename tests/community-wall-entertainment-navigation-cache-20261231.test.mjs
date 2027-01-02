@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   WALL_VISIBLE_AGE_MS, WALL_DISCOVERY_LIMIT, createBoundedWallMemory, isWallRowLocallyVisible,
-  visibleWallRows, rankLocalTrendingWallRows, chooseWallSurprise, rememberWallSeen, WALL_PLAYFUL_STARTERS,
+  visibleWallRows, rankLocalTrendingWallRows, chooseWallSurprise, rememberWallSeen, WALL_PLAYFUL_STARTERS, wallStarterNeedsConfirmation,
 } from '../src/lib/communityWallEntertainment.ts';
 const now = Date.parse('2026-12-30T14:00:00.000Z');
 const make = (id, extra={}) => ({id, body:'A text post', user_id:'member-a',
@@ -65,6 +65,19 @@ test('Surprise uses existing text rows, never repeats seen rows in its bounded s
   assert.ok(!seen.has('seen'));
   assert.ok(WALL_PLAYFUL_STARTERS.every(starter=>starter.text.length>0));
 });
+test('only an empty draft or an untouched chip can switch without confirmation',()=>{
+  assert.equal(wallStarterNeedsConfirmation('',false,0),false);
+  assert.equal(wallStarterNeedsConfirmation('',true,0),true);
+  assert.equal(wallStarterNeedsConfirmation('',false,1),true);
+  for(const starter of WALL_PLAYFUL_STARTERS){
+    assert.equal(wallStarterNeedsConfirmation(starter,false,0),false);
+    assert.equal(wallStarterNeedsConfirmation(starter,true,0),true);
+    assert.equal(wallStarterNeedsConfirmation(starter,false,1),true);
+    for(const typed of [starter.text,starter.text+' ',starter.text+'my answer']){
+      assert.equal(wallStarterNeedsConfirmation(typed,false,0),true);
+    }
+  }
+});
 test('native/web canonical Wall keeps account navigation, existing ad/reaction paths, and local discovery without new RPC',()=>{
   const screen=readFileSync('src/app/(tabs)/buklod.tsx','utf8');
   assert.match(screen,/wallPageSessionRef\.current\.identity === wallFeedIdentity \? posts : \[\]/);
@@ -80,6 +93,10 @@ test('native/web canonical Wall keeps account navigation, existing ad/reaction p
   assert.match(screen,/onReport=\{\(\) =>\s*openReport\('post', item\.id\)/);
   assert.match(screen,/checkWallPhotoCapacity\(photoCapacity, nextPhotos\)/);
   const starter=screen.slice(screen.indexOf('{WALL_PLAYFUL_STARTERS.map'),screen.indexOf('accessibilityLabel="Surprise Me'));
-  assert.match(starter,/if\(!body\.trim\(\)\)/);
-  assert.doesNotMatch(starter,/supabase|rpc\(|publish\(|enqueue|award/);
+  assert.match(starter,/onPress=\{\(\)=>chooseStarter\(starter\)\}/);
+  const handlers=screen.slice(screen.indexOf('const applyStarter='),screen.indexOf('if(!featureEnabled(\'community_feed\'))return'));
+  assert.match(handlers,/wallStarterNeedsConfirmation\(wallText,hasDraftMedia,mentions.length\)/);
+  assert.match(handlers,/wallDraftRevisionRef.current===pendingStarter.revision/);
+  assert.match(handlers,/commentAccountIdRef.current===wallOwner/);
+  assert.doesNotMatch(starter+handlers,/supabase|rpc\(|publish\(|enqueue|award|setAudience|setPhotos/);
 });
