@@ -1,0 +1,72 @@
+{
+  "contractVersion": 2,
+  "scopeManifestPath": ".buklod/scopes/genesis-followup-20270102.json",
+  "objective": "Let members change Community Wall starters safely in the existing public composer after #1394.",
+  "baseRef": "2cc8435debba0cffb6926279eeecd0db50f8dd70",
+  "productionBaselineEvidence": "Source review only. #1394 merged as cda8ab99. #1395 pinned those exports at 2cc8435d. Independent runs 53296761711 and 53303428880 do not establish current live identity here. No production verification or release authority in this DEV follow-up.",
+  "allowedPaths": [
+    ".buklod/scopes/genesis-followup-20270102.json",
+    "src/app/(tabs)/buklod.tsx",
+    "src/lib/communityWallEntertainment.ts",
+    "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+    "tests/community-wall-starter-navigation.test.js",
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+  ],
+  "acceptanceChecks": [
+    "Start with Salamat and switch through every starter with the keyboard open. POST alone submits the current text to its original audience.",
+    "Ask before changing edited or imported text, media or mentions. Keep draft and back leave it intact. Replace text drops old mention links but keeps the photo.",
+    "Invalidate stale decisions on edits, navigation or account switch. Check fresh drafts after both online submission and offline enqueue."
+  ],
+  "chosenApproach": "Keep button-inserted prompts distinct from plain user text. Confirm against the same draft revision in the existing composer and keep account checks active across editor resets.",
+  "selectionRationale": "Direct button selection can change instantly while text that a member writes, imports or restores always gets a confirmation. Existing posting and media paths remain authoritative.",
+  "alternativeApproaches": [
+    "Matching the text against the prompt list could discard a manually pasted or edited draft.",
+    "Native Alert alone cannot provide a reliable Keep draft action on web."
+  ],
+  "preserveBehaviors": [
+    "Preserve PUBLIC audience, explicit POST, mention targeting, one-photo rules, account isolation, background delivery, offline outbox, points and release gates."
+  ],
+  "riskAreas": [
+    "navigation-scroll",
+    "wall-media",
+    "auth-privacy"
+  ],
+  "regressionTests": [
+    "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+    "tests/community-wall-starter-navigation.test.js",
+    "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+  ],
+  "lockedFeatureChanges": [
+    {
+      "id": "app-runtime",
+      "reason": "Allow direct switching through all starter chips.",
+      "preservedBehaviors": [
+        "No automatic posting, audience changes or media removal. Retain account and revision checks."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs"
+      ]
+    },
+    {
+      "id": "navigation-auth",
+      "reason": "Discard old-account draft decisions without changing public route selection.",
+      "preservedBehaviors": [
+        "No automatic posting, audience changes or media removal. Retain account and revision checks."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs"
+      ]
+    },
+    {
+      "id": "wall-media",
+      "reason": "Protect attachments and mentions during starter selection.",
+      "preservedBehaviors": [
+        "No automatic posting, audience changes or media removal. Retain account and revision checks."
+      ],
+      "tests": [
+        "tests/community-wall-entertainment-navigation-cache-20261231.test.mjs",
+        "tests/genesis-wall-outbox-composer-navigation.test.mjs"
+      ]
+    }
+  ]
+}
